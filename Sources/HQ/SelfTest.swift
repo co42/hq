@@ -135,6 +135,39 @@ enum SelfTest {
             model.github = saved
             model.undoManager?.undo()
         }
+        // T-818: Dismiss on one of the user's PRs hides it from Yours until it changes; Yours' All shows it, "Dismissed".
+        if let own = model.ownPullRequests.first {
+            let filter = model.yoursFilter
+            model.yoursFilter = .notDismissed
+            model.dismissReview(own.url)
+            let hidden = !model.ownPullRequests.contains { $0.url == own.url }
+            model.yoursFilter = .all
+            check("Dismiss takes one of the user's PRs out of Yours; All shows it, \"Dismissed\" (T-818)",
+                  hidden && model.ownPullRequests.contains { $0.url == own.url } && model.reviewText(own) == "Dismissed" && model.isDismissed(own),
+                  "hidden \(hidden), \(model.reviewText(own))")
+            model.yoursFilter = .notDismissed
+            let saved = model.github
+            if var commented = saved, let index = commented.items.firstIndex(where: { $0.url == own.url }) {
+                commented.items[index].activity.append(.init(kind: .commented, author: "a-bot[bot]", bot: true, at: .now.addingTimeInterval(60)))
+                commented.items[index].activity.append(.init(kind: .commented, author: own.author, at: .now.addingTimeInterval(60)))
+                model.github = commented
+                check("a bot's comment or the user's own doesn't bring it back", !model.ownPullRequests.contains { $0.url == own.url })
+                commented.items[index].activity.append(.init(kind: .commented, author: "noor", at: .now.addingTimeInterval(60)))
+                model.github = commented
+                check("someone else's comment brings it back", model.ownPullRequests.contains { $0.url == own.url })
+            }
+            if var pushed = saved, let index = pushed.items.firstIndex(where: { $0.url == own.url }) {
+                pushed.items[index].lastCommitAt = .now.addingTimeInterval(60)
+                model.github = pushed
+                check("so does a new commit", model.ownPullRequests.contains { $0.url == own.url } && model.reviewText(pushed.items[index]) != "Dismissed")
+            }
+            model.github = saved
+            model.undoManager?.undo()
+            check("and Undo brings it back", model.ownPullRequests.contains { $0.url == own.url })
+            model.yoursFilter = filter
+        } else {
+            check("the seed has a PR of the user's", false)
+        }
         check("Updates counts unread updates; Later and Earlier wait", model.updateCount == 4 && model.notices(in: .later).count == 3
               && model.notices(in: .earlier).count == 2, "\(model.updateCount)")
         check("the bell breathes for what came after the center last opened", model.bellBreathes)

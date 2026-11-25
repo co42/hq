@@ -42,9 +42,19 @@ extension SelfTest {
         if let closed = model.sessions.first(where: { !$0.isRunning && $0.startTrouble == nil && model.sessionTree.parent(of: $0.id) == nil }) {
             menu("a closed session's menu", SessionMenu(session: closed), model, ["Resume", "Start ▸", "—", "Team ▸", "—", "Copy ▸"])
         }
-        if let item = model.github?.items.first(where: { $0.kind == .pullRequest && !model.inNeedsYou($0) }) {
+        if let item = model.github?.items.first(where: { $0.kind == .pullRequest && !$0.mine && !model.inNeedsYou($0) }) {
             menu("a PR's menu", PullRequestMenu(item: item), model, ["Open", "Open on GitHub", "Start Review Session…", "—", "Link to Task…", "—",
                  "Remind Me…", "Copy ▸"])
+        }
+        if let own = model.ownPullRequests.first {
+            menu("one of the user's PRs: Dismiss (T-818)", PullRequestMenu(item: own), model, ["Open", "Open on GitHub", "Start Review Session…",
+                 "Dismiss", "—", "Link to Task…", "—", "Remind Me…", "Copy ▸"])
+            model.dismissReview(own.url)
+            menu("dismissed, Bring Back", PullRequestMenu(item: own), model, ["Open", "Open on GitHub", "Start Review Session…",
+                 "Bring Back", "—", "Link to Task…", "—", "Remind Me…", "Copy ▸"])
+            model.bringBackReview(own.url)
+        } else {
+            check("the seed has a PR of the user's", false)
         }
         if let review = model.waitingReviews.first {
             menu("a PR's menu in Needs You: Dismiss", PullRequestMenu(item: review), model, ["Open", "Open on GitHub", "Start Review Session…",

@@ -76,6 +76,24 @@ enum ReviewFilter: String, CaseIterable, Identifiable {
     }
 }
 
+/// Which of the user's own PRs the Yours card lists (T-818).
+enum YoursFilter: String, CaseIterable, Identifiable {
+    case notDismissed, all
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .notDismissed: "Not Dismissed"
+        case .all: "All"
+        }
+    }
+    var help: String {
+        switch self {
+        case .notDismissed: "Your open pull requests, but those you dismissed and that haven't changed since"
+        case .all: "Every open pull request of yours, dismissed ones too"
+        }
+    }
+}
+
 
 /// An editor's text: the task it edits, the text it started from, and what's typed (TextMerge decides what's written).
 struct TextDraft: Equatable {
@@ -261,6 +279,10 @@ final class AppModel {
     /// Which reviews the Reviews card lists, remembered.
     var reviewFilter = Prefs.defaults.string(forKey: "prs.reviewFilter").flatMap(ReviewFilter.init(rawValue:)) ?? .notApproved {
         didSet { remember(reviewFilter.rawValue, as: "prs.reviewFilter") }
+    }
+    /// Which of the user's PRs the Yours card lists, remembered (T-818).
+    var yoursFilter = Prefs.defaults.string(forKey: "prs.yoursFilter").flatMap(YoursFilter.init(rawValue:)) ?? .notDismissed {
+        didSet { remember(yoursFilter.rawValue, as: "prs.yoursFilter") }
     }
     /// Claude Code's own model and effort, which the Model and Effort pop-ups name: read as Start a Session and Roles open.
     var claudeDefaults: (model: String?, effort: String?) = (nil, nil)
@@ -788,6 +810,7 @@ final class MenuState: ObservableObject {
     @Published private(set) var hasClosed = false
     @Published private(set) var github = false
     @Published private(set) var reviewFilter = ReviewFilter.notApproved
+    @Published private(set) var yoursFilter = YoursFilter.notDismissed
     @Published private(set) var pinnedOnly = false
     @Published private(set) var reviewDrafts = false
     @Published private(set) var zoom: CGFloat = 1
@@ -876,6 +899,7 @@ final class MenuState: ObservableObject {
         set(\.inModal, modalTask != nil)
         set(\.github, model.github != nil)
         set(\.reviewFilter, model.reviewFilter)
+        set(\.yoursFilter, model.yoursFilter)
         set(\.pinnedOnly, model.pinnedOnly)
         set(\.reviewDrafts, model.reviewDrafts)
         set(\.hasClosed, !model.closedSessions.isEmpty)

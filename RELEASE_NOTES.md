@@ -1,5 +1,11 @@
 # Release notes
 
+## v19.3 · 2026-11-25 · Quieter pull requests (plugin 0.13.5)
+
+- Dismiss works on your own PRs: it takes one out of Yours until it changes (a new commit, or a review or comment by someone else). Yours has a filter pop-up, as Reviews does: Not Dismissed, or All to see them again, with Bring Back. View › Yours does the same.
+- A PR waiting on the `workloads-review` check no longer reads "Checks running" until someone reviews: that check stands for the review, which the PR's status already shows.
+- Fixes: `hq task edit` and `hq file write` refuse an empty `--body` instead of wiping a section or the whole text; `--clear` takes a section out, or empties the text, on purpose (plugin 0.13.5).
+
 ## v19.2 · 2026-11-25 · Deleted stays deleted
 
 - Fixes: a deleted task no longer comes back. macOS lets HQ move a note to the Trash only once HQ has written it, and notes iCloud downloaded again or another app created had never been: their delete failed without a word, and the task reappeared at the next read. HQ now writes such a note again and deletes it. Tasks, files, roles and archived stories alike.

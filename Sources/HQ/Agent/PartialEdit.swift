@@ -22,13 +22,16 @@ enum PartialEdit {
     // MARK: Sections
 
     /// The section under the heading called `name` (any level, up to the next heading as high) replaced by `text`, its
-    /// heading kept; added at the end as a `##` section when there's none.
-    static func section(_ name: String, in source: String, with text: String) -> String {
+    /// heading kept; added at the end as a `##` section when there's none. An empty text is refused: `removing` takes one out.
+    static func section(_ name: String, in source: String, with text: String) throws -> String {
         let wanted = key(name)
         var body = text.trimmingCharacters(in: .newlines)
         // A text that starts with the section's own heading doesn't get it twice.
         if let first = body.components(separatedBy: "\n").first, let heading = heading(first), key(heading.title) == wanted {
             body = String(body.dropFirst(first.count)).trimmingCharacters(in: .newlines)
+        }
+        guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw AgentError.usage("the text for “\(name)” is empty: give it with --body (- reads stdin), or take the section out with --clear")
         }
         var lines = source.components(separatedBy: "\n")
         let headings = headings(lines)
@@ -43,6 +46,21 @@ enum PartialEdit {
         lines.replaceSubrange(start.line + 1 ..< (end ?? lines.count), with: replacement)
         var result = lines.joined(separator: "\n")
         if end == nil, source.hasSuffix("\n") { result += "\n" }
+        return result
+    }
+
+    /// The text without the section called `name`, its heading included.
+    static func removing(_ name: String, from source: String, what: String) throws -> String {
+        var lines = source.components(separatedBy: "\n")
+        let headings = headings(lines)
+        guard let start = headings.first(where: { key($0.title) == key(name) }) else {
+            let names = headings.map(\.title).joined(separator: ", ")
+            throw AgentError.notFound("\(what) has no section “\(name)”" + (names.isEmpty ? "" : ". Its sections: \(names)"))
+        }
+        let end = headings.first { $0.line > start.line && $0.level <= start.level }?.line ?? lines.count
+        lines.removeSubrange(start.line ..< end)
+        var result = lines.joined(separator: "\n").trimmingCharacters(in: .newlines)
+        if source.hasSuffix("\n"), !result.isEmpty { result += "\n" }
         return result
     }
 

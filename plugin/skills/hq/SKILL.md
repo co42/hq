@@ -52,7 +52,7 @@ Change one part at a time; each fails, and says so, when its target isn't there:
 
 ```
 hq task tick T-12 "The canary stays"            # the item that starts so; prints "2 of 2 ticked"; --untick
-hq task edit T-12 --section Status --body -     # replaces that section, or adds it at the end
+hq task edit T-12 --section Status --body -     # replaces that section, or adds it at the end; an empty body is refused, --clear takes it out
 hq task edit T-12 --replace "until 14:30" --with "until 15:00"   # an exact text, found once
 ```
 
@@ -96,7 +96,7 @@ hq ls sessions [--here] [--tree] | prs | files | artifacts | projects | notifica
 hq task show T-12 [T-13 …] [--deep|--brief|--body]
 hq task add "Title" [--project p] [--parent T-12] [--status doing|backlog] [--link url] [--body -]
 hq task move T-12 backlog|todo|doing|done
-hq task edit T-12 [--title t] [--section S --body -] [--replace "old" --with "new"] [--project p] [--add-tag t] [--parent T-34]
+hq task edit T-12 [--title t] [--section S --body - | --section S --clear] [--replace "old" --with "new"] [--project p] [--add-tag t] [--parent T-34]
 hq task tick T-12 "item" [--untick]
 hq task link T-12 <item>             # task unlink takes the same; --blocked-by T-34, --after T-34
 hq task block T-12 "why"             # task unblock T-12

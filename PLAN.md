@@ -201,7 +201,7 @@ hq task add "Title" [--project p] [--tag t] [--parent T-n] [--status s] [--link 
 hq task move T-n backlog|todo|doing|done      # any level; doing takes backlog parents to todo; review is refused, pointing to hq notify
 hq task archive T-n                           # a top-level task with its tree, to the Archive (only when the user asks)
 hq task unarchive T-n                         # an archived story back, first in the list; task show reads an archived task, read only
-hq task edit T-n [--title …] [--body - [--force]] [--section S --body -] [--replace old --with new] [--project p] [--add-tag t] [--remove-tag t] [--parent T-m|none]
+hq task edit T-n [--title …] [--body - [--force]] [--section S --body - | --section S --clear] [--clear] [--replace old --with new] [--project p] [--add-tag t] [--remove-tag t] [--parent T-m|none]
 hq task tick T-n "start of the item" [--untick]   # one checklist item; prints "2 of 4 ticked"
 hq task show T-n [T-m …] [--deep|--brief|--body]  # parents, reminders, description, subtasks (--deep: their descriptions), links; no paths
 hq task link T-n <url | T-m | session id | note name>
@@ -210,7 +210,7 @@ hq task delete T-n [--yes]                     # with its subtasks, to the Trash
 hq task history T-n                            # what sessions changed in it through hq, the last 7 days
 hq task undo T-n [--yes]                       # put back every task its latest hq change touched
 hq file new "Title" [--task T-n] [--body -]    # "<date> - Title"; a dated title keeps one date
-hq file write <name> [--body - [--append]] [--section S --body -] [--replace old --with new]
+hq file write <name> [--body - [--append]] [--section S --body - | --section S --clear] [--clear] [--replace old --with new]
 hq file show <name>                            # its name, path or title
 hq file delete <name> [--yes]                  # to the Trash; without --yes: what it would delete; fails when the note won't go
 hq artifact add <url> --title t [--date d] [--task T-n]     # one HQ didn't capture; a ?sk= share key is dropped
@@ -232,7 +232,7 @@ Every action the UI has on a task, file or artifact has its `hq` command, and ev
 
 What sessions read: the text output is short and has no vault paths (a note goes by the name `hq file show` takes); a list cut at its page ends with `50 of 112: --limit 200, or --offset 50 for the next` (tasks under `--search`, `--project` or `--parent` aren't cut); `-q` prints only the key of what a command made or listed. The parser takes `--name value` and `--name=value`; a list option (`--link`, `--tag`, `--task` on notify) given twice keeps both, any other given twice with two values is refused; an empty argument says so ("`<task>` is empty: check the variable you passed"); `-` reads stdin for `--body` and `--message` only. A retired flag (`--type`, `--now`, `--reason`, `--overview`) answers one line on stderr and the command runs; one a newer flag replaced runs as it (v16: `task add --backlog` as `--status backlog`, `task move T-n todo --list backlog` as `task move T-n backlog`, `--list tasks` dropped); a retired command says what replaced it, and runs it when it can (`hq link <item> <task>` runs `hq task link`). <!-- docs: ok names the retired flags and command hq still answers -->
 
-Partial edits: `task tick`, `task edit --section` and `--replace` change one part of a description and keep every other byte; each fails when its target isn't there, or `--replace` finds it more than once. `task edit --body` alone replaces it all, and is refused (`stale`) when the description changed since this session last read it: `task show` (with its description) and the session's own writes record what it read, per session and task, in memory; `--force` writes over it. `file write` takes the same `--section` and `--replace`.
+Partial edits: `task tick`, `task edit --section` and `--replace` change one part of a description and keep every other byte; each fails when its target isn't there, or `--replace` finds it more than once. `task edit --body` alone replaces it all, and is refused (`stale`) when the description changed since this session last read it: `task show` (with its description) and the session's own writes record what it read, per session and task, in memory; `--force` writes over it. An empty `--body` (a stray `<<< ""`) is refused, naming the section (T-817): `--clear` empties on purpose, a section with its heading, or alone the whole text. `file write` takes the same `--section`, `--clear` and `--replace`.
 
 Builds: every reply carries the running app's build (`app`), fixed at launch. When it is older than the `hq` binary on disk (a release installed, HQ not restarted), `hq` says so once per session on stderr.
 

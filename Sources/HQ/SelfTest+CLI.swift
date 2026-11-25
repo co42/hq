@@ -134,6 +134,18 @@ extension SelfTest {
         check("a text found twice is refused", failure(agent("task edit", ["task": key(story), "replace": "At most 3", "with": "x"]))?.code == "usage")
         check("a text not there is not found", failure(agent("task edit", ["task": key(story), "replace": "absent words", "with": "x"]))?.code == "not_found")
         check("--with alone is refused", failure(agent("task edit", ["task": key(story), "with": "x"]))?.code == "usage")
+        // An empty --body is refused, naming the section; --clear empties on purpose (T-817).
+        let kept = body(key(story))
+        let empty = failure(agent("task edit", ["task": key(story), "section": "Status", "body": "\n"]))
+        check("an empty --section body is refused, naming the section (T-817)", empty?.code == "usage" && empty?.message.contains("“Status” is empty") == true
+              && body(key(story)) == kept, "\(empty?.message ?? "taken") \(body(key(story)))")
+        check("so is its heading alone, and an empty whole --body", failure(agent("task edit", ["task": key(story), "section": "Status", "body": "## Status"]))?.code == "usage"
+              && failure(agent("task edit", ["task": key(story), "body": " \n"]))?.code == "usage" && body(key(story)) == kept)
+        agent("task edit", ["task": key(story), "section": "Decisions", "clear": "true"])
+        check("--section --clear takes the section out, its heading too", body(key(story)) == kept.replacingOccurrences(of: "\n\n## Decisions\n- A budget per upload.", with: ""), body(key(story)))
+        check("--clear on a section that isn't there is not found", failure(agent("task edit", ["task": key(story), "section": "Decisions", "clear": "true"]))?.code == "not_found")
+        agent("task edit", ["task": key(story), "body": kept])
+        check("file write refuses an empty section too", failure(agent("file write", ["file": "CLI dated plan", "section": "Next steps", "body": ""]))?.code == "usage")
         check("an edit that changes nothing says so", (agent("task edit", ["task": key(story), "project": "Registry"])["note"] as? String)?.hasPrefix("Nothing changed") == true)
         let reparented = agent("task edit", ["task": key(other), "parent": key(child)])["note"] as? String ?? ""
         check("task edit --parent says the parent changed (T-506)", reparented.hasPrefix("Changed: parent \(key(story)) → \(key(child))"), reparented)
