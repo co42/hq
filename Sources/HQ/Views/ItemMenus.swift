@@ -299,9 +299,9 @@ struct PullRequestMenu: View {
             if !context.inOwnWindow(route) { Button("Open") { model.open(route) } }
             Button("Open on GitHub") { model.openOutside(route) }
             Button("Start Review Session…") { model.beginStart(pullRequest: item, push: context.inOwnWindow(route)) }
-            if model.inNeedsYou(item) {
+            if model.canDismiss(item) {
                 Button("Dismiss") { model.dismissReview(item.url) }
-            } else if model.isDismissedReview(item) {
+            } else if model.isDismissed(item) {
                 Button("Bring Back") { model.bringBackReview(item.url) }
             }
             Divider()
@@ -423,9 +423,9 @@ struct LinkMenu: View {
         }
         if let github {
             Button("Start Review Session…") { model.beginStart(pullRequest: github, push: model.modal != nil) }
-            if model.inNeedsYou(github) {
+            if model.canDismiss(github) {
                 Button("Dismiss") { model.dismissReview(github.url) }
-            } else if model.isDismissedReview(github) {
+            } else if model.isDismissed(github) {
                 Button("Bring Back") { model.bringBackReview(github.url) }
             }
         }

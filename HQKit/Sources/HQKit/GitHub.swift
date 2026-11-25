@@ -346,7 +346,22 @@ public enum GitHubQuery {
             if let name = context["context"] as? String { return GitHubItem.Check(name: name, checks: checks(context["state"] as? String)) }
             return nil
         }
+        // A check that waits for a review, not on the code, would read "running" until someone reviews (T-822).
+        if item.checkRuns.contains(where: { reviewChecks.contains($0.name) }) {
+            item.checkRuns.removeAll { reviewChecks.contains($0.name) }
+            if item.checks == .running { item.checks = Self.rollup(item.checkRuns) }
+        }
         return item
+    }
+
+    /// Checks that stand for a review: left out of a PR's checks.
+    static let reviewChecks: Set<String> = ["workloads-review"]
+
+    /// The checks' state from its runs: failed over running over passed.
+    static func rollup(_ runs: [GitHubItem.Check]) -> GitHubItem.Checks {
+        if runs.contains(where: { $0.checks == .failed }) { return .failed }
+        if runs.contains(where: { $0.checks == .running }) { return .running }
+        return runs.isEmpty ? .none : .passed
     }
 
     static func activity(_ kind: GitHubItem.Activity.Kind, _ node: [String: Any], at: Date) -> GitHubItem.Activity {

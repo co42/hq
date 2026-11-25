@@ -153,6 +153,24 @@ private func fixture() throws -> GitHubSnapshot {
     #expect(issue.kind == .issue && issue.state == .open && issue.author == "theo" && issue.body?.contains("99%") == true)
 }
 
+@Test func githubReviewCheckLeftOut() throws {
+    func pr(_ rollup: String, _ contexts: [[String: Any]]) throws -> GitHubItem {
+        let node: [String: Any] = ["__typename": "PullRequest", "url": "https://github.com/a/workloads/pull/1", "number": 1, "title": "T",
+                                   "author": ["login": "alex"], "repository": ["nameWithOwner": "a/workloads"],
+                                   "commits": ["nodes": [["commit": ["statusCheckRollup": ["state": rollup, "contexts": ["nodes": contexts]]]]]]]
+        return try #require(GitHubQuery.item(node, viewer: "alex"))
+    }
+    let review: [String: Any] = ["__typename": "StatusContext", "context": "workloads-review", "state": "PENDING"]
+    let test: [String: Any] = ["__typename": "CheckRun", "name": "ci / test", "conclusion": "SUCCESS", "status": "COMPLETED"]
+    let running: [String: Any] = ["__typename": "CheckRun", "name": "ci / e2e", "conclusion": NSNull(), "status": "QUEUED"]
+    // Pending only for its review: passed, and the review isn't one of its checks (T-822).
+    let waits = try pr("PENDING", [test, review])
+    #expect(waits.checks == .passed && waits.checkRuns.map(\.name) == ["ci / test"])
+    #expect(try pr("PENDING", [test, running, review]).checks == .running)
+    #expect(try pr("FAILURE", [review]).checks == .failed)
+    #expect(try pr("PENDING", [review]).checks == GitHubItem.Checks.none)
+}
+
 @Test func githubErrorsAndQuery() {
     #expect(throws: GitHubQuery.ParseError.github("Bad credentials")) {
         try GitHubQuery.parse([Data(#"{"errors":[{"message":"Bad credentials"}]}"#.utf8)], linked: [])

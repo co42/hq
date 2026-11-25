@@ -118,6 +118,9 @@ struct HQCommands: Commands {
                 ForEach(ReviewFilter.allCases) { Text($0.title).tag($0) }
             }
             Toggle("Show Drafts in Reviews", isOn: Binding(get: { menu.reviewDrafts }, set: { model.reviewDrafts = $0 }))
+            Picker("Yours", selection: Binding(get: { menu.yoursFilter }, set: { model.yoursFilter = $0 })) {
+                ForEach(YoursFilter.allCases) { Text($0.title).tag($0) }
+            }
             Toggle("Pinned Files and Artifacts Only", isOn: Binding(get: { menu.pinnedOnly }, set: { model.pinnedOnly = $0 }))
             Divider()
             // An expanded diagram takes them while it shows (T-490).

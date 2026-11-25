@@ -91,6 +91,7 @@ enum AgentCommands {
                               .init(name: "section", help: "Status: replace the text under that heading (added at the end when there's none) with --body"),
                               .init(name: "replace", help: "an exact text of the description, found once, to change"),
                               .init(name: "with", help: "what --replace becomes (empty removes it)"),
+                              .init(name: "clear", kind: .boolean, help: "with --section: take that section out, its heading too; alone: empty the description"),
                               .init(name: "force", kind: .boolean, help: "--body writes over a description that changed since this session read it"),
                               .init(name: "project", help: "the project; empty clears it"),
                               .init(name: "add-tag", list: true, help: "tags to add, comma separated"),
@@ -238,6 +239,7 @@ enum AgentCommands {
                               .init(name: "body", help: "the markdown, or with --section that section's; - reads stdin"),
                               .init(name: "append", kind: .boolean, help: "add --body to the end instead of replacing"),
                               .init(name: "section", help: "Findings: replace the text under that heading (added at the end when there's none) with --body"),
+                              .init(name: "clear", kind: .boolean, help: "with --section: take that section out, its heading too; alone: empty the note"),
                               .init(name: "replace", help: "an exact text of the note, found once, to change"),
                               .init(name: "with", help: "what --replace becomes (empty removes it)")],
                      example: "hq file write \"2026-11-03 - Push plan\" --section \"Next steps\" --body -", output: fileOutput) { args, model in try writeFileCommand(args, model) },
@@ -617,9 +619,14 @@ enum AgentCommands {
     private static func newBody(of task: TaskItem, _ args: Args, _ model: AppModel) throws -> String? {
         let body = args.string("body"), section = args.string("section"), old = args.string("replace")
         guard section == nil || old == nil else { throw AgentError.usage("--section or --replace: one at a time") }
+        let clear = try args.bool("clear") == true
+        if clear {
+            guard body == nil, old == nil else { throw AgentError.usage("--clear empties: leave out --body and --replace") }
+            if let section { return try PartialEdit.removing(section, from: task.body, what: "\(task.key)'s description") }
+        }
         if let section {
             guard let body else { throw AgentError.usage("--section \(section) needs --body: the section's new text (- reads stdin)") }
-            return PartialEdit.section(section, in: task.body, with: body).trimmingCharacters(in: .newlines)
+            return try PartialEdit.section(section, in: task.body, with: body).trimmingCharacters(in: .newlines)
         }
         if let old {
             guard body == nil else { throw AgentError.usage("--replace changes one text and --body all of it: one at a time") }
@@ -627,8 +634,11 @@ enum AgentCommands {
             return try PartialEdit.replace(old, with: new, in: task.body, what: "\(task.key)'s description").trimmingCharacters(in: .newlines)
         }
         guard args.string("with") == nil else { throw AgentError.usage("--with goes with --replace \"the text to change\"") }
-        guard let body else { return nil }
+        guard let body = clear ? "" : body else { return nil }
         let new = body.trimmingCharacters(in: .newlines)
+        guard clear || !new.trimmingCharacters(in: .whitespaces).isEmpty else {
+            throw AgentError.usage("--body is empty: give the description (- reads stdin), or empty it on purpose with --clear")
+        }
         if digest(new) != digest(task.body), try args.bool("force") != true, let session = args.string(sessionArg),
            let seen = reads[session]?[task.id], seen != digest(task.body) {
             throw AgentError.stale("\(task.key)'s description changed since this session read it: the user or another session edited it. "
@@ -986,9 +996,9 @@ extension AgentCommands {
                     && (args.string("tag").map { tag in task.tags.contains(tag.replacingOccurrences(of: "#", with: "")) } ?? true)
             }.map { $0.agentJSON(model) }
         case "prs":
-            // As on the page: Reviews (every one, whatever its filter, but those in Later), then Yours, then the other linked ones.
+            // As on the page: Reviews (every one, whatever its filter, but those in Later), then Yours (dismissed ones too), then the other linked ones.
             let reminded = model.inLater
-            let reviews = model.allReviewRequests.filter { !reminded.contains($0.url) }, yours = model.ownPullRequests
+            let reviews = model.allReviewRequests.filter { !reminded.contains($0.url) }, yours = model.allOwnPullRequests
             let shown = Set((reviews + yours).map(\.url))
             let others = (model.github?.items ?? []).filter { !shown.contains($0.url) && (all || $0.state == .open || $0.state == .draft) }
             @MainActor func json(_ item: GitHubItem, card: String?) -> JSONObject {
@@ -1171,10 +1181,15 @@ extension AgentCommands {
             guard args.string("body") == nil, args.string("section") == nil else { throw AgentError.usage("--replace changes one text: leave out --body and --section") }
             guard let new = args.string("with") else { throw AgentError.usage("--replace needs --with: what it becomes (\"\" removes it)") }
             text = try PartialEdit.replace(old, with: new, in: current, what: file.name)
+        } else if try args.bool("clear") == true {
+            guard args.string("body") == nil, try args.bool("append") != true else { throw AgentError.usage("--clear empties: leave out --body and --append") }
+            text = try args.string("section").map { try PartialEdit.removing($0, from: current, what: file.name) } ?? ""
         } else {
             guard let body = args.string("body") else { throw AgentError.usage("give the text with --body (- reads stdin), or change one part with --replace \"old\" --with \"new\"") }
             if let section = args.string("section") {
-                text = PartialEdit.section(section, in: current, with: body)
+                text = try PartialEdit.section(section, in: current, with: body)
+            } else if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                throw AgentError.usage("--body is empty: give the text (- reads stdin), or empty the note on purpose with --clear")
             } else if try args.bool("append") == true {
                 text = current.trimmingCharacters(in: .newlines) + "\n\n" + body.trimmingCharacters(in: .newlines) + "\n"
             } else {

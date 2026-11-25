@@ -4,7 +4,7 @@ import HQKit
 /// What the page shows under items, and the PRs' review state.
 extension AppModel {
     /// Dismiss on a review request: out of Needs You and Waiting for You, no longer orange, "Dismissed", until the user's
-    /// review is asked again or a commit lands (T-693).
+    /// review is asked again or a commit lands (T-693). On one of the user's PRs: out of Yours until it changes (T-818).
     func dismissReview(_ url: String) {
         let old = seen["dismiss:\(url)"]
         seen["dismiss:\(url)"] = .now
@@ -18,12 +18,23 @@ extension AppModel {
         registerUndo("Bring Back") { $0.seen["dismiss:\(url)"] = old }
     }
 
-    /// Waits for the user's review but was dismissed: its menus offer Bring Back.
-    func isDismissedReview(_ item: GitHubItem) -> Bool { item.waitsForReview && dismissed(item) }
+    /// A review that waits, or one of the user's PRs, dismissed: its menus offer Bring Back.
+    func isDismissed(_ item: GitHubItem) -> Bool { (item.waitsForReview || item.mine) && dismissed(item) }
 
-    /// Dismissed since its review was last asked and its last commit.
+    /// Its menus offer Dismiss: a review in Needs You, or one of the user's open PRs (T-818).
+    func canDismiss(_ item: GitHubItem) -> Bool {
+        inNeedsYou(item) || item.mine && item.kind == .pullRequest && (item.state == .open || item.state == .draft) && !dismissed(item)
+    }
+
+    /// Dismissed since its review was last asked and its last commit; one of the user's, since its last commit and the
+    /// last review or comment by someone else.
     func dismissed(_ item: GitHubItem) -> Bool {
-        seen["dismiss:\(item.url)"].map { $0 >= max(item.reviewAskedAt, item.lastCommitAt ?? .distantPast) } ?? false
+        guard let at = seen["dismiss:\(item.url)"] else { return false }
+        if item.mine {
+            let others = item.activity.filter { !$0.bot && $0.author != item.author }.map(\.at).max()
+            return at >= max(item.lastCommitAt ?? .distantPast, others ?? .distantPast)
+        }
+        return at >= max(item.reviewAskedAt, item.lastCommitAt ?? .distantPast)
     }
 
     /// After a PR in Reviews, the next one the list shows, with its filter and search, and around; nil when it shows no
@@ -47,7 +58,7 @@ extension AppModel {
 
     /// A PR row's review status, "Dismissed" for one that waits but was dismissed.
     func reviewText(_ item: GitHubItem) -> String {
-        item.waitsForReview && dismissed(item) ? "Dismissed" : PRRow.reviewText(item, waits: waitsForReview(item))
+        isDismissed(item) ? "Dismissed" : PRRow.reviewText(item, waits: waitsForReview(item))
     }
 
     func githubItem(_ url: String?) -> GitHubItem? {
@@ -137,9 +148,14 @@ extension AppModel {
     }
 
     /// The user's open PRs, the latest updated first.
-    var ownPullRequests: [GitHubItem] {
+    var allOwnPullRequests: [GitHubItem] {
         (github?.items ?? []).filter { $0.mine && $0.kind == .pullRequest && ($0.state == .open || $0.state == .draft) && !$0.reviewRequested }
             .sorted { ($0.updatedAt, $0.number) > ($1.updatedAt, $1.number) }
+    }
+
+    /// Yours, as its filter shows them: dismissed ones only under All (T-818).
+    var ownPullRequests: [GitHubItem] {
+        yoursFilter == .all ? allOwnPullRequests : allOwnPullRequests.filter { !dismissed($0) }
     }
 
     /// PRs a session opened, or whose branch and repository are the session's.

@@ -53,7 +53,16 @@ struct PullRequestsSection: View {
                         }
                     }
                     PRGroup(title: "Yours", card: .yours, items: mine, total: model.ownPullRequests.count,
-                            empty: searching ? "No match for “\(model.search)”." : "No open pull requests.", filtered: searching)
+                            empty: searching ? "No match for “\(model.search)”." : "No open pull requests.", filtered: searching) {
+                        @Bindable var model = model
+                        // Always there: it brings back what Dismiss hides (T-818).
+                        FilterPicker(icon: .filter, name: "Yours", value: model.yoursFilter.title, active: model.yoursFilter != .notDismissed,
+                                     help: model.yoursFilter.help) {
+                            Picker("Yours", selection: $model.yoursFilter) {
+                                ForEach(YoursFilter.allCases) { Text($0.title).tag($0) }
+                            }
+                        }
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
