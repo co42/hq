@@ -103,7 +103,10 @@ if [[ -z ${UITEST_ONLY:-}${APP_SNAPSHOT_PAGES:-} && $skip == ",," ]]; then
     [[ -n $gone ]] && { print "WARN  $(print -r -- $gone | wc -l | tr -d ' ') checks of the last green run are gone:"; print -r -- $gone | head -10 | sed 's/^/        /' }
   fi
   (( failed )) || cp $logs/names $names
+  # Each group's time, for uitest.sh to pack its shards: kept from any run whose UI test passed, a slow one too.
+  verdict uitest && grep -h "^GROUP " $logs/uitest.log | awk '{ sub(/s,$/, "", $3); print $2, $3 }' >| $HOME/Library/Developer/HQ/uitest-times
 fi
+grep -h "^WARN  shard " $logs/uitest.log 2>/dev/null
 print "TOTAL $(( SECONDS - started ))s ($mode)"
 
 if (( ! failed )) && [[ $mode == release ]]; then

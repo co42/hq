@@ -274,6 +274,27 @@ extension UITest {
         return menu
     }
 
+    /// The Session menu's items with an arrow key, as a failed check shows them: "Move Up ⇧↑ (on)".
+    private static func menuMoves() -> String {
+        let arrows: [Int: String] = [NSUpArrowFunctionKey: "↑", NSDownArrowFunctionKey: "↓", NSRightArrowFunctionKey: "→", NSLeftArrowFunctionKey: "←"]
+        return (sessionMenu()?.items ?? []).filter { $0.title.hasPrefix("Move") || $0.title == "Indent" || $0.title == "Outdent" }.map { item in
+            let key = item.keyEquivalent.unicodeScalars.first.flatMap { arrows[Int($0.value)] } ?? (item.keyEquivalent.isEmpty ? "no key" : item.keyEquivalent)
+            return "\(item.title) \(item.keyEquivalentModifierMask.contains(.shift) ? "⇧" : "")\(key) (\(item.isEnabled ? "on" : "off"))"
+        }.joined(separator: ", ")
+    }
+
+    /// Every menu bar item on an arrow key, "Format › Move Line Up ⇧↑", for a failed check.
+    private static func arrowItems() -> String {
+        let arrows: Set<Int> = [NSUpArrowFunctionKey, NSDownArrowFunctionKey, NSRightArrowFunctionKey, NSLeftArrowFunctionKey]
+        func walk(_ menu: NSMenu, _ path: String) -> [String] {
+            menu.items.flatMap { item -> [String] in
+                let here = item.keyEquivalent.unicodeScalars.first.map { arrows.contains(Int($0.value)) } == true ? ["\(path)\(item.title)"] : []
+                return here + (item.submenu.map { walk($0, "\(path)\(item.title) › ") } ?? [])
+            }
+        }
+        return NSApp.mainMenu.map { walk($0, "").joined(separator: ", ") } ?? ""
+    }
+
     /// The moves the Session menu lacks, by title, with ⇧ and their arrow.
     private static func menuMissing(_ moves: [(String, Int)]) -> [String] {
         let items = sessionMenu()?.items ?? []
@@ -338,7 +359,7 @@ extension UITest {
         grid.select(id)
         let moves = [("Move Up", NSUpArrowFunctionKey), ("Move Down", NSDownArrowFunctionKey), ("Indent", NSRightArrowFunctionKey), ("Outdent", NSLeftArrowFunctionKey)]
         await check("the Session menu has Move Up ⇧↑, Move Down ⇧↓, Indent ⇧→ and Outdent ⇧← while the cards have the keyboard",
-                    menuMissing(moves).isEmpty, menuMissing(moves).joined(separator: ", "))
+                    menuMissing(moves).isEmpty, menuMissing(moves).joined(separator: ", ") + " missing; the menu has " + menuMoves() + "; on arrows: " + arrowItems() + "; outline keyboard \(model.outlineKeyboard), in the menus \(MenuState.shared.outlineKeyboard), first responder \(ui.window.firstResponder.map { String(describing: type(of: $0)) } ?? "none")")
         await endUndoGroup(model)
         if let menu = sessionMenu(), let down = menu.items.firstIndex(where: { $0.title == "Move Down" }) { menu.performActionForItem(at: down) }
         await check("its Move Down moves the selected card", model.gridRoots.map(\.id).firstIndex(of: id) == index + 1 && undoName(model) == "Move Down")
