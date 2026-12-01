@@ -256,7 +256,13 @@ extension AppModel {
     /// The grid, in the user's order. A Claude outside Ghostty that hasn't had a prompt yet stays off it: the claude daemon
     /// starts spares around background sessions and kills them seconds later (T-354).
     var gridSessions: [SessionItem] {
-        sessions.filter(isOpenCard).sorted { ($0.order, $0.started) < ($1.order, $1.started) }
+        // Reading them makes the views that use the grid follow them.
+        _ = (sessions.count, tasks.count)
+        let versions = [sessionsVersion, tasksVersion]
+        if let gridCache, gridCache.versions == versions { return gridCache.grid }
+        let grid = sessions.filter(isOpenCard).sorted { ($0.order, $0.started) < ($1.order, $1.started) }
+        gridCache = (versions, grid)
+        return grid
     }
 
     private func isOpenCard(_ item: SessionItem) -> Bool {
@@ -265,8 +271,17 @@ extension AppModel {
 
     /// Sessions as teams: a session another one started sits under it (DESIGN.md §4).
     var sessionTree: SessionTree {
-        SessionTree(sessions.map { SessionTree.Node(id: $0.id, parent: $0.parent, order: $0.order, started: $0.started, open: isOpenCard($0)) })
+        _ = (sessions.count, tasks.count)
+        let versions = [sessionsVersion, tasksVersion]
+        if let sessionTreeCache, sessionTreeCache.versions == versions { return sessionTreeCache.tree }
+        Self.sessionTreeBuilds += 1
+        let tree = SessionTree(sessions.map { SessionTree.Node(id: $0.id, parent: $0.parent, order: $0.order, started: $0.started, open: isOpenCard($0)) })
+        sessionTreeCache = (versions, tree)
+        return tree
     }
+
+    /// How many trees were built, for the self-test.
+    static var sessionTreeBuilds = 0
 
     /// The grid's cards: the top-level sessions, and a closed one while a session of its team is open, faded.
     var gridRoots: [SessionItem] {

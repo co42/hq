@@ -548,6 +548,9 @@ final class AppModel {
     @ObservationIgnored var sessionsVersion = 0
     /// Each session's place in `sessions`, by sessions' version.
     @ObservationIgnored var sessionIndexCache: (version: Int, index: [String: Int])?
+    /// The grid's sessions and the teams, by sessions' and tasks' versions: an empty session leaves the grid by its tasks (T-891).
+    @ObservationIgnored var gridCache: (versions: [Int], grid: [SessionItem])?
+    @ObservationIgnored var sessionTreeCache: (versions: [Int], tree: SessionTree)?
     /// The tasks each session works on, by tasks' version.
     @ObservationIgnored var sessionTasksCache: (version: Int, tasks: [String: [Int]])?
     /// Each item's project (`projectLookup`): emptied when what it reads changes.
