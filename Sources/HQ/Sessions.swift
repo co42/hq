@@ -230,7 +230,10 @@ extension AppModel {
 
     func put(_ item: SessionItem) {
         if let index = sessions.firstIndex(where: { $0.id == item.id }) {
-            if sessions[index] != item { sessions[index] = item }
+            if sessions[index] != item {
+                keepsStructure = sessions[index].structure == item.structure
+                sessions[index] = item
+            }
         } else {
             sessions.append(item)
         }
@@ -238,8 +241,8 @@ extension AppModel {
 
     func session(_ id: String?) -> SessionItem? {
         guard let id else { return nil }
-        if sessionIndexCache?.version != sessionsVersion {
-            sessionIndexCache = (sessionsVersion, Dictionary(sessions.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }))
+        if sessionIndexCache?.version != sessionsStructure {
+            sessionIndexCache = (sessionsStructure, Dictionary(sessions.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }))
         }
         // The index follows every change of the sessions: an id it lacks has no session.
         guard let index = sessionIndexCache?.index[id] else { return nil }
@@ -258,10 +261,10 @@ extension AppModel {
     var gridSessions: [SessionItem] {
         // Reading them makes the views that use the grid follow them.
         _ = (sessions.count, tasks.count)
-        let versions = [sessionsVersion, tasksVersion]
-        if let gridCache, gridCache.versions == versions { return gridCache.grid }
+        let versions = [sessionsStructure, tasksVersion]
+        if let gridCache, gridCache.versions == versions { return gridCache.grid.compactMap { session($0) } }
         let grid = sessions.filter(isOpenCard).sorted { ($0.order, $0.started) < ($1.order, $1.started) }
-        gridCache = (versions, grid)
+        gridCache = (versions, grid.map(\.id))
         return grid
     }
 
@@ -272,7 +275,7 @@ extension AppModel {
     /// Sessions as teams: a session another one started sits under it (DESIGN.md §4).
     var sessionTree: SessionTree {
         _ = (sessions.count, tasks.count)
-        let versions = [sessionsVersion, tasksVersion]
+        let versions = [sessionsStructure, tasksVersion]
         if let sessionTreeCache, sessionTreeCache.versions == versions { return sessionTreeCache.tree }
         Self.sessionTreeBuilds += 1
         let tree = SessionTree(sessions.map { SessionTree.Node(id: $0.id, parent: $0.parent, order: $0.order, started: $0.started, open: isOpenCard($0)) })
@@ -522,11 +525,11 @@ extension AppModel {
     var closedSessions: [SessionItem] {
         let recent = now.addingTimeInterval(-14 * 86_400)
         let tree = sessionTree
-        let versions = [sessionsVersion, tasksVersion]
-        if let closedCache, closedCache.versions == versions, closedCache.recent == recent { return closedCache.closed }
+        let versions = [sessionsStructure, tasksVersion]
+        if let closedCache, closedCache.versions == versions, closedCache.recent == recent { return closedCache.closed.compactMap { session($0) } }
         let closed = sessions.filter { ($0.closedAt ?? .distantPast) >= recent && !tree.isShown($0.id) }
             .sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
-        closedCache = (versions, recent, closed)
+        closedCache = (versions, recent, closed.map(\.id))
         return closed
     }
 

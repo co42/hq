@@ -175,7 +175,7 @@ final class AppModel {
     var sessions: [SessionItem] = [] {
         didSet {
             lookupCache = nil
-            sessionsVersion += 1
+            if keepsStructure { keepsStructure = false } else { sessionsStructure += 1 }
             syncMenuSoon()
             saveSessionsSoon()
         }
@@ -552,14 +552,18 @@ final class AppModel {
     @ObservationIgnored var treeCache: (version: Int, tree: TaskTree)?
     @ObservationIgnored var flowCache: (version: Int, flow: TaskFlow)?
     @ObservationIgnored var taskIndex: [Int: Int] = [:]
-    @ObservationIgnored var sessionsVersion = 0
-    /// Each session's place in `sessions`, by sessions' version.
+    /// Counts the changes to the sessions' structure (`SessionItem.Structure`): the teams, the grid's and Closed Sessions'
+    /// order and each session's place in `sessions` hold until it moves (T-891).
+    @ObservationIgnored var sessionsStructure = 0
+    /// `put` replaces a session with one of the same structure: the next change of `sessions` keeps it.
+    @ObservationIgnored var keepsStructure = false
+    /// Each session's place in `sessions`, by their structure.
     @ObservationIgnored var sessionIndexCache: (version: Int, index: [String: Int])?
-    /// The grid's sessions and the teams, by sessions' and tasks' versions: an empty session leaves the grid by its tasks (T-891).
-    @ObservationIgnored var gridCache: (versions: [Int], grid: [SessionItem])?
+    /// The grid's sessions and the teams, by the sessions' structure and the tasks' version: tasks keep a session on the grid (T-891).
+    @ObservationIgnored var gridCache: (versions: [Int], grid: [SessionItem.ID])?
     @ObservationIgnored var sessionTreeCache: (versions: [Int], tree: SessionTree)?
     /// Closed Sessions, by the same versions and the clock.
-    @ObservationIgnored var closedCache: (versions: [Int], recent: Date, closed: [SessionItem])?
+    @ObservationIgnored var closedCache: (versions: [Int], recent: Date, closed: [SessionItem.ID])?
     /// The tasks each session works on, by tasks' version.
     @ObservationIgnored var sessionTasksCache: (version: Int, tasks: [String: [Int]])?
     /// Each item's project (`projectLookup`): emptied when what it reads changes.

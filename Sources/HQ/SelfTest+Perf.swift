@@ -8,17 +8,27 @@ extension SelfTest {
         guard var session = model.gridSessions.first else { return check("the page's perf checks have a session on the grid", false) }
         // A toolbar render, the menus and the grid read the teams and the grid many times per change: built once.
         let builds = AppModel.sessionTreeBuilds
-        session.toolInput = "perf check"
+        session.customName = "Perf check"
         model.put(session)
         for _ in 0..<20 { _ = (model.sessionTree.roots.count, model.gridSessions.count, model.closedSessions.count, model.gridRoots.count) }
-        check("a session change builds the teams once, however often they're read", AppModel.sessionTreeBuilds - builds == 1,
+        check("a session renamed builds the teams once, however often they're read", AppModel.sessionTreeBuilds - builds == 1,
               "\(AppModel.sessionTreeBuilds - builds) built")
+        // A tool call changes what the session shows, not where it is: the teams stay, the grid shows the new call.
+        let still = AppModel.sessionTreeBuilds
+        for round in 0..<20 {
+            session.tool = "Bash"
+            session.toolInput = "perf check \(round)"
+            model.put(session)
+            _ = (model.sessionTree.roots.count, model.closedSessions.count, model.gridRoots.count)
+        }
+        check("20 tool calls build no team, and the grid shows the last one", AppModel.sessionTreeBuilds == still
+              && model.gridSessions.first { $0.id == session.id }?.toolInput == "perf check 19", "\(AppModel.sessionTreeBuilds - still) built")
         // Cached, they still follow the change: a view that read them is redrawn and reads the new one.
         let redrawn = PerfFlag()
         withObservationTracking { _ = (model.gridSessions.count, model.sessionTree.roots.count) } onChange: { redrawn.on = true }
-        session.customName = "Perf check"
+        session.customName = "Perf check again"
         model.put(session)
-        check("a session change still redraws the grid, which shows it", redrawn.on && model.gridSessions.contains { $0.customName == "Perf check" },
+        check("a session change still redraws the grid, which shows it", redrawn.on && model.gridSessions.contains { $0.customName == "Perf check again" },
               "redrawn \(redrawn.on)")
         // The menus follow once a turn of the main loop, however many changes came in it.
         model.flushMenu()
