@@ -220,6 +220,9 @@ final class AppModel {
     }
     /// The row the center has selected: a notification's id, or `session:<id>` for one that waits.
     var noticeSelection: String?
+    /// The toolbar's Reminders popover shows (T-893), and the reminder it has selected.
+    var remindersShown = false
+    var reminderSelection: UUID?
     /// Remind Me… on a task, a PR, a file or an artifact: what the New Reminder sheet opening now links (T-343).
     var reminderAbout: ModalRoute?
     /// How often HQ asked GitHub to poll soon, for the self-test.

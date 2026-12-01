@@ -228,6 +228,24 @@ enum SelfTest {
               && model.notices(in: .later).contains { $0.id == reminder.id })
         model.editReminder(reminder.id, text: "Call noor now", due: nil, level: .important)
         check("with no time, it's due now", model.notices(in: .needsYou).contains { $0.id == reminder.id })
+        // T-893: the toolbar's Reminders: due ones first, then later ones; a mark, a face or a banner open it on the reminder.
+        check("Reminders lists it as due, orange since it's important", model.dueReminders.contains { $0.id == reminder.id } && model.urgentReminders
+              && model.remindersSummary.contains("due"), model.remindersSummary)
+        model.showReminder(model.notices.first { $0.id == reminder.id } ?? reminder)
+        check("its mark opens the Reminders popover on it", model.remindersShown && model.reminderSelection == reminder.id && model.modal == nil)
+        model.remindersShown = false
+        model.addReminder("Water the plants", at: .now.addingTimeInterval(7200), important: false)
+        let added = model.notices.last { $0.text == "Water the plants" }
+        check("the popover's field adds one at its time, selected", added?.dueAt != nil && model.upcomingReminders.contains { $0.id == added?.id }
+              && model.reminderSelection == added?.id)
+        if let added { model.removeNotice(added.id) }
+        check("In 1 Hour on its banner puts it off an hour", model.actOnBanner("hour", opens: "notice:\(reminder.id.uuidString)")
+              && model.upcomingReminders.contains { $0.id == reminder.id })
+        check("Done on its banner completes it; a click on the banner itself isn't an action",
+              model.actOnBanner("done", opens: "notice:\(reminder.id.uuidString)") && model.notices.first { $0.id == reminder.id }?.readAt != nil
+              && !model.actOnBanner("com.apple.UNNotificationDefaultActionIdentifier", opens: "notice:\(reminder.id.uuidString)"))
+        model.setDone(reminder.id, false)
+        model.editReminder(reminder.id, text: "Call noor now", due: nil, level: .important)
         for row in model.notices where row.readAt == nil && row.kind != .reminder { model.markRead(row.id) }
         for row in model.notices where row.kind == .reminder && row.dueAt == nil { model.setDone(row.id, true) }
         // T-893: what people wrote on a PR since the user last looked shows on its row; GitHub adds no notification.

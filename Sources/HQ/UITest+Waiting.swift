@@ -3,7 +3,7 @@ import HQKit
 
 extension UITest {
     /// The toolbar's who waits (T-655): the faces of what waits on the user, newest first, three then "+n", reviews out;
-    /// a click focuses the session's terminal and reads its pings, a reminder opens the center on it; nothing when
+    /// a click focuses the session's terminal and reads its pings, a reminder opens the Reminders popover on it (T-893); nothing when
     /// nothing waits.
     static func waitingFaces(_ model: AppModel, _ ui: Driver) async {
         model.closeModal()
@@ -47,15 +47,16 @@ extension UITest {
             model.markRead(merged.id)
         }
 
-        // A due important reminder: its tile; a click opens the center on it.
+        // A due important reminder: its tile; a click opens the Reminders popover on it (T-893).
         let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1), level: .important)
         let key = "waiting:notice:\(reminder.id.uuidString)"
         await ui.until(2) { ui.anchor(key) != nil }
         await ui.click(ui.anchor(key))
-        await ui.until(2) { model.modal == .notifications }
-        await check("a click on a reminder opens the center on it", model.modal == .notifications && model.noticeSelection == reminder.id.uuidString,
-                    "\(String(describing: model.modal)), \(model.noticeSelection ?? "-")")
-        model.closeModal()
+        await ui.until(2) { ui.popoverWindow("reminders-popover") != nil }
+        await check("a click on a reminder opens the Reminders popover on it", model.remindersShown && model.reminderSelection == reminder.id
+                    && ui.popoverWindow("reminders-popover") != nil, "\(model.remindersShown), \(String(describing: model.reminderSelection))")
+        model.remindersShown = false
+        await ui.settle(0.3)
         model.notices.removeAll { $0.id == reminder.id }
 
         // Nothing waits: no group.
@@ -68,7 +69,7 @@ extension UITest {
         }
         for index in model.notices.indices where model.notices[index].level == .important { model.notices[index].readAt = .now }
         await ui.until(2) { ui.anchor("waiting") == nil }
-        await check("nothing waits: who waits is gone, the bell stays", ui.anchor("waiting") == nil && ui.anchor("bell") != nil && !model.waitingReviews.isEmpty)
+        await check("nothing waits: who waits is gone, Reminders stays", ui.anchor("waiting") == nil && ui.anchor("reminders") != nil && !model.waitingReviews.isEmpty)
         model.sessions = sessions
         model.notices = notices
         await ui.settle(0.3)

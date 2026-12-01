@@ -504,11 +504,9 @@ extension UITest {
     static func notificationCenter(_ model: AppModel, _ ui: Driver) async {
         model.closeModal()
         await ui.settle(0.5)
-        await check("the toolbar has the bell, breathing while something needs the user", ui.anchor("bell") != nil && model.bellBreathes)
-        await ui.click(ui.anchor("bell"))
+        model.openCenter()
         await ui.until(2) { model.modal == .notifications }
-        await check("a click on the bell opens the center", model.modal == .notifications, "\(String(describing: model.modal))")
-        await check("and the bell stops breathing", !model.bellBreathes)
+        await check("the center opens", model.modal == .notifications, "\(String(describing: model.modal))")
         await check("a session that waits shows in Needs You with Focus", model.blockedSessions.allSatisfy { ui.anchor("blocked:\($0.id)") != nil })
         await check("a PR that waits for the user's review stands in Needs You, with Later (T-319)", !model.waitingReviews.isEmpty
               && model.waitingReviews.allSatisfy { ui.anchor("review:\($0.url)") != nil && ui.anchor("review-later:\($0.url)") != nil },

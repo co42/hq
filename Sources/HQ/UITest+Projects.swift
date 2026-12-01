@@ -78,9 +78,9 @@ extension UITest {
                 let frame = UITest.anchors["projects"]?.compactMap(\.view).last { $0.window === ui.window }?.frame ?? .zero
                 // The button: its words, their padding and the menu's own inset, a toolbar item's height.
                 await check("at \(Int(width)) pt, \(name), the Projects button sits in the bell and New's glass, a long name cut",
-                            platter("projects") != nil && platter("projects") === platter("bell") && platter("bell") === platter("new")
+                            platter("projects") != nil && platter("projects") === platter("reminders") && platter("reminders") === platter("new")
                             && frame.width <= Metric.projectsLabel + 2 * Space.sm + Metric.sectionBarItem && frame.width < uncut,
-                            "\(model.projectFilterLabel ?? "no label"), \(Int(frame.width)) pt wide, platters \(String(describing: platter("bell")?.frame)) \(String(describing: platter("projects")?.frame))")
+                            "\(model.projectFilterLabel ?? "no label"), \(Int(frame.width)) pt wide, platters \(String(describing: platter("reminders")?.frame)) \(String(describing: platter("projects")?.frame))")
             }
         }
         model.projectFilter = .all

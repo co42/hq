@@ -331,13 +331,17 @@ struct CockpitToolbar: ToolbarContent {
             // Its own glass, with the section in view highlighted inside it.
             .sharedBackgroundVisibility(.hidden)
         }
-        ToolbarItem(id: "bell", placement: .navigation) {
-            NotificationBell(needs: model.importantCount, updates: model.updateCount, breathing: model.bellBreathes) { model.openCenter(from: "the bell") }
+        // Where the bell was (T-893): the reminders, due ones counted, in a popover.
+        ToolbarItem(id: "reminders", placement: .navigation) {
+            RemindersButton(due: model.dueReminders.count, urgent: model.urgentReminders) { model.remindersShown.toggle() }
                 .id(zoom)
-                .help("\(model.noticeSummary). Open the notifications (⌘J)")
-                .uiTestAnchor("bell")
+                .help("\(model.remindersSummary). Show your reminders (⌘J)")
+                .popover(isPresented: Binding(get: { model.remindersShown }, set: { model.remindersShown = $0 }), arrowEdge: .bottom) {
+                    RemindersPopover().environment(model)
+                }
+                .uiTestAnchor("reminders")
         }
-        // Right of the bell at every width, the section bar there or not.
+        // Right of Reminders at every width, the section bar there or not.
         ToolbarItem(id: "new", placement: .navigation) {
             Menu {
                 Button("New Task…") { model.beginTask(.todo) }

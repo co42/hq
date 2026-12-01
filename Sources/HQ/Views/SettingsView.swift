@@ -329,7 +329,7 @@ struct KeysSettings: View {
         ("Next or previous section: Sessions, Pull Requests, Tasks, Files", "Tab  ⇧Tab"),
         ("Select in a section, open", "↑  ↓, Return or Space"),
         ("Copy the selected item’s line", "⌘C"),
-        ("Notifications", "⌘J"),
+        ("Reminders", "⌘J"),
         ("New Reminder…", "⌃⌘R"),
         ("New Task…", "⌘N"),
         ("New Backlog Task…", "⌥⌘N"),

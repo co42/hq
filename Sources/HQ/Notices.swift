@@ -254,7 +254,7 @@ extension AppModel {
     }
 
     /// A face in who waits clicked: a running session's terminal, its pings read; a closed one's window, its ping on top;
-    /// else the center on its row.
+    /// a reminder, the Reminders popover on it.
     func focusWaiting(_ item: WaitingItem) {
         if let session = item.session, session.isRunning {
             for ping in item.pings { markRead(ping.id, by: "a click on its face") }
@@ -262,8 +262,7 @@ extension AppModel {
         } else if let session = item.session {
             open(.session(session.id))
         } else {
-            openCenter()
-            noticeSelection = item.pings.first.map(\.id.uuidString) ?? item.session.map { "session:\($0.id)" }
+            showReminders(selecting: item.pings.first?.id)
         }
     }
 
@@ -296,13 +295,12 @@ extension AppModel {
     func reminderMark(_ notice: Notice) -> (due: Bool, help: String) {
         let due = notice.dueAt.map { $0 <= now } ?? true
         let when = due ? "due" : ReminderTime.describe(notice.dueAt ?? now, now: now)
-        return (due, "Reminder, \(when): \(MarkdownLine.plain(notice.text)). Click to see it in the notifications")
+        return (due, "Reminder, \(when): \(MarkdownLine.plain(notice.text)). Click to see it in your reminders")
     }
 
-    /// A reminder's mark clicked: the center, on that reminder.
+    /// A reminder's mark clicked: the Reminders popover, on that reminder (T-893).
     func showReminder(_ notice: Notice) {
-        openCenter()
-        noticeSelection = notice.id.uuidString
+        showReminders(selecting: notice.id)
     }
 
     /// A banner clicked: HQ in front on the center; window.log says how long each step took (T-683).
@@ -330,6 +328,10 @@ extension AppModel {
             open(.github(url))
             what = "its PR"
             Self.bannerOpened.append("review \(url)")
+        } else if let notice, notice.kind == .reminder {
+            showReminders(selecting: notice.id)
+            what = "the reminders"
+            Self.bannerOpened.append("reminders \(notice.id.uuidString)")
         } else if let sessionID, session(sessionID) != nil {
             // A closed session's ping: its window, the ping on top (T-893).
             open(.session(sessionID))
@@ -628,7 +630,8 @@ extension AppModel {
         let body = MarkdownLine.plain(row.text)
         let opens = "notice:\(row.id.uuidString)"
         guard row.kind == .session, let tty = session(row.source)?.tty else {
-            return postBanner(id: row.id.uuidString, title: title, body: body, opens: opens, why: row.kind == .session ? "no terminal known" : nil)
+            return postBanner(id: row.id.uuidString, title: title, body: body, opens: opens, why: row.kind == .session ? "no terminal known" : nil,
+                              reminder: row.kind == .reminder)
         }
         Task { [weak self] in
             guard let self else { return }
@@ -681,7 +684,7 @@ extension AppModel {
     }
 
     /// `opens`: what a click on it opens, "session:<id>", "review:<url>" or "notice:<id>" (T-690). `why`: why it shows, in notices.log.
-    func postBanner(id: String, title: String, body: String, opens: String, why: String? = nil) {
+    func postBanner(id: String, title: String, body: String, opens: String, why: String? = nil, reminder: Bool = false) {
         let line = "\(title) → \(opens)\(why.map { ": \($0)" } ?? "")"
         if Store.isOverridden {
             AppLog.write("banner shown: \(line)", to: "notices.log")
@@ -697,6 +700,10 @@ extension AppModel {
             content.body = body
             content.sound = .default
             content.userInfo = ["opens": opens]
+            if reminder {
+                center.setNotificationCategories([AppModel.reminderCategory])
+                content.categoryIdentifier = AppModel.reminderCategory.identifier
+            }
             do {
                 try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
                 AppLog.write("banner shown: \(line)", to: "notices.log")
@@ -721,6 +728,9 @@ final class BannerDelegate: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let clicked = CACurrentMediaTime()
         let opens = response.notification.request.content.userInfo["opens"] as? String
-        await MainActor.run { model?.openFromBanner(clicked: clicked, opens: opens) }
+        let action = response.actionIdentifier
+        await MainActor.run {
+            if model?.actOnBanner(action, opens: opens) != true { model?.openFromBanner(clicked: clicked, opens: opens) }
+        }
     }
 }

@@ -348,6 +348,9 @@ nonisolated enum Metric {
     static var rowChecks: CGFloat { 36 * Zoom.factor }
     /// A PR row's new comments: a bubble and how many (T-893).
     static var rowNew: CGFloat { 32 * Zoom.factor }
+    /// The toolbar's Reminders popover (T-893): its width, and how tall its list grows before it scrolls.
+    static var remindersWidth: CGFloat { 360 * Zoom.factor }
+    static var remindersHeight: CGFloat { 420 * Zoom.factor }
     /// A PR group's label line in the inbox (T-868).
     static var prGroupLabel: CGFloat { 20 * Zoom.factor }
     static var rowKey: CGFloat { 52 * Zoom.factor }

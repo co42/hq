@@ -84,7 +84,7 @@ extension UITest {
         }
 
         // The notification center: a face, Later, Focus.
-        await ui.click(ui.anchor("bell"))
+        model.openCenter()
         await ui.until(2) { model.modal == .notifications }
         await ui.settle(0.5)
         let sheet = ui.window.attachedSheet ?? ui.window
