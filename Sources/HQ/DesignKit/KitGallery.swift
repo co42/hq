@@ -109,12 +109,12 @@ struct KitGallery: View {
                 }
             }
             section("Pull request rows") {
-                if let github = model.github {
-                    PRGroup(title: "Reviews", card: .reviews, items: github.items.filter(\.reviewRequested), total: 3, empty: "Nothing waits.")
+                if model.github != nil {
+                    PRInbox(inbox: model.prInbox)
+                        .frame(width: 900) // grid: ok a gallery sample's width
+                    PRInbox(inbox: model.prInbox, wide: false)
                         .frame(width: 600)
-                    PRGroup(title: "Yours", card: .yours, items: github.items.filter { $0.mine && !$0.reviewRequested }, total: 4, empty: "No PRs.")
-                        .frame(width: 600)
-                    PRGroup(title: "Empty", card: .reviews, items: [], total: 0, empty: "Nothing waits for your review.")
+                    PRInbox(inbox: [:])
                         .frame(width: 600)
                 }
             }

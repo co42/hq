@@ -56,40 +56,20 @@ struct StartDraft: Hashable {
 }
 
 /// The Backlog's filter bar.
-/// Which reviews the Pull Requests' Reviews card lists.
-enum ReviewFilter: String, CaseIterable, Identifiable {
-    case notApproved, waiting, all
+/// What the Pull Requests' inbox lists (DESIGN.md §6, T-868): what's active, or all of it.
+enum PRFilter: String, CaseIterable, Identifiable {
+    case active, all
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .notApproved: "Not Approved"
-        case .waiting: "Waiting for You"
+        case .active: "Active"
         case .all: "All"
         }
     }
     var help: String {
         switch self {
-        case .notApproved: "Open pull requests you review that nobody approved yet, you included"
-        case .waiting: "Only those that wait for your review"
-        case .all: "Every open pull request you review, approved ones too"
-        }
-    }
-}
-
-/// Which of the user's own PRs the Yours card lists (T-818).
-enum YoursFilter: String, CaseIterable, Identifiable {
-    case notDismissed, all
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .notDismissed: "Not Dismissed"
-        case .all: "All"
-        }
-    }
-    var help: String {
-        switch self {
-        case .notDismissed: "Your open pull requests, but those you dismissed and that haven't changed since"
-        case .all: "Every open pull request of yours, dismissed ones too"
+        case .active: "Reviews nobody approved yet, you included, and your pull requests but those you dismissed that haven't changed since"
+        case .all: "Every open pull request you review or wrote, approved and dismissed ones too"
         }
     }
 }
@@ -276,13 +256,9 @@ final class AppModel {
             syncMenu()
         }
     }
-    /// Which reviews the Reviews card lists, remembered.
-    var reviewFilter = Prefs.defaults.string(forKey: "prs.reviewFilter").flatMap(ReviewFilter.init(rawValue:)) ?? .notApproved {
-        didSet { remember(reviewFilter.rawValue, as: "prs.reviewFilter") }
-    }
-    /// Which of the user's PRs the Yours card lists, remembered (T-818).
-    var yoursFilter = Prefs.defaults.string(forKey: "prs.yoursFilter").flatMap(YoursFilter.init(rawValue:)) ?? .notDismissed {
-        didSet { remember(yoursFilter.rawValue, as: "prs.yoursFilter") }
+    /// What the Pull Requests' inbox lists, remembered (T-868).
+    var prFilter = Prefs.defaults.string(forKey: "prs.filter").flatMap(PRFilter.init(rawValue:)) ?? .active {
+        didSet { remember(prFilter.rawValue, as: "prs.filter") }
     }
     /// Claude Code's own model and effort, which the Model and Effort pop-ups name: read as Start a Session and Roles open.
     var claudeDefaults: (model: String?, effort: String?) = (nil, nil)
@@ -832,8 +808,7 @@ final class MenuState: ObservableObject {
     @Published private(set) var restartIdleCount = 0
     @Published private(set) var hasClosed = false
     @Published private(set) var github = false
-    @Published private(set) var reviewFilter = ReviewFilter.notApproved
-    @Published private(set) var yoursFilter = YoursFilter.notDismissed
+    @Published private(set) var prFilter = PRFilter.active
     @Published private(set) var pinnedOnly = false
     @Published private(set) var projectRows: [AppModel.ProjectRow] = []
     @Published private(set) var projectsFiltered = false
@@ -926,8 +901,7 @@ final class MenuState: ObservableObject {
         set(\.folded, model.folded)
         set(\.inModal, modalTask != nil)
         set(\.github, model.github != nil)
-        set(\.reviewFilter, model.reviewFilter)
-        set(\.yoursFilter, model.yoursFilter)
+        set(\.prFilter, model.prFilter)
         set(\.pinnedOnly, model.pinnedOnly)
         set(\.projectRows, model.projectRows)
         set(\.projectsFiltered, model.projectFilter.isFiltering)

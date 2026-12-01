@@ -401,11 +401,18 @@ struct KindTile: View {
     var size = Metric.kindTile
 
     var body: some View {
-        icon.image
-            .font(.system(size: size * 0.5, weight: .bold))
+        glyph
             .foregroundStyle(Ink.onTile)
             .frame(width: size, height: size)
             .tileFill(tint, radius: Radius.kindTile)
+    }
+
+    @ViewBuilder private var glyph: some View {
+        if icon.isDrawn {
+            icon.image.resizable().frame(width: size * 0.6, height: size * 0.6)
+        } else {
+            icon.image.font(.system(size: size * 0.5, weight: .bold))
+        }
     }
 }
 

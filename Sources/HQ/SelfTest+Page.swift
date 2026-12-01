@@ -44,27 +44,27 @@ extension SelfTest {
         // Show N More: the rows the keys walk are the rows the card shows, past the fifth too.
         let search = model.search
         model.search = ""
-        let cards: [RowCard] = [.reviews, .yours, .files, .artifacts]
+        let cards: [RowCard] = [.review, .fix, .merge, .waiting, .files, .artifacts]
         let folded = cards.map { model.shown(model.cardRoutes($0), in: $0).count }
         model.expandedCards = Set(cards)
         let open = cards.map { model.shown(model.cardRoutes($0), in: $0).count }
         check("Show N More opens a card to all its rows, and the keys walk them",
               open == cards.map { model.cardRoutes($0).count } && folded == cards.map { min(PRCards.shown, model.cardRoutes($0).count) }
-              && model.sectionRoutes(.pullRequests).count == open[0] + open[1] && model.sectionRoutes(.files).count == open[2] + open[3],
+              && model.sectionRoutes(.pullRequests).count == open[0..<4].reduce(0, +) && model.sectionRoutes(.files).count == open[4] + open[5],
               "folded \(folded), open \(open)")
         model.expandedCards = []
 
         // Stacked PRs (T-570): image-sync #80 to #85, each on the one before, together where #82 sat, base first.
         let pr = { (n: Int) in ModalRoute.github("https://github.com/acme/image-sync/pull/\(n)").selectionKey }
-        let yours = model.cardRoutes(.yours).map(\.selectionKey)
-        check("a stack's PRs sit together in Yours, its base first, where its newest PR was",
+        let yours = model.cardRoutes(.fix).map(\.selectionKey)
+        check("a stack's PRs sit together in their base's group, Fix, its base first, where its newest PR was",
               Array(yours.dropFirst().prefix(6)) == (80...85).map(pr), "\(yours)")
         // T-767: five rows at rest, whatever the stacks; one cut at the fifth goes on behind Show N More.
         let drawn = { (card: RowCard) in model.shownStacks(model.prStacks(card), in: card) }
         check("a folded PR card shows its first five rows, a stack cut at the fifth",
-              drawn(.yours).joined().count == PRCards.shown && drawn(.yours).last?.map(\.number) == [80, 81, 82, 83]
-              && model.shown(yours, in: .yours).count == PRCards.shown && drawn(.reviews).joined().count <= PRCards.shown,
-              "\(drawn(.yours).map { $0.map(\.number) }), \(model.shown(yours, in: .yours).count) of \(yours.count) rows walked")
+              drawn(.fix).joined().count == PRCards.shown && drawn(.fix).last?.map(\.number) == [80, 81, 82, 83]
+              && model.shown(yours, in: .fix).count == PRCards.shown && drawn(.review).joined().count <= PRCards.shown,
+              "\(drawn(.fix).map { $0.map(\.number) }), \(model.shown(yours, in: .fix).count) of \(yours.count) rows walked")
         model.search = search
     }
 }

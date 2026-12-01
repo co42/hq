@@ -108,18 +108,17 @@ enum SelfTest {
             model.putReviewLater(review.url, until: nil)
             check("Bring Back Now returns it to Needs You", model.waitingReviews.contains { $0.url == review.url } && model.laterReviews.isEmpty)
             model.dismissReview(review.url)
-            let filter = model.reviewFilter
-            model.reviewFilter = .waiting
-            let inWaiting = model.reviewRequests.contains { $0.url == review.url }
-            model.reviewFilter = .notApproved
-            let inNotApproved = model.reviewRequests.contains { $0.url == review.url }
-            model.reviewFilter = .all
+            let filter = model.prFilter
+            model.prFilter = .active
+            let inActive = model.reviewRequests.contains { $0.url == review.url }
+            model.prFilter = .all
             let inAll = model.reviewRequests.contains { $0.url == review.url }
-            model.reviewFilter = filter
-            check("Dismiss takes it out of Needs You and Waiting for You, no longer orange, \"Dismissed\" (T-693)",
-                  !model.waitingReviews.contains { $0.url == review.url } && model.importantCount == 7 && !model.waitsForReview(review) && !inWaiting
-                    && model.reviewText(review) == "Dismissed", model.reviewText(review))
-            check("a dismissed review still shows under Not Approved and All", inNotApproved && inAll, "not approved \(inNotApproved), all \(inAll), approved \(review.approved), later \(model.inLater.contains(review.url))")
+            model.prFilter = filter
+            check("Dismiss takes it out of Needs You and the Review group, no longer orange, \"Dismissed\" (T-693, T-868)",
+                  !model.waitingReviews.contains { $0.url == review.url } && model.importantCount == 7 && !model.waitsForReview(review)
+                    && model.prGroup(review) == .waiting && model.reviewText(review) == "Dismissed", model.reviewText(review))
+            check("a dismissed review still shows under Active and All, in Waiting on others", inActive && inAll,
+                  "active \(inActive), all \(inAll), approved \(review.approved), later \(model.inLater.contains(review.url))")
             model.undoManager?.undo()
             check("and Undo brings it back", model.waitingReviews.contains { $0.url == review.url })
             model.dismissReview(review.url)
@@ -138,17 +137,17 @@ enum SelfTest {
             model.github = saved
             model.undoManager?.undo()
         }
-        // T-818: Dismiss on one of the user's PRs hides it from Yours until it changes; Yours' All shows it, "Dismissed".
+        // T-818: Dismiss on one of the user's PRs hides it from the inbox until it changes; All shows it, "Dismissed".
         if let own = model.ownPullRequests.first {
-            let filter = model.yoursFilter
-            model.yoursFilter = .notDismissed
+            let filter = model.prFilter
+            model.prFilter = .active
             model.dismissReview(own.url)
             let hidden = !model.ownPullRequests.contains { $0.url == own.url }
-            model.yoursFilter = .all
-            check("Dismiss takes one of the user's PRs out of Yours; All shows it, \"Dismissed\" (T-818)",
+            model.prFilter = .all
+            check("Dismiss takes one of the user's PRs out of the inbox; All shows it, \"Dismissed\" (T-818)",
                   hidden && model.ownPullRequests.contains { $0.url == own.url } && model.reviewText(own) == "Dismissed" && model.isDismissed(own),
                   "hidden \(hidden), \(model.reviewText(own))")
-            model.yoursFilter = .notDismissed
+            model.prFilter = .active
             let saved = model.github
             if var commented = saved, let index = commented.items.firstIndex(where: { $0.url == own.url }) {
                 commented.items[index].activity.append(.init(kind: .commented, author: "a-bot[bot]", bot: true, at: .now.addingTimeInterval(60)))
@@ -167,7 +166,7 @@ enum SelfTest {
             model.github = saved
             model.undoManager?.undo()
             check("and Undo brings it back", model.ownPullRequests.contains { $0.url == own.url })
-            model.yoursFilter = filter
+            model.prFilter = filter
         } else {
             check("the seed has a PR of the user's", false)
         }
@@ -1116,35 +1115,42 @@ enum SelfTest {
             if let next { model.deleteTasks([next.id]) }
             model.deleteFile(file.id)
         }
-        // Reviews: what nobody approved by default, reviewed ones included; what waits; or all.
+        // The inbox (T-868): Active lists what nobody approved, reviewed ones included; All, approved ones too.
         let github = model.github
-        let filter = model.reviewFilter
+        let filter = model.prFilter
         if model.github == nil { model.github = GitHubService.fixture() }
-        model.reviewFilter = .notApproved
-        let notApproved = model.reviewRequests
-        model.reviewFilter = .waiting
-        let waiting = model.reviewRequests
-        model.reviewFilter = .all
+        model.prFilter = .active
+        let active = model.reviewRequests
+        let inbox = model.prInbox
+        model.prFilter = .all
         let all = model.reviewRequests
-        check("Reviews lists what nobody approved, reviewed ones too, by default", !notApproved.isEmpty
-              && notApproved.allSatisfy { !$0.approved } && notApproved.contains { !model.waitsForReview($0) }
-              && all.count > notApproved.count, "\(notApproved.count) of \(all.count)")
-        check("Reviews' Waiting for You lists only what waits", !waiting.isEmpty && waiting.allSatisfy(model.waitsForReview)
-              && waiting.count < notApproved.count)
-        check("Reviews lists the latest asked first", all.map(\.reviewAskedAt) == all.map(\.reviewAskedAt).sorted(by: >),
+        check("Active lists the reviews nobody approved, reviewed ones too", !active.isEmpty
+              && active.allSatisfy { !$0.approved } && active.contains { !model.waitsForReview($0) }
+              && all.count > active.count, "\(active.count) of \(all.count)")
+        let grouped = { (kind: PRGroupKind) in inbox[kind]?.map { $0[0] } ?? [] }
+        check("the inbox groups by what to do: Review what waits, Fix changes requested or failed checks, Merge what's approved",
+              !grouped(.review).isEmpty && grouped(.review).allSatisfy(model.waitsForReview)
+              && grouped(.fix).allSatisfy { $0.mine && ($0.review == .changesRequested || $0.checks == .failed) }
+              && grouped(.merge).allSatisfy { $0.mine && $0.review == .approved && $0.checks != .failed }
+              && !grouped(.waiting).isEmpty, PRGroupKind.allCases.map { "\($0): \(grouped($0).map(\.number))" }.joined(separator: ", "))
+        check("each group lists the latest first", PRGroupKind.allCases.allSatisfy { kind in
+            let dates = grouped(kind).map { $0.mine && !$0.reviewRequested ? $0.updatedAt : $0.reviewAskedAt }
+            return dates == dates.sorted(by: >)
+        })
+        check("reviews come the latest asked first", all.map(\.reviewAskedAt) == all.map(\.reviewAskedAt).sorted(by: >),
               all.map { "\($0.number)" }.joined(separator: " "))
         let mine = model.ownPullRequests
-        check("Yours lists the latest updated first", mine.count > 1 && mine.map(\.updatedAt) == mine.map(\.updatedAt).sorted(by: >),
+        check("the user's own come the latest updated first", mine.count > 1 && mine.map(\.updatedAt) == mine.map(\.updatedAt).sorted(by: >),
               mine.map { "\($0.number)" }.joined(separator: " "))
         check("a chip's selection key names its link", ModalRoute(selectionKey: ModalRoute.github("https://github.com/a/b/pull/1").chipKey(task: 12))
               == .github("https://github.com/a/b/pull/1") && ModalRoute(selectionKey: "task:12") == nil)
-        // hq ls prs: as on the page, every review then Yours, each with its status.
+        // hq ls prs: as on the page, by group, each with its status.
         let listed = (agent("ls", ["kind": "prs"])["prs"] as? [JSONObject]) ?? []
-        let cards = listed.compactMap { $0["card"] as? String }
-        check("hq ls prs lists Reviews then Yours, as on the page", cards == Array(repeating: "reviews", count: all.count) + Array(repeating: "yours", count: mine.count)
-              && listed.prefix(all.count).compactMap { $0["number"] as? Int } == all.map(\.number)
-              && listed.first?["status"] as? String == all.first.map { model.reviewText($0) }, cards.joined(separator: " "))
-        model.reviewFilter = filter
+        let groups = listed.compactMap { ($0["group"] as? String).flatMap(PRGroupKind.init(rawValue:)) }
+        let order = groups.compactMap { PRGroupKind.allCases.firstIndex(of: $0) }
+        check("hq ls prs lists by group, Review first, as on the page", !groups.isEmpty && order == order.sorted() && groups.first == .review
+              && listed.first?["status"] as? String == "Waiting for you", groups.map(\.rawValue).joined(separator: " "))
+        model.prFilter = filter
         model.github = github
         check("the PR section says when GitHub last answered", PullRequestsSection.updated(.now, now: .now) == "Updated just now"
               && PullRequestsSection.updated(.now.addingTimeInterval(-180), now: .now).hasPrefix("Updated 3 min"),

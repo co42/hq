@@ -51,6 +51,12 @@ enum Ink {
     /// Done, approved, checks passed: green symbols beside primary words.
     static let done = Color(nsColor: .systemGreen)
     static let doneNS = NSColor.systemGreen
+    /// A state pill that says it's ready: approved, ready to merge (T-868).
+    static let doneFill = Color(nsColor: .systemGreen).opacity(0.14)
+    static let doneTextNS = NSColor(name: "doneText") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.systemGreen : NSColor(srgbRed: 0.14, green: 0.54, blue: 0.24, alpha: 1)
+    }
+    static let doneText = Color(nsColor: doneTextNS)
     /// A merged pull request.
     static let merged = Color(nsColor: .systemPurple)
 
@@ -157,6 +163,7 @@ enum Ink {
     static let textNS = NSColor.labelColor
     static let secondaryTextNS = NSColor.secondaryLabelColor
     static let quietMarkNS = NSColor.tertiaryLabelColor
+    static let quietMark = Color(nsColor: quietMarkNS)
     static let accentNS = NSColor.controlAccentColor
     /// A markdown table's hairline between rows: SwiftUI's Divider color.
     static let separatorNS = NSColor.separatorColor
@@ -312,6 +319,10 @@ nonisolated enum Metric {
     /// The rows of PRs, files and artifacts: one line for files and artifacts; a fixed status or date column, then the key.
     static var itemRow: CGFloat { 32 * Zoom.factor }
     static var rowStatus: CGFloat { 176 * Zoom.factor }
+    /// A PR row's checks: a glyph, with its words on a wide page (T-868).
+    static var rowChecks: CGFloat { 112 * Zoom.factor }
+    /// A PR group's label line in the inbox (T-868).
+    static var prGroupLabel: CGFloat { 20 * Zoom.factor }
     static var rowKey: CGFloat { 44 * Zoom.factor }
     /// A card's rows that scroll inside it fade over this much at an edge where rows go on.
     static var listFade: CGFloat { 16 * Zoom.factor }

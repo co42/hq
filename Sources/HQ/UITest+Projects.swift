@@ -44,5 +44,7 @@ extension UITest {
         if let menu = menu(), let index = menu.items.firstIndex(where: { $0.title == "Show All" }) { menu.performActionForItem(at: index) }
         await ui.until(2) { hidden.allSatisfy { ui.anchor("card-face:\($0.id)") != nil } }
         await check("Show All brings them back", model.projectFilter == .all && hidden.allSatisfy { ui.anchor("card-face:\($0.id)") != nil })
+        // The button goes back into New's glass with an animation: the checks after the group see the toolbar at rest.
+        await ui.settle(0.5)
     }
 }

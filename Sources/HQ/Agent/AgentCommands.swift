@@ -20,7 +20,7 @@ enum AgentCommands {
                      output: "{text, session, startedBy: session, team: [session with depth], tasks: [task], overview: [task], elsewhere, files: [file], artifacts: [artifact], sessions: [session]}",
                      readOnly: true) { args, model in try contextCommand(args, model) },
         AgentCommand(name: "ls", summary: "List sessions, tasks, prs, files, artifacts, projects, notifications, reminders or roles. A list that is cut says so on its last line.",
-                     params: [.init(name: "kind", positional: true, help: "sessions (default), tasks, prs (Reviews, then Yours, as on the page), files, artifacts, projects, notifications (--all: with what was read today), reminders or roles"),
+                     params: [.init(name: "kind", positional: true, help: "sessions (default), tasks, prs (Review, Fix, Merge, Waiting on others, then Drafts, as on the page), files, artifacts, projects, notifications (--all: with what was read today), reminders or roles"),
                               .init(name: "here", kind: .boolean, help: "sessions: only the ones in this repository (or this folder)"),
                               .init(name: "tree", kind: .boolean, help: "sessions: the top-level ones, each with the sessions it started under it, indented; with --all, closed ones in their teams"),
                               .init(name: "backlog", kind: .boolean, help: "tasks: backlog ones too, as the page's Backlog toggle shows them"),
@@ -1101,18 +1101,22 @@ extension AgentCommands {
                     && (args.string("tag").map { tag in task.tags.contains(tag.replacingOccurrences(of: "#", with: "")) } ?? true)
             }.map { $0.agentJSON(model) }
         case "prs":
-            // As on the page: Reviews (every one, whatever its filter, but those in Later), then Yours (dismissed ones too), then the other linked ones.
+            // As on the page: by group, Review, Fix, Merge, Waiting on others, Drafts (every one, whatever the filter, but those in
+            // Later; dismissed ones too), the latest first in each; then the other linked ones.
             let reminded = model.inLater
             let reviews = model.allReviewRequests.filter { !reminded.contains($0.url) }, yours = model.allOwnPullRequests
             let shown = Set((reviews + yours).map(\.url))
             let others = (model.github?.items ?? []).filter { !shown.contains($0.url) && (all || $0.state == .open || $0.state == .draft) }
-            @MainActor func json(_ item: GitHubItem, card: String?) -> JSONObject {
+            @MainActor func json(_ item: GitHubItem, group: PRGroupKind?) -> JSONObject {
                 var json = item.agentJSON
-                json["card"] = card
-                if card != nil { json["status"] = model.reviewText(item) }
+                json["group"] = group?.rawValue
+                if group != nil { json["status"] = model.reviewText(item) }
                 return json
             }
-            items = reviews.map { json($0, card: "reviews") } + yours.map { json($0, card: "yours") } + others.map { json($0, card: nil) }
+            let order = PRGroupKind.allCases
+            let grouped = (reviews + yours).map { (item: $0, group: model.prGroup($0), date: $0.mine && !$0.reviewRequested ? $0.updatedAt : $0.reviewAskedAt) }
+                .sorted { ((order.firstIndex(of: $0.group) ?? 0), $1.date) < ((order.firstIndex(of: $1.group) ?? 0), $0.date) }
+            items = grouped.map { json($0.item, group: $0.group) } + others.map { json($0, group: nil) }
         case "files":
             items = model.files.sorted { $0.modified > $1.modified }.map(\.agentJSON)
         case "artifacts":

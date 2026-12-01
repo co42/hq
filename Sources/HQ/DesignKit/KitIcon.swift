@@ -105,10 +105,13 @@ enum KitIcon: String, CaseIterable {
 
     var name: String { rawValue }
 
-    var image: Image { Image(systemName: rawValue) }
+    /// Drawn by HQ, not an SF Symbol: the pull request glyph (T-868, Co).
+    var isDrawn: Bool { self == .pullRequest }
+
+    var image: Image { isDrawn ? Image(nsImage: PullRequestGlyph.image(12)) : Image(systemName: rawValue) }
 
     var nsImage: NSImage? {
-        NSImage(systemSymbolName: rawValue, accessibilityDescription: nil)
+        isDrawn ? PullRequestGlyph.image(13) : NSImage(systemSymbolName: rawValue, accessibilityDescription: nil)
     }
 
     /// Symbol sizes in AppKit rows: `.row` for row actions and type icons, `.mark` for the open arrow and pill icons.
@@ -116,6 +119,7 @@ enum KitIcon: String, CaseIterable {
 
     /// Made once per size and weight: rows ask on every update.
     func nsImage(_ size: RowSize, weight: NSFont.Weight = .regular) -> NSImage? {
+        if isDrawn { return PullRequestGlyph.image(size == .row ? 12 : 11) }
         let key = "\(rawValue) \(size) \(weight.rawValue)"
         if let image = Self.rowImages[key] { return image }
         let image = nsImage?.withSymbolConfiguration(.init(pointSize: size == .row ? 11 : 10, weight: weight))

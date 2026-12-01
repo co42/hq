@@ -121,9 +121,9 @@ extension SelfTest {
 
     /// T-392, T-462: a review with something about it in Later leaves the Reviews list until it comes back; a reminder leaves it in Needs You.
     private static func remindedReviewChecks(_ model: AppModel) {
-        let filter = model.reviewFilter
-        model.reviewFilter = .all
-        defer { model.reviewFilter = filter }
+        let filter = model.prFilter
+        model.prFilter = .all
+        defer { model.prFilter = filter }
         guard let review = model.waitingReviews.first(where: { !model.inLater.contains($0.url) }) else {
             return check("the seed has a review that waits, with no reminder on it", false)
         }
@@ -167,31 +167,26 @@ extension SelfTest {
             snapshot.items.append(copy)
         }
         model.github = snapshot
-        let filter = model.reviewFilter
-        defer { model.reviewFilter = filter }
-        model.reviewFilter = .waiting
-        let waiting = model.reviewRequests
+        let filter = model.prFilter
+        defer { model.prFilter = filter }
+        model.prFilter = .active
+        let waiting = model.reviewRequests.filter(model.waitsForReview)
         guard waiting.count >= 3 else { return check("three reviews that wait", false, "\(waiting.count)") }
         model.open(.notifications)
         model.open(.github(waiting[0].url), push: true)
-        check("Next Review goes to the next PR of the Reviews list", model.nextReview(after: waiting[0].url)?.url == waiting[1].url)
+        check("Next Review goes to the next PR of the Review group", model.nextReview(after: waiting[0].url)?.url == waiting[1].url)
         model.goToNextReview(from: waiting[0].url)
         check("it shows the next in its place, the one it leaves still waiting, Back still to the center",
               model.githubItem(waiting[0].url).map(model.waitsForReview) == true && model.modal == .github(waiting[1].url)
               && model.modalStack == [.notifications], "\(String(describing: model.modal)) \(model.modalStack)")
         check("from the last one it goes around to the first the list shows",
-              model.nextReview(after: waiting[waiting.count - 1].url)?.url == model.reviewRequests.first?.url)
-        // The list as it shows: a reviewed PR is next with All or Not Approved, never with Waiting.
+              model.nextReview(after: waiting[waiting.count - 1].url)?.url == waiting.first?.url)
+        // Only what waits is next (T-868): a PR the user already reviewed is passed over.
         var reviewedOne = snapshot
         if let index = reviewedOne.items.firstIndex(where: { $0.url == waiting[0].url }) { reviewedOne.items[index].myReviewAt = .now }
         model.github = reviewedOne
-        model.reviewFilter = .all
-        let all = model.reviewRequests
-        let reviewed = all.firstIndex { $0.url == waiting[0].url }
-        let before = reviewed.map { all[($0 + all.count - 1) % all.count].url }
-        check("with All, a PR already reviewed is next too", before.flatMap { model.nextReview(after: $0) }?.url == waiting[0].url,
-              "\(all.map(\.number))")
-        model.reviewFilter = .waiting
+        check("a PR already reviewed is never next", model.nextReview(after: waiting[waiting.count - 1].url)?.url == waiting[1].url,
+              "\(String(describing: model.nextReview(after: waiting[waiting.count - 1].url)?.number))")
         var reviewedAll = reviewedOne
         for item in waiting.dropFirst(2) {
             if let index = reviewedAll.items.firstIndex(where: { $0.url == item.url }) { reviewedAll.items[index].myReviewAt = .now }

@@ -2,16 +2,15 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// Pull requests (DESIGN.md §6): what waits for the user's review, and their own, side by side.
+/// Pull requests (DESIGN.md §6, T-868, Co: option A): one inbox, grouped by what the user does next.
 struct PullRequestsSection: View {
     let width: CGFloat
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let waiting = model.searched(model.reviewRequests)
-        let mine = model.searched(model.ownPullRequests)
+        let inbox = model.prInbox
         let total = model.reviewRequests.count + model.ownPullRequests.count
-        let shown = waiting.count + mine.count
+        let shown = inbox.values.joined().joined().count
         VStack(alignment: .leading, spacing: Space.md) {
             SectionHeader(title: PageSection.pullRequests.title, count: model.search.isEmpty ? "\(total)" : "\(shown) of \(total)",
                           open: model.sectionOpen(.pullRequests), tile: (PageSection.pullRequests.icon, Ink.section(.pullRequests))) {
@@ -32,39 +31,7 @@ struct PullRequestsSection: View {
                     }
                 }
             } else {
-                let layout = width >= Metric.prSideBySide
-                    ? AnyLayout(HStackLayout(alignment: .top, spacing: Metric.cardGap))
-                    : AnyLayout(VStackLayout(alignment: .leading, spacing: Metric.cardGap))
-                let searching = !model.search.isEmpty
-                layout {
-                    PRGroup(title: "Reviews", card: .reviews, items: waiting, total: model.reviewRequests.count,
-                            empty: searching ? "No match for “\(model.search)”." : "Nothing waits for your review.", filtered: searching,
-                            allReviewed: !searching) {
-                        @Bindable var model = model
-                        // Always there: it brings back what it hides.
-                        FilterPicker(icon: .filter, name: "Reviews", value: model.reviewFilter.title + (model.reviewDrafts ? " + Drafts" : ""),
-                                     active: model.reviewFilter != .notApproved || model.reviewDrafts,
-                                     help: model.reviewFilter.help + (model.reviewDrafts ? ", drafts included" : ", drafts left out")) {
-                            Picker("Reviews", selection: $model.reviewFilter) {
-                                ForEach(ReviewFilter.allCases) { Text($0.title).tag($0) }
-                            }
-                            Divider()
-                            Toggle("Show Drafts", isOn: $model.reviewDrafts)
-                        }
-                    }
-                    PRGroup(title: "Yours", card: .yours, items: mine, total: model.ownPullRequests.count,
-                            empty: searching ? "No match for “\(model.search)”." : "No open pull requests.", filtered: searching) {
-                        @Bindable var model = model
-                        // Always there: it brings back what Dismiss hides (T-818).
-                        FilterPicker(icon: .filter, name: "Yours", value: model.yoursFilter.title, active: model.yoursFilter != .notDismissed,
-                                     help: model.yoursFilter.help) {
-                            Picker("Yours", selection: $model.yoursFilter) {
-                                ForEach(YoursFilter.allCases) { Text($0.title).tag($0) }
-                            }
-                        }
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
+                PRInbox(inbox: inbox, wide: width >= Metric.prSideBySide)
             }
         }
     }
@@ -111,80 +78,168 @@ struct PullRequestsSection: View {
     }
 }
 
-/// One of the two cards: a title with its count, then its rows, five before "Show N More" (every one while the search narrows them).
-struct PRGroup<Accessory: View>: View {
-    let title: String
-    let card: RowCard
-    let items: [GitHubItem]
-    let total: Int
-    let empty: String
-    var filtered = false
-    /// Empty and not searching: the user has reviewed everything.
-    var allReviewed = false
-    /// On the title's line, trailing.
-    @ViewBuilder var accessory: Accessory
+/// The inbox's card: "To do" with what each group holds and the filter, then Review, Fix, Merge and Waiting on others,
+/// each five rows before "Show N More"; drafts fold into one line.
+struct PRInbox: View {
+    let inbox: [PRGroupKind: [[GitHubItem]]]
+    var wide = true
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
+        let count = { (kind: PRGroupKind) in inbox[kind]?.joined().count ?? 0 }
+        let searching = !model.search.isEmpty
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.sm) {
-                Text(title).kitType(.titleStrong)
-                Text(filtered ? "\(items.count) of \(total)" : "\(total)").kitType(.meta).foregroundStyle(.secondary)
+                Text("To do").kitType(.titleStrong)
+                Text(summary(count)).kitType(.meta).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 0)
-                // As the sections' controls, shorter: as far from the card's edge as from its top.
-                accessory
-                    .buttonStyle(HeaderButtonStyle(compact: true))
-                    .menuStyle(.button)
-                    .menuIndicator(.hidden)
-                    .padding(.trailing, -Space.xs)
+                // Always there: it brings back what it hides.
+                FilterPicker(icon: .filter, name: "Pull Requests", value: model.prFilter.title + (model.reviewDrafts ? " + Drafts" : ""),
+                             active: model.prFilter != .active || model.reviewDrafts,
+                             help: model.prFilter.help + (model.reviewDrafts ? ", drafts you review included" : ", drafts you review left out")) {
+                    Picker("Pull Requests", selection: $model.prFilter) {
+                        ForEach(PRFilter.allCases) { Text($0.title).tag($0) }
+                    }
+                    Divider()
+                    Toggle("Show Drafts", isOn: $model.reviewDrafts)
+                }
+                .buttonStyle(HeaderButtonStyle(compact: true))
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .padding(.trailing, -Space.xs)
             }
             .padding(.horizontal, Space.md)
             .frame(height: Metric.boxRow + Space.xs, alignment: .center)
-            if items.isEmpty, allReviewed {
-                AllClear(title: "All reviewed")
-            } else if items.isEmpty {
-                Text(empty)
-                    .kitType(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Space.md)
-                    .frame(height: Metric.boxRow, alignment: .top)
-            } else {
-                let all = GitHubItem.stacks(items)
-                let stacks = model.shownStacks(all, in: card)
-                // The last stack shown, cut at the fifth row: its rail runs on toward Show N More.
-                let cut = stacks.last.flatMap { last in all.first { $0[0].id == last[0].id }.map { $0.count > last.count } } ?? false
-                VStack(spacing: 0) {
-                    CardRows(count: stacks.joined().count, limit: PRCards.scrollsPast, rowHeight: Metric.prRow, inset: PRCards.inset,
-                             name: card.rawValue) {
-                        VStack(spacing: 0) {
-                            ForEach(stacks, id: \.[0].id) { stack in
-                                PRStack(stack: stack, continues: cut && stack[0].id == stacks.last?[0].id)
-                                    .overlay(alignment: .bottom) { if stack[0].id != stacks.last?[0].id { RowRule() } }
-                            }
-                        }
-                    }
-                    ShowMoreButton(card: card, count: items.count)
-                        .padding(.horizontal, PRCards.inset)
+            if PRGroupKind.allCases.allSatisfy({ count($0) == 0 }) {
+                if searching {
+                    Text("No match for “\(model.search)”.")
+                        .kitType(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, Space.md)
+                        .frame(height: Metric.boxRow, alignment: .top)
+                } else {
+                    AllClear(title: "Nothing to do")
                 }
-                .padding(.bottom, Space.sm)
+            } else {
+                ForEach(PRGroupKind.allCases.filter { $0 != .drafts && count($0) > 0 }, id: \.self) { kind in
+                    PRGroupRows(kind: kind, stacks: inbox[kind] ?? [], wide: wide)
+                }
+                if count(.drafts) > 0 { PRDrafts(stacks: inbox[.drafts] ?? [], wide: wide) }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.bottom, Space.xs)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .surface()
+        .uiTestAnchor("card:inbox")
+    }
+
+    /// "1 to review · 5 to fix · 1 to merge".
+    private func summary(_ count: (PRGroupKind) -> Int) -> String {
+        [(PRGroupKind.review, "to review"), (.fix, "to fix"), (.merge, "to merge")].compactMap { kind, words in
+            count(kind) > 0 ? "\(count(kind)) \(words)" : nil
+        }.joined(separator: " · ")
+    }
+}
+
+/// A group's label line: its color, its name and count, a hairline to the card's edge.
+private struct PRGroupLabel: View {
+    let kind: PRGroupKind
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            Circle().fill(kind.color).frame(width: Metric.labelDot, height: Metric.labelDot)
+            Text(kind.title.uppercased()).kitType(.groupLabel).foregroundStyle(.secondary)
+            Text("\(count)").kitType(.meta).foregroundStyle(.secondary)
+            Ink.rowRule.frame(height: 1)
+        }
+        .frame(height: Metric.prGroupLabel)
+        .padding(.horizontal, Space.md)
+        .padding(.top, Space.sm)
+        .padding(.bottom, Space.xs)
+        .accessibilityElement(children: .combine)
+        .uiTestAnchor("group:\(kind.rawValue)")
+    }
+}
+
+/// One group: its label, then its rows, five before "Show N More" (every one while the search narrows them).
+private struct PRGroupRows: View {
+    let kind: PRGroupKind
+    let stacks: [[GitHubItem]]
+    var wide = true
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let card = kind.card
+        let shown = model.shownStacks(stacks, in: card)
+        // The last stack shown, cut at the fifth row: its rail runs on toward Show N More.
+        let cut = shown.last.flatMap { last in stacks.first { $0[0].id == last[0].id }.map { $0.count > last.count } } ?? false
+        VStack(spacing: 0) {
+            PRGroupLabel(kind: kind, count: stacks.joined().count)
+            CardRows(count: shown.joined().count, limit: PRCards.scrollsPast, rowHeight: Metric.prRow, inset: PRCards.inset, name: card.rawValue) {
+                VStack(spacing: 0) {
+                    ForEach(shown, id: \.[0].id) { stack in
+                        PRStack(stack: stack, continues: cut && stack[0].id == shown.last?[0].id, wide: wide)
+                            .overlay(alignment: .bottom) { if stack[0].id != shown.last?[0].id { RowRule() } }
+                    }
+                }
+            }
+            ShowMoreButton(card: card, count: stacks.joined().count)
+                .padding(.horizontal, PRCards.inset)
+        }
         .uiTestAnchor("card:\(card.rawValue)")
+    }
+}
+
+/// Drafts, folded into one line: "2 drafts", Show; open, a group of their own and Hide.
+private struct PRDrafts: View {
+    let stacks: [[GitHubItem]]
+    var wide = true
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let count = stacks.joined().count
+        let open = model.expandedCards.contains(.drafts)
+        VStack(spacing: 0) {
+            if open {
+                PRGroupLabel(kind: .drafts, count: count)
+                VStack(spacing: 0) {
+                    ForEach(stacks, id: \.[0].id) { stack in
+                        PRStack(stack: stack, wide: wide)
+                            .overlay(alignment: .bottom) { if stack[0].id != stacks.last?[0].id { RowRule() } }
+                    }
+                }
+                .padding(.horizontal, PRCards.inset)
+            }
+            HStack(spacing: Space.sm) {
+                KitIcon.pullRequest.image.foregroundStyle(.secondary)
+                Text("\(count) draft\(count == 1 ? "" : "s")").kitType(.callout).foregroundStyle(.secondary)
+                Button(open ? "Hide" : "Show") { model.toggleExpanded(.drafts) }
+                    .buttonStyle(PlateButtonStyle(shape: .capsule, outset: CGSize(width: Space.sm, height: Metric.lineGap)))
+                    .kitType(.callout)
+                    .help(open ? "Fold the drafts into this line" : "Show your drafts, and those you review with Show Drafts")
+                    .uiTestAnchor("show-more:drafts")
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Space.md)
+            .frame(minHeight: Metric.boxRow)
+        }
+        .uiTestAnchor("card:drafts")
     }
 }
 
 /// A stack's PRs (T-570), its base on top, a rail joining their kind tiles; a PR on no other is a stack of one.
 private struct PRStack: View {
     let stack: [GitHubItem]
-    /// Cut at the card's fifth row: the rest shows behind Show N More.
+    /// Cut at the group's fifth row: the rest shows behind Show N More.
     var continues = false
+    var wide = true
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(stack) { item in
-                PRRow(item: item, on: item.stacked(in: stack)?.number)
+                PRRow(item: item, on: item.stacked(in: stack)?.number, wide: wide)
                     .id(ModalRoute.github(item.url).selectionKey)
             }
         }
@@ -198,10 +253,30 @@ private struct PRStack: View {
     }
 }
 
-extension PRGroup where Accessory == EmptyView {
-    init(title: String, card: RowCard, items: [GitHubItem], total: Int, empty: String, filtered: Bool = false, allReviewed: Bool = false) {
-        self.init(title: title, card: card, items: items, total: total, empty: empty, filtered: filtered, allReviewed: allReviewed) { EmptyView() }
+/// The inbox's groups (DESIGN.md §6, T-868): what the user does next with each PR.
+enum PRGroupKind: String, CaseIterable {
+    case review, fix, merge, waiting, drafts
+
+    var title: String {
+        switch self {
+        case .review: "Review"
+        case .fix: "Fix"
+        case .merge: "Merge"
+        case .waiting: "Waiting on others"
+        case .drafts: "Drafts"
+        }
     }
+
+    var color: Color {
+        switch self {
+        case .review: Ink.needsYou
+        case .fix: Ink.failed
+        case .merge: Ink.done
+        case .waiting, .drafts: Ink.quietMark
+        }
+    }
+
+    var card: RowCard { RowCard(rawValue: rawValue) ?? .waiting }
 }
 
 /// What every card of rows shares: PRs, files and artifacts.
@@ -214,18 +289,21 @@ enum PRCards {
     static var inset: CGFloat { Space.xs + 2 }
 }
 
-/// The page's cards of rows, each opened past its first five on its own.
+/// The page's cards and groups of rows, each opened past its first five on its own: the inbox's groups, files, artifacts.
 enum RowCard: String {
-    case reviews, yours, files, artifacts
+    case review, fix, merge, waiting, drafts, files, artifacts
 
     /// What its rows are, for the tooltip of "Show N More".
     var rows: String {
         switch self {
-        case .reviews, .yours: "pull request"
+        case .review, .fix, .merge, .waiting, .drafts: "pull request"
         case .files: "file"
         case .artifacts: "artifact"
         }
     }
+
+    /// The inbox's group it is, for a PR card.
+    var group: PRGroupKind? { PRGroupKind(rawValue: rawValue) }
 }
 
 /// "Show N More" under a card's first five rows, "Show Fewer" once open; nothing while a filter shows them all.
@@ -257,10 +335,33 @@ extension AppModel {
         return items.filter { "\($0.title) \($0.reference) \($0.author)".localizedStandardContains(search) }
     }
 
+    /// Which group of the inbox a PR goes in (T-868): one the user reviews, Review while it waits for them, else Waiting on
+    /// others; one of theirs, Fix for changes requested or failed checks, Merge once approved with its checks done, else
+    /// Waiting on others; a draft, Drafts.
+    func prGroup(_ item: GitHubItem) -> PRGroupKind {
+        if item.state == .draft { return .drafts }
+        if !item.mine || item.reviewRequested { return waitsForReview(item) && !dismissed(item) ? .review : .waiting }
+        if item.review == .changesRequested || item.checks == .failed { return .fix }
+        if item.review == .approved, item.checks != .running { return .merge }
+        return .waiting
+    }
+
+    /// The inbox: each group's stacks, a stack in its base's group, the latest asked or updated first. Stacks are read among
+    /// the PRs the user reviews, and among theirs, apart (T-570).
+    var prInbox: [PRGroupKind: [[GitHubItem]]] {
+        let reviews = GitHubItem.stacks(searched(reviewRequests)), yours = GitHubItem.stacks(searched(ownPullRequests))
+        func date(_ stack: [GitHubItem]) -> Date { stack[0].mine && !stack[0].reviewRequested ? stack[0].updatedAt : stack[0].reviewAskedAt }
+        var groups: [PRGroupKind: [(Int, [GitHubItem])]] = [:]
+        for (index, stack) in (reviews + yours).enumerated() { groups[prGroup(stack[0]), default: []].append((index, stack)) }
+        return groups.mapValues { stacks in
+            stacks.sorted { (date($0.1), -$0.0) > (date($1.1), -$1.0) }.map(\.1)
+        }
+    }
+
     /// A filter narrows the card: it shows every row it leaves.
     func cardFiltered(_ card: RowCard) -> Bool {
         switch card {
-        case .reviews, .yours: !search.isEmpty
+        case .review, .fix, .merge, .waiting, .drafts: !search.isEmpty
         case .files, .artifacts: filesFiltered
         }
     }
@@ -268,24 +369,21 @@ extension AppModel {
     /// Every row of a card, shown or not, top to bottom.
     func cardRoutes(_ card: RowCard) -> [ModalRoute] {
         switch card {
-        case .reviews, .yours: prStacks(card).joined().map { .github($0.url) }
+        case .review, .fix, .merge, .waiting, .drafts: prStacks(card).joined().map { .github($0.url) }
         case .files: listedFiles.map { .file($0.id) }
         case .artifacts: listedArtifacts.map { .artifact($0.id) }
         }
     }
 
-    /// A PR card's entries: each stack together, its base on top (T-570).
+    /// A PR group's entries: each stack together, its base on top (T-570).
     func prStacks(_ card: RowCard) -> [[GitHubItem]] {
-        switch card {
-        case .reviews: GitHubItem.stacks(searched(reviewRequests))
-        case .yours: GitHubItem.stacks(searched(ownPullRequests))
-        case .files, .artifacts: []
-        }
+        card.group.flatMap { prInbox[$0] } ?? []
     }
 
-    /// The stacks a PR card shows: all of them while a filter narrows it or Show More opened it, else its first five rows,
-    /// a stack cut at the fifth (T-767).
+    /// The stacks a PR group shows: all of them while a filter narrows it or Show More opened it, else its first five rows,
+    /// a stack cut at the fifth (T-767). Drafts: all once shown, none while folded.
     func shownStacks(_ stacks: [[GitHubItem]], in card: RowCard) -> [[GitHubItem]] {
+        if card == .drafts { return expandedCards.contains(.drafts) ? stacks : [] }
         guard !cardFiltered(card), !expandedCards.contains(card) else { return stacks }
         var left = PRCards.shown
         var shown: [[GitHubItem]] = []
@@ -298,7 +396,8 @@ extension AppModel {
 
     /// The rows a card shows, which the keys walk too, in the order of `cardRoutes`.
     func shown<Row>(_ rows: [Row], in card: RowCard) -> [Row] {
-        cardFiltered(card) || expandedCards.contains(card) ? rows : Array(rows.prefix(PRCards.shown))
+        if card == .drafts { return expandedCards.contains(.drafts) ? rows : [] }
+        return cardFiltered(card) || expandedCards.contains(card) ? rows : Array(rows.prefix(PRCards.shown))
     }
 
     /// Show N More or Show Fewer; a selected row Show Fewer hides gives the selection to the last row still shown.
@@ -308,9 +407,9 @@ extension AppModel {
             return
         }
         let rows = cardRoutes(card)
-        let folded = PRCards.shown
-        if let index = rows.firstIndex(where: { $0.selectionKey == selectedItem }), index >= folded, folded > 0 {
-            selectedItem = rows[folded - 1].selectionKey
+        let folded = card == .drafts ? 0 : PRCards.shown
+        if let index = rows.firstIndex(where: { $0.selectionKey == selectedItem }), index >= folded {
+            selectedItem = folded > 0 ? rows[folded - 1].selectionKey : nil
         }
     }
 }
@@ -381,6 +480,8 @@ struct PRRow: View {
     let item: GitHubItem
     /// The PR of its stack it's stacked on (T-570).
     var on: Int? = nil
+    /// A wide page: its checks say their words beside their glyph (T-868).
+    var wide = true
     @Environment(AppModel.self) private var model
     @State private var hovering = false
 
@@ -417,11 +518,10 @@ struct PRRow: View {
                     PRByline(item: item, on: on)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: Metric.lineGap) {
-                    reviewLine(waits: waits)
-                    checksLine
-                }
-                .frame(width: Metric.rowStatus, alignment: .leading)
+                StatePill(text: model.reviewText(item), tone: tone(waits: waits))
+                    .frame(width: Metric.rowStatus, alignment: .trailing)
+                checksMark
+                    .frame(width: wide ? Metric.rowChecks : Metric.glyphSlot, alignment: .leading)
                 ZStack(alignment: .trailing) {
                     Color.clear
                     if let task { KeyLabel(key: task.key) }
@@ -475,41 +575,34 @@ struct PRRow: View {
         }
     }
 
-    private func reviewLine(waits: Bool) -> some View {
-        let color: AnyShapeStyle = if item.reviewRequested || item.reviewedByMe {
-            waits ? AnyShapeStyle(Ink.needsYouText) : item.approved ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)
-        } else if item.state == .draft {
-            AnyShapeStyle(.secondary)
-        } else {
-            switch item.review {
-            case .approved: AnyShapeStyle(.primary)
-            case .changesRequested: AnyShapeStyle(Ink.failedText)
-            case .required, .none: AnyShapeStyle(.secondary)
-            }
+    /// The pill's color: orange while it waits for the user; on theirs, red for changes requested, green once approved.
+    private func tone(waits: Bool) -> StatePill.Tone {
+        if waits { return .needsYou }
+        guard item.mine, !item.reviewRequested, item.state != .draft, !model.isDismissed(item) else {
+            return item.myReview == .approved || item.review == .approved ? .done : .quiet
         }
-        return Text(model.reviewText(item))
-            .foregroundStyle(color)
-            .fontWeight(waits ? .semibold : .regular)
-            .kitType(.secondary)
-            .lineLimit(1)
+        switch item.review {
+        case .changesRequested: return .failed
+        case .approved: return .done
+        case .required, .none: return .quiet
+        }
     }
 
-    private var checksLine: some View {
+    /// Its checks: the glyph, and its words on a wide page; the words in the tooltip either way.
+    private var checksMark: some View {
         HStack(spacing: Space.xs) {
             switch item.checks {
-            case .passed:
-                KitIcon.checkPassed.image.foregroundStyle(Ink.done).accessibilityHidden(true)
-                Text(Self.checksText(item)).foregroundStyle(.secondary)
-            case .failed:
-                KitIcon.checkFailed.image.foregroundStyle(Ink.failed).accessibilityHidden(true)
-                Text(Self.checksText(item)).foregroundStyle(Ink.failedText)
-            case .running:
-                KitIcon.checkRunning.image.foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(Self.checksText(item)).foregroundStyle(.secondary)
-            case .none:
-                Text(Self.checksText(item)).foregroundStyle(.secondary)
+            case .passed: KitIcon.checkPassed.image.foregroundStyle(Ink.done).accessibilityHidden(true)
+            case .failed: KitIcon.checkFailed.image.foregroundStyle(Ink.failed).accessibilityHidden(true)
+            case .running: KitIcon.checkRunning.image.foregroundStyle(.secondary).accessibilityHidden(true)
+            case .none: EmptyView()
+            }
+            if wide && item.checks != .none {
+                Text(Self.checksText(item)).foregroundStyle(item.checks == .failed ? AnyShapeStyle(Ink.failedText) : AnyShapeStyle(.secondary))
             }
         }
+        .help(Self.checksText(item))
+        .accessibilityLabel(Self.checksText(item))
         .kitType(.secondary)
         .imageScale(.small)
         .lineLimit(1)

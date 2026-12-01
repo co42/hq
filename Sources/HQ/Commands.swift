@@ -114,13 +114,10 @@ struct HQCommands: Commands {
             Divider()
             Button("Refresh Pull Requests") { model.refreshGitHub() }
                 .disabled(!menu.github)
-            Picker("Reviews", selection: Binding(get: { menu.reviewFilter }, set: { model.reviewFilter = $0 })) {
-                ForEach(ReviewFilter.allCases) { Text($0.title).tag($0) }
+            Picker("Pull Requests", selection: Binding(get: { menu.prFilter }, set: { model.prFilter = $0 })) {
+                ForEach(PRFilter.allCases) { Text($0.title).tag($0) }
             }
-            Toggle("Show Drafts in Reviews", isOn: Binding(get: { menu.reviewDrafts }, set: { model.reviewDrafts = $0 }))
-            Picker("Yours", selection: Binding(get: { menu.yoursFilter }, set: { model.yoursFilter = $0 })) {
-                ForEach(YoursFilter.allCases) { Text($0.title).tag($0) }
-            }
+            Toggle("Show Drafts", isOn: Binding(get: { menu.reviewDrafts }, set: { model.reviewDrafts = $0 }))
             Toggle("Pinned Files and Artifacts Only", isOn: Binding(get: { menu.pinnedOnly }, set: { model.pinnedOnly = $0 }))
             Menu("Projects") {
                 ProjectsMenuItems(model: model, rows: menu.projectRows, filtering: menu.projectsFiltered)

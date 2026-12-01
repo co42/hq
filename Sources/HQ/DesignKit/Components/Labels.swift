@@ -430,3 +430,41 @@ enum Pasteboard {
 
     static var text: String? { board.string(forType: .string) }
 }
+
+/// Where a PR stands, as a colored capsule at its row's end (DESIGN.md §6, T-868): orange while it waits for the user,
+/// red for what to fix, green when approved, quiet otherwise.
+struct StatePill: View {
+    enum Tone { case needsYou, failed, done, quiet }
+
+    let text: String
+    let tone: Tone
+
+    var body: some View {
+        Text(text)
+            .kitType(.secondary)
+            .fontWeight(tone == .quiet ? .regular : .semibold)
+            .foregroundStyle(foreground)
+            .lineLimit(1)
+            .padding(.horizontal, Space.sm)
+            .frame(height: Metric.chipHeight + 2)
+            .background(fill, in: Capsule())
+    }
+
+    private var foreground: AnyShapeStyle {
+        switch tone {
+        case .needsYou: AnyShapeStyle(Ink.needsYouText)
+        case .failed: AnyShapeStyle(Ink.failedText)
+        case .done: AnyShapeStyle(Ink.doneText)
+        case .quiet: AnyShapeStyle(.secondary)
+        }
+    }
+
+    private var fill: AnyShapeStyle {
+        switch tone {
+        case .needsYou: AnyShapeStyle(Ink.needsYouFill)
+        case .failed: AnyShapeStyle(Ink.failedFill)
+        case .done: AnyShapeStyle(Ink.doneFill)
+        case .quiet: AnyShapeStyle(Ink.chipFill)
+        }
+    }
+}
