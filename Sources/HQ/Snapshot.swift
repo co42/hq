@@ -64,6 +64,7 @@ enum Snapshot {
             model.zoom = 1
             model.search = ""
             model.problem = nil
+            model.projectFilter = .all
             model.showSetup = false
             model.showBacklog = false
             model.showDone = false
@@ -97,6 +98,11 @@ enum Snapshot {
             Page(name: "cockpit-dismissed") { model in
                 reset(model)
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
+            },
+            // The Projects filter on (T-863): Registry and CDN hidden, the button tinted with "N of M".
+            Page(name: "cockpit-projects") { model in
+                reset(model)
+                model.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")])
             },
             // Files open past twenty rows: they scroll inside the card, scrolled a little so both edges fade (T-527).
             Page(name: "cockpit-files-open") { model in

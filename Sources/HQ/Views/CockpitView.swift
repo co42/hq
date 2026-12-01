@@ -329,6 +329,12 @@ struct CockpitToolbar: ToolbarContent {
             .uiTestAnchor("new")
             .help("New task (⌘N), file, session or reminder (⌃⌘R)")
         }
+        // The Projects filter (T-863): in New's glass at rest, on its own accent glass while it filters.
+        ToolbarItem(id: "projects", placement: .navigation) {
+            ProjectsButton()
+                .id(zoom)
+        }
+        .sharedBackgroundVisibility(model.projectFilter.isFiltering ? .hidden : .automatic)
         // Who waits (T-655): after New, on its own orange glass, only while something waits.
         let waiting = model.waitingItems
         if !waiting.isEmpty {
@@ -349,10 +355,11 @@ extension AppModel {
     /// "4 sessions need you · 2 reviews wait · 3 working · 8 tasks open": one line under the day, what needs the user first
     /// (2026-11-11).
     var daySummary: String {
-        let needYou = gridSessions.filter { $0.isRunning && $0.status.needsYou }.count
-        let working = gridSessions.filter { $0.isRunning && ($0.status.state == .working || $0.status.state == .compacting) }.count
+        let needYou = shownSessions.filter { $0.isRunning && $0.status.needsYou }.count
+        let working = shownSessions.filter { $0.isRunning && ($0.status.state == .working || $0.status.state == .compacting) }.count
         let waiting = reviewRequests.filter(waitsForReview).count
-        let open = taskTree.top().filter { task($0)?.status.isOpen == true }.count
+        let kept = OutlineSnapshot.projectKept(self)
+        let open = taskTree.top().filter { task($0)?.status.isOpen == true && kept?.contains($0) != false }.count
         var parts: [String] = []
         if needYou > 0 { parts.append("\(needYou) session\(needYou == 1 ? " needs" : "s need") you") }
         if waiting > 0 { parts.append("\(waiting) review\(waiting == 1 ? " waits" : "s wait")") }
@@ -372,7 +379,7 @@ struct SessionsSection: View {
     var body: some View {
         let shown = model.filteredGrid
         VStack(alignment: .leading, spacing: Space.md) {
-            SectionHeader(title: PageSection.sessions.title, count: model.search.isEmpty ? "\(shown.count)" : "\(shown.count) of \(model.gridSessions.count)",
+            SectionHeader(title: PageSection.sessions.title, count: model.search.isEmpty ? "\(shown.count)" : "\(shown.count) of \(model.shownSessions.count)",
                           open: model.sectionOpen(.sessions), tile: (PageSection.sessions.icon, Ink.section(.sessions))) {
                 // Roles first: it's opened the least.
                 Button { model.openRoles() } label: { HeaderIcon(icon: .roles) }
@@ -397,6 +404,8 @@ struct SessionsSection: View {
                 EmptySection(title: "No Sessions", message: "Sessions you start with the hq plugin show up here.") {
                     Button("New Session…") { model.beginStart() }
                 }
+            } else if shown.isEmpty, model.search.isEmpty {
+                EmptySection(title: "No Sessions Shown", message: "Their projects are hidden: the Projects menu shows them.") { EmptyView() }
             } else if shown.isEmpty {
                 EmptySection(title: "No Matching Sessions", message: "No session matches “\(model.search)”.") { EmptyView() }
             } else {
@@ -431,8 +440,9 @@ struct EmptySection<Actions: View>: View {
 extension AppModel {
     /// The grid, filtered by the search field.
     var filteredGrid: [SessionItem] {
-        guard !search.isEmpty else { return gridSessions }
-        return gridSessions.filter { $0.searchText.localizedStandardContains(search) }
+        let sessions = shownSessions
+        guard !search.isEmpty else { return sessions }
+        return sessions.filter { $0.searchText.localizedStandardContains(search) }
     }
 
     /// File › New Task… (⌘N, ⌥⌘N for a backlog task): its own small sheet, over what's open (T-332).

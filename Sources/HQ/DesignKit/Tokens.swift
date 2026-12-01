@@ -28,6 +28,8 @@ enum Ink {
     static let needsYouFill = Color(nsColor: .systemOrange).opacity(0.13)
     /// The tint of the toolbar's who waits (T-655).
     static let needsYouGlass = Color(nsColor: .systemOrange).opacity(0.3)
+    /// The toolbar's Projects button while it filters (T-863): accent glass, as who waits is orange.
+    static let filterGlass = Color(nsColor: .controlAccentColor).opacity(0.22)
     /// Stopped on an error.
     static let failed = Color(nsColor: .systemRed)
     static let failedNS = NSColor.systemRed

@@ -77,7 +77,16 @@ extension AppModel {
                                    "openTasks": tasks.filter { $0.status != .done && $0.project.map(Self.projectKey) == key }.count]
         if let folder = links.folder { json["folder"] = folder } else if let guess = guessedFolder(of: project) { json["folderGuess"] = guess }
         if !links.repos.isEmpty { json["repos"] = links.repos }
+        if !projectFilter.shows(key) { json["hidden"] = true }
         return json
+    }
+
+    /// `hq ls projects`: every project, then Default, what matches none.
+    var projectsListJSON: [[String: Any]] {
+        var fallback: [String: Any] = ["name": Self.defaultProjectName, "default": true,
+                                       "openTasks": tasks.filter { $0.status != .done && project(ofTask: $0.id) == nil }.count]
+        if !projectFilter.shows(ProjectFilter.defaultKey) { fallback["hidden"] = true }
+        return allProjects.map(projectJSON) + [fallback]
     }
 
     /// The folder the sessions on a project's tasks ran in most, the latest first on a tie.
@@ -162,5 +171,152 @@ private struct ProjectSection: View {
         panel.message = "Where \(project)'s sessions start"
         if let folder = model.folder(of: project) { panel.directoryURL = URL(fileURLWithPath: (folder as NSString).expandingTildeInPath) }
         if panel.runModal() == .OK, let url = panel.url { model.setLinks(project, folder: .some(url.path)) }
+    }
+}
+
+// MARK: Which project, and is it shown
+
+/// Each item's project, as a key (`projectKey`; Default is `ProjectFilter.defaultKey`), first match wins (DESIGN.md §3,
+/// T-863). Made once per list: it reads the projects' folders and repositories once.
+struct ProjectLookup {
+    let model: AppModel
+    let places: [ProjectPlace]
+
+    init(_ model: AppModel) {
+        self.model = model
+        places = model.allProjects.map { name in
+            let links = model.links(of: name)
+            let folders = links.folder.map { [(($0 as NSString).expandingTildeInPath as NSString).standardizingPath] } ?? []
+            return ProjectPlace(key: AppModel.projectKey(name), folders: folders, repos: links.repos)
+        }
+    }
+
+    private static func key(_ name: String?) -> String { name.map(AppModel.projectKey) ?? ProjectFilter.defaultKey }
+
+    /// A task: its own project, else the nearest parent's.
+    func task(_ id: Int?) -> String { Self.key(model.project(ofTask: id)) }
+
+    /// A session goes with its team: its top session's task (an open one first), else its folder, else its origin's repository.
+    func session(_ item: SessionItem) -> String {
+        var top = item
+        var seen: Set<String> = [item.id]
+        while let parent = top.parent, seen.insert(parent).inserted, let next = model.session(parent) { top = next }
+        let tasks = model.tasks(of: top.id)
+        if let task = tasks.first(where: { $0.status != .done }) ?? tasks.first { return self.task(task.id) }
+        if !top.cwd.isEmpty, let key = ProjectPlace.project(holding: (top.cwd as NSString).standardizingPath, in: places) { return key }
+        if let origin = top.origin, let key = ProjectPlace.project(ofRepo: origin, in: places) { return key }
+        return ProjectFilter.defaultKey
+    }
+
+    /// A PR or an issue: the project with its repository, else its task's.
+    func pullRequest(_ item: GitHubItem) -> String {
+        if let key = ProjectPlace.project(ofRepo: item.repo, in: places) { return key }
+        if let task = model.tasks.first(where: { $0.links.contains { $0.absoluteString == item.url } }) { return self.task(task.id) }
+        return ProjectFilter.defaultKey
+    }
+
+    func file(_ item: FileItem) -> String { item.project.map(AppModel.projectKey) ?? task(item.tasks.first) }
+
+    func artifact(_ item: ArtifactItem) -> String { item.project.map(AppModel.projectKey) ?? task(item.tasks.first) }
+
+    /// A notification or a reminder: its session or PR, else the first thing it links.
+    func notice(_ notice: Notice) -> String {
+        if notice.kind == .session, let id = notice.source, let session = model.session(id) { return self.session(session) }
+        if notice.kind == .github, let url = notice.source, let key = github(url) { return key }
+        for link in notice.links {
+            switch ModalRoute(noticeKey: link) {
+            case .task(let id): return task(id)
+            case .session(let id): if let session = model.session(id) { return self.session(session) }
+            case .github(let url): if let key = github(url) { return key }
+            case .file(let id): if let file = model.files.first(where: { $0.id == id }) { return self.file(file) }
+            case .artifact(let url): if let artifact = model.artifacts.first(where: { $0.id == url }) { return self.artifact(artifact) }
+            default: continue
+            }
+        }
+        return ProjectFilter.defaultKey
+    }
+
+    private func github(_ url: String) -> String? {
+        if let item = model.github?.items.first(where: { $0.url == url }) { return pullRequest(item) }
+        let parts = URL(string: url)?.pathComponents ?? []
+        return parts.count > 2 ? ProjectPlace.project(ofRepo: "\(parts[1])/\(parts[2])", in: places) : nil
+    }
+}
+
+extension AppModel {
+    /// Default's name in the Projects menu: what matches no project.
+    static let defaultProjectName = "Default"
+
+    /// The keys the filter knows: every project's, then Default's.
+    var projectFilterKeys: [String] { allProjects.map(Self.projectKey) + [ProjectFilter.defaultKey] }
+
+    /// The items of a list whose project the filter shows; all of them while nothing is filtered.
+    func inShownProjects<Item>(_ items: [Item], _ key: (ProjectLookup, Item) -> String) -> [Item] {
+        guard projectFilter.isFiltering else { return items }
+        let lookup = ProjectLookup(self), filter = projectFilter
+        return items.filter { filter.shows(key(lookup, $0)) }
+    }
+
+    /// The open cards the filter shows: a team with its top session.
+    var shownSessions: [SessionItem] { inShownProjects(gridSessions) { $0.session($1) } }
+
+    /// The notifications and reminders the filter shows.
+    var shownNotices: [Notice] { inShownProjects(notices) { $0.notice($1) } }
+
+    func shows(_ session: SessionItem) -> Bool {
+        !projectFilter.isFiltering || projectFilter.shows(ProjectLookup(self).session(session))
+    }
+
+    /// One project in the Projects menu: shown or not, and what waits there while hidden.
+    struct ProjectRow: Equatable {
+        var key: String
+        var name: String
+        var shown: Bool
+        var waiting: Int
+    }
+
+    /// Every project by name, then Default; a hidden one counts the sessions, reviews and pings that wait on the user there.
+    var projectRows: [ProjectRow] {
+        var waits: [String: Int] = [:]
+        if projectFilter.isFiltering {
+            let lookup = ProjectLookup(self)
+            for session in gridSessions where session.isRunning && session.status.needsYou { waits[lookup.session(session), default: 0] += 1 }
+            for item in allReviewRequests where waitsForReview(item) && !dismissed(item) { waits[lookup.pullRequest(item), default: 0] += 1 }
+            for notice in notices where notice.level == .important && notice.readAt == nil && (notice.dueAt.map { $0 <= now } ?? true) {
+                waits[lookup.notice(notice), default: 0] += 1
+            }
+        }
+        let names = allProjects.map { ($0, Self.projectKey($0)) } + [(Self.defaultProjectName, ProjectFilter.defaultKey)]
+        return names.map { name, key in
+            let shown = projectFilter.shows(key)
+            return ProjectRow(key: key, name: name, shown: shown, waiting: shown ? 0 : waits[key] ?? 0)
+        }
+    }
+
+    /// The Projects button's words while filtered: the one project's name, else "3 of 7"; nil while every one shows.
+    var projectFilterLabel: String? {
+        guard projectFilter.isFiltering else { return nil }
+        let rows = projectRows, shown = rows.filter(\.shown)
+        return shown.count == 1 ? shown[0].name : "\(shown.count) of \(rows.count)"
+    }
+
+    /// A click on a project in the Projects menu: shown, it hides; hidden, it shows.
+    func toggleProject(_ key: String) { projectFilter = projectFilter.toggled(key, among: projectFilterKeys) }
+
+    /// ⌥-click: that project alone.
+    func showOnlyProject(_ key: String) { projectFilter = ProjectFilter.only([key]).normalized(among: projectFilterKeys) }
+
+    func showAllProjects() { projectFilter = .all }
+
+    /// A project's key from what a session typed: a project's name, any case, or Default.
+    func projectKey(named name: String) -> String? {
+        if name.caseInsensitiveCompare(Self.defaultProjectName) == .orderedSame { return ProjectFilter.defaultKey }
+        let key = Self.projectKey(name)
+        return projectFilterKeys.contains(key) && !key.isEmpty ? key : nil
+    }
+
+    /// The project's name for a key.
+    func projectName(ofKey key: String) -> String {
+        key == ProjectFilter.defaultKey ? Self.defaultProjectName : allProjects.first { Self.projectKey($0) == key } ?? key
     }
 }

@@ -221,6 +221,27 @@ enum AgentCommands {
             model.setLinks(name, folder: folder.map { $0.isEmpty ? nil : $0 }, repos: repos)
             return model.projectJSON(name)
         },
+        AgentCommand(name: "project show", summary: "Show projects on HQ's page again (the Projects menu), or every one with --all: only when the user asks.",
+                     params: [.init(name: "projects", positional: true, list: true, help: "project names, comma separated; Default for what matches no project"),
+                              .init(name: "all", kind: .boolean, help: "every project")],
+                     example: "hq project show Registry", output: projectsOutput) { args, model in
+            if try args.bool("all") == true { model.showAllProjects() } else {
+                for key in try projectKeys(args, model) where !model.projectFilter.shows(key) { model.toggleProject(key) }
+            }
+            return projectsJSON(model)
+        },
+        AgentCommand(name: "project hide", summary: "Hide projects from HQ's page, its notifications and banners (the Projects menu): only when the user asks.",
+                     params: [.init(name: "projects", required: true, positional: true, list: true, help: "project names, comma separated; Default for what matches no project")],
+                     example: "hq project hide Jobs,Default", output: projectsOutput) { args, model in
+            for key in try projectKeys(args, model) where model.projectFilter.shows(key) { model.toggleProject(key) }
+            return projectsJSON(model)
+        },
+        AgentCommand(name: "project only", summary: "Show only these projects on HQ's page (⌥-click in the Projects menu): only when the user asks.",
+                     params: [.init(name: "projects", required: true, positional: true, list: true, help: "project names, comma separated; Default for what matches no project")],
+                     example: "hq project only HQ,Registry", output: projectsOutput) { args, model in
+            model.projectFilter = ProjectFilter.only(Set(try projectKeys(args, model))).normalized(among: model.projectFilterKeys)
+            return projectsJSON(model)
+        },
         AgentCommand(name: "file new", summary: "Create a note in HQ's files, named \"<today> - <title>\", linked to this session (and --task), and print its name.",
                      params: [.init(name: "title", required: true, positional: true, help: "the note's title, without a date (one in front becomes the note's date)"),
                               .init(name: "task", help: "T-12: the task it belongs to (default: this session's, when it has one)"),
@@ -289,6 +310,11 @@ enum AgentCommands {
             if row.count > 1, let previous = row.replaced?.first {
                 let short = previous.count > 60 ? previous.prefix(60) + "…" : Substring(previous)
                 AgentRouter.warn("replaced your unread notification “\(short)”: one row per session, so say in it everything that still holds")
+            }
+            // Hidden means hidden (T-863): the session learns the user won't see it, so it can say so in its chat.
+            let key = ProjectLookup(model).notice(row)
+            if !model.projectFilter.shows(key) {
+                AgentRouter.warn("\(model.projectName(ofKey: key)) is hidden in HQ's Projects menu: the user sees this once they show it")
             }
             return model.noticeJSON(row, section: model.section(of: row))
         },
@@ -884,10 +910,30 @@ extension GitHubItem {
 
 // The longer commands' bodies, out of the table so it type-checks fast.
 extension AgentCommands {
+    static let projectsOutput = "{projects: [{name, openTasks, folder | folderGuess, repos, hidden, default}]}"
+
+    /// The projects `project show|hide|only` names, as the filter's keys; a name HQ doesn't know is refused.
+    static func projectKeys(_ args: Args, _ model: AppModel) throws -> [String] {
+        let names = (args.string("projects") ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !names.isEmpty else { throw AgentError.usage("name a project, or Default") }
+        return try names.map { name in
+            guard let key = model.projectKey(named: name) else {
+                throw AgentError.notFound("no project \(name): \(model.projectRows.map(\.name).joined(separator: ", "))")
+            }
+            return key
+        }
+    }
+
+    static func projectsJSON(_ model: AppModel) -> JSONObject { ["projects": model.projectsListJSON] }
+
     static func contextCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let id = args.string("session") ?? args.string(sessionArg)
         guard let session = model.session(id) ?? (id.flatMap { model.session(prefix: $0) }) else {
             throw AgentError.notFound("no session \(id ?? "here"). Run it inside a Claude session, or pass --session <id>")
+        }
+        let key = ProjectLookup(model).session(session)
+        if !model.projectFilter.shows(key) {
+            AgentRouter.warn("this session's project, \(model.projectName(ofKey: key)), is hidden in HQ: the user sees neither its card nor its pings until they show it")
         }
         let mine = model.tasks(of: session.id)
         let doing = model.taskTree.outline().compactMap { model.task($0) }
@@ -1018,7 +1064,7 @@ extension AgentCommands {
         case "artifacts":
             items = model.artifacts.sorted { $0.published > $1.published }.map(\.agentJSON)
         case "projects":
-            items = model.allProjects.map { model.projectJSON($0) }
+            items = model.projectsListJSON
         case "notifications":
             // What Needs You counts: sessions that wait, review requests, then the rows.
             let sections: [NoticeSection] = all ? [.needsYou, .updates, .later, .earlier] : [.needsYou, .updates, .later]

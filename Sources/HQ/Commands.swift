@@ -122,6 +122,9 @@ struct HQCommands: Commands {
                 ForEach(YoursFilter.allCases) { Text($0.title).tag($0) }
             }
             Toggle("Pinned Files and Artifacts Only", isOn: Binding(get: { menu.pinnedOnly }, set: { model.pinnedOnly = $0 }))
+            Menu("Projects") {
+                ProjectsMenuItems(model: model, rows: menu.projectRows, filtering: menu.projectsFiltered)
+            }
             Divider()
             // An expanded diagram takes them while it shows (T-490).
             Button("Zoom In") { model.zoom(by: 1) }

@@ -158,6 +158,22 @@ struct OutlineSnapshot: Equatable {
         return shown
     }
 
+    /// The Projects filter (T-863): the tasks whose project shows, and their parents as context. Nil while every project
+    /// shows. Kept per tasks' version; a new filter empties it.
+    static func projectKept(_ model: AppModel) -> Set<Int>? {
+        guard model.projectFilter.isFiltering else { return nil }
+        let key = "\(model.tasksVersion)"
+        if let cached = model.projectKeptCache, cached.key == key { return cached.kept }
+        let tree = model.taskTree, lookup = ProjectLookup(model), filter = model.projectFilter
+        var kept = Set<Int>()
+        for task in model.tasks where filter.shows(lookup.task(task.id)) {
+            kept.insert(task.id)
+            kept.formUnion(tree.ancestors(of: task.id))
+        }
+        model.projectKeptCache = (key, kept)
+        return kept
+    }
+
     /// The tasks with an open task (todo or doing) under them: the Done toggle never hides one.
     static func openBelow(_ model: AppModel) -> Set<Int> {
         let tree = model.taskTree
@@ -174,7 +190,8 @@ struct OutlineSnapshot: Equatable {
 
     /// The top-level tasks the searches and the toggles show.
     static func matches(_ model: AppModel, found: Set<Int>?? = nil) -> [Int] {
-        let tops = model.taskTree.top()
+        let kept = projectKept(model)
+        let tops = model.taskTree.top().filter { kept?.contains($0) != false }
         if let found = found ?? Self.found(model) { return tops.filter(found.contains) }
         let open = openBelow(model)
         return tops.filter { shows(model, $0, openBelow: open) }
@@ -185,11 +202,13 @@ struct OutlineSnapshot: Equatable {
         var snapshot = OutlineSnapshot()
         let tree = model.taskTree
         let flow = model.taskFlow
+        // The Projects filter keeps the list's tasks only: a task's window shows all its subtasks.
+        let kept = root == nil ? projectKept(model) : nil
         /// A task's shown subtasks: the toggles hide what they hide, a search the ones it didn't find, its story's filter the
         /// ones it doesn't keep; then its chevron shows them or not. A search shows all it found.
         func add(_ id: Int, shown: (Int) -> Bool, found: Set<Int>?, only: Set<Int>?) {
             let children = tree.children(of: id).filter { child in
-                shown(child) && (found?.contains(child) ?? true) && (only?.contains(child) ?? true)
+                shown(child) && (found?.contains(child) ?? true) && (only?.contains(child) ?? true) && (kept?.contains(child) ?? true)
             }
             guard !children.isEmpty else { return }
             snapshot.foldable.insert(id)

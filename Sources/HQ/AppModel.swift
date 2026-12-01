@@ -362,6 +362,17 @@ final class AppModel {
         .flatMap { try? JSONDecoder().decode([String: StoredProject].self, from: $0) } ?? [:] {
         didSet { if let data = try? JSONEncoder().encode(projectLinks) { remember(data, as: "projects.links") } }
     }
+    /// Which projects the page shows (DESIGN.md §3, T-863): the toolbar's Projects menu, View › Projects, `hq project`.
+    var projectFilter: ProjectFilter = Prefs.defaults.data(forKey: "projects.filter")
+        .flatMap { try? JSONDecoder().decode(ProjectFilter.self, from: $0) } ?? .all {
+        didSet {
+            projectKeptCache = nil
+            if let data = try? JSONEncoder().encode(projectFilter) { remember(data, as: "projects.filter") }
+            syncMenu()
+        }
+    }
+    /// The tasks the project filter keeps in the outline, with their parents, per tasks' version.
+    @ObservationIgnored var projectKeptCache: (key: String, kept: Set<Int>)?
     /// The task row or the session card the Task and Session menus act on.
     var focusedTask: Int? { didSet { syncMenu() } }
     /// Every selected outline row, in order: the Task menu's targets when there are several.
@@ -818,6 +829,8 @@ final class MenuState: ObservableObject {
     @Published private(set) var reviewFilter = ReviewFilter.notApproved
     @Published private(set) var yoursFilter = YoursFilter.notDismissed
     @Published private(set) var pinnedOnly = false
+    @Published private(set) var projectRows: [AppModel.ProjectRow] = []
+    @Published private(set) var projectsFiltered = false
     @Published private(set) var reviewDrafts = false
     @Published private(set) var zoom: CGFloat = 1
     @Published private(set) var canEditFile = false
@@ -907,6 +920,8 @@ final class MenuState: ObservableObject {
         set(\.reviewFilter, model.reviewFilter)
         set(\.yoursFilter, model.yoursFilter)
         set(\.pinnedOnly, model.pinnedOnly)
+        set(\.projectRows, model.projectRows)
+        set(\.projectsFiltered, model.projectFilter.isFiltering)
         set(\.reviewDrafts, model.reviewDrafts)
         set(\.hasClosed, !model.closedSessions.isEmpty)
         set(\.zoom, model.zoom)

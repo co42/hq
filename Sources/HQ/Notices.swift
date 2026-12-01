@@ -161,12 +161,12 @@ extension AppModel {
 
     /// Sessions that wait on the user: Needs You for as long as they wait.
     var blockedSessions: [SessionItem] {
-        gridSessions.filter { $0.isRunning && $0.status.needsYou }
+        shownSessions.filter { $0.isRunning && $0.status.needsYou }
     }
 
     /// Unread rows by section, newest first; Earlier keeps what was read in the last day.
     func notices(in section: NoticeSection) -> [Notice] {
-        let rows = notices.filter { self.section(of: $0) == section }
+        let rows = shownNotices.filter { self.section(of: $0) == section }
         switch section {
         case .later: return rows.sorted { ($0.dueAt ?? $0.at) < ($1.dueAt ?? $1.at) }
         case .earlier:
@@ -181,18 +181,18 @@ extension AppModel {
     }
 
     /// Needs You: blocked sessions, review requests that wait, and unread important rows. The Dock badge.
-    var importantCount: Int { blockedSessions.count + waitingReviews.count + notices.filter { $0.level == .important && unread($0) }.count }
+    var importantCount: Int { blockedSessions.count + waitingReviews.count + shownNotices.filter { $0.level == .important && unread($0) }.count }
 
     /// PRs that wait for the user's review, neither dismissed nor put Later: they stand in Needs You until reviewed (T-319), a reminder on them or not.
     var waitingReviews: [GitHubItem] {
         let later = noticeStore.reviewsLater ?? [:]
-        return allReviewRequests.filter { waitsForReview($0) && !dismissed($0) && (later[$0.url] ?? .distantPast) <= now }
+        return inShownProjects(allReviewRequests.filter { waitsForReview($0) && !dismissed($0) && (later[$0.url] ?? .distantPast) <= now }) { $0.pullRequest($1) }
     }
 
     /// Review requests put Later, with when they come back.
     var laterReviews: [(item: GitHubItem, until: Date)] {
         let later = noticeStore.reviewsLater ?? [:]
-        return allReviewRequests.filter { waitsForReview($0) && !dismissed($0) }.compactMap { item in later[item.url].flatMap { $0 > now ? (item, $0) : nil } }
+        return inShownProjects(allReviewRequests.filter { waitsForReview($0) && !dismissed($0) }) { $0.pullRequest($1) }.compactMap { item in later[item.url].flatMap { $0 > now ? (item, $0) : nil } }
             .sorted { $0.until < $1.until }
     }
 
@@ -205,12 +205,12 @@ extension AppModel {
         registerUndo(date == nil ? "Bring Back" : "Later") { $0.noticeStore.reviewsLater = before }
     }
 
-    var updateCount: Int { notices.filter { $0.level == .update && unread($0) }.count }
+    var updateCount: Int { shownNotices.filter { $0.level == .update && unread($0) }.count }
 
     /// The bell breathes until the user opens the center after the latest thing that needs them.
     var bellBreathes: Bool {
         let latest = (blockedSessions.map(\.status.since) + waitingReviews.map(\.reviewAskedAt)
-            + notices.filter { $0.level == .important && unread($0) }.map(\.at)).max()
+            + shownNotices.filter { $0.level == .important && unread($0) }.map(\.at)).max()
         return latest.map { $0 > noticeStore.bellSeenAt } ?? false
     }
 
@@ -218,7 +218,7 @@ extension AppModel {
     /// important reminders, newest first; one item per session, its wait over its pings. Reviews stay out.
     var waitingItems: [WaitingItem] {
         var items = blockedSessions.map { WaitingItem(session: $0, glyph: SessionGlyphKind($0.status), at: $0.status.since) }
-        for notice in notices.filter({ $0.level == .important && unread($0) }).sorted(by: { $0.at > $1.at }) {
+        for notice in shownNotices.filter({ $0.level == .important && unread($0) }).sorted(by: { $0.at > $1.at }) {
             let session = notice.kind == .session ? self.session(notice.source) : nil
             if let session, let index = items.firstIndex(where: { $0.session?.id == session.id }) {
                 items[index].pings.append(notice)
@@ -582,6 +582,9 @@ extension AppModel {
     /// A macOS banner with its sound for what needs the user (DESIGN.md §11, T-657), HQ in front or not; a session's
     /// ping none while its terminal has the focus. Never in a test run: those keep it in `ghosttyLog`.
     func banner(_ row: Notice) {
+        guard !projectFilter.isFiltering || projectFilter.shows(ProjectLookup(self).notice(row)) else {
+            return AppLog.write("banner skipped: \(noticeLogName(row)): its project is hidden", to: "notices.log")
+        }
         let title: String = switch row.kind {
         case .session: session(row.source).map { "\($0.name) needs you" } ?? "A session needs you"
         case .github: githubItem(row.source).map(\.reference) ?? row.source.flatMap(GitHubThreads.reference) ?? "GitHub"
@@ -612,6 +615,7 @@ extension AppModel {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.bannerDelay))
             guard let self, let item = self.session(id), item.status.needsYou, item.status.since == since else { return }
+            guard self.shows(item) else { return AppLog.write("banner skipped: \(item.name) needs you: its project is hidden", to: "notices.log") }
             if await self.looksAtTerminal(item.tty) { return self.noBanner("\(item.name) needs you", opens: "session:\(id)") }
             self.postBanner(id: "\(id)-\(since.timeIntervalSince1970)", title: "\(item.name) needs you", body: item.reason ?? item.status.title,
                             opens: "session:\(id)", why: self.notLooking(item.tty))

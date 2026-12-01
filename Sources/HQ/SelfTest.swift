@@ -52,6 +52,7 @@ enum SelfTest {
             check("Restart HQ in a test run is only counted", model.restarts == restarts + 1)
             noticeChecks(model)
             faceChecks(model)
+            projectChecks(model)
             await sessionChecks(model)
             await sessionFixChecks(model)
             await vaultChecks(model)

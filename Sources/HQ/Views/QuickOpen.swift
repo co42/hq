@@ -47,21 +47,24 @@ enum QuickOpen {
                 all.append(QuickOpenResult(route: route, kind: kind, title: title, detail: detail, offsets: offsets, score: found.score))
             }
         }
+        // Only what the Projects filter shows (DESIGN.md §3, T-863, Co).
+        let lookup = ProjectLookup(model), filter = model.projectFilter
+        let shows = { (key: String) in !filter.isFiltering || filter.shows(key) }
         let sessions = query.isEmpty ? model.gridSessions : model.sessions
-        for session in sessions {
+        for session in sessions where shows(lookup.session(session)) {
             add(.session(session.id), .sessions, session.name, session.status.needsYou ? "Needs you" : session.repo)
         }
         let tasks = query.isEmpty ? model.tasks.filter { $0.status == .doing } : model.tasks
-        for task in tasks {
+        for task in tasks where shows(lookup.task(task.id)) {
             add(.task(task.id), .tasks, task.title, task.key, match: "\(task.key) \(task.title)")
         }
-        for item in model.github?.items ?? [] {
+        for item in model.github?.items ?? [] where shows(lookup.pullRequest(item)) {
             add(.github(item.url), .pullRequests, item.title, item.reference, match: "\(item.reference) \(item.title)")
         }
-        for file in model.files.sorted(by: { $0.modified > $1.modified }) {
+        for file in model.files.sorted(by: { $0.modified > $1.modified }) where shows(lookup.file(file)) {
             add(.file(file.id), .files, file.title, file.modified.formatted(date: .abbreviated, time: .omitted))
         }
-        for artifact in model.artifacts.sorted(by: { $0.published > $1.published }) {
+        for artifact in model.artifacts.sorted(by: { $0.published > $1.published }) where shows(lookup.artifact(artifact)) {
             add(.artifact(artifact.id), .artifacts, artifact.title, nil)
         }
         let limit = query.isEmpty ? 3 : perKind

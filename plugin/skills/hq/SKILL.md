@@ -64,7 +64,7 @@ The tree is the user's map of the work: few tasks, each one the user would want 
 
 - **Titles**: a few words saying what it delivers ("Dedup layers on push"). No status, dates, keys or explanations: the description holds them.
 - **Status**: `backlog`, `todo`, `doing`, `done`, at any level. `hq task move T-n backlog` puts it in the backlog (the user hides it until they show the backlog), `hq task move T-n todo` brings it out; doing takes the backlog tasks above it to todo. Nothing moves in the list. There is no review status.
-- **Project**: the product or area (HQ, Registry, Billing). A task you create always gets one: `--project` on a top-level task; a subtask takes its parent's. Reuse a project in use (`hq ls projects`); naming a new one creates it.
+- **Project**: the product or area (HQ, Registry, Billing). A task you create always gets one: `--project` on a top-level task; a subtask takes its parent's. Reuse a project in use (`hq ls projects`); naming a new one creates it. The user can hide projects in HQ (its Projects menu): `hq notify` and `hq ctx` say when this session's project is hidden, since the user then sees neither its card nor its pings; say so in the chat. `hq project show|hide|only Name,…` changes it only when the user asks.
 - **Tags**: optional, for what cuts across projects (`perf`, `security`).
 - **Subtasks** (`--parent T-12`): by the same rule; steps stay in the checklist.
 - **Blocked**, unasked, the moment a task can't move without someone: a PR to merge, a decision from the user or another person, an answer, a freeze. The reason says who and what, so the user knows what to do: `hq task block T-n "Merge #418"` ("Decide: keep the old scope?", "Storage team reviews #92"), then `hq notify --important` when it waits on the user (a plain `hq notify` when on someone else); `hq task unblock T-n` once it moves.
@@ -104,6 +104,7 @@ hq task delete T-12 --yes            # only when the user asks; without --yes: w
 hq task archive T-12                 # only when the user asks: nothing goes to the Archive on its own
 hq task unarchive T-12               # an archived story back; hq task show reads one, read only
 hq task history T-12                 # a change gone wrong: task undo T-12 --yes puts it back
+hq project hide Jobs,Default         # only when the user asks: show Name,… or --all, only Name,…
 ```
 
 A list cut at its page ends with a line like `50 of 112: --limit 200`. The text output is short; `--json` has every field.

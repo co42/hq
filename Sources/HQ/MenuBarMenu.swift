@@ -66,7 +66,7 @@ extension AppModel {
     /// that waits on the user first. A closed top card stays while its team runs, to say whose sessions they are.
     var menuBarRows: [(session: SessionItem, depth: Int)] {
         let tree = sessionTree
-        let teams = tree.roots.compactMap { session($0) }.map { root in
+        let teams = tree.roots.compactMap { session($0) }.filter(shows).map { root in
             ([(session: root, depth: 0)] + team(of: root.id, in: tree)).filter { $0.session.isRunning || $0.depth == 0 }
         }
         .filter { $0.contains { $0.session.isRunning } }

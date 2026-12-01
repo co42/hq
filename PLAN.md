@@ -136,6 +136,10 @@ You lead a story: the task you were given and everything under it. …
 
 Files are notes under `<vault>/hq/files/` with `sessions:` and `tasks:` in their front matter. Artifacts (`ArtifactRecord`) hold the URL, title, session and `tasks`. A file written or an artifact published by a session is linked to the session, and to its task when it works on exactly one.
 
+### Projects
+
+A project is a name (compared by `projectKey`: letters and digits, case ignored), its color, its folder and its GitHub repositories (`projects.links` in the preferences). Default is what matches no project. `ProjectLookup` gives every item one project (DESIGN.md §3, first match wins); `ProjectFilter` (HQKit: All, Hiding a set, Only a set of keys, Default's the empty key) is `projects.filter` in the preferences, and one predicate (`inShownProjects`) feeds the page's lists, the center, the counts, banners, who waits, Focus ▸ and Quick Open (2026-12-01, T-863).
+
 ### Notifications and seen
 
 `notifications.json`, beside the store, written by the app only: the rows (`Notice`: kind session, GitHub or reminder; level important or update; its source, a session id or a PR's URL; the text; how many events merged into it; its links as selection keys; when; when read; when due, while in Later; a PR's or an issue's title as it notified, T-360), when the user last opened the center (the bell breathes for what needs them after it), the GitHub event keys already turned into rows (kept 30 days, longer than the longest lookback, so nothing notifies twice). Read rows go after two weeks. Needs You = the sessions that wait on the user plus the unread important rows; Updates = the unread update rows; `hq status` reports both as `needsYou` and `updates`.
@@ -194,9 +198,12 @@ hq status                                      # whether HQ runs, its build and 
 hq ctx [--all]                                 # this session's role, who started it, its tasks, every session it started and theirs, closed ones too (role, state, task), what is doing in its project (--all: everywhere), recent files, other sessions
 hq ls tasks [--backlog] [--search words] [--archived] [--parent T-n] [--project p] [--tag t] [--all]   # todo and doing; --backlog adds the backlog, --all every status, --search any status; --archived the Archive's stories, newest first
 hq ls sessions [--here] [--tree] [--all]       # --here: the sessions whose folder is in this repository; --tree: each team under its top session; --all: closed ones too, in their teams
-hq ls prs | files | artifacts | projects | reminders | roles
-hq ls notifications [--all]                    # Needs You (waiting sessions, review requests, rows), Updates, Later; --all adds Earlier
+hq ls prs | files | artifacts | projects | reminders | roles   # projects: each, then Default, with hidden when the Projects menu hides it
+hq ls notifications [--all]                    # Needs You (waiting sessions, review requests, rows), Updates, Later; --all adds Earlier; as the center shows them: the hidden projects' left out
 hq project edit Name [--folder dir] [--repo owner/name,…]
+hq project show Name,… | --all                # the Projects menu (T-863), only when the user asks; Default names what matches no project
+hq project hide Name,…
+hq project only Name,…
 hq task add "Title" [--project p] [--tag t] [--parent T-n] [--status s] [--link item,…] [--body -]   # first in the list; a subtask goes last under its parent, in its project
 hq task move T-n backlog|todo|doing|done      # any level; doing takes backlog parents to todo; review is refused, pointing to hq notify
 hq task archive T-n                           # a top-level task with its tree, to the Archive (only when the user asks)

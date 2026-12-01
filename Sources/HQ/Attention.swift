@@ -119,7 +119,7 @@ extension AppModel {
     /// Reviews, as its filter shows them, without those the user set a reminder on for later.
     var reviewRequests: [GitHubItem] {
         let reminded = inLater
-        return allReviewRequests.filter { item in
+        return inShownProjects(allReviewRequests) { $0.pullRequest($1) }.filter { item in
             guard !reminded.contains(item.url) else { return false }
             return switch reviewFilter {
             case .notApproved: !item.approved
@@ -155,7 +155,7 @@ extension AppModel {
 
     /// Yours, as its filter shows them: dismissed ones only under All (T-818).
     var ownPullRequests: [GitHubItem] {
-        yoursFilter == .all ? allOwnPullRequests : allOwnPullRequests.filter { !dismissed($0) }
+        inShownProjects(yoursFilter == .all ? allOwnPullRequests : allOwnPullRequests.filter { !dismissed($0) }) { $0.pullRequest($1) }
     }
 
     /// PRs a session opened, or whose branch and repository are the session's.

@@ -1346,7 +1346,7 @@ extension DragItem {
 extension AppModel {
     /// The cards the grid shows: the top-level sessions; while the search filters, those with a match in their team.
     var shownRoots: [SessionItem] {
-        let roots = gridRoots
+        let roots = projectFilter.isFiltering ? gridRoots.filter(shows) : gridRoots
         guard !search.isEmpty else { return roots }
         let matches = Set(filteredGrid.map(\.id))
         let tree = sessionTree

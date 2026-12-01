@@ -1341,7 +1341,8 @@ struct OutlineHeader: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let tops = model.taskTree.top()
+        let kept = OutlineSnapshot.projectKept(model)
+        let tops = model.taskTree.top().filter { kept?.contains($0) != false }
         let open = tops.filter { model.task($0)?.status.isOpen == true }.count
         let searching = !OutlineSnapshot.searchWords(model).isEmpty
         let count = searching ? "\(OutlineSnapshot.matches(model).count) of \(tops.count)" : "\(open) open"

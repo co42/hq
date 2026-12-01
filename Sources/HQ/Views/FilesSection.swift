@@ -12,7 +12,7 @@ struct FilesSection: View {
         let files = model.listedFiles
         let artifacts = model.listedArtifacts
         // At rest the cards count what they show, the put away left out (T-776); a filter counts against them all.
-        let total = model.files.count + model.artifacts.count
+        let total = model.inShownProjects(model.files) { $0.file($1) }.count + model.inShownProjects(model.artifacts) { $0.artifact($1) }.count
         let filtered = model.filesFiltered
         VStack(alignment: .leading, spacing: Space.md) {
             SectionHeader(title: PageSection.files.title, count: filtered ? "\(files.count + artifacts.count) of \(total)" : "\(files.count + artifacts.count)",
@@ -279,14 +279,14 @@ extension AppModel {
     /// Files for the section: pinned first, then the newest; the searches and Pinned Only apply, and the put away leave.
     var listedFiles: [FileItem] {
         let away = putAway
-        return files.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
+        return inShownProjects(files) { $0.file($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
             && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) && !away($0.tasks, $0.pinned) }
             .sorted { ($0.pinned ? 1 : 0, $0.modified) > ($1.pinned ? 1 : 0, $1.modified) }
     }
 
     var listedArtifacts: [ArtifactItem] {
         let away = putAway
-        return artifacts.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
+        return inShownProjects(artifacts) { $0.artifact($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
             && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) && !away($0.tasks, $0.pinned) }
             .sorted { ($0.pinned ? 1 : 0, $0.published) > ($1.pinned ? 1 : 0, $1.published) }
     }
