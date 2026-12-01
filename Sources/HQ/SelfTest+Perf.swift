@@ -41,6 +41,27 @@ extension SelfTest {
         model.flushMenu()
         check("20 session changes in one turn update the menus once, at its end", during == 0 && (PerfCount.counts["menu state"] ?? 0) - before == 1,
               "\(during) during, \((PerfCount.counts["menu state"] ?? 0) - before) in all")
+        // The toolbar, the sky and the day's line read the counts: tool calls leave them, a ping changes them.
+        // A working session's: one that waits is among who waits, its face and name shown.
+        model.flushMenu()
+        let counted = PerfFlag()
+        if var working = model.gridSessions.first(where: { !$0.status.needsYou }) {
+            withObservationTracking { _ = model.counts } onChange: { counted.on = true }
+            for round in 0..<20 {
+                working.toolInput = "perf counts \(round)"
+                model.put(working)
+                model.flushMenu()
+            }
+            check("20 tool calls leave the toolbar's counts and redraw none of it", !counted.on && model.counts == PageCounts(model),
+                  "redrawn \(counted.on), \(model.counts.needs) needs, \(model.counts.waiting.count) waiting")
+        }
+        let needs = model.counts.needs
+        withObservationTracking { _ = model.counts } onChange: { counted.on = true }
+        model.notices.append(Notice(kind: .session, level: .important, source: session.id, text: "Perf ping", at: .now))
+        model.flushMenu()
+        check("a ping counts in the bell at the end of its turn", counted.on && model.counts.needs == needs + 1, "\(needs) → \(model.counts.needs)")
+        model.notices.removeAll { $0.text == "Perf ping" }
+        model.flushMenu()
         let selected = model.selectedSession
         model.selectedSession = session.id
         model.flushMenu()

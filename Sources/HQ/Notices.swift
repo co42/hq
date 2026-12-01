@@ -34,6 +34,29 @@ nonisolated struct Notice: Codable, Hashable, Identifiable, Sendable {
 }
 
 /// One face in the toolbar's who waits (DESIGN.md §3): a session that waits or pinged, or a due important reminder.
+/// What the toolbar, the sky, the day's line and the menu bar count, as one value (`AppModel.counts`).
+struct PageCounts: Equatable {
+    var needs = 0
+    var updates = 0
+    var breathes = false
+    var summary = "Nothing new"
+    var waiting: [WaitingItem] = []
+    var day = ""
+
+    init() {}
+
+    init(_ model: AppModel) {
+        needs = model.importantCount
+        updates = model.updateCount
+        breathes = model.bellBreathes
+        summary = model.noticeSummary
+        waiting = model.waitingItems
+        day = model.daySummary
+    }
+
+    var mood: SkyMood { needs > 0 ? .needsYou : .calm }
+}
+
 struct WaitingItem: Identifiable, Equatable {
     var session: SessionItem?
     /// Its badge: the session's wait, a ping; nil for a reminder, which shows its tile.

@@ -210,7 +210,7 @@ final class AppModel {
     var slackError: String?
 
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
-    var seen: [String: Date] = [:] { didSet { saveAttentionSoon() } }
+    var seen: [String: Date] = [:] { didSet { saveAttentionSoon(); syncMenuSoon() } }
     /// The notification center's rows, and what it remembers (`notifications.json`).
     var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; saveNoticesSoon(); syncMenuSoon() } }
     var notices: [Notice] {
@@ -280,7 +280,7 @@ final class AppModel {
     }
     /// Draft PRs in Reviews and Needs You: hidden by default, remembered (T-457).
     var reviewDrafts = Prefs.defaults.bool(forKey: "prs.reviewDrafts") {
-        didSet { remember(reviewDrafts, as: "prs.reviewDrafts") }
+        didSet { remember(reviewDrafts, as: "prs.reviewDrafts"); syncMenuSoon() }
     }
     /// GitHub is being asked: the PR section's Refresh turns into a spinner.
     var githubPolling = false
@@ -476,7 +476,11 @@ final class AppModel {
 
     // MARK: Window and health
 
-    var now = Date.now
+    /// The clock, every 30 s: the counts follow it (a reminder comes due).
+    var now = Date.now { didSet { syncMenuSoon() } }
+    /// What the toolbar, the sky, the day's line and the menu bar count, made once a turn after a change (`flushMenu`): a
+    /// session's tool call that changes none of it redraws none of them (T-891).
+    private(set) var counts = PageCounts()
     var problem: Problem?
     var lastHookEvent: Date?
     var setup = SetupStatus()
@@ -841,8 +845,10 @@ final class AppModel {
             menuStale = false
             MenuState.shared.update(model: self)
         }
-        let count = importantCount
-        MenuBarIcon.shared.update(count: count, blinks: bellBreathes)
+        let fresh = PageCounts(self)
+        if fresh != counts { counts = fresh }
+        let count = fresh.needs
+        MenuBarIcon.shared.update(count: count, blinks: fresh.breathes)
         let badge = count > 0 ? "\(count)" : nil
         if NSApp?.dockTile.badgeLabel != badge { NSApp?.dockTile.badgeLabel = badge }
     }
