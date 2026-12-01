@@ -23,7 +23,7 @@ extension UITest {
         // The menus follow the model on SwiftUI's next update.
         for _ in 0..<40 where !(menu()?.items.contains { $0.title == "HQ" } ?? false) { try? await Task.sleep(for: .milliseconds(50)) }
         let titles = menu()?.items.filter { !$0.isSeparatorItem && !$0.isAlternate }.map(\.title) ?? []
-        await check("View › Projects lists Show All, every project, then Default", titles.first == "Show All" && titles.last == AppModel.defaultProjectName
+        await check("View › Projects lists Show All, every project, then Default", titles.first == "Show All" && titles.last == model.defaultProjectName
                     && model.projectRows.allSatisfy { titles.contains($0.name) }, "\(titles) mirror \(MenuState.shared.projectRows.map(\.name)) all \(menu()?.items.map(\.title) ?? [])")
         await check("each project has its ⌥ Show Only", menu()?.items.contains { $0.isAlternate && $0.title == "Show Only HQ"
             && $0.keyEquivalentModifierMask.contains(.option) } == true)

@@ -2,12 +2,34 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// Where a project lives: the folder its sessions start in, and its GitHub repositories (`owner/name`).
+/// Where a project lives: its folders (the first where its sessions start) and its GitHub repositories (`owner/name`).
 struct ProjectLinks: Codable, Equatable {
-    var folder: String?
+    var folders: [String] = []
     var repos: [String] = []
 
-    var isEmpty: Bool { folder == nil && repos.isEmpty }
+    /// Where new sessions on it start.
+    var folder: String? { folders.first }
+    var isEmpty: Bool { folders.isEmpty && repos.isEmpty }
+
+    init(folders: [String] = [], repos: [String] = []) {
+        self.folders = folders
+        self.repos = repos
+    }
+
+    private enum CodingKeys: String, CodingKey { case folders, folder, repos }
+
+    /// Before T-863 a project had one folder: it becomes a list of one.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        folders = try c.decodeIfPresent([String].self, forKey: .folders) ?? (try c.decodeIfPresent(String.self, forKey: .folder)).map { [$0] } ?? []
+        repos = try c.decodeIfPresent([String].self, forKey: .repos) ?? []
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(folders, forKey: .folders)
+        try c.encode(repos, forKey: .repos)
+    }
 }
 
 extension AppModel {
@@ -24,12 +46,18 @@ extension AppModel {
         projectLinks[Self.projectKey(project)]?.links ?? ProjectLinks()
     }
 
-    /// Sets a project's folder and repositories; nil leaves one as it is. A project named here exists even with no task yet.
-    func setLinks(_ project: String, folder: String?? = nil, repos: [String]? = nil) {
+    /// Sets a project's folders (`folder`: that one alone) and repositories; nil leaves one as it is. A project named here
+    /// exists even with no task yet.
+    func setLinks(_ project: String, folder: String?? = nil, folders: [String]? = nil, repos: [String]? = nil) {
         let name = project.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
         var links = links(of: name)
-        if let folder { links.folder = folder.map { ($0 as NSString).abbreviatingWithTildeInPath }.flatMap { $0.isEmpty ? nil : $0 } }
+        if let folders {
+            var seen = Set<String>()
+            links.folders = folders.map { ($0.trimmingCharacters(in: .whitespaces) as NSString).abbreviatingWithTildeInPath }
+                .filter { !$0.isEmpty && seen.insert($0).inserted }
+        }
+        if let folder { links.folders = folder.map { [($0 as NSString).abbreviatingWithTildeInPath] }?.filter { !$0.isEmpty } ?? [] }
         if let repos {
             var seen = Set<String>()
             links.repos = repos.map(Self.repoName).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
@@ -75,7 +103,7 @@ extension AppModel {
         let key = Self.projectKey(project)
         var json: [String: Any] = ["name": allProjects.first { Self.projectKey($0) == key } ?? project,
                                    "openTasks": tasks.filter { $0.status != .done && $0.project.map(Self.projectKey) == key }.count]
-        if let folder = links.folder { json["folder"] = folder } else if let guess = guessedFolder(of: project) { json["folderGuess"] = guess }
+        if let folder = links.folder { json["folder"] = folder; json["folders"] = links.folders } else if let guess = guessedFolder(of: project) { json["folderGuess"] = guess }
         if !links.repos.isEmpty { json["repos"] = links.repos }
         if !projectFilter.shows(key) { json["hidden"] = true }
         return json
@@ -83,7 +111,7 @@ extension AppModel {
 
     /// `hq ls projects`: every project, then Default, what matches none.
     var projectsListJSON: [[String: Any]] {
-        var fallback: [String: Any] = ["name": Self.defaultProjectName, "default": true,
+        var fallback: [String: Any] = ["name": defaultProjectName, "default": true,
                                        "openTasks": tasks.filter { $0.status != .done && project(ofTask: $0.id) == nil }.count]
         if !projectFilter.shows(ProjectFilter.defaultKey) { fallback["hidden"] = true }
         return allProjects.map(projectJSON) + [fallback]
@@ -109,71 +137,6 @@ struct StoredProject: Codable, Equatable {
     var links: ProjectLinks
 }
 
-// MARK: Settings
-
-/// Settings › Projects: each project's folder and GitHub repositories.
-struct ProjectsSettings: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let projects = model.allProjects
-        if projects.isEmpty {
-            Section {
-                Text("No project yet. A task's project chip, or `#Name` in its title, makes one.").foregroundStyle(.secondary)
-            }
-        }
-        ForEach(projects, id: \.self) { project in
-            ProjectSection(project: project)
-        }
-    }
-}
-
-private struct ProjectSection: View {
-    let project: String
-    @Environment(AppModel.self) private var model
-    @State private var repos = ""
-
-    var body: some View {
-        let links = model.links(of: project)
-        Section {
-            LabeledContent("Folder") {
-                HStack(spacing: Space.sm) {
-                    if let folder = links.folder {
-                        Text(folder).kitType(.key).lineLimit(1).truncationMode(.middle)
-                    } else {
-                        Text(model.guessedFolder(of: project).map { "\($0) (from its sessions)" } ?? "Not set")
-                            .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    }
-                    Button("Choose…") { choose() }
-                    if links.folder != nil {
-                        Button("Clear", icon: .close) { model.setLinks(project, folder: .some(nil)) }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            .help("Forget the folder")
-                    }
-                }
-            }
-            TextField("GitHub", text: $repos, prompt: Text("owner/name, owner/name"))
-                .onSubmit { model.setLinks(project, repos: repos.split(separator: ",").map(String.init)) }
-                .help("Its repositories: review sessions on their PRs start in its folder")
-        } header: {
-            LabelChip(text: project, color: model.labelColor(.project, project), icon: .project)
-        }
-        .onAppear { repos = links.repos.joined(separator: ", ") }
-        .onChange(of: links.repos) { _, next in repos = next.joined(separator: ", ") }
-    }
-
-    private func choose() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.prompt = "Choose"
-        panel.message = "Where \(project)'s sessions start"
-        if let folder = model.folder(of: project) { panel.directoryURL = URL(fileURLWithPath: (folder as NSString).expandingTildeInPath) }
-        if panel.runModal() == .OK, let url = panel.url { model.setLinks(project, folder: .some(url.path)) }
-    }
-}
-
 // MARK: Which project, and is it shown
 
 /// Each item's project, as a key (`projectKey`; Default is `ProjectFilter.defaultKey`), first match wins (DESIGN.md §3,
@@ -186,7 +149,7 @@ struct ProjectLookup {
         self.model = model
         places = model.allProjects.map { name in
             let links = model.links(of: name)
-            let folders = links.folder.map { [(($0 as NSString).expandingTildeInPath as NSString).standardizingPath] } ?? []
+            let folders = links.folders.map { (($0 as NSString).expandingTildeInPath as NSString).standardizingPath }
             return ProjectPlace(key: AppModel.projectKey(name), folders: folders, repos: links.repos)
         }
     }
@@ -198,9 +161,10 @@ struct ProjectLookup {
 
     /// A session goes with its team: its top session's task (an open one first), else its folder, else its origin's repository.
     func session(_ item: SessionItem) -> String {
-        var top = item
+        var top = model.session(item.id) ?? item
         var seen: Set<String> = [item.id]
         while let parent = top.parent, seen.insert(parent).inserted, let next = model.session(parent) { top = next }
+        if let own = top.project { return Self.key(own) }
         let tasks = model.tasks(of: top.id)
         if let task = tasks.first(where: { $0.status != .done }) ?? tasks.first { return self.task(task.id) }
         if !top.cwd.isEmpty, let key = ProjectPlace.project(holding: (top.cwd as NSString).standardizingPath, in: places) { return key }
@@ -244,9 +208,6 @@ struct ProjectLookup {
 }
 
 extension AppModel {
-    /// Default's name in the Projects menu: what matches no project.
-    static let defaultProjectName = "Default"
-
     /// The keys the filter knows: every project's, then Default's.
     var projectFilterKeys: [String] { allProjects.map(Self.projectKey) + [ProjectFilter.defaultKey] }
 
@@ -286,7 +247,7 @@ extension AppModel {
                 waits[lookup.notice(notice), default: 0] += 1
             }
         }
-        let names = allProjects.map { ($0, Self.projectKey($0)) } + [(Self.defaultProjectName, ProjectFilter.defaultKey)]
+        let names = allProjects.map { ($0, Self.projectKey($0)) } + [(defaultProjectName, ProjectFilter.defaultKey)]
         return names.map { name, key in
             let shown = projectFilter.shows(key)
             return ProjectRow(key: key, name: name, shown: shown, waiting: shown ? 0 : waits[key] ?? 0)
@@ -310,13 +271,135 @@ extension AppModel {
 
     /// A project's key from what a session typed: a project's name, any case, or Default.
     func projectKey(named name: String) -> String? {
-        if name.caseInsensitiveCompare(Self.defaultProjectName) == .orderedSame { return ProjectFilter.defaultKey }
+        if name.caseInsensitiveCompare(defaultProjectName) == .orderedSame { return ProjectFilter.defaultKey }
         let key = Self.projectKey(name)
         return projectFilterKeys.contains(key) && !key.isEmpty ? key : nil
     }
 
     /// The project's name for a key.
     func projectName(ofKey key: String) -> String {
-        key == ProjectFilter.defaultKey ? Self.defaultProjectName : allProjects.first { Self.projectKey($0) == key } ?? key
+        key == ProjectFilter.defaultKey ? defaultProjectName : allProjects.first { Self.projectKey($0) == key } ?? key
+    }
+}
+
+// MARK: Rename, merge, delete
+
+/// The archived tasks a project change rewrote, filled in once the note writer has them: Undo puts back those only.
+nonisolated final class ArchivedProjectChange: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [Int] = []
+
+    var ids: [Int] {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
+}
+
+extension AppModel {
+    /// Renames a project, or merges it into the project that already has the name: every task, file, artifact and session
+    /// that names it, archived tasks too, its folders and repositories, its color and its place in the filter. One Undo.
+    func renameProject(_ old: String, to new: String) {
+        let name = new.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, name != old else { return }
+        if Self.projectKey(old) == ProjectFilter.defaultKey || old.caseInsensitiveCompare(defaultProjectName) == .orderedSame {
+            return defaultProjectName = name
+        }
+        moveProject(old, to: allProjects.first { Self.projectKey($0) == Self.projectKey(name) } ?? name,
+                    action: allProjects.contains { Self.projectKey($0) == Self.projectKey(name) && $0 != old } ? "Merge Projects" : "Rename Project")
+    }
+
+    /// Deletes a project: what named it moves to `target`, or to Default (no project); its folders and repositories go. One Undo.
+    func deleteProject(_ name: String, into target: String? = nil) {
+        guard Self.projectKey(name) != ProjectFilter.defaultKey else { return }
+        moveProject(name, to: target, action: "Delete Project")
+    }
+
+    /// How many things name a project now, for Settings and the Delete sheet: open tasks, sessions, files, artifacts.
+    func projectUse(_ name: String) -> (tasks: Int, sessions: Int, files: Int, artifacts: Int) {
+        let key = Self.projectKey(name)
+        return (tasks.count { $0.status != .done && $0.project.map(Self.projectKey) == key },
+                sessions.count { $0.closedAt == nil && $0.project.map(Self.projectKey) == key },
+                files.count { $0.project.map(Self.projectKey) == key }, artifacts.count { $0.project.map(Self.projectKey) == key })
+    }
+
+    private func moveProject(_ old: String, to new: String?, action: String) {
+        let oldKey = Self.projectKey(old), newKey = new.map(Self.projectKey)
+        let named = { (project: String?) in project.map(Self.projectKey) == oldKey }
+        editTasks(action) { tasks in
+            for id in Array(tasks.keys) where named(tasks[id]?.project) { tasks[id]?.project = new }
+        }
+        for file in files where named(file.project) { setFileLabels(file.id, project: .some(new)) }
+        for artifact in artifacts where named(artifact.project) { setArtifactLabels(artifact.id, project: .some(new)) }
+        let before = (sessions: sessions, links: projectLinks, colors: labelColors, filter: projectFilter)
+        var after = sessions
+        for index in after.indices where named(after[index].project) { after[index].project = new }
+        if after != sessions { sessions = after }
+        // Its folders and repositories join the project it becomes; deleted, they go.
+        var links = projectLinks
+        let moved = links.removeValue(forKey: oldKey)
+        if let new, let newKey, let moved {
+            var merged = links[newKey]?.links ?? ProjectLinks()
+            merged.folders += moved.links.folders.filter { !merged.folders.contains($0) }
+            merged.repos += moved.links.repos.filter { repo in !merged.repos.contains { $0.caseInsensitiveCompare(repo) == .orderedSame } }
+            links[newKey] = StoredProject(name: new, links: merged)
+        }
+        projectLinks = links
+        let oldColor = "\(LabelKind.project.rawValue):\(old.lowercased())"
+        if let color = labelColors.removeValue(forKey: oldColor), let new {
+            let newColor = "\(LabelKind.project.rawValue):\(new.lowercased())"
+            if labelColors[newColor] == nil { labelColors[newColor] = color }
+        }
+        projectFilter = (newKey.map { projectFilter.renamed(oldKey, to: $0) } ?? projectFilter).normalized(among: projectFilterKeys)
+        let change = moveArchived(oldKey, to: new)
+        registerUndo(action) { model in
+            model.sessions = before.sessions
+            model.projectLinks = before.links
+            model.labelColors = before.colors
+            model.projectFilter = before.filter
+            model.restoreArchived(change, to: old)
+        }
+        undoManager?.setActionName(action)
+    }
+
+    /// Archived tasks that name the project take its new name, on the note writer: the index says which.
+    private func moveArchived(_ key: String, to project: String?) -> ArchivedProjectChange {
+        let change = ArchivedProjectChange()
+        guard let vault else { return change }
+        let store = ArchiveStore.shared
+        writeNotes([]) {
+            let ids = store.index().entries.filter { $0.project.map(AppModel.projectKey) == key }.map(\.id)
+            guard !ids.isEmpty else { return }
+            change.ids = ids
+            try vault.setArchivedProject(ids, to: project)
+            store.update { index in for i in index.entries.indices where ids.contains(index.entries[i].id) { index.entries[i].project = project } }
+        }
+        return change
+    }
+
+    private func restoreArchived(_ change: ArchivedProjectChange, to project: String) {
+        guard let vault else { return }
+        let store = ArchiveStore.shared
+        writeNotes([]) {
+            let ids = change.ids
+            guard !ids.isEmpty else { return }
+            try vault.setArchivedProject(ids, to: project)
+            store.update { index in for i in index.entries.indices where ids.contains(index.entries[i].id) { index.entries[i].project = project } }
+        }
+    }
+}
+
+extension AppModel {
+    /// A session's own project (Session › Project ▸, `hq session new --project`); nil: its team's tasks and folder say. One Undo.
+    func setSessionProject(_ id: String, _ project: String?) {
+        guard var item = session(id) else { return }
+        let old = item.project
+        item.project = project.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.trimmingCharacters(in: .whitespaces) }
+        guard item.project != old else { return }
+        put(item)
+        registerUndo("Set Project") { model in
+            guard var back = model.session(id) else { return }
+            back.project = old
+            model.put(back)
+        }
     }
 }

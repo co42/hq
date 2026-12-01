@@ -58,11 +58,16 @@ struct SettingsView: View {
 
     @ViewBuilder
     private func page(_ tab: SettingsTab) -> some View {
+        // Projects: a list beside the selected project, its own size (T-863).
+        if tab == .projects { ProjectsSettings() } else { form(tab) }
+    }
+
+    private func form(_ tab: SettingsTab) -> some View {
         Form {
             switch tab {
             case .general: GeneralSettings()
             case .appearance: AppearanceSettings()
-            case .projects: ProjectsSettings()
+            case .projects: EmptyView()
             case .claude: ClaudeSettings()
             case .ghostty: GhosttySettings()
             case .github: GitHubSettings()

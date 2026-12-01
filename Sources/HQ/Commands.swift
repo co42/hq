@@ -288,6 +288,13 @@ struct HQCommands: Commands {
                 ForEach(menu.roleNames, id: \.self) { Text($0).tag($0) }
             }
                 .disabled(!menu.sessionCanChangeRun)
+            // Its own project, else its team's tasks and folder say (T-863).
+            Picker("Project", selection: Binding(get: { menu.sessionProject }, set: { if let session { model.setSessionProject(session, $0.isEmpty ? nil : $0) } })) {
+                Text("From Its Tasks and Folder").tag("")
+                Divider()
+                ForEach(menu.projectNames, id: \.self) { Text($0).tag($0) }
+            }
+                .disabled(session == nil)
             Divider()
             Menu("Move Under") {
                 if let session {

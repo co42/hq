@@ -6,6 +6,7 @@ import SwiftUI
 enum KitIcon: String, CaseIterable {
     // Toolbar and page
     case new = "plus"
+    case remove = "minus"
     case addTask = "plus.circle.fill"
     case markRead = "checkmark.circle"
     case bell = "bell"

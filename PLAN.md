@@ -138,7 +138,7 @@ Files are notes under `<vault>/hq/files/` with `sessions:` and `tasks:` in their
 
 ### Projects
 
-A project is a name (compared by `projectKey`: letters and digits, case ignored), its color, its folder and its GitHub repositories (`projects.links` in the preferences). Default is what matches no project. `ProjectLookup` gives every item one project (DESIGN.md §3, first match wins); `ProjectFilter` (HQKit: All, Hiding a set, Only a set of keys, Default's the empty key) is `projects.filter` in the preferences, and one predicate (`inShownProjects`) feeds the page's lists, the center, the counts, banners, who waits, Focus ▸ and Quick Open (2026-12-01, T-863).
+A project is a name (compared by `projectKey`: letters and digits, case ignored), its color, its folders and its GitHub repositories (`projects.links` in the preferences: the first folder is where new sessions start; one folder from before T-863 reads as a list of one). Default is what matches no project; its name is `projects.defaultName`. A session may name its own (`project` in its record: Session › Project ▸, `hq session new --project`). Rename and delete (`renameProject`, `deleteProject`; a rename onto a name in use merges) rewrite the `project:` of tasks, files and archived tasks (those on the note writer, `Vault.setArchivedProject`, the Archive's index too), artifacts and sessions, and move the links, the color and the place in the filter: one Undo step. `ProjectLookup` gives every item one project (DESIGN.md §3, first match wins); `ProjectFilter` (HQKit: All, Hiding a set, Only a set of keys, Default's the empty key) is `projects.filter` in the preferences, and one predicate (`inShownProjects`) feeds the page's lists, the center, the counts, banners, who waits, Focus ▸ and Quick Open (2026-12-01, T-863).
 
 ### Notifications and seen
 
@@ -200,7 +200,8 @@ hq ls tasks [--backlog] [--search words] [--archived] [--parent T-n] [--project 
 hq ls sessions [--here] [--tree] [--all]       # --here: the sessions whose folder is in this repository; --tree: each team under its top session; --all: closed ones too, in their teams
 hq ls prs | files | artifacts | projects | reminders | roles   # projects: each, then Default, with hidden when the Projects menu hides it
 hq ls notifications [--all]                    # Needs You (waiting sessions, review requests, rows), Updates, Later; --all adds Earlier; as the center shows them: the hidden projects' left out
-hq project edit Name [--folder dir] [--repo owner/name,…]
+hq project edit Name [--folder dir,…] [--add-folder dir] [--remove-folder dir] [--repo owner/name,…] [--add-repo r] [--remove-repo r] [--rename New]   # a name in use merges; archived tasks follow
+hq project delete Name [--into Other] [--yes]  # what names it moves to Other, else Default; without --yes: what would move
 hq project show Name,… | --all                # the Projects menu (T-863), only when the user asks; Default names what matches no project
 hq project hide Name,…
 hq project only Name,…

@@ -170,6 +170,7 @@ extension AppModel {
         var names: [String] = tasks.compactMap(\.project)
         names += files.compactMap(\.project)
         names += artifacts.compactMap(\.project)
+        names += sessions.compactMap(\.project)
         return Array(Set(names)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
@@ -204,7 +205,7 @@ extension AppModel {
     }
 
     /// Projects match `#word` without case, spaces or dashes: `#machineidentities`, `#machine-identities`.
-    static func projectKey(_ name: String) -> String {
+    nonisolated static func projectKey(_ name: String) -> String {
         name.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 

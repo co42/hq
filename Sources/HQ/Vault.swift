@@ -448,6 +448,17 @@ nonisolated struct Vault: Sendable {
         }
     }
 
+    /// A project renamed, merged or deleted (T-863): archived notes change their `project` key where they are, nothing else.
+    func setArchivedProject(_ ids: [Int], to project: String?) throws {
+        for id in ids {
+            let url = archivedURL(id)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            var note = try Self.existing(url.path)
+            optional(&note, "project", project)
+            try write(note, to: url)
+        }
+    }
+
     /// Moves an archived note back to the list's folder; the story's top note drops its `archived:` key.
     func unarchive(_ id: Int, top: Bool) throws {
         let from = archivedURL(id), to = liveURL(id)

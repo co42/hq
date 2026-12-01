@@ -34,13 +34,13 @@ extension SelfTest {
         }
         if let session = model.gridRoots.first(where: { $0.isRunning && $0.tty != nil && $0.startTrouble == nil && model.team(of: $0.id).isEmpty }) {
             menu("a running session's menu", SessionMenu(session: session), model, ["Focus", "Restart Session", "Clear Conversation", "Start ▸", "—", "Model ▸",
-                 "Effort ▸", "Role ▸", "Team ▸", "—", "Copy ▸", "—", "Close Session"])
+                 "Effort ▸", "Role ▸", "Team ▸", "Project ▸", "—", "Copy ▸", "—", "Close Session"])
             menu("its Copy menu", SessionMenu(session: session), model, ["Copy", "Copy Resume Command", "Copy Session ID"], in: "Copy")
         } else {
             check("the seed has a running session alone on its card", false)
         }
         if let closed = model.sessions.first(where: { !$0.isRunning && $0.startTrouble == nil && model.sessionTree.parent(of: $0.id) == nil }) {
-            menu("a closed session's menu", SessionMenu(session: closed), model, ["Resume", "Start ▸", "—", "Team ▸", "—", "Copy ▸"])
+            menu("a closed session's menu", SessionMenu(session: closed), model, ["Resume", "Start ▸", "—", "Team ▸", "Project ▸", "—", "Copy ▸"])
         }
         if let item = model.github?.items.first(where: { $0.kind == .pullRequest && !$0.mine && !model.inNeedsYou($0) }) {
             menu("a PR's menu", PullRequestMenu(item: item), model, ["Open", "Open on GitHub", "Start Review Session…", "—", "Link to Task…", "—",

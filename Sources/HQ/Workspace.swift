@@ -52,6 +52,8 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     var parent: String?
     /// The name of the role it started with: a note in hq/roles/.
     var role: String?
+    /// Its own project, set in its menu or by `hq session new --project`: else its team's top session's tasks and folder say (T-863).
+    var project: String?
     /// What its last reply ran on and the tokens its context holds, from its transcript; not stored (T-446, T-475).
     var model: String?
     var effort: String?

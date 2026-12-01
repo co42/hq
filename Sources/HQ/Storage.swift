@@ -39,6 +39,7 @@ nonisolated final class SessionRecord {
     var faceID: String?
     var parentID: String?
     var role: String?
+    var project: String?
 
     init(_ item: SessionItem) {
         sessionID = item.id
@@ -80,6 +81,7 @@ nonisolated final class SessionRecord {
         set(\.faceID, item.faceID)
         set(\.parentID, item.parent)
         set(\.role, item.role)
+        set(\.project, item.project)
     }
 
     var item: SessionItem {
@@ -93,7 +95,7 @@ nonisolated final class SessionRecord {
                            order: order,
                            // A session that ended before the cockpit has no closing time: its state's.
                            closedAt: closedAt ?? (state == .ended ? since : nil),
-                           faceSalt: faceSalt, links: links, faceID: faceID, parent: parentID, role: role)
+                           faceSalt: faceSalt, links: links, faceID: faceID, parent: parentID, role: role, project: project)
     }
 }
 

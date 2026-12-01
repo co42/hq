@@ -267,6 +267,14 @@ struct SessionMenu: View {
             Button("Make Root") { model.setParent(session.id, to: nil) }
                 .disabled(top)
         }
+        // Its own project, else its team's tasks and folder say (T-863): the Projects menu shows or hides it with that one.
+        Menu("Project") {
+            choice("From Its Tasks and Folder", session.project == nil) { model.setSessionProject(session.id, nil) }
+            Divider()
+            ForEach(model.allProjects, id: \.self) { name in
+                choice(name, session.project == name) { model.setSessionProject(session.id, name) }
+            }
+        }
         Divider()
         Menu("Copy") {
             Button("Copy") { model.copy([.session(session.id)]) }

@@ -69,3 +69,66 @@ extension SelfTest {
         check("hq project show --all shows every one", model.projectFilter == .all)
     }
 }
+
+extension SelfTest {
+    /// Managing projects (T-863, part 2): folders as a list, rename, merge and delete as one Undo, a session's own project.
+    static func projectManageChecks(_ model: AppModel) {
+        let legacy = #"{"name":"Old","links":{"folder":"~/code/old","repos":["acme/old"]}}"#
+        let stored = try? JSONDecoder().decode(StoredProject.self, from: Data(legacy.utf8))
+        check("a project's one folder from before reads as a list of one", stored?.links.folders == ["~/code/old"] && stored?.links.repos == ["acme/old"])
+        let links = model.projectLinks, colors = model.labelColors, filter = model.projectFilter
+        defer { model.projectLinks = links; model.labelColors = colors; model.projectFilter = filter }
+        let cdn = model.tasks.filter { $0.project == "CDN" }.map(\.id)
+        guard !cdn.isEmpty, let undo = model.undoManager else { return check("the seed has CDN tasks and Undo", false) }
+        model.setLinks("CDN", folders: ["~/code/cdn", "~/code/cdn-bench"], repos: ["acme/cdn"])
+        model.setLabelColor(.teal, .project, "CDN")
+        model.projectFilter = .hiding([AppModel.projectKey("CDN")])
+        model.renameProject("CDN", to: "Edge")
+        check("Rename gives every task the new name", cdn.allSatisfy { model.task($0)?.project == "Edge" } && !model.allProjects.contains("CDN"))
+        check("its folders, repositories, color and place in the filter follow", model.links(of: "Edge").folders == ["~/code/cdn", "~/code/cdn-bench"]
+              && model.links(of: "Edge").repos == ["acme/cdn"] && model.labelColor(.project, "Edge") == .teal
+              && model.projectFilter == .hiding([AppModel.projectKey("Edge")]), "\(model.projectFilter)")
+        undo.undo()
+        check("one Undo puts the name back everywhere", cdn.allSatisfy { model.task($0)?.project == "CDN" } && model.links(of: "CDN").folders.count == 2
+              && model.labelColor(.project, "CDN") == .teal && model.projectFilter == .hiding([AppModel.projectKey("CDN")]))
+        model.renameProject("CDN", to: "registry")
+        check("a name in use merges into that project, its folders joining", cdn.allSatisfy { model.task($0)?.project == "Registry" }
+              && model.links(of: "Registry").folders.contains("~/code/cdn"))
+        undo.undo()
+        model.deleteProject("CDN")
+        check("Delete leaves its tasks in Default, its folders gone", cdn.allSatisfy { model.task($0)?.project == nil } && model.links(of: "CDN").isEmpty)
+        undo.undo()
+        check("and Undo brings it all back", cdn.allSatisfy { model.task($0)?.project == "CDN" } && model.links(of: "CDN").folders.count == 2)
+        model.deleteProject("CDN", into: "HQ")
+        check("Delete into another project moves what named it there", cdn.allSatisfy { model.task($0)?.project == "HQ" })
+        undo.undo()
+        // Default renames only its name.
+        let fallback = model.defaultProjectName
+        model.renameProject(fallback, to: "Loose Ends")
+        check("Default takes a new name, nothing written", model.defaultProjectName == "Loose Ends" && model.projectRows.last?.name == "Loose Ends")
+        model.defaultProjectName = fallback
+        // A session's own project comes before its tasks and folder.
+        if let session = model.gridSessions.first(where: { $0.parent == nil }) {
+            model.setSessionProject(session.id, "Home")
+            check("a session's own project wins", ProjectLookup(model).session(session) == AppModel.projectKey("Home"))
+            undo.undo()
+            check("and Undo gives it back to its tasks and folder", model.session(session.id)?.project == nil)
+        }
+        // hq project edit and delete.
+        let folder = NSTemporaryDirectory()
+        let edited = agent("project edit", ["project": "CDN", "add-folder": folder, "remove-folder": "~/code/cdn-bench", "add-repo": "https://github.com/acme/edge"])
+        check("hq project edit adds and removes folders and repositories", (edited["folders"] as? [String])?.count == 2
+              && (edited["repos"] as? [String]) == ["acme/cdn", "acme/edge"], "\(edited)")
+        let renamed = agent("project edit", ["project": "CDN", "rename": "Edge"])
+        check("hq project edit --rename renames", renamed["name"] as? String == "Edge" && cdn.allSatisfy { model.task($0)?.project == "Edge" })
+        // hq changes aren't the user's to undo: put it back the same way.
+        _ = agent("project edit", ["project": "Edge", "rename": "CDN"])
+        let task = cdn[0]
+        model.setProject(task, "Scratch")
+        check("hq project delete without --yes says what would move", agent("project delete", ["project": "Scratch"])["wouldDelete"] as? String == "Scratch"
+              && model.task(task)?.project == "Scratch")
+        _ = agent("project delete", ["project": "Scratch", "into": "Home", "yes": "true"])
+        check("hq project delete --into --yes moves them", model.task(task)?.project == "Home")
+        model.setProject(task, "CDN")
+    }
+}

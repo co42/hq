@@ -200,26 +200,24 @@ enum AgentCommands {
             model.unlink(route, from: task.id)
             return model.task(task.id)?.agentJSON(model) ?? [:]
         },
-        AgentCommand(name: "project edit", summary: "Set a project's folder (where its sessions start) and GitHub repositories. Names a new project too.",
+        AgentCommand(name: "project edit", summary: "Set a project's folders (the first where its sessions start) and GitHub repositories, or rename it (a name in use merges it into that project). Names a new project too.",
                      params: [.init(name: "project", required: true, positional: true, help: "its name, as on tasks"),
-                              .init(name: "folder", help: "the folder its sessions start in; empty clears it"),
-                              .init(name: "repo", list: true, help: "its GitHub repositories, owner/name, comma separated; empty clears them")],
-                     example: "hq project edit Registry --folder ~/code/registry --repo acme/registry,acme/image-sync", output: "{name, openTasks, folder | folderGuess, repos}") { args, model in
-            let name = try args.required("project").trimmingCharacters(in: .whitespaces)
-            guard !name.isEmpty else { throw AgentError.usage("a project needs a name") }
-            let folder = args.string("folder").map { ($0 as NSString).expandingTildeInPath }
-            if let folder, !folder.isEmpty {
-                var directory: ObjCBool = false
-                guard FileManager.default.fileExists(atPath: folder, isDirectory: &directory), directory.boolValue else {
-                    throw AgentError.usage("no folder at \(folder)")
-                }
-            }
-            let repos = args.string("repo").map { $0.split(separator: ",").map(String.init) }
-            if let repos, let bad = repos.first(where: { AppModel.repoName($0).isEmpty && !$0.trimmingCharacters(in: .whitespaces).isEmpty }) {
-                throw AgentError.usage("\(bad) isn't owner/name")
-            }
-            model.setLinks(name, folder: folder.map { $0.isEmpty ? nil : $0 }, repos: repos)
-            return model.projectJSON(name)
+                              .init(name: "folder", list: true, help: "its folders, comma separated, the first where its sessions start; empty clears them"),
+                              .init(name: "add-folder", list: true, help: "folders to add"),
+                              .init(name: "remove-folder", list: true, help: "folders to remove"),
+                              .init(name: "repo", list: true, help: "its GitHub repositories, owner/name, comma separated; empty clears them"),
+                              .init(name: "add-repo", list: true, help: "repositories to add"),
+                              .init(name: "remove-repo", list: true, help: "repositories to remove"),
+                              .init(name: "rename", help: "its new name: every task, file, artifact and session that names it, archived tasks too; one in use merges")],
+                     example: "hq project edit Registry --add-folder ~/code/registry-bench --add-repo acme/image-sync", output: "{name, openTasks, folder, folders | folderGuess, repos, hidden}") { args, model in
+            try editProjectCommand(args, model)
+        },
+        AgentCommand(name: "project delete", summary: "Delete a project: what names it moves to --into, else to Default; its folders and repositories go. Only when the user asks.",
+                     params: [.init(name: "project", required: true, positional: true, help: "its name"),
+                              .init(name: "into", help: "the project what names it moves to (default: none, Default)"),
+                              .init(name: "yes", kind: .boolean, help: "delete it; without: what would move")],
+                     example: "hq project delete Jobs --into Workloads --yes", output: projectsOutput + "; without --yes {wouldDelete, text}") { args, model in
+            try deleteProjectCommand(args, model)
         },
         AgentCommand(name: "project show", summary: "Show projects on HQ's page again (the Projects menu), or every one with --all: only when the user asks.",
                      params: [.init(name: "projects", positional: true, list: true, help: "project names, comma separated; Default for what matches no project"),
@@ -355,6 +353,7 @@ enum AgentCommands {
                      params: [.init(name: "name", required: true, positional: true, help: "the session's name, short: \"T-12 Dedup layers\""),
                               .init(name: "task", help: "T-12: the task the new session works on"),
                               .init(name: "role", help: "a role's name (hq ls roles): the text the session starts with, again on resume and after a compact"),
+                              .init(name: "project", help: "its project, when neither its task nor its folder says it: the Projects menu shows or hides it with that project"),
                               .init(name: "model", help: "the model it starts on: opus, sonnet, haiku, fable or a full name (default: its role's, else Claude Code's own)"),
                               .init(name: "effort", help: "low, medium, high, xhigh or max (default: its role's, else Claude Code's own)"),
                               .init(name: "parent", help: "the session it starts under: its id (6 characters or more) or name; none: the top level (default: this session)"),
@@ -925,6 +924,61 @@ extension AgentCommands {
     }
 
     static func projectsJSON(_ model: AppModel) -> JSONObject { ["projects": model.projectsListJSON] }
+
+    static func editProjectCommand(_ args: Args, _ model: AppModel) throws -> Any {
+        var name = try args.required("project").trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { throw AgentError.usage("a project needs a name") }
+        if let known = model.allProjects.first(where: { AppModel.projectKey($0) == AppModel.projectKey(name) }) { name = known }
+        func list(_ key: String) -> [String]? {
+            args.string(key).map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+        }
+        func folders(_ key: String) throws -> [String]? {
+            guard let paths = list(key)?.map({ ($0 as NSString).expandingTildeInPath }) else { return nil }
+            for path in paths {
+                var directory: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: path, isDirectory: &directory), directory.boolValue else { throw AgentError.usage("no folder at \(path)") }
+            }
+            return paths.map { ($0 as NSString).abbreviatingWithTildeInPath }
+        }
+        func repos(_ key: String) throws -> [String]? {
+            guard let names = list(key) else { return nil }
+            if let bad = names.first(where: { AppModel.repoName($0).isEmpty }) { throw AgentError.usage("\(bad) isn't owner/name") }
+            return names.map(AppModel.repoName)
+        }
+        let links = model.links(of: name)
+        var nextFolders = try folders("folder") ?? links.folders
+        nextFolders += try folders("add-folder") ?? []
+        let dropFolders = (list("remove-folder") ?? []).map { (($0 as NSString).expandingTildeInPath as NSString).abbreviatingWithTildeInPath }
+        nextFolders.removeAll { dropFolders.contains($0) }
+        var nextRepos = try repos("repo") ?? links.repos
+        nextRepos += try repos("add-repo") ?? []
+        let dropRepos = try repos("remove-repo") ?? []
+        nextRepos.removeAll { repo in dropRepos.contains { $0.caseInsensitiveCompare(repo) == .orderedSame } }
+        model.setLinks(name, folders: nextFolders, repos: nextRepos)
+        if let rename = args.string("rename")?.trimmingCharacters(in: .whitespaces), !rename.isEmpty, rename != name {
+            model.renameProject(name, to: rename)
+            name = model.allProjects.first { AppModel.projectKey($0) == AppModel.projectKey(rename) } ?? rename
+        }
+        return model.projectJSON(name)
+    }
+
+    static func deleteProjectCommand(_ args: Args, _ model: AppModel) throws -> Any {
+        let ref = try args.required("project").trimmingCharacters(in: .whitespaces)
+        guard let name = model.allProjects.first(where: { AppModel.projectKey($0) == AppModel.projectKey(ref) }) else {
+            throw AgentError.notFound("no project \(ref): \(model.allProjects.joined(separator: ", "))")
+        }
+        let into = try args.string("into").map { ref in
+            guard let target = model.allProjects.first(where: { AppModel.projectKey($0) == AppModel.projectKey(ref) && $0 != name }) else {
+                throw AgentError.notFound("no other project \(ref) to move to")
+            }
+            return target
+        }
+        let use = model.projectUse(name)
+        let text = "\(use.tasks) open tasks, \(use.files) files, \(use.artifacts) artifacts and \(use.sessions) sessions move to \(into ?? model.defaultProjectName)"
+        guard args.confirmed else { return ["wouldDelete": name, "text": "Would delete \(name): \(text). Again with --yes to delete."] }
+        model.deleteProject(name, into: into)
+        return projectsJSON(model)
+    }
 
     static func contextCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let id = args.string("session") ?? args.string(sessionArg)

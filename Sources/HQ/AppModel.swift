@@ -371,6 +371,12 @@ final class AppModel {
             syncMenu()
         }
     }
+    /// The project the chip's Edit Project… opens Settings › Projects on.
+    var projectEditing: String?
+    /// Default's name in the Projects menu and Settings: what matches no project. Renaming it writes no note.
+    var defaultProjectName: String = Prefs.defaults.string(forKey: "projects.defaultName") ?? "Default" {
+        didSet { remember(defaultProjectName, as: "projects.defaultName"); syncMenu() }
+    }
     /// The tasks the project filter keeps in the outline, with their parents, per tasks' version.
     @ObservationIgnored var projectKeptCache: (key: String, kept: Set<Int>)?
     /// The task row or the session card the Task and Session menus act on.
@@ -831,6 +837,8 @@ final class MenuState: ObservableObject {
     @Published private(set) var pinnedOnly = false
     @Published private(set) var projectRows: [AppModel.ProjectRow] = []
     @Published private(set) var projectsFiltered = false
+    @Published private(set) var projectNames: [String] = []
+    @Published private(set) var sessionProject = ""
     @Published private(set) var reviewDrafts = false
     @Published private(set) var zoom: CGFloat = 1
     @Published private(set) var canEditFile = false
@@ -892,6 +900,7 @@ final class MenuState: ObservableObject {
         set(\.sessionModel, session?.model.map { ClaudeModel.family($0).lowercased() } ?? "")
         set(\.sessionEffort, session?.effort ?? "")
         set(\.sessionRole, session.flatMap { model.role(named: $0.role)?.name } ?? "")
+        set(\.sessionProject, session?.project ?? "")
         set(\.roleNames, model.roles.map(\.name))
         set(\.sessionCanChangeRun, session.map(model.canChangeRun) ?? false)
         set(\.restartIdleCount, model.restartableIdle.count)
@@ -922,6 +931,7 @@ final class MenuState: ObservableObject {
         set(\.pinnedOnly, model.pinnedOnly)
         set(\.projectRows, model.projectRows)
         set(\.projectsFiltered, model.projectFilter.isFiltering)
+        set(\.projectNames, model.allProjects)
         set(\.reviewDrafts, model.reviewDrafts)
         set(\.hasClosed, !model.closedSessions.isEmpty)
         set(\.zoom, model.zoom)

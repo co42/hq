@@ -382,6 +382,10 @@ nonisolated enum Metric {
     static var tagField: CGFloat { 140 * Zoom.factor }
     // Sheets and Settings grow with the zoom, as what they hold does (T-446, T-448).
     static var settingsWidth: CGFloat { 520 * Zoom.factor }
+    /// Settings › Projects: a list of projects beside the selected one (T-863), wider and taller than a form.
+    static var settingsProjectsWidth: CGFloat { 680 * Zoom.factor }
+    static var settingsProjectsHeight: CGFloat { 560 * Zoom.factor }
+    static var settingsProjectList: CGFloat { 200 * Zoom.factor }
     /// A slider's value beside it in Settings: "200%".
     static var settingsValue: CGFloat { 40 * Zoom.factor }
     /// A secret pasted in Settings, the Slack token.
