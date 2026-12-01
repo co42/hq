@@ -2403,7 +2403,7 @@ extension UITest {
         // To the backlog and back: it leaves the list while the backlog is hidden, the task above takes the selection; nothing moves.
         let place = model.taskTree.top()
         await ui.editTitle(b)
-        await ui.viewChord("b", [.command, .shift], code: 11)
+        await ui.key("b", [.command, .shift], code: 11)
         await ui.settle(0.5)
         await check("Shift-Command-B moves a task to the backlog, in its place, and hides it", model.task(b)?.status == .backlog
                     && model.taskTree.top() == place && outline.row(forItem: coordinator.node(.task(b))) < 0, "\(String(describing: model.task(b)?.status))")
@@ -2415,7 +2415,7 @@ extension UITest {
         // ⌃⌘A archives a story: out of the list, the selection on another row; ⌘Z puts it back in its place (T-471).
         coordinator.select(c)
         await ui.settle(0.3)
-        await ui.viewChord("a", [.command, .control], code: 0)
+        await ui.key("a", [.command, .control], code: 0)
         await ui.settle(0.5)
         await check("Control-Command-A archives the selected story: out of the list, another row selected, the keyboard kept",
                     model.task(c) == nil && outline.row(forItem: coordinator.node(.task(c))) < 0 && !model.selectedTasks.isEmpty && rows(), state())
@@ -3174,17 +3174,6 @@ final class FakeDrag: NSObject, NSDraggingInfo {
 }
 
 extension Driver {
-    /// A chord handed to the window's views, as their own key equivalents: a background run's menus keep their launch state
-    /// (SwiftUI updates them as they open), so a row's chord that is also a menu's is checked on the views' path.
-    func viewChord(_ characters: String, _ flags: NSEvent.ModifierFlags, code: UInt16) async {
-        if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
-                                        windowNumber: window.windowNumber, context: nil, characters: characters,
-                                        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) {
-            _ = window.performKeyEquivalent(with: event)
-        }
-        await settle(0.05)
-    }
-
     /// The menu bar's items with these titles: each one's key and whether it's on.
     func menuKeys(_ titles: String...) -> String {
         func walk(_ menu: NSMenu) -> [NSMenuItem] { menu.items.flatMap { [$0] + ($0.submenu.map(walk) ?? []) } }

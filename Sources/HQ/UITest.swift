@@ -279,9 +279,21 @@ struct Driver {
         if Store.background {
             window.makeKey()
             window.orderBack(nil)
+            routeKeys()
         } else {
             NSApp.activate()
             window.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    /// Keys reach the window's views before the menu bar, as in an active app: an inactive one has no key window, so AppKit
+    /// offers each key to the menu bar first, whose items keep keys SwiftUI hasn't taken off yet (T-866).
+    private static var keyRouter: Any?
+    private static func routeKeys() {
+        guard keyRouter == nil else { return }
+        keyRouter = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard NSApp.keyWindow == nil, let window = event.window else { return event }
+            return (window.attachedSheet ?? window).performKeyEquivalent(with: event) ? nil : event
         }
     }
 
