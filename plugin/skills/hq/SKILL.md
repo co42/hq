@@ -1,11 +1,11 @@
 ---
 name: hq
-description: Keep HQ, the user's cockpit, current - tasks, notifications, reminders and links. Use at the start of work and the moment work on something starts (read the task, move it to doing), whenever work is agreed, planned, blocked, ready for the user to check or finished, when the user mentions HQ, a task key like T-12, a subtask, a story, Tasks, the Backlog, todo, doing or done, sessions, notifications or pull requests in HQ, asks to be pinged or reminded, or asks to note something to do.
+description: Keep HQ, the user's cockpit, current - tasks, pings, reminders and links. Use at the start of work and the moment work on something starts (read the task, move it to doing), whenever work is agreed, planned, blocked, ready for the user to check or finished, when the user mentions HQ, a task key like T-12, a subtask, a story, Tasks, the Backlog, todo, doing or done, sessions, pings, reminders or pull requests in HQ, asks to be pinged or reminded, or asks to note something to do.
 ---
 
 # HQ
 
-HQ is the user's cockpit beside Ghostty: one page with the pull requests that wait on them, every Claude session as a card, files and artifacts, and their tasks as one outline: todo and doing show, the **backlog** (later) and done tasks behind two toggles. A bell opens the notification center: **Needs You**, **Updates**, **Later**. The user follows your work there, not in the chat. The plugin's hooks report this session on their own; your part is the tasks and telling the user.
+HQ is the user's cockpit beside Ghostty: one page with the pull requests that wait on them, every Claude session as a card, files and artifacts, and their tasks as one outline: todo and doing show, the **backlog** (later) and done tasks behind two toggles. A session that waits on them, or pinged them, glows on its card and shows by face in the toolbar; reminders are in the toolbar's Reminders. The user follows your work there, not in the chat. The plugin's hooks report this session on their own; your part is the tasks and telling the user.
 
 Everything goes through `hq`. `hq help <command>` gives its options, an example and the shape of its `--json`. A command or flag `hq help` doesn't list doesn't exist.
 
@@ -84,14 +84,14 @@ Nothing notifies when a turn ends. Tell them when they should look:
 - **`hq ping "…" --task T-12`**: for every wait on them that isn't a decision: work they asked for is ready to check, a PR to review or merge, an app to restart, something to try, a front run that needs them away, a screen to unlock. What's ready, then what to do: `hq ping "Retry budget ready to check: the canary is green. Merge #418 if eu-west looks fine."` "Ping me" always means this, sent when what they wait for happens. They get a banner, your face in the toolbar and your card saying Pinged, until they look at your terminal or answer you. Without `--task` or `--link` it links this session's open tasks and what it made since its last ping. A new one replaces your unread one: say in each everything that still holds. Not at every turn end, nor while a build runs: when the result is there.
 - **News that needs nothing from them** (a report written, a step done while you go on, a fix they didn't wait for): the task's Status, where they read where it stands. HQ keeps no updates.
 - **`hq remind "…" --at "tomorrow 9:00"`**: the user asks to be reminded (`--important`), or a follow-up needs them later. `--at` takes `16:00`, `in 2h`, `tomorrow at 15:00`, `friday 3pm`, `next week`. A task's reminders show in `hq task show`.
-- A ping that no longer holds: `hq ping --clear`. A reminder: `hq notification done <id>` or `hq notification delete <id>`; the id starts the line `remind` printed.
+- A ping that no longer holds: `hq ping --clear`. A reminder: `hq reminder done <id>` or `hq reminder delete <id>`; the id starts the line `remind` printed.
 
 ## Commands
 
 ```
 hq ctx [--all]                       # this session's role, leader, tasks, its sessions, what is doing in its project, its files
 hq ls tasks [--backlog] [--search words] [--archived] [--parent T-12] [--project p] [--tag t] [--all]
-hq ls sessions [--here] [--tree] | prs | files | artifacts | projects | notifications | reminders | roles
+hq ls sessions [--here] [--tree] | prs | files | artifacts | projects | reminders | roles
 hq task show T-12 [T-13 …] [--deep|--brief|--body]
 hq task add "Title" [--project p] [--parent T-12] [--status doing|backlog] [--link url] [--body -]
 hq task move T-12 backlog|todo|doing|done

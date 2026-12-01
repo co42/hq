@@ -293,7 +293,6 @@ enum Snapshot {
                 model.open(.task(13))
                 model.editDescription(13)
             },
-            Page(name: "modal-notifications", capture: .sheet) { reset($0); $0.openCenter() },
             // The Archive (T-471): its stories by when they went, a search that finds tasks under a story, nothing archived,
             // and an archived task's window.
             Page(name: "modal-archive", capture: .sheet) { model in
@@ -355,56 +354,8 @@ enum Snapshot {
                 model.notices = model.notices.filter { $0.dueAt != nil }
                 model.beginReminder()
             },
-            // Updates (T-454, T-511): the newer Claude Code's row with Restart Idle Sessions, a row open on the text it replaced.
-            Page(name: "modal-notifications-updates", capture: .sheet) { model in
-                reset(model)
-                if let merged = model.notices.first(where: { $0.replaced != nil }) { model.expandedNotices = [merged.id.uuidString] }
-                // The sessions at their prompt run an older Claude Code than the one installed.
-                for var item in model.gridSessions where item.isRunning {
-                    item.claudeVersion = [.idle, .done].contains(item.status.state) ? "2.1.300" : "2.1.325"
-                    model.put(item)
-                }
-                model.installedClaude = "2.1.325"
-                model.notify("Claude Code 2.1.325 is installed: \(model.outdatedSessions.count) sessions run an older one. Restart Session on its card picks it up.",
-                             level: .update, source: AppModel.claudeUpdateSource, action: .restartIdle)
-                model.openCenter()
-                await ready()
-                if let scroll = PerfOpen.sheetScroll(model), let document = scroll.documentView {
-                    scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, document.frame.height - scroll.contentView.bounds.height) * 0.6))
-                    scroll.reflectScrolledClipView(scroll.contentView)
-                }
-            },
-            Page(name: "modal-notifications-selected", capture: .sheet) { model in
-                reset(model)
-                model.openCenter()
-                model.noticeSelection = model.notices(in: .updates).max { $0.text.count < $1.text.count }?.id.uuidString
-            },
-            // Cards (T-458): a long one cut at three lines with its toggle and links on one line, another shown in full.
-            Page(name: "modal-notifications-long", capture: .sheet) { model in
-                reset(model)
-                let text = "The retry budget lands in #418: one budget per upload, shared by its parts, so a slow part can't starve the others. "
-                    + "The canary ran for 30 minutes on eu-west with no 503 storm, p99 complete time down from 41 s to 6 s. Three things to check "
-                    + "before merging: the jitter on small uploads, the metrics names, and whether the budget should be per tenant."
-                let links = ["task:13", "task:44", "task:53", "file:2026-11-04 - Retry budget plan.md", "github:https://github.com/acme/registry/pull/418"]
-                let cut = model.notify(text, level: .important, source: "250a8563-5c74-4592-a463-b41398dc5b55", links: links)
-                let full = model.notify(text, level: .update, source: "83b6ab7a-8155-40ac-b149-16e2b8313b81", links: Array(links.prefix(2)))
-                model.expandedNotices = [full.id.uuidString]
-                model.noticeSelection = cut.id.uuidString
-                model.openCenter()
-            },
-            // Later, scrolled to: a reminder linking a Slack message whose first line runs for a paragraph; its chip is cut and
-            // the card keeps the column's width (T-877).
-            Page(name: "modal-notifications-later", capture: .sheet) { model in
-                reset(model)
-                _ = model.remind("Answer Julien before the freeze", at: ReminderTime.date(.tomorrow, now: model.now), level: .update,
-                                 links: [ModalRoute.slack(SlackService.longFixtureLink).selectionKey])
-                model.openCenter()
-                await ready()
-                if let scroll = PerfOpen.sheetScroll(model), let document = scroll.documentView {
-                    scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, document.frame.height - scroll.contentView.bounds.height)))
-                    scroll.reflectScrolledClipView(scroll.contentView)
-                }
-            },
+            // A pinged session's window: its ping on top, in full, with what it links (T-893).
+            Page(name: "modal-session-ping", capture: .sheet) { model in reset(model); if let pinged = model.sessions.first(where: { $0.ping != nil }) { model.open(.session(pinged.id)) } },
             Page(name: "modal-session-question", capture: .sheet) { reset($0); $0.open(.session("250a8563-5c74-4592-a463-b41398dc5b55")) },
             Page(name: "modal-session-plan", capture: .sheet) { reset($0); $0.open(.session("83b6ab7a-8155-40ac-b149-16e2b8313b81")) },
             Page(name: "modal-file", capture: .sheet) { model in reset(model); if let file = model.files.first { model.open(.file(file.id)) } },

@@ -297,3 +297,25 @@ private struct ReminderEditRow: View {
         finish()
     }
 }
+
+/// A reminder that links this row's item (T-311): an alarm before its title, orange once due when important, quiet while
+/// it waits; a click shows it in the Reminders popover. The task rows draw the same in AppKit (`TaskCell`).
+struct ReminderMark: View {
+    let route: ModalRoute
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let notice = model.reminder(for: route) {
+            let mark = model.reminderMark(notice)
+            Button { model.showReminder(notice) } label: {
+                KitIcon.reminder.image(Metric.iconRow)
+                    .foregroundStyle(mark.due && notice.level == .important ? AnyShapeStyle(Ink.needsYou) : AnyShapeStyle(.secondary))
+            }
+            .buttonStyle(PlateButtonStyle(shape: .chip, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset)))
+            .help(mark.help)
+            .accessibilityLabel(mark.help)
+            .uiTestAnchor("reminder-mark:\(route.selectionKey)")
+        }
+    }
+}
+

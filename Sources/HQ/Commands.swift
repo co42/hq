@@ -145,8 +145,6 @@ struct HQCommands: Commands {
         CommandMenu("Go") {
             Button("Reminders") { model.remindersShown ? (model.remindersShown = false) : model.showReminders() }
                 .keyboardShortcut("j")
-            Button("Notifications") { model.openCenter(from: "Go › Notifications") }
-                .disabled(menu.inCenter)
             Button("Back") { model.back() }
                 .keyboardShortcut("[")
                 .disabled(!menu.canGoBack)

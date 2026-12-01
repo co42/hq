@@ -50,7 +50,6 @@ struct ModalHost: View {
                 case .start: StartSessionForm()
                 case .closedSessions: ClosedSessionsModal()
                 case .roles: RolesModal()
-                case .notifications: NotificationCenterView()
                 case .archive: ArchiveView()
                 case .archivedTask(let id): ArchivedTaskView(id: id).id(id)
                 case .block(let block): ExpandedBlockView(block: block).id(block.id)
@@ -184,7 +183,6 @@ private struct ModalHeader: View {
         case .start: "Start a Session"
         case .closedSessions: "Closed Sessions"
         case .roles: "Roles"
-        case .notifications: "Notifications"
         case .archive: "Archive"
         case .archivedTask(let id): "T-\(id)"
         case .block(let block): block.title
@@ -315,7 +313,7 @@ private struct ModalActions: View {
             ModalMore(anchor: "archived-more") { ArchivedMenu(id: id) }
         case .block(let block):
             ExpandedActions(block: block)
-        case .archive, .notifications, .start, .closedSessions, .web, .slack, .newTask, .newReminder, .newFile, .importArtifact, nil:
+        case .archive, .start, .closedSessions, .web, .slack, .newTask, .newReminder, .newFile, .importArtifact, nil:
             EmptyView()
         }
     }

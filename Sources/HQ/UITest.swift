@@ -76,7 +76,7 @@ enum UITest {
             let groups: [(String, @MainActor (AppModel, Driver) async -> Void)] = [
                 ("idle", idle), ("grid", grid), ("pageSelection", pageSelection), ("outlineKeys", outlineKeys), ("outlineDrops", outlineDrops),
                 ("outlineLooks", outlineLooks), ("modal", modal), ("performance", performance), ("lateChecks", lateChecks),
-                ("foldedParentOpens", foldedParentOpens), ("outlineHeight", outlineHeight), ("disclosures", disclosures), ("singleSessionFace", singleSessionFace), ("prFaces", prFaces), ("notificationCenter", notificationCenter), ("reminders", reminders), ("waitingFaces", waitingFaces), ("projectsButton", projectsButton), ("rowControls", rowControls), ("typingKeepsRows", typingKeepsRows), ("menuBar", menuBar), ("copyAndRemind", copyAndRemind), ("markdownEditing", markdownEditing), ("markdownWide", markdownWide),
+                ("foldedParentOpens", foldedParentOpens), ("outlineHeight", outlineHeight), ("disclosures", disclosures), ("singleSessionFace", singleSessionFace), ("prFaces", prFaces), ("newReminder", newReminder), ("reminders", reminders), ("waitingFaces", waitingFaces), ("projectsButton", projectsButton), ("rowControls", rowControls), ("typingKeepsRows", typingKeepsRows), ("menuBar", menuBar), ("copyAndRemind", copyAndRemind), ("markdownEditing", markdownEditing), ("markdownWide", markdownWide),
                 ("slackLinks", slackLinks),
                 ("pageFixes", pageFixes),
                 ("look", look),
@@ -160,7 +160,8 @@ enum UITest {
         model.selectedSession = nil
         model.selectedItem = nil
         model.focusedTask = nil
-        model.noticeSelection = nil
+        model.remindersShown = false
+        model.reminderSelection = nil
         SlackClipboard.testText = nil
         SlackClipboard.testChange += 1
         model.undoManager?.removeAllActions()

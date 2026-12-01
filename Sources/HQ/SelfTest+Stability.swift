@@ -60,8 +60,7 @@ extension SelfTest {
         AppLog.expected.append("banner click:")
         model.openFromBanner(clicked: CACurrentMediaTime())
         for _ in 0..<50 where AppLog.expected.contains("banner click:") { try? await Task.sleep(for: .milliseconds(100)) }
-        check("a banner click opens the center and logs how long it took (T-683)", model.modal == .notifications && !AppLog.expected.contains("banner click:"),
-              String(describing: model.modal))
+        check("a banner click brings HQ forward and logs how long it took (T-683)", !AppLog.expected.contains("banner click:"), String(describing: model.modal))
         model.closeModal()
     }
 
@@ -119,7 +118,7 @@ extension SelfTest {
               != WindowFrame.key(screens: [NSRect(x: 0, y: 0, width: 1512, height: 982), NSRect(x: 1512, y: 0, width: 2560, height: 1440)])) // grid: ok screen sizes
     }
 
-    /// T-392, T-462: a review with something about it in Later leaves the Reviews list until it comes back; a reminder leaves it in Needs You.
+    /// T-392, T-462: a review with something about it in Later leaves the Reviews list until it comes back; a reminder done before its time doesn't.
     private static func remindedReviewChecks(_ model: AppModel) {
         let filter = model.prFilter
         model.prFilter = .all
@@ -133,24 +132,13 @@ extension SelfTest {
         defer { model.notices.removeAll { $0.id == row.id } }
         check("a review with a reminder still to come leaves Reviews (T-392)", !model.reviewRequests.contains { $0.url == review.url }
               && other.map { o in model.reviewRequests.contains { $0.url == o.url } } != false, "\(model.reviewRequests.map(\.number))")
-        check("and stays in Needs You", model.waitingReviews.contains { $0.url == review.url })
         if let index = model.notices.firstIndex(where: { $0.id == row.id }) { model.notices[index].dueAt = .now.addingTimeInterval(-1) }
         model.fireDue()
         check("it comes back to Reviews once the reminder is due", model.reviewRequests.contains { $0.url == review.url })
         let done = model.remind("Look again", at: .now.addingTimeInterval(3600), level: .update, links: [ModalRoute.github(review.url).selectionKey])
         defer { model.notices.removeAll { $0.id == done.id } }
-        model.markRead(done.id)
+        model.setDone(done.id, true)
         check("a reminder marked done before its time doesn't hide the review", model.reviewRequests.contains { $0.url == review.url })
-        // T-462: Later on the review itself in Needs You, or on a notification about it, hides it too.
-        model.putReviewLater(review.url, until: .now.addingTimeInterval(3600))
-        check("a review put Later leaves Reviews until it comes back (T-462)", !model.reviewRequests.contains { $0.url == review.url },
-              "\(model.reviewRequests.map(\.number))")
-        model.putReviewLater(review.url, until: nil)
-        check("and Bring Back Now brings it back", model.reviewRequests.contains { $0.url == review.url })
-        let note = model.notify("Look at this one", level: .update, source: "selftest-later", links: [ModalRoute.github(review.url).selectionKey])
-        defer { model.notices.removeAll { $0.id == note.id } }
-        model.snooze(note.id, until: .now.addingTimeInterval(3600))
-        check("a notification about it put Later hides it too", !model.reviewRequests.contains { $0.url == review.url })
     }
 
     /// T-456: Next Review marks the PR reviewed and shows the next one waiting in its place, Back kept; the last one has none.
@@ -172,13 +160,13 @@ extension SelfTest {
         model.prFilter = .active
         let waiting = model.reviewRequests.filter(model.waitsForReview)
         guard waiting.count >= 3 else { return check("three reviews that wait", false, "\(waiting.count)") }
-        model.open(.notifications)
+        model.open(.archive)
         model.open(.github(waiting[0].url), push: true)
         check("Next Review goes to the next PR of the Review group", model.nextReview(after: waiting[0].url)?.url == waiting[1].url)
         model.goToNextReview(from: waiting[0].url)
-        check("it shows the next in its place, the one it leaves still waiting, Back still to the center",
+        check("it shows the next in its place, the one it leaves still waiting, Back still to where it came from",
               model.githubItem(waiting[0].url).map(model.waitsForReview) == true && model.modal == .github(waiting[1].url)
-              && model.modalStack == [.notifications], "\(String(describing: model.modal)) \(model.modalStack)")
+              && model.modalStack == [.archive], "\(String(describing: model.modal)) \(model.modalStack)")
         check("from the last one it goes around to the first the list shows",
               model.nextReview(after: waiting[waiting.count - 1].url)?.url == waiting.first?.url)
         // Only what waits is next (T-868): a PR the user already reviewed is passed over.

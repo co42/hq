@@ -1683,7 +1683,6 @@ extension AppModel {
         case .start: "Start a session"
         case .closedSessions: "Closed Sessions"
         case .roles: "Roles"
-        case .notifications: "Notifications"
         case .newTask: "New Task"
         case .newReminder: "New Reminder"
         case .newFile: "New File"

@@ -27,7 +27,7 @@ extension UITest {
         guard let quiet = model.gridSessions.first(where: { $0.isRunning && !$0.status.needsYou && $0.tty != nil }) else {
             return await check("a running session that doesn't wait", false)
         }
-        let ping = model.notify("Canary green, merge #418?", level: .important, source: quiet.id)
+        let ping = model.ping("Canary green, merge #418?", source: quiet.id)
         await ui.until(2) { ui.anchor("waiting:session:\(quiet.id)") != nil }
         await check("a ping shows its session's face first, with a bell", model.waitingItems.first?.session?.id == quiet.id
                     && model.waitingItems.first?.glyph == .ping && ui.anchor("waiting:session:\(quiet.id)") != nil)
@@ -41,10 +41,10 @@ extension UITest {
         // A ping from a session that waits: one face, its wait's badge.
         if let waiting = model.blockedSessions.first {
             let before = model.waitingItems.count
-            let merged = model.notify("Still need your answer", level: .important, source: waiting.id)
+            let merged = model.ping("Still need your answer", source: waiting.id)
             await check("a waiting session's ping adds no face: its wait shows", model.waitingItems.count == before
                         && model.waitingItems.first { $0.session?.id == waiting.id }?.glyph == SessionGlyphKind(waiting.status))
-            model.markRead(merged.id)
+            model.markRead(merged.id, by: "the UI test")
         }
 
         // A due important reminder: its tile; a click opens the Reminders popover on it (T-893).

@@ -400,18 +400,13 @@ extension AppModel {
         registerUndo(action) { model in model.outlineFocus = selected.count > 1 ? .rows(selected) : .row(selected[0]) }
     }
 
-    /// Tasks still in Review from before v9: doing now, and on the overview a row in the center with their reason.
+    /// Tasks still in Review from before v9: their review fields go.
     func migrateReviews() {
         let pending = tasks.filter { $0.review != nil }
         guard !pending.isEmpty else { return }
         undoManager?.disableUndoRegistration()
         defer { undoManager?.enableUndoRegistration() }
         for task in pending {
-            if task.status != .done {
-                let reason = task.review.flatMap { $0.isEmpty ? nil : $0 }
-                notify("\(task.key) was in Review" + (reason.map { ": \($0)" } ?? ""), level: .update, source: nil,
-                       links: [ModalRoute.task(task.id).selectionKey])
-            }
             changeTask(task.id, "Review") { $0.review = nil; $0.reviewBy = nil; $0.reviewAt = nil }
         }
     }
@@ -557,7 +552,7 @@ extension AppModel {
 
     /// Both the user and someone else changed the same lines: the user's text was kept; Undo brings back the other.
     private func changedUnder(_ what: String, link: String) {
-        _ = notify("\(what) changed while you edited it: yours is kept, and ⌘Z brings back the other.", level: .update, source: nil, links: [link])
+        postBanner(id: UUID().uuidString, title: "\(what) changed while you edited it", body: "Yours is kept, and ⌘Z brings back the other.", opens: link)
     }
 
     /// A checkbox ticked in a rendered description.
@@ -678,7 +673,7 @@ extension AppModel {
             resolveSlack(url)
         case .task(let other): relate(id, to: other)
         case .session(let session): link(task: id, session: session)
-        case .start, .closedSessions, .notifications, .roles, .newTask, .newReminder, .newFile, .importArtifact, .archive, .archivedTask, .block: break
+        case .start, .closedSessions, .roles, .newTask, .newReminder, .newFile, .importArtifact, .archive, .archivedTask, .block: break
         }
     }
 
@@ -694,7 +689,7 @@ extension AppModel {
         case .github(let url), .web(let url), .slack(let url): if let address = URL(string: url) { unlink(task: id, url: address) }
         case .task(let other): unrelate(id, from: other)
         case .session(let session): unlink(task: id, session: session)
-        case .start, .closedSessions, .notifications, .roles, .newTask, .newReminder, .newFile, .importArtifact, .archive, .archivedTask, .block: break
+        case .start, .closedSessions, .roles, .newTask, .newReminder, .newFile, .importArtifact, .archive, .archivedTask, .block: break
         }
     }
 
@@ -706,7 +701,7 @@ extension AppModel {
         case .github(let url), .web(let url), .slack(let url): task(id)?.links.contains { $0.absoluteString == url } ?? false
         case .task(let other): task(id)?.related.contains(other) == true
         case .session(let session): task(id)?.sessions.contains(session) ?? false
-        case .start, .closedSessions, .notifications, .roles, .newTask, .newReminder, .newFile, .importArtifact, .archive, .archivedTask, .block: false
+        case .start, .closedSessions, .roles, .newTask, .newReminder, .newFile, .importArtifact, .archive, .archivedTask, .block: false
         }
     }
 

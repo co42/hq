@@ -78,7 +78,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !Store.isOverridden {
             model.checkSetup(showSheet: true)
             NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.model.checkSetup() }
+                MainActor.assumeIsolated {
+                    self?.model.checkSetup()
+                    // The user came to HQ: who waits holds still (T-893).
+                    self?.model.lookedAtWaits()
+                }
             }
             MenuBarIcon.shared.show(menu: NSHostingMenu(rootView: MenuBarMenu().environment(model)))
             // HQ opens at login, once set; Settings › General turns it off for good.
@@ -201,9 +205,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let reminder = NSMenuItem(title: "New Reminder…", action: #selector(dockNewReminder), keyEquivalent: "")
         reminder.target = self
         menu.addItem(reminder)
-        let center = NSMenuItem(title: "Notifications", action: #selector(dockNotifications), keyEquivalent: "")
-        center.target = self
-        menu.addItem(center)
+        let reminders = NSMenuItem(title: "Reminders", action: #selector(dockReminders), keyEquivalent: "")
+        reminders.target = self
+        menu.addItem(reminders)
         return menu
     }
 
@@ -217,9 +221,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.beginReminder()
     }
 
-    @objc private func dockNotifications() {
-        model.bringForward()
-        model.openCenter(from: "the Dock menu")
+    @objc private func dockReminders() {
+        model.showReminders()
     }
 
     /// The self-test's result becomes the exit code, after a normal quit.

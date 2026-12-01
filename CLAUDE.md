@@ -1,6 +1,6 @@
 # hq
 
-Native macOS app (SwiftUI, AppKit where needed) that runs the user's day with Claude Code: a one-page cockpit with sessions and their faces, pull requests, and tasks with their Backlog as one outline; files, artifacts, the notification center and everything else open in a sheet over it. Read `PLAN.md` before changing architecture, `DESIGN.md` before touching any view, and `ITERATION.md` when an iteration starts and before each release.
+Native macOS app (SwiftUI, AppKit where needed) that runs the user's day with Claude Code: a one-page cockpit with sessions and their faces, pull requests, and tasks with their Backlog as one outline; files, artifacts and everything else open in a sheet over it. Read `PLAN.md` before changing architecture, `DESIGN.md` before touching any view, and `ITERATION.md` when an iteration starts and before each release.
 
 ## Rules
 

@@ -1401,8 +1401,10 @@ extension AppModel {
         item.startTrouble = trouble
         put(item)
         AppLog.write("\(id.prefix(8)) \(item.name): \(trouble.because), \(Int(Self.startDeadline)) s after its tab opened", to: "sessions.log")
-        let text = "“\(item.name)” \(trouble.because)." + (trouble == .didntStart ? " Start Again from its card." : "")
-        _ = notify(text, level: item.startedBySession ? .update : .important, source: id, links: ["session:\(id)"])
+        // Its card says it (red); a banner when the user started it (T-893: no row).
+        guard !item.startedBySession else { return }
+        postBanner(id: "start-\(id)", title: "“\(item.name)” \(trouble.because)", body: trouble == .didntStart ? "Start Again from its card." : "Close it from its card.",
+                   opens: "session:\(id)")
     }
 
     /// A `claude` process runs on the terminal `tty` (/dev/ttys012): off the main thread.

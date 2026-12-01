@@ -364,7 +364,7 @@ struct CockpitToolbar: ToolbarContent {
         let waiting = model.waitingItems
         if !waiting.isEmpty {
             ToolbarItem(id: "waiting", placement: .navigation) {
-                WaitingFaces(items: waiting, breathing: model.bellBreathes) { model.focusWaiting($0) }
+                WaitingFaces(items: waiting, breathing: model.waitsBreathe) { model.focusWaiting($0) }
                     .id(zoom)
                     .uiTestAnchor("waiting")
             }
@@ -375,7 +375,7 @@ struct CockpitToolbar: ToolbarContent {
 
 extension AppModel {
     /// The sky's mood: warm while something needs the user, calm otherwise.
-    var skyMood: SkyMood { importantCount > 0 ? .needsYou : .calm }
+    var skyMood: SkyMood { waitingCount > 0 ? .needsYou : .calm }
 
     /// "4 sessions need you · 2 reviews wait · 3 working · 8 tasks open": one line under the day, what needs the user first
     /// (2026-11-11).

@@ -24,7 +24,6 @@ enum ModalRoute: Hashable {
     case newFile, importArtifact
     case start
     case closedSessions
-    case notifications
     /// The Archive (T-471): its search and stories; an archived task, read only, opens over it.
     case archive
     case archivedTask(Int)
@@ -218,8 +217,6 @@ final class AppModel {
         get { noticeStore.notices }
         set { noticeStore.notices = newValue }
     }
-    /// The row the center has selected: a notification's id, or `session:<id>` for one that waits.
-    var noticeSelection: String?
     /// The toolbar's Reminders popover shows (T-893), and the reminder it has selected.
     var remindersShown = false
     var reminderSelection: UUID?
@@ -251,11 +248,6 @@ final class AppModel {
         didSet { remember(folded.map(\.rawValue).sorted(), as: "page.folded"); syncMenu() }
     }
     /// The notification center's Earlier, folded by default as the Backlog is; remembered.
-    /// The notification center's cards shown in full, by their key (T-458).
-    var expandedNotices: Set<String> = []
-    var earlierOpen = Prefs.defaults.bool(forKey: "notifications.earlierOpen") {
-        didSet { remember(earlierOpen, as: "notifications.earlierOpen") }
-    }
     /// A note's card as wide as the sheet (T-523); remembered, off by default.
     var wideNotes = Prefs.defaults.bool(forKey: "notes.wide") {
         didSet { remember(wideNotes, as: "notes.wide") }
@@ -835,8 +827,8 @@ final class AppModel {
             menuStale = false
             MenuState.shared.update(model: self)
         }
-        let count = importantCount
-        MenuBarIcon.shared.update(count: count, blinks: bellBreathes)
+        let count = waitingCount
+        MenuBarIcon.shared.update(count: count, blinks: waitsBreathe)
         let badge = count > 0 ? "\(count)" : nil
         if NSApp?.dockTile.badgeLabel != badge { NSApp?.dockTile.badgeLabel = badge }
     }
@@ -857,7 +849,6 @@ final class MenuState: ObservableObject {
     @Published private(set) var sessionRunning = false
     @Published private(set) var outlineKeyboard = OutlineKeyboard.none
     @Published private(set) var canGoBack = false
-    @Published private(set) var inCenter = false
     @Published private(set) var showBacklog = false
     @Published private(set) var showDone = false
     @Published private(set) var folded: Set<PageSection> = []
@@ -971,7 +962,6 @@ final class MenuState: ObservableObject {
         set(\.sessionMovesOnScreen, session.map { model.movesOnScreen($0.id) } ?? false)
         set(\.outlineKeyboard, model.modal == nil ? model.outlineKeyboard : .none)
         set(\.canGoBack, !model.modalStack.isEmpty)
-        set(\.inCenter, model.modal == .notifications)
         set(\.showBacklog, model.showBacklog)
         set(\.showDone, model.showDone)
         set(\.folded, model.folded)

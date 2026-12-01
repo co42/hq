@@ -500,215 +500,27 @@ extension UITest {
         }
     }
 
-    /// The bell opens the center; a chip opens its item over it and Back returns; Read acts on a selected row; Remind Me… shows its form.
-    static func notificationCenter(_ model: AppModel, _ ui: Driver) async {
+    /// New Reminder… is its own sheet, the keyboard in its text; Add Reminder puts it with what comes later (T-893).
+    static func newReminder(_ model: AppModel, _ ui: Driver) async {
         model.closeModal()
         await ui.settle(0.5)
-        model.openCenter()
-        await ui.until(2) { model.modal == .notifications }
-        await check("the center opens", model.modal == .notifications, "\(String(describing: model.modal))")
-        await check("a session that waits shows in Needs You with Focus", model.blockedSessions.allSatisfy { ui.anchor("blocked:\($0.id)") != nil })
-        await check("a PR that waits for the user's review stands in Needs You, with Later (T-319)", !model.waitingReviews.isEmpty
-              && model.waitingReviews.allSatisfy { ui.anchor("review:\($0.url)") != nil && ui.anchor("review-later:\($0.url)") != nil },
-              "\(model.waitingReviews.count) waiting")
-        // A link in a notification's text: the hand over it as the sheet gives it, the arrow beside (T-536).
-        let linked = model.notify("Read [the plan](https://example.com/plan) before the review.", level: .update, source: "uitest-link")
-        await ui.until(3) { ui.window.attachedSheet.flatMap { ui.find(LinkHandView.self, in: $0.contentView) }?.handParts.isEmpty == false }
-        if let sheet = ui.window.attachedSheet, let hands = ui.find(LinkHandView.self, in: sheet.contentView), let part = hands.handParts.first {
-            hands.scrollToVisible(part.insetBy(dx: 0, dy: -Space.xl))
-            await ui.settle(0.4)
-            let over = hands.convert(NSPoint(x: part.midX, y: part.midY), to: nil)
-            let beside = hands.convert(NSPoint(x: max(part.minX - Space.md, 1), y: part.midY), to: nil)
-            await check("the hand over a link in a notification, the arrow beside",
-                        ui.cursorShown(at: over, in: sheet) == .pointingHand && ui.cursorShown(at: beside, in: sheet) != .pointingHand, "over \(String(describing: ui.cursorShown(at: over, in: sheet))) beside \(String(describing: ui.cursorShown(at: beside, in: sheet))) hit \(String(describing: ui.hitView(over, in: sheet)))")
-        } else {
-            await check("a notification's link draws where the hand shows", false)
-        }
-        model.notices.removeAll { $0.id == linked.id }
-        guard let row = model.notices(in: .updates).first(where: { $0.readAt == nil && !$0.links.isEmpty }) else { return await check("an update with links", false) }
-        if let frame = ui.anchorFrame("notice:\(row.id.uuidString)"), let face = ui.anchorFrame("notice-avatar:\(row.id.uuidString)") {
-            await check("a card's face or tile starts at its padding, as on a task's card (no unread dot)",
-                  abs(face.minX - frame.minX - Metric.cardPadding) < 1, "\(face.minX - frame.minX) pt in")
-        } else {
-            await check("a row's face or tile has its anchor", false)
-        }
-        let link = row.links[0]
-        let chip = await ui.steadyAnchor("notice-chip:\(row.id.uuidString):\(link)")
-        await check("a row shows its links as chips", chip != nil, link)
-        await ui.click(chip, inSheet: true)
-        await ui.until(2) { model.modal != .notifications }
-        await check("a chip opens its item over the center", model.modal == ModalRoute(noticeKey: link) && model.modalStack.last == .notifications,
-              "\(String(describing: model.modal)) over \(model.modalStack)")
-        await check("and reads its row", model.notices.first { $0.id == row.id }?.readAt != nil)
-        await ui.back()
-        await ui.until(2) { model.modal == .notifications }
-        await check("Back returns to the center", model.modal == .notifications, "\(String(describing: model.modal))")
-        await check("where the row read went to Earlier at once (T-365)", model.notices(in: .earlier).contains { $0.id == row.id }
-              && !model.notices(in: .updates).contains { $0.id == row.id })
-
-        // A long text: three lines at rest, its toggle shows all of it; selecting it doesn't (T-458). Many links: one line.
-        let long = model.notify(String(repeating: "A notification with a long text that needs more than three lines. ", count: 12), level: .update,
-                                source: "uitest-long", links: (40...47).map { "task:\($0)" } + ["github:https://github.com/acme/registry/pull/418"])
-        await ui.settle(0.4)
-        func height() -> CGFloat { ui.anchorFrame("notice:\(long.id.uuidString)")?.height ?? 0 }
-        /// Cards that overlap the one under them, in the center.
-        func overlaps() -> [String] {
-            let cards = (model.notices.map { "notice:\($0.id.uuidString)" } + model.blockedSessions.map { "blocked:\($0.id)" })
-                .compactMap { ui.anchorFrame($0) }.sorted { $0.minY < $1.minY }
-            return zip(cards, cards.dropFirst()).filter { $0.maxY > $1.minY + 0.5 && $0.minX < $1.maxX && $1.minX < $0.maxX }.map { "\($0.integral) over \($1.integral)" }
-        }
-        let rest = height()
-        model.noticeSelection = long.id.uuidString
-        await ui.settle(0.3)
-        await check("a long notification shows three lines, its links on one line, and its toggle; selecting it shows no more (T-458)",
-                    ui.anchor("more:\(long.id.uuidString)") != nil && rest > 0 && rest < 200 && abs(height() - rest) < 1, "\(rest) → \(height())")
-        await ui.click(await ui.steadyAnchor("more:\(long.id.uuidString)"), inSheet: true)
-        await check("its toggle shows all of it, and no card runs over the next", height() > rest + Space.xl && overlaps().isEmpty,
-                    "\(rest) → \(height()); \(overlaps().prefix(2))")
-        // The card grows over frames: its toggle is clicked where it rests.
-        await ui.settle(0.3)
-        await ui.click(await ui.steadyAnchor("more:\(long.id.uuidString)"), inSheet: true)
-        await check("and three lines again", abs(height() - rest) < 1,
-                    "\(rest) → \(height()), \(model.expandedNotices.contains(long.id.uuidString) ? "the click missed its toggle" : "folded, yet as tall")")
-        // Two quick clicks on a row's control are the control's, each acting; the row opens on a double-click elsewhere (T-572).
-        await ui.click(await ui.steadyAnchor("more:\(long.id.uuidString)"), count: 2, inSheet: true)
-        await check("two quick clicks on its toggle show all of it and fold it again, and open nothing (T-572)",
-                    abs(height() - rest) < 1 && !model.expandedNotices.contains(long.id.uuidString) && model.modal == .notifications,
-                    "\(rest) → \(height()), modal \(String(describing: model.modal))")
-        // Its actions sit where every card's do, toggle or not (T-665).
-        if let short = model.notices(in: .updates).filter({ $0.id != long.id && $0.replaced == nil }).min(by: { $0.text.count < $1.text.count }) {
-            func bar(_ notice: Notice) async -> NSRect? {
-                model.noticeSelection = notice.id.uuidString
-                _ = await ui.steadyAnchor("actions:\(notice.id.uuidString)")
-                return ui.anchorFrame("actions:\(notice.id.uuidString)")
-            }
-            let withToggle = await bar(long), without = await bar(short)
-            await check("a card's actions end at the same place on every card, with a toggle or not (T-665)",
-                        withToggle != nil && without != nil && abs((withToggle?.maxX ?? 0) - (without?.maxX ?? 1)) < 0.5,
-                        "\(String(describing: withToggle)) vs \(String(describing: without))")
-        } else {
-            await check("the center has a short update beside the long one", false)
-        }
-        await ui.click(await ui.steadyAnchor("notice-avatar:\(long.id.uuidString)"), count: 2, inSheet: true)
-        await check("a double-click on the row beside its controls opens what it links", model.modal == .task(40), "\(String(describing: model.modal))")
-        model.back()
-        await ui.until(2) { model.modal == .notifications }
-        model.notices.removeAll { $0.id == long.id }
-        model.noticeSelection = nil
-        // A session's next word replaces its unread one, kept under it; a ping is never folded into an update (T-511).
-        _ = model.notify("Retry budget ready to check", level: .update, source: "uitest-replaced")
-        let merged = model.notify("Retry budget merged, canary green", level: .update, source: "uitest-replaced")
-        let ping = model.notify("Need your call on the canary", level: .important, source: "uitest-replaced")
-        await ui.settle(0.4)
-        await check("a session's second update replaces its first in one row, the first kept; its ping is a row of its own",
-                    merged.count == 2 && merged.replaced == ["Retry budget ready to check"] && ping.id != merged.id && ping.count == 1
-                    && model.notices.filter { $0.source == "uitest-replaced" }.count == 2, "\(model.notices.filter { $0.source == "uitest-replaced" }.map(\.text))")
-        await check("its row shows its toggle; the earlier text shows only open", ui.anchor("more:\(merged.id.uuidString)") != nil
-                    && ui.anchor("replaced:\(merged.id.uuidString)") == nil)
-        await ui.click(await ui.steadyAnchor("more:\(merged.id.uuidString)"), inSheet: true)
-        await check("open, it shows the text the update replaced", ui.anchor("replaced:\(merged.id.uuidString)") != nil)
-        model.notices.removeAll { $0.source == "uitest-replaced" }
-        await ui.settle(0.2)
-        if let other = model.notices(in: .updates).first(where: { $0.readAt == nil }) {
-            // Selected, as a click or the arrows select it: its Read shows.
-            model.noticeSelection = other.id.uuidString
-            await ui.settle(0.3)
-            await ui.click(await ui.steadyAnchor("read:\(other.id.uuidString)"), inSheet: true)
-            await ui.settle(0.3)
-            await check("Read on a selected row reads it", model.notices.first { $0.id == other.id }?.readAt != nil)
-        } else {
-            await check("a second unread update", false)
-        }
-
-        // A due reminder: what it links opens over the center and it stays to be done, with its actions.
-        let task = model.addTask(status: .todo, title: "Reminder's task")
-        let due = model.remind("Check the canary", at: .now.addingTimeInterval(-1), level: .important, links: task.map { ["task:\($0.id)"] } ?? [])
-        model.fireDue()
-        await ui.settle(0.4)
-        if let task {
-            await ui.click(await ui.steadyAnchor("notice-chip:\(due.id.uuidString):task:\(task.id)"), inSheet: true)
-            await ui.until(2) { model.modal == .task(task.id) }
-            await check("a reminder's link opens over the center", model.modal == .task(task.id), "\(String(describing: model.modal))")
-            await check("and leaves the reminder to be done", model.notices.first { $0.id == due.id }?.readAt == nil)
-            await ui.back()
-            await ui.until(2) { model.modal == .notifications }
-        }
-        model.noticeSelection = due.id.uuidString
-        await ui.settle(0.3)
-        await check("a due reminder stays in Needs You with Edit, Later and Done", model.notices(in: .needsYou).contains { $0.id == due.id }
-              && ["edit", "later", "read"].allSatisfy { ui.anchor("\($0):\(due.id.uuidString)") != nil })
-        let after = (model.notices(in: .needsYou) + model.notices(in: .updates) + model.notices(in: .later))
-            .drop { $0.id != due.id }.dropFirst().first?.id
-        await ui.click(await ui.steadyAnchor("read:\(due.id.uuidString)"), inSheet: true)
-        await ui.settle(0.3)
-        await check("Done completes it and it goes to Earlier at once (T-365)", model.notices.first { $0.id == due.id }?.readAt != nil
-              && !model.notices(in: .needsYou).contains { $0.id == due.id } && model.notices(in: .earlier).contains { $0.id == due.id })
-        await check("the selection goes on to the row after it", after == nil || model.noticeSelection == after?.uuidString,
-              "\(String(describing: model.noticeSelection)) for \(String(describing: after))")
-
-        // Editing a reminder: its row turns into the editor, filled in; Important and Save change it.
-        let waiting = model.remind("Call the bank", at: .now.addingTimeInterval(7200), level: .important)
-        await ui.settle(0.4)
-        model.noticeSelection = waiting.id.uuidString
-        await ui.settle(0.3)
-        await ui.click(await ui.steadyAnchor("edit:\(waiting.id.uuidString)"), inSheet: true)
-        await ui.settle(0.4)
-        func fields(_ view: NSView?) -> [NSTextField] {
-            guard let view else { return [] }
-            let own: [NSTextField] = (view as? NSTextField).map { [$0] } ?? []
-            return own + view.subviews.flatMap(fields)
-        }
-        func filled() -> NSTextField? { fields(ui.window.attachedSheet?.contentView).first { $0.placeholderString == "Remind me to…" } }
-        await check("Edit turns a reminder into its editor, filled in", ui.anchor("reminder-text") != nil && filled()?.stringValue == "Call the bank",
-              filled()?.stringValue ?? "no field")
-        await ui.click(await ui.steadyAnchor("reminder-important"), inSheet: true)
-        await ui.click(await ui.steadyAnchor("reminder-add"), inSheet: true)
-        await ui.settle(0.4)
-        await check("and Save keeps what changed", model.notices.first { $0.id == waiting.id }?.level == .update && ui.anchor("reminder-text") == nil)
-
-        // The When picker: the time of a row in Later opens it; a choice sets the time.
-        model.noticeSelection = waiting.id.uuidString
-        await ui.settle(0.3)
-        await ui.click(await ui.steadyAnchor("due:\(waiting.id.uuidString)"), inSheet: true)
-        await ui.settle(0.6)
-        if await ui.clickInPopover("when:tomorrow") {
-            await check("a choice in the When picker sets the time", model.notices.first { $0.id == waiting.id }?.dueAt == ReminderTime.date(.tomorrow))
-        } else {
-            skip("a choice in the When picker sets the time")
-        }
-
-        // New Reminder… is its own sheet, the keyboard in its text; over the center, Back returns there.
         model.beginReminder()
         await ui.until(2) { model.modal == .newReminder }
         await ui.settle(0.6)
         await check("New Reminder… opens its sheet with the keyboard in the text", model.modal == .newReminder
               && ui.anchor("new-reminder-text") != nil && ui.window.attachedSheet?.firstResponder is NSText,
               "\(String(describing: model.modal)), \(ui.sheetResponder)")
-        let sheet = ui.window.attachedSheet
-        if let editor = sheet?.firstResponder as? NSTextView {
+        if let editor = ui.window.attachedSheet?.firstResponder as? NSTextView {
             editor.insertText("Look at the canary again", replacementRange: editor.selectedRange())
             await ui.settle(0.2)
         }
         let before = model.notices.count
         await ui.click(await ui.steadyAnchor("new-reminder-add"), inSheet: true)
-        await ui.until(2) { model.modal == .notifications }
-        await check("Add Reminder puts it in Later and goes back to the center", model.notices.count == before + 1
-              && model.notices(in: .later).contains { $0.text == "Look at the canary again" } && model.modal == .notifications,
+        await ui.until(2) { model.modal == nil }
+        await check("Add Reminder puts it with what comes later and closes the sheet", model.notices.count == before + 1
+              && model.upcomingReminders.contains { $0.text == "Look at the canary again" } && model.modal == nil,
               "\(model.notices.count - before) added, \(String(describing: model.modal))")
-        model.closeModal()
-        await ui.settle(0.5)
-        await check("once the center closes, what was read is in Earlier", model.notices(in: .earlier).contains { $0.id == row.id })
-        // Earlier folds as a page section does, folded until the user opens it (the setting is the user's: set here, never saved).
-        model.earlierOpen = false
-        model.openCenter()
-        await ui.settle(0.6)
-        await check("Earlier shows folded: its rows stay out of sight", ui.anchor("notice:\(due.id.uuidString)") == nil)
-        model.earlierOpen = true
-        await ui.settle(0.5)
-        await check("opened, it shows the reminder just done", ui.anchor("notice:\(due.id.uuidString)") != nil)
-        model.earlierOpen = false
-        model.closeModal()
-        if let task { model.deleteTasks([task.id]) }
+        model.notices.removeAll { $0.text == "Look at the canary again" }
         await ui.settle(0.3)
     }
 

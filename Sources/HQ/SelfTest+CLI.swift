@@ -57,9 +57,6 @@ extension SelfTest {
             check("session show takes the start of an id", shown["id"] as? String == session.id && shown["cwd"] != nil, "\(shown)")
             check("but not a start too short to be sure", failure(agent("session show", ["session": String(session.id.prefix(3))]))?.code == "not_found")
         }
-        let reviewRows = (agent("ls", ["kind": "notifications"])["notifications"] as? [JSONObject] ?? []).filter { $0["kind"] as? String == "review" && $0["section"] as? String == "needsYou" }
-        check("ls notifications lists the review requests Needs You counts", reviewRows.count == model.waitingReviews.count,
-              "\(reviewRows.count) of \(model.waitingReviews.count)")
 
         // A subtask takes its parent's project; a new task takes its links; -q gives the key.
         let story = agent("task add", ["title": "CLI story", "project": "Registry", "body": "The goal."])

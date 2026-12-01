@@ -35,8 +35,8 @@ enum SelfTest {
             let focus = barMenu.items.first { $0.title == "Focus" }?.submenu
             focus?.update()
             let first = focus?.items.first?.title ?? ""
-            check("the menu bar icon's menu: Open HQ first, then Notifications, New Task…, New Reminder…, Focus ▸, Restart HQ, Quit HQ (T-325, T-336)",
-                  titles.first == "Open HQ" && titles.contains { $0.hasPrefix("Notifications") } && titles.contains("New Task…")
+            check("the menu bar icon's menu: Open HQ first, then Reminders, New Task…, New Reminder…, Focus ▸, Restart HQ, Quit HQ (T-325, T-336)",
+                  titles.first == "Open HQ" && titles.contains { $0.hasPrefix("Reminders") } && titles.contains("New Task…")
                   && titles.contains("New Reminder…") && titles.last == "Quit HQ" && titles.dropLast().last == "Restart HQ", "\(titles)")
             let firstTeam = model.menuBarRows.first.map { model.sessionTree.root(of: $0.session.id) }
             check("its Focus lists the teams that wait on the user first, names cut at 30",
@@ -100,16 +100,13 @@ enum SelfTest {
     // MARK: Notifications
 
     private static func noticeChecks(_ model: AppModel) {
-        let s1 = "ef032aac-66d1-4b82-b6e1-03b8ee32dc93"
-        check("Needs You counts sessions that wait, review requests that wait and unread important rows",
-              model.waitingReviews.count == 2 && model.importantCount == 4 + 2 + 2, "\(model.waitingReviews.count) reviews, \(model.importantCount)")
-        // T-319: a review request stands until reviewed; Later puts it away, Bring Back Now returns it, Mark Reviewed ends it.
+        check("who waits counts sessions that wait, pings and due important reminders, never a review (T-893)",
+              !model.waitingReviews.isEmpty && model.waitingCount == model.waitingItems.count
+                && model.waitingItems.contains { $0.session == nil && $0.pings.first?.text == "Call noor about the GPU quota" }
+                && !model.waitingItems.contains { item in model.waitingReviews.contains { item.id.contains($0.url) } },
+              "\(model.waitingReviews.count) reviews, \(model.waitingCount) waiting")
+        // T-319: a review request stays orange in the Review group until reviewed; Dismiss puts it away until it changes.
         if let review = model.waitingReviews.first(where: { !model.inLater.contains($0.url) }) ?? model.waitingReviews.first {
-            model.putReviewLater(review.url, until: .now.addingTimeInterval(3600))
-            check("Later puts a review request away: out of Needs You, in Later with its time",
-                  !model.waitingReviews.contains { $0.url == review.url } && model.laterReviews.first?.item.url == review.url && model.importantCount == 7)
-            model.putReviewLater(review.url, until: nil)
-            check("Bring Back Now returns it to Needs You", model.waitingReviews.contains { $0.url == review.url } && model.laterReviews.isEmpty)
             model.dismissReview(review.url)
             let filter = model.prFilter
             let listed = { model.prInbox.values.joined().joined().contains { $0.url == review.url } }
@@ -118,8 +115,8 @@ enum SelfTest {
             model.prFilter = .all
             let inAll = model.prInbox[.waiting]?.joined().contains { $0.url == review.url } == true
             model.prFilter = filter
-            check("Dismiss takes it out of Needs You and the Review group, no longer orange, \"Dismissed\" (T-693, T-868)",
-                  !model.waitingReviews.contains { $0.url == review.url } && model.importantCount == 7 && !model.waitsForReview(review)
+            check("Dismiss takes it out of the Review group, no longer orange, \"Dismissed\" (T-693, T-868)",
+                  !model.waitingReviews.contains { $0.url == review.url } && !model.waitsForReview(review)
                     && model.prGroup(review) == .waiting && model.reviewText(review) == "Dismissed", model.reviewText(review))
             check("a dismissed review shows in Waiting on others under All, not under Active", !inActive && inAll,
                   "active \(inActive), all \(inAll), approved \(review.approved), later \(model.inLater.contains(review.url))")
@@ -174,60 +171,43 @@ enum SelfTest {
         } else {
             check("the seed has a PR of the user's", false)
         }
-        check("Updates counts unread updates; Later and Earlier wait", model.updateCount == 4 && model.notices(in: .later).count == 3
-              && model.notices(in: .earlier).count == 2, "\(model.updateCount)")
-        check("the bell breathes for what came after the center last opened", model.bellBreathes)
-        model.notify("Retry budget merged", level: .update, source: s1, links: model.defaultLinks(forSession: s1))
-        let row = model.notices.first { $0.source == s1 && $0.readAt == nil }
-        check("a session's next notice updates its unread row", model.notices.filter { $0.source == s1 && $0.readAt == nil }.count == 1
-              && row?.count == 3 && row?.text == "Retry budget merged", "\(String(describing: row))")
-        check("a notice links the session's open tasks by default", row?.links.contains("task:13") == true, "\(row?.links ?? [])")
-        model.closeModal()
-        model.openCenter()
-        check("⌘J opens the center, and the bell stops breathing", model.modal == .notifications && !model.bellBreathes)
-        guard let id = row?.id else { return check("a session's notice for the center's checks", false) }
-        model.noticeSelection = id.uuidString
-        let below = model.notices(in: .updates).drop { $0.id != id }.dropFirst().first?.id
-        model.markRead(id)
-        check("a row read while the center shows goes to Earlier at once (T-365)", model.notices(in: .earlier).contains { $0.id == id }
-              && !model.notices(in: .updates).contains { $0.id == id } && model.updateCount == 3)
-        check("and the selection goes on to the row below it", below != nil && model.noticeSelection == below?.uuidString,
-              "\(String(describing: model.noticeSelection)) for \(String(describing: below))")
-        model.setDone(id, false)
-        check("E again marks it unread", model.updateCount == 4)
-        model.markRead(id)
-        model.open(.task(13), push: true)
-        check("a link opens over the center, which stays to go back to", model.modal == .task(13) && model.centerOpen)
-        model.back()
-        check("Back returns to the center", model.modal == .notifications)
-        model.closeModal()
-        check("once the center closes, a read row is in Earlier", model.notices(in: .earlier).contains { $0.id == id })
-        let other = model.notices(in: .updates)[0].id
-        model.snooze(other, until: .now.addingTimeInterval(3600))
-        check("Later puts a row away until its time", model.notices(in: .later).contains { $0.id == other } && model.updateCount == 2)
-        if let index = model.notices.firstIndex(where: { $0.id == other }) { model.notices[index].dueAt = .now.addingTimeInterval(-1) }
-        model.fireDue()
-        check("a row comes back unread when it's due", model.notices(in: .updates).contains { $0.id == other } && model.updateCount == 3)
+        check("who waits breathes for what came after the user last looked", model.waitsBreathe)
+        model.lookedAtWaits()
+        check("and holds still once they look", !model.waitsBreathe)
+        // A ping (T-893): a session's next words take its unread one's place; read, it leaves the session.
+        guard let seeded = model.notices.first(where: { $0.kind == .session && $0.readAt == nil }), let pinger = seeded.source else {
+            return check("a ping in the seed", false)
+        }
+        model.ping("Retry budget merged: restart HQ", source: pinger, links: model.defaultLinks(forSession: pinger))
+        let row = model.notices.first { $0.source == pinger && $0.readAt == nil }
+        check("a session's next ping takes its unread one's place, on its session", model.notices.filter { $0.source == pinger && $0.readAt == nil }.count == 1
+              && row?.count == 2 && row?.text == "Retry budget merged: restart HQ" && model.session(pinger)?.ping?.text == row?.text, "\(String(describing: row))")
+        if let id = row?.id {
+            model.markRead(id, by: "the self-test")
+            check("read, it leaves its session and who waits", model.session(pinger)?.ping == nil && !model.waitingItems.contains { $0.pings.contains { $0.id == id } })
+            model.setDone(id, false)
+            check("and unread, it's back", model.session(pinger)?.ping?.id == id)
+        }
         let reminder = model.remind("Call noor", at: .now.addingTimeInterval(-1), level: .important, links: ["task:13"])
         model.fireDue()
-        check("a due important reminder needs the user, with a banner", model.notices(in: .needsYou).contains { $0.id == reminder.id }
+        check("a due important reminder waits on the user, with a banner", model.waitingItems.contains { $0.pings.first?.id == reminder.id }
               && model.ghosttyLog.contains { $0.hasPrefix("banner Reminder: Call noor") })
-        model.openCenter()
-        model.openNotice(reminder)
-        check("opening what a reminder links leaves it to be done", model.modal == .task(13) && model.notices.first { $0.id == reminder.id }?.readAt == nil)
-        model.back()
         model.setDone(reminder.id, true)
-        check("Done completes a reminder, which goes to Earlier at once while the center shows",
-              model.notices(in: .earlier).first?.id == reminder.id && model.notices.first { $0.id == reminder.id }?.readAt != nil)
-        model.closeModal()
+        check("Done completes it: it leaves who waits and Due", !model.waitingItems.contains { $0.pings.first?.id == reminder.id }
+              && !model.dueReminders.contains { $0.id == reminder.id })
         model.setDone(reminder.id, false)
-        check("and undone, it needs the user again", model.notices(in: .needsYou).contains { $0.id == reminder.id })
+        check("and undone, it's due again", model.dueReminders.contains { $0.id == reminder.id })
+        model.snooze(reminder.id, until: .now.addingTimeInterval(3600))
+        check("When puts it off until its time", model.upcomingReminders.contains { $0.id == reminder.id } && !model.dueReminders.contains { $0.id == reminder.id })
+        if let index = model.notices.firstIndex(where: { $0.id == reminder.id }) { model.notices[index].dueAt = .now.addingTimeInterval(-1) }
+        model.fireDue()
+        check("it comes back when it's due", model.dueReminders.contains { $0.id == reminder.id })
         model.editReminder(reminder.id, text: "Call noor at 4", due: .now.addingTimeInterval(7200), level: .update)
         let edited = model.notices.first { $0.id == reminder.id }
         check("an edited reminder takes its words, time and level", edited?.text == "Call noor at 4" && edited?.level == .update
-              && model.notices(in: .later).contains { $0.id == reminder.id })
+              && model.upcomingReminders.contains { $0.id == reminder.id })
         model.editReminder(reminder.id, text: "Call noor now", due: nil, level: .important)
-        check("with no time, it's due now", model.notices(in: .needsYou).contains { $0.id == reminder.id })
+        check("with no time, it's due now", model.dueReminders.contains { $0.id == reminder.id })
         // T-893: the toolbar's Reminders: due ones first, then later ones; a mark, a face or a banner open it on the reminder.
         check("Reminders lists it as due, orange since it's important", model.dueReminders.contains { $0.id == reminder.id } && model.urgentReminders
               && model.remindersSummary.contains("due"), model.remindersSummary)
@@ -246,7 +226,7 @@ enum SelfTest {
               && !model.actOnBanner("com.apple.UNNotificationDefaultActionIdentifier", opens: "notice:\(reminder.id.uuidString)"))
         model.setDone(reminder.id, false)
         model.editReminder(reminder.id, text: "Call noor now", due: nil, level: .important)
-        for row in model.notices where row.readAt == nil && row.kind != .reminder { model.markRead(row.id) }
+        for row in model.notices where row.readAt == nil && row.kind != .reminder { model.markRead(row.id, by: "the self-test") }
         for row in model.notices where row.kind == .reminder && row.dueAt == nil { model.setDone(row.id, true) }
         // T-893: what people wrote on a PR since the user last looked shows on its row; GitHub adds no notification.
         guard var snapshot = model.github, let index = snapshot.items.firstIndex(where: { $0.mine && $0.kind == .pullRequest && $0.state == .open }) else {
@@ -741,23 +721,24 @@ enum SelfTest {
         check("the user's tick and the session's Status, on other lines, both stay",
               model.task(task.id)?.body == body.replacingOccurrences(of: "- [ ] one", with: "- [x] one").replacingOccurrences(of: "Started.", with: "Merged in #418."),
               model.task(task.id)?.body ?? "-")
-        let notices = model.notices.count
+        let banners = model.ghosttyLog.count
         await UITest.endUndoGroup(model)
         model.editingDescription = task.id
         model.outlineDraft?.text = "Mine."
         session("Theirs.")
         model.editingDescription = nil
-        check("the same lines changed by both: the user's text, and a notification says so", model.task(task.id)?.body == "Mine."
-              && model.notices.count == notices + 1 && model.notices.last?.links == ["task:\(task.id)"], model.task(task.id)?.body ?? "-")
+        check("the same lines changed by both: the user's text, and a banner says so (T-893)", model.task(task.id)?.body == "Mine."
+              && model.ghosttyLog.count == banners + 1 && model.ghosttyLog.last?.contains("changed while you edited it") == true && model.ghosttyLog.last?.hasSuffix("→ task:\(task.id)") == true,
+              model.task(task.id)?.body ?? "-")
         model.undoManager?.undo()
         await expect("and Undo brings back the other", model.task(task.id)?.body == "Theirs.", model.task(task.id)?.body ?? "-")
 
-        // The task window's editor, left by ⌘J: the draft stays with its task (it went into the next task opened).
-        model.open(.notifications)
-        model.open(.task(task.id), push: true)
+        // The task window's editor, left by ⌘J (the Reminders popover closes it): the draft stays with its task.
+        model.open(.task(task.id))
         model.beginModalDescription(task.id)
         model.descriptionDraft = "Typed in the window."
-        model.openCenter()
+        model.showReminders()
+        model.remindersShown = false
         model.open(.task(other.id))
         model.closeModal()
         check("a description left by ⌘J is saved in its task, never in the next one opened",
@@ -775,11 +756,11 @@ enum SelfTest {
         // Quit and Restart HQ with editors open.
         model.editingDescription = other.id
         model.outlineDraft?.text = "Typed just before Quit."
-        let noticesFile = Store.directory.appending(path: "notifications.json")
+        let noticesFile = Store.directory.appending(path: AppModel.noticesFile)
         try? FileManager.default.removeItem(at: noticesFile)
-        _ = model.notify("The second before Quit", level: .update, source: nil)
+        _ = model.remind("The second before Quit", at: .now.addingTimeInterval(3600), level: .update)
         model.saveForQuit()
-        check("Quit saves an open editor and the notifications of the last second", model.task(other.id)?.body == "Typed just before Quit."
+        check("Quit saves an open editor and the reminders of the last second", model.task(other.id)?.body == "Typed just before Quit."
               && model.editingDescription == nil && FileManager.default.fileExists(atPath: noticesFile.path), model.task(other.id)?.body ?? "-")
         let fields = Set(Mirror(reflecting: other).children.compactMap(\.label))
         // listKey: an old note's list, read for the move to one list, never written.
@@ -791,8 +772,31 @@ enum SelfTest {
         // notifications.json: a row a newer build wrote costs that row only; a field added later never empties the file.
         let rows = #"{"notices":[{"kind":"reminder","level":"important","text":"Kept","at":"2026-11-10T09:00:00Z"},{"kind":"someday","level":"update","text":"New kind","at":"2026-11-10T09:00:00Z"}],"bellSeenAt":"2026-11-10T09:00:00Z"}"#
         let store = try? AppModel.noticeDecoder.decode(NoticeStore.self, from: Data(rows.utf8))
-        check("notifications.json: a row HQ can't read costs that row, a missing field takes its default",
+        check("reminders.json: a row HQ can't read costs that row, a missing field takes its default",
               store?.notices.map(\.text) == ["Kept"] && store?.dropped == 1 && store?.notices.first?.count == 1)
+        // v19's notification center, once (T-893): reminders and a fresh unread ping stay, a review put Later becomes a
+        // reminder, an unread GitHub row shows on its PR; updates, read rows and old pings go.
+        let pr = "https://github.com/acme/registry/pull/9999"
+        let seen = model.seen
+        defer { model.seen = seen }
+        model.seen[AppModel.readKey(pr)] = nil
+        let hourAgo = Date.now.addingTimeInterval(-3600)
+        var old = NoticeStore()
+        old.notices = [
+            Notice(kind: .reminder, level: .important, text: "Call the bank", at: hourAgo, dueAt: .now.addingTimeInterval(3600)),
+            Notice(kind: .session, level: .important, source: "s-fresh", text: "Restart HQ", at: hourAgo),
+            Notice(kind: .session, level: .important, source: "s-old", text: "Old ping", at: .now.addingTimeInterval(-3 * 86_400)),
+            Notice(kind: .session, level: .update, source: "s-news", text: "Step 2 done", at: hourAgo),
+            Notice(kind: .github, level: .update, source: pr, text: "noor commented", at: hourAgo),
+            Notice(kind: .github, level: .update, source: pr, text: "read before", at: hourAgo, readAt: hourAgo),
+        ]
+        old.reviewsLater = [pr: .now.addingTimeInterval(7200)]
+        let moved = model.migrated(old)
+        check("v19's notifications move once: reminders and a fresh ping stay, a review put Later becomes a reminder (T-893)",
+              Set(moved.notices.map(\.text)) == ["Call the bank", "Restart HQ", "Review registry #9999"]
+                && moved.notices.first { $0.text == "Review registry #9999" }?.links == [ModalRoute.github(pr).selectionKey],
+              "\(moved.notices.map(\.text))")
+        check("and an unread GitHub row shows as new on its PR", model.seen[AppModel.readKey(pr)] == hourAgo.addingTimeInterval(-1))
     }
 
     // MARK: Vault
@@ -845,12 +849,11 @@ enum SelfTest {
         await expect("Undo Indent puts it back at the top", note(4).string("parent") == nil && model.taskTree.top() == [3, 1, 2, 4], note(4).text)
         model.toggleBacklog([1])
         await expect("Move Out of the Backlog writes todo and moves nothing", note(1).string("status") == "todo" && model.taskTree.top() == [3, 1, 2, 4])
-        // Review was a status: a task still in Review becomes doing, and on the overview its reason a notification.
+        // Review was a status: a task still in Review becomes doing.
         check("an old note in Review reads as doing", TaskStatus(parsing: "review") == .doing)
         model.changeTask(3, "Seed") { $0.review = "PR is ready" }
         model.migrateReviews()
-        await expect("a task in Review moves on: no reason left, a notification instead", model.task(3)?.review == nil && !note(3).has("review")
-              && model.notices.contains { $0.text == "T-3 was in Review: PR is ready" && $0.links == ["task:3"] })
+        await expect("a task in Review moves on: no reason left", model.task(3)?.review == nil && !note(3).has("review"))
         model.setDescription(2, "- [ ] one\n- [ ] two")
         model.toggleCheckbox(2, at: 1)
         await expect("a checkbox ticks in the note", note(2).body == "- [ ] one\n- [x] two\n", note(2).body)
@@ -1281,8 +1284,8 @@ enum SelfTest {
         neighbor.tty = "/dev/ttys904"
         model.put(pinging)
         model.put(neighbor)
-        let ping = model.notify("Canary green, merge?", level: .important, source: pinging.id)
-        let otherPing = model.notify("Need a look", level: .important, source: neighbor.id)
+        let ping = model.ping("Canary green, merge?", source: pinging.id)
+        let otherPing = model.ping("Need a look", source: neighbor.id)
         model.lookedAt(tty: "/dev/ttys901")
         check("a session's unread ping makes its terminal worth watching", model.terminalLookMatters
               && model.waitingItems.contains { $0.session?.id == pinging.id })
@@ -1473,10 +1476,10 @@ enum SelfTest {
         check("task move review is refused, pointing to hq ping", (review["error"] as? JSONObject)?["code"] as? String == "usage"
               && ((review["error"] as? JSONObject)?["message"] as? String)?.contains("hq ping") == true, "\(review)")
         let pinged = agent("ping", ["text": "Canary green", "link": key])
-        check("hq ping lands in Needs You with its link", pinged["section"] as? String == "needsYou"
+        check("hq ping is a ping with its link", pinged["state"] as? String == "ping"
               && ((pinged["links"] as? [JSONObject])?.first?["id"] as? String) == key, "\(pinged)")
         let reminded = agent("remind", ["text": "Check the canary", "at": "in 2h"])
-        check("hq remind puts a reminder in Later", reminded["section"] as? String == "later" && reminded["due"] != nil, "\(reminded)")
+        check("hq remind sets a reminder for later", reminded["state"] as? String == "later" && reminded["due"] != nil, "\(reminded)")
         // T-311: a reminder that links a task marks the task's row until it's done; the one due first wins.
         if let id = TaskItem.key(key) {
             let later = model.remind("Look at T-12 later", at: .now.addingTimeInterval(7200), level: .update, links: [ModalRoute.task(id).selectionKey])
@@ -1494,15 +1497,15 @@ enum SelfTest {
         check("hq remind refuses a time it can't read", (unreadable["error"] as? JSONObject)?["code"] as? String == "usage")
         let mine = agent("remind", ["text": "Look at the canary again", "at": "in 3h", "_session": session])
         let mineID = String((mine["id"] as? String ?? "").prefix(8))
-        let others = agent("notification delete", ["id": String((reminded["id"] as? String ?? "").prefix(8)), "_session": session])
-        check("a session can't delete a notification it didn't send", (others["error"] as? JSONObject)?["code"] as? String == "not_mine", "\(others)")
-        let completed = agent("notification done", ["id": mineID, "_session": session])
-        check("hq notification done completes a reminder this session set", completed["read"] != nil, "\(completed)")
+        let others = agent("reminder delete", ["id": String((reminded["id"] as? String ?? "").prefix(8)), "_session": session])
+        check("a session can't delete a reminder it didn't set", (others["error"] as? JSONObject)?["code"] as? String == "not_mine", "\(others)")
+        let completed = agent("reminder done", ["id": mineID, "_session": session])
+        check("hq reminder done completes a reminder this session set", completed["read"] != nil, "\(completed)")
         agent("notification delete", ["id": mineID, "_session": session])
-        check("hq notification delete removes it", !model.notices.contains { $0.text == "Look at the canary again" })
-        let rows = (agent("ls", ["kind": "notifications"])["notifications"] as? [JSONObject]) ?? []
-        check("hq ls notifications lists Needs You first, then Later", rows.first?["section"] as? String == "needsYou"
-              && rows.contains { $0["text"] as? String == "Check the canary" && $0["section"] as? String == "later" })
+        check("hq notification delete, its old name, removes it", !model.notices.contains { $0.text == "Look at the canary again" })
+        let rows = (agent("ls", ["kind": "reminders"])["reminders"] as? [JSONObject]) ?? []
+        check("hq ls reminders lists them, later ones as later", rows.contains { $0["text"] as? String == "Check the canary" && $0["state"] as? String == "later" })
+        check("hq ls notifications is gone", agent("ls", ["kind": "notifications"])["error"] != nil)
         model.flushNoteWrites()
         if let path = model.task(id)?.path {
             try? (try? String(contentsOfFile: path, encoding: .utf8))?.replacingOccurrences(of: "status:", with: "type: bug\naliases: [dedup]\nstatus:")

@@ -489,15 +489,12 @@ enum AgentCLI {
         return "\(kind): \(item["title"] as? String ?? "")\(state)\(place)"
     }
 
-    /// `3F2A9C1B [later] Check the canary · due Saturday 7 November, 18:00`: a notification, with the id its commands take;
-    /// a session or a review that waits has no id.
+    /// `3F2A9C1B [later] Check the canary · due Saturday 7 November, 18:00`: a reminder or a ping, with the id its commands take.
     private static func notice(_ object: JSONObject) -> String? {
-        guard let section = object["section"] as? String, let text = object["text"] as? String else { return nil }
+        guard object["level"] != nil, let state = object["state"] as? String, let text = object["text"] as? String else { return nil }
         let id = (object["id"] as? String).map { "\($0.prefix(8)) " } ?? ""
         let due = (object["when"] as? String ?? object["due"] as? String).map { " · due \($0)" } ?? ""
-        let read = object["read"] != nil ? " · read" : ""
-        let place = (object["url"] as? String).map { " · \($0)" } ?? (object["session"] as? String).map { " · session \($0.prefix(8))" } ?? ""
-        return "\(id)[\(section)] \(text)\(due)\(read)\(place)"
+        return "\(id)[\(state)] \(text)\(due)"
     }
 
     /// One line per item, short enough for a card: `T-4 [doing] Title #ui · HQ`. `--json` has every field.

@@ -92,7 +92,7 @@ extension SelfTest {
         let when = expected.map(ReminderTime.full) ?? "-"
         check("hq remind --at \"tomorrow at 15:00\" is tomorrow at 15:00, and its reply says so",
               due == expected && reminded["when"] as? String == when && AgentCLI.human(reminded).contains("due \(when)"), "\(reminded)")
-        if let id = reminded["id"] as? String { agent("notification delete", ["id": id]) }
+        if let id = reminded["id"] as? String { agent("reminder delete", ["id": id]) }
         let refused = agent("remind", ["text": "Look at the canary again", "at": "tomorrow at 15:00 maybe"])
         let message = (refused["error"] as? JSONObject)?["message"] as? String ?? ""
         check("a word hq remind doesn't read is refused, and named", message.contains("\"maybe\""), "\(refused)")

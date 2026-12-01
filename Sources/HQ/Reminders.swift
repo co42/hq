@@ -1,6 +1,7 @@
 import AppKit
 import UserNotifications
 import Foundation
+import HQKit
 
 /// The toolbar's Reminders (DESIGN.md §11, T-893): what's due, then what comes later; a mark on what each links.
 extension AppModel {
@@ -59,5 +60,18 @@ extension AppModel {
         guard !what.isEmpty else { return }
         let row = remind(what, at: due, level: important ? .important : .update)
         reminderSelection = row.id
+    }
+}
+
+extension AppModel {
+    /// "just now", "11m ago", "2h ago": when something happened, as the PR rows say it.
+    static func ago(_ date: Date, now: Date) -> String {
+        now.timeIntervalSince(date) < 60 ? "just now" : "\(Elapsed.short(from: date, to: now)) ago"
+    }
+
+    /// The sky over a modal: warm while the session it shows waits on the user.
+    func mood(of route: ModalRoute?) -> SkyMood {
+        if case .session(let id) = route, session(id)?.waitsOnUser == true { return .needsYou }
+        return .calm
     }
 }
