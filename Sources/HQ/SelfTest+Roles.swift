@@ -34,7 +34,7 @@ extension SelfTest {
         await expect("a role changed in Obsidian reads again", model.role(named: "Reviewer")?.line == "Reviews one PR, never pushes.")
 
         // Each change writes the note; HQ owns only color and line.
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.changeRole("Reviewer") {
             $0.text = "Read the whole diff."
             $0.color = .teal
@@ -44,7 +44,7 @@ extension SelfTest {
         let reviewing = "7e1e0000-0000-4000-8000-0000000000a1"
         model.put(SessionItem(id: reviewing, customName: "Role reviewer", status: SessionStatus(state: .idle, since: .now), cwd: NSTemporaryDirectory(),
                               repo: "roles", branch: "main", started: .now, order: model.nextGridOrder, role: "reviewer"))
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.changeRole("Reviewer", "Rename Role") { $0.name = "Critic" }
         check("a rename renames the note and the role of the sessions that have it", note("Reviewer") == nil && note("Critic")?.list("aliases") == ["critic"]
               && model.role(named: "Reviewer") == nil && model.role(named: "Critic") != nil && model.session(reviewing)?.role == "Critic",
@@ -52,7 +52,7 @@ extension SelfTest {
         await rescan()
         check("a vault read after it finds the one note", model.roles.filter { ["reviewer", "critic"].contains($0.name.lowercased()) }.map(\.name) == ["Critic"],
               "\(model.roles.map(\.name))")
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.changeRole("Critic") { $0.name = "Reviewer/2: draft" }
         check("a name keeps no slash or colon: it names a note", model.role(named: "Reviewer-2- draft") != nil && note("Reviewer-2- draft") != nil,
               "\(model.roles.map(\.name))")
@@ -64,7 +64,7 @@ extension SelfTest {
                      "\(model.roles.map(\.name)) \(String(describing: model.session(reviewing)?.role))")
 
         // Delete sends the note to the Trash; Undo brings it back.
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.deleteRole("Reviewer")
         check("Delete moves the role's note to the Trash; its sessions keep the name, not the chip", note("Reviewer") == nil && model.role(named: "Reviewer") == nil
               && model.session(reviewing)?.role == "Reviewer")
@@ -74,7 +74,7 @@ extension SelfTest {
         await expect("Undo brings the note back, with the chip", note("Reviewer")?.body == "Read the whole diff.\n" && model.role(named: "Reviewer") != nil)
 
         // New Role and Restore Default.
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         let made = model.newRole(named: "Planner", color: .mint, line: "Writes the plan.", text: "Plan first.")
         let again = model.newRole(named: "Planner")
         check("New Role writes its note, under a name no role has", made.name == "Planner" && again.name == "Planner 2"
@@ -115,11 +115,11 @@ extension SelfTest {
         await startTextChecks(model)
 
         // A checkbox in a role's text ticks in place, one Undo, as a description's (T-469 item 8).
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.changeRole("Reviewer") { $0.text = "- [ ] Read the diff\n- [ ] Run it" }
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.toggleRoleCheckbox("Reviewer", at: 1)
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         check("a checkbox in a role's text ticks in place", model.role(named: "Reviewer")?.text == "- [ ] Read the diff\n- [x] Run it",
               model.role(named: "Reviewer")?.text ?? "no role")
         model.undoManager?.undo()

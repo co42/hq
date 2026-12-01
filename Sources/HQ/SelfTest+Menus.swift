@@ -71,14 +71,16 @@ extension SelfTest {
         } else {
             check("the seed has a review that waits", false)
         }
-        if let file = model.files.first(where: { $0.path != nil }) {
+        // Its own file on a task: one left by another check isn't to be counted on (T-909).
+        if let task = model.tasks.first?.id, let file = model.addFile(title: "Menu note", task: task) {
             let pin = model.listed(.file(file.id)).pinned ? "Unpin" : "Pin"
             menu("a file's menu", OutputMenu(route: .file(file.id)), model, ["Open", "Open in Obsidian", "—", "Link to Task…", pin, "—",
                  "Remind Me…", "Copy", "—", "Delete"])
-            if let task = file.tasks.first {
-                menu("a file's chip on its task", LinkMenu(route: .file(file.id), task: task), model, ["Open", "Open in Obsidian", "—",
-                     "Remind Me…", "Copy", "—", "Unlink from T-\(task)", "Delete"])
-            }
+            menu("a file's chip on its task", LinkMenu(route: .file(file.id), task: task), model, ["Open", "Open in Obsidian", "—",
+                 "Remind Me…", "Copy", "—", "Unlink from T-\(task)", "Delete"])
+            model.deleteFile(file.id)
+        } else {
+            check("a task and a file on it for their menus", false)
         }
         if let artifact = model.artifacts.first {
             let pin = model.listed(.artifact(artifact.id)).pinned ? "Unpin" : "Pin"

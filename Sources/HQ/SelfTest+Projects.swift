@@ -128,7 +128,7 @@ extension SelfTest {
 
 extension SelfTest {
     /// Managing projects (T-863, part 2): folders as a list, rename, merge and delete as one Undo, a session's own project.
-    static func projectManageChecks(_ model: AppModel) {
+    static func projectManageChecks(_ model: AppModel) async {
         let legacy = #"{"name":"Old","links":{"folder":"~/code/old","repos":["acme/old"]}}"#
         let stored = try? JSONDecoder().decode(StoredProject.self, from: Data(legacy.utf8))
         check("a project's one folder from before reads as a list of one", stored?.links.folders == ["~/code/old"] && stored?.links.repos == ["acme/old"])
@@ -139,6 +139,7 @@ extension SelfTest {
         model.setLinks("CDN", folders: ["~/code/cdn", "~/code/cdn-bench"], repos: ["acme/cdn"])
         model.setLabelColor(.teal, .project, "CDN")
         model.projectFilter = .hiding([AppModel.projectKey("CDN")])
+        await undoStep(model)
         model.renameProject("CDN", to: "Edge")
         check("Rename gives every task the new name", cdn.allSatisfy { model.task($0)?.project == "Edge" } && !model.allProjects.contains("CDN"))
         check("its folders, repositories, color and place in the filter follow", model.links(of: "Edge").folders == ["~/code/cdn", "~/code/cdn-bench"]
@@ -147,14 +148,17 @@ extension SelfTest {
         undo.undo()
         check("one Undo puts the name back everywhere", cdn.allSatisfy { model.task($0)?.project == "CDN" } && model.links(of: "CDN").folders.count == 2
               && model.labelColor(.project, "CDN") == .teal && model.projectFilter == .hiding([AppModel.projectKey("CDN")]))
+        await undoStep(model)
         model.renameProject("CDN", to: "registry")
         check("a name in use merges into that project, its folders joining", cdn.allSatisfy { model.task($0)?.project == "Registry" }
               && model.links(of: "Registry").folders.contains("~/code/cdn"))
         undo.undo()
+        await undoStep(model)
         model.deleteProject("CDN")
         check("Delete leaves its tasks in Default, its folders gone", cdn.allSatisfy { model.task($0)?.project == nil } && model.links(of: "CDN").isEmpty)
         undo.undo()
         check("and Undo brings it all back", cdn.allSatisfy { model.task($0)?.project == "CDN" } && model.links(of: "CDN").folders.count == 2)
+        await undoStep(model)
         model.deleteProject("CDN", into: "HQ")
         check("Delete into another project moves what named it there", cdn.allSatisfy { model.task($0)?.project == "HQ" })
         undo.undo()
@@ -165,6 +169,7 @@ extension SelfTest {
         model.defaultProjectName = fallback
         // A session's own project comes before its tasks and folder.
         if let session = model.gridSessions.first(where: { $0.parent == nil }) {
+            await undoStep(model)
             model.setSessionProject(session.id, "Home")
             check("a session's own project wins", model.projectLookup.session(session) == AppModel.projectKey("Home"))
             undo.undo()
@@ -209,8 +214,7 @@ extension SelfTest {
         await settle()
         model.archive([story.id])
         await settle()
-        // Only the rename to undo: the self-test's steps share one event, where the user's clicks are each their own.
-        undo.removeAllActions()
+        await undoStep(model)
         let before = text(story.id), stepBefore = text(step.id)
         guard FrontMatter(before).string("project") == "Bench" else { return check("the archived story names its project", false, before) }
         model.renameProject("Bench", to: "Bench Two")

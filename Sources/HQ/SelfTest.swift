@@ -50,14 +50,14 @@ enum SelfTest {
             let restarts = model.restarts
             model.restart()
             check("Restart HQ in a test run is only counted", model.restarts == restarts + 1)
-            noticeChecks(model)
-            faceChecks(model)
+            await noticeChecks(model)
+            await faceChecks(model)
             projectChecks(model)
             projectCostChecks(model)
             pagePerfChecks(model)
             resizePerfChecks(model)
             indexPerfChecks(model)
-            projectManageChecks(model)
+            await projectManageChecks(model)
             await sessionChecks(model)
             await sessionFixChecks(model)
             await vaultChecks(model)
@@ -81,6 +81,7 @@ enum SelfTest {
             await stabilityChecks(model)
             storageChecks()
             await modelChecks(model)
+            await undoStepChecks(model)
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }
@@ -101,7 +102,7 @@ enum SelfTest {
 
     // MARK: Notifications
 
-    private static func noticeChecks(_ model: AppModel) {
+    private static func noticeChecks(_ model: AppModel) async {
         let s1 = "ef032aac-66d1-4b82-b6e1-03b8ee32dc93"
         check("Needs You counts sessions that wait, review requests that wait and unread important rows",
               model.waitingReviews.count == 2 && model.importantCount == 4 + 2 + 2, "\(model.waitingReviews.count) reviews, \(model.importantCount)")
@@ -112,6 +113,7 @@ enum SelfTest {
                   !model.waitingReviews.contains { $0.url == review.url } && model.laterReviews.first?.item.url == review.url && model.importantCount == 7)
             model.putReviewLater(review.url, until: nil)
             check("Bring Back Now returns it to Needs You", model.waitingReviews.contains { $0.url == review.url } && model.laterReviews.isEmpty)
+            await undoStep(model)
             model.dismissReview(review.url)
             let filter = model.prFilter
             let listed = { model.prInbox.values.joined().joined().contains { $0.url == review.url } }
@@ -127,6 +129,7 @@ enum SelfTest {
                   "active \(inActive), all \(inAll), approved \(review.approved), later \(model.inLater.contains(review.url))")
             model.undoManager?.undo()
             check("and Undo brings it back", model.waitingReviews.contains { $0.url == review.url })
+            await undoStep(model)
             model.dismissReview(review.url)
             let saved = model.github
             if var asked = saved, let index = asked.items.firstIndex(where: { $0.url == review.url }) {
@@ -147,6 +150,7 @@ enum SelfTest {
         if let own = model.ownPullRequests.first {
             let filter = model.prFilter
             model.prFilter = .active
+            await undoStep(model)
             model.dismissReview(own.url)
             let hidden = !model.ownPullRequests.contains { $0.url == own.url }
             model.prFilter = .all
@@ -445,7 +449,7 @@ enum SelfTest {
 
     // MARK: Faces
 
-    private static func faceChecks(_ model: AppModel) {
+    private static func faceChecks(_ model: AppModel) async {
         let open = model.sessions.filter { $0.closedAt == nil }
         let signatures = open.map(\.face.signature)
         check("no two open sessions share an animal and background (T-862)", Set(signatures).count == signatures.count, "\(signatures)")
@@ -488,6 +492,7 @@ enum SelfTest {
             let menu = NSHostingMenu(rootView: SessionMenu(session: first).environment(model))
             menu.update()
             check("Randomize Face is out of a session's menu: a button in its window", !menu.items.contains { $0.title == "Randomize Face" })
+            await undoStep(model)
             model.randomizeFace(first.id)
             let changed = model.session(first.id)?.faceSalt ?? first.faceSalt
             check("Randomize Face gives the session another face", changed != first.faceSalt && changed >= FaceSpec.tries)
@@ -590,6 +595,7 @@ enum SelfTest {
         await expect("Esc in its terminal stops Working within a second or two", model.session(id)?.status.state == .idle,
               String(describing: model.session(id)?.status.state))
         let order = model.gridSessions.map(\.id)
+        await undoStep(model)
         model.moveSession(id, to: 0)
         check("a card moves to where it's dropped", model.gridSessions.first?.id == id)
         model.undoManager?.undo()
@@ -683,7 +689,7 @@ enum SelfTest {
         guard let task = model.addTask(status: .todo, title: "Written by two", body: body),
               let other = model.addTask(status: .todo, title: "Opened next", body: "Mine alone.") else { return check("two tasks to edit", false) }
         func session(_ text: String) { agent("task edit", ["task": task.key, "body": text]) }
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
 
         // The outline's editor.
         model.editingDescription = task.id
@@ -700,7 +706,7 @@ enum SelfTest {
               model.task(task.id)?.body == body.replacingOccurrences(of: "- [ ] one", with: "- [x] one").replacingOccurrences(of: "Started.", with: "Merged in #418."),
               model.task(task.id)?.body ?? "-")
         let notices = model.notices.count
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.editingDescription = task.id
         model.outlineDraft?.text = "Mine."
         session("Theirs.")
@@ -723,9 +729,9 @@ enum SelfTest {
               "\(model.task(task.id)?.body ?? "-") / \(model.task(other.id)?.body ?? "-")")
 
         // Undo puts back what the user's edit changed, not what a session changed since.
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.setStatus(other.id, .doing)
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         agent("task edit", ["task": other.key, "body": "A session's update."])
         model.undoManager?.undo()
         await expect("⌘Z after a session's change keeps that change", model.task(other.id)?.status == .todo && model.task(other.id)?.body == "A session's update.",
@@ -797,6 +803,7 @@ enum SelfTest {
         check("a second run changes nothing", (1...4).map { (try? String(contentsOf: tasks.appending(path: "T-\($0).md"), encoding: .utf8)) ?? "" } == snapshot)
         check("the outline reads one list", model.taskTree.top() == [3, 1, 2, 4], "\(model.taskTree.top())")
         // Edits write only what changed, one Undo each.
+        await undoStep(model)
         model.indent(4)
         await expect("Tab nests a task: parent written", note(4).string("parent") != nil, note(4).text)
         model.undoManager?.undo()
@@ -831,6 +838,7 @@ enum SelfTest {
         model.deleteTasks([5, 6])
         await settle()
 
+        await undoStep(model)
         model.deleteTasks([3])
         await expect("Delete moves the note to the Trash", !FileManager.default.fileExists(atPath: tasks.appending(path: "T-3.md").path))
         model.undoManager?.undo()
@@ -1015,7 +1023,7 @@ enum SelfTest {
         check("an image alone is drawn, `![[picture.png]]` too; `![[Note]]` is a card that opens it",
               kinds == ["image https://example.com/chart.png A chart", "image hq-note:diagram.png diagram.png", "embed Retry budget plan"], "\(kinds)")
         // A task key and an HQ file's [[link]] open over what's open, Back returning (T-368 item 6).
-        if model.tasks.count >= 2, let note = model.files.first {
+        if model.tasks.count >= 2, let note = model.files.first ?? model.addFile(title: "Linked note") {
             let (first, second) = (model.tasks[0].id, model.tasks[1].id)
             model.open(.task(first))
             let key = model.openMarkdownLink(URL(string: "\(Markdown.taskScheme):\(second)")!)
@@ -1503,9 +1511,9 @@ enum SelfTest {
         if let made = model.files.first(where: { $0.title == "Push path plan" }), let path = made.path {
             model.setProject(of: .file(made.id), "Registry")
             check("a file's row sets its project", model.file(made.id)?.project == "Registry")
+            await undoStep(model)
             model.deleteFile(made.id)
             check("Delete on a file moves its note to the Trash", model.file(made.id) == nil && !FileManager.default.fileExists(atPath: path))
-            try? await Task.sleep(for: .milliseconds(100))
             model.undoManager?.undo()
             await expect("Undo brings it back", model.file(made.id) != nil && FileManager.default.fileExists(atPath: path))
             let asked = agent("file delete", ["file": made.id])
@@ -1545,6 +1553,28 @@ enum SelfTest {
         model.closeModal()
         model.problem = nil
         check("session new needs a name", (agent("session new", ["name": " ", "_cwd": "/tmp"])["error"] as? JSONObject)?["code"] as? String == "usage")
+    }
+
+    /// Ends Undo's group as the end of an event does: a test copy gets no events, so without it every change since the last
+    /// Undo is one step (T-909). The next change is then an Undo step of its own; a group that stays open fails.
+    static func undoStep(_ model: AppModel) async {
+        guard let undo = model.undoManager else { return }
+        await UITest.endUndoGroup(model)
+        for _ in 0..<50 where undo.groupingLevel > 0 { try? await Task.sleep(for: .milliseconds(20)) }
+        if undo.groupingLevel > 0 { check("Undo's group closes between two steps", false, "still open, level \(undo.groupingLevel)") }
+    }
+
+    /// Two changes with a step between: one Undo takes back the second alone (T-909).
+    private static func undoStepChecks(_ model: AppModel) async {
+        guard let task = model.addTask(status: .todo, title: "Two steps"), model.undoManager != nil else { return }
+        await undoStep(model)
+        model.setStatus(task.id, .doing)
+        await undoStep(model)
+        model.setStatus(task.id, .done)
+        model.undoManager?.undo()
+        check("with a step between two changes, Undo takes back the second alone", model.task(task.id)?.status == .doing,
+              String(describing: model.task(task.id)?.status))
+        model.deleteTasks([task.id])
     }
 
     /// A check of what happens a moment later: passes as soon as `ok` holds, at most `seconds`.
