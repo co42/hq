@@ -492,12 +492,34 @@ final class ProjectButton: LabelStripView {
     }
 }
 
-/// A task's line, and its description under it when shown.
-/// A task's key: a click copies its line ("Task T-12: Title"), as Copy does, and it turns the accent color a moment.
+/// A task's key on its quiet pill, as `KeyLabel` draws it (T-874): a click copies its line ("Task T-12: Title"), as Copy
+/// does, and it turns the accent color a moment. Its frame may be wider than its pill: the list's key column.
 final class KeyField: NSTextField {
     var copied = "" { didSet { if copied != oldValue, flashes == shownFlash { toolTip = help } } }
     private var flashes = 0
     private var shownFlash = 0
+
+    override class var cellClass: AnyClass? { get { KeyCell.self } set {} }
+
+    /// The pill around its digits, in its own coordinates.
+    var pill: NSRect {
+        let width = Self.width(stringValue, font: font)
+        return NSRect(x: 0, y: (bounds.height - Metric.chipHeight) / 2, width: min(width, bounds.width), height: Metric.chipHeight)
+    }
+
+    /// A pill's width for a key.
+    static func width(_ key: String, font: NSFont?) -> CGFloat {
+        ceil((key as NSString).size(withAttributes: [.font: font ?? KitType.key.nsFont]).width) + 2 * Metric.keyPad
+    }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: Self.width(stringValue, font: font), height: Metric.chipHeight) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let pill = pill
+        Ink.labelFillNS.setFill()
+        NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
+        super.draw(dirtyRect)
+    }
 
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -525,6 +547,16 @@ final class KeyField: NSTextField {
     }
 
     var help: String { "Click to copy \u{201C}\(copied)\u{201D}" }
+}
+
+/// A key's digits inside its pill, centered on its height.
+final class KeyCell: NSTextFieldCell {
+    override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
+        let text = NSAttributedString(string: stringValue, attributes: [.font: font ?? KitType.key.nsFont,
+                                                                         .foregroundColor: textColor ?? Ink.secondaryTextNS])
+        let size = text.size()
+        text.draw(at: NSPoint(x: cellFrame.minX + Metric.keyPad, y: cellFrame.midY - size.height / 2))
+    }
 }
 
 /// A task's card (2026-11-10, T-372): its first line (the face's slot, the outline's; status glyph, key, reminder, title,
@@ -800,7 +832,7 @@ final class TaskCell: NSTableCellView {
     var keyWidth: CGFloat {
         let longest = coordinator?.longestKey ?? key.stringValue
         let text = longest.count > key.stringValue.count ? longest : key.stringValue
-        return ceil((text as NSString).size(withAttributes: [.font: key.font ?? KitType.key.nsFont]).width) + Space.xs
+        return KeyField.width(text, font: key.font)
     }
 
     /// Nothing shows or hides under the pointer (2026-11-10): the card reads the same.
@@ -840,8 +872,7 @@ final class TaskCell: NSTableCellView {
         let line = Metric.cardLine
         func centered(_ height: CGFloat) -> CGFloat { top + (line - height) / 2 }
         glyph.frame = NSRect(x: Self.faceSlot, y: centered(slot), width: slot, height: slot)
-        let keyHeight = ceil(key.intrinsicContentSize.height)
-        key.frame = NSRect(x: Self.titleX, y: centered(keyHeight), width: keyWidth, height: keyHeight)
+        key.frame = NSRect(x: Self.titleX, y: centered(Metric.chipHeight), width: keyWidth, height: Metric.chipHeight)
         var x = key.frame.maxX + Space.sm
         if !reminderMark.isHidden {
             reminderMark.frame = NSRect(x: x - Space.xs, y: centered(slot), width: slot, height: slot)
@@ -940,9 +971,8 @@ final class TaskCell: NSTableCellView {
         let around = CGSize(width: Metric.plateOutset, height: Metric.plateOutset)
         var spots: [HoverPlateView.Spot?] = [HoverPlateView.Spot.around(glyph, in: plate, .circle, outset: around)]
         if !key.isHidden, !key.copied.isEmpty {
-            var rect = key.frame
-            rect.size.width = min(ceil(key.intrinsicContentSize.width), rect.width)
-            spots.append(HoverPlateView.Spot(rect: plate.convert(rect, from: self).insetBy(dx: -Metric.keyPlate.width, dy: -Metric.keyPlate.height), shape: .chip))
+            // Its pill, deeper under the pointer.
+            spots.append(HoverPlateView.Spot(rect: plate.convert(key.pill, from: key), shape: .capsule))
         }
         spots.append(HoverPlateView.Spot.around(reminderMark, in: plate, .chip))
         if !project.labels.isEmpty { spots.append(HoverPlateView.Spot.around(project, in: plate, project.project == nil ? .chip : .capsule)) }

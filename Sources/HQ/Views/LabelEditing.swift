@@ -270,7 +270,7 @@ struct TaskFinder: View {
                             Button { pick(task.id) } label: {
                                 HStack(spacing: Space.sm) {
                                     TaskGlyph(status: task.status)
-                                    Text(task.key).kitType(.key).foregroundStyle(.secondary)
+                                    KeyLabel(key: task.key)
                                     Text(task.title).kitType(.title).lineLimit(1)
                                     Spacer(minLength: 0)
                                 }

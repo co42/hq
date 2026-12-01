@@ -48,7 +48,8 @@ struct HoldPicker: View {
                             Button { link(id) } label: {
                                 HStack(spacing: Space.sm) {
                                     if let other = model.task(id) { TaskGlyph(status: other.status).frame(width: Metric.glyphSlot) }
-                                    Text(model.task(id).map { "\($0.key) \($0.title)" } ?? "T-\(id)").kitType(.title).lineLimit(1)
+                                    KeyLabel(key: model.task(id)?.key ?? "T-\(id)")
+                                    Text(model.task(id)?.title ?? "").kitType(.title).lineLimit(1)
                                     Spacer(minLength: 0)
                                 }
                                 .padding(.horizontal, Space.sm)

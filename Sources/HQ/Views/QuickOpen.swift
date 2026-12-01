@@ -223,7 +223,7 @@ struct QuickOpenView: View {
                                         .padding(.top, Space.sm)
                                         .padding(.bottom, Space.xs)
                                 case .result(let offset, let result):
-                                    QuickOpenRow(title: result.title, matched: result.offsets, detail: result.detail,
+                                    QuickOpenRow(title: result.title, matched: result.offsets, detail: result.detail, detailIsKey: result.kind == .tasks,
                                                  selected: offset == index) {
                                         icon(result)
                                     }

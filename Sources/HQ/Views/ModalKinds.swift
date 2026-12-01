@@ -101,17 +101,18 @@ struct TaskModal: View {
     @ViewBuilder
     private func placeLine(_ task: TaskItem) -> some View {
         HStack(spacing: Space.xs) {
-            Text(model.task(task.parent) == nil ? task.key : "\(task.key) ·")
+            KeyLabel(key: task.key)
             if let parent = model.task(task.parent) {
-                Text("Subtask of")
-                Button("\(parent.key) \(parent.title)") { model.open(.task(parent.id), push: true) }
+                Text("Subtask of").padding(.leading, Space.xs)
+                KeyLabel(key: parent.key)
+                Button(parent.title.isEmpty ? "New task" : parent.title) { model.open(.task(parent.id), push: true) }
                     .buttonStyle(.link)
                     .lineLimit(1)
                     .help("Open \(parent.key)")
                     .uiTestAnchor("modal-parent")
             }
         }
-        .kitType(.key)
+        .kitType(.secondary)
         .foregroundStyle(.secondary)
     }
 
@@ -1101,7 +1102,7 @@ struct GitHubModal: View {
                 Button { model.open(.task(task.id), push: true) } label: {
                     HStack(spacing: Space.xs) {
                         TaskGlyph(status: task.status)
-                        Text(task.key).kitType(.key).foregroundStyle(.secondary)
+                        KeyLabel(key: task.key)
                         Text(task.title).lineLimit(1)
                     }
                     .kitType(.callout)

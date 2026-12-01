@@ -256,6 +256,8 @@ nonisolated enum Metric {
     static var plateOutset: CGFloat { 3 * Zoom.factor }
     static var keyPlate: CGSize { CGSize(width: 4 * Zoom.factor, height: 2 * Zoom.factor) }
     static var chipHeight: CGFloat { 18 * Zoom.factor }
+    /// A task key's pill (T-874): the digits' inset from its ends.
+    static var keyPad: CGFloat { 6 * Zoom.factor }
     /// The page: at most this wide, centered, with its side margins.
     static var pageMax: CGFloat { 1240 * Zoom.factor }
     static var pageMargin: CGFloat { 28 * Zoom.factor }
@@ -343,7 +345,7 @@ nonisolated enum Metric {
     static var rowChecks: CGFloat { 112 * Zoom.factor }
     /// A PR group's label line in the inbox (T-868).
     static var prGroupLabel: CGFloat { 20 * Zoom.factor }
-    static var rowKey: CGFloat { 44 * Zoom.factor }
+    static var rowKey: CGFloat { 52 * Zoom.factor }
     /// A card's rows that scroll inside it fade over this much at an edge where rows go on.
     static var listFade: CGFloat { 16 * Zoom.factor }
     /// Buttons, toggles, pop-ups and searches on the right of a section's title.

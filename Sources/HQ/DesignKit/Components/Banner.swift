@@ -35,6 +35,8 @@ struct QuickOpenRow<Icon: View>: View {
     let title: String
     var matched: [Int] = []
     var detail: String?
+    /// A task's key, on its pill (T-874).
+    var detailIsKey = false
     var selected = false
     @ViewBuilder let icon: Icon
     @Environment(\.forcedPartState) private var forced
@@ -49,7 +51,9 @@ struct QuickOpenRow<Icon: View>: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: Space.sm)
-            if let detail {
+            if let detail, detailIsKey {
+                KeyLabel(key: detail)
+            } else if let detail {
                 Text(detail)
                     .kitType(.secondary)
                     .foregroundStyle(.secondary)

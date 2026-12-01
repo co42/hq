@@ -194,7 +194,7 @@ private struct ArchiveCard: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.sm) {
                 TaskGlyph(status: story.status)
-                Text(story.key).kitType(.key).foregroundStyle(.secondary)
+                KeyLabel(key: story.key)
                 Text(story.title).kitType(.body).lineLimit(1).truncationMode(.tail)
                 if let project = story.project { LabelChip(text: project, color: model.labelColor(.project, project), icon: .project) }
                 ForEach(story.tags.prefix(2), id: \.self) { tag in LabelChip(text: tag, color: model.labelColor(.tag, tag), icon: .tag) }
@@ -212,7 +212,7 @@ private struct ArchiveCard: View {
             ForEach(match.under.prefix(3), id: \.id) { task in
                 HStack(spacing: Space.sm) {
                     TaskGlyph(status: task.status).scaleEffect(0.85)
-                    Text(task.key).kitType(.key).foregroundStyle(.secondary)
+                    KeyLabel(key: task.key)
                     Text(task.title).kitType(.secondary).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .padding(.leading, Metric.glyphSlot + Space.sm)
@@ -271,16 +271,17 @@ struct ArchivedTaskView: View {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     HStack(spacing: Space.xs) {
                         let parent = entry.parent.flatMap { index?.entry($0) }
-                        Text(parent == nil ? entry.key : "\(entry.key) ·")
+                        KeyLabel(key: entry.key)
                         if let parent {
-                            Text("Subtask of")
-                            Button("\(parent.key) \(parent.title)") { model.open(.archivedTask(parent.id), push: true) }
+                            Text("Subtask of").padding(.leading, Space.xs)
+                            KeyLabel(key: parent.key)
+                            Button(parent.title) { model.open(.archivedTask(parent.id), push: true) }
                                 .buttonStyle(.link)
                                 .lineLimit(1)
                                 .help("Open \(parent.key)")
                         }
                     }
-                    .kitType(.key)
+                    .kitType(.secondary)
                     .foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                         TaskGlyph(status: entry.status).scaleEffect(1.25)
@@ -344,7 +345,7 @@ private struct ArchivedSubtaskCard: View {
         Button { model.open(.archivedTask(entry.id), push: true) } label: {
             HStack(spacing: Space.sm) {
                 TaskGlyph(status: entry.status)
-                Text(entry.key).kitType(.key).foregroundStyle(.secondary)
+                KeyLabel(key: entry.key)
                 Text(entry.title).kitType(.title).foregroundStyle(entry.status == .done ? .secondary : .primary).multilineTextAlignment(.leading)
                 Spacer(minLength: Space.sm)
                 if count > 0 { Text("\(count) \(count == 1 ? "task" : "tasks")").kitType(.meta).foregroundStyle(.secondary).monospacedDigit() }
