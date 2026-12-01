@@ -358,6 +358,15 @@ extension SelfTest {
         check("and the repair at launch keeps the later one on it", model.task(45)?.sessions == [new], "\(model.task(45)?.sessions ?? [])")
         let linked = agent("task link", ["task": "T-45", "item": "https://example.com/clear-check", "_session": new])
         check("its hq task commands keep working on them", linked["error"] == nil, "\(linked)")
+        // T-716: a move named by the old id, as a menu or a drop that showed it holds it, acts on the one continuing it.
+        if let kept = model.gridRoots.first(where: { $0.id != new && $0.isRunning && model.team(of: $0.id).isEmpty }) {
+            model.setParent(kept.id, to: old)
+            check("Move Under the session before /clear puts it under the one continuing it", model.session(kept.id)?.parent == new,
+                  "parent \(model.session(kept.id)?.parent ?? "none")")
+            model.put(kept)
+        } else {
+            check("a loose session to move", false)
+        }
         model.unlink(task: 45, session: old)
         model.unlink(task: 45, session: new)
         if let done { model.unlink(task: done.id, session: old) }

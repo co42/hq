@@ -536,9 +536,13 @@ struct SessionGrid: NSViewRepresentable {
                 return true
             }
             let point = collectionView.convert(info.draggingLocation, from: nil)
-            guard let id = DragItem.session(on: pasteboard), fromHQ(info, collectionView), let drop = drop(of: id, at: point) else { return false }
+            guard let id = DragItem.session(on: pasteboard), fromHQ(info, collectionView), let drop = drop(of: id, at: point) else {
+                if let id = DragItem.session(on: pasteboard) { model.logDrop("drop of \(model.dragLabel(id)) on the grid: refused there") }
+                return false
+            }
             switch drop {
             case .onto(let target):
+                model.logDrop("drop of \(model.dragLabel(id)) onto card \(model.dragLabel(target)): the menu asks")
                 // After AppKit is done with the drag session.
                 DispatchQueue.main.async { [weak self] in self?.showDropMenu(id, onto: target, at: point, in: collectionView) }
             case .place(let place, _):
@@ -547,11 +551,20 @@ struct SessionGrid: NSViewRepresentable {
             return true
         }
 
-        /// A session let go between cards or rows lands there at once, selected; one Undo step (DESIGN.md §5).
-        func land(_ id: String, at place: SessionPlace) {
+        /// A session let go between cards or rows lands there at once, selected; one Undo step (DESIGN.md §5). Its ids
+        /// as the sessions are now; drags.log says where it went.
+        @discardableResult
+        func land(_ dropped: String, at shown: SessionPlace, as what: String = "Drop") -> Bool {
+            let (id, place) = (model.currentID(of: dropped), model.currentPlace(shown))
+            let was = model.sessionTree.parent(of: id)
             let from = ids.firstIndex(of: id)
             landing = true
-            guard model.placeSession(id, at: place) else { return }
+            guard model.placeSession(id, at: place) else {
+                landing = false
+                model.logDrop("\(what): \(model.dragLabel(id)) \(model.dragPlace(place.parent))\(Self.beside(place, model)): nothing changed")
+                return false
+            }
+            model.logDrop("\(what): \(model.dragLabel(id)) now \(model.dragPlace(place.parent))\(Self.beside(place, model)), was \(model.dragPlace(was))")
             // A card moved among the cards takes its new place now: the update that follows finds the grid in order.
             let shown = model.shownRoots.map(\.id)
             if let from, let to = shown.firstIndex(of: id), Set(shown) == Set(ids), let collection = grid?.collection {
@@ -559,44 +572,80 @@ struct SessionGrid: NSViewRepresentable {
                 collection.moveItem(at: IndexPath(item: from, section: 0), to: IndexPath(item: to, section: 0))
             }
             select(id, scroll: false)
+            return true
+        }
+
+        private static func beside(_ place: SessionPlace, _ model: AppModel) -> String {
+            if let before = place.before { return ", before \(model.dragLabel(before))" }
+            if let after = place.after { return ", after \(model.dragLabel(after))" }
+            return ", last"
         }
 
         /// A session dropped onto another (DESIGN.md §5), as a task's drop menu: Move Under it, Move Above or Below it, Make
-        /// Root (when it has a parent), Cancel.
-        func showDropMenu(_ id: String, onto target: String, at point: NSPoint, in view: NSView) {
-            guard let moving = model.session(id), let over = model.session(target) else { return }
+        /// Root (when it has a parent), Cancel. Each choice acts on the sessions the cards show when it runs.
+        func showDropMenu(_ dropped: String, onto over: String, at point: NSPoint, in view: NSView) {
+            let (id, target) = (model.currentID(of: dropped), model.currentID(of: over))
+            guard let moving = model.session(id), let onto = model.session(target) else {
+                return model.logDrop("drop of \(model.dragLabel(dropped)) onto \(model.dragLabel(over)): a session is gone, no menu")
+            }
             let tree = model.sessionTree
             let parent = tree.parent(of: id)
             let beside = tree.parent(of: target)
-            let name = "“\(MenuAction.short(over.name))”"
+            let name = "“\(MenuAction.short(onto.name))”"
             let menu = NSMenu()
             menu.autoenablesItems = false
             menu.addItem(.sectionHeader(title: "Drop “\(MenuAction.short(moving.name))”"))
             menu.addItem(MenuAction.item("Move Under \(name)", enabled: parent != target && model.canDrop(id, on: target)) { [weak self] in
-                self?.landing = true
-                self?.model.setParent(id, to: target)
-                self?.select(id)
+                self?.choose(.under, id, onto: target)
             })
             for after in [false, true] {
                 let place = after ? SessionPlace(parent: beside, after: target) : SessionPlace(parent: beside, before: target)
                 menu.addItem(MenuAction.item("Move \(after ? "Below" : "Above") \(name)", enabled: model.canPlace(id, place)) { [weak self] in
-                    self?.land(id, at: place)
+                    self?.choose(after ? .below : .above, id, onto: target)
                 })
             }
             if parent != nil {
-                menu.addItem(MenuAction.item("Make Root") { [weak self] in
-                    self?.landing = true
-                    self?.model.setParent(id, to: nil)
-                    self?.select(id)
-                })
+                menu.addItem(MenuAction.item("Make Root") { [weak self] in self?.choose(.root, id, onto: target) })
             }
             menu.addItem(.separator())
-            menu.addItem(MenuAction.item("Cancel") {})
+            menu.addItem(MenuAction.item("Cancel") { [weak self] in
+                guard let self else { return }
+                model.logDrop("Cancel: \(model.dragLabel(id)) stays \(model.dragPlace(model.sessionTree.parent(of: id)))")
+            })
             if let pick = SessionGrid.pickDropChoice {
                 if let item = pick(menu) { (item.representedObject as? MenuAction)?.run() }
                 return
             }
             menu.popUp(positioning: nil, at: point, in: view)
+        }
+
+        enum DropChoice: String {
+            case under = "Move Under", above = "Move Above", below = "Move Below", root = "Make Root"
+        }
+
+        /// A drop menu's choice, on the sessions as they are when it runs: one of them may have changed id while the menu
+        /// showed (/clear). It moves, selected, or drags.log says why not.
+        func choose(_ choice: DropChoice, _ dropped: String, onto over: String) {
+            let (id, target) = (model.currentID(of: dropped), model.currentID(of: over))
+            switch choice {
+            case .above, .below:
+                let place = SessionPlace(parent: model.sessionTree.parent(of: target), before: choice == .above ? target : nil, after: choice == .below ? target : nil)
+                land(id, at: place, as: choice.rawValue)
+            case .under, .root:
+                let was = model.sessionTree.parent(of: id)
+                let parent = choice == .under ? target : nil
+                guard choice == .root || model.canDrop(id, on: target) else {
+                    return model.logDrop("\(choice.rawValue): \(model.dragLabel(id)) under \(model.dragLabel(target)): refused, "
+                                         + (model.session(target)?.isRunning == true ? "it's in its own team" : "that session ended"))
+                }
+                landing = true
+                guard model.setParent(id, to: parent) else {
+                    landing = false
+                    return model.logDrop("\(choice.rawValue): \(model.dragLabel(id)) \(model.dragPlace(parent)): nothing changed")
+                }
+                model.logDrop("\(choice.rawValue): \(model.dragLabel(id)) now \(model.dragPlace(parent)), was \(model.dragPlace(was))")
+                select(id)
+            }
         }
 
         func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, dragOperation operation: NSDragOperation) {
@@ -1220,9 +1269,13 @@ final class TeamCardView: NSView, NSDraggingSource {
             for task in tasks { model.link(task: task, session: target) }
             return true
         }
-        guard let id = DragItem.session(on: pasteboard), let drop = drop(of: id, at: point) else { return false }
+        guard let id = DragItem.session(on: pasteboard), let drop = drop(of: id, at: point) else {
+            if let id = DragItem.session(on: pasteboard) { model.logDrop("drop of \(model.dragLabel(id)) on an open team: refused there") }
+            return false
+        }
         switch drop {
         case .onto(let target):
+            model.logDrop("drop of \(model.dragLabel(id)) onto \(target == content?.session.id ? "team card" : "team row") \(model.dragLabel(target)): the menu asks")
             // After AppKit is done with the drag session.
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
@@ -1325,9 +1378,25 @@ extension AppModel {
         openTeam = nil
     }
 
-    /// A session can go under `target`: another running one, not of its own team below it.
+    /// A session in drags.log: its id's start and its name.
+    func dragLabel(_ id: SessionItem.ID) -> String {
+        "\(id.prefix(8)) “\(session(id).map { MenuAction.short($0.name) } ?? "gone")”"
+    }
+
+    /// A session's place in drags.log: under its parent, or at the top level.
+    func dragPlace(_ parent: SessionItem.ID?) -> String {
+        parent.map { "under \(dragLabel($0))" } ?? "at the top level"
+    }
+
+    /// A session's drop or drop menu choice, with what it changed (T-716).
+    func logDrop(_ line: String) {
+        AppLog.write(line, to: "drags.log")
+    }
+
+    /// A session can go under `target`: another running one, not of its own team below it. Both as their cards show them now.
     func canDrop(_ id: SessionItem.ID, on target: SessionItem.ID) -> Bool {
-        id != target && session(target)?.isRunning == true && sessionTree.canMove(id, under: target)
+        let (id, target) = (currentID(of: id), currentID(of: target))
+        return id != target && session(target)?.isRunning == true && sessionTree.canMove(id, under: target)
     }
 
     /// A team's open sessions: its top card's, then the ones under it, depth first.

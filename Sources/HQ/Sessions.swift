@@ -276,12 +276,25 @@ extension AppModel {
         session(sessionTree.parent(of: id))
     }
 
+    /// The session a card or row shows now: itself while it runs, else the one continuing it after /clear. A drop or a
+    /// menu holds the ids the page showed when it began; each move takes them through here when it runs.
+    func currentID(of id: SessionItem.ID) -> SessionItem.ID {
+        guard let item = session(id), !item.isRunning else { return id }
+        return sessions.filter { $0.cardID == item.cardID && $0.isRunning && $0.started > item.started }.max { $0.started < $1.started }?.id ?? id
+    }
+
+    func currentPlace(_ place: SessionPlace) -> SessionPlace {
+        SessionPlace(parent: place.parent.map(currentID), before: place.before.map(currentID), after: place.after.map(currentID))
+    }
+
     /// Move Under and Make Root (nil): its place in a team, last among its new siblings; a new root right after the
-    /// team it leaves. Never under itself or a session below it.
-    func setParent(_ id: SessionItem.ID, to parent: SessionItem.ID?) {
+    /// team it leaves. Never under itself or a session below it. False when nothing changed.
+    @discardableResult
+    func setParent(_ id: SessionItem.ID, to parent: SessionItem.ID?) -> Bool {
+        let (id, parent) = (currentID(of: id), parent.map(currentID))
         let tree = sessionTree
-        guard var item = session(id), tree.parent(of: id) != parent else { return }
-        if let parent, !tree.canMove(id, under: parent) { return }
+        guard var item = session(id), tree.parent(of: id) != parent else { return false }
+        if let parent, !tree.canMove(id, under: parent) { return false }
         let old = (parent: item.parent, order: item.order)
         item.parent = parent
         if let parent {
@@ -295,6 +308,7 @@ extension AppModel {
         }
         put(item)
         registerUndo(parent == nil ? "Make Root" : "Move Under") { $0.restorePlace(id, parent: old.parent, order: old.order) }
+        return true
     }
 
     private func restorePlace(_ id: SessionItem.ID, parent: SessionItem.ID?, order: Double) {
@@ -308,6 +322,7 @@ extension AppModel {
 
     /// Whether a session can go to a place: never under itself or its own team, nor under an ended one it isn't under yet.
     func canPlace(_ id: SessionItem.ID, _ place: SessionPlace) -> Bool {
+        let (id, place) = (currentID(of: id), currentPlace(place))
         guard session(id) != nil else { return false }
         guard let parent = place.parent else { return true }
         let tree = sessionTree
@@ -319,6 +334,7 @@ extension AppModel {
     /// order. One Undo step, named after the move. False when nothing changed.
     @discardableResult
     func placeSession(_ id: SessionItem.ID, at place: SessionPlace, name: String? = nil) -> Bool {
+        let (id, place) = (currentID(of: id), currentPlace(place))
         guard canPlace(id, place) else { return false }
         let tree = sessionTree
         let from = tree.parent(of: id)

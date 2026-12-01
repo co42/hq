@@ -18,6 +18,8 @@ extension UITest {
         await scenario(model, ui)
         await dropMenus(model, ui, collection, grid, lead)
         await scenario(model, ui)
+        await changedIDs(model, ui, collection, grid, lead)
+        await scenario(model, ui)
         await moveKeys(model, ui, collection, grid, lead)
         await scenario(model, ui)
         await toggleClicks(model, ui, collection, grid, lead)
@@ -217,6 +219,90 @@ extension UITest {
         await ui.settle()
         await check("Cancel in the drop menu leaves every session where it was", model.team(of: lead).map(\.session.id) == rows && grid.ids == roots
                     && again.dropOn == nil)
+    }
+
+    // MARK: Changed ids
+
+    /// Move Under onto a team's card, and onto a session that /clears while the menu shows or under the drag: it goes
+    /// under the session the card shows when the choice runs, and drags.log says so (T-716).
+    private static func changedIDs(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
+                                   _ lead: String) async {
+        let roots = grid.ids
+        let loose = roots.filter { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }
+        guard loose.count >= 3 else { return await check("three loose cards", false) }
+        var during: () -> Void = {}
+        SessionGrid.pickDropChoice = { menu in
+            during()
+            return menu.items.first { $0.title.hasPrefix("Move Under") }
+        }
+        func parent() -> String { model.session(loose[0])?.parent.map { String($0.prefix(8)) } ?? "none" }
+
+        // Onto a team's card: under its top session.
+        model.openTeam = lead
+        guard let open = await openCard(ui), let top = open.rowFrame(lead) else { return await check("the open team", false) }
+        let onTop = FakeDrag(session: loose[0], source: collection, at: center(top, in: open))
+        await check("a session over an open team's card drops onto its top session", open.dropOperation(onTop) == .move && open.dropOn == lead)
+        AppLog.expected += ["onto team card \(lead.prefix(8))", "Move Under: \(loose[0].prefix(8))"]
+        await endUndoGroup(model)
+        _ = open.performDragOperation(onTop)
+        await ui.until { model.session(loose[0])?.parent == lead }
+        await check("Move Under puts it under the team's top session, the drop and the choice in drags.log",
+                    model.session(loose[0])?.parent == lead && AppLog.expected.isEmpty, "parent \(parent()), not logged \(AppLog.expected)")
+        AppLog.expected = []
+        await endUndoGroup(model)
+        model.undoManager?.undo()
+        await ui.until { model.session(loose[0])?.parent == nil && grid.ids == roots }
+
+        // The card's session /clears while the menu shows.
+        guard let index = grid.ids.firstIndex(of: loose[1]), let target = card(loose[1], collection, grid) else { return await check("the card", false) }
+        let onto = FakeDrag(session: loose[0], source: collection, at: center(target.bounds, in: target))
+        _ = propose(grid, collection, onto, item: index, operation: .on)
+        var cleared = ""
+        during = { cleared = clear(loose[1], pid: 999_716, model) }
+        await endUndoGroup(model)
+        _ = grid.collectionView(collection, acceptDrop: onto, indexPath: IndexPath(item: index, section: 0), dropOperation: .on)
+        grid.dragEnded()
+        await ui.until { !cleared.isEmpty && model.session(loose[0])?.parent == cleared }
+        await check("its card's session /cleared while the menu showed: Move Under puts it under the one continuing it",
+                    !cleared.isEmpty && model.session(loose[0])?.parent == cleared && model.gridRoots.contains { $0.id == cleared },
+                    "parent \(parent()), continued by \(cleared.prefix(8)), on the grid \(model.gridRoots.contains { $0.id == cleared })")
+        during = {}
+        await endUndoGroup(model)
+        model.undoManager?.undo()
+        await ui.until { model.session(loose[0])?.parent == nil }
+
+        // The card's session /clears under the drag: the grid still shows its old id.
+        guard let second = grid.ids.firstIndex(of: loose[2]), let other = card(loose[2], collection, grid) else { return await check("the card", false) }
+        let held = FakeDrag(session: loose[0], source: collection, at: center(other.bounds, in: other))
+        _ = propose(grid, collection, held, item: second, operation: .on)
+        let continued = clear(loose[2], pid: 999_717, model)
+        let stale = grid.ids.contains(loose[2])
+        let ring = propose(grid, collection, held, item: second, operation: .on)
+        await endUndoGroup(model)
+        _ = grid.collectionView(collection, acceptDrop: held, indexPath: IndexPath(item: second, section: 0), dropOperation: .on)
+        grid.dragEnded()
+        await ui.until { model.session(loose[0])?.parent == continued }
+        await check("its card's session /cleared under the drag: the card still takes it, Move Under puts it under the one continuing it",
+                    ring.0 == .move && model.session(loose[0])?.parent == continued,
+                    "ring \(ring), grid showed the old id \(stale), parent \(parent()), continued by \(continued.prefix(8))")
+        for pid: Int32 in [999_716, 999_717] { model.exitWatchers.removeValue(forKey: pid)?.cancel() }
+    }
+
+    /// `id` runs /clear: it ends, and a new id continues its card, its team and its place. The new id.
+    private static func clear(_ id: String, pid: Int32, _ model: AppModel) -> String {
+        let new = UUID().uuidString.lowercased()
+        // Its Claude stands for a running one: the exit watch is on HQ's own process.
+        let watch = DispatchSource.makeProcessSource(identifier: getpid(), eventMask: .exit, queue: .main)
+        watch.resume()
+        model.exitWatchers[pid] = watch
+        if var item = model.session(id) {
+            item.pid = pid
+            model.put(item)
+        }
+        SelfTest.agent("hook", ["event": "{\"hook_event_name\":\"SessionEnd\",\"session_id\":\"\(id)\",\"cwd\":\"/tmp\",\"reason\":\"clear\"}"])
+        SelfTest.agent("hook", ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(new)\",\"cwd\":\"/tmp\",\"source\":\"clear\"}",
+                                "pid": "\(pid)", "ghostty": "true"])
+        return new
     }
 
     // MARK: Keys
