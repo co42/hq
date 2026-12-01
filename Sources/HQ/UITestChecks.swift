@@ -2576,15 +2576,23 @@ extension UITest {
             cell.layoutSubtreeIfNeeded()
             return abs(cell.title.frame.midY - cell.glyph.frame.midY) < 1 && cell.title.frame.minX > cell.key.frame.maxX
         }
+        // Taller than a subtask's line, its title semibold (2026-12-01, T-864).
+        let rootHeight = 2 * Metric.rootCardPadding + Metric.cardLine
         func oneLine() -> Bool {
-            !coordinator.isBig(id) && abs(cardHeight() - Metric.outlineRow) < 0.5 && shape()?.radius == Radius.row && titleOnFirstLine()
+            !coordinator.isBig(id) && abs(cardHeight() - rootHeight) < 0.5 && shape()?.radius == Radius.row && titleOnFirstLine()
+                && cell()?.title.font == KitType.titleStrong.nsFont
         }
-        await check("a top-level task with no subtasks is a one-line card: its title on the glyph's line, a card's height and radius",
-                    oneLine(), "big \(coordinator.isBig(id)) height \(cardHeight()) radius \(String(describing: shape()?.radius))")
+        await check("a top-level task with no subtasks is a one-line card: its title semibold on the glyph's line, a root card's height, a card's radius",
+                    oneLine(), "big \(coordinator.isBig(id)) height \(cardHeight()) radius \(String(describing: shape()?.radius)) font \(String(describing: cell()?.title.font))")
         guard let step = model.addSubtask(to: id, title: "Its first step") else { return await check("a first subtask", false) }
         await check("its first subtask makes it a story's big card, its title under its first line",
                     coordinator.isBig(id) && cardHeight() > Metric.outlineRow + Metric.bigTitleLine && !titleOnFirstLine()
                     && shape()?.radius == Radius.row + 4, "height \(cardHeight())")
+        func stepHeight() -> CGFloat {
+            let row = outline.row(forItem: coordinator.node(.task(step.id)))
+            return row < 0 ? 0 : outline.rect(ofRow: row).height - coordinator.gap(of: step.id)
+        }
+        await check("its subtask keeps a line's height", abs(stepHeight() - Metric.outlineRow) < 0.5, "height \(stepHeight())")
         await check("its card slides to its new size with its row", outline.rowsInPlace && shape().map { abs($0.rect.maxY - outline.rect(ofRow: row()).maxY) < 0.5 } == true,
                     within: 3)
         model.showDone = false
@@ -2628,7 +2636,7 @@ extension UITest {
         await check("a task with a link on the overview", linkedTask != nil)
         if let linkedTask, !model.descriptionShownInOutline(linkedTask) {
             // On the card's first line, at its end: no line of their own (2026-11-10).
-            let stack = TaskCell.stack(model, linkedTask, big: coordinator.isBig(linkedTask), description: false)
+            let stack = TaskCell.stack(model, linkedTask, size: coordinator.size(of: linkedTask), description: false)
             await check("a task's links take no line of their own", height(linkedTask) == coordinator.gap(of: linkedTask) + stack.height, "\(height(linkedTask))")
             let linkedRow = outline.row(forItem: coordinator.node(.task(linkedTask)))
             if let linkedCell = outline.view(atColumn: 1, row: linkedRow, makeIfNecessary: true) as? TaskCell {
