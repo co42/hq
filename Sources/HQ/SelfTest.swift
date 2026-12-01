@@ -1452,10 +1452,10 @@ enum SelfTest {
             agent("task delete", ["task": "T-\(stray)", "yes": "true"])
         }
         let review = agent("task move", ["task": key, "status": "review"])
-        check("task move review is refused, pointing to hq notify", (review["error"] as? JSONObject)?["code"] as? String == "usage"
-              && ((review["error"] as? JSONObject)?["message"] as? String)?.contains("hq notify") == true, "\(review)")
-        let pinged = agent("notify", ["text": "Canary green", "important": "true", "link": key])
-        check("hq notify --important lands in Needs You with its link", pinged["section"] as? String == "needsYou"
+        check("task move review is refused, pointing to hq ping", (review["error"] as? JSONObject)?["code"] as? String == "usage"
+              && ((review["error"] as? JSONObject)?["message"] as? String)?.contains("hq ping") == true, "\(review)")
+        let pinged = agent("ping", ["text": "Canary green", "link": key])
+        check("hq ping lands in Needs You with its link", pinged["section"] as? String == "needsYou"
               && ((pinged["links"] as? [JSONObject])?.first?["id"] as? String) == key, "\(pinged)")
         let reminded = agent("remind", ["text": "Check the canary", "at": "in 2h"])
         check("hq remind puts a reminder in Later", reminded["section"] as? String == "later" && reminded["due"] != nil, "\(reminded)")
@@ -1514,8 +1514,8 @@ enum SelfTest {
               "\(String(describing: model.files.first { $0.title == "Push path plan" }?.project)) vs \(String(describing: model.project(ofTask: id)))")
         check("file show takes a name without .md", agent("file show", ["file": "\(Vault.dayString(.now)) - Push path plan"])["body"] as? String == "# Push path plan\n")
         agent("file new", ["title": "Push path, second pass", "body": "# Push path, second pass\n", "_session": session, "task": key])
-        let commas = agent("notify", ["text": "Second pass ready", "link": "\(key),\(Vault.dayString(.now)) - Push path, second pass"])
-        check("hq notify --link takes a file name with a comma in it", (commas["links"] as? [JSONObject])?.count == 2, "\(commas)")
+        let commas = agent("ping", ["text": "Second pass ready", "link": "\(key),\(Vault.dayString(.now)) - Push path, second pass"])
+        check("hq ping --link takes a file name with a comma in it", (commas["links"] as? [JSONObject])?.count == 2, "\(commas)")
         if let second = model.files.first(where: { $0.title == "Push path, second pass" }) { model.deleteFile(second.id) }
         if let made = model.files.first(where: { $0.title == "Push path plan" }), let path = made.path {
             model.setProject(of: .file(made.id), "Registry")

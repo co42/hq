@@ -260,7 +260,7 @@ enum AgentCLI {
     private static let retiredFlags: [(flag: String, commands: Set<String>, value: Bool, note: String)] = [
         ("type", ["task add", "task edit", "ls"], true, "--type is gone: tasks have no type; ignored"),
         ("now", ["task add"], false, "--now is gone: a new task goes to the end of Tasks anyway; ignored"),
-        ("reason", ["task move"], true, "--reason is gone: tell the user what to check with hq notify; ignored"),
+        ("reason", ["task move"], true, "--reason is gone: tell the user what to check with hq ping; ignored"),
         ("overview", ["ls"], false, "--overview is gone: one list, and hq ls tasks lists its todo and doing tasks; ignored"),
     ]
 

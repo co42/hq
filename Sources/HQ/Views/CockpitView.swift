@@ -376,7 +376,7 @@ extension AppModel {
     /// "4 sessions need you · 2 reviews wait · 3 working · 8 tasks open": one line under the day, what needs the user first
     /// (2026-11-11).
     var daySummary: String {
-        let needYou = shownSessions.filter { $0.isRunning && $0.status.needsYou }.count
+        let needYou = shownSessions.filter(\.waitsOnUser).count
         let working = shownSessions.filter { $0.isRunning && ($0.status.state == .working || $0.status.state == .compacting) }.count
         let waiting = reviewRequests.filter(waitsForReview).count
         let kept = OutlineSnapshot.projectKept(self)

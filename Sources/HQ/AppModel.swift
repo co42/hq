@@ -174,6 +174,7 @@ final class AppModel {
     /// Every session HQ heard of. Saved a second after a change.
     var sessions: [SessionItem] = [] {
         didSet {
+            applyPings()
             lookupCache = nil
             sessionsVersion += 1
             syncMenuSoon()
@@ -212,7 +213,7 @@ final class AppModel {
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
     var seen: [String: Date] = [:] { didSet { saveAttentionSoon() } }
     /// The notification center's rows, and what it remembers (`notifications.json`).
-    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; saveNoticesSoon(); syncMenuSoon() } }
+    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; applyPings(); saveNoticesSoon(); syncMenuSoon() } }
     var notices: [Notice] {
         get { noticeStore.notices }
         set { noticeStore.notices = newValue }

@@ -139,10 +139,10 @@ struct SessionCard: View {
     /// "registry: ready for more customers, idle, 5 sessions, 1 asks a question".
     static func spoken(_ content: CardContent) -> String {
         let session = content.session
-        var parts = [session.name, (session.reason ?? session.stateWords).lowercased()]
+        var parts = [session.name, (session.waitReason ?? session.stateWords).lowercased()]
         guard !content.team.isEmpty else { return parts.joined(separator: ", ") + (session.status.isNew ? ", new" : "") }
         parts.append("\(content.team.count) session\(content.team.count == 1 ? "" : "s")")
-        let asking = content.team.map(\.session).filter { $0.isRunning && $0.status.needsYou }
+        let asking = content.team.map(\.session).filter(\.waitsOnUser)
         for words in Set(asking.map(\.stateWords)).sorted() {
             let count = asking.filter { $0.stateWords == words }.count
             parts.append("\(count) " + (count == 1 ? words.lowercased() : plural(words)))
@@ -204,7 +204,7 @@ struct SessionCard: View {
 
     private var help: String {
         if closed && !content.team.isEmpty { return "\(session.name). Closed; it stays while its sessions run." }
-        let name = session.reason.map { "\(session.name): \($0)" } ?? session.name
+        let name = session.waitReason.map { "\(session.name): \($0)" } ?? session.name
         return session.isRunning ? [name, session.modelHelp].compactMap(\.self).joined(separator: "\n") : name
     }
 
@@ -246,7 +246,7 @@ struct SessionCard: View {
         let team = content.team
         let room = max(content.trayRoom, 2)
         guard team.count > room else { return (team, 0) }
-        var keep = Set(team.filter { $0.session.isRunning && $0.session.status.needsYou }.prefix(room - 1).map(\.id))
+        var keep = Set(team.filter { $0.session.waitsOnUser }.prefix(room - 1).map(\.id))
         for member in team where keep.count < room - 1 { keep.insert(member.id) }
         let shown = team.filter { keep.contains($0.id) }
         return (shown, team.count - shown.count)
@@ -282,7 +282,7 @@ struct SessionCard: View {
         guard !dropTarget, !alone else { return nil }
         let running = content.everyone.filter(\.isRunning)
         if running.contains(where: { $0.status.state == .failed }) { return Ink.failed }
-        return running.contains(where: \.status.needsYou) ? Ink.needsYou : nil
+        return running.contains(where: \.waitsOnUser) ? Ink.needsYou : nil
     }
 
     /// One of its sessions works: a faint accent light while state light is on.
@@ -362,7 +362,7 @@ private struct TeamRow: View {
         }
         .overlay(alignment: .topLeading) { if member.depth > 1 { Elbow(depth: member.depth) } }
         .onHover { hovering = $0 }
-        .help(session.reason.map { "\(session.name): \($0)" } ?? session.name)
+        .help(session.waitReason.map { "\(session.name): \($0)" } ?? session.name)
     }
 }
 
@@ -389,7 +389,7 @@ private struct Elbow: View {
 struct SessionStatePill: View {
     let session: SessionItem
 
-    private var needsYou: Bool { (session.isRunning && session.status.needsYou) || session.startTrouble != nil }
+    private var needsYou: Bool { (session.isRunning && session.waitsOnUser) || session.startTrouble != nil }
     private var failed: Bool { session.status.state == .failed || session.startTrouble != nil }
 
     private var tone: (text: AnyShapeStyle, fill: AnyShapeStyle) {
@@ -401,7 +401,7 @@ struct SessionStatePill: View {
 
     var body: some View {
         HStack(spacing: Space.xs + 2) {
-            SessionGlyph(kind: session.startTrouble != nil ? .failed : session.isRunning ? SessionGlyphKind(session.status) : .ended)
+            SessionGlyph(kind: session.startTrouble != nil ? .failed : session.showsPinged ? .ping : session.isRunning ? SessionGlyphKind(session.status) : .ended)
             Text(session.stateWords)
                 .kitType(.secondary)
                 .fontWeight(needsYou ? .semibold : .medium)
@@ -422,7 +422,13 @@ extension SessionItem {
         if let startTrouble { return startTrouble.title }
         if restarting { return "Restarting" }
         guard isRunning else { return "Ended" }
+        if showsPinged { return "Pinged" }
         return status.state == .waiting(.question) ? "Asks a question" : status.title
+    }
+
+    /// Its capsule says Pinged (T-893): at its prompt with a ping the user hasn't seen; a working one keeps Working and glows.
+    var showsPinged: Bool {
+        isRunning && ping != nil && startTrouble == nil && !restarting && !status.needsYou && ![.working, .compacting].contains(status.state)
     }
 }
 

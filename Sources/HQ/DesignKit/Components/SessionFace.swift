@@ -34,7 +34,7 @@ struct SessionFace: View {
         self.plated = plated
         spec = session.face
         self.size = size
-        badge = badged && session.status.needsYou ? (session.status.state == .failed ? .failed : .needsYou) : nil
+        badge = badged && session.waitsOnUser ? (session.isRunning && session.status.state == .failed ? .failed : .needsYou) : nil
         ended = !session.isRunning
         working = session.isWorking
         label = "\(session.name), \(session.status.title.lowercased())" + (session.status.isNew ? ", new" : "")

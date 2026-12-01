@@ -683,7 +683,7 @@ extension AppModel {
     func mood(of route: ModalRoute?) -> SkyMood {
         switch route {
         case .notifications: importantCount > 0 ? .needsYou : .calm
-        case .session(let id): session(id)?.status.needsYou == true ? .needsYou : .calm
+        case .session(let id): session(id)?.waitsOnUser == true ? .needsYou : .calm
         default: .calm
         }
     }

@@ -78,7 +78,7 @@ enum AgentCommands {
                      params: [.init(name: "task", required: true, positional: true, help: "T-12, an archived story"), notMine],
                      example: "hq task unarchive T-12", output: "{id, title, status, project, tags, note}") { args, model in try unarchiveCommand(args, model) },
         AgentCommand(name: "task move", summary: "Set a task's status: backlog, todo, doing or done, at any level; nothing moves in the list. "
-                        + "When the user must check something, keep it doing and tell them with hq notify.",
+                        + "When the user must check something, keep it doing and tell them with hq ping.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"),
                               .init(name: "status", required: true, positional: true, help: "todo, doing (also takes the backlog tasks above it to todo), done, or backlog (later: hidden until the user shows the backlog)"),
                               notMine],
@@ -292,29 +292,25 @@ enum AgentCommands {
             }
             return model.importArtifact(url, title: title, published: date, task: task).agentJSON
         },
-        AgentCommand(name: "notify", summary: "Tell the user something in HQ's notification center. --important (a ping) whenever this session waits on them to act: work ready to check, a PR to review or merge, an app to restart, something to try, a screen to unlock; plain for news that needs nothing from them. A decision is a question (AskUserQuestion), not a notification. While this session's last one at that level is unread, a new one replaces it and says so: say in each everything that still holds.",
-                     params: [.init(name: "text", required: true, positional: true, help: "what they should know, in a sentence or two: what is ready and what to check"),
-                              .init(name: "important", kind: .boolean, help: "Needs You, with a banner: the session waits on them to act, or they asked to be pinged"),
-                              .init(name: "link", list: true, help: "what to open, comma-separated: T-12, a URL, a file, an artifact (default: this session's open tasks and what it made since its last notification)"),
-                              .init(name: "task", list: true, help: "T-12: the task it is about, the same as --link T-12")],
-                     example: "hq notify --important \"Retry budget ready to check: the canary is green\" --task T-12", output: noticeOutput) { args, model in
-            let text = try args.required("text").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { throw AgentError.usage("say what the user should know") }
-            let session = model.session(args.string(sessionArg))?.id
-            let links = try linked(args, model) ?? session.map { model.defaultLinks(forSession: $0) } ?? []
-            let level: Notice.Level = try args.bool("important") == true ? .important : .update
-            let row = model.notify(text, level: level, source: session, links: links)
-            // One unread row per session and level: the session learns its last one was replaced (T-511).
-            if row.count > 1, let previous = row.replaced?.first {
-                let short = previous.count > 60 ? previous.prefix(60) + "…" : Substring(previous)
-                AgentRouter.warn("replaced your unread notification “\(short)”: one row per session, so say in it everything that still holds")
+        AgentCommand(name: "ping", summary: "Tell the user this session waits on them to act: work ready to check, a PR to review or merge, an app to restart, something to try, a screen to unlock. Their banner, this session's face in who waits, its card Pinged, until they look at its terminal or answer it. A decision is a question (AskUserQuestion), not a ping; news that needs nothing from them goes in the task's Status. A new ping replaces this session's unread one: say in each everything that still holds.",
+                     params: [.init(name: "text", positional: true, help: "what is ready and what to do, in a sentence or two"),
+                              .init(name: "link", list: true, help: "what to open, comma-separated: T-12, a URL, a file, an artifact (default: this session's open tasks and what it made since its last ping)"),
+                              .init(name: "task", list: true, help: "T-12: the task it is about, the same as --link T-12"),
+                              .init(name: "clear", kind: .boolean, help: "this session's ping no longer holds: it waits on the user no more")],
+                     example: "hq ping \"Retry budget ready to check: the canary is green. Merge #418 if eu-west looks fine.\" --task T-12",
+                     output: noticeOutput + ", or {cleared} with --clear") { args, model in
+            try ping(args, model)
+        },
+        AgentCommand(name: "notify", summary: "hq ping's old name, for one release: --important pings; without it, refused (news goes in the task's Status).",
+                     params: [.init(name: "text", required: true, positional: true, help: "what is ready and what to do"),
+                              .init(name: "important", kind: .boolean, help: "a ping: the session waits on the user to act"),
+                              .init(name: "link", list: true, help: "as hq ping"),
+                              .init(name: "task", list: true, help: "as hq ping")],
+                     example: "hq ping \"Retry budget ready to check: the canary is green\" --task T-12", output: noticeOutput) { args, model in
+            guard try args.bool("important") == true else {
+                throw AgentError.usage("HQ keeps no updates since v20: news goes in the task's Status (hq task edit T-12 --section Status --body -); a wait on the user is hq ping")
             }
-            // Hidden means hidden (T-863): the session learns the user won't see it, so it can say so in its chat.
-            let key = model.projectLookup.notice(row)
-            if !model.projectFilter.shows(key) {
-                AgentRouter.warn("\(model.projectName(ofKey: key)) is hidden in HQ's Projects menu: the user sees this once they show it")
-            }
-            return model.noticeJSON(row, section: model.section(of: row))
+            return try ping(args, model)
         },
         AgentCommand(name: "remind", summary: "Set a reminder in HQ's notification center: it shows in Later, then comes back at its time.",
                      params: [.init(name: "text", required: true, positional: true, help: "what to remember, one line"),
@@ -332,7 +328,7 @@ enum AgentCommands {
             return model.noticeJSON(row, section: .later)
         },
         AgentCommand(name: "notification done", summary: "Mark a notification this session sent read, or a reminder it set done: it no longer needs the user.",
-                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq notify, hq remind or hq ls notifications; its first 8 characters do"),
+                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq ping, hq remind or hq ls notifications; its first 8 characters do"),
                               .init(name: "not-mine", kind: .boolean, help: "one this session didn't send, that the user named")],
                      example: "hq notification done 3F2A9C1B", output: noticeOutput) { args, model in
             let row = try ownNotice(args, model)
@@ -341,7 +337,7 @@ enum AgentCommands {
             return model.noticeJSON(done, section: model.section(of: done))
         },
         AgentCommand(name: "notification delete", summary: "Delete a notification this session sent or a reminder it set: a ping that no longer holds, a follow-up done early.",
-                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq notify, hq remind or hq ls notifications; its first 8 characters do"),
+                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq ping, hq remind or hq ls notifications; its first 8 characters do"),
                               .init(name: "not-mine", kind: .boolean, help: "one this session didn't send, that the user named")],
                      example: "hq notification delete 3F2A9C1B", output: "{deleted: id, text}") { args, model in
             let row = try ownNotice(args, model)
@@ -592,6 +588,32 @@ enum AgentCommands {
             }
         }
         return routes
+    }
+
+    /// `hq ping` (T-893): this session waits on the user, its ping on it until they look; `--clear` ends it.
+    private static func ping(_ args: Args, _ model: AppModel) throws -> Any {
+        let session = model.session(args.string(sessionArg))?.id
+        if try args.bool("clear") == true {
+            guard let session else { throw AgentError.usage("--clear ends this session's ping: run it from a Claude session") }
+            let cleared = model.unreadPings(of: session).count
+            model.readPings(of: session, by: "hq ping --clear")
+            return ["cleared": cleared] as JSONObject
+        }
+        let text = (args.string("text") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw AgentError.usage("say what is ready and what the user should do") }
+        let links = try linked(args, model) ?? session.map { model.defaultLinks(forSession: $0) } ?? []
+        let row = model.notify(text, level: .important, source: session, links: links)
+        // One ping per session: the session learns its last one was replaced (T-511).
+        if row.count > 1, let previous = row.replaced?.first {
+            let short = previous.count > 60 ? previous.prefix(60) + "…" : Substring(previous)
+            AgentRouter.warn("replaced your unread ping “\(short)”: one per session, so say in it everything that still holds")
+        }
+        // Hidden means hidden (T-863): the session learns the user won't see it, so it can say so in its chat.
+        let key = model.projectLookup.notice(row)
+        if !model.projectFilter.shows(key) {
+            AgentRouter.warn("\(model.projectName(ofKey: key)) is hidden in HQ's Projects menu: the user sees this once they show it")
+        }
+        return model.noticeJSON(row, section: model.section(of: row))
     }
 
     /// A notification's `--link` and `--task`, as selection keys; nil when neither is given.
@@ -1208,7 +1230,7 @@ extension AgentCommands {
         let raw = try args.required("status").lowercased()
         if raw == "review" {
             throw AgentError.usage("there is no review status. Keep the task doing and tell the user what to check: "
-                                   + "hq notify \"PR #418 is ready to merge\" --task \(args.string("task") ?? "T-12")")
+                                   + "hq ping \"PR #418 is ready to merge\" --task \(args.string("task") ?? "T-12")")
         }
         let task = try ownTask(args, model)
         guard let status = TaskStatus(rawValue: raw) else {

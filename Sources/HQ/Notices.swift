@@ -235,11 +235,32 @@ extension AppModel {
         notices.filter { $0.kind == .session && $0.source == id && $0.level == .important && unread($0) }
     }
 
-    /// A face in who waits clicked: a running session's terminal, its pings read; else the center on its row.
+    /// Each session's ping (DESIGN.md §5, T-893): its latest unread one, on the session, which its card, faces and window show.
+    func applyPings() {
+        var latest: [String: Notice] = [:]
+        for notice in noticeStore.notices where notice.kind == .session && notice.level == .important && unread(notice) {
+            if let id = notice.source, (latest[id]?.at ?? .distantPast) <= notice.at { latest[id] = notice }
+        }
+        guard !latest.isEmpty || sessions.contains(where: { $0.ping != nil }) else { return }
+        for index in sessions.indices {
+            let ping = latest[sessions[index].id].map { SessionPing(id: $0.id, text: $0.text, at: $0.at, links: $0.links) }
+            if sessions[index].ping != ping { sessions[index].ping = ping }
+        }
+    }
+
+    /// The user answered the session, or it asked them to forget it (`hq ping --clear`): its pings are read.
+    func readPings(of id: SessionItem.ID, by: String) {
+        for ping in unreadPings(of: id) { markRead(ping.id, by: by) }
+    }
+
+    /// A face in who waits clicked: a running session's terminal, its pings read; a closed one's window, its ping on top;
+    /// else the center on its row.
     func focusWaiting(_ item: WaitingItem) {
         if let session = item.session, session.isRunning {
             for ping in item.pings { markRead(ping.id, by: "a click on its face") }
             open(session.id)
+        } else if let session = item.session {
+            open(.session(session.id))
         } else {
             openCenter()
             noticeSelection = item.pings.first.map(\.id.uuidString) ?? item.session.map { "session:\($0.id)" }
@@ -309,6 +330,11 @@ extension AppModel {
             open(.github(url))
             what = "its PR"
             Self.bannerOpened.append("review \(url)")
+        } else if let sessionID, session(sessionID) != nil {
+            // A closed session's ping: its window, the ping on top (T-893).
+            open(.session(sessionID))
+            what = "its window"
+            Self.bannerOpened.append("window \(sessionID)")
         } else {
             openCenter()
             noticeSelection = notice.map(\.id.uuidString) ?? opens.flatMap { $0.hasPrefix("session:") ? $0 : nil }
@@ -363,7 +389,7 @@ extension AppModel {
     /// How many replaced texts a row keeps.
     static let replacedKept = 9
 
-    /// A session (`hq notify`) or HQ tells the user something. A session's unread row at that level takes it in.
+    /// A session (`hq ping`) or HQ tells the user something. A session's unread row at that level takes it in.
     /// `at`: when it happened, a GitHub review's or comment's own time; a session's notification happens now.
     @discardableResult
     func notify(_ text: String, level: Notice.Level, kind: Notice.Kind = .session, source: String?, links: [String] = [],

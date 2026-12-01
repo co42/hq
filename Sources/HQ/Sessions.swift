@@ -79,6 +79,10 @@ extension AppModel {
         watchTitle(of: item)
         TurnWatch.update(self)
         if item.status.needsYou, !waited { sessionBlocked(item.id) }
+        // The user answered it: its ping waits no more (T-893). Another session's message or a task's notice isn't them.
+        if event.name == "UserPromptSubmit", event.prompt.map({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") }) ?? true {
+            readPings(of: item.id, by: "its next prompt")
+        }
         // Done on the terminal the user looks at: read, once Ghostty says which it is, off the main thread.
         if event.name == "Stop", item.status.unread, item.tty != nil, setup.ghosttyAllowed, Ghostty.inFront { checkFocusedTerminal() }
         if let published = event.artifact { capture(published, from: item) }
@@ -551,7 +555,7 @@ extension AppModel {
     /// Sessions by what matters most, for the one face a row shows: one that needs the user, one working, the latest
     /// active open one, then ended ones, latest first.
     func byImportance(_ sessions: [SessionItem]) -> [SessionItem] {
-        func rank(_ item: SessionItem) -> Int { !item.isRunning ? 0 : item.status.needsYou ? 3 : item.isWorking ? 2 : 1 }
+        func rank(_ item: SessionItem) -> Int { !item.isRunning ? 0 : item.waitsOnUser ? 3 : item.isWorking ? 2 : 1 }
         return sessions.sorted { (rank($0), lastActivity($0)) > (rank($1), lastActivity($1)) }
     }
 
@@ -1220,10 +1224,11 @@ extension AppModel {
         }
     }
 
-    /// A card blinks while its session needs the user, until the user clicks it, opens it or looks at its terminal.
+    /// A card blinks while its session needs the user or pinged them, until the user clicks it, opens it or looks at its terminal.
     func blinks(_ session: SessionItem) -> Bool {
-        guard session.isRunning, session.status.needsYou else { return false }
-        return (seen["blink:\(session.id)"] ?? .distantPast) < session.status.since
+        guard session.isRunning else { return false }
+        guard let since = session.status.needsYou ? session.status.since : session.ping?.at else { return false }
+        return (seen["blink:\(session.id)"] ?? .distantPast) < since
     }
 
     /// The user saw the card: it stops blinking until the session's next state.

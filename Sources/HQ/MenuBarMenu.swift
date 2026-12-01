@@ -71,7 +71,7 @@ extension AppModel {
             ([(session: root, depth: 0)] + team(of: root.id, in: tree)).filter { $0.session.isRunning || $0.depth == 0 }
         }
         .filter { $0.contains { $0.session.isRunning } }
-        let waits = { (team: [(session: SessionItem, depth: Int)]) in team.contains { $0.session.isRunning && $0.session.status.needsYou } }
+        let waits = { (team: [(session: SessionItem, depth: Int)]) in team.contains { $0.session.waitsOnUser } }
         return (teams.filter(waits) + teams.filter { !waits($0) }).flatMap { $0 }
     }
 
