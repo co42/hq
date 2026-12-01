@@ -234,7 +234,10 @@ extension AppModel {
 
     func put(_ item: SessionItem) {
         if let index = sessions.firstIndex(where: { $0.id == item.id }) {
-            if sessions[index] != item { sessions[index] = item }
+            if sessions[index] != item {
+                keepsStructure = sessions[index].structure == item.structure
+                sessions[index] = item
+            }
         } else {
             sessions.append(item)
         }
@@ -242,8 +245,8 @@ extension AppModel {
 
     func session(_ id: String?) -> SessionItem? {
         guard let id else { return nil }
-        if sessionIndexCache?.version != sessionsVersion {
-            sessionIndexCache = (sessionsVersion, Dictionary(sessions.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }))
+        if sessionIndexCache?.version != sessionsStructure {
+            sessionIndexCache = (sessionsStructure, Dictionary(sessions.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }))
         }
         // The index follows every change of the sessions: an id it lacks has no session.
         guard let index = sessionIndexCache?.index[id] else { return nil }
@@ -262,10 +265,10 @@ extension AppModel {
     var gridSessions: [SessionItem] {
         // Reading them makes the views that use the grid follow them.
         _ = (sessions.count, tasks.count)
-        let versions = [sessionsVersion, tasksVersion]
-        if let gridCache, gridCache.versions == versions { return gridCache.grid }
+        let versions = [sessionsStructure, tasksVersion]
+        if let gridCache, gridCache.versions == versions { return gridCache.grid.compactMap { session($0) } }
         let grid = sessions.filter(isOpenCard).sorted { ($0.order, $0.started) < ($1.order, $1.started) }
-        gridCache = (versions, grid)
+        gridCache = (versions, grid.map(\.id))
         return grid
     }
 
@@ -276,7 +279,7 @@ extension AppModel {
     /// Sessions as teams: a session another one started sits under it (DESIGN.md §4).
     var sessionTree: SessionTree {
         _ = (sessions.count, tasks.count)
-        let versions = [sessionsVersion, tasksVersion]
+        let versions = [sessionsStructure, tasksVersion]
         if let sessionTreeCache, sessionTreeCache.versions == versions { return sessionTreeCache.tree }
         Self.sessionTreeBuilds += 1
         let tree = SessionTree(sessions.map { SessionTree.Node(id: $0.id, parent: $0.parent, order: $0.order, started: $0.started, open: isOpenCard($0)) })
@@ -526,11 +529,11 @@ extension AppModel {
     var closedSessions: [SessionItem] {
         let recent = now.addingTimeInterval(-14 * 86_400)
         let tree = sessionTree
-        let versions = [sessionsVersion, tasksVersion]
-        if let closedCache, closedCache.versions == versions, closedCache.recent == recent { return closedCache.closed }
+        let versions = [sessionsStructure, tasksVersion]
+        if let closedCache, closedCache.versions == versions, closedCache.recent == recent { return closedCache.closed.compactMap { session($0) } }
         let closed = sessions.filter { ($0.closedAt ?? .distantPast) >= recent && !tree.isShown($0.id) }
             .sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
-        closedCache = (versions, recent, closed)
+        closedCache = (versions, recent, closed.map(\.id))
         return closed
     }
 
@@ -1257,7 +1260,7 @@ extension AppModel {
         put(item)
         // No tab: the card goes back where it was.
         newTab(in: item.cwd, command: item.resumeCommand, beside: windowTTY(forChildOf: parent), behind: behind) { [weak self] started, tty in
-            if started { self?.awaitStart(id, tty: tty) }
+            if started { self?.awaitStart(id, tty: tty, typing: Self.typing(item.resumeCommand, in: item.cwd)) }
             guard !started, var back = self?.session(id), !back.isRunning else { return }
             (back.closedAt, back.order) = before
             self?.put(back)
@@ -1293,7 +1296,7 @@ extension AppModel {
             command += " \"$(cat \(Self.shellQuoted(file.path)))\""
         }
         newTab(in: directory, command: command, beside: windowTTY(forChildOf: item.parent), behind: behind) { [weak self] started, tty in
-            if started { self?.awaitStart(id, tty: tty) } else { self?.sessions.removeAll { $0.id == id } }
+            if started { self?.awaitStart(id, tty: tty, typing: Self.typing(command, in: directory)) } else { self?.sessions.removeAll { $0.id == id } }
             done(started)
         }
         return id
@@ -1377,9 +1380,16 @@ extension AppModel {
     /// A test copy's answer to "does Claude run on its terminal?".
     static var claudeRunsInTest = false
 
+    /// The text that starts a session in a shell in any folder.
+    static func typing(_ command: String, in directory: String) -> String {
+        "cd \(shellQuoted((directory as NSString).expandingTildeInPath)) && \(command)"
+    }
+
     /// HQ opened its tab: its Claude has `startDeadline` to report, else it didn't start, or runs without reporting.
-    func awaitStart(_ id: SessionItem.ID, tty: String?) {
+    /// `typing`: what started it, typed once more at the deadline when no Claude runs there (a loaded machine can lose it).
+    func awaitStart(_ id: SessionItem.ID, tty: String?, typing: String? = nil) {
         guard var item = session(id) else { return }
+        startTyping[id] = typing
         let since = Date.now
         item.awaitingStart = since
         if let tty, item.tty == nil { item.tty = tty }
@@ -1396,15 +1406,32 @@ extension AppModel {
         let tty = start.tty ?? ""
         let runs = Store.isOverridden ? Self.claudeRunsInTest : await Task.detached { Self.claudeRuns(on: tty) }.value
         guard var item = session(id), item.awaitingStart == since else { return }
+        if !runs, let typing = startTyping.removeValue(forKey: id), !tty.isEmpty {
+            AppLog.write("\(id.prefix(8)) \(item.name): no Claude on \(tty) \(Int(Self.startDeadline)) s after its tab opened, its command typed again", to: "sessions.log")
+            typeAgain(typing, tty: tty)
+            return awaitStart(id, tty: tty)
+        }
+        startTyping[id] = nil
         let trouble: StartTrouble = runs ? .notReporting : .didntStart
         item.awaitingStart = nil
         item.startTrouble = trouble
         put(item)
-        AppLog.write("\(id.prefix(8)) \(item.name): \(trouble.because), \(Int(Self.startDeadline)) s after its tab opened", to: "sessions.log")
+        AppLog.write("\(id.prefix(8)) \(item.name): \(trouble.because), \(Int(Self.startDeadline)) s after its command was typed", to: "sessions.log")
         // Its card says it (red); a banner when the user started it (T-893: no row).
         guard !item.startedBySession else { return }
         postBanner(id: "start-\(id)", title: "“\(item.name)” \(trouble.because)", body: trouble == .didntStart ? "Start Again from its card." : "Close it from its card.",
                    opens: "session:\(id)")
+    }
+
+    /// The shell's line emptied (Control-C), then `text` and Return.
+    private func typeAgain(_ text: String, tty: String) {
+        if Store.isOverridden { return ghosttyLog.append("type again \(text) in \(tty)") }
+        Task {
+            let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
+                do throws(Ghostty.Failure) { return .success(try Ghostty.type(text, tty: tty, clearing: true)) } catch { return .failure(error) }
+            }.value
+            ghostty { if case .failure(let failure) = typed { throw failure } }
+        }
     }
 
     /// A `claude` process runs on the terminal `tty` (/dev/ttys012): off the main thread.
@@ -1430,6 +1457,7 @@ extension AppModel {
         AppLog.write("\(item.id.prefix(8)) \(item.name): Claude reported\(after)", to: "sessions.log")
         item.awaitingStart = nil
         item.startTrouble = nil
+        startTyping[item.id] = nil
     }
 
     /// Start Again on a session that didn't start: a fresh tab as it was asked for, its card replaced; a resume, resumed again.

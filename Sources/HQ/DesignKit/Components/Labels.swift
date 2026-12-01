@@ -10,15 +10,25 @@ struct SectionHeader<Trailing: View>: View {
     var open: Binding<Bool>?
     /// Its keyboard shortcut, for the tooltip.
     var key: String?
-    /// Its symbol and the tile's tint.
-    var tile: (icon: KitIcon, tint: Color)?
+    /// Its symbol, on the neutral tile.
+    var tile: KitIcon?
+    /// An empty section's line after the count, in place of a card (T-902).
+    var note: SectionNote?
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        Row(title: title, count: count, open: open, key: key, tile: tile, trailing: trailing)
+        Row(title: title, count: count, open: open, key: key, tile: tile, note: note, trailing: trailing)
             .frame(minHeight: Metric.sectionBar)
             .pinsWhileScrolling()
     }
+}
+
+/// What an empty section says on its header's line (DESIGN.md §4, T-902): "Nothing to do · 4 waiting on others",
+/// the second part a link that shows them.
+struct SectionNote {
+    let text: String
+    var link: String?
+    var action: (() -> Void)?
 }
 
 /// The header's line: slimmer while it's pinned under the toolbar (DESIGN.md §4, T-644), in the same height on the page.
@@ -27,7 +37,8 @@ private struct Row<Trailing: View>: View {
     let count: String?
     let open: Binding<Bool>?
     let key: String?
-    let tile: (icon: KitIcon, tint: Color)?
+    let tile: KitIcon?
+    let note: SectionNote?
     let trailing: Trailing
     @Environment(\.headerPinned) private var pinned
 
@@ -48,6 +59,12 @@ private struct Row<Trailing: View>: View {
             } else {
                 titleLine(open: nil)
             }
+            if let note, open?.wrappedValue != false, !pinned {
+                NoteLine(note: note)
+                    // The first to give way, before the buttons.
+                    .layoutPriority(-1)
+                    .uiTestAnchor("section-note:\(title)")
+            }
             Spacer(minLength: Space.sm)
             if open?.wrappedValue != false {
                 // The section's controls: one glass group, like a toolbar of its own.
@@ -67,8 +84,7 @@ private struct Row<Trailing: View>: View {
     private func titleLine(open: Bool?) -> some View {
         HStack(alignment: .center, spacing: pinned ? Space.sm : Space.sm + 2) {
             if let tile {
-                SectionTile(icon: tile.icon, tint: tile.tint, size: pinned ? Metric.pinnedTile : Metric.sectionTile)
-                    .saturation(open == false ? 0.2 : 1)
+                SectionTile(icon: tile, size: pinned ? Metric.pinnedTile : Metric.sectionTile)
             }
             Text(title)
                 .kitType(pinned ? .section : .sectionTitle)
@@ -91,6 +107,35 @@ private struct Row<Trailing: View>: View {
                     .frame(width: Metric.glyphSlot)
             }
         }
+    }
+}
+
+/// A `SectionNote` drawn: quiet words, then its link.
+private struct NoteLine: View {
+    let note: SectionNote
+    private static let go = URL(string: "hq-note:go")!
+
+    var body: some View {
+        LinkText(text)
+            .kitType(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .help(note.link.map { "\(note.text) · \($0)" } ?? note.text)
+            .environment(\.openURL, OpenURLAction { _ in
+                note.action?()
+                return .handled
+            })
+    }
+
+    private var text: AttributedString {
+        var text = AttributedString(note.text)
+        if let words = note.link {
+            var link = AttributedString(words)
+            link.link = Self.go
+            text += AttributedString(" · ") + link
+        }
+        return text
     }
 }
 

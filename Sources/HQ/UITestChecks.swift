@@ -678,6 +678,12 @@ extension UITest {
                 await check("a title edited straight after another takes the row's width", edited.cell.title.currentEditor() != nil
                       && edited.cell.title.frame.width > room / 2, "\(edited.cell.title.frame.width) of \(room)")
             }
+            // ⌥Return in a title being edited: no line break (T-780).
+            if let editor = (await row(plain.id))?.cell.title.currentEditor() as? NSTextView {
+                editor.doCommand(by: #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)))
+                await ui.settle(0.2)
+                await check("⌥Return in a title being edited puts no line break (T-780)", !editor.string.contains(where: \.isNewline), editor.string)
+            }
         }
         ui.window.makeFirstResponder(outline)
         await ui.settle(0.3)
@@ -2386,15 +2392,60 @@ extension UITest {
             cell.layoutSubtreeIfNeeded()
             return abs(cell.title.frame.midY - cell.glyph.frame.midY) < 1 && cell.title.frame.minX > cell.key.frame.maxX
         }
+        // Taller than a subtask's line, its title semibold (2026-12-01, T-864).
+        let rootHeight = 2 * Metric.rootCardPadding + Metric.cardLine
         func oneLine() -> Bool {
-            !coordinator.isBig(id) && abs(cardHeight() - Metric.outlineRow) < 0.5 && shape()?.radius == Radius.row && titleOnFirstLine()
+            !coordinator.isBig(id) && abs(cardHeight() - rootHeight) < 0.5 && shape()?.radius == Radius.row && titleOnFirstLine()
+                && cell()?.title.font == KitType.titleStrong.nsFont
         }
-        await check("a top-level task with no subtasks is a one-line card: its title on the glyph's line, a card's height and radius",
-                    oneLine(), "big \(coordinator.isBig(id)) height \(cardHeight()) radius \(String(describing: shape()?.radius))")
+        await check("a top-level task with no subtasks is a one-line card: its title semibold on the glyph's line, a root card's height, a card's radius",
+                    oneLine(), "big \(coordinator.isBig(id)) height \(cardHeight()) radius \(String(describing: shape()?.radius)) font \(String(describing: cell()?.title.font))")
+        // What shows under its line keeps the root card's padding below it.
+        func under(_ view: (TaskCell) -> NSView?) -> Bool {
+            guard let cell = cell() else { return false }
+            cell.layoutSubtreeIfNeeded()
+            guard let frame = view(cell)?.frame, view(cell)?.isHidden == false else { return false }
+            return frame.minY >= cell.glyph.frame.maxY && frame.maxY <= cell.bounds.height - Metric.rootCardPadding + 0.5
+        }
+        model.block(id, reason: "Waiting on the storage team")
+        await check("blocked: its reason under its line, a reason line taller, its padding kept below",
+                    under { $0.reason } && abs(cardHeight() - rootHeight - Metric.reasonLine) < 0.5,
+                    "height \(cardHeight()) reason \(String(describing: cell()?.reason.frame))")
+        model.unblock(id)
+        model.setDescription(id, "Why it matters, in a line.")
+        model.toggleDescription(id)
+        await check("its description shown: under its line, its padding kept below", under { $0.descriptionHost } && cardHeight() > rootHeight,
+                    "height \(cardHeight()) description \(String(describing: cell()?.descriptionHost?.frame))")
+        model.toggleDescription(id)
+        await check("and hidden: a root card's height again", oneLine(), "height \(cardHeight())")
+        // A drag over the top edge of the root card under it: the line in the gap between the two.
+        if let next = model.addTask(after: id, title: "Loose neighbour") {
+            await ui.settle(0.3)
+            let kids = coordinator.snapshot.children(of: .header).filter { if case .task = $0 { true } else { false } }
+            let nextRow = outline.row(forItem: coordinator.node(.task(next.id)))
+            if let index = kids.firstIndex(of: .task(next.id)), let above = outline.cardFrame(ofRow: row()), let below = outline.cardFrame(ofRow: nextRow) {
+                let probe = FakeDrag(tasks: [id], source: outline, at: outline.convert(NSPoint(x: below.midX, y: below.minY + 2), to: nil))
+                let operation = coordinator.outlineView(outline, validateDrop: probe, proposedItem: coordinator.node(.header), proposedChildIndex: index)
+                let line = outline.cardsView.dropLine
+                await check("over the top edge of the next root card, a line in the gap between them", operation == .move
+                            && line.map { $0.minY >= above.maxY - 0.5 && $0.maxY <= below.minY + 0.5 && abs($0.minX - below.minX) < 1 } == true,
+                            "line \(String(describing: line)) above \(above) below \(below)")
+                coordinator.dragEnded()
+            } else {
+                await check("two root cards one under the other", false, "\(kids)")
+            }
+            _ = model.deleteTasks([next.id], tell: false)
+            await ui.settle(0.3)
+        }
         guard let step = model.addSubtask(to: id, title: "Its first step") else { return await check("a first subtask", false) }
         await check("its first subtask makes it a story's big card, its title under its first line",
                     coordinator.isBig(id) && cardHeight() > Metric.outlineRow + Metric.bigTitleLine && !titleOnFirstLine()
                     && shape()?.radius == Radius.row + 4, "height \(cardHeight())")
+        func stepHeight() -> CGFloat {
+            let row = outline.row(forItem: coordinator.node(.task(step.id)))
+            return row < 0 ? 0 : outline.rect(ofRow: row).height - coordinator.gap(of: step.id)
+        }
+        await check("its subtask keeps a line's height", abs(stepHeight() - Metric.outlineRow) < 0.5, "height \(stepHeight())")
         await check("its card slides to its new size with its row", outline.rowsInPlace && shape().map { abs($0.rect.maxY - outline.rect(ofRow: row()).maxY) < 0.5 } == true,
                     within: 3)
         model.showDone = false
@@ -2438,7 +2489,7 @@ extension UITest {
         await check("a task with a link on the overview", linkedTask != nil)
         if let linkedTask, !model.descriptionShownInOutline(linkedTask) {
             // On the card's first line, at its end: no line of their own (2026-11-10).
-            let stack = TaskCell.stack(model, linkedTask, big: coordinator.isBig(linkedTask), description: false)
+            let stack = TaskCell.stack(model, linkedTask, size: coordinator.size(of: linkedTask), description: false)
             await check("a task's links take no line of their own", height(linkedTask) == coordinator.gap(of: linkedTask) + stack.height, "\(height(linkedTask))")
             let linkedRow = outline.row(forItem: coordinator.node(.task(linkedTask)))
             if let linkedCell = outline.view(atColumn: 1, row: linkedRow, makeIfNecessary: true) as? TaskCell {
@@ -2802,6 +2853,28 @@ extension UITest {
         outline.enumerateAvailableRowViews { _, _ in built += 1 }
         await check("the outline builds only the rows in view", built > 0 && built < 120, "\(built) row views for \(outline.numberOfRows) rows")
         scrollPage(to: 0)
+        await ui.settle(0.5)
+
+        // A session's tool calls change no row: none is laid out again nor makes its story bar again (T-891).
+        if var item = model.gridSessions.first, let page = scroll.documentView {
+            // The outline's first rows in view, its stories' bars among them.
+            scrollPage(to: outline.convert(outline.bounds, to: page).minY)
+            await ui.settle(0.5)
+            let hosts = PerfCount.counts["row host"] ?? 0, layouts = PerfCount.counts["row layout"] ?? 0, dresses = PerfCount.counts["row dress"] ?? 0
+            for round in 0..<20 {
+                item.tool = "Bash"
+                item.toolInput = "ui check \(round)"
+                model.put(item)
+                // As SwiftUI's update does: a background copy's window, covered, may get none.
+                outline.coordinator?.refresh()
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+            await ui.settle(0.3)
+            let made = (PerfCount.counts["row host"] ?? 0) - hosts, laid = (PerfCount.counts["row layout"] ?? 0) - layouts
+            let dressed = (PerfCount.counts["row dress"] ?? 0) - dresses
+            await check("20 tool calls dress the rows in view but lay out none again and make no story bar again", dressed > 0 && made == 0 && laid == 0,
+                        "\(made) made, \(laid) laid out, \(dressed) dressed")
+        }
 
         // Every description shown, scrolled, hidden, back to the top: no row keeps a description it no longer shows.
         let described = model.tasks.filter { !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.map(\.id)

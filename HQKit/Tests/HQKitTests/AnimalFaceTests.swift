@@ -22,7 +22,8 @@ import Testing
 @Test func animalStandsOutFromItsBackground() {
     for index in 0..<4_000 {
         let face = AnimalFace(id: "session-\(index)")
-        #expect(face.animal.main.contrast(FacePalette.backgrounds[face.background]) >= FaceSpec.skinContrast, "\(face)")
+        #expect(face.animal.standsOut(on: FacePalette.backgrounds[face.background]), "\(face)")
+        #expect(FacePalette.clothes[face.propColor].contrast(face.animal.main) >= FaceSpec.propContrast, "\(face)")
     }
 }
 
@@ -33,4 +34,21 @@ import Testing
     #expect(!open.map(\.animal.animal).contains(face.animal))
     #expect(!open.map(\.animal.background).contains(face.background))
     #expect(FaceSpec(id: id, style: .animals).signature == AnimalFace(id: id).signature)
+}
+
+@Test func everyAnimalKeepsSixBackgrounds() {
+    for animal in Animal.allCases {
+        #expect(FacePalette.backgrounds.filter(animal.standsOut).count >= 6, "\(animal)")
+    }
+    #expect(!Animal.frog.standsOut(on: FacePalette.backgrounds[6]), "a green frog on green")
+}
+
+@Test func facesKeepTheirAnimal() {
+    let pinned: [(String, Animal)] = [
+        ("1d2f7a0e-5c74-4592-a463-b41398dc5b55", .tiger), ("session-0", .tiger), ("session-1", .rabbit),
+        ("session-2", .redPanda), ("session-7", .dragon), ("session-42", .giraffe), ("gallery-12", .axolotl),
+    ]
+    for (id, animal) in pinned { #expect(AnimalFace(id: id).animal == animal, "\(id)") }
+    #expect(AnimalFace(id: "open-3").animal == .skunk, "the snail's place")
+    #expect(Animal.allCases.count == 50)
 }

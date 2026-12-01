@@ -602,7 +602,7 @@ extension UITest {
             await check("at rest the toolbar's foot shows no edge over the sky", above.count == 3 && below.count == 3
                         && zip(above, below).allSatisfy { abs($0 - $1) <= 4 }, "above \(above), below \(below)")
         } else {
-            await check("the window captures for the toolbar's foot", false, "no capture")
+            await check("the window captures for the toolbar's foot", false, "no capture: \(Snapshot.whyNoCapture(ui.window))")
         }
 
         // AppKit cards (the task list's) follow the switches without a reload.

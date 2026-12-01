@@ -449,18 +449,25 @@ private struct TileFill: ViewModifier {
     }
 }
 
-/// A section's symbol on a small tinted tile, as Reminders and Things mark their lists.
+/// A symbol on a small tile: a page section's on the one quiet gray (T-906), a role's on its color.
 struct SectionTile: View {
     let icon: KitIcon
-    let tint: Color
+    /// The role's color; none for a page section.
+    var tint: Color?
     var size = Metric.sectionTile
 
     var body: some View {
-        icon.image(size * Metric.iconTile / Metric.sectionTile)
-            .foregroundStyle(Ink.onTile)
-            .frame(width: size, height: size)
-            .tileFill(tint, radius: Radius.tile * size / Metric.sectionTile)
-            .accessibilityHidden(true)
+        let radius = Radius.tile * size / Metric.sectionTile
+        let glyph = icon.image(size * Metric.iconTile / Metric.sectionTile).frame(width: size, height: size)
+        Group {
+            if let tint {
+                glyph.foregroundStyle(Ink.onTile).tileFill(tint, radius: radius)
+            } else {
+                glyph.foregroundStyle(.secondary)
+                    .background(Ink.sectionTile, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -605,10 +612,12 @@ final class CardsView: NSView {
                 CATransaction.commit()
             }
         }
-        for (key, card) in cards where !keyed.contains(key) {
+        let kept = Set(keyed)
+        for (key, card) in cards where !kept.contains(key) {
             card.body.removeFromSuperlayer()
             card.far.removeFromSuperlayer()
             cards[key] = nil
+            painted[key] = nil
         }
         CATransaction.commit()
         paint()
@@ -631,8 +640,21 @@ final class CardsView: NSView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
+        painted = [:]
         paint()
     }
+
+    /// What each card was painted with: a card resized, moved or unchanged keeps its colors (T-891).
+    private struct Paint: Equatable {
+        var kind: CardShape.Kind
+        var ring: CardShape.Ring?
+        var lit: Double?
+        var opacity: Double
+        /// The accent the rings take: Settings › Appearance may change it.
+        var accent: NSColor
+    }
+
+    private var painted: [String: Paint] = [:]
 
     /// A color, resolved in the current appearance, its alpha scaled.
     private static func scaled(_ color: NSColor, _ factor: Double) -> CGColor {
@@ -647,9 +669,14 @@ final class CardsView: NSView {
         let look = Look.shared
         let lit = look.lit
         let opacity = look.cardOpacity
+        let accent = Ink.accentNS
         effectiveAppearance.performAsCurrentDrawingAppearance {
             for (index, shape) in shapes.enumerated() {
-                guard let card = cards[shape.key.isEmpty ? "#\(index)" : shape.key] else { continue }
+                let key = shape.key.isEmpty ? "#\(index)" : shape.key
+                guard let card = cards[key] else { continue }
+                let paint = Paint(kind: shape.kind, ring: shape.ring, lit: lit, opacity: opacity, accent: accent)
+                guard painted[key] != paint else { continue }
+                painted[key] = paint
                 let raised = shape.kind == .card
                 let frosted = raised && opacity < 1 && shape.ring != .drop
                 card.far.shadowColor = (lit == nil ? Ink.shadowFarNS : Ink.shadowLitNS).cgColor

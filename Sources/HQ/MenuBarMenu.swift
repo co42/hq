@@ -9,7 +9,7 @@ struct MenuBarMenu: View {
 
     var body: some View {
         Button("Open HQ") { model.bringForward() }
-        Button(model.dueReminders.isEmpty ? "Reminders" : "Reminders · \(model.dueReminders.count) due") { model.showReminders() }
+        Button(model.counts.due > 0 ? "Reminders · \(model.counts.due) due" : "Reminders") { model.showReminders() }
         Divider()
         Button("New Task…") {
             model.bringForward()

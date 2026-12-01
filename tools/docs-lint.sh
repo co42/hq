@@ -64,6 +64,7 @@ retired=(
   'hq ls notifications' 'hq ls reminders (T-893)'
   'hq notify "' 'hq ping (T-893)'
   'NotificationCenterView' 'RemindersPopover (T-893)'
+  'snail' 'the skunk, in its place among the animals (T-903)'
   'Fork Session' 'Start Session from Its History… (T-408)'
   'accent bar between' 'a line with a ring where it lands (T-437)'
   'Only Blocking and Doing' 'Only Blocked and Doing (T-442)'
@@ -92,6 +93,9 @@ retired=(
   'HandTrackingView' 'nothing: the arrow over controls, the hand over text links only (T-601)'
   'PullRequestArt' 'git-pull-request, a Phosphor icon (T-869)'
   'SF Symbol' 'a Phosphor icon (T-869)'
+  'Tasks indigo' 'one quiet gray tile for every section (T-906)'
+  'No Sessions Shown' 'the header line, Their projects are hidden · Show All (T-902)'
+  'Nothing open. Add a task' 'the header line, Nothing open · Show the backlog (T-902)'
 )
 
 lint='

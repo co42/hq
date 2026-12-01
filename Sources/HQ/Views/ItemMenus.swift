@@ -249,6 +249,9 @@ struct SessionMenu: View {
             }
         }
         Divider()
+        Button("Rename…") { model.beginRename(session.id) }
+            .disabled(model.renameBlocked(session) != nil)
+            .help(model.renameBlocked(session) ?? (session.isRunning ? "Types /rename in its terminal: Claude's title and HQ's stay one" : "Renames it in HQ"))
         if session.isRunning { RunMenus(session: session) }
         Menu("Team") {
             if top && !team.isEmpty {

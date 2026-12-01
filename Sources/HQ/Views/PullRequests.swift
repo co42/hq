@@ -10,9 +10,10 @@ struct PullRequestsSection: View {
         let inbox = model.prInbox
         let total = model.prListedCount
         let shown = inbox.values.joined().joined().count
+        let note = model.github != nil && shown == 0 ? emptyNote : nil
         VStack(alignment: .leading, spacing: Space.md) {
             SectionHeader(title: PageSection.pullRequests.title, count: model.search.isEmpty ? "\(total)" : "\(shown) of \(total)",
-                          open: model.sectionOpen(.pullRequests), tile: (PageSection.pullRequests.icon, Ink.section(.pullRequests))) {
+                          open: model.sectionOpen(.pullRequests), tile: PageSection.pullRequests.icon, note: note) {
                 if model.github != nil { RefreshButton() }
                 Button { NSWorkspace.shared.open(URL(string: "https://github.com/pulls")!) } label: { HeaderIcon(icon: .openExternal) }
                     .help("Open your pull requests on github.com")
@@ -29,10 +30,18 @@ struct PullRequestsSection: View {
                         Button("Copy Command") { Pasteboard.copy("gh auth login") }
                     }
                 }
-            } else {
+            } else if note == nil {
                 PRInbox(inbox: inbox)
             }
         }
+    }
+
+    /// No card with nothing in it (T-902): "Nothing to do", and under Active what waits on others, a link to All.
+    private var emptyNote: SectionNote {
+        if !model.search.isEmpty { return SectionNote(text: "No match for “\(model.search)”") }
+        let waiting = model.prWaitingAside
+        guard waiting > 0 else { return SectionNote(text: "Nothing to do") }
+        return SectionNote(text: "Nothing to do", link: "\(waiting) waiting on others") { model.prFilter = .all }
     }
 
     /// "Updated just now", "Updated 3 minutes ago".
@@ -94,7 +103,6 @@ struct PRInbox: View {
     var body: some View {
         @Bindable var model = model
         let count = { (kind: PRGroupKind) in inbox[kind]?.joined().count ?? 0 }
-        let searching = !model.search.isEmpty
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.sm) {
                 Text("To do").kitType(.titleStrong)
@@ -117,22 +125,11 @@ struct PRInbox: View {
             }
             .padding(.horizontal, Space.md)
             .frame(height: Metric.boxRow + Space.xs, alignment: .center)
-            if PRGroupKind.allCases.allSatisfy({ count($0) == 0 }) {
-                if searching {
-                    Text("No match for “\(model.search)”.")
-                        .kitType(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, Space.md)
-                        .frame(height: Metric.boxRow, alignment: .top)
-                } else {
-                    AllClear(title: "Nothing to do")
-                }
-            } else {
-                ForEach(PRGroupKind.allCases.filter { $0 != .drafts && count($0) > 0 }, id: \.self) { kind in
-                    PRGroupRows(kind: kind, stacks: inbox[kind] ?? [])
-                }
-                if count(.drafts) > 0 { PRDrafts(stacks: inbox[.drafts] ?? []) }
+            // Shown only with rows: an empty inbox is its header's line (T-902).
+            ForEach(PRGroupKind.allCases.filter { $0 != .drafts && count($0) > 0 }, id: \.self) { kind in
+                PRGroupRows(kind: kind, stacks: inbox[kind] ?? [])
             }
+            if count(.drafts) > 0 { PRDrafts(stacks: inbox[.drafts] ?? []) }
         }
         .padding(.bottom, Space.xs)
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -239,11 +236,15 @@ private struct PRStack: View {
     let stack: [GitHubItem]
     /// Cut at the group's fifth row: the rest shows behind Show N More.
     var continues = false
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(stack) { item in
-                PRRow(item: item, on: item.stacked(in: stack)?.number)
+                // Its sessions given: a session's change redraws only the rows it's on (T-891).
+                PRRow(item: item, on: item.stacked(in: stack)?.number,
+                      sessions: model.byImportance(model.sessions(onPullRequest: item, includeEnded: true)))
+                    .equatable()
                     .id(ModalRoute.github(item.url).selectionKey)
             }
         }
@@ -357,6 +358,12 @@ extension AppModel {
     /// under All. Stacks are read among the PRs the user reviews, and among theirs, apart (T-570).
     var prInbox: [PRGroupKind: [[GitHubItem]]] { inbox(searched(reviewRequests), searched(ownPullRequests), searched(prReplies)) }
 
+    /// The PRs Waiting on others that Active leaves out, the search aside: the empty inbox's link to All (T-902).
+    var prWaitingAside: Int {
+        guard prFilter == .active else { return 0 }
+        return (GitHubItem.stacks(reviewRequests) + GitHubItem.stacks(ownPullRequests)).filter { prGroup($0[0]) == .waiting }.joined().count
+    }
+
     /// The PRs the inbox lists, the search aside: the section's count.
     var prListedCount: Int { inbox(reviewRequests, ownPullRequests, prReplies).values.joined().joined().count }
 
@@ -444,10 +451,12 @@ struct OpenOnGitHubButton: View {
 
 /// A hairline between rows in a card, starting where the rows' text starts.
 struct RowRule: View {
+    var inset = RowLead<EmptyView, EmptyView>.textInset
+
     var body: some View {
         Ink.rowRule
             .frame(height: 1)
-            .padding(.leading, RowLead<EmptyView, EmptyView>.textInset)
+            .padding(.leading, inset)
             .padding(.trailing, Space.sm)
             .allowsHitTesting(false)
     }
@@ -489,18 +498,24 @@ private struct PRByline: View {
 }
 
 /// A PR row: its title in the middle; its status and its task's key in fixed columns on the right.
-struct PRRow: View {
+struct PRRow: View, Equatable {
     let item: GitHubItem
     /// The PR of its stack it's stacked on (T-570).
     var on: Int? = nil
+    /// The sessions on it, the one that matters most first.
+    let sessions: [SessionItem]
     @Environment(AppModel.self) private var model
     @State private var hovering = false
+
+    /// Redrawn when its sessions' faces or names change, not at each of their tool calls.
+    static func == (a: PRRow, b: PRRow) -> Bool {
+        a.item == b.item && a.on == b.on && a.sessions.map(SessionFace.Shown.init) == b.sessions.map(SessionFace.Shown.init)
+    }
 
     var body: some View {
         let _ = PerfCount.count("PR row body")
         let waits = model.waitsForReview(item)
         let task = model.tasks(linking: item.url).first
-        let sessions = model.byImportance(model.sessions(onPullRequest: item, includeEnded: true))
         HStack(spacing: Space.sm) {
                 RowLead {
                     // As a task's faces: a click shows the first session's menu, or starts one.

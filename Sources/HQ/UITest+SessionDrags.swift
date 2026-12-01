@@ -313,9 +313,11 @@ extension UITest {
         if !(await onColumns(1, model, ui, grid, { await oneColumnKeys(model, ui, collection, grid, lead) })) {
             skip("⇧ arrows on one column", because: "the window couldn't be made one column wide")
         }
-        await scenario(model, ui)
-        if !(await onColumns(2, model, ui, grid, { await twoColumnKeys(model, ui, collection, grid, lead) })) {
-            skip("⇧ arrows on two columns", because: "the screen isn't wide enough for two columns")
+        for columns in [2, 3] {
+            await scenario(model, ui)
+            if !(await onColumns(columns, model, ui, grid, { await columnKeys(columns, model, ui, collection, grid, lead) })) {
+                skip("⇧ arrows on \(columns) columns", because: "the screen isn't wide enough for \(columns) columns")
+            }
         }
     }
 
@@ -325,8 +327,9 @@ extension UITest {
         let original = ui.window.frame
         guard let screen = ui.window.screen?.visibleFrame else { return false }
         if grid.columns != columns {
-            let frame = columns > 1 ? NSRect(x: screen.minX, y: original.minY, width: screen.width, height: original.height)
-                : NSRect(x: original.minX, y: original.minY, width: min(original.width, screen.width / 2), height: original.height)
+            // Room for `columns` cards of the least width and a little more, the page's margins around them (T-901).
+            let width = CGFloat(columns) * (Metric.cardMin + Metric.cardGap) + Metric.pageMargin * 2 + Space.xl
+            let frame = NSRect(x: screen.minX, y: original.minY, width: min(width, screen.width), height: original.height)
             ui.window.setFrame(frame, display: true)
             await ui.until(2) { grid.columns == columns && model.gridColumns == columns }
         }
@@ -353,6 +356,7 @@ extension UITest {
     }
 
     /// The Session menu, brought up to date as when the user opens it.
+    /// Only that menu, as opening it with the pointer does: the others as the app left them.
     private static func sessionMenu() -> NSMenu? {
         guard let menu = NSApp.mainMenu?.items.first(where: { $0.title == "Session" })?.submenu else { return nil }
         menu.delegate?.menuNeedsUpdate?(menu)
@@ -446,6 +450,34 @@ extension UITest {
         let moves = [("Move Up", NSUpArrowFunctionKey), ("Move Down", NSDownArrowFunctionKey), ("Indent", NSRightArrowFunctionKey), ("Outdent", NSLeftArrowFunctionKey)]
         await check("the Session menu has Move Up ⇧↑, Move Down ⇧↓, Indent ⇧→ and Outdent ⇧← while the cards have the keyboard",
                     menuMissing(moves).isEmpty, menuMissing(moves).joined(separator: ", ") + " missing; the menu has " + menuMoves() + "; on arrows: " + arrowItems() + "; outline keyboard \(model.outlineKeyboard), in the menus \(MenuState.shared.outlineKeyboard), first responder \(ui.window.firstResponder.map { String(describing: type(of: $0)) } ?? "none")")
+        // The Task menu, never opened here, holds none of them: the keyboard's move refreshed it too (T-825).
+        func taskArrows() -> [String] {
+            let arrows: Set<Int> = [NSUpArrowFunctionKey, NSDownArrowFunctionKey, NSRightArrowFunctionKey, NSLeftArrowFunctionKey]
+            return (NSApp.mainMenu?.items.first { $0.title == "Task" }?.submenu?.items ?? [])
+                .filter { $0.keyEquivalent.unicodeScalars.first.map { arrows.contains(Int($0.value)) } == true }.map(\.title)
+        }
+        await check("meanwhile the Task menu, not opened, has no ⇧ arrow", taskArrows().isEmpty, taskArrows().joined(separator: ", "))
+        // ⇧↑ in a text field after the outline had the keyboard: a key equivalent goes first, and no stale Task › Move Up takes it.
+        if let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator, let content = ui.window.contentView,
+           let above = model.addTask(status: .todo, title: "Above"), let task = model.addTask(status: .todo, title: "Selected") {
+            let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 200, height: 24))
+            content.addSubview(field)
+            defer { field.removeFromSuperview(); model.deleteTasks([above.id, task.id]) }
+            await ui.until { outline.row(forItem: coordinator.node(.task(task.id))) >= 0 }
+            outline.selectRowIndexes([outline.row(forItem: coordinator.node(.task(task.id)))], byExtendingSelection: false)
+            ui.window.makeFirstResponder(outline)
+            await ui.until { MenuState.shared.outlineKeyboard == .rows }
+            ui.window.makeFirstResponder(field)
+            await ui.until { MenuState.shared.outlineKeyboard == .none }
+            let order = model.taskTree.top()
+            await ui.key(.up, [.shift])
+            await ui.settle()
+            await check("⇧↑ in a text field then moves no task", model.taskTree.top() == order, "task \(MenuState.shared.task.map { "T-\($0)" } ?? "none") selected")
+            ui.window.makeFirstResponder(collection)
+            grid.select(id)
+        } else {
+            await check("a task row for ⇧↑ in a text field", false, "outline \(ui.find(TaskOutlineView.self) != nil), tasks \(model.taskTree.top().count)")
+        }
         await endUndoGroup(model)
         if let menu = sessionMenu(), let down = menu.items.firstIndex(where: { $0.title == "Move Down" }) { menu.performActionForItem(at: down) }
         await check("its Move Down moves the selected card", model.gridRoots.map(\.id).firstIndex(of: id) == index + 1 && undoName(model) == "Move Down")
@@ -453,11 +485,11 @@ extension UITest {
 
     /// On two columns a card's ⇧ arrows move it on screen and never put it under another; the menu says Move Right and Move
     /// Left; a team's rows keep the task keys (T-440).
-    private static func twoColumnKeys(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
-                                      _ lead: String) async {
+    private static func columnKeys(_ columns: Int, _ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection,
+                                   _ grid: SessionGrid.Coordinator, _ lead: String) async {
         let roots = grid.ids
         let rows = model.team(of: lead).map(\.session.id)
-        guard let index = roots.indices.first(where: { $0 % 2 == 0 && $0 + 2 < roots.count && model.team(of: roots[$0]).isEmpty }), rows.count == 4,
+        guard let index = roots.indices.first(where: { $0 % columns == 0 && $0 + columns < roots.count && model.team(of: roots[$0]).isEmpty }), rows.count == 4,
               model.sessionTree.parent(of: rows[2]) == lead, model.sessionTree.parent(of: rows[0]) == lead else {
             return await check("a card in the left column with cards right of and below it, and the seed's team", false)
         }
@@ -468,25 +500,34 @@ extension UITest {
         await endUndoGroup(model)
         await shift(.left, ui)
         await ui.settle()
-        await check("on two columns, ⇧← on a card in the left column does nothing", model.gridRoots.map(\.id) == roots && model.session(id)?.parent == nil)
+        await check("on \(columns) columns, ⇧← on a card in the left column does nothing", model.gridRoots.map(\.id) == roots && model.session(id)?.parent == nil)
         await shift(.right, ui)
         await check("⇧→ moves it one place right in its row, never under another (Move Right)", at() == index + 1 && model.session(id)?.parent == nil
                     && model.selectedSession == id && undoName(model) == "Move Right", "\(undoName(model)), at \(at()), parent \(model.session(id)?.parent?.prefix(4) ?? "none")")
         await endUndoGroup(model)
+        // On to the right column, then once more: it never wraps to the next row.
+        for _ in 2..<columns {
+            await shift(.right, ui)
+            await endUndoGroup(model)
+        }
         await shift(.right, ui)
         await ui.settle()
-        await check("⇧→ in the right column does nothing: it never wraps to the next row", at() == index + 1 && model.session(id)?.parent == nil)
-        await shift(.left, ui)
+        await check("⇧→ in the right column does nothing: it never wraps to the next row", at() == index + columns - 1 && model.session(id)?.parent == nil,
+                    "at \(at()) of \(index + columns - 1)")
+        for _ in 1..<columns {
+            await shift(.left, ui)
+            await endUndoGroup(model)
+        }
         await check("⇧← moves it back left, not out of anything (Move Left)", model.gridRoots.map(\.id) == roots && undoName(model) == "Move Left")
         await endUndoGroup(model)
         await shift(.down, ui)
-        await check("⇧↓ moves it to the place of the card below it (Move Down)", at() == index + 2 && model.session(id)?.parent == nil
+        await check("⇧↓ moves it to the place of the card below it (Move Down)", at() == index + columns && model.session(id)?.parent == nil
                     && undoName(model) == "Move Down", "\(undoName(model)), at \(at())")
         await endUndoGroup(model)
         await shift(.up, ui)
         await check("⇧↑ moves it back up (Move Up)", model.gridRoots.map(\.id) == roots && undoName(model) == "Move Up")
         let moves = [("Move Right", NSRightArrowFunctionKey), ("Move Left", NSLeftArrowFunctionKey)]
-        await check("the Session menu says what ⇧→ and ⇧← do to a card on two columns: Move Right, Move Left",
+        await check("the Session menu says what ⇧→ and ⇧← do to a card on \(columns) columns: Move Right, Move Left",
                     menuMissing(moves).isEmpty && !(sessionMenu()?.items.contains { $0.title == "Indent" || $0.title == "Outdent" } ?? true),
                     menuMissing(moves).joined(separator: ", "))
 
@@ -495,7 +536,7 @@ extension UITest {
         await ui.until { model.openTeam == lead }
         await endUndoGroup(model)
         await shift(.right, ui)
-        await check("an open team's row keeps the task keys on two columns: ⇧→ puts it under the row before (Indent)",
+        await check("an open team's row keeps the task keys on \(columns) columns: ⇧→ puts it under the row before (Indent)",
                     model.session(rows[2])?.parent == rows[0] && undoName(model) == "Indent", "\(undoName(model))")
         await check("and the menu says Indent and Outdent for a row", menuMissing([("Indent", NSRightArrowFunctionKey), ("Outdent", NSLeftArrowFunctionKey)]).isEmpty)
     }

@@ -41,6 +41,28 @@ struct SessionFace: View {
         self.session = session.id
     }
 
+    /// What a face and its label show of a session: a row that shows it is drawn again when this changes, not at each of its
+    /// tool calls (T-891).
+    struct Shown: Equatable {
+        var face: FaceSpec
+        var name: String
+        var status: String
+        var running: Bool
+        var working: Bool
+        var needsYou: Bool
+        var new: Bool
+
+        init(_ session: SessionItem) {
+            face = session.face
+            name = session.name
+            status = session.status.title
+            running = session.isRunning
+            working = session.isWorking
+            needsYou = session.status.needsYou
+            new = session.status.isNew
+        }
+    }
+
     /// A team's face on its card (DESIGN.md §10): its state as a glyph badge; its card takes the click.
     init(team session: SessionItem, size: CGFloat = Metric.faceTeam) {
         self.init(session, size: size, badged: false)

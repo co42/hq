@@ -85,10 +85,11 @@ struct SessionCard: View {
                               blinking: blinking), now: now)
     }
 
-    /// How many 26 pt faces fit in a team's tray on a card this wide, beside a name of at least `Metric.teamName`.
+    /// How many 26 pt faces fit in a team's tray on a card this wide, after chips of at least `Metric.teamName` on its second
+    /// line: two and "+N" at least (T-901).
     static func trayRoom(_ width: CGFloat) -> Int {
-        let fixed = Space.md * 2 + Metric.faceCard + Space.md * 3 + Metric.teamName + Metric.cardState + Metric.teamToggle
-        return max(2, Int((width - fixed) / (Metric.faceTeam + Space.xs)))
+        let fixed = Space.md * 2 + Metric.faceCard + Space.md + Metric.teamName + Space.sm + Metric.teamToggle
+        return max(3, Int((width - fixed) / (Metric.faceTeam + Space.xs)))
     }
 
     /// An open card's height: its row, the rule, a row per session.
@@ -173,29 +174,32 @@ struct SessionCard: View {
                     }
                 }
                 .uiTestAnchor("card-face:\(session.id)")
+            // Two lines at every width (T-901): the name, its time and state; its chips, then its team's tray.
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(session.name)
-                    .kitType(.titleStrong)
-                    .fontWeight(closed ? .medium : nil)
-                    .foregroundStyle(closed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
                 HStack(spacing: Space.sm) {
-                    if let role = content.role { RoleChip(role: role).opacity(closed ? 0.6 : 1).fixedSize() }
-                    FactChip(text: session.place, truncation: .middle)
-                    ModelChip(session: session)
+                    Text(session.name)
+                        .kitType(.titleStrong)
+                        .fontWeight(closed ? .medium : nil)
+                        .foregroundStyle(closed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 0)
+                    Text(Elapsed.short(from: session.status.since, to: now))
+                        .kitType(.meta)
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                        .fixedSize()
+                    SessionStatePill(session: session).fixedSize()
                 }
+                // The tray's height on every card, so names and states line up along a row.
+                HStack(spacing: Space.sm) {
+                    chips
+                    Spacer(minLength: 0)
+                    if !content.team.isEmpty { trayView.fixedSize() }
+                }
+                .frame(height: Metric.faceTeam)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !content.team.isEmpty { trayView }
-            VStack(alignment: .trailing, spacing: Space.xs) {
-                Text(Elapsed.short(from: session.status.since, to: now))
-                    .kitType(.meta)
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
-                SessionStatePill(session: session)
-            }
-            .fixedSize()
         }
         .padding(.horizontal, Space.md)
         .frame(height: Metric.card)
@@ -206,6 +210,25 @@ struct SessionCard: View {
         if closed && !content.team.isEmpty { return "\(session.name). Closed; it stays while its sessions run." }
         let name = session.waitReason.map { "\(session.name): \($0)" } ?? session.name
         return session.isRunning ? [name, session.modelHelp].compactMap(\.self).joined(separator: "\n") : name
+    }
+
+    /// Its role, `repo · branch` and what it runs on, shortening on a narrow card: the branch goes first, then the model,
+    /// then the repository cuts in its middle (T-901).
+    private var chips: some View {
+        ViewThatFits(in: .horizontal) {
+            chipLine(place: session.place, model: true)
+            chipLine(place: session.repo, model: true)
+            chipLine(place: session.repo, model: false)
+            chipLine(place: session.repo, model: false, cuts: true)
+        }
+    }
+
+    private func chipLine(place: String, model: Bool, cuts: Bool = false) -> some View {
+        HStack(spacing: Space.sm) {
+            if let role = content.role { RoleChip(role: role).opacity(closed ? 0.6 : 1).fixedSize() }
+            if cuts { FactChip(text: place, truncation: .middle) } else { FactChip(text: place).fixedSize() }
+            if model { ModelChip(session: session).fixedSize() }
+        }
     }
 
     // MARK: The team's tray
@@ -338,16 +361,20 @@ private struct TeamRow: View {
                 .foregroundStyle(session.isRunning ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .lineLimit(1)
                 .layoutPriority(1)
-            if let role = member.role { RoleChip(role: role).fixedSize() }
-            // The name comes first; its place keeps enough to read beside a long one.
-            FactChip(text: session.place, truncation: .middle)
-                .frame(minWidth: Metric.teamName / 2, maxWidth: .infinity, alignment: .leading)
-            ModelChip(session: session)
+            // The name comes first; on a narrow card the chips shorten as the card's do, down to none (T-901).
+            ViewThatFits(in: .horizontal) {
+                chips(place: session.place, model: true)
+                chips(place: session.repo, model: true)
+                chips(place: session.repo, model: false)
+                chips(place: nil, model: false)
+                Color.clear.frame(width: 0, height: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(Elapsed.short(from: session.status.since, to: now))
                 .kitType(.meta)
                 .foregroundStyle(.secondary)
                 .fixedSize()
-            SessionStatePill(session: session)
+            SessionStatePill(session: session).fixedSize()
         }
         .padding(.leading, SessionCard.indent(member.depth))
         .padding(.horizontal, Space.xs + 2)
@@ -363,6 +390,14 @@ private struct TeamRow: View {
         .overlay(alignment: .topLeading) { if member.depth > 1 { Elbow(depth: member.depth) } }
         .onHover { hovering = $0 }
         .help(session.waitReason.map { "\(session.name): \($0)" } ?? session.name)
+    }
+
+    private func chips(place: String?, model: Bool) -> some View {
+        HStack(spacing: Space.sm) {
+            if let role = member.role { RoleChip(role: role).fixedSize() }
+            if let place { FactChip(text: place).fixedSize() }
+            if model { ModelChip(session: session).fixedSize() }
+        }
     }
 }
 

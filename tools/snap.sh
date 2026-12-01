@@ -28,10 +28,10 @@ typeset -a pids names
 if [[ ${SNAP_PASSES:-4} == 1 || -n ${APP_KIT_GALLERY:-} ]]; then
   pass all ${APP_SNAPSHOT_WIDTHS:-1504,756} ${APP_SNAPSHOT_MODES:-light,dark} 1 & pids+=($!); names+=(all)
 else
-  for width in 1504 756; do
+  # APP_SNAPSHOT_WIDTHS=1200,756: a pass per width it names (T-901).
+  for width in ${(s:,:)${APP_SNAPSHOT_WIDTHS:-1504,756}}; do
     for mode in light dark; do
       [[ -n ${APP_SNAPSHOT_MODES:-} && ,$APP_SNAPSHOT_MODES, != *,$mode,* ]] && continue
-      [[ -n ${APP_SNAPSHOT_WIDTHS:-} && ,$APP_SNAPSHOT_WIDTHS, != *,$width,* ]] && continue
       # Settings once, with the first pass.
       pass $width-$mode $width $mode $(( ${#pids} == 0 )) & pids+=($!); names+=($width-$mode)
     done

@@ -287,7 +287,7 @@ struct Driver {
     }
 
     enum Key {
-        case `return`, escape, up, down, left, right, delete, tab
+        case `return`, escape, up, down, left, right, delete, tab, space
 
         var characters: String {
             switch self {
@@ -295,6 +295,7 @@ struct Driver {
             case .escape: "\u{1b}"
             case .delete: "\u{7f}"
             case .tab: "\t"
+            case .space: " "
             case .up: String(UnicodeScalar(UInt16(NSUpArrowFunctionKey))!)
             case .down: String(UnicodeScalar(UInt16(NSDownArrowFunctionKey))!)
             case .left: String(UnicodeScalar(UInt16(NSLeftArrowFunctionKey))!)
@@ -308,6 +309,7 @@ struct Driver {
             case .escape: 53
             case .delete: 51
             case .tab: 48
+            case .space: 49
             case .up: 126
             case .down: 125
             case .left: 123
@@ -458,7 +460,6 @@ struct Driver {
         return view.convert(view.bounds, to: nil)
     }
 
-    /// A click on an anchor in a popover's own window, as that window gets it. Nil when no popover shows it.
     /// The window of the popover that shows `name`.
     func popoverWindow(_ name: String) -> NSWindow? {
         UITest.anchors[name, default: []].compactMap(\.view)
@@ -478,6 +479,7 @@ struct Driver {
         await settle(0.2)
     }
 
+    /// A click on an anchor in a popover's own window, as that window gets it. False when no popover shows it.
     func clickInPopover(_ name: String) async -> Bool {
         guard let view = UITest.anchors[name, default: []].compactMap(\.view)
             .last(where: { $0.window != nil && $0.window !== window && $0.window !== window.attachedSheet }),

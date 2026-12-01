@@ -59,6 +59,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var keyMonitor: Any?
     private var editorObserver: Any?
 
+    /// The launch in launch.log: the build, and the app whose open event started it (the Dock, a banner, a login item…).
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard !Store.isOverridden else { return }
+        let sender = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        AppLog.write("launched \(Bundle.main.bundlePath) \(version), opened by \(sender.map(Main.process) ?? "no open event"), parent \(Main.process(getppid()))",
+                     to: "launch.log")
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         LaunchLog.mark("launched")
         Self.shared = self
@@ -66,7 +75,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         SessionFace.click = { [weak model] id, view in if let menu = model?.faceMenu(id) { FaceMenu.showUnder(view, menu, id) } }
         // The socket lives with the app, not the window: hooks reach HQ even while its window is closed.
         AgentRouter.model = model
-        AgentSocket.listen(prepare: AgentArchive.prepare) { AgentRouter.handle($0) }
+        // A second HQ never takes the socket of one that answers on it: it leaves.
+        guard AgentSocket.listen(prepare: AgentArchive.prepare, handle: { AgentRouter.handle($0) }) else {
+            AppLog.write("quit: another HQ answers on its socket", to: "launch.log")
+            AppLog.flush()
+            return NSApp.terminate(nil)
+        }
         HangWatch.shared.start()
         // What sessions did while HQ was off; again a moment later for a hook that just missed the socket.
         model.replayPendingHooks()
@@ -342,12 +356,14 @@ enum Store {
     /// When each of those activations came: the UI test group that ran, the key window, the event.
     static var stolenFocusWhen: [String] = []
 
-    /// Where test runs put their window: the user's second screen when there is one, else nil.
-    static var testScreen: NSScreen? { NSScreen.screens.dropFirst().first }
+    /// Where test runs put their window: the user's second screen when there is one, else nil. HQ_ONE_SCREEN=1 acts as one screen.
+    static var testScreen: NSScreen? {
+        ProcessInfo.processInfo.environment["HQ_ONE_SCREEN"] == "1" ? nil : NSScreen.screens.dropFirst().first
+    }
 
     /// A test run's window moves to the second screen when there is one, at its right edge, narrowed to fit it.
     static func moveToTestScreen(_ window: NSWindow) {
-        guard let screen = NSScreen.screens.dropFirst().first?.visibleFrame else { return }
+        guard let screen = testScreen?.visibleFrame else { return }
         let width = min(window.frame.width, screen.width)
         let height = min(window.frame.height, screen.height)
         window.setFrame(NSRect(x: screen.maxX - width, y: screen.maxY - height, width: width, height: height), display: false)

@@ -39,7 +39,11 @@ extension SelfTest {
     private static func frontMatterChecks(_ model: AppModel) {
         guard let task = model.addTask(status: .todo, title: "Two-line reason") else { return check("a task to block", false) }
         let reason = "Waiting on X\nsee Slack"
-        agent("task block", ["task": task.key, "reason": reason])
+        // As a note edited by hand may hold it: HQ and hq fold a break to a space (T-780).
+        model.changeTask(task.id, "Block") { task in
+            task.blocked = true
+            task.blockedReason = reason
+        }
         model.flushNoteWrites()
         let path = model.task(task.id)?.path ?? ""
         let text = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""

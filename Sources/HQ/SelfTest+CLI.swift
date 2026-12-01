@@ -149,6 +149,29 @@ extension SelfTest {
         let back = agent("task edit", ["task": key(other), "parent": key(story)])["note"] as? String ?? ""
         check("and back", back.hasPrefix("Changed: parent \(key(child)) → \(key(story))"), back)
 
+        // task move places a task in its list, as a drag does (T-908).
+        let kids = { model.taskTree.children(of: TaskItem.key(key(story)) ?? 0).map { "T-\($0)" } }
+        let edits = { (agent("task history", ["task": key(other)])["edits"] as? [JSONObject]) ?? [] }
+        let logged = edits().count
+        agent("task move", ["task": key(other), "first": "true"])
+        check("task move --first puts it first among its siblings", kids() == [key(other), key(child)], "\(kids())")
+        check("in one history entry", edits().count == logged + 1 && (edits().first?["command"] as? String) == "task move", "\(edits().first ?? [:])")
+        agent("task undo", ["task": key(other), "yes": "true"])
+        check("and task undo puts it back", kids() == [key(child), key(other)], "\(kids())")
+        agent("task move", ["task": key(other), "before": key(child)])
+        check("--before T-m puts it just above", kids() == [key(other), key(child)], "\(kids())")
+        agent("task move", ["task": key(other), "last": "true"])
+        check("--last puts it last", kids() == [key(child), key(other)], "\(kids())")
+        let placed = agent("task add", ["title": "CLI placed"])
+        let beside = agent("task move", ["task": key(placed), "after": key(child), "status": "backlog"])
+        check("--after T-m in another list takes it there, with a status too", kids() == [key(child), key(placed), key(other)] && beside["status"] as? String == "backlog",
+              "\(kids()) \(beside)")
+        check("a move with neither a status nor a place is refused", failure(agent("task move", ["task": key(placed)]))?.code == "usage")
+        check("so are two places", failure(agent("task move", ["task": key(placed), "first": "true", "after": key(child)]))?.code == "usage")
+        check("and a place in its own subtasks", failure(agent("task move", ["task": key(story), "before": key(child)]))?.code == "usage"
+              && model.taskTree.parent(of: TaskItem.key(key(story)) ?? 0) == nil)
+        if let id = TaskItem.key(key(placed)) { model.deleteTasks([id], tell: false) }
+
         // The backlog is a status (v16, T-471): task move takes it at any level, and the flags it replaced still run.
         let later = agent("task add", ["title": "CLI later", "status": "backlog"])
         let brought = agent("task move", ["task": key(later), "status": "todo"])
@@ -324,6 +347,49 @@ extension SelfTest {
         check("--parent none makes it a root", model.session(handoff)?.parent == nil)
         check("a move that changes nothing says so", (agent("session edit", ["session": handoff, "parent": "none"])["note"] as? String)?.hasPrefix("Nothing changed") == true)
         agent("session edit", ["session": handoff, "parent": lead])
+
+        // session edit --name (T-905): at a running session's prompt, /rename typed and the name shown; its transcript's
+        // /rename keeps it; one that waits on the user gets no keys; an ended one is renamed in HQ only.
+        log = model.ghosttyLog.count
+        let renamed = agent("session edit", ["session": lead, "name": "CLI lead renamed"])
+        check("session edit --name types /rename at a running session's prompt, and HQ shows the name",
+              model.ghosttyLog.count == log + 1 && model.ghosttyLog.last == "clear the input, then type /rename CLI lead renamed in /dev/ttys077"
+              && model.session(lead)?.name == "CLI lead renamed" && (renamed["note"] as? String)?.hasPrefix("Renamed: /rename typed") == true,
+              "\(renamed) \(model.ghosttyLog.last ?? "-")")
+        if var item = model.session(lead) {
+            _ = AppModel.applyTitles(.init(renamed: "CLI lead renamed"), to: &item)
+            model.put(item)
+        }
+        check("its transcript's /rename keeps the name", model.session(lead)?.name == "CLI lead renamed", model.session(lead)?.name ?? "-")
+        if var item = model.session(lead) {
+            item.status = SessionStatus(state: .waiting(.question), since: .now)
+            model.put(item)
+        }
+        log = model.ghosttyLog.count
+        let asking = failure(agent("session edit", ["session": lead, "name": "CLI lead asks"]))
+        check("one that waits on the user is refused, no keys typed", asking?.code == "invalid" && model.ghosttyLog.count == log
+              && model.session(lead)?.name == "CLI lead renamed", asking?.message ?? "-")
+        if var item = model.session(lead) {
+            item.status = SessionStatus(state: .idle, since: .now)
+            model.put(item)
+        }
+        if var item = model.session(other) {
+            item.status = SessionStatus(state: .ended, since: .now)
+            model.put(item)
+        }
+        let ended = agent("session edit", ["session": other, "name": "CLI other renamed"])
+        check("an ended session is renamed in HQ at once, nothing typed", model.session(other)?.name == "CLI other renamed"
+              && model.ghosttyLog.count == log && ended["note"] as? String == "Renamed in HQ", "\(ended)")
+        _ = agent("session edit", ["session": other, "name": "CLI other lead"])
+        if var item = model.session(other) {
+            item.status = SessionStatus(state: .idle, since: .now)
+            model.put(item)
+        }
+        _ = agent("session edit", ["session": lead, "name": "CLI lead"])
+        if var item = model.session(lead) {
+            _ = AppModel.applyTitles(.init(renamed: "CLI lead"), to: &item)
+            model.put(item)
+        }
 
         // ctx: the role, who started it, and its sessions with their role, state and task.
         let leadCtx = agent("ctx", ["_session": lead])

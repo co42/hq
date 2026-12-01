@@ -24,6 +24,7 @@ struct HoldPicker: View {
             if kind == .block {
                 TextField("Why (optional)", text: $query)
                     .textFieldStyle(.roundedBorder)
+                    .oneLine($query)
                     .focused($focused)
                     .uiTestAnchor("hold-reason")
                     .onSubmit(block)
@@ -52,11 +53,7 @@ struct HoldPicker: View {
                                     Text(model.task(id)?.title ?? "").kitType(.title).lineLimit(1)
                                     Spacer(minLength: 0)
                                 }
-                                .padding(.horizontal, Space.sm)
-                                .frame(height: Metric.boxRow)
-                                .background(position == index ? Ink.rowSelection : Color.clear,
-                                            in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                                .contentShape(Rectangle())
+                                .pickerLine(highlighted: position == index)
                             }
                             .buttonStyle(.plain)
                             .onHover { if $0 { index = position } }
@@ -126,6 +123,14 @@ struct HoldPicker: View {
 
 /// A top-level task's progress on its big card: its subtasks by state in a bar, then how many are done, doing and blocked;
 /// ready, the rest, needs no mark (2026-11-11).
+/// A task row's hosted SwiftUI part, with the task it was made for: the row makes it again only for another task (T-891).
+struct HostedRow: View {
+    let id: Int
+    let view: AnyView
+
+    var body: some View { view }
+}
+
 struct StorySummary: View {
     let id: Int
     @Environment(AppModel.self) private var model

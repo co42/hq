@@ -618,7 +618,7 @@ extension AppModel {
 
     /// Blocked: it can't be done now. The reason is optional.
     func block(_ id: Int, reason: String? = nil) {
-        let reason = reason?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reason = reason?.foldingBreaks.trimmingCharacters(in: .whitespaces)
         changeTask(id, "Block") { task in
             task.blocked = true
             task.blockedReason = reason?.isEmpty == false ? reason : nil
@@ -627,7 +627,7 @@ extension AppModel {
 
     /// A Blocked task's reason, edited: empty, it stays blocked with none.
     func setBlockedReason(_ id: Int, _ reason: String) {
-        let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reason = reason.foldingBreaks.trimmingCharacters(in: .whitespaces)
         guard let task = task(id), task.blocked, (task.blockedReason ?? "") != reason else { return }
         changeTask(id, "Edit Reason") { $0.blockedReason = reason.isEmpty ? nil : reason }
     }

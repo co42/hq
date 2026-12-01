@@ -570,18 +570,29 @@ final class TaskCell: NSTableCellView {
     /// Where the lines under the first start: after the face and the status glyph.
     static var titleX: CGFloat { faceSlot + Metric.glyphSlot + Space.sm }
 
+    /// A card's size: a subtask's line, a top-level task's taller line, a story's big card.
+    enum Size { case line, root, big }
+
     /// Where a card's first line sits, from the card's top.
-    static func lineTop(big: Bool) -> CGFloat { big ? Metric.bigCardPadding : (Metric.outlineRow - Metric.cardLine) / 2 }
+    static func lineTop(_ size: Size) -> CGFloat {
+        switch size {
+        case .line: (Metric.outlineRow - Metric.cardLine) / 2
+        case .root: Metric.rootCardPadding
+        case .big: Metric.bigCardPadding
+        }
+    }
 
     /// What a card shows, top to bottom.
     struct Stack: Equatable {
-        var big = false
+        var size = Size.line
         var reason = false
         var story = false
 
+        var big: Bool { size == .big }
+
         /// The card's height, its description left out.
         var height: CGFloat {
-            var height = TaskCell.lineTop(big: big) * 2 + Metric.cardLine
+            var height = TaskCell.lineTop(size) * 2 + Metric.cardLine
             if big { height += Space.xs + Metric.bigTitleLine }
             if reason { height += Metric.reasonLine }
             if story { height += Space.xs + Metric.storyLine }
@@ -589,12 +600,12 @@ final class TaskCell: NSTableCellView {
         }
 
         /// Where the description starts, under the rest.
-        var descriptionTop: CGFloat { height - TaskCell.lineTop(big: big) }
+        var descriptionTop: CGFloat { height - TaskCell.lineTop(size) }
     }
 
-    static func stack(_ model: AppModel, _ id: Int, big: Bool, description: Bool) -> Stack {
-        Stack(big: big, reason: reason(model, id) != nil,
-              story: big && showsStory(model, id))
+    static func stack(_ model: AppModel, _ id: Int, size: Size, description: Bool) -> Stack {
+        Stack(size: size, reason: reason(model, id) != nil,
+              story: size == .big && showsStory(model, id))
     }
 
     /// A top-level task with subtasks: its story's progress shows under its title.
@@ -633,8 +644,8 @@ final class TaskCell: NSTableCellView {
     let reason = NSTextField(labelWithString: "")
     private let reasonMark = NSImageView()
     /// A top-level task's progress, under its title.
-    private(set) var storyHost: NSHostingView<AnyView>?
-    private(set) var descriptionHost: NSHostingView<AnyView>?
+    private(set) var storyHost: NSHostingView<HostedRow>?
+    private(set) var descriptionHost: NSHostingView<HostedRow>?
     /// The task's PRs, issues, files, artifacts, Slack messages and web pages, at the line's end.
     let links = LinkTokensView()
     /// Under its controls: the plate under the pointer (DESIGN.md §12, Hover).
@@ -721,8 +732,9 @@ final class TaskCell: NSTableCellView {
         self.id = id
         title.task = id
         title.delegate = coordinator
-        let big = coordinator.isBig(id)
-        title.font = big ? KitType.storyTitle.nsFont : KitType.title.nsFont
+        let size = coordinator.size(of: id)
+        let big = size == .big
+        title.font = (big ? KitType.storyTitle : size == .root ? KitType.titleStrong : KitType.title).nsFont
         title.textColor = task.status == .done ? Ink.secondaryTextNS : Ink.textNS
         // A title being edited keeps what's typed.
         if title.currentEditor() == nil, title.stringValue != task.title { title.stringValue = task.title }
@@ -737,14 +749,18 @@ final class TaskCell: NSTableCellView {
         reason.stringValue = because ?? ""
         reason.toolTip = because
         shownDescription = coordinator.descriptionShown(id)
-        stack = Self.stack(model, id, big: big, description: shownDescription)
+        stack = Self.stack(model, id, size: size, description: shownDescription)
+        // Its hosted views observe the model themselves: made again only for another task (T-891).
         if stack.story {
-            let view = AnyView(StorySummary(id: id).environment(model))
-            if let storyHost { storyHost.rootView = view } else {
-                let host = NSHostingView(rootView: view)
-                host.sizingOptions = []
-                addSubview(host)
-                storyHost = host
+            if let storyHost, storyHost.rootView.id == id {} else {
+                let view = HostedRow(id: id, view: AnyView(StorySummary(id: id).environment(model)))
+                PerfCount.count("row host")
+                if let storyHost { storyHost.rootView = view } else {
+                    let host = NSHostingView(rootView: view)
+                    host.sizingOptions = []
+                    addSubview(host)
+                    storyHost = host
+                }
             }
         } else if let storyHost {
             storyHost.removeFromSuperview()
@@ -771,12 +787,19 @@ final class TaskCell: NSTableCellView {
         }
         reminderMark.isHidden = reminderNotice == nil
         fold.isHidden = !expandable
-        fold.image = (self.open ? KitIcon.disclosed : KitIcon.disclosure).nsImage(.mark)
+        // An image set again measures the button again: only when it changes.
+        if foldShown != self.open {
+            foldShown = self.open
+            fold.image = (self.open ? KitIcon.disclosed : KitIcon.disclosure).nsImage(.mark)
+        }
         fold.toolTip = self.open ? "Hide its subtasks (←)" : "Show its subtasks (→)"
         fold.setAccessibilityLabel(fold.toolTip ?? "")
         let filtered = model.storyFilter.contains(id)
         filter.isHidden = !filterable
-        filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark)
+        if filterShown != filtered {
+            filterShown = filtered
+            filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark)
+        }
         filter.contentTintColor = filtered ? Ink.accentNS : Ink.secondaryTextNS
         filter.layer?.backgroundColor = filtered ? Ink.markOnNS.cgColor : nil
         filter.toolTip = filtered ? "Showing only its Blocked and doing tasks: click to show all" : "Show only its Blocked and doing tasks"
@@ -792,24 +815,60 @@ final class TaskCell: NSTableCellView {
         key.stringValue = task.key
         key.copied = model.line(of: .task(id))
         if shownDescription {
-            let view = AnyView(DescriptionBlock(id: id, root: coordinator.root).environment(model))
-            if let descriptionHost { descriptionHost.rootView = view } else {
-                let host = NSHostingView(rootView: view)
-                host.sizingOptions = []
-                addSubview(host)
-                descriptionHost = host
+            if let descriptionHost, descriptionHost.rootView.id == id {} else {
+                let view = HostedRow(id: id, view: AnyView(DescriptionBlock(id: id, root: coordinator.root).environment(model)))
+                PerfCount.count("row host")
+                if let descriptionHost { descriptionHost.rootView = view } else {
+                    let host = NSHostingView(rootView: view)
+                    host.sizingOptions = []
+                    addSubview(host)
+                    descriptionHost = host
+                }
             }
         } else if let descriptionHost {
             descriptionHost.removeFromSuperview()
             self.descriptionHost = nil
         }
+        // Laid out again only when what the line places changed: most updates change nothing a row shows.
+        let placed = Placed(title: task.title, stack: stack, reminder: reminderNotice == nil, expandable: expandable, filterable: filterable,
+                            note: note.isHidden, tally: progress.tally, links: links.tokens, blockers: open, project: project.labels,
+                            tags: labels.labels, key: task.key, keyWidth: keyWidth)
+        if placed != self.placed {
+            self.placed = placed
+            needsLayout = true
+        }
+    }
+
+    /// What the first line places, as last laid out.
+    private struct Placed: Equatable {
+        var title: String
+        var stack: Stack
+        var reminder: Bool
+        var expandable: Bool
+        var filterable: Bool
+        var note: Bool
+        var tally: TaskFlow.Tally
+        var links: [LinkTokensView.Token]
+        var blockers: [Int]
+        var project: [LabelStripView.Label]
+        var tags: [LabelStripView.Label]
+        var key: String
+        var keyWidth: CGFloat
+    }
+
+    private var placed: Placed?
+    private var foldShown: Bool?
+    private var filterShown: Bool?
+
+    /// What VoiceOver reads, made when it asks: its key and title, status, project, tags and subtasks done.
+    override func accessibilityLabel() -> String? {
+        guard let id, let model, let task = model.task(id) else { return nil }
         let below = model.taskTree.subtree(of: id).filter { $0 != id }.compactMap { model.task($0) }
         var spoken = ["\(task.key) \(task.title)", task.status.title]
         if let project = task.project ?? model.project(ofTask: id) { spoken.append("project \(project)") }
         if !task.tags.isEmpty { spoken.append("tags " + task.tags.joined(separator: ", ")) }
         if !below.isEmpty { spoken.append("\(below.filter { $0.status == .done }.count) of \(below.count) subtasks done") }
-        setAccessibilityLabel(spoken.joined(separator: ", "))
-        needsLayout = true
+        return spoken.joined(separator: ", ")
     }
 
     /// The row's commands, for VoiceOver: what the menu has.
@@ -840,12 +899,12 @@ final class TaskCell: NSTableCellView {
     func setHovered(_ value: Bool) {}
 
 
-    /// The links under a point in window coordinates, with their task.
-    func links(at point: NSPoint) -> (routes: [ModalRoute], task: Int)? {
+    /// The links under a point in window coordinates, with their task, and whether a click picks among them ("+N", or several).
+    func links(at point: NSPoint) -> (routes: [ModalRoute], task: Int, picks: Bool)? {
         guard let id, !links.isHidden else { return nil }
         let local = links.convert(point, from: nil)
-        guard let routes = links.routes(at: local) else { return nil }
-        return (routes, id)
+        guard let token = links.token(at: local) else { return nil }
+        return (token.routes, id, token.picks || token.routes.count > 1)
     }
 
     /// The blocking tasks under a point in window coordinates: one chip's, or the rest behind "+2".
@@ -867,9 +926,10 @@ final class TaskCell: NSTableCellView {
 
     override func layout() {
         super.layout()
+        PerfCount.count("row layout")
         let slot = Metric.glyphSlot
         let big = stack.big
-        let top = gap + Self.lineTop(big: big)
+        let top = gap + Self.lineTop(stack.size)
         let line = Metric.cardLine
         func centered(_ height: CGFloat) -> CGFloat { top + (line - height) / 2 }
         glyph.frame = NSRect(x: Self.faceSlot, y: centered(slot), width: slot, height: slot)
@@ -961,7 +1021,7 @@ final class TaskCell: NSTableCellView {
         if let descriptionHost {
             let start = gap + stack.descriptionTop
             descriptionHost.frame = NSRect(x: underX, y: start, width: max(bounds.width - underX, 0),
-                                           height: max(bounds.height - start - Self.lineTop(big: big), 0))
+                                           height: max(bounds.height - start - Self.lineTop(stack.size), 0))
         }
         plate.frame = bounds
         plate.spots = plateSpots()
@@ -1039,6 +1099,8 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
         var markColor: NSColor?
         /// A line per link, whole.
         var help: String
+        /// "+3": a click shows the menu to pick from, even for one (T-888).
+        var picks = false
 
         /// Its tooltip, in lines read at a glance (T-429): one link's whole text wrapped, several links a cut line each.
         var tip: String {
@@ -1065,7 +1127,7 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
         if github.count > 2 {
             let rest = Array(github.dropFirst(2))
             tokens.append(Token(routes: rest, icon: nil, tint: Ink.secondaryTextNS, text: "+\(rest.count)",
-                                help: rest.map(model.title(of:)).joined(separator: "\n")))
+                                help: rest.map(model.title(of:)).joined(separator: "\n"), picks: true))
         }
         let kinds: [(KitIcon, String, (ModalRoute) -> Bool)] = [
             (.file, "File", { if case .file = $0 { true } else { false } }),
@@ -1137,9 +1199,9 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
     /// Each token as its click takes it, in this view's coordinates: their hover plates.
     var tokenFrames: [NSRect] { layoutFrames().map { $0.insetBy(dx: -Space.xs / 2, dy: 0) } }
 
-    /// The token's links under a point in this view.
-    func routes(at point: NSPoint) -> [ModalRoute]? {
-        for (frame, token) in zip(layoutFrames(), tokens) where frame.insetBy(dx: -Space.xs / 2, dy: 0).contains(point) { return token.routes }
+    /// The token under a point in this view.
+    func token(at point: NSPoint) -> Token? {
+        for (frame, token) in zip(layoutFrames(), tokens) where frame.insetBy(dx: -Space.xs / 2, dy: 0).contains(point) { return token }
         return nil
     }
 
@@ -1178,7 +1240,7 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
 
     func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
         for (frame, token) in zip(frames, tokens) where frame.contains(point) {
-            return token.tip + (token.routes.count > 1 ? "\nClick to pick one" : "\nClick to open")
+            return token.tip + (token.routes.count > 1 || token.picks ? "\nClick to pick one" : "\nClick to open")
         }
         return ""
     }
@@ -1369,13 +1431,27 @@ struct OutlineHeader: View {
         let tops = model.taskTree.top().filter { kept?.contains($0) != false }
         let open = tops.filter { model.task($0)?.status.isOpen == true }.count
         let searching = !OutlineSnapshot.searchWords(model).isEmpty
-        let count = searching ? "\(OutlineSnapshot.matches(model).count) of \(tops.count)" : "\(open) open"
-        SectionHeader(title: PageSection.tasks.title, count: count, open: model.sectionOpen(.tasks), tile: (PageSection.tasks.icon, Ink.section(.tasks))) {
+        // An open top-level task always shows: only a search or none open can leave the list empty.
+        let shown = searching || open == 0 ? OutlineSnapshot.matches(model).count : open
+        let count = searching ? "\(shown) of \(tops.count)" : "\(open) open"
+        SectionHeader(title: PageSection.tasks.title, count: count, open: model.sectionOpen(.tasks), tile: PageSection.tasks.icon,
+                      note: shown == 0 && !model.vaultLoading ? emptyNote : nil) {
             TaskSearch()
             TaskToggles()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .padding(.bottom, Space.md)
+    }
+
+    /// An empty list is its header's line (T-902): what the search found, or nothing open and a link to the backlog.
+    private var emptyNote: SectionNote {
+        let words = OutlineSnapshot.searchWords(model)
+        if !words.isEmpty { return SectionNote(text: "No match for “\(words.joined(separator: " "))”") }
+        if model.projectFilter.isFiltering, OutlineSnapshot.projectKept(model)?.isEmpty == true, !model.tasks.isEmpty {
+            return SectionNote(text: "Their projects are hidden", link: "Show All") { model.showAllProjects() }
+        }
+        let backlog = model.tasks.count { $0.status == .backlog }
+        guard backlog > 0, !model.showBacklog else { return SectionNote(text: "Nothing open") }
+        return SectionNote(text: "Nothing open", link: "Show the backlog (\(backlog))") { model.showBacklog = true }
     }
 }
 

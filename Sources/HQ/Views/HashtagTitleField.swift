@@ -67,6 +67,7 @@ struct HashtagTitleField: NSViewRepresentable {
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             deleting = selector == #selector(NSResponder.deleteBackward(_:)) || selector == #selector(NSResponder.deleteForward(_:))
+            if selector.breaksLine { return true }
             switch selector {
             case #selector(NSResponder.insertNewline(_:)):
                 parent.text = control.stringValue

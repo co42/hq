@@ -56,6 +56,7 @@ enum SelfTest {
             projectCostChecks(model)
             pagePerfChecks(model)
             resizePerfChecks(model)
+            indexPerfChecks(model)
             projectManageChecks(model)
             await sessionChecks(model)
             await sessionFixChecks(model)
@@ -67,6 +68,7 @@ enum SelfTest {
             await roleChecks(model)
             await cliTeamChecks(model)
             await cliSessionLifeChecks(model)
+            await lateStartChecks(model)
             await githubFixChecks(model)
             await editorChecks(model)
             await slackChecks(model)
@@ -476,6 +478,8 @@ enum SelfTest {
         check("faces are animals by default (T-862)", open.allSatisfy { $0.face.style == .animals } && Look.shared.faces == .animals)
         check("the open sessions are all different animals", Set(open.map(\.face.animal.animal)).count == open.count,
               "\(open.map(\.face.animal.animal))")
+        let covered = AnimalArt.eyesUnderHats()
+        check("no hat's brim reaches an animal's eyes (T-903)", covered.isEmpty, "\(covered)")
         model.saveSessionsNow()
         model.waitForSessionSave()
         check("the sessions are saved off the main thread (T-683)", Storage.savedOnMain == false, String(describing: Storage.savedOnMain))
@@ -1103,6 +1107,13 @@ enum SelfTest {
         }
         check("a task blocked by a Blocked one is held, and says so", model.taskFlow.state(task.id) == .blockedBy
               && model.flowText(task.id) == "blocked by \(other.key)" && model.flowText(other.id) == "Blocked: Waiting on a decision")
+        // A reason takes no line break (T-780): one typed or sent through hq folds to a space.
+        model.setBlockedReason(other.id, "Waiting on\na decision")
+        let edited = model.task(other.id)?.blockedReason
+        _ = agent("task block", ["task": other.key, "reason": "Waiting on\r\na decision"])
+        check("a Block reason with a line break keeps one line, edited or through hq (T-780)",
+              edited == "Waiting on a decision" && model.task(other.id)?.blockedReason == "Waiting on a decision",
+              "\(edited ?? "none") / \(model.task(other.id)?.blockedReason ?? "none")")
         model.setStatus(other.id, .done)
         check("done lets both go: Blocked clears, the link holds nothing", model.task(other.id)?.blocked == false && model.taskFlow.state(task.id) != .blockedBy)
         _ = agent("task unlink", ["task": task.key, "blocked-by": other.key])
@@ -1117,9 +1128,9 @@ enum SelfTest {
                   && model.file(pinned.id)?.tags == ["perf"], saved)
             check("pinned files come first", model.listedFiles.first?.id == pinned.id)
             model.pinnedOnly = true
-            check("Pinned Only shows pinned files only", model.listedFiles.map(\.id) == [pinned.id])
+            check("Pinned Only shows pinned files only", model.listedFiles.allSatisfy(\.pinned) && model.listedFiles.contains { $0.id == pinned.id }
+                  && !model.listedFiles.contains { $0.id == old.id }, model.listedFiles.map { "\($0.title) pinned \($0.pinned)" }.joined(separator: ", "))
             model.pinnedOnly = false
-            _ = old
         }
         let imported = agent("artifact add", ["url": "https://claude.ai/artifact/AbC123?sk=secret", "title": "Bench", "date": "2026-11-03", "task": task.key])
         agent("artifact add", ["url": "https://claude.ai/artifact/AbC123", "title": "Bench speed"])

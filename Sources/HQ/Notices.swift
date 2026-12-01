@@ -27,6 +27,34 @@ nonisolated struct Notice: Codable, Hashable, Identifiable, Sendable {
     var replaced: [String]?
 }
 
+/// What the toolbar, the sky, the day's line and the menu bar count, as one value (`AppModel.counts`).
+struct PageCounts: Equatable {
+    /// Who waits (T-893).
+    var needs = 0
+    /// Reminders due, and whether an important one is: the Reminders button.
+    var due = 0
+    var urgent = false
+    var breathes = false
+    var summary = "No reminders"
+    var waiting: [WaitingItem] = []
+    var day = ""
+
+    init() {}
+
+    init(_ model: AppModel) {
+        waiting = model.waitingItems
+        needs = waiting.count
+        let dueReminders = model.dueReminders
+        due = dueReminders.count
+        urgent = dueReminders.contains { $0.level == .important }
+        breathes = model.waitsBreathe
+        summary = model.remindersSummary
+        day = model.daySummary
+    }
+
+    var mood: SkyMood { needs > 0 ? .needsYou : .calm }
+}
+
 /// One face in the toolbar's who waits (DESIGN.md §3): a session that waits or pinged, or a due important reminder.
 struct WaitingItem: Identifiable, Equatable {
     var session: SessionItem?
@@ -52,6 +80,12 @@ struct WaitingItem: Identifiable, Equatable {
     var help: String {
         let click = session?.isRunning == true ? "Click to focus its terminal" : session != nil ? "Click to see its window" : "Click to see it in your reminders"
         return "\(name): \(what)\n\(click)"
+    }
+
+    /// The same when it shows the same: its session's face, name, state and reason, whatever else of it changed (T-891).
+    static func == (a: WaitingItem, b: WaitingItem) -> Bool {
+        a.glyph == b.glyph && a.at == b.at && a.pings == b.pings && a.session?.reason == b.session?.reason
+            && a.session.map(SessionFace.Shown.init) == b.session.map(SessionFace.Shown.init)
     }
 }
 

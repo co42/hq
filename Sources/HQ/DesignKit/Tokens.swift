@@ -125,16 +125,8 @@ enum Ink {
     /// A frosted block's tray: a thin sheet over the sky.
     static let trayFrostedNS = dynamic("trayFrosted", light: gray(1, 0.36), dark: gray(1, 0.05))
 
-    /// The tile behind a section's symbol, and the symbol's tint.
-    static func section(_ section: PageSection) -> Color {
-        switch section {
-        case .pullRequests: Color(nsColor: .systemPurple)
-        case .sessions: Color.accentColor
-        case .files: Color(nsColor: .systemTeal)
-        // Orange is for what needs the user: the Tasks tile isn't (2026-11-11).
-        case .tasks: Color(nsColor: .systemIndigo)
-        }
-    }
+    /// The tile behind a section's symbol: one quiet gray for every section, color staying for state (T-906).
+    static let sectionTile = Color(nsColor: .tertiarySystemFill)
 
     /// Kind tiles: files, artifacts, and a draft PR.
     static let fileTile = Color(nsColor: .systemTeal)
@@ -265,17 +257,17 @@ nonisolated enum Metric {
     static var pageMarginNarrow: CGFloat { 20 * Zoom.factor }
     /// Below this window width the page takes the narrow margins.
     static var narrowWindow: CGFloat { 900 * Zoom.factor }
-    /// Session cards: fixed height, two columns from this content width.
+    /// Session cards: fixed height; as many columns as cards of at least `cardMin` fit, `cardColumns` at most (T-901).
     static var card: CGFloat { 68 * Zoom.factor }
     static var cardGap: CGFloat { 12 * Zoom.factor }
-    static var twoColumns: CGFloat { 1060 * Zoom.factor }
+    static var cardMin: CGFloat { 340 * Zoom.factor }
+    static let cardColumns = 4
     /// A team on its card: the faces in its tray, the toggle after them, their state badges.
     static var faceTeam: CGFloat { 26 * Zoom.factor }
     static var teamToggle: CGFloat { 26 * Zoom.factor }
     static var teamBadge: CGFloat { 13 * Zoom.factor }
-    /// The name keeps at least this much beside a team's faces, and the time over the state takes about this much.
+    /// A card's chips keep at least this much beside its team's faces.
     static var teamName: CGFloat { 190 * Zoom.factor }
-    static var cardState: CGFloat { 110 * Zoom.factor }
     /// An open team's rows: their height, their face, and how far each level sits in.
     static var teamRow: CGFloat { 34 * Zoom.factor }
     static var faceTeamRow: CGFloat { 24 * Zoom.factor }
@@ -368,6 +360,8 @@ nonisolated enum Metric {
     static var cardPadding: CGFloat { 12 * Zoom.factor }
     /// A top-level task's big card: its padding all around.
     static var bigCardPadding: CGFloat { 14 * Zoom.factor }
+    /// A top-level task's one-line card: its padding above and below its line (2026-12-01, T-864).
+    static var rootCardPadding: CGFloat { 12 * Zoom.factor }
     /// A big card's title line, under its first line.
     static var bigTitleLine: CGFloat { 24 * Zoom.factor }
     /// A subtask's card, in from its parent's (but a story's own subtasks).
@@ -419,6 +413,9 @@ nonisolated enum Metric {
     static var linkPicker: CGFloat { 280 * Zoom.factor }
     /// The When picker's popover.
     static var whenPicker: CGFloat { 300 * Zoom.factor }
+    /// The Projects popover, and its projects' height before they scroll (T-910).
+    static var projectsPicker: CGFloat { 300 * Zoom.factor }
+    static var projectsList: CGFloat { 416 * Zoom.factor }
     /// A linked task's chip in a pull request's header, before it truncates.
     static var linkedTaskMax: CGFloat { 240 * Zoom.factor }
     /// The field + opens after a list of tags.

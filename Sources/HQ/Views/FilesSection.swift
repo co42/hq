@@ -14,9 +14,11 @@ struct FilesSection: View {
         // At rest the cards count what they show, the put away left out (T-776); a filter counts against them all.
         let total = model.inShownProjects(model.files) { $0.file($1) }.count + model.inShownProjects(model.artifacts) { $0.artifact($1) }.count
         let filtered = model.filesFiltered
+        // Both cards with nothing in them: the header's line alone (T-902).
+        let empty = files.isEmpty && artifacts.isEmpty && !model.vaultLoading
         VStack(alignment: .leading, spacing: Space.md) {
             SectionHeader(title: PageSection.files.title, count: filtered ? "\(files.count + artifacts.count) of \(total)" : "\(files.count + artifacts.count)",
-                          open: model.sectionOpen(.files), tile: (PageSection.files.icon, Ink.section(.files))) {
+                          open: model.sectionOpen(.files), tile: PageSection.files.icon, note: empty ? emptyNote(total: total) : nil) {
                 HeaderSearch(prompt: "Search Files and Artifacts", text: $model.filesSearch)
                     .help("Show the files and artifacts whose title has this (Escape clears)")
                     .uiTestAnchor("search:files")
@@ -32,7 +34,7 @@ struct FilesSection: View {
                     .accessibilityLabel("Import Artifact")
                     .uiTestAnchor("import-artifact")
             }
-            if !model.folded.contains(.files) {
+            if !model.folded.contains(.files), !empty {
                 let layout = width >= Metric.prSideBySide
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: Metric.cardGap))
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Metric.cardGap))
@@ -47,6 +49,18 @@ struct FilesSection: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private func emptyNote(total: Int) -> SectionNote {
+        if total == 0, model.projectFilter.isFiltering, !model.files.isEmpty || !model.artifacts.isEmpty {
+            return SectionNote(text: "Their projects are hidden", link: "Show All") { model.showAllProjects() }
+        }
+        let words = [model.search, model.filesSearch].filter { !$0.isEmpty }.joined(separator: " ")
+        if !words.isEmpty { return SectionNote(text: "No match for “\(words)”") }
+        if model.pinnedOnly { return SectionNote(text: "Nothing pinned", link: "Show All") { model.pinnedOnly = false } }
+        let away = model.putAwayCount
+        if away.files + away.artifacts > 0 { return SectionNote(text: "Their tasks are archived: a search finds them") }
+        return SectionNote(text: "None yet", link: "New File…") { model.beginNewFile() }
     }
 
     private func emptyText(kind: String) -> String {
@@ -93,9 +107,11 @@ private struct ItemGroup: View {
                     CardRows(count: rows.count, limit: PRCards.scrollsPast, rowHeight: Metric.itemRow, inset: PRCards.inset, name: card.rawValue) {
                         VStack(spacing: 0) {
                             ForEach(rows, id: \.self) { route in
-                                ItemRow(route: route)
+                                // Its maker given: a session's change redraws only the rows it made (T-891).
+                                ItemRow(route: route, maker: model.maker(of: route))
+                                    .equatable()
                                     .id(route.selectionKey)
-                                    .overlay(alignment: .bottom) { if route != rows.last { RowRule() } }
+                                    .overlay(alignment: .bottom) { if route != rows.last { RowRule(inset: ItemRow.textInset) } }
                             }
                         }
                     }
@@ -111,27 +127,30 @@ private struct ItemGroup: View {
     }
 }
 
-/// A file or an artifact on one line, as a PR row: dot, its maker's face, kind, title with its project and tags;
-/// its date and a pin in the right columns.
-private struct ItemRow: View {
+/// A file or an artifact on one line, as a PR row without the kind tile (its card says the kind): its maker's face,
+/// title with its project and tags; its date and a pin in the right columns.
+private struct ItemRow: View, Equatable {
+    /// Where its text starts: the row's padding and the face.
+    static var textInset: CGFloat { Space.sm + Metric.faceRow + Space.sm }
+
     let route: ModalRoute
+    /// The session that made it.
+    let maker: SessionItem?
     @Environment(AppModel.self) private var model
     @State private var hovering = false
+
+    /// Redrawn when its maker's face or name change, not at each of its tool calls.
+    static func == (a: ItemRow, b: ItemRow) -> Bool { a.route == b.route && a.maker.map(SessionFace.Shown.init) == b.maker.map(SessionFace.Shown.init) }
 
     var body: some View {
         let _ = PerfCount.count("item row body")
         let item = model.listed(route)
         HStack(spacing: Space.sm) {
-            RowLead {
-                Group {
-                    if let maker = model.maker(of: route) { SessionFace(maker, size: Metric.faceRow, badged: false) } else { FaceStack(sessions: [], size: Metric.faceRow) }
-                }
-                .frame(width: Metric.faceRow, height: Metric.faceRow)
-                .uiTestAnchor("file-face:\(route.selectionKey)")
-            } icon: {
-                KindTile(icon: route.isFile ? .fileTile : .artifact, tint: route.isFile ? Ink.fileTile : Ink.artifactTile)
-                    .accessibilityLabel(route.isFile ? "File" : "Artifact")
+            Group {
+                if let maker { SessionFace(maker, size: Metric.faceRow, badged: false) } else { FaceStack(sessions: [], size: Metric.faceRow) }
             }
+            .frame(width: Metric.faceRow, height: Metric.faceRow)
+            .uiTestAnchor("file-face:\(route.selectionKey)")
             HStack(spacing: Space.sm) {
                 HStack(spacing: Space.xs) {
                     ReminderMark(route: route)
@@ -178,7 +197,7 @@ private struct ItemRow: View {
 
     private func detail(_ item: AppModel.ListedItem) -> String {
         let when = item.date.formatted(.relative(presentation: .named))
-        guard let maker = model.maker(of: route) else { return when }
+        guard let maker else { return when }
         return "\(maker.name) · \(when)"
     }
 }

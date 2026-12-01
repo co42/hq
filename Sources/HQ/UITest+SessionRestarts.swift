@@ -46,6 +46,26 @@ extension UITest {
         await ui.until(2) { model.ghosttyLog.count > cleared }
         await check("and it types /clear in its terminal, its input emptied first, with no alert",
                     model.ghosttyLog.dropFirst(cleared) == ["clear the input, then type /clear in /dev/ttys901"], "\(model.ghosttyLog.dropFirst(cleared))")
+        // Rename… (T-905): on at its prompt, off while it works; its window edits the name in place, Return types /rename.
+        let idleRename = menu(idle)?.items.first { $0.title == "Rename…" }, busyRename = menu(busy)?.items.first { $0.title == "Rename…" }
+        await check("Rename… is on at its prompt, off while it works (T-905)", idleRename?.isEnabled == true && busyRename?.isEnabled == false,
+                    "\(String(describing: idleRename?.isEnabled)) \(String(describing: busyRename?.isEnabled))")
+        if let renameMenu = menu(idle), let index = renameMenu.items.firstIndex(where: { $0.title == "Rename…" }) { renameMenu.performActionForItem(at: index) }
+        await ui.until(3) { (ui.window.attachedSheet?.firstResponder as? NSTextView)?.string == "Restart idle" }
+        let field = ui.window.attachedSheet?.firstResponder as? NSTextView
+        await check("it opens the session's window with its name in a field, the keyboard in it", model.modal == .session(idle)
+                    && ui.anchor("session-name-field") != nil && field?.string == "Restart idle", String(describing: model.modal))
+        let renaming = model.ghosttyLog.count
+        field?.selectAll(nil)
+        field?.insertText("Restart renamed", replacementRange: NSRange(location: NSNotFound, length: 0))
+        field?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        await ui.until(2) { model.ghosttyLog.count > renaming }
+        await check("Return types /rename in its terminal, its input emptied first, and the window shows the name",
+                    model.ghosttyLog.dropFirst(renaming) == ["clear the input, then type /rename Restart renamed in /dev/ttys901"]
+                    && model.session(idle)?.name == "Restart renamed" && model.renamingSession == nil,
+                    "\(model.ghosttyLog.dropFirst(renaming)) \(model.session(idle)?.name ?? "-")")
+        model.closeModal()
+        await ui.until(2) { ui.window.attachedSheet == nil }
         await ui.until(2) { MenuState.shared.restartIdleCount == 1 }
         await check("the Session menu's Restart Idle Sessions counts the idle one only", MenuState.shared.restartIdleCount == 1)
 

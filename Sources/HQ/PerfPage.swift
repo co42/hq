@@ -80,7 +80,10 @@ enum PerfPage {
 
     /// A session's tool input changed 30 times, 100 ms apart: what each tool call costs the page.
     private static func updates(_ model: AppModel, _ round: Int) async -> Stall.Result {
-        guard let id = (model.gridSessions.first { $0.isRunning } ?? model.gridSessions.first)?.id else { return Stall.Result(steps: [0]) }
+        // A working session's, as tool calls come: one that waits on the user makes none.
+        let sessions = model.gridSessions
+        guard let id = (sessions.first { $0.isRunning && !$0.status.needsYou } ?? sessions.first { $0.isRunning } ?? sessions.first)?.id
+        else { return Stall.Result(steps: [0]) }
         return await Stall.measure((1...30).map { n in {
             guard var item = model.session(id) else { return }
             item.tool = "Bash"
