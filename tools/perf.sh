@@ -12,7 +12,8 @@
 #                               PERF_OPEN=@page: session updates, a scroll and a resize from half the screen to all of
 #                               it, every project shown then one alone, with what ran in each (perf page lines, T-891)
 #          HQ_FOREGROUND=1      the test copy in front: only while you are away, its window moves on your screen
-#        tools/perf.sh --check  the budgets below, on the seed: at rest, then with tool calls coming in. Exit code 1
+#        tools/perf.sh --check  the budgets below, on the seed: at rest, then with tool calls coming in, then the page's
+#                               redraws per tool call. Exit code 1
 #                               over any. Each run adds a line to ~/Library/Developer/HQ/perf-history.tsv.
 set -u
 zmodload zsh/datetime
@@ -34,6 +35,8 @@ budget_busy_cpu=5        # % with tool calls coming in at 10 a second (1.5; 28 b
 budget_launch=2          # s from opening HQ to its window with the tasks shown (0.4 on the user's store and vault, 2026-11-16)
 budget_store=5           # MB of the store and its log after the busy run (the user's held 161 MB of history before it was pruned, 2026-11-16)
 budget_center=300        # ms the main thread holds to open the notification center, the median of its opens (160 on the seed, 2026-11-20, T-683)
+budget_redraws=0         # page, toolbar, PR and file row bodies and task row layouts per 30 tool calls (T-891: were 30, 30, 6, 10 and 9 each)
+budget_update=34         # ms a tool call holds the main thread, the median of 30 (10 to 14 on the user's data, 2026-12-01, T-891)
 
 # "88.9M", "3136 KB", "1.2 GB": megabytes.
 megabytes() {
@@ -157,6 +160,17 @@ if [[ ${1:-} == --check ]]; then
   PERF_OPEN=@center measure 8 6
   center=$(grep -h "center round" $log | sed -E "s/.*open stall ([0-9]+) ms.*/\1/" | sort -n | awk '{v[NR]=$1} END {print NR ? v[int((NR + 1) / 2)] : 9999}')
   verdict "opening the notification center (median)" $center $budget_center ms
+  # A session's tool calls (PERF_OPEN=@page): they redraw no page, toolbar or row (T-891).
+  PERF_OPEN=@page:updates:all measure 8 10
+  updates=$(grep -m1 "perf page round 1, every project, session updates" $log)
+  counted() { local n=$(print -r -- $updates | grep -oE "$1 [0-9]+×" | grep -oE "[0-9]+"); print ${n:-0} }
+  if (( $(counted "outline refresh") < 20 )); then
+    failed=1; print "FAIL tool calls: the page took no update (\"${updates:-no perf page line}\")"
+  else
+    verdict "page, toolbar and row redraws per 30 tool calls" \
+      $(( $(counted "page body") + $(counted "toolbar body") + $(counted "PR row body") + $(counted "item row body") + $(counted "row layout") )) $budget_redraws redraws
+    verdict "a tool call's main-thread hold (median of 30)" $(print -r -- $updates | sed -E 's/.*median ([0-9]+).*/\1/') $budget_update ms
+  fi
   mkdir -p ${perf_history:h}
   [[ -f $perf_history ]] || print "date\tcommit\trest cpu %\tmemory MB\tpeak MB\tgpu MB\tbusy cpu %" >| $perf_history
   commit=$(git -C ${0:A:h:h} rev-parse --short HEAD 2>/dev/null)$(git -C ${0:A:h:h} diff --quiet 2>/dev/null || print +)
