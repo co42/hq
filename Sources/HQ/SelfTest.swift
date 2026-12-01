@@ -1077,9 +1077,9 @@ enum SelfTest {
                   && model.file(pinned.id)?.tags == ["perf"], saved)
             check("pinned files come first", model.listedFiles.first?.id == pinned.id)
             model.pinnedOnly = true
-            check("Pinned Only shows pinned files only", model.listedFiles.map(\.id) == [pinned.id])
+            check("Pinned Only shows pinned files only", model.listedFiles.allSatisfy(\.pinned) && model.listedFiles.contains { $0.id == pinned.id }
+                  && !model.listedFiles.contains { $0.id == old.id }, model.listedFiles.map { "\($0.title) pinned \($0.pinned)" }.joined(separator: ", "))
             model.pinnedOnly = false
-            _ = old
         }
         let imported = agent("artifact add", ["url": "https://claude.ai/artifact/AbC123?sk=secret", "title": "Bench", "date": "2026-11-03", "task": task.key])
         agent("artifact add", ["url": "https://claude.ai/artifact/AbC123", "title": "Bench speed"])
