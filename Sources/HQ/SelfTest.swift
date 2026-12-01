@@ -58,6 +58,7 @@ enum SelfTest {
             await sessionFixChecks(model)
             await vaultChecks(model)
             await archiveChecks(model)
+            await projectArchiveChecks(model)
             await cliChecks(model)
             await cliFixChecks(model)
             await roleChecks(model)
