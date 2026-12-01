@@ -52,6 +52,7 @@ struct ProjectPicker: View {
                 .focused($focused)
                 .onSubmit { finish() }
                 .onExitCommand { naming = false }
+                .preference(key: OwnsEscape.self, value: focused)
                 .onChange(of: focused) { if !focused { finish() } }
                 .onInWindow { focused = true }
         } else {
@@ -160,6 +161,7 @@ struct TagAdder: View {
                 }
                 .onSubmit { commit(again: true) }
                 .onExitCommand { draft = ""; adding = false }
+                .preference(key: OwnsEscape.self, value: focused)
                 .onChange(of: focused) { if !focused { commit(again: false) } }
                 .onInWindow { focused = true }
                 .uiTestAnchor("tag-adder-field")

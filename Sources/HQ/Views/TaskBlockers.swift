@@ -47,6 +47,7 @@ struct TaskBlockers: View {
                     reason = task.blockedReason ?? ""
                     typing = false
                 }
+                .preference(key: OwnsEscape.self, value: typing)
                 .onChange(of: typing) { if !typing { save() } }
                 .onAppear { reason = task.blockedReason ?? "" }
                 .onChange(of: task.blockedReason) { if !typing { reason = task.blockedReason ?? "" } }

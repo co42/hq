@@ -108,6 +108,15 @@ struct OwnsEscape: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
+extension ModalHost {
+    /// The AppKit view with a sheet's keyboard ends its own edit on Escape: a description's editor, a task's title, selected subtasks.
+    static func takesEscape(_ responder: NSResponder?) -> Bool {
+        if responder is MarkdownEditor.EditorTextView || (responder as? NSTextView)?.editedTitle != nil { return true }
+        if let outline = responder as? TaskOutlineView { return !outline.selectedRowIndexes.isEmpty }
+        return false
+    }
+}
+
 /// Close, Back, the title, then the kind's actions.
 private struct ModalHeader: View {
     let route: ModalRoute?

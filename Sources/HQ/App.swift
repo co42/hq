@@ -101,47 +101,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             MainActor.assumeIsolated { self?.model.syncMenu() }
         }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
-            let key = event.charactersIgnoringModifiers?.lowercased()
-            // ⌃⌘A is Task › Archive or Unarchive, never Go › Archive (⇧⌘A), which AppKit falls to while the item is off.
-            // The outline's rows and titles take it themselves.
-            if flags == [.command, .control], key == "a", let model = self?.model {
-                if model.outlineKeyboard != .none, model.modal == nil { return event }
-                model.archiveFromKeys()
-                return nil
-            }
-            // A web page's find bar: ⌘G and ⇧⌘G, whatever state the menus were built in; Escape closes it, never the sheet,
-            // the page or its field having the keyboard (T-876).
-            if let find = self?.model.webFind, find.shown, let sheet = find.web?.window,
-               event.window === sheet || event.window === sheet.sheetParent {
-                if key == "g", flags == .command || flags == [.command, .shift] {
-                    if flags.contains(.shift) { find.previous() } else { find.next() }
-                    return nil
-                }
-                if event.keyCode == 53, flags.isEmpty {
-                    find.close()
-                    return nil
-                }
-            }
-            guard flags == .command else { return event }
-            // ⌘B, ⌘I and ⌘K mark a markdown editor's selection before the menus and the views see them (T-513).
-            if let editor = self?.model.keyboardEditor(), editor.format(key) { return nil }
-            // An expanded diagram's zoom, whatever state the menus were built in (T-490).
-            if self?.model.diagramShown == true, let zoom = self?.model.diagramZoom {
-                switch key {
-                case "+", "=": zoom.step(1); return nil
-                case "-": zoom.step(-1); return nil
-                case "9": zoom.fit(); return nil
-                default: break
-                }
-            }
-            switch key {
-            case "p": self?.toggleQuickOpen()
-            case "=": self?.model.zoom(by: 1)
-            default: return event
-            }
+            guard let event = self?.handleKey(event) else { return nil }
+            return Store.background ? Self.viewsFirst(event) : event
+        }
+    }
+
+    /// The keys HQ takes before the views and the menu bar see them: nil for one it took.
+    private func handleKey(_ event: NSEvent) -> NSEvent? {
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        // ⌃⌘A is Task › Archive or Unarchive, never Go › Archive (⇧⌘A), which AppKit falls to while the item is off.
+        // The outline's rows and titles take it themselves.
+        if flags == [.command, .control], key == "a" {
+            if model.outlineKeyboard != .none, model.modal == nil { return event }
+            model.archiveFromKeys()
             return nil
         }
+        // A web page's find bar: ⌘G and ⇧⌘G, whatever state the menus were built in; Escape closes it, never the sheet,
+        // the page or its field having the keyboard (T-876).
+        if let find = model.webFind, find.shown, let sheet = find.web?.window,
+           event.window === sheet || event.window === sheet.sheetParent {
+            if key == "g", flags == .command || flags == [.command, .shift] {
+                if flags.contains(.shift) { find.previous() } else { find.next() }
+                return nil
+            }
+            if event.keyCode == 53, flags.isEmpty {
+                find.close()
+                return nil
+            }
+        }
+        // In a sheet, the AppKit view that ends its own edit on Escape takes it before SwiftUI's shortcuts, the header's Close (T-889).
+        if event.keyCode == 53, flags.isEmpty, let window = event.window, let sheet = window.attachedSheet ?? (window.sheetParent != nil ? window : nil),
+           let responder = sheet.firstResponder, ModalHost.takesEscape(responder) {
+            responder.keyDown(with: event)
+            return nil
+        }
+        guard flags == .command else { return event }
+        // ⌘B, ⌘I and ⌘K mark a markdown editor's selection before the menus and the views see them (T-513).
+        if let editor = model.keyboardEditor(), editor.format(key) { return nil }
+        // An expanded diagram's zoom, whatever state the menus were built in (T-490).
+        if model.diagramShown {
+            let zoom = model.diagramZoom
+            switch key {
+            case "+", "=": zoom.step(1); return nil
+            case "-": zoom.step(-1); return nil
+            case "9": zoom.fit(); return nil
+            default: break
+            }
+        }
+        switch key {
+        case "p": toggleQuickOpen()
+        case "=": model.zoom(by: 1)
+        default: return event
+        }
+        return nil
+    }
+
+    /// A background copy has no key window, so AppKit would offer a key to the menu bar before the window's views, whose
+    /// items keep keys SwiftUI hasn't taken off yet: the views first, as in an active app (T-866).
+    private static func viewsFirst(_ event: NSEvent) -> NSEvent? {
+        guard NSApp.keyWindow == nil, let window = event.window else { return event }
+        return (window.attachedSheet ?? window).performKeyEquivalent(with: event) ? nil : event
     }
 
     /// Beside a running HQ, SwiftUI doesn't open a test run's window at launch: Window › HQ does,
