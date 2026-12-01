@@ -1439,6 +1439,8 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
             }
             current[parent] = list
         }
+        // The heights change in the same update as the rows: a second update of the rows sliding left a row view behind (T-807).
+        outline.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<outline.numberOfRows))
         outline.endUpdates()
     }
 

@@ -229,6 +229,12 @@ enum UITest {
                 parent = container.superview
             }
         }
+        // A row view a table no longer tracks stays where its row was (T-807).
+        for (_, view) in views {
+            guard let row = view as? NSTableRowView, let table = row.superview as? NSTableView, !row.isHidden, row.alphaValue > 0,
+                  table.row(for: row) < 0 else { continue }
+            outside.append("a row view \(type(of: table)) no longer tracks")
+        }
         record("after \(group), every clickable on screen sits inside its containers (\(checked))", outside.isEmpty,
               Set(outside).sorted().prefix(6).joined(separator: "; "))
     }
