@@ -328,12 +328,11 @@ struct CockpitToolbar: ToolbarContent {
             .uiTestAnchor("new")
             .help("New task (⌘N), file, session or reminder (⌃⌘R)")
         }
-        // The Projects filter (T-863): in New's glass at rest, on its own accent glass while it filters.
+        // The Projects filter (T-863): in the bell and New's glass, filtering or not (T-899).
         ToolbarItem(id: "projects", placement: .navigation) {
             ProjectsButton()
                 .id(zoom)
         }
-        .sharedBackgroundVisibility(model.projectFilter.isFiltering ? .hidden : .automatic)
         // Who waits (T-655): after New, on its own orange glass, only while something waits.
         let waiting = model.waitingItems
         if !waiting.isEmpty {

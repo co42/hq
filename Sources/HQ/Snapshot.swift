@@ -101,10 +101,15 @@ enum Snapshot {
                 model.prFilter = .all
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
             },
-            // The Projects filter on (T-863): Registry and CDN hidden, the button tinted with "N of M".
+            // The Projects filter on (T-863): Registry and CDN hidden, "N of M" in the bell and New's glass (T-899).
             Page(name: "cockpit-projects") { model in
                 reset(model)
                 model.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")])
+            },
+            // One project shown: its name in the same glass (T-899).
+            Page(name: "cockpit-project-one") { model in
+                reset(model)
+                model.projectFilter = .only([AppModel.projectKey("HQ")])
             },
             // Files open past twenty rows: they scroll inside the card, scrolled a little so both edges fade (T-527).
             Page(name: "cockpit-files-open") { model in

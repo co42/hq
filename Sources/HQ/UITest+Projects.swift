@@ -44,7 +44,47 @@ extension UITest {
         if let menu = menu(), let index = menu.items.firstIndex(where: { $0.title == "Show All" }) { menu.performActionForItem(at: index) }
         await ui.until(2) { hidden.allSatisfy { ui.anchor("card-face:\($0.id)") != nil } }
         await check("Show All brings them back", model.projectFilter == .all && hidden.allSatisfy { ui.anchor("card-face:\($0.id)") != nil })
-        // The button goes back into New's glass with an animation: the checks after the group see the toolbar at rest.
+        await projectsGlass(model, ui)
+    }
+
+    /// The button stays in the bell and New's glass in every state, at both widths; a long project name is cut (T-899).
+    private static func projectsGlass(_ model: AppModel, _ ui: Driver) async {
+        let long = "A project with a name long enough to crowd the toolbar"
+        let links = model.projectLinks
+        model.projectLinks[AppModel.projectKey(long)] = StoredProject(name: long, links: ProjectLinks())
+        defer { model.projectLinks = links }
+        // The toolbar's glass group an anchored item sits in (AppKit's platter view).
+        func platter(_ name: String) -> NSView? {
+            var view = UITest.anchors[name]?.compactMap(\.view).last { $0.window === ui.window }
+            while let current = view, !String(describing: type(of: current)).contains("ToolbarPlatter") { view = current.superview }
+            return view
+        }
+        let hiding = model.projectFilterKeys.first ?? ProjectFilter.defaultKey
+        let states: [(String, ProjectFilter)] = [("at rest", .all), ("one hidden", .hiding([hiding])), ("one shown", .only([AppModel.projectKey("HQ")])),
+                                                 ("a long name shown", .only([AppModel.projectKey(long)]))]
+        // Uncut, the long name alone would be this wide.
+        let uncut = (long as NSString).size(withAttributes: [.font: KitType.titleStrong.nsFont]).width
+        let original = ui.window.frame
+        for width in [1504, 756] as [CGFloat] {
+            guard let screen = ui.window.screen?.visibleFrame, screen.width >= width else {
+                skip("the Projects button stays in the toolbar's glass at \(Int(width)) pt", because: "the screen is narrower")
+                continue
+            }
+            ui.window.setFrame(NSRect(x: max(screen.minX, min(original.minX, screen.maxX - width)), y: original.minY, width: width, height: original.height), display: true)
+            await ui.until(2) { abs(model.windowSize.width - width) < 1 }
+            for (name, filter) in states {
+                model.projectFilter = filter
+                await ui.settle(0.6)
+                let frame = UITest.anchors["projects"]?.compactMap(\.view).last { $0.window === ui.window }?.frame ?? .zero
+                // The button: its words, their padding and the menu's own inset, a toolbar item's height.
+                await check("at \(Int(width)) pt, \(name), the Projects button sits in the bell and New's glass, a long name cut",
+                            platter("projects") != nil && platter("projects") === platter("bell") && platter("bell") === platter("new")
+                            && frame.width <= Metric.projectsLabel + 2 * Space.sm + Metric.sectionBarItem && frame.width < uncut,
+                            "\(model.projectFilterLabel ?? "no label"), \(Int(frame.width)) pt wide, platters \(String(describing: platter("bell")?.frame)) \(String(describing: platter("projects")?.frame))")
+            }
+        }
+        model.projectFilter = .all
+        ui.window.setFrame(original, display: true)
         await ui.settle(0.5)
     }
 }

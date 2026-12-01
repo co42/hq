@@ -28,8 +28,6 @@ enum Ink {
     static let needsYouFill = Color(nsColor: .systemOrange).opacity(0.13)
     /// The tint of the toolbar's who waits (T-655).
     static let needsYouGlass = Color(nsColor: .systemOrange).opacity(0.3)
-    /// The toolbar's Projects button while it filters (T-863): accent glass, as who waits is orange.
-    static let filterGlass = Color(nsColor: .controlAccentColor).opacity(0.22)
     /// Stopped on an error.
     static let failed = Color(nsColor: .systemRed)
     static let failedNS = NSColor.systemRed
@@ -320,6 +318,8 @@ nonisolated enum Metric {
     /// A window at least this wide has room for the section bar in the toolbar, between New and the search.
     static var sectionBarWindow: CGFloat { 960 * Zoom.factor }
     static var sectionBarItem: CGFloat { 28 * Zoom.factor }
+    /// The widest the Projects button's words get while it filters: a long project name is cut (T-899).
+    static var projectsLabel: CGFloat { 160 * Zoom.factor }
     /// The color dot in a project's or a tag's chip.
     static var labelDot: CGFloat { 6 * Zoom.factor }
     /// Faces.

@@ -3,8 +3,8 @@ import HQKit
 import SwiftUI
 
 /// The toolbar's Projects button (DESIGN.md §3, T-863): its menu lists every project, Default last, a check on the
-/// shown ones; a click hides or shows one, ⌥ turns each into Show Only. At rest a plain glyph beside New; while it
-/// filters, its own accent glass with "3 of 7", or the one project's name.
+/// shown ones; a click hides or shows one, ⌥ turns each into Show Only. In the bell and New's glass in every state: at
+/// rest a plain glyph; while it filters, "3 of 7" or the one project's name in the accent color (T-899).
 struct ProjectsButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
@@ -24,10 +24,12 @@ struct ProjectsButton: View {
                 Label(label, icon: .project, size: Metric.iconRow)
                     .labelStyle(.titleAndIcon)
                     .kitType(.titleStrong)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                     .foregroundStyle(Ink.accentText)
+                    .frame(maxWidth: Metric.projectsLabel)
                     .padding(.horizontal, Space.sm)
                     .frame(minHeight: Metric.sectionBarItem)
-                    .glassEffect(.regular.tint(Ink.filterGlass), in: Capsule())
             } else {
                 Label("Projects", icon: .project, size: Metric.iconToolbar)
             }
