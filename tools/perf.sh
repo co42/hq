@@ -17,9 +17,11 @@
 set -u
 zmodload zsh/datetime
 app="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}"
-store=/tmp/HQ-perf.store
-vault=/tmp/HQ-perf-vault
-log=/tmp/HQ-perf.log
+# PERF_RUN=name: its own store, vault and log (/tmp/HQ-<name>.*), to run beside another.
+run=${PERF_RUN:-perf}
+store=/tmp/HQ-$run.store
+vault=/tmp/HQ-$run-vault
+log=/tmp/HQ-$run.log
 notes="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Notes"
 perf_history="$HOME/Library/Developer/HQ/perf-history.tsv"
 
@@ -96,13 +98,13 @@ measure() {
     hook UserPromptSubmit ',"prompt":"Busy"'
     local tool=Bash
     [[ ${PERF_STATES:-0} == 1 ]] && tool=AskUserQuestion
-    print 0 >| /tmp/HQ-perf.busy
+    print 0 >| /tmp/HQ-$run.busy
     ( n=0; while true; do
         n=$((n + 1))
         hook PreToolUse ",\"tool_name\":\"$tool\",\"tool_input\":{\"command\":\"echo $n\"}"
-        print $n >| /tmp/HQ-perf.busy.new && mv /tmp/HQ-perf.busy.new /tmp/HQ-perf.busy; sleep $(( 1.0 / PERF_BUSY ))
+        print $n >| /tmp/HQ-$run.busy.new && mv /tmp/HQ-$run.busy.new /tmp/HQ-$run.busy; sleep $(( 1.0 / PERF_BUSY ))
         hook PostToolUse ",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo $n\"}"
-        print $n >| /tmp/HQ-perf.busy.new && mv /tmp/HQ-perf.busy.new /tmp/HQ-perf.busy; sleep $(( 1.0 / PERF_BUSY ))
+        print $n >| /tmp/HQ-$run.busy.new && mv /tmp/HQ-$run.busy.new /tmp/HQ-$run.busy; sleep $(( 1.0 / PERF_BUSY ))
       done ) &
     busy=$!
   fi
@@ -115,7 +117,7 @@ measure() {
   events=0
   if [[ -n $busy ]]; then
     kill $busy
-    local sent=$(cat /tmp/HQ-perf.busy 2>/dev/null)
+    local sent=$(cat /tmp/HQ-$run.busy 2>/dev/null)
     events=$(( ${sent:-0} * 2 ))
   fi
   if [[ ${PERF_SEED:-0} == 1 ]]; then
