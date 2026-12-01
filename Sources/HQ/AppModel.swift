@@ -889,7 +889,9 @@ final class MenuState: ObservableObject {
     /// What Remind Me… acts on: the open or selected task, PR, file or artifact.
     @Published private(set) var remindable: ModalRoute?
 
-    func update(model: AppModel) {
+    func update(model: AppModel) { PerfCount.time("menu state") { updateNow(model: model) } }
+
+    private func updateNow(model: AppModel) {
         func set<T: Equatable>(_ path: ReferenceWritableKeyPath<MenuState, T>, _ value: T) {
             if self[keyPath: path] != value { self[keyPath: path] = value }
         }

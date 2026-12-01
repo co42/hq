@@ -8,7 +8,10 @@
 #          PERF_STATES=1        each tool call a question: the session goes from working to waiting and back
 #          PERF_SAMPLE=<file>   a call tree of the measured seconds, from sample(1)
 #          PERF_OPEN=<title>    opens that note, scrolls it to its end and back, closes it, round after round; prints
-#                               each round's times (perf open lines); PERF_OPEN=@center opens the notification center
+#                               each round's times (perf open lines); PERF_OPEN=@center opens the notification center;
+#                               PERF_OPEN=@page: session updates, a scroll and a resize from half the screen to all of
+#                               it, every project shown then one alone, with what ran in each (perf page lines, T-891)
+#          HQ_FOREGROUND=1      the test copy in front: only while you are away, its window moves on your screen
 #        tools/perf.sh --check  the budgets below, on the seed: at rest, then with tool calls coming in. Exit code 1
 #                               over any. Each run adds a line to ~/Library/Developer/HQ/perf-history.tsv.
 set -u
@@ -48,6 +51,7 @@ measure() {
   rm -rf $vault $store.d && mkdir -p $vault $store.d
   local env=(--env APP_STORE=$store --env HQ_VAULT=$vault --env HQ_GITHUB=fixtures --env HQ_LAUNCH_LOG=1)
   [[ -n ${PERF_OPEN:-} ]] && env+=(--env "HQ_PERF_OPEN=$PERF_OPEN")
+  [[ ${HQ_FOREGROUND:-0} == 1 ]] && env+=(--env HQ_FOREGROUND=1)
   if [[ ${PERF_SEED:-0} == 1 ]]; then
     mkdir -p $vault/hq/tasks $vault/hq/files
     env+=(--env APP_SEED=1)
@@ -64,10 +68,15 @@ measure() {
     cp -R "$notes/hq" $vault/
     # Its notifications and preferences too, as your HQ has them: the projects it hides among them (T-867).
     cp "$HOME/Library/Application Support/HQ/notifications.json" $store.d/ 2>/dev/null
+    # GitHub's last answer, as your HQ shows it; never asked again.
+    cp "$HOME/Library/Application Support/HQ/github.json" $store.d/ 2>/dev/null
+    env[${env[(i)HQ_GITHUB=fixtures]}]=HQ_GITHUB=cache
     env+=(--env HQ_PREFS=copy)
   fi
   local opened=$EPOCHREALTIME
-  open -g -n "$app" $env --stdout $log --stderr $log --args -ApplePersistenceIgnoreState YES
+  local front=(-g)
+  [[ ${HQ_FOREGROUND:-0} == 1 ]] && front=()
+  open $front -n "$app" $env --stdout $log --stderr $log --args -ApplePersistenceIgnoreState YES
   # The test copy is the process with its store open: other test copies may start beside it.
   local pid=""
   for _ in {1..50}; do

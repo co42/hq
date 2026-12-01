@@ -23,6 +23,7 @@ struct MenuBarMenu: View {
             model.beginReminder()
         }
         Divider()
+        let _ = PerfCount.count("menu bar menu body")
         let rows = model.menuBarRows
         Menu("Focus") {
             ForEach(rows, id: \.session.id) { row in

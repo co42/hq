@@ -42,6 +42,8 @@ final class GitHubService {
 
     init(model: AppModel) {
         self.model = model
+        // A perf run on copies of the user's data (tools/perf.sh): their last answer, never asked again.
+        if ProcessInfo.processInfo.environment["HQ_GITHUB"] == "cache", Store.isOverridden { model.github = Self.loadCache(); return }
         if Self.usesFixtures { return }
         model.github = Self.loadCache()
         let center = NotificationCenter.default

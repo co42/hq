@@ -1029,7 +1029,9 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     // MARK: Updates
 
     /// The model changed: structure as a diff with animations, content in place.
-    func refresh() {
+    func refresh() { PerfCount.time("outline refresh") { refreshNow() } }
+
+    private func refreshNow() {
         // Rows hold still until AppKit ends the drag: it closes the drop gap on the rows it had, after the drop elsewhere
         // and after a refused drag's image slides back, with the button already up (T-353).
         guard dragged.isEmpty else { return holdUntilDragEnds() }

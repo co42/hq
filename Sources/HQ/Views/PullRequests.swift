@@ -493,6 +493,7 @@ struct PRRow: View {
     @State private var hovering = false
 
     var body: some View {
+        let _ = PerfCount.count("PR row body")
         let waits = model.waitsForReview(item)
         let task = model.tasks(linking: item.url).first
         let sessions = model.byImportance(model.sessions(onPullRequest: item, includeEnded: true))

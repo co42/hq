@@ -119,6 +119,7 @@ private struct ItemRow: View {
     @State private var hovering = false
 
     var body: some View {
+        let _ = PerfCount.count("item row body")
         let item = model.listed(route)
         HStack(spacing: Space.sm) {
             RowLead {

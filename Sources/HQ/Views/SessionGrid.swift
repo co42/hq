@@ -140,6 +140,10 @@ struct SessionGrid: NSViewRepresentable {
 
         /// New or removed cards reload; a change inside cards only redraws them. Under a drag, no card comes or goes.
         func apply(_ sessions: [SessionItem], width: CGFloat, now: Date, selected: String?, open: String?) {
+            PerfCount.time("grid apply") { applyNow(sessions, width: width, now: now, selected: selected, open: open) }
+        }
+
+        private func applyNow(_ sessions: [SessionItem], width: CGFloat, now: Date, selected: String?, open: String?) {
             guard let grid else { return }
             self.now = now
             latest = (sessions, width, selected, open)

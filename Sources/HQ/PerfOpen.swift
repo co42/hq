@@ -8,6 +8,7 @@ enum PerfOpen {
     static func start(_ model: AppModel) {
         guard Store.isOverridden, let title = ProcessInfo.processInfo.environment["HQ_PERF_OPEN"], !title.isEmpty else { return }
         if title == "@center" { return center(model) }
+        if title.hasPrefix("@page") { return PerfPage.start(model, only: title.split(separator: ":").dropFirst().map(String.init)) }
         Task { @MainActor in
             var file: FileItem?
             for _ in 0..<300 where file == nil {

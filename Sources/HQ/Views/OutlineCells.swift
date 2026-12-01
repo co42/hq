@@ -713,6 +713,7 @@ final class TaskCell: NSTableCellView {
     required init?(coder: NSCoder) { fatalError() }
 
     func show(model: AppModel, id: Int, coordinator: OutlineCoordinator, hovered: Bool) {
+        PerfCount.count("row dress")
         guard let task = model.task(id) else { return }
         self.model = model
         self.coordinator = coordinator
@@ -1488,8 +1489,10 @@ struct DescriptionBlock: View {
 
     /// The block's height at a width, for the row.
     @MainActor static func measure(model: AppModel, id: Int, width: CGFloat) -> CGFloat {
-        let controller = NSHostingController(rootView: DescriptionBlock(id: id).environment(model).frame(width: width))
-        return ceil(controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        PerfCount.time("description measure") {
+            let controller = NSHostingController(rootView: DescriptionBlock(id: id).environment(model).frame(width: width))
+            return ceil(controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        }
     }
 
     /// The description's editor in the outline, in place of its text with an accent outline as in the task's window.

@@ -26,6 +26,7 @@ struct CockpitView: View {
     }
 
     var body: some View {
+        let _ = PerfCount.count("page body")
         @Bindable var model = model
         // Sizes read `Zoom.factor`, which SwiftUI doesn't observe: read here, each step makes the page again at once.
         let zoom = model.zoom
@@ -299,6 +300,7 @@ struct CockpitToolbar: ToolbarContent {
     @Environment(AppModel.self) private var model
 
     var body: some ToolbarContent {
+        let _ = PerfCount.count("toolbar body")
         if sections {
             ToolbarItem(id: "sections", placement: .principal) {
                 SectionBar(tops: tops, go: go)
