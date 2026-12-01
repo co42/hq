@@ -852,6 +852,7 @@ enum Snapshot {
             }
             try? await Task.sleep(for: .milliseconds(500))
         }
+        print("SNAPSHOT \(path): the capture failed: \(whyNoCapture(window))")
         guard let view = window.contentView?.superview ?? window.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             fail("\(path): the capture failed")
@@ -864,8 +865,17 @@ enum Snapshot {
         }
     }
 
-    /// The window and its sheet as the window server draws them, at the screen's pixel scale.
+    /// What a failed capture saw of the window, for the log.
+    static func whyNoCapture(_ window: NSWindow) -> String {
+        let screen = window.screen.map { "\(Int($0.frame.width))×\(Int($0.frame.height))" } ?? "none"
+        return "on the active Space \(window.isOnActiveSpace), visible \(window.isVisible), occluded \(!window.occlusionState.contains(.visible)), "
+            + "screen \(screen), frame \(Int(window.frame.minX)),\(Int(window.frame.minY)) \(Int(window.frame.width))×\(Int(window.frame.height)), sheet \(window.attachedSheet != nil)"
+    }
+
+    /// The window and its sheet as the window server draws them, at the screen's pixel scale. In the background the
+    /// window is ordered back first, which brings it to the active Space: on one screen the user may be on another.
     static func grab(_ window: NSWindow) async -> CGImage? {
+        if Store.background { window.orderBack(nil) }
         guard let content = try? await SCShareableContent.currentProcess,
               let shared = content.windows.first(where: { $0.windowID == CGWindowID(window.windowNumber) }) else { return nil }
         let filter = SCContentFilter(desktopIndependentWindow: shared)

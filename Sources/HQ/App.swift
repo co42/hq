@@ -339,12 +339,14 @@ enum Store {
     /// When each of those activations came: the UI test group that ran, the key window, the event.
     static var stolenFocusWhen: [String] = []
 
-    /// Where test runs put their window: the user's second screen when there is one, else nil.
-    static var testScreen: NSScreen? { NSScreen.screens.dropFirst().first }
+    /// Where test runs put their window: the user's second screen when there is one, else nil. HQ_ONE_SCREEN=1 acts as one screen.
+    static var testScreen: NSScreen? {
+        ProcessInfo.processInfo.environment["HQ_ONE_SCREEN"] == "1" ? nil : NSScreen.screens.dropFirst().first
+    }
 
     /// A test run's window moves to the second screen when there is one, at its right edge, narrowed to fit it.
     static func moveToTestScreen(_ window: NSWindow) {
-        guard let screen = NSScreen.screens.dropFirst().first?.visibleFrame else { return }
+        guard let screen = testScreen?.visibleFrame else { return }
         let width = min(window.frame.width, screen.width)
         let height = min(window.frame.height, screen.height)
         window.setFrame(NSRect(x: screen.maxX - width, y: screen.maxY - height, width: width, height: height), display: false)
