@@ -87,7 +87,10 @@ extension SelfTest {
                 && note(vault.liveURL(story.id)).body == "Kept **as written**.\n" && model.taskTree.parent(of: step.id) == story.id)
         check("the index lets it go", store.index().entry(story.id) == nil)
         check("unarchived, its file is back on the cards", linked.map { onCards().contains($0.id) } == true)
+        // Cleanup, out of Undo: a test copy's Undo group stays open, so the Undo of Archive below would bring them back (T-865).
+        model.undoManager?.disableUndoRegistration()
         for file in [linked, kept, free].compactMap(\.self) { model.deleteFile(file.id) }
+        model.undoManager?.enableUndoRegistration()
         store.release()
 
         // Undo of Archive puts it back in its place.
@@ -96,6 +99,8 @@ extension SelfTest {
         model.undoManager?.undo()
         await expect("Undo of Archive puts the story back in its place", model.taskTree.top() == order && model.task(step.id) != nil,
                      "\(model.taskTree.top()) for \(order)")
+        let deleted = Set([linked, kept, free].compactMap { $0?.id })
+        check("and only the Archive: the files deleted before it stay deleted (T-865)", !model.files.contains { deleted.contains($0.id) }, model.files.filter { deleted.contains($0.id) }.map(\.title).joined(separator: ", "))
         await settle()
 
         // hq task archive and unarchive.
