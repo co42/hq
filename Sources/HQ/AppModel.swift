@@ -175,7 +175,7 @@ final class AppModel {
     var sessions: [SessionItem] = [] {
         didSet {
             lookupCache = nil
-            sessionsVersion += 1
+            if keepsStructure { keepsStructure = false } else { sessionsStructure += 1 }
             syncMenuSoon()
             saveSessionsSoon()
         }
@@ -197,7 +197,7 @@ final class AppModel {
     /// Pages Claude published, captured from its hooks. Saved at once.
     var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; if artifacts != oldValue { storage?.save(artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
-    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; syncMenuSoon() } }
+    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; githubIndex = nil; syncMenuSoon() } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
     var githubFailing: [String: FailingChecks] = [:]
     /// The web page shown, for Find (⌘F, ⌘G; T-876).
@@ -210,7 +210,7 @@ final class AppModel {
     var slackError: String?
 
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
-    var seen: [String: Date] = [:] { didSet { saveAttentionSoon() } }
+    var seen: [String: Date] = [:] { didSet { saveAttentionSoon(); syncMenuSoon() } }
     /// The notification center's rows, and what it remembers (`notifications.json`).
     var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; saveNoticesSoon(); syncMenuSoon() } }
     var notices: [Notice] {
@@ -280,7 +280,7 @@ final class AppModel {
     }
     /// Draft PRs in Reviews and Needs You: hidden by default, remembered (T-457).
     var reviewDrafts = Prefs.defaults.bool(forKey: "prs.reviewDrafts") {
-        didSet { remember(reviewDrafts, as: "prs.reviewDrafts") }
+        didSet { remember(reviewDrafts, as: "prs.reviewDrafts"); syncMenuSoon() }
     }
     /// GitHub is being asked: the PR section's Refresh turns into a spinner.
     var githubPolling = false
@@ -480,7 +480,13 @@ final class AppModel {
 
     // MARK: Window and health
 
-    var now = Date.now
+    /// The clock, every 30 s: the counts follow it (a reminder comes due).
+    var now = Date.now { didSet { syncMenuSoon() } }
+    /// What the toolbar, the sky, the day's line and the menu bar count, made once a turn after a change (`flushMenu`): a
+    /// session's tool call that changes none of it redraws none of them (T-891).
+    private(set) var counts = PageCounts()
+    /// The sky's mood, on its own: the page and the sky follow it, not every count (`skyMood`).
+    private(set) var mood = SkyMood.calm
     var problem: Problem?
     var lastHookEvent: Date?
     var setup = SetupStatus()
@@ -558,14 +564,18 @@ final class AppModel {
     @ObservationIgnored var treeCache: (version: Int, tree: TaskTree)?
     @ObservationIgnored var flowCache: (version: Int, flow: TaskFlow)?
     @ObservationIgnored var taskIndex: [Int: Int] = [:]
-    @ObservationIgnored var sessionsVersion = 0
-    /// Each session's place in `sessions`, by sessions' version.
+    /// Counts the changes to the sessions' structure (`SessionItem.Structure`): the teams, the grid's and Closed Sessions'
+    /// order and each session's place in `sessions` hold until it moves (T-891).
+    @ObservationIgnored var sessionsStructure = 0
+    /// `put` replaces a session with one of the same structure: the next change of `sessions` keeps it.
+    @ObservationIgnored var keepsStructure = false
+    /// Each session's place in `sessions`, by their structure.
     @ObservationIgnored var sessionIndexCache: (version: Int, index: [String: Int])?
-    /// The grid's sessions and the teams, by sessions' and tasks' versions: an empty session leaves the grid by its tasks (T-891).
-    @ObservationIgnored var gridCache: (versions: [Int], grid: [SessionItem])?
+    /// The grid's sessions and the teams, by the sessions' structure and the tasks' version: tasks keep a session on the grid (T-891).
+    @ObservationIgnored var gridCache: (versions: [Int], grid: [SessionItem.ID])?
     @ObservationIgnored var sessionTreeCache: (versions: [Int], tree: SessionTree)?
     /// Closed Sessions, by the same versions and the clock.
-    @ObservationIgnored var closedCache: (versions: [Int], recent: Date, closed: [SessionItem])?
+    @ObservationIgnored var closedCache: (versions: [Int], recent: Date, closed: [SessionItem.ID])?
     /// The tasks each session works on, by tasks' version.
     @ObservationIgnored var sessionTasksCache: (version: Int, tasks: [String: [Int]])?
     /// Each item's project (`projectLookup`): emptied when what it reads changes.
@@ -576,6 +586,13 @@ final class AppModel {
     @ObservationIgnored var menuPending = false
     /// The data changed since the menus last followed it.
     @ObservationIgnored var menuStale = false
+    /// The sessions on each PR by its URL, and on each repository's branch (`owner/name#branch`, lowercased), by the
+    /// sessions' structure (`sessions(onPullRequest:)`).
+    @ObservationIgnored var prSessionsCache: (version: Int, byLink: [String: [String]], byBranch: [String: [String]])?
+    /// The tasks that link each address, by tasks' version (`tasks(linking:)`).
+    @ObservationIgnored var linkingCache: (version: Int, byURL: [String: [Int]])?
+    /// Each GitHub item's place in `github`, by its URL (`githubItem`).
+    @ObservationIgnored var githubIndex: [String: Int]?
     /// Every task's outputs, by task.
     @ObservationIgnored var outputsCache: [Int: [ModalRoute]]?
     /// Open reminders by the selection key of what they link, the soonest first (T-311).
@@ -830,8 +847,11 @@ final class AppModel {
             menuStale = false
             MenuState.shared.update(model: self)
         }
-        let count = importantCount
-        MenuBarIcon.shared.update(count: count, blinks: bellBreathes)
+        let fresh = PageCounts(self)
+        if fresh != counts { counts = fresh }
+        if fresh.mood != mood { mood = fresh.mood }
+        let count = fresh.needs
+        MenuBarIcon.shared.update(count: count, blinks: fresh.breathes)
         let badge = count > 0 ? "\(count)" : nil
         if NSApp?.dockTile.badgeLabel != badge { NSApp?.dockTile.badgeLabel = badge }
     }

@@ -107,7 +107,9 @@ private struct ItemGroup: View {
                     CardRows(count: rows.count, limit: PRCards.scrollsPast, rowHeight: Metric.itemRow, inset: PRCards.inset, name: card.rawValue) {
                         VStack(spacing: 0) {
                             ForEach(rows, id: \.self) { route in
-                                ItemRow(route: route)
+                                // Its maker given: a session's change redraws only the rows it made (T-891).
+                                ItemRow(route: route, maker: model.maker(of: route))
+                                    .equatable()
                                     .id(route.selectionKey)
                                     .overlay(alignment: .bottom) { if route != rows.last { RowRule(inset: ItemRow.textInset) } }
                             }
@@ -127,20 +129,25 @@ private struct ItemGroup: View {
 
 /// A file or an artifact on one line, as a PR row without the kind tile (its card says the kind): its maker's face,
 /// title with its project and tags; its date and a pin in the right columns.
-private struct ItemRow: View {
+private struct ItemRow: View, Equatable {
     /// Where its text starts: the row's padding and the face.
     static var textInset: CGFloat { Space.sm + Metric.faceRow + Space.sm }
 
     let route: ModalRoute
+    /// The session that made it.
+    let maker: SessionItem?
     @Environment(AppModel.self) private var model
     @State private var hovering = false
+
+    /// Redrawn when its maker's face or name change, not at each of its tool calls.
+    static func == (a: ItemRow, b: ItemRow) -> Bool { a.route == b.route && a.maker.map(SessionFace.Shown.init) == b.maker.map(SessionFace.Shown.init) }
 
     var body: some View {
         let _ = PerfCount.count("item row body")
         let item = model.listed(route)
         HStack(spacing: Space.sm) {
             Group {
-                if let maker = model.maker(of: route) { SessionFace(maker, size: Metric.faceRow, badged: false) } else { FaceStack(sessions: [], size: Metric.faceRow) }
+                if let maker { SessionFace(maker, size: Metric.faceRow, badged: false) } else { FaceStack(sessions: [], size: Metric.faceRow) }
             }
             .frame(width: Metric.faceRow, height: Metric.faceRow)
             .uiTestAnchor("file-face:\(route.selectionKey)")
@@ -190,7 +197,7 @@ private struct ItemRow: View {
 
     private func detail(_ item: AppModel.ListedItem) -> String {
         let when = item.date.formatted(.relative(presentation: .named))
-        guard let maker = model.maker(of: route) else { return when }
+        guard let maker else { return when }
         return "\(maker.name) · \(when)"
     }
 }

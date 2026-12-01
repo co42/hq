@@ -644,8 +644,8 @@ final class TaskCell: NSTableCellView {
     let reason = NSTextField(labelWithString: "")
     private let reasonMark = NSImageView()
     /// A top-level task's progress, under its title.
-    private(set) var storyHost: NSHostingView<AnyView>?
-    private(set) var descriptionHost: NSHostingView<AnyView>?
+    private(set) var storyHost: NSHostingView<HostedRow>?
+    private(set) var descriptionHost: NSHostingView<HostedRow>?
     /// The task's PRs, issues, files, artifacts, Slack messages and web pages, at the line's end.
     let links = LinkTokensView()
     /// Under its controls: the plate under the pointer (DESIGN.md §12, Hover).
@@ -750,13 +750,17 @@ final class TaskCell: NSTableCellView {
         reason.toolTip = because
         shownDescription = coordinator.descriptionShown(id)
         stack = Self.stack(model, id, size: size, description: shownDescription)
+        // Its hosted views observe the model themselves: made again only for another task (T-891).
         if stack.story {
-            let view = AnyView(StorySummary(id: id).environment(model))
-            if let storyHost { storyHost.rootView = view } else {
-                let host = NSHostingView(rootView: view)
-                host.sizingOptions = []
-                addSubview(host)
-                storyHost = host
+            if let storyHost, storyHost.rootView.id == id {} else {
+                let view = HostedRow(id: id, view: AnyView(StorySummary(id: id).environment(model)))
+                PerfCount.count("row host")
+                if let storyHost { storyHost.rootView = view } else {
+                    let host = NSHostingView(rootView: view)
+                    host.sizingOptions = []
+                    addSubview(host)
+                    storyHost = host
+                }
             }
         } else if let storyHost {
             storyHost.removeFromSuperview()
@@ -783,12 +787,19 @@ final class TaskCell: NSTableCellView {
         }
         reminderMark.isHidden = reminderNotice == nil
         fold.isHidden = !expandable
-        fold.image = (self.open ? KitIcon.disclosed : KitIcon.disclosure).nsImage(.mark)
+        // An image set again measures the button again: only when it changes.
+        if foldShown != self.open {
+            foldShown = self.open
+            fold.image = (self.open ? KitIcon.disclosed : KitIcon.disclosure).nsImage(.mark)
+        }
         fold.toolTip = self.open ? "Hide its subtasks (←)" : "Show its subtasks (→)"
         fold.setAccessibilityLabel(fold.toolTip ?? "")
         let filtered = model.storyFilter.contains(id)
         filter.isHidden = !filterable
-        filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark)
+        if filterShown != filtered {
+            filterShown = filtered
+            filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark)
+        }
         filter.contentTintColor = filtered ? Ink.accentNS : Ink.secondaryTextNS
         filter.layer?.backgroundColor = filtered ? Ink.markOnNS.cgColor : nil
         filter.toolTip = filtered ? "Showing only its Blocked and doing tasks: click to show all" : "Show only its Blocked and doing tasks"
@@ -804,24 +815,60 @@ final class TaskCell: NSTableCellView {
         key.stringValue = task.key
         key.copied = model.line(of: .task(id))
         if shownDescription {
-            let view = AnyView(DescriptionBlock(id: id, root: coordinator.root).environment(model))
-            if let descriptionHost { descriptionHost.rootView = view } else {
-                let host = NSHostingView(rootView: view)
-                host.sizingOptions = []
-                addSubview(host)
-                descriptionHost = host
+            if let descriptionHost, descriptionHost.rootView.id == id {} else {
+                let view = HostedRow(id: id, view: AnyView(DescriptionBlock(id: id, root: coordinator.root).environment(model)))
+                PerfCount.count("row host")
+                if let descriptionHost { descriptionHost.rootView = view } else {
+                    let host = NSHostingView(rootView: view)
+                    host.sizingOptions = []
+                    addSubview(host)
+                    descriptionHost = host
+                }
             }
         } else if let descriptionHost {
             descriptionHost.removeFromSuperview()
             self.descriptionHost = nil
         }
+        // Laid out again only when what the line places changed: most updates change nothing a row shows.
+        let placed = Placed(title: task.title, stack: stack, reminder: reminderNotice == nil, expandable: expandable, filterable: filterable,
+                            note: note.isHidden, tally: progress.tally, links: links.tokens, blockers: open, project: project.labels,
+                            tags: labels.labels, key: task.key, keyWidth: keyWidth)
+        if placed != self.placed {
+            self.placed = placed
+            needsLayout = true
+        }
+    }
+
+    /// What the first line places, as last laid out.
+    private struct Placed: Equatable {
+        var title: String
+        var stack: Stack
+        var reminder: Bool
+        var expandable: Bool
+        var filterable: Bool
+        var note: Bool
+        var tally: TaskFlow.Tally
+        var links: [LinkTokensView.Token]
+        var blockers: [Int]
+        var project: [LabelStripView.Label]
+        var tags: [LabelStripView.Label]
+        var key: String
+        var keyWidth: CGFloat
+    }
+
+    private var placed: Placed?
+    private var foldShown: Bool?
+    private var filterShown: Bool?
+
+    /// What VoiceOver reads, made when it asks: its key and title, status, project, tags and subtasks done.
+    override func accessibilityLabel() -> String? {
+        guard let id, let model, let task = model.task(id) else { return nil }
         let below = model.taskTree.subtree(of: id).filter { $0 != id }.compactMap { model.task($0) }
         var spoken = ["\(task.key) \(task.title)", task.status.title]
         if let project = task.project ?? model.project(ofTask: id) { spoken.append("project \(project)") }
         if !task.tags.isEmpty { spoken.append("tags " + task.tags.joined(separator: ", ")) }
         if !below.isEmpty { spoken.append("\(below.filter { $0.status == .done }.count) of \(below.count) subtasks done") }
-        setAccessibilityLabel(spoken.joined(separator: ", "))
-        needsLayout = true
+        return spoken.joined(separator: ", ")
     }
 
     /// The row's commands, for VoiceOver: what the menu has.
@@ -879,6 +926,7 @@ final class TaskCell: NSTableCellView {
 
     override func layout() {
         super.layout()
+        PerfCount.count("row layout")
         let slot = Metric.glyphSlot
         let big = stack.big
         let top = gap + Self.lineTop(stack.size)

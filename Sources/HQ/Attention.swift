@@ -62,7 +62,9 @@ extension AppModel {
     }
 
     func githubItem(_ url: String?) -> GitHubItem? {
-        url.flatMap { url in github?.items.first { $0.url == url } }
+        guard let url, let github else { return nil }
+        if githubIndex == nil { githubIndex = Dictionary(github.items.enumerated().map { ($1.url, $0) }, uniquingKeysWith: { first, _ in first }) }
+        return githubIndex?[url].map { github.items[$0] }
     }
 
     /// A failed PR's failing checks on its last commit, once read.
@@ -169,16 +171,48 @@ extension AppModel {
 
     /// Tasks that link a PR or an issue.
     func tasks(linking url: String) -> [TaskItem] {
-        tasks.filter { $0.links.contains { $0.absoluteString == url } }
+        _ = tasks.count
+        if linkingCache?.version != tasksVersion {
+            var byURL: [String: [Int]] = [:]
+            for task in tasks { for link in Set(task.links.map(\.absoluteString)) { byURL[link, default: []].append(task.id) } }
+            linkingCache = (tasksVersion, byURL)
+        }
+        return (linkingCache?.byURL[url] ?? []).compactMap { task($0) }
     }
 
     /// The sessions on a PR: linked to it, on its branch, or on its task; ended ones too when asked, dimmed after the others.
     func sessions(onPullRequest item: GitHubItem, includeEnded: Bool = false) -> [SessionItem] {
         var seenIDs = Set<String>()
-        let direct = sessions.filter { $0.links.contains(item.url) || GitHubLinks.matches(item, branch: $0.branch, origin: $0.origin) }
+        let direct = directSessions(onPullRequest: item)
         let viaTask = tasks(linking: item.url).flatMap { sessions(on: $0.id, includeEnded: true) }
         return Self.openFirst((direct + viaTask).filter { seenIDs.insert($0.id).inserted }, includeEnded: includeEnded)
     }
+
+    /// The sessions that link a PR or work on its branch, in the sessions' order: from an index built once per change of
+    /// where the sessions are (T-891).
+    private func directSessions(onPullRequest item: GitHubItem) -> [SessionItem] {
+        _ = sessions.count
+        if prSessionsCache?.version != sessionsStructure {
+            var byLink: [String: [String]] = [:], byBranch: [String: [String]] = [:]
+            for session in sessions {
+                for link in Set(session.links) { byLink[link, default: []].append(session.id) }
+                if !session.branch.isEmpty, let origin = session.origin, !origin.isEmpty {
+                    byBranch[Self.branchKey(origin, session.branch), default: []].append(session.id)
+                }
+            }
+            prSessionsCache = (sessionsStructure, byLink, byBranch)
+        }
+        var ids = prSessionsCache?.byLink[item.url] ?? []
+        if item.kind == .pullRequest, let head = item.headBranch { ids += prSessionsCache?.byBranch[Self.branchKey(item.repo, head)] ?? [] }
+        guard ids.count > 1 else { return ids.compactMap { session($0) } }
+        var seen = Set<String>()
+        let unique = ids.filter { seen.insert($0).inserted }
+        _ = session(unique[0])
+        let place = sessionIndexCache?.index ?? [:]
+        return unique.sorted { (place[$0] ?? 0) < (place[$1] ?? 0) }.compactMap { session($0) }
+    }
+
+    private static func branchKey(_ repo: String, _ branch: String) -> String { "\(repo.lowercased())#\(branch)" }
 
     // MARK: Saving
 

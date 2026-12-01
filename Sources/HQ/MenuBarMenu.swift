@@ -9,7 +9,7 @@ struct MenuBarMenu: View {
 
     var body: some View {
         Button("Open HQ") { model.bringForward() }
-        Button(model.importantCount > 0 ? "Notifications · \(model.importantCount) need you" : "Notifications") {
+        Button(model.counts.needs > 0 ? "Notifications · \(model.counts.needs) need you" : "Notifications") {
             model.bringForward()
             model.openCenter(from: "the menu bar")
         }

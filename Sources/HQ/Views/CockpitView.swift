@@ -251,7 +251,7 @@ private struct PageTitle: View {
                     .foregroundStyle(.secondary)
             }
             .lineLimit(1)
-            Text(model.daySummary)
+            Text(model.counts.day)
                 .kitType(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -332,9 +332,9 @@ struct CockpitToolbar: ToolbarContent {
             .sharedBackgroundVisibility(.hidden)
         }
         ToolbarItem(id: "bell", placement: .navigation) {
-            NotificationBell(needs: model.importantCount, updates: model.updateCount, breathing: model.bellBreathes) { model.openCenter(from: "the bell") }
+            NotificationBell(needs: model.counts.needs, updates: model.counts.updates, breathing: model.counts.breathes) { model.openCenter(from: "the bell") }
                 .id(zoom)
-                .help("\(model.noticeSummary). Open the notifications (⌘J)")
+                .help("\(model.counts.summary). Open the notifications (⌘J)")
                 .uiTestAnchor("bell")
         }
         // Right of the bell at every width, the section bar there or not.
@@ -357,10 +357,10 @@ struct CockpitToolbar: ToolbarContent {
                 .id(zoom)
         }
         // Who waits (T-655): after New, on its own orange glass, only while something waits.
-        let waiting = model.waitingItems
+        let waiting = model.counts.waiting
         if !waiting.isEmpty {
             ToolbarItem(id: "waiting", placement: .navigation) {
-                WaitingFaces(items: waiting, breathing: model.bellBreathes) { model.focusWaiting($0) }
+                WaitingFaces(items: waiting, breathing: model.counts.breathes) { model.focusWaiting($0) }
                     .id(zoom)
                     .uiTestAnchor("waiting")
             }
@@ -371,7 +371,7 @@ struct CockpitToolbar: ToolbarContent {
 
 extension AppModel {
     /// The sky's mood: warm while something needs the user, calm otherwise.
-    var skyMood: SkyMood { importantCount > 0 ? .needsYou : .calm }
+    var skyMood: SkyMood { mood }
 
     /// "4 sessions need you · 2 reviews wait · 3 working · 8 tasks open": one line under the day, what needs the user first
     /// (2026-11-11).
