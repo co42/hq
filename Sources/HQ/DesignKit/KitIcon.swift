@@ -54,6 +54,8 @@ enum KitIcon: String, CaseIterable {
     case issue = "record"
     case checkPassed = "check-circle-fill"
     case checkFailed = "x-circle-fill"
+    /// What people wrote on a PR since the user last looked (T-893).
+    case newComments = "chat-circle-fill"
     case allReviewed = "seal-check-fill"
     // Actions
     case copy = "copy"

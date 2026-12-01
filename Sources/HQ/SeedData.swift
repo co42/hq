@@ -269,6 +269,22 @@ enum SeedData {
                    at: ago(270), readAt: ago(200)),
             Notice(kind: .session, level: .update, source: s7, text: "Notes for the weekly infra sync are in the vault", at: ago(95), readAt: ago(80)),
         ], bellSeenAt: ago(30))
+        // What people wrote since the user last looked (T-893): three on #80, a review on #418, a mention on issue #77 in Replies.
+        let issue77 = gh + "image-sync/issues/77"
+        if var github = model.github {
+            let written: [String: [GitHubItem.Activity]] = [
+                pr80: [.init(kind: .changesRequested, author: "theo", at: ago(9), text: "Split the GC job from the bench: it skews p99", url: pr80 + "#pullrequestreview-1"),
+                       .init(kind: .commented, author: "theo", at: ago(8), text: "Also the warmup loop runs twice", url: pr80 + "#issuecomment-2"),
+                       .init(kind: .commented, author: "noor", at: ago(2), text: "+1 on splitting", url: pr80 + "#issuecomment-3")],
+                pr418: [.init(kind: .approved, author: "noor", at: ago(20), text: "Nice, the budget per upload reads well", url: pr418 + "#pullrequestreview-4")],
+            ]
+            for index in github.items.indices { github.items[index].activity += written[github.items[index].url] ?? [] }
+            github.threads = [GitHubThreads.Thread(reason: "mention", url: issue77, title: "Push progress stalls at 99%", updatedAt: ago(6),
+                                                   latest: .init(kind: .commented, author: "noor", at: ago(6), text: "@alex is this the stall #405 fixes?",
+                                                                 url: issue77 + "#issuecomment-5"))]
+            model.github = github
+            for url in [pr80, pr418, issue77] { model.seen[AppModel.readKey(url)] = ago(30) }
+        }
         model.storyFilter = [13]
         model.shownDescriptions = [44]
         // Roles: the two that ship with HQ, and one of the user's.

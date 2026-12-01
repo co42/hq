@@ -346,6 +346,8 @@ nonisolated enum Metric {
     static var rowStatus: CGFloat { 176 * Zoom.factor }
     /// A PR row's checks: a glyph, and how many failed (T-870).
     static var rowChecks: CGFloat { 36 * Zoom.factor }
+    /// A PR row's new comments: a bubble and how many (T-893).
+    static var rowNew: CGFloat { 32 * Zoom.factor }
     /// A PR group's label line in the inbox (T-868).
     static var prGroupLabel: CGFloat { 20 * Zoom.factor }
     static var rowKey: CGFloat { 52 * Zoom.factor }

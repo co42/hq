@@ -230,38 +230,66 @@ enum SelfTest {
         check("with no time, it's due now", model.notices(in: .needsYou).contains { $0.id == reminder.id })
         for row in model.notices where row.readAt == nil && row.kind != .reminder { model.markRead(row.id) }
         for row in model.notices where row.kind == .reminder && row.dueAt == nil { model.setDone(row.id, true) }
-        // GitHub: reviews and comments on the user's PRs, never a bot's, never twice.
+        // T-893: what people wrote on a PR since the user last looked shows on its row; GitHub adds no notification.
         guard var snapshot = model.github, let index = snapshot.items.firstIndex(where: { $0.mine && $0.kind == .pullRequest && $0.state == .open }) else {
             return check("a PR of the user's in the fixture", false)
         }
-        let before = snapshot
-        snapshot.items[index].activity = [GitHubItem.Activity(kind: .approved, author: "noor", at: .now, text: "Nice"),
-                                          GitHubItem.Activity(kind: .commented, author: "codecov", bot: true, at: .now)]
-        let url = snapshot.items[index].url
-        // The fixture's own events notify once, first, so what follows counts only the new ones.
-        model.noteGitHubEvents(before: before, after: before)
-        for row in model.notices where row.readAt == nil && row.kind != .reminder { model.markRead(row.id) }
-        var older = before
-        older.items[index].activity = [GitHubItem.Activity(kind: .commented, author: "lea", at: .now.addingTimeInterval(-3 * 86_400), text: "Old but in"),
-                                       GitHubItem.Activity(kind: .commented, author: "lea", at: .now.addingTimeInterval(-40 * 86_400), text: "Too old")]
-        let earlier = model.notices.count
-        model.noteGitHubEvents(before: before, after: older)
-        model.noteGitHubEvents(before: before, after: older)
-        let caught = model.notices.filter { $0.source == url && $0.readAt == nil }
-        check("the lookback alone decides: a 3-day-old comment notifies once, dated when it was written; a 40-day-old one never", model.notices.count == earlier + 1
-              && caught.count == 1 && caught.first?.text == "lea commented: “Old but in”"
-              && abs((caught.first?.at ?? .now).timeIntervalSinceNow + 3 * 86_400) < 60, "\(caught.map { "\($0.text) \($0.at)" })")
-        for row in model.notices where row.readAt == nil && row.kind != .reminder { model.markRead(row.id) }
-        let rows = model.notices.count
-        model.noteGitHubEvents(before: before, after: snapshot)
-        let added = model.notices.first { $0.source == url && $0.readAt == nil }
-        check("an approval on the user's PR notifies, a bot's comment doesn't", model.notices.count == rows + 1 && added?.count == 1
-              && added?.text == "noor approved your PR: “Nice”", "\(String(describing: added))")
-        check("it keeps the PR's title, for its row (T-360)", added?.title == snapshot.items[index].title && added?.title?.isEmpty == false)
-        model.noteGitHubEvents(before: before, after: snapshot)
-        check("the same event never notifies twice", model.notices.filter { $0.source == url && $0.readAt == nil }.first?.count == 1)
-        for row in model.notices where row.readAt == nil && row.kind != .reminder { model.markRead(row.id) }
+        unreadChecks(model, snapshot: snapshot, index: index)
+        snapshot = model.github ?? snapshot
         itemLineChecks(model, pr: snapshot.items[index])
+    }
+
+    /// A PR's new comments (T-893): what people wrote since its read mark and the user's own last word; opening it,
+    /// Mark as Read and reading it on github.com clear them; a mention outside the inbox shows in Replies while new.
+    private static func unreadChecks(_ model: AppModel, snapshot: GitHubSnapshot, index: Int) {
+        let saved = snapshot
+        var snapshot = snapshot
+        let url = snapshot.items[index].url, viewer = snapshot.viewer
+        let rows = model.notices.count
+        model.seen[AppModel.readKey(url)] = .now.addingTimeInterval(-60)
+        snapshot.items[index].activity = [
+            .init(kind: .commented, author: "theo", at: .now.addingTimeInterval(-120), text: "Before the mark"),
+            .init(kind: .approved, author: "noor", at: .now.addingTimeInterval(-30)),
+            .init(kind: .commented, author: "codecov", bot: true, at: .now.addingTimeInterval(-30), text: "Coverage"),
+            .init(kind: .approved, author: "lea", at: .now.addingTimeInterval(-20), text: "Nice", url: url + "#pullrequestreview-1"),
+            .init(kind: .reviewed, author: "theo", at: .now.addingTimeInterval(-10), url: url + "#pullrequestreview-2"),
+        ]
+        model.github = snapshot
+        let item = snapshot.items[index]
+        check("a PR counts what people wrote since the user looked: words, a review; not a bare approval, a bot or older (T-893)",
+              model.newActivity(item).map(\.author) == ["lea", "theo"], "\(model.newActivity(item).map(\.author))")
+        check("and GitHub adds no notification", model.notices.count == rows)
+        var answered = snapshot
+        answered.items[index].activity.append(.init(kind: .commented, author: viewer, at: .now.addingTimeInterval(-5), text: "Done"))
+        model.github = answered
+        check("the user's own comment after them reads them", model.newActivity(answered.items[index]).isEmpty)
+        model.github = snapshot
+        model.open(.github(url))
+        check("opening the PR reads it, at the first new one", model.newActivity(item).isEmpty && model.githubPage?.page == url + "#pullrequestreview-1",
+              "\(String(describing: model.githubPage))")
+        model.closeModal()
+        model.markGitHubUnread(url)
+        check("Mark as Unread makes the last one new again", model.newActivity(item).map(\.author) == ["theo"])
+        model.markGitHubRead(url)
+        check("Mark as Read reads it", model.newActivity(item).isEmpty && model.canMarkUnread(item))
+        model.markGitHubUnread(url)
+        model.noteThreads([GitHubThreads.Thread(reason: "author", url: url, title: item.title, updatedAt: .now)])
+        check("unread on GitHub, it stays new", !model.newActivity(item).isEmpty)
+        model.noteThreads([])
+        check("read on github.com, it's read in HQ", model.newActivity(item).isEmpty)
+        guard let issue = snapshot.items.first(where: { $0.kind == .issue }) else { return check("an issue in the fixture", false) }
+        model.seen[AppModel.readKey(issue.url)] = nil
+        let mention = GitHubThreads.Thread(reason: "mention", url: issue.url, title: issue.title, updatedAt: .now,
+                                           latest: .init(kind: .commented, author: "noor", at: .now, text: "@alex can you look?"))
+        model.noteThreads([mention])
+        check("a mention outside the inbox shows in Replies while it's new", model.prInbox[.replies]?.joined().map(\.url) == [issue.url]
+              && model.reviewText(issue) == "Open" && model.replyLine(issue)?.hasPrefix("mentioned you") == true,
+              "\(model.prReplies.map(\.url)) \(model.reviewText(issue))")
+        model.open(.github(issue.url))
+        model.closeModal()
+        check("opened, it leaves Replies", model.prInbox[.replies] == nil)
+        model.noteThreads([])
+        model.github = saved
     }
 
     /// Copy and a drag to Ghostty give each item's line: its kind, key and title (T-348, T-358); Remind Me… opens New

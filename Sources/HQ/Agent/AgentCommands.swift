@@ -1105,19 +1105,22 @@ extension AgentCommands {
             // dismissed ones too), the latest first in each; --all adds Waiting on others; then the other linked ones.
             let reminded = model.inLater
             let reviews = model.allReviewRequests.filter { !reminded.contains($0.url) }, yours = model.allOwnPullRequests
-            let shown = Set((reviews + yours).map(\.url))
+            let replies = model.prReplies
+            let shown = Set((reviews + yours + replies).map(\.url))
             let others = (model.github?.items ?? []).filter { !shown.contains($0.url) && (all || $0.state == .open || $0.state == .draft) }
             @MainActor func json(_ item: GitHubItem, group: PRGroupKind?) -> JSONObject {
                 var json = item.agentJSON
                 json["group"] = group?.rawValue
                 if group != nil { json["status"] = model.reviewText(item) }
+                let new = model.newActivity(item).count
+                if new > 0 { json["new"] = new }
                 return json
             }
             let order = PRGroupKind.allCases
             let grouped = (reviews + yours).map { (item: $0, group: model.prGroup($0), date: $0.mine && !$0.reviewRequested ? $0.updatedAt : $0.reviewAskedAt) }
                 .filter { all || $0.group != .waiting }
                 .sorted { ((order.firstIndex(of: $0.group) ?? 0), $1.date) < ((order.firstIndex(of: $1.group) ?? 0), $0.date) }
-            items = grouped.map { json($0.item, group: $0.group) } + others.map { json($0, group: nil) }
+            items = replies.map { json($0, group: .replies) } + grouped.map { json($0.item, group: $0.group) } + others.map { json($0, group: nil) }
         case "files":
             items = model.files.sorted { $0.modified > $1.modified }.map(\.agentJSON)
         case "artifacts":

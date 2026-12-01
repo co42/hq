@@ -533,7 +533,8 @@ enum AgentCLI {
         if let url = object["url"] as? String, let state = object["state"] as? String, let number = object["number"] as? Int {
             // "Reviews: Waiting for you", "Yours: Approved by noor".
             let card = (object["group"] as? String).map { " · \(PRGroupKind(rawValue: $0)?.title ?? $0): \(object["status"] as? String ?? "")" } ?? ""
-            return "#\(number) [\(state)] \(title)\(card) · \(url)"
+            let new = (object["new"] as? Int).map { " · \($0) new" } ?? ""
+            return "#\(number) [\(state)] \(title)\(card)\(new) · \(url)"
         }
         if object["status"] == nil, object["url"] == nil, let path = object["path"] as? String {
             return "\(object["name"] as? String ?? (path as NSString).lastPathComponent)\(tags)"

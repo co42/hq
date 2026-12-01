@@ -191,6 +191,7 @@ final class GitHubService {
                 let data = answers.map(\.0)
                 var snapshot = try GitHubQuery.parse(data, linked: linked)
                 snapshot.keep(left, from: previous)
+                snapshot.threads = previous?.threads
                 let changed = snapshot.viewer != previous?.viewer || snapshot.items != previous?.items
                 if changed { Self.saveCache(snapshot, to: cache) }
                 return (snapshot, changed, GitHubQuery.changeSignature(data), data.map(GitHubQuery.cost).reduce(0, +))
@@ -255,12 +256,13 @@ final class GitHubService {
         return (data, until)
     }
 
-    /// Reviews, comments and failed checks on the user's PRs, and review requests, go to the notification center.
+    /// The page shows it; what's new on each PR is counted from its read mark (T-893); a review newly asked has a banner.
     func apply(_ snapshot: GitHubSnapshot) {
         guard let model else { return }
-        model.noteGitHubEvents(before: model.github, after: snapshot)
         model.github = snapshot
         model.setup.githubAccount = snapshot.viewer
+        // Until `/notifications` first answers, what's unread there isn't known: marks wait for it.
+        if snapshot.threads != nil { model.seedReadMarks() }
         model.bannerNewReviews()
     }
 
@@ -278,8 +280,8 @@ final class GitHubService {
         if failing != model.githubFailing { model.githubFailing = failing }
     }
 
-    /// Mentions and comments on threads the user takes part in, outside their own PRs (the poll's query has those),
-    /// within the lookback. Never a bot's or the user's own.
+    /// GitHub's unread threads the user takes part in, within the lookback (T-893): one gone from the list was read on
+    /// github.com; a mention or a reply on an issue keeps the comment that made it unread, which the PR query can't ask.
     private func fetchThreads(token: String) async {
         guard let model else { return }
         let floor = model.githubFloor()
@@ -287,22 +289,22 @@ final class GitHubService {
         let answer = await get(url, token: token, tag: threadsTag)
         guard answer.status == 200, let data = answer.data else { return }
         threadsTag = answer.tag
-        let mine = Set((model.github?.items ?? []).filter(\.mine).map(\.url))
-        var known = model.noticeStore.githubEvents
-        for thread in GitHubThreads.parse(data) where !mine.contains(thread.url) && thread.updatedAt > floor {
-            let key = "\(thread.url)|\(thread.reason)|\(Int(thread.updatedAt.timeIntervalSince1970))"
-            guard known[key] == nil else { continue }
-            known[key] = .now
-            var said: (author: String, bot: Bool, text: String?, url: String?)?
-            if let link = thread.latestComment.flatMap(URL.init(string:)), let body = await get(link, token: token) { said = GitHubThreads.comment(body) }
-            if let said, said.bot || said.author == model.github?.viewer { continue }
-            let who = said?.author ?? "Someone"
-            let quote = said?.text.map { ": “\($0.count > 120 ? String($0.prefix(119)) + "…" : $0)”" } ?? ""
-            let text = thread.reason == "comment" ? "\(who) commented\(quote)" : "\(who) mentioned you\(quote)"
-            model.notify(text, level: .update, kind: .github, source: thread.url,
-                         links: [ModalRoute.github(thread.url).selectionKey] + model.tasks(linking: thread.url).map { ModalRoute.task($0.id).selectionKey }, at: thread.updatedAt, anchor: said?.url, title: thread.title.isEmpty ? nil : thread.title)
+        let known = Dictionary((model.github?.threads ?? []).map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+        var threads: [GitHubThreads.Thread] = []
+        for var thread in GitHubThreads.parse(data) where thread.updatedAt > floor {
+            if let old = known[thread.url], old.updatedAt == thread.updatedAt {
+                thread.latest = old.latest
+            } else if thread.asksTheUser, thread.url.contains("/issues/"), let link = thread.latestComment.flatMap(URL.init(string:)),
+                      let body = await get(link, token: token), let said = GitHubThreads.comment(body) {
+                thread.latest = .init(kind: .commented, author: said.author, bot: said.bot, at: thread.updatedAt, text: said.text, url: said.url)
+            }
+            threads.append(thread)
         }
-        if known != model.noticeStore.githubEvents { model.noticeStore.githubEvents = known }
+        model.noteThreads(threads)
+        if let snapshot = model.github {
+            let cache = Self.cacheURL
+            Task.detached { Self.saveCache(snapshot, to: cache) }
+        }
     }
 
     /// The threads the user takes part in, updated since `floor`.
@@ -405,15 +407,15 @@ final class GitHubService {
 }
 
 extension AppModel {
-    /// Every PR or issue linked, each once, newest first: `fresh` from the modal, open tasks, live sessions and unread
-    /// notifications, `rest` from done tasks and closed sessions.
+    /// Every PR or issue linked, each once, newest first: `fresh` from the modal, open tasks, live sessions and GitHub's
+    /// unread mentions and replies, `rest` from done tasks and closed sessions.
     func githubLinks() -> (fresh: [String], rest: [String]) {
         let newest = tasks.sorted { $0.modified > $1.modified }
         let open = newest.filter { $0.status != .done }.flatMap(\.links).map(\.absoluteString)
         let done = newest.filter { $0.status == .done }.flatMap(\.links).map(\.absoluteString)
         let live = sessions.filter(\.onGrid).flatMap(\.links)
         let closed = sessions.filter { !$0.onGrid }.sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }.flatMap(\.links)
-        let threads = notices.filter { $0.kind == .github && $0.readAt == nil }.sorted { $0.at > $1.at }.compactMap(\.source)
+        let threads = (github?.threads ?? []).filter(\.asksTheUser).sorted { $0.updatedAt > $1.updatedAt }.map(\.url)
         var seen = Set<String>()
         let fresh = (modalGitHubURLs + open + live + threads).filter { GitHubLinks.isItem($0) && seen.insert($0).inserted }
         let rest = (done + closed).filter { GitHubLinks.isItem($0) && seen.insert($0).inserted }

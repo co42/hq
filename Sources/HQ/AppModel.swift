@@ -689,6 +689,7 @@ final class AppModel {
             if let address = URL(string: url) { NSWorkspace.shared.open(address) }
             return
         }
+        if case .github(let url) = route { openingGitHub(url) }
         if case .github(let url) = route, githubPage?.pr == url {} else { githubPage = nil }
         showWindow()
         saveModalEdits()

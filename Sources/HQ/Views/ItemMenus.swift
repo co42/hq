@@ -312,6 +312,11 @@ struct PullRequestMenu: View {
             } else if model.isDismissed(item) {
                 Button("Bring Back") { model.bringBackReview(item.url) }
             }
+            if !model.newActivity(item).isEmpty {
+                Button("Mark as Read") { model.markGitHubRead(item.url) }
+            } else if model.canMarkUnread(item) {
+                Button("Mark as Unread") { model.markGitHubUnread(item.url) }
+            }
             Divider()
             Button("Link to Task…") { context.pick(.linkToTask(route)) }
             Divider()
