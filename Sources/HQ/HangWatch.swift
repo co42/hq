@@ -7,8 +7,8 @@ final class HangWatch: @unchecked Sendable {
     nonisolated static let limit: TimeInterval = 2
     /// The hang samples kept: the oldest go.
     nonisolated static let kept = 10
-    /// The stalls seen, for the self-test: how long each held and its sample.
-    static var stalls: [(seconds: Double, sample: URL?)] = []
+    /// The stalls seen, for the self-test: how long each held, its sample and the sample(1) writing it.
+    static var stalls: [(seconds: Double, sample: URL?, sampler: Process?)] = []
 
     private let lock = NSLock()
     nonisolated(unsafe) private var answered = CACurrentMediaTime()
@@ -19,20 +19,21 @@ final class HangWatch: @unchecked Sendable {
     }
 
     nonisolated private func watch(samplesIn folder: URL) {
-        var stalled: (since: Double, sample: URL?)?
+        var stalled: (since: Double, sample: URL?, sampler: Process?)?
         while true {
             Thread.sleep(forTimeInterval: 0.25)
             DispatchQueue.main.async { [self] in lock.withLock { answered = CACurrentMediaTime() } }
             let last = lock.withLock { answered }
             let silent = CACurrentMediaTime() - last
             if stalled == nil, silent >= Self.limit {
-                stalled = (last, Self.sample(in: folder))
+                let sample = Self.sample(in: folder)
+                stalled = (last, sample?.file, sample?.process)
             } else if let stall = stalled, silent < Self.limit, last > stall.since {
                 stalled = nil
                 let seconds = last - stall.since
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
-                        Self.stalls.append((seconds, stall.sample))
+                        Self.stalls.append((seconds, stall.sample, stall.sampler))
                         AppLog.write("main thread stalled \(String(format: "%.1f", seconds)) s; its stack: \(stall.sample?.path ?? "no sample")",
                                      to: "hangs.log")
                     }
@@ -42,7 +43,7 @@ final class HangWatch: @unchecked Sendable {
     }
 
     /// Two seconds of HQ's threads from sample(1), every 10 ms, written in the background: the main thread's stack while it hangs.
-    nonisolated private static func sample(in folder: URL) -> URL? {
+    nonisolated private static func sample(in folder: URL) -> (file: URL, process: Process)? {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let old = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.lastPathComponent.hasPrefix("hang-") }.sorted { $0.lastPathComponent < $1.lastPathComponent }
@@ -55,6 +56,6 @@ final class HangWatch: @unchecked Sendable {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return nil }
-        return file
+        return (file, process)
     }
 }

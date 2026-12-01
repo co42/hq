@@ -51,9 +51,9 @@ extension SelfTest {
         usleep(4_000_000)
         for _ in 0..<50 where HangWatch.stalls.count == before { try? await Task.sleep(for: .milliseconds(100)) }
         let stall = HangWatch.stalls.count > before ? HangWatch.stalls.last : nil
-        // sample(1) takes its second, then writes.
+        // sample(1) takes its two seconds, then writes: judged once it's done, however long the gate's load holds it.
         func stack() -> String { stall?.sample.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" } // io: ok the self-test
-        for _ in 0..<50 where !stack().contains("usleep") { try? await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<300 where stall?.sampler?.isRunning == true { try? await Task.sleep(for: .milliseconds(100)) }
         check("a main thread held 4 s leaves a line in hangs.log and a sample of its stack (T-683)",
               (stall?.seconds ?? 0) >= 2 && stack().contains("usleep"), "\(String(describing: stall?.seconds)) s, \(stall?.sample?.path ?? "no sample")")
         model.closeModal()

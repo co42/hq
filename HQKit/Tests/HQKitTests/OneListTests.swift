@@ -159,12 +159,16 @@ private func sampleIndex() -> ArchiveIndex {
     }
     let searcher = ArchiveIndex.Searcher(ArchiveIndex(entries: entries))
     #expect(searcher.count == 2_000)
-    let clock = ContinuousClock()
     var found = 0
-    let took = clock.measure { found = searcher.search("story 1999: pulls").count }
+    // The thread's CPU time, the median of five: the gate's other runs share the machine and only delay it.
+    let times = (0..<5).map { _ in
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        found = searcher.search("story 1999: pulls").count
+        return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1_000_000
+    }.sorted()
     #expect(found == 1)
     // Debug builds run several times slower than the app; the app's own budget is 16 ms a keystroke.
-    #expect(took < .milliseconds(150))
+    #expect(times[2] < 150, "median \(Int(times[2])) ms of CPU")
 }
 
 @Test func archiveGroupsByWeekThenMonth() {
