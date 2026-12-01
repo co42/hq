@@ -68,8 +68,8 @@ enum PRFilter: String, CaseIterable, Identifiable {
     }
     var help: String {
         switch self {
-        case .active: "Reviews nobody approved yet, you included, and your pull requests but those you dismissed that haven't changed since"
-        case .all: "Every open pull request you review or wrote, approved and dismissed ones too"
+        case .active: "What needs you: reviews waiting for you that nobody approved yet, and your pull requests to fix or to merge"
+        case .all: "Waiting on others too: reviews you gave, your pull requests waiting for a review or their checks, approved and dismissed ones"
         }
     }
 }

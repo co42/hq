@@ -20,7 +20,7 @@ enum AgentCommands {
                      output: "{text, session, startedBy: session, team: [session with depth], tasks: [task], overview: [task], elsewhere, files: [file], artifacts: [artifact], sessions: [session]}",
                      readOnly: true) { args, model in try contextCommand(args, model) },
         AgentCommand(name: "ls", summary: "List sessions, tasks, prs, files, artifacts, projects, notifications, reminders or roles. A list that is cut says so on its last line.",
-                     params: [.init(name: "kind", positional: true, help: "sessions (default), tasks, prs (Review, Fix, Merge, Waiting on others, then Drafts, as on the page), files, artifacts, projects, notifications (--all: with what was read today), reminders or roles"),
+                     params: [.init(name: "kind", positional: true, help: "sessions (default), tasks, prs (Review, Fix, Merge, then Drafts, as on the page under Active; --all: Waiting on others too), files, artifacts, projects, notifications (--all: with what was read today), reminders or roles"),
                               .init(name: "here", kind: .boolean, help: "sessions: only the ones in this repository (or this folder)"),
                               .init(name: "tree", kind: .boolean, help: "sessions: the top-level ones, each with the sessions it started under it, indented; with --all, closed ones in their teams"),
                               .init(name: "backlog", kind: .boolean, help: "tasks: backlog ones too, as the page's Backlog toggle shows them"),
@@ -29,7 +29,7 @@ enum AgentCommands {
                               .init(name: "parent", help: "tasks: T-12's subtasks, the whole tree under it"),
                               .init(name: "project", help: "tasks: only this project"),
                               .init(name: "tag", help: "tasks: only with this tag"),
-                              .init(name: "all", kind: .boolean, help: "sessions: closed ones too; tasks: every status, backlog and done too; prs: merged and closed too; notifications: read today too"),
+                              .init(name: "all", kind: .boolean, help: "sessions: closed ones too; tasks: every status, backlog and done too; prs: Waiting on others, merged and closed too; notifications: read today too"),
                               .init(name: "limit", kind: .integer, help: "at most this many (default 50; tasks with --project, --parent or --search: all)"),
                               .init(name: "offset", kind: .integer, help: "skip this many, for the next page")],
                      example: "hq ls tasks --parent T-12",
@@ -1101,8 +1101,8 @@ extension AgentCommands {
                     && (args.string("tag").map { tag in task.tags.contains(tag.replacingOccurrences(of: "#", with: "")) } ?? true)
             }.map { $0.agentJSON(model) }
         case "prs":
-            // As on the page: by group, Review, Fix, Merge, Waiting on others, Drafts (every one, whatever the filter, but those in
-            // Later; dismissed ones too), the latest first in each; then the other linked ones.
+            // As on the page under Active: by group, Review, Fix, Merge, Drafts (every one, whatever the filter, but those in Later;
+            // dismissed ones too), the latest first in each; --all adds Waiting on others; then the other linked ones.
             let reminded = model.inLater
             let reviews = model.allReviewRequests.filter { !reminded.contains($0.url) }, yours = model.allOwnPullRequests
             let shown = Set((reviews + yours).map(\.url))
@@ -1115,6 +1115,7 @@ extension AgentCommands {
             }
             let order = PRGroupKind.allCases
             let grouped = (reviews + yours).map { (item: $0, group: model.prGroup($0), date: $0.mine && !$0.reviewRequested ? $0.updatedAt : $0.reviewAskedAt) }
+                .filter { all || $0.group != .waiting }
                 .sorted { ((order.firstIndex(of: $0.group) ?? 0), $1.date) < ((order.firstIndex(of: $1.group) ?? 0), $0.date) }
             items = grouped.map { json($0.item, group: $0.group) } + others.map { json($0, group: nil) }
         case "files":

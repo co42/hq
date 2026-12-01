@@ -75,6 +75,7 @@ enum Snapshot {
             model.archiveShown = nil
             model.archiveSelection = nil
             model.folded = []
+            model.prFilter = .active
             model.pinnedOnly = false
             model.expandedCards = []
             model.editingDescription = nil
@@ -94,9 +95,10 @@ enum Snapshot {
         let pr = "https://github.com/acme/registry/pull/418"
         return [
             Page(name: "cockpit") { reset($0) },
-            // A review dismissed: "Dismissed" in Reviews, no orange (T-693).
+            // A review dismissed, under All: "Dismissed" in Waiting on others, no orange (T-693), the title line's "waiting on others" (T-868).
             Page(name: "cockpit-dismissed") { model in
                 reset(model)
+                model.prFilter = .all
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
             },
             // The Projects filter on (T-863): Registry and CDN hidden, the button tinted with "N of M".

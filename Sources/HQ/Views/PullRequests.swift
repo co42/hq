@@ -9,7 +9,7 @@ struct PullRequestsSection: View {
 
     var body: some View {
         let inbox = model.prInbox
-        let total = model.reviewRequests.count + model.ownPullRequests.count
+        let total = model.prListedCount
         let shown = inbox.values.joined().joined().count
         VStack(alignment: .leading, spacing: Space.md) {
             SectionHeader(title: PageSection.pullRequests.title, count: model.search.isEmpty ? "\(total)" : "\(shown) of \(total)",
@@ -143,9 +143,9 @@ struct PRInbox: View {
         .uiTestAnchor("card:inbox")
     }
 
-    /// "1 to review · 5 to fix · 1 to merge".
+    /// "1 to review · 5 to fix · 1 to merge", and under All "· 3 waiting on others".
     private func summary(_ count: (PRGroupKind) -> Int) -> String {
-        [(PRGroupKind.review, "to review"), (.fix, "to fix"), (.merge, "to merge")].compactMap { kind, words in
+        [(PRGroupKind.review, "to review"), (.fix, "to fix"), (.merge, "to merge"), (.waiting, "waiting on others")].compactMap { kind, words in
             count(kind) > 0 ? "\(count(kind)) \(words)" : nil
         }.joined(separator: " · ")
     }
@@ -355,13 +355,19 @@ extension AppModel {
         return .waiting
     }
 
-    /// The inbox: each group's stacks, a stack in its base's group, the latest asked or updated first. Stacks are read among
-    /// the PRs the user reviews, and among theirs, apart (T-570).
-    var prInbox: [PRGroupKind: [[GitHubItem]]] {
-        let reviews = GitHubItem.stacks(searched(reviewRequests)), yours = GitHubItem.stacks(searched(ownPullRequests))
+    /// The inbox: each group's stacks, a stack in its base's group, the latest asked or updated first; Waiting on others only
+    /// under All. Stacks are read among the PRs the user reviews, and among theirs, apart (T-570).
+    var prInbox: [PRGroupKind: [[GitHubItem]]] { inbox(searched(reviewRequests), searched(ownPullRequests)) }
+
+    /// The PRs the inbox lists, the search aside: the section's count.
+    var prListedCount: Int { inbox(reviewRequests, ownPullRequests).values.joined().joined().count }
+
+    private func inbox(_ reviewed: [GitHubItem], _ own: [GitHubItem]) -> [PRGroupKind: [[GitHubItem]]] {
+        let reviews = GitHubItem.stacks(reviewed), yours = GitHubItem.stacks(own)
         func date(_ stack: [GitHubItem]) -> Date { stack[0].mine && !stack[0].reviewRequested ? stack[0].updatedAt : stack[0].reviewAskedAt }
         var groups: [PRGroupKind: [(Int, [GitHubItem])]] = [:]
         for (index, stack) in (reviews + yours).enumerated() { groups[prGroup(stack[0]), default: []].append((index, stack)) }
+        if prFilter == .active { groups[.waiting] = nil }
         return groups.mapValues { stacks in
             stacks.sorted { (date($0.1), -$0.0) > (date($1.1), -$1.0) }.map(\.1)
         }
