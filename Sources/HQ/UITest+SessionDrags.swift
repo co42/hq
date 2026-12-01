@@ -353,6 +353,7 @@ extension UITest {
     }
 
     /// The Session menu, brought up to date as when the user opens it.
+    /// Only that menu, as opening it with the pointer does: the others as the app left them.
     private static func sessionMenu() -> NSMenu? {
         guard let menu = NSApp.mainMenu?.items.first(where: { $0.title == "Session" })?.submenu else { return nil }
         menu.delegate?.menuNeedsUpdate?(menu)
@@ -446,6 +447,34 @@ extension UITest {
         let moves = [("Move Up", NSUpArrowFunctionKey), ("Move Down", NSDownArrowFunctionKey), ("Indent", NSRightArrowFunctionKey), ("Outdent", NSLeftArrowFunctionKey)]
         await check("the Session menu has Move Up ⇧↑, Move Down ⇧↓, Indent ⇧→ and Outdent ⇧← while the cards have the keyboard",
                     menuMissing(moves).isEmpty, menuMissing(moves).joined(separator: ", ") + " missing; the menu has " + menuMoves() + "; on arrows: " + arrowItems() + "; outline keyboard \(model.outlineKeyboard), in the menus \(MenuState.shared.outlineKeyboard), first responder \(ui.window.firstResponder.map { String(describing: type(of: $0)) } ?? "none")")
+        // The Task menu, never opened here, holds none of them: the keyboard's move refreshed it too (T-825).
+        func taskArrows() -> [String] {
+            let arrows: Set<Int> = [NSUpArrowFunctionKey, NSDownArrowFunctionKey, NSRightArrowFunctionKey, NSLeftArrowFunctionKey]
+            return (NSApp.mainMenu?.items.first { $0.title == "Task" }?.submenu?.items ?? [])
+                .filter { $0.keyEquivalent.unicodeScalars.first.map { arrows.contains(Int($0.value)) } == true }.map(\.title)
+        }
+        await check("meanwhile the Task menu, not opened, has no ⇧ arrow", taskArrows().isEmpty, taskArrows().joined(separator: ", "))
+        // ⇧↑ in a text field after the outline had the keyboard: a key equivalent goes first, and no stale Task › Move Up takes it.
+        if let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator, let content = ui.window.contentView,
+           let above = model.addTask(status: .todo, title: "Above"), let task = model.addTask(status: .todo, title: "Selected") {
+            let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 200, height: 24))
+            content.addSubview(field)
+            defer { field.removeFromSuperview(); model.deleteTasks([above.id, task.id]) }
+            await ui.until { outline.row(forItem: coordinator.node(.task(task.id))) >= 0 }
+            outline.selectRowIndexes([outline.row(forItem: coordinator.node(.task(task.id)))], byExtendingSelection: false)
+            ui.window.makeFirstResponder(outline)
+            await ui.until { MenuState.shared.outlineKeyboard == .rows }
+            ui.window.makeFirstResponder(field)
+            await ui.until { MenuState.shared.outlineKeyboard == .none }
+            let order = model.taskTree.top()
+            await ui.key(.up, [.shift])
+            await ui.settle()
+            await check("⇧↑ in a text field then moves no task", model.taskTree.top() == order, "task \(MenuState.shared.task.map { "T-\($0)" } ?? "none") selected")
+            ui.window.makeFirstResponder(collection)
+            grid.select(id)
+        } else {
+            await check("a task row for ⇧↑ in a text field", false, "outline \(ui.find(TaskOutlineView.self) != nil), tasks \(model.taskTree.top().count)")
+        }
         await endUndoGroup(model)
         if let menu = sessionMenu(), let down = menu.items.firstIndex(where: { $0.title == "Move Down" }) { menu.performActionForItem(at: down) }
         await check("its Move Down moves the selected card", model.gridRoots.map(\.id).firstIndex(of: id) == index + 1 && undoName(model) == "Move Down")

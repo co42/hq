@@ -924,7 +924,25 @@ final class MenuState: ObservableObject {
     /// What Remind Me… acts on: the open or selected task, PR, file or artifact.
     @Published private(set) var remindable: ModalRoute?
 
-    func update(model: AppModel) { PerfCount.time("menu state") { updateNow(model: model) } }
+    func update(model: AppModel) {
+        let keyboard = (outlineKeyboard, cardsKeyboard, editorFormat, diagram)
+        PerfCount.time("menu state") { updateNow(model: model) }
+        if keyboard != (outlineKeyboard, cardsKeyboard, editorFormat, diagram) { Self.refreshMenus() }
+    }
+
+    /// SwiftUI rebuilds a menu only when AppKit asks (the menu opened, a key through the menu bar). When the keyboard moves
+    /// (the outline, the cards, an editor, a diagram), every menu at once: a stale one would keep a shortcut that a menu
+    /// opened alone then shows without its key (T-825).
+    private static func refreshMenus() {
+        DispatchQueue.main.async {
+            PerfCount.time("menu refresh") {
+                for menu in NSApp.mainMenu?.items.compactMap(\.submenu) ?? [] {
+                    menu.delegate?.menuNeedsUpdate?(menu)
+                    menu.update()
+                }
+            }
+        }
+    }
 
     private func updateNow(model: AppModel) {
         func set<T: Equatable>(_ path: ReferenceWritableKeyPath<MenuState, T>, _ value: T) {
@@ -1002,14 +1020,8 @@ final class MenuState: ObservableObject {
         set(\.editorFind, model.findEditor() != nil)
         set(\.webFind, model.webFind?.shown == true)
         let editor = model.keyboardEditor() != nil, diagram = model.diagramShown
-        if editor != editorFormat || diagram != self.diagram {
-            editorFormat = editor
-            self.diagram = diagram
-            // SwiftUI rebuilds a menu's items only as it opens: Format's and View › Zoom's keys follow the keyboard now.
-            DispatchQueue.main.async {
-                for item in NSApp.mainMenu?.items ?? [] { if let menu = item.submenu { menu.delegate?.menuNeedsUpdate?(menu) } }
-            }
-        }
+        set(\.editorFormat, editor)
+        set(\.diagram, diagram)
         set(\.outside, model.outsideTitle(model.menuRoute))
         set(\.link, model.link(of: model.menuRoute))
         let item: GitHubItem? = if case .github(let url) = model.menuRoute { model.githubItem(url) } else { nil }
