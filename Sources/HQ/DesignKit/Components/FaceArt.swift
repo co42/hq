@@ -83,7 +83,9 @@ enum FaceArt {
 
     /// Where a face is in its sway at `date`: each face starts at its own point, so faces side by side don't move together.
     static func sway(_ spec: FaceSpec, at date: Date) -> Double {
-        let offset = Double((spec.background * 7 + spec.skin * 5 + spec.hair.rawValue * 3) % 17) / 17
+        let seed = spec.style == .animals ? spec.animal.background * 7 + spec.animal.animal.rawValue * 5 + spec.animal.prop.rawValue * 3
+            : spec.background * 7 + spec.skin * 5 + spec.hair.rawValue * 3
+        let offset = Double(seed % 17) / 17
         return (date.timeIntervalSinceReferenceDate / Motion.faceSway + offset).truncatingRemainder(dividingBy: 1)
     }
 
@@ -141,6 +143,7 @@ private struct Painter {
     }
 
     func paint(_ part: FaceArt.Part) {
+        if spec.style == .animals { return paintAnimal(part) }
         switch part {
         case .background:
             background()
@@ -172,6 +175,22 @@ private struct Painter {
         ctx.concatenate(head)
         parts()
         ctx.restoreGState()
+    }
+
+    /// An animal: its background stays still, its whole head sways (DESIGN.md §10).
+    private func paintAnimal(_ part: FaceArt.Part) {
+        switch part {
+        case .background:
+            ctx.setFillColor(FaceArt.cg(FacePalette.backgrounds[spec.animal.background]))
+            ctx.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+            if detail == .full, spec.animal.background % 3 == 1 {
+                fill(path { $0.move(to: p(40, 0)); $0.addLine(to: p(40, 40)); $0.addLine(to: p(0, 40)); $0.closeSubpath() }, FaceArt.cg(FacePalette.black, 0.07))
+            }
+        case .head:
+            AnimalArt.draw(spec.animal, detail: detail, scale: scale, in: ctx)
+        case .headBack, .body:
+            break
+        }
     }
 
     // MARK: Background

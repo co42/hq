@@ -113,8 +113,19 @@ struct GeneralSettings: View {
 /// How the page looks (DESIGN.md §12, Look): each light on or off, and how strong.
 struct AppearanceSettings: View {
     @Bindable private var look = Look.shared
+    @Environment(AppModel.self) private var model
 
     var body: some View {
+        Section {
+            Picker("Faces", selection: $look.faces) {
+                Text("Animals").tag(FaceStyle.animals)
+                Text("People").tag(FaceStyle.people)
+            }
+            .onChange(of: look.faces) { model.refreshFaces() }
+        } footer: {
+            Text("Each session keeps its face: switching turns it into its animal, or back into its person.")
+                .foregroundStyle(.secondary)
+        }
         Section {
             Picker("Sky", selection: $look.sky) {
                 ForEach(Look.Sky.allCases) { Text($0.title).tag($0) }

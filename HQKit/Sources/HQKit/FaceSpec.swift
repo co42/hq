@@ -96,11 +96,17 @@ public struct FaceSpec: Sendable, Hashable {
     public var mouth: Mouth
     public var extras: Set<Extra>
     public var clothes: Int
+    /// People or an animal: which one the painter draws (Settings › Appearance › Faces).
+    public var style: FaceStyle
+    /// The session's animal, from the same id and salt: drawn when `style` is `.animals`.
+    public var animal: AnimalFace
 
     /// Shades and a visor cover the eyes.
     public var eyesHidden: Bool { eyewear == .shades || eyewear == .visor }
 
-    public init(id: String, salt: Int = 0) {
+    public init(id: String, salt: Int = 0, style: FaceStyle = .people) {
+        self.style = style
+        animal = AnimalFace(id: id, salt: salt)
         var random = SeededRandom(seed: Self.hash("\(id)#\(salt)"))
         background = random.index(FacePalette.backgrounds.count)
         pattern = random.pick([.none: 5, .diagonal: 2, .stripes: 2, .rings: 2, .dots: 2])
@@ -159,15 +165,30 @@ public struct FaceSpec: Sendable, Hashable {
     }
 
     /// The traits two open sessions must not share.
-    public var signature: Int { background * 16 + headwear.rawValue }
+    public var signature: Int { style == .animals ? animal.signature : background * 16 + headwear.rawValue }
 
     /// How many salts a new session's face tries.
     public static let tries = 16
 
     /// The salt that sets a new session's face apart from the open sessions' (T-293): the first of `tries` whose background
     /// and headwear none of them shares, with a skin tone none of them has, in the skin group they show least. When no
-    /// salt meets all three, the group goes first, then the tone.
-    public static func salt(for id: String, among open: [FaceSpec]) -> Int {
+    /// salt meets all three, the group goes first, then the tone. Animals: neither the animal nor the background of an open
+    /// session, else not its animal, else not both.
+    public static func salt(for id: String, among open: [FaceSpec], style: FaceStyle = .people) -> Int {
+        if style == .animals {
+            let animals = Set(open.map(\.animal.animal)), backgrounds = Set(open.map(\.animal.background))
+            let pairs = Set(open.map(\.animal.signature))
+            let faces = (0..<tries).map { AnimalFace(id: id, salt: $0) }
+            let rules: [(AnimalFace) -> Bool] = [
+                { !animals.contains($0.animal) && !backgrounds.contains($0.background) },
+                { !animals.contains($0.animal) },
+                { !pairs.contains($0.signature) },
+            ]
+            for rule in rules {
+                if let salt = faces.firstIndex(where: rule) { return salt }
+            }
+            return 0
+        }
         let signatures = Set(open.map(\.signature))
         let tones = Set(open.map(\.skin))
         let groups = Dictionary(grouping: open) { FacePalette.group(ofSkin: $0.skin) }.mapValues(\.count)

@@ -65,7 +65,7 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
              └──────────────────────────────────────────────┘
 ```
 
-- `HQKit` (its own package, so its tests build in seconds without the app): no UI. Task statuses, the task tree and its operations, the vault migration planner, front matter, markdown blocks and checkbox toggling, face specs and their palette, GitHub parsing and link rules, hook events and the session state machine.
+- `HQKit` (its own package, so its tests build in seconds without the app): no UI. Task statuses, the task tree and its operations, the vault migration planner, front matter, markdown blocks and checkbox toggling, face specs (people and animals) and their palette, GitHub parsing and link rules, hook events and the session state machine.
 - `Sources/HQ`: the app. `CockpitView` (the page), `SessionGrid` (`NSCollectionView`), `TaskOutline` (`NSOutlineView`), `ModalHost` (the sheet and its kinds), `Notices` and `NotificationCenterView` (the notification center, reminders, banners), `DesignKit/` (tokens and parts), `Agent/` (CLI and socket).
 
 ## 5. Model

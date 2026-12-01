@@ -616,7 +616,7 @@ enum Snapshot {
 
             if KitGallery.enabled {
                 resize(main, to: CGSize(width: 1504, height: 1662)) // grid: ok real half-screen size
-                let name = KitGallery.mode == "faces" ? "faces" : "gallery"
+                let name = ["faces", "animals", "props"].contains(KitGallery.mode ?? "") ? KitGallery.mode ?? "gallery" : "gallery"
                 for mode in ["light", "dark"] {
                     appearance(mode)
                     await ready()

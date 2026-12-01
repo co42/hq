@@ -1,5 +1,7 @@
 import AppKit
+import HQKit
 import Observation
+import Synchronization
 
 /// What Settings › Appearance turns on, and how strong (DESIGN.md §12, Look): the sky and the light of cards in a state.
 /// Views read it in their body, so a change redraws them.
@@ -41,6 +43,8 @@ import Observation
     var frostStrength: Double { didSet { save(frostStrength, Key.frostStrength) } }
     /// Section and kind tiles with a gloss, progress bars with light, a card's face with a soft shadow.
     var richMarks: Bool { didSet { save(richMarks, Key.richMarks) } }
+    /// Sessions' faces: animal heads (the default) or people (DESIGN.md §10).
+    var faces: FaceStyle { didSet { FaceChoice.style = faces; save(faces.rawValue, Key.faces) } }
 
     /// Increase Contrast keeps cards solid and unlit: their edges carry them.
     private var plain: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
@@ -65,6 +69,7 @@ import Observation
         static let frosted = "look.frosted"
         static let frostStrength = "look.frostStrength"
         static let richMarks = "look.richMarks"
+        static let faces = "look.faces"
     }
 
     private init() {
@@ -82,6 +87,8 @@ import Observation
         frosted = defaults.object(forKey: Key.frosted) as? Bool ?? false
         frostStrength = strength(Key.frostStrength, 1)
         richMarks = defaults.object(forKey: Key.richMarks) as? Bool ?? false
+        faces = defaults.string(forKey: Key.faces).flatMap(FaceStyle.init(rawValue:)) ?? .animals
+        FaceChoice.style = faces
     }
 
     private func save(_ value: Any, _ key: String) {
@@ -90,4 +97,14 @@ import Observation
     }
 
     private static func clamped(_ value: Double) -> Double { min(max(value, strengths.lowerBound), strengths.upperBound) }
+}
+
+/// The faces' style for code off the main actor (`SessionItem.face`): `Look.faces` sets it.
+nonisolated enum FaceChoice {
+    private static let current = Mutex(FaceStyle.animals)
+
+    static var style: FaceStyle {
+        get { current.withLock { $0 } }
+        set { current.withLock { $0 = newValue } }
+    }
 }

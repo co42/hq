@@ -4,6 +4,8 @@ import SwiftUI
 /// Every part in every state, for review from snapshots:
 ///   APP_KIT_GALLERY=1 HQ        the parts
 ///   APP_KIT_GALLERY=faces HQ    120 faces at 16, 22, 40 and 72 pt
+///   APP_KIT_GALLERY=animals HQ  every animal at 16, 26 and 64 pt
+///   APP_KIT_GALLERY=props HQ    every prop on twelve heads, round, eared, wide and tall
 struct KitGallery: View {
     static let mode = ProcessInfo.processInfo.environment["APP_KIT_GALLERY"]
     static let enabled = mode != nil && mode != ""
@@ -11,7 +13,12 @@ struct KitGallery: View {
 
     var body: some View {
         ScrollView {
-            if Self.mode == "faces" { FaceGallery() } else { parts }
+            switch Self.mode {
+            case "faces": FaceGallery()
+            case "animals": AnimalGallery()
+            case "props": PropGallery()
+            default: parts
+            }
         }
         .background(Ink.content)
     }
@@ -193,10 +200,64 @@ private struct FaceGallery: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(size), spacing: size >= 40 ? Space.md : Space.sm), count: columns),
                               alignment: .leading, spacing: size >= 40 ? Space.md : Space.sm) {
                         ForEach(Array(ids.enumerated()), id: \.offset) { index, id in
-                            SessionFace(spec: FaceSpec(id: id), size: size,
+                            SessionFace(spec: FaceSpec(id: id, style: FaceChoice.style), size: size,
                                         badge: index % 17 == 3 ? .needsYou : index % 29 == 5 ? .failed : nil,
                                         ended: index % 23 == 7, label: id)
                         }
+                    }
+                }
+            }
+        }
+        .padding(Space.xxl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One animal wearing one prop, on a background it stands out from.
+private func animalSpec(_ animal: Animal, prop: Prop = .none, index: Int) -> FaceSpec {
+    var spec = FaceSpec(id: "gallery-\(animal.rawValue)", style: .animals)
+    spec.animal.animal = animal
+    spec.animal.prop = prop
+    spec.animal.propColor = index % FacePalette.clothes.count
+    let count = FacePalette.backgrounds.count
+    spec.animal.background = (0..<count).map { (index * 5 + $0) % count }
+        .first { animal.main.contrast(FacePalette.backgrounds[$0]) >= FaceSpec.skinContrast } ?? 0
+    return spec
+}
+
+/// Every animal at the sizes faces show: rows, trays and windows.
+private struct AnimalGallery: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            ForEach([16, 26, 64] as [CGFloat], id: \.self) { size in
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    Text("\(Int(size)) pt").kitType(.section)
+                    let columns = size >= 64 ? 17 : size >= 26 ? 25 : 50
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(size), spacing: size >= 64 ? Space.md : Space.sm), count: columns),
+                              alignment: .leading, spacing: size >= 64 ? Space.md : Space.sm) {
+                        ForEach(Animal.allCases, id: \.self) { animal in
+                            SessionFace(spec: animalSpec(animal, index: animal.rawValue), size: size, label: animal.name)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(Space.xxl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Every prop on twelve heads: round, eared, wide and tall.
+private struct PropGallery: View {
+    private let heads: [Animal] = [.chick, .bear, .cat, .rabbit, .giraffe, .elephant, .cow, .deer, .unicorn, .frog, .lion, .alpaca]
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: Space.md, verticalSpacing: Space.sm) {
+            ForEach(Prop.allCases.filter { $0 != .none }, id: \.self) { prop in
+                GridRow {
+                    Text(String(describing: prop)).kitType(.meta).foregroundStyle(.secondary)
+                    ForEach(Array(heads.enumerated()), id: \.offset) { index, animal in
+                        SessionFace(spec: animalSpec(animal, prop: prop, index: index + prop.rawValue * 3), size: 64)
                     }
                 }
             }

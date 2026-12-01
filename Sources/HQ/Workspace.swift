@@ -76,7 +76,7 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
         customName ?? title ?? firstPrompt.map { String($0.prefix(120)) } ?? (repo.isEmpty ? "New session" : repo)
     }
 
-    var face: FaceSpec { FaceSpec(id: faceID ?? id, salt: faceSalt) }
+    var face: FaceSpec { FaceSpec(id: faceID ?? id, salt: faceSalt, style: FaceChoice.style) }
 
     /// The first conversation of its card: the same for every one /clear continued.
     var cardID: String { faceID ?? id }

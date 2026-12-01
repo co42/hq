@@ -568,6 +568,8 @@ final class AppModel {
     var undoManager: UndoManager? { window?.undoManager }
 
     init() {
+        // The faces' style, read before any face is drawn.
+        FaceChoice.style = Look.shared.faces
         do {
             storage = try Storage(url: Store.url)
         } catch {
