@@ -98,10 +98,15 @@ private struct Row<Trailing: View>: View {
 struct HeaderIcon: View {
     let icon: KitIcon
     var count: Int?
+    /// Turns while what it does runs (Refresh, T-870).
+    var spinning = false
 
     var body: some View {
         HStack(spacing: Space.xs) {
-            icon.image.frame(width: Metric.glyphSlot)
+            Group {
+                if spinning { SpinningIcon(icon: icon, box: Metric.icon, color: Ink.secondaryTextNS) } else { icon.image }
+            }
+            .frame(width: Metric.glyphSlot)
             if let count, count > 0 { Text("\(count)").monospacedDigit() }
         }
     }

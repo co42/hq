@@ -190,6 +190,8 @@ final class AppModel {
     var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; if artifacts != oldValue { storage?.save(artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
     var github: GitHubSnapshot? { didSet { outputsCache = nil; syncMenu() } }
+    /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
+    var githubFailing: [String: FailingChecks] = [:]
     /// The Slack messages links show, read once each (`slack.json`), by permalink.
     var slackMessages: [String: SlackMessage] = [:]
     /// Who the Slack token in Settings › Slack is for; nil without one, or when Slack refused it.

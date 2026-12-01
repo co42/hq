@@ -341,8 +341,8 @@ nonisolated enum Metric {
     /// The rows of PRs, files and artifacts: one line for files and artifacts; a fixed status or date column, then the key.
     static var itemRow: CGFloat { 32 * Zoom.factor }
     static var rowStatus: CGFloat { 176 * Zoom.factor }
-    /// A PR row's checks: a glyph, with its words on a wide page (T-868).
-    static var rowChecks: CGFloat { 112 * Zoom.factor }
+    /// A PR row's checks: a glyph, and how many failed (T-870).
+    static var rowChecks: CGFloat { 36 * Zoom.factor }
     /// A PR group's label line in the inbox (T-868).
     static var prGroupLabel: CGFloat { 20 * Zoom.factor }
     static var rowKey: CGFloat { 52 * Zoom.factor }
@@ -511,6 +511,8 @@ enum Motion {
     static let faceSway: TimeInterval = 2
     /// Frames a second of the sway.
     static let faceFrameRate = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+    /// One turn of a ring that spins while something runs or loads (running checks, Refresh, Reload), in seconds.
+    static let spinTurn: TimeInterval = 1.6
     /// Quick Open fading in.
     static var appearSeconds: TimeInterval { still ? 0 : 0.18 }
     /// A card or the bell that needs the user glows and breathes: half a breath, from faint to bright, in seconds.

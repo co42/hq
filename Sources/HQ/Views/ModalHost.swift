@@ -377,7 +377,13 @@ private struct ReloadButton: View {
 
     var body: some View {
         let loading = model.loadingPage == page
-        Button("Reload", icon: .reload) { model.artifactReloads += 1 }
+        Button { model.artifactReloads += 1 } label: {
+            Label {
+                Text("Reload")
+            } icon: {
+                if loading { SpinningIcon(icon: .reload, box: Metric.icon, color: Ink.secondaryTextNS) } else { KitIcon.reload.image }
+            }
+        }
             .labelStyle(.iconOnly)
             .help(loading ? "Loading…" : "Load the page again (⌘R)")
             .accessibilityValue(loading ? "Loading" : "")

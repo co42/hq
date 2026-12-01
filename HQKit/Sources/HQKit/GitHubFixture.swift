@@ -122,8 +122,8 @@ public enum GitHubFixture {
          "updatedAt": "2026-11-04T15:50:00Z", "body": "Prefetches the next window while serving the current one.",
          "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/static-cdn"}, "headRefName": "chunk-bridge-prefetch",
          "reviewDecision": "REVIEW_REQUIRED", "latestReviews": {"nodes": []},
-         "commits": {"nodes": [{"commit": {"committedDate": "2026-11-04T15:45:00Z", "statusCheckRollup": {"state": "FAILURE",
-           "contexts": {"checkRunCountsByState": [{"state": "SUCCESS", "count": 1}, {"state": "FAILURE", "count": 1}],
+         "commits": {"nodes": [{"commit": {"oid": "5200c0ffee", "committedDate": "2026-11-04T15:45:00Z", "statusCheckRollup": {"state": "FAILURE",
+           "contexts": {"checkRunCountsByState": [{"state": "SUCCESS", "count": 9}, {"state": "FAILURE", "count": 3}],
              "nodes": [{"__typename": "CheckRun", "name": "ci / test", "conclusion": "FAILURE", "status": "COMPLETED"},
                         {"__typename": "CheckRun", "name": "ci / lint", "conclusion": "SUCCESS", "status": "COMPLETED"}]}}}}]}}
       ]},
@@ -137,6 +137,24 @@ public enum GitHubFixture {
              "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/registry"}, "headRefName": "gc-dry-run",
              "reviewDecision": "APPROVED", "latestReviews": {"nodes": [{"author": {"login": "noor"}, "state": "APPROVED", "submittedAt": "2026-11-01T10:00:00Z"}]},
              "commits": {"nodes": [{"commit": {"committedDate": "2026-11-01T09:00:00Z", "statusCheckRollup": {"state": "SUCCESS", "contexts": {"nodes": []}}}}]}}
+    }}
+    """#.utf8)
+
+    /// `GitHubQuery.failingQuery` for #520: its failing checks, a workflow's jobs and a status.
+    public static let failingLinked = ["https://github.com/acme/static-cdn/pull/520"]
+    public static let failing = Data(#"""
+    {"data": {"rateLimit": {"cost": 1},
+      "f0": {"__typename": "PullRequest", "url": "https://github.com/acme/static-cdn/pull/520",
+        "commits": {"nodes": [{"commit": {"oid": "5200c0ffee", "statusCheckRollup": {"contexts": {"nodes": [
+          {"__typename": "CheckRun", "name": "test (ubuntu-latest)", "conclusion": "FAILURE", "status": "COMPLETED",
+           "checkSuite": {"app": {"name": "GitHub Actions"}, "workflowRun": {"workflow": {"name": "CI"}}}},
+          {"__typename": "CheckRun", "name": "lint", "conclusion": "SUCCESS", "status": "COMPLETED",
+           "checkSuite": {"app": {"name": "GitHub Actions"}, "workflowRun": {"workflow": {"name": "CI"}}}},
+          {"__typename": "CheckRun", "name": "bench / chunk-bridge", "conclusion": "TIMED_OUT", "status": "COMPLETED",
+           "checkSuite": {"app": {"name": "GitHub Actions"}, "workflowRun": {"workflow": {"name": "Benchmarks"}}}},
+          {"__typename": "StatusContext", "context": "deploy/preview", "state": "ERROR", "creator": {"login": "vercel[bot]"}},
+          {"__typename": "StatusContext", "context": "workloads-review", "state": "FAILURE", "creator": {"login": "reviewbot"}}
+        ]}}}}]}}
     }}
     """#.utf8)
 }

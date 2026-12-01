@@ -9,7 +9,21 @@ extension SelfTest {
         linkOrderChecks(model)
         frontMatterChecks(model)
         unfetchedTitleChecks(model)
+        failingCheckNames(model)
         await mermaidChecks()
+    }
+
+    /// A failed PR's glyph names each failing check's CI and job, on the commit they failed on (T-870).
+    private static func failingCheckNames(_ model: AppModel) {
+        let failing = model.githubFailing
+        defer { model.githubFailing = failing }
+        model.githubFailing = GitHubQuery.parseFailing(GitHubFixture.failing, urls: GitHubFixture.failingLinked)
+        guard var item = GitHubService.fixture()?.items.first(where: { $0.number == 520 }) else { return check("#520 in the fixture", false) }
+        let help = ChecksGlyph.help(item, failing: model.failingChecks(item))
+        check("a failed glyph's tooltip counts them and names each one's CI and job",
+              help == "Checks failed: 3 of 12\nCI · test (ubuntu-latest)\nBenchmarks · bench / chunk-bridge\nVercel · deploy/preview", help)
+        item.headOid = "a-newer-commit"
+        check("a new commit's checks wait for their own names", model.failingChecks(item) == nil && ChecksGlyph.help(item, failing: nil) == "Checks failed: 3 of 12")
     }
 
     /// A GitHub link HQ hasn't fetched reads owner/repo#n, never its whole address (T-449).

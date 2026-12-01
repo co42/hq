@@ -65,6 +65,11 @@ extension AppModel {
         url.flatMap { url in github?.items.first { $0.url == url } }
     }
 
+    /// A failed PR's failing checks on its last commit, once read.
+    func failingChecks(_ item: GitHubItem) -> [GitHubItem.Check]? {
+        githubFailing[item.url].flatMap { $0.oid == item.headOid ? $0.checks : nil }
+    }
+
     // MARK: Outputs
 
     /// What a session made or linked: its files, artifacts and pull requests.

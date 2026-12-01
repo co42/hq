@@ -57,14 +57,18 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
     }
 
     public struct Check: Sendable, Hashable, Codable {
+        /// Its job, or a status's context.
         public var name: String
         public var checks: Checks
         public var detail: String?
+        /// Its CI, as GitHub names it: the workflow, else the app that ran it, or for a status the app that set it.
+        public var workflow: String?
 
-        public init(name: String, checks: Checks, detail: String? = nil) {
+        public init(name: String, checks: Checks, detail: String? = nil, workflow: String? = nil) {
             self.name = name
             self.checks = checks
             self.detail = detail
+            self.workflow = workflow
         }
     }
 
@@ -85,6 +89,8 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
     public var reviewers: [String]
     public var checks: Checks
     public var lastCommitAt: Date?
+    /// Its last commit: what its checks ran on.
+    public var headOid: String?
     /// The user's latest review on it.
     public var myReviewAt: Date?
     /// What the user's latest review said: approved, changes requested, or none (a comment).
@@ -426,21 +432,11 @@ public enum GitHubQuery {
         item.reviewRequestedAt = (asked.contains(where: \.me) ? asked.filter(\.me) : asked).map(\.at).max()
         let commit = (((node["commits"] as? [String: Any])?["nodes"] as? [[String: Any]])?.first?["commit"]) as? [String: Any]
         item.lastCommitAt = date(commit?["committedDate"])
+        item.headOid = commit?["oid"] as? String
         let rollup = commit?["statusCheckRollup"] as? [String: Any]
         item.checks = checks(rollup?["state"] as? String)
         let contexts = ((rollup?["contexts"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []
-        item.checkRuns = contexts.compactMap { context in
-            if let name = context["name"] as? String {
-                let status = (context["status"] as? String ?? "").uppercased()
-                let conclusion = (context["conclusion"] as? String ?? "").uppercased()
-                let value: GitHubItem.Checks = status != "COMPLETED" ? .running
-                    : ["SUCCESS", "NEUTRAL", "SKIPPED"].contains(conclusion) ? .passed : .failed
-                return GitHubItem.Check(name: name, checks: value)
-            }
-            if let name = context["context"] as? String { return GitHubItem.Check(name: name, checks: checks(context["state"] as? String)) }
-            return nil
-        }
-        item.checkRuns.removeAll { reviewChecks.contains($0.name) }
+        item.checkRuns = contexts.compactMap(check)
         guard let connection = rollup?["contexts"] as? [String: Any],
               connection["checkRunCountsByState"] != nil || connection["statusContextCountsByState"] != nil else { return item }
         var count = checkCount(connection)

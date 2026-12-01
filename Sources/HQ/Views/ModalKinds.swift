@@ -1042,6 +1042,7 @@ struct GitHubModal: View {
                     .fixedSize()
                     Text(summary)
                         .kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    if item.kind == .pullRequest, item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
                     Spacer(minLength: Space.md)
                     linked
                 }
@@ -1076,22 +1077,11 @@ struct GitHubModal: View {
         }
     }
 
-    /// "julien · retry-budget · Approved by anna · 5 checks passed": the modal's title names it.
+    /// "julien · retry-budget · Approved by anna": the modal's title names it, its checks' glyph follows (T-870).
     private var summary: String {
         var parts = [item.author]
         if let branch = item.headBranch { parts.append(branch) }
-        if item.kind == .pullRequest {
-            parts.append(reviewText)
-            if let count = item.checkCount {
-                if count.failed > 0 {
-                    parts.append("\(count.failed) of \(count.total) checks failed")
-                } else if count.running > 0 {
-                    parts.append("\(count.running) of \(count.total) checks running")
-                } else if count.total > 0 {
-                    parts.append("\(count.total) checks passed")
-                }
-            }
-        }
+        if item.kind == .pullRequest { parts.append(reviewText) }
         return parts.joined(separator: " · ")
     }
 

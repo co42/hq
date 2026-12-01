@@ -263,6 +263,9 @@ private struct NoticeRow: View {
             VStack(alignment: .leading, spacing: Metric.lineGap) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     who
+                    if notice.kind == .github, let item = model.githubItem(notice.source), item.kind == .pullRequest, item.checks != .none {
+                        ChecksGlyph(item: item, failing: model.failingChecks(item))
+                    }
                     if notice.count > 1 {
                         Text("\(notice.count) updates").kitType(.meta).foregroundStyle(.secondary)
                             .padding(.horizontal, Space.xs + 2).background(Ink.chipFill, in: Capsule()).fixedSize()
@@ -741,6 +744,7 @@ private struct ReviewRow: View {
             VStack(alignment: .leading, spacing: Metric.lineGap) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     NoticeName(name: item.reference, title: item.title, bold: true)
+                    if item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
                     Spacer(minLength: Space.sm)
                     Group {
                         if let until { Label(ReminderTime.describe(until, now: model.now), icon: .later) }

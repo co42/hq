@@ -112,7 +112,7 @@ struct KitGallery: View {
                 if model.github != nil {
                     PRInbox(inbox: model.prInbox)
                         .frame(width: 900) // grid: ok a gallery sample's width
-                    PRInbox(inbox: model.prInbox, wide: false)
+                    PRInbox(inbox: model.prInbox)
                         .frame(width: 600)
                     PRInbox(inbox: [:])
                         .frame(width: 600)

@@ -202,6 +202,7 @@ final class GitHubService {
             // A poll that changed nothing leaves the page alone: only the Refresh button's tooltip says when.
             model.githubAnswered = snapshot.fetchedAt
             set(nil)
+            await fetchFailing(snapshot, token: token)
             await fetchThreads(token: token)
         } catch PollError.signedOut {
             // A rotated token: ask gh once more next time.
@@ -259,6 +260,20 @@ final class GitHubService {
         model.github = snapshot
         model.setup.githubAccount = snapshot.viewer
         model.bannerNewReviews()
+    }
+
+    /// The failing checks of PRs that failed on a commit not read yet: one request, one point; nothing when none did.
+    private func fetchFailing(_ snapshot: GitHubSnapshot, token: String) async {
+        guard let model else { return }
+        let urls = GitHubQuery.pickFailing(snapshot.items, known: model.githubFailing)
+        let shown = Set(snapshot.items.map(\.url))
+        var failing = model.githubFailing.filter { shown.contains($0.key) }
+        if !urls.isEmpty, let (data, until) = try? await Self.post(GitHubQuery.failingQuery(urls), token: token) {
+            if let until { limitedUntil = max(limitedUntil ?? until, until) }
+            failing.merge(GitHubQuery.parseFailing(data, urls: urls)) { _, new in new }
+            NSLog("HQ: GitHub failing checks: %d PRs, %d points", urls.count, GitHubQuery.cost(data))
+        }
+        if failing != model.githubFailing { model.githubFailing = failing }
     }
 
     /// Mentions and comments on threads the user takes part in, outside their own PRs (the poll's query has those),

@@ -106,9 +106,8 @@ enum KitIcon: String, CaseIterable {
 
     var name: String { rawValue }
 
-    /// A file's kind tile, a PR's running checks, a story's filter: the same icon as another case.
+    /// A file's kind tile, a story's filter: the same icon as another case.
     static let fileTile = KitIcon.file
-    static let checkRunning = KitIcon.pending
     static let storyFilter = KitIcon.filter
     /// Tasks' toggles (T-471): the backlog glyph's dashed ring, the done glyph's check.
     static let showBacklog = KitIcon.pending

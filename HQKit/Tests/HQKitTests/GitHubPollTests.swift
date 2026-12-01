@@ -97,9 +97,29 @@ private func item(_ url: String, _ state: GitHubItem.State = .open, at: Date = n
     // GitHub charged 2 per search and 1 per batch of 20 linked URLs (2026-12-01).
     let queries = GitHubQuery.queries(linked: urls(1...60))
     #expect(queries.map(GitHubQuery.points) == [2, 2, 2, 1, 1, 1])
-    #expect(queries.map(GitHubQuery.points).reduce(0, +) <= GitHubQuery.pollBudget)
+    // A poll that finds new failed checks asks their names too: 20 PRs at most, one point (T-870).
+    let failing = GitHubQuery.failingQuery(urls(1...30))
+    #expect(GitHubQuery.points(failing) == 1)
+    #expect((queries + [failing]).map(GitHubQuery.points).reduce(0, +) <= GitHubQuery.pollBudget)
     #expect(GitHubQuery.points(GitHubQuery.changeQuery) == 1)
-    #expect(queries.allSatisfy { $0.contains("rateLimit { cost }") } && GitHubQuery.changeQuery.contains("rateLimit { cost }"))
+    #expect((queries + [failing]).allSatisfy { $0.contains("rateLimit { cost }") } && GitHubQuery.changeQuery.contains("rateLimit { cost }"))
+}
+
+@Test func githubFailingChecksNameTheirCIAndJob() throws {
+    let snapshot = try GitHubQuery.parse([GitHubFixture.poll], linked: GitHubFixture.linked, now: GitHubFixture.reference)
+    let failed = try #require(snapshot.items.first { $0.number == 520 })
+    #expect(failed.checks == .failed && failed.headOid == "5200c0ffee")
+    // Asked once per commit: a new commit asks again.
+    #expect(GitHubQuery.pickFailing(snapshot.items, known: [:]) == [failed.url])
+    let found = GitHubQuery.parseFailing(GitHubFixture.failing, urls: GitHubFixture.failingLinked)
+    let checks = try #require(found[failed.url])
+    #expect(checks.oid == "5200c0ffee")
+    // Passed ones and the review check left out; a status is named by the app that set it.
+    #expect(checks.checks.map { "\($0.workflow ?? "") · \($0.name)" } == ["CI · test (ubuntu-latest)", "Benchmarks · bench / chunk-bridge", "Vercel · deploy/preview"])
+    #expect(GitHubQuery.pickFailing(snapshot.items, known: found).isEmpty)
+    var moved = failed
+    moved.headOid = "5201"
+    #expect(GitHubQuery.pickFailing([moved], known: found) == [failed.url])
 }
 
 @Test func githubAsksTextOnlyForTheUsersOwnPullRequests() {

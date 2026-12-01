@@ -2917,10 +2917,19 @@ extension UITest {
         func breathing() -> [BreathingView] { ui.findAll(BreathingView.self) }
         await check("a card that needs the user breathes on the render server", !breathing().isEmpty && breathing().allSatisfy(\.breathes),
               "\(breathing().count) breathing, \(breathing().filter { !$0.breathes }.count) without their animation")
+        // Running checks' rings and Refresh while it asks turn on the render server, and hold still in a test copy (T-870).
+        func rings() -> [SpinningIconView] { ui.findAll(SpinningIconView.self) }
+        await check("a running checks ring holds still in a test copy", !rings().isEmpty && !rings().contains(where: \.spins), "\(rings().count) rings")
+        let wasStill = Motion.still
+        Motion.still = false
+        model.githubPolling = true
+        await check("Refresh turns on the render server while HQ asks GitHub", rings().contains(where: \.spins), "\(rings().count) rings")
         let before = Self.mainThreadCPU()
         await ui.wait(2)
         let used = Self.mainThreadCPU() - before
-        await check("the main thread rests while faces sway and cards breathe", used < 0.1, String(format: "%.0f ms of CPU in 2 s", used * 1000))
+        model.githubPolling = false
+        Motion.still = wasStill
+        await check("the main thread rests while faces sway, cards breathe and rings turn", used < 0.1, String(format: "%.0f ms of CPU in 2 s", used * 1000))
     }
 
     /// CPU time the main thread has used, in seconds.

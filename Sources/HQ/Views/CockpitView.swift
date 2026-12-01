@@ -39,7 +39,7 @@ struct CockpitView: View {
                         .modifier(SectionTop(section: .sessions, tops: tops))
                         // An open team's card floats over the next sections.
                         .zIndex(1)
-                    PullRequestsSection(width: column.width)
+                    PullRequestsSection()
                         .sectionKeys(.pullRequests, focus: $keyboard)
                         .pinsItsHeader()
                         .modifier(SectionTop(section: .pullRequests, tops: tops))

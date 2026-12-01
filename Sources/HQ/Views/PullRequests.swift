@@ -4,7 +4,6 @@ import SwiftUI
 
 /// Pull requests (DESIGN.md §6, T-868, Co: option A): one inbox, grouped by what the user does next.
 struct PullRequestsSection: View {
-    let width: CGFloat
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -31,7 +30,7 @@ struct PullRequestsSection: View {
                     }
                 }
             } else {
-                PRInbox(inbox: inbox, wide: width >= Metric.prSideBySide)
+                PRInbox(inbox: inbox)
             }
         }
     }
@@ -45,7 +44,7 @@ struct PullRequestsSection: View {
         var body: some View {
             let fetched = model.githubUpdated ?? model.now
             Button { model.refreshGitHub() } label: {
-                HeaderIcon(icon: .reload)
+                HeaderIcon(icon: .reload, spinning: model.githubPolling)
             }
             .disabled(model.githubPolling)
             .help(help(fetched))
@@ -90,7 +89,6 @@ struct PullRequestsSection: View {
 /// each five rows before "Show N More"; drafts fold into one line.
 struct PRInbox: View {
     let inbox: [PRGroupKind: [[GitHubItem]]]
-    var wide = true
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -131,9 +129,9 @@ struct PRInbox: View {
                 }
             } else {
                 ForEach(PRGroupKind.allCases.filter { $0 != .drafts && count($0) > 0 }, id: \.self) { kind in
-                    PRGroupRows(kind: kind, stacks: inbox[kind] ?? [], wide: wide)
+                    PRGroupRows(kind: kind, stacks: inbox[kind] ?? [])
                 }
-                if count(.drafts) > 0 { PRDrafts(stacks: inbox[.drafts] ?? [], wide: wide) }
+                if count(.drafts) > 0 { PRDrafts(stacks: inbox[.drafts] ?? []) }
             }
         }
         .padding(.bottom, Space.xs)
@@ -175,7 +173,6 @@ private struct PRGroupLabel: View {
 private struct PRGroupRows: View {
     let kind: PRGroupKind
     let stacks: [[GitHubItem]]
-    var wide = true
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -188,7 +185,7 @@ private struct PRGroupRows: View {
             CardRows(count: shown.joined().count, limit: PRCards.scrollsPast, rowHeight: Metric.prRow, inset: PRCards.inset, name: card.rawValue) {
                 VStack(spacing: 0) {
                     ForEach(shown, id: \.[0].id) { stack in
-                        PRStack(stack: stack, continues: cut && stack[0].id == shown.last?[0].id, wide: wide)
+                        PRStack(stack: stack, continues: cut && stack[0].id == shown.last?[0].id)
                             .overlay(alignment: .bottom) { if stack[0].id != shown.last?[0].id { RowRule() } }
                     }
                 }
@@ -203,7 +200,6 @@ private struct PRGroupRows: View {
 /// Drafts, folded into one line: "2 drafts", Show; open, a group of their own and Hide.
 private struct PRDrafts: View {
     let stacks: [[GitHubItem]]
-    var wide = true
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -214,7 +210,7 @@ private struct PRDrafts: View {
                 PRGroupLabel(kind: .drafts, count: count)
                 VStack(spacing: 0) {
                     ForEach(stacks, id: \.[0].id) { stack in
-                        PRStack(stack: stack, wide: wide)
+                        PRStack(stack: stack)
                             .overlay(alignment: .bottom) { if stack[0].id != stacks.last?[0].id { RowRule() } }
                     }
                 }
@@ -242,12 +238,11 @@ private struct PRStack: View {
     let stack: [GitHubItem]
     /// Cut at the group's fifth row: the rest shows behind Show N More.
     var continues = false
-    var wide = true
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(stack) { item in
-                PRRow(item: item, on: item.stacked(in: stack)?.number, wide: wide)
+                PRRow(item: item, on: item.stacked(in: stack)?.number)
                     .id(ModalRoute.github(item.url).selectionKey)
             }
         }
@@ -494,8 +489,6 @@ struct PRRow: View {
     let item: GitHubItem
     /// The PR of its stack it's stacked on (T-570).
     var on: Int? = nil
-    /// A wide page: its checks say their words beside their glyph (T-868).
-    var wide = true
     @Environment(AppModel.self) private var model
     @State private var hovering = false
 
@@ -534,8 +527,8 @@ struct PRRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 StatePill(text: model.reviewText(item), tone: tone(waits: waits))
                     .frame(width: Metric.rowStatus, alignment: .trailing)
-                checksMark
-                    .frame(width: wide ? Metric.rowChecks : Metric.glyphSlot, alignment: .leading)
+                ChecksGlyph(item: item, failing: model.failingChecks(item))
+                    .frame(width: Metric.rowChecks, alignment: .leading)
                 ZStack(alignment: .trailing) {
                     Color.clear
                     if let task { KeyLabel(key: task.key) }
@@ -580,15 +573,6 @@ struct PRRow: View {
         return now.timeIntervalSince(date) < 60 ? "\(what) just now" : "\(what) \(Elapsed.short(from: date, to: now)) ago"
     }
 
-    static func checksText(_ item: GitHubItem) -> String {
-        switch item.checks {
-        case .passed: "Checks passed"
-        case .failed: "Checks failed"
-        case .running: "Checks running"
-        case .none: "No checks"
-        }
-    }
-
     /// The pill's color: orange while it waits for the user; on theirs, red for changes requested, green once approved.
     private func tone(waits: Bool) -> StatePill.Tone {
         if waits { return .needsYou }
@@ -600,25 +584,6 @@ struct PRRow: View {
         case .approved: return .done
         case .required, .none: return .quiet
         }
-    }
-
-    /// Its checks: the glyph, and its words on a wide page; the words in the tooltip either way.
-    private var checksMark: some View {
-        HStack(spacing: Space.xs) {
-            switch item.checks {
-            case .passed: KitIcon.checkPassed.image(Metric.iconRow).foregroundStyle(Ink.done).accessibilityHidden(true)
-            case .failed: KitIcon.checkFailed.image(Metric.iconRow).foregroundStyle(Ink.failed).accessibilityHidden(true)
-            case .running: KitIcon.checkRunning.image(Metric.iconRow).foregroundStyle(.secondary).accessibilityHidden(true)
-            case .none: EmptyView()
-            }
-            if wide && item.checks != .none {
-                Text(Self.checksText(item)).foregroundStyle(item.checks == .failed ? AnyShapeStyle(Ink.failedText) : AnyShapeStyle(.secondary))
-            }
-        }
-        .help(Self.checksText(item))
-        .accessibilityLabel(Self.checksText(item))
-        .kitType(.secondary)
-        .lineLimit(1)
     }
 
 }
