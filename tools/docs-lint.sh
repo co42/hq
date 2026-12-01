@@ -87,6 +87,9 @@ retired=(
   'HandTrackingView' 'nothing: the arrow over controls, the hand over text links only (T-601)'
   'PullRequestArt' 'git-pull-request, a Phosphor icon (T-869)'
   'SF Symbol' 'a Phosphor icon (T-869)'
+  'Tasks indigo' 'one quiet gray tile for every section (T-906)'
+  'No Sessions Shown' 'the header line, Their projects are hidden · Show All (T-902)'
+  'Nothing open. Add a task' 'the header line, Nothing open · Show the backlog (T-902)'
 )
 
 lint='

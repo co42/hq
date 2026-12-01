@@ -509,7 +509,7 @@ enum AnimalArt {
             P("M10.6 27.4 Q20 32 29.4 27.4 L30.2 29.6 Q20 35 9.8 29.6 Z", 0xFFFFFF, .s),
             eyesHere, P("M11.8 23.6 Q20 20.4 28.2 23.6 Q30 27.6 25.2 28.6 Q20 29.4 14.8 28.6 Q10 27.6 11.8 23.6 Z", 0xF4C430),
             L("M17.4 24.4 L18.4 24.4 M21.6 24.4 L22.6 24.4", 0xB08A1A, 0.8, .d1) ])
-        case .sloth: make(eyes: Eyes(y: 20.8, dx: 4.4, light: true, size: 1.05), darkEyes: true, [
+        case .sloth: make(eyes: Eyes(y: 20.8, dx: 4.4, light: true, size: 1.05), [
             E(20, 21, 10.4, 9.8, 0xA88A6C, .k), P("M15.6 12 Q17.6 9.6 20 11.2 Q22.4 9.6 24.4 12 Z", 0xA88A6C, .s1),
             E(20, 22, 8.4, 7.8, 0xEEDDC3), E2(15.2, 21.4, 4.4, 2.6, 0x4E3A2C, .plain.rot(-22)),
             eyesHere, E(20, 24.8, 2.1, 1.5, 0x2A1E1A), L("M18 27.2 Q20 28.6 22 27.2", 0x2A1E1A, 0.9, .d1) ])
@@ -721,7 +721,13 @@ enum AnimalArt {
                     shades.closeSubpath()
                 }
                 fill(shades, FacePalette.lens)
-                if figure.darkEyes { stroke(shades, FacePalette.inkLight, max(0.6, minimum), alpha: 0.7) }
+                // A light rim on dark fur, half the thinnest stroke wide, so the shades still read as dark.
+                if figure.darkEyes {
+                    ctx.addPath(shades)
+                    ctx.setStrokeColor(FaceArt.cg(FacePalette.inkLight, 0.7))
+                    ctx.setLineWidth(minimum / 2)
+                    ctx.strokePath()
+                }
                 rect(x - dx + lens, y - 1.5, max(0.4, 2 * (dx - lens)), 1.1, 0, FacePalette.lens)
                 if full { stroke(line(x - dx - lens + 0.6, y - 0.6, x - dx, y - 0.6), FacePalette.white, 0.7, alpha: 0.5) }
             case .monocle:

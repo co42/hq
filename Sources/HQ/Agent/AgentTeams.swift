@@ -55,22 +55,38 @@ extension AgentCommands {
 
     static func editSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let session = try findSession(args.required("session"), model, for: "<session>")
-        guard let ref = args.string("parent") else { throw AgentError.usage("say what to change: --parent <session>, or --parent none. Example: hq session edit 41ccc6 --parent 8092a3") }
-        let target = try ref.trimmingCharacters(in: .whitespaces).lowercased() == "none" ? nil : findSession(ref, model, for: "--parent")
-        let tree = model.sessionTree
-        if let target, !tree.canMove(session.id, under: target.id) {
-            throw AgentError.invalid(target.id == session.id ? "a session can't go under itself"
-                                     : "“\(target.name)” is in the team of “\(session.name)”: a session never goes under its own team")
+        let name = args.string("name")
+        guard name != nil || args.string("parent") != nil else {
+            throw AgentError.usage("say what to change: --name \"…\", or --parent <session> (--parent none: the top level). Example: hq session edit 41ccc6 --name \"T-14 Retry budget\"")
         }
-        var json: JSONObject
-        if tree.parent(of: session.id) == target?.id {
-            json = session.agentJSON(model)
-            json["note"] = "Nothing changed: it's \(target.map { "under “\($0.name)”" } ?? "at the top level") already"
-            return json
+        // The move checked before anything changes.
+        var move: SessionItem?? = nil
+        if let ref = args.string("parent") {
+            let target = try ref.trimmingCharacters(in: .whitespaces).lowercased() == "none" ? nil : findSession(ref, model, for: "--parent")
+            if let target, !model.sessionTree.canMove(session.id, under: target.id) {
+                throw AgentError.invalid(target.id == session.id ? "a session can't go under itself"
+                                         : "“\(target.name)” is in the team of “\(session.name)”: a session never goes under its own team")
+            }
+            move = .some(target)
         }
-        model.setParent(session.id, to: target?.id)
-        json = model.session(session.id)?.agentJSON(model) ?? [:]
-        json["note"] = target.map { "Moved under “\($0.name)”" } ?? "Moved to the top level"
+        var notes: [String] = []
+        if let name {
+            if let refused = model.rename(session: session.id, to: name) {
+                throw AgentError.invalid("“\(session.name)” (\(session.id.prefix(8))) can't be renamed now: \(refused)")
+            }
+            let typed = session.isRunning && name.trimmingCharacters(in: .whitespaces) != session.name
+            notes.append(typed ? "Renamed: /rename typed in its terminal, so its Claude takes the name too" : "Renamed in HQ")
+        }
+        if let move {
+            if model.sessionTree.parent(of: session.id) == move?.id {
+                notes.append("Nothing changed: it's \(move.map { "under “\($0.name)”" } ?? "at the top level") already")
+            } else {
+                model.setParent(session.id, to: move?.id)
+                notes.append(move.map { "Moved under “\($0.name)”" } ?? "Moved to the top level")
+            }
+        }
+        var json = model.session(session.id)?.agentJSON(model) ?? session.agentJSON(model)
+        json["note"] = notes.joined(separator: "; ")
         return json
     }
 

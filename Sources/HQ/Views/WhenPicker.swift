@@ -108,9 +108,6 @@ struct WhenPicker: View {
             Spacer(minLength: Space.sm)
             Text(detail).kitType(.meta).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, Space.sm)
-        .frame(height: Metric.boxRow)
-        .background(highlighted ? Ink.rowSelection : Color.clear, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-        .contentShape(Rectangle())
+        .pickerLine(highlighted: highlighted)
     }
 }

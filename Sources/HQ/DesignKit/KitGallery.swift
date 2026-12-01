@@ -5,7 +5,8 @@ import SwiftUI
 ///   APP_KIT_GALLERY=1 HQ        the parts
 ///   APP_KIT_GALLERY=faces HQ    120 faces at 16, 22, 40 and 72 pt
 ///   APP_KIT_GALLERY=animals HQ  every animal at 16, 26 and 64 pt
-///   APP_KIT_GALLERY=props HQ    every prop on twelve heads, round, eared, wide and tall
+///   APP_KIT_GALLERY=props HQ    every prop on twelve heads, round, eared, wide and tall; APP_KIT_PROPS=glasses,shades,
+///                               APP_KIT_HEADS=cat,bat and APP_KIT_SIZES=64,26,16 show only those
 struct KitGallery: View {
     static let mode = ProcessInfo.processInfo.environment["APP_KIT_GALLERY"]
     static let enabled = mode != nil && mode != ""
@@ -131,8 +132,9 @@ struct KitGallery: View {
             section("Banner, empty section") {
                 InlineBanner(message: Problem.ghosttyAccess.message, detail: Problem.ghosttyAccess.detail, actionTitle: "Open Settings…") {}
                     .frame(width: 600)
-                EmptySection(title: "No Sessions", message: "Sessions you start with the hq plugin show up here.") {
-                    Button("New Session…") {}
+                SectionHeader(title: PageSection.pullRequests.title, count: "0", tile: PageSection.pullRequests.icon,
+                              note: SectionNote(text: "Nothing to do", link: "4 waiting on others") {}) {
+                    Button {} label: { HeaderIcon(icon: .reload) }
                 }
                 .frame(width: 600)
             }
@@ -249,15 +251,25 @@ private struct AnimalGallery: View {
 
 /// Every prop on twelve heads: round, eared, wide and tall.
 private struct PropGallery: View {
-    private let heads: [Animal] = [.chick, .bear, .cat, .rabbit, .giraffe, .elephant, .cow, .deer, .unicorn, .frog, .lion, .alpaca]
+    private static let environment = ProcessInfo.processInfo.environment
+    private static func list(_ key: String) -> [String]? { environment[key].map { $0.split(separator: ",").map(String.init) } }
+
+    private let heads: [Animal] = Self.list("APP_KIT_HEADS").map { names in Animal.allCases.filter { names.contains(String(describing: $0)) } }
+        ?? [.chick, .bear, .cat, .rabbit, .giraffe, .elephant, .cow, .deer, .unicorn, .frog, .lion, .alpaca]
+    private let props = Prop.allCases.filter { prop in prop != .none && Self.list("APP_KIT_PROPS").map { $0.contains(String(describing: prop)) } ?? true }
+    private let sizes: [CGFloat] = Self.list("APP_KIT_SIZES")?.compactMap { Double($0) }.map { CGFloat($0) } ?? [64]
 
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: Space.md, verticalSpacing: Space.sm) {
-            ForEach(Prop.allCases.filter { $0 != .none }, id: \.self) { prop in
+            ForEach(props, id: \.self) { prop in
                 GridRow {
                     Text(String(describing: prop)).kitType(.meta).foregroundStyle(.secondary)
-                    ForEach(Array(heads.enumerated()), id: \.offset) { index, animal in
-                        SessionFace(spec: animalSpec(animal, prop: prop, index: index + prop.rawValue * 3), size: 64)
+                    ForEach(sizes, id: \.self) { size in
+                        HStack(spacing: Space.sm) {
+                            ForEach(Array(heads.enumerated()), id: \.offset) { index, animal in
+                                SessionFace(spec: animalSpec(animal, prop: prop, index: index + prop.rawValue * 3), size: size)
+                            }
+                        }
                     }
                 }
             }

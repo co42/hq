@@ -98,6 +98,48 @@ extension AppModel {
         }
     }
 
+    /// Rename (T-905): a running session gets /rename typed at its prompt, its input emptied first, so Claude's title and
+    /// HQ's stay one; HQ reads the name back from its transcript and shows it meanwhile. An ended one is renamed in HQ only.
+    /// Nil once done, else why not: one that works or waits on the user gets no keys.
+    @discardableResult
+    func rename(session id: String, to raw: String) -> String? {
+        guard let item = session(id) else { return "It's gone" }
+        let name = raw.foldingBreaks.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return "A name can't be empty" }
+        guard item.isRunning else {
+            renameSession(id, to: name)
+            return nil
+        }
+        if let blocked = promptBlocked(item) { return blocked }
+        guard let tty = item.tty, name != item.name else { return nil }
+        // Shown at once; the transcript's /rename confirms it. No Undo: its Claude keeps the name it was typed.
+        var named = item
+        named.customName = name
+        put(named)
+        AppLog.write("\(id.prefix(8)) \(item.name): renaming to \(name) on \(tty)", to: "sessions.log")
+        if Store.isOverridden {
+            ghosttyLog.append("clear the input, then type /rename \(name) in \(tty)")
+            return nil
+        }
+        Task {
+            let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
+                do throws(Ghostty.Failure) { return .success(try Ghostty.type("/rename \(name)", tty: tty, clearing: true)) } catch { return .failure(error) }
+            }.value
+            ghostty { if case .failure(let failure) = typed { throw failure } }
+        }
+        return nil
+    }
+
+    /// Why Rename… is off for a session, or nil: a running one only at its prompt.
+    func renameBlocked(_ item: SessionItem) -> String? { item.isRunning ? promptBlocked(item) : nil }
+
+    /// Rename… (T-905): the session's window, its name edited in place there.
+    func beginRename(_ id: String) {
+        guard session(id) != nil else { return }
+        if modal != .session(id) { open(.session(id), push: modal != nil) }
+        renamingSession = id
+    }
+
     /// Its Claude quit for a restart: `claude --resume` in the same terminal once its shell is back.
     func resumeAfterRestart(_ id: String, tty: String) {
         guard let item = session(id) else { return }

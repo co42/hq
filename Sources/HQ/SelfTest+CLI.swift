@@ -333,6 +333,49 @@ extension SelfTest {
         check("a move that changes nothing says so", (agent("session edit", ["session": handoff, "parent": "none"])["note"] as? String)?.hasPrefix("Nothing changed") == true)
         agent("session edit", ["session": handoff, "parent": lead])
 
+        // session edit --name (T-905): at a running session's prompt, /rename typed and the name shown; its transcript's
+        // /rename keeps it; one that waits on the user gets no keys; an ended one is renamed in HQ only.
+        log = model.ghosttyLog.count
+        let renamed = agent("session edit", ["session": lead, "name": "CLI lead renamed"])
+        check("session edit --name types /rename at a running session's prompt, and HQ shows the name",
+              model.ghosttyLog.count == log + 1 && model.ghosttyLog.last == "clear the input, then type /rename CLI lead renamed in /dev/ttys077"
+              && model.session(lead)?.name == "CLI lead renamed" && (renamed["note"] as? String)?.hasPrefix("Renamed: /rename typed") == true,
+              "\(renamed) \(model.ghosttyLog.last ?? "-")")
+        if var item = model.session(lead) {
+            _ = AppModel.applyTitles(.init(renamed: "CLI lead renamed"), to: &item)
+            model.put(item)
+        }
+        check("its transcript's /rename keeps the name", model.session(lead)?.name == "CLI lead renamed", model.session(lead)?.name ?? "-")
+        if var item = model.session(lead) {
+            item.status = SessionStatus(state: .waiting(.question), since: .now)
+            model.put(item)
+        }
+        log = model.ghosttyLog.count
+        let asking = failure(agent("session edit", ["session": lead, "name": "CLI lead asks"]))
+        check("one that waits on the user is refused, no keys typed", asking?.code == "invalid" && model.ghosttyLog.count == log
+              && model.session(lead)?.name == "CLI lead renamed", asking?.message ?? "-")
+        if var item = model.session(lead) {
+            item.status = SessionStatus(state: .idle, since: .now)
+            model.put(item)
+        }
+        if var item = model.session(other) {
+            item.status = SessionStatus(state: .ended, since: .now)
+            model.put(item)
+        }
+        let ended = agent("session edit", ["session": other, "name": "CLI other renamed"])
+        check("an ended session is renamed in HQ at once, nothing typed", model.session(other)?.name == "CLI other renamed"
+              && model.ghosttyLog.count == log && ended["note"] as? String == "Renamed in HQ", "\(ended)")
+        _ = agent("session edit", ["session": other, "name": "CLI other lead"])
+        if var item = model.session(other) {
+            item.status = SessionStatus(state: .idle, since: .now)
+            model.put(item)
+        }
+        _ = agent("session edit", ["session": lead, "name": "CLI lead"])
+        if var item = model.session(lead) {
+            _ = AppModel.applyTitles(.init(renamed: "CLI lead"), to: &item)
+            model.put(item)
+        }
+
         // ctx: the role, who started it, and its sessions with their role, state and task.
         let leadCtx = agent("ctx", ["_session": lead])
         let leadText = leadCtx["text"] as? String ?? ""

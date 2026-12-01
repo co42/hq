@@ -99,7 +99,6 @@ final class OutlineNode: NSObject {
     enum Kind: Hashable {
         case header
         case task(Int)
-        case empty
         case loading
     }
 
@@ -114,7 +113,7 @@ final class OutlineNode: NSObject {
     /// Header, filter and empty rows span both columns.
     var spans: Bool {
         switch kind {
-        case .header, .empty, .loading: true
+        case .header, .loading: true
         case .task: false
         }
     }
@@ -238,7 +237,8 @@ struct OutlineSnapshot: Equatable {
         }
         var rows = tops.map { OutlineNode.Kind.task($0) }
         if !model.folded.contains(.tasks) {
-            if tops.isEmpty { rows.append(model.vaultLoading ? .loading : .empty) }
+            // An empty list is its header's line (T-902).
+            if tops.isEmpty, model.vaultLoading { rows.append(.loading) }
         }
         snapshot.children[.header] = rows
         return snapshot
@@ -451,7 +451,7 @@ final class TaskOutlineView: NSOutlineView {
     /// Where a card's first line sits, from its top.
     func lineTop(ofRow row: Int) -> CGFloat {
         guard let id = (item(atRow: row) as? OutlineNode)?.task, let coordinator else { return 0 }
-        return TaskCell.lineTop(big: coordinator.isBig(id))
+        return TaskCell.lineTop(coordinator.size(of: id))
     }
 
     /// The face, in its slot at the card's left, before the status glyph (2026-11-10).
@@ -714,8 +714,8 @@ final class TaskOutlineView: NSOutlineView {
                 return takeRelease()
             }
             // A link on the card opens on the press; several of a kind, a menu to pick one.
-            if event.clickCount == 1, let (routes, task) = links(at: event), let model = coordinator?.model {
-                if routes.count == 1, let route = routes.first {
+            if event.clickCount == 1, let (routes, task, picks) = links(at: event), let model = coordinator?.model {
+                if !picks, let route = routes.first {
                     model.open(route)
                 } else {
                     FaceMenu.show(pickMenu(routes), Self.linksKey(routes, task: task), NSPoint(x: point.x, y: point.y + Space.md), self)
@@ -759,7 +759,7 @@ final class TaskOutlineView: NSOutlineView {
 
     /// A right-click on a link on a card: its menu, where the click was.
     override func rightMouseDown(with event: NSEvent) {
-        guard let menu = linkMenu(at: event), let (routes, task) = links(at: event) else { return super.rightMouseDown(with: event) }
+        guard let menu = linkMenu(at: event), let (routes, task, _) = links(at: event) else { return super.rightMouseDown(with: event) }
         FaceMenu.show(menu, Self.linksKey(routes, task: task), convert(event.locationInWindow, from: nil), self)
     }
 
@@ -770,12 +770,12 @@ final class TaskOutlineView: NSOutlineView {
 
     /// The menu of the link under the event: one link's own, or several to pick from.
     private func linkMenu(at event: NSEvent) -> NSMenu? {
-        guard let (routes, task) = links(at: event), let model = coordinator?.model, let first = routes.first else { return nil }
-        return routes.count == 1 ? model.linkMenu(first, task: task) : pickMenu(routes)
+        guard let (routes, task, picks) = links(at: event), let model = coordinator?.model, let first = routes.first else { return nil }
+        return !picks ? model.linkMenu(first, task: task) : pickMenu(routes)
     }
 
     /// The links under the event on a card, and their task.
-    private func links(at event: NSEvent) -> (routes: [ModalRoute], task: Int)? {
+    private func links(at event: NSEvent) -> (routes: [ModalRoute], task: Int, picks: Bool)? {
         let row = self.row(at: convert(event.locationInWindow, from: nil))
         guard row >= 0 else { return nil }
         return (view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell)?.links(at: event.locationInWindow)
@@ -891,12 +891,25 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     private let zoom = Zoom.factor
     var width: CGFloat = 0 { didSet { if width != oldValue { heights.removeAll(); remeasure = true } } }
     private var outline: TaskOutlineView? { container?.outline }
-    private(set) var snapshot = OutlineSnapshot() { didSet { replan() } }
+    private(set) var snapshot = OutlineSnapshot() {
+        didSet {
+            replan()
+            // The header row keeps room above a first task only when one follows (T-902).
+            if headerAlone != (oldValue.children[.header] ?? []).isEmpty, let outline, outline.numberOfRows > 0 {
+                outline.noteHeightOfRows(withIndexesChanged: [0])
+            }
+        }
+    }
+    /// No row under the header: an empty or folded list.
+    private var headerAlone: Bool { (snapshot.children[.header] ?? []).isEmpty }
     /// Where each task's card sits: made again when the rows or what's open change.
     private(set) var plan = OutlinePlan()
 
     /// A story: its big card.
     func isBig(_ id: Int) -> Bool { plan.big.contains(id) }
+
+    /// A card's size: a story's big card, a top-level task's taller line (2026-12-01, T-864), a subtask's line.
+    func size(of id: Int) -> TaskCell.Size { isBig(id) ? .big : plan.depth[id] == 0 ? .root : .line }
 
     /// The padding left and right inside a task's card: one for every card; a top-level task with no tray of its own
     /// takes a story's tray too, so every story's glyph, title and end line up (2026-11-10).
@@ -1509,7 +1522,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     /// A task's face, on its card's first line.
     private func dress(_ faces: FacesCell, _ id: Int) {
         faces.gap = gap(of: id)
-        faces.lineTop = TaskCell.lineTop(big: isBig(id))
+        faces.lineTop = TaskCell.lineTop(size(of: id))
         faces.show(model: model, id: id)
     }
 
@@ -1554,7 +1567,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     private func height(of id: Int) -> CGFloat {
         let big = isBig(id)
         let shown = descriptionShown(id)
-        let line = TaskCell.stack(model, id, big: big, description: shown).height
+        let line = TaskCell.stack(model, id, size: size(of: id), description: shown).height
         guard shown else { return line }
         let task = model.task(id)
         let editing = model.editingDescription == id
@@ -1624,8 +1637,8 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
 
     func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
         switch kind(item) {
-        case .header: Metric.outlineHeader
-        case .empty, .loading: Metric.outlineEmpty
+        case .header: headerAlone ? Metric.outlineHeader - Space.md : Metric.outlineHeader
+        case .loading: Metric.outlineEmpty
         case .task(let id): gap(of: id) + height(of: id)
         case nil: Metric.outlineRow
         }
@@ -1667,11 +1680,6 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     private func hosted(_ node: OutlineNode) -> AnyView {
         switch node.kind {
         case .header: AnyView(Color.clear) // The section draws its header over this row.
-        case .empty: AnyView(Text(OutlineSnapshot.searchWords(model).isEmpty ? "Nothing open. Add a task with +, or show the backlog."
-                                  : "No task matches “\(OutlineSnapshot.searchWords(model).joined(separator: " "))”.")
-            .kitType(.callout).foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.leading, Metric.bigCardPadding + TaskCell.titleX))
         case .loading: AnyView(LoadingLine(title: model.loadingTitle("tasks"))
             .uiTestAnchor("tasks-loading")
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -1992,6 +2000,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     /// Return, Tab, arrows, Escape: an outliner's keys in a title field.
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         deleting = selector == #selector(NSResponder.deleteBackward(_:)) || selector == #selector(NSResponder.deleteForward(_:))
+        if selector.breaksLine { return true }
         guard let field = control as? TitleField, let id = field.task else { return false }
         if chord(field, id) { return true }
         let flags = NSApp.currentEvent?.modifierFlags.intersection([.command, .shift, .option, .control]) ?? []
@@ -2539,7 +2548,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
             let shown = snapshot.children(of: .task(parent)).compactMap { kind -> Int? in if case .task(let id) = kind { id } else { nil } }
             if index == NSOutlineViewDropOnItemIndex { return (.task(parent), tree.children(of: parent).count) }
             return (.task(parent), treeIndex(before: index, of: shown, in: tree.children(of: parent)))
-        case .empty, .loading:
+        case .loading:
             return nil
         }
     }

@@ -279,7 +279,7 @@ private struct SectionBar: View {
                     Button { go(section) } label: {
                         HStack(spacing: Space.xs + 2) {
                             section.icon.image(Metric.iconRow)
-                                .foregroundStyle(current == section ? AnyShapeStyle(Ink.section(section)) : AnyShapeStyle(.secondary))
+                                .foregroundStyle(current == section ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                             Text(section.shortTitle)
                                 .kitType(current == section ? .titleStrong : .title)
                                 .foregroundStyle(current == section ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -401,7 +401,7 @@ struct SessionsSection: View {
         let shown = model.filteredGrid
         VStack(alignment: .leading, spacing: Space.md) {
             SectionHeader(title: PageSection.sessions.title, count: model.search.isEmpty ? "\(shown.count)" : "\(shown.count) of \(model.shownSessions.count)",
-                          open: model.sectionOpen(.sessions), tile: (PageSection.sessions.icon, Ink.section(.sessions))) {
+                          open: model.sectionOpen(.sessions), tile: PageSection.sessions.icon, note: shown.isEmpty ? emptyNote : nil) {
                 // Roles first: it's opened the least.
                 Button { model.openRoles() } label: { HeaderIcon(icon: .roles) }
                     .help("Roles: what a session starts with, by role")
@@ -419,20 +419,21 @@ struct SessionsSection: View {
             .gridProbe("sessions-header", area: "page")
             // Over its cards when it pins: a zIndex inside the probe doesn't reach the stack.
             .zIndex(1)
-            if model.folded.contains(.sessions) {
-                EmptyView()
-            } else if model.gridSessions.isEmpty {
-                EmptySection(title: "No Sessions", message: "Sessions you start with the hq plugin show up here.") {
-                    Button("New Session…") { model.beginStart() }
-                }
-            } else if shown.isEmpty, model.search.isEmpty {
-                EmptySection(title: "No Sessions Shown", message: "Their projects are hidden: the Projects menu shows them.") { EmptyView() }
-            } else if shown.isEmpty {
-                EmptySection(title: "No Matching Sessions", message: "No session matches “\(model.search)”.") { EmptyView() }
-            } else {
+            if !model.folded.contains(.sessions), !shown.isEmpty {
                 SessionCards(width: width)
             }
         }
+    }
+
+    /// No card with nothing in it (T-902): the header's line says why, with a link that helps.
+    private var emptyNote: SectionNote {
+        if model.gridSessions.isEmpty {
+            return SectionNote(text: "None running", link: "New Session…") { model.beginStart() }
+        }
+        if model.search.isEmpty {
+            return SectionNote(text: "Their projects are hidden", link: "Show All") { model.showAllProjects() }
+        }
+        return SectionNote(text: "No match for “\(model.search)”")
     }
 }
 

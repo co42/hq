@@ -449,18 +449,25 @@ private struct TileFill: ViewModifier {
     }
 }
 
-/// A section's symbol on a small tinted tile, as Reminders and Things mark their lists.
+/// A symbol on a small tile: a page section's on the one quiet gray (T-906), a role's on its color.
 struct SectionTile: View {
     let icon: KitIcon
-    let tint: Color
+    /// The role's color; none for a page section.
+    var tint: Color?
     var size = Metric.sectionTile
 
     var body: some View {
-        icon.image(size * Metric.iconTile / Metric.sectionTile)
-            .foregroundStyle(Ink.onTile)
-            .frame(width: size, height: size)
-            .tileFill(tint, radius: Radius.tile * size / Metric.sectionTile)
-            .accessibilityHidden(true)
+        let radius = Radius.tile * size / Metric.sectionTile
+        let glyph = icon.image(size * Metric.iconTile / Metric.sectionTile).frame(width: size, height: size)
+        Group {
+            if let tint {
+                glyph.foregroundStyle(Ink.onTile).tileFill(tint, radius: radius)
+            } else {
+                glyph.foregroundStyle(.secondary)
+                    .background(Ink.sectionTile, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

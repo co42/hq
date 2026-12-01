@@ -338,6 +338,8 @@ struct HQCommands: Commands {
             Button(menu.restartIdleCount > 0 ? "Restart Idle Sessions (\(menu.restartIdleCount))…" : "Restart Idle Sessions…") { model.restartIdleSessions() }
                 .disabled(menu.restartIdleCount == 0)
             Divider()
+            Button("Rename…") { if let session { model.beginRename(session) } }
+                .disabled(!menu.sessionRenamable)
             Button("Randomize Face") { if let session { model.randomizeFace(session) } }
                 .disabled(session == nil)
             Divider()

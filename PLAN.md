@@ -224,7 +224,7 @@ hq file delete <name> [--yes]                  # to the Trash; without --yes: wh
 hq artifact add <url> --title t [--date d] [--task T-n]     # one HQ didn't capture; a ?sk= share key is dropped
 hq session new "Name" [--task T-n] [--role R] [--parent <session> | --parent none | --beside] [--history <session>] [--cwd dir] [--model m] [--effort e] [--message -]
                                                # from a session: under it, in its Ghostty window, its tab opened behind (Ghostty keeps the front, the window its tab); --beside: at its level (a handoff)
-hq session edit <session> --parent <session>|none   # Move Under, Make Root; never under its own team
+hq session edit <session> [--name "…"] [--parent <session>|none]   # Rename… (running: /rename typed at its prompt; ended: in HQ; waiting or working: refused), Move Under, Make Root; never under its own team
 hq session show <id>                           # its id or 6 characters of it; --parent and --history take a name too
 hq session close <session> [--force]           # one under this session (any depth), as Close Session: input emptied, /exit; refused while it waits on the user, and while its Claude runs background tasks unless --force; waits up to 8 s for Claude to quit, and fails when Claude asks about background work instead (HQ presses Esc)
 hq session clear <session>                     # one under this session at its prompt, as Clear Conversation: input emptied, /clear; it goes on under a new id on its card
