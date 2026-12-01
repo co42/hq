@@ -315,58 +315,16 @@ struct PullRequestMenu: View {
             } else if model.isDismissed(item) {
                 Button("Bring Back") { model.bringBackReview(item.url) }
             }
+            if !model.newActivity(item).isEmpty {
+                Button("Mark as Read") { model.markGitHubRead(item.url) }
+            } else if model.canMarkUnread(item) {
+                Button("Mark as Unread") { model.markGitHubUnread(item.url) }
+            }
             Divider()
             Button("Link to Task…") { context.pick(.linkToTask(route)) }
             Divider()
             Button("Remind Me…") { model.beginReminder(about: route) }
             CopyMenu(route: route)
-        }
-    }
-}
-
-/// A review request's menu in Needs You.
-struct ReviewMenu: View {
-    let item: GitHubItem
-    /// When it comes back, while put away.
-    let later: Date?
-    /// Put away until a time picked in the card’s picker.
-    let pickTime: () -> Void
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        ContextReader { context in
-            let route = ModalRoute.github(item.url)
-            Button("Review") { model.open(route, push: true) }
-            Button("Open on GitHub") { model.openOutside(route) }
-            Button("Start Review Session…") { model.beginStart(pullRequest: item, push: true) }
-            Button("Dismiss") { model.dismissReview(item.url) }
-            Divider()
-            Button("Link to Task…") { context.pick(.linkToTask(route)) }
-            Divider()
-            if later != nil {
-                Button("Bring Back Now") { model.putReviewLater(item.url, until: nil) }
-            } else {
-                LaterMenu(pickTime: pickTime) { model.putReviewLater(item.url, until: $0) }
-            }
-            CopyMenu(route: route)
-        }
-    }
-}
-
-/// Later ▸: the presets with their time, then Pick a Time….
-struct LaterMenu: View {
-    let pickTime: () -> Void
-    let set: (Date) -> Void
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Menu("Later") {
-            ForEach(ReminderTime.Preset.available(now: model.now), id: \.self) { preset in
-                let date = ReminderTime.date(preset, now: model.now)
-                Button("\(preset.title), \(ReminderTime.brief(date, now: model.now))") { set(date) }
-            }
-            Divider()
-            Button("Pick a Time…", action: pickTime)
         }
     }
 }

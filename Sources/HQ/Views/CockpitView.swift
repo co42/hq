@@ -331,13 +331,17 @@ struct CockpitToolbar: ToolbarContent {
             // Its own glass, with the section in view highlighted inside it.
             .sharedBackgroundVisibility(.hidden)
         }
-        ToolbarItem(id: "bell", placement: .navigation) {
-            NotificationBell(needs: model.counts.needs, updates: model.counts.updates, breathing: model.counts.breathes) { model.openCenter(from: "the bell") }
+        // Where the bell was (T-893): the reminders, due ones counted, in a popover.
+        ToolbarItem(id: "reminders", placement: .navigation) {
+            RemindersButton(due: model.counts.due, urgent: model.counts.urgent) { model.remindersShown.toggle() }
                 .id(zoom)
-                .help("\(model.counts.summary). Open the notifications (⌘J)")
-                .uiTestAnchor("bell")
+                .help("\(model.counts.summary). Show your reminders (⌘J)")
+                .popover(isPresented: Binding(get: { model.remindersShown }, set: { model.remindersShown = $0 }), arrowEdge: .bottom) {
+                    RemindersPopover().environment(model)
+                }
+                .uiTestAnchor("reminders")
         }
-        // Right of the bell at every width, the section bar there or not.
+        // Right of Reminders at every width, the section bar there or not.
         ToolbarItem(id: "new", placement: .navigation) {
             Menu {
                 Button("New Task…") { model.beginTask(.todo) }
@@ -351,7 +355,7 @@ struct CockpitToolbar: ToolbarContent {
             .uiTestAnchor("new")
             .help("New task (⌘N), file, session or reminder (⌃⌘R)")
         }
-        // The Projects filter (T-863): in the bell and New's glass, filtering or not (T-899).
+        // The Projects filter (T-863): in Reminders and New's glass, filtering or not (T-899).
         ToolbarItem(id: "projects", placement: .navigation) {
             ProjectsButton()
                 .id(zoom)
@@ -376,7 +380,7 @@ extension AppModel {
     /// "4 sessions need you · 2 reviews wait · 3 working · 8 tasks open": one line under the day, what needs the user first
     /// (2026-11-11).
     var daySummary: String {
-        let needYou = shownSessions.filter { $0.isRunning && $0.status.needsYou }.count
+        let needYou = shownSessions.filter(\.waitsOnUser).count
         let working = shownSessions.filter { $0.isRunning && ($0.status.state == .working || $0.status.state == .compacting) }.count
         let waiting = reviewRequests.filter(waitsForReview).count
         let kept = OutlineSnapshot.projectKept(self)

@@ -7,8 +7,6 @@ import HQKit
 extension AppModel {
     /// A test copy's installed Claude Code.
     static var claudeInstalledInTest: String?
-    /// The source of the notification that says a newer Claude Code is installed.
-    static let claudeUpdateSource = "claude-code"
 
     /// Off the main thread: the installed Claude Code and the one each running session runs. Says once per version when
     /// sessions run an older one.
@@ -36,8 +34,8 @@ extension AppModel {
         guard let installed, !older.isEmpty, Prefs.defaults.string(forKey: "claude.notified") != installed else { return }
         Prefs.defaults.set(installed, forKey: "claude.notified")
         let runs = older.count == 1 ? "1 session runs" : "\(older.count) sessions run"
-        notify("Claude Code \(installed) is installed: \(runs) an older one. Restart Session on its card picks it up.", level: .update,
-               source: Self.claudeUpdateSource, action: .restartIdle)
+        // The model chip's tooltip says it, and Session › Restart Idle Sessions picks it up (T-893: no row).
+        AppLog.write("Claude Code \(installed) is installed: \(runs) an older one", to: "sessions.log")
     }
 
     /// Running sessions on an older Claude Code than the installed one.

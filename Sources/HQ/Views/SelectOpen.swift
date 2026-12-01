@@ -97,7 +97,6 @@ extension ModalRoute {
         case .start: "start"
         case .closedSessions: "closed"
         case .roles: "roles"
-        case .notifications: "notifications"
         case .archive: "archive"
         case .archivedTask(let id): "archived:\(id)"
         case .block(let block): "block:\(block.id.uuidString)"

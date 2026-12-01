@@ -260,14 +260,14 @@ struct GitHubSettings: View {
         }
         Section {
             @Bindable var model = model
-            Picker("Notify about the last", selection: $model.githubLookback) {
+            Picker("Look back", selection: $model.githubLookback) {
                 ForEach(AppModel.lookbackChoices, id: \.self) { Text("\($0) days").tag($0) }
             }
             .uiTestAnchor("github-lookback")
         } header: {
-            Text("Notifications")
+            Text("Replies and reviews")
         } footer: {
-            Text("Reviews, comments, mentions and review requests from this far back notify once, so HQ catches up after it was off.")
+            Text("Mentions and replies from this far back show in Replies, and a review asked of you this recently has its banner once, so HQ catches up after it was off.")
                 .foregroundStyle(.secondary)
         }
     }
@@ -329,7 +329,7 @@ struct KeysSettings: View {
         ("Next or previous section: Sessions, Pull Requests, Tasks, Files", "Tab  ⇧Tab"),
         ("Select in a section, open", "↑  ↓, Return or Space"),
         ("Copy the selected item’s line", "⌘C"),
-        ("Notifications", "⌘J"),
+        ("Reminders", "⌘J"),
         ("New Reminder…", "⌃⌘R"),
         ("New Task…", "⌘N"),
         ("New Backlog Task…", "⌥⌘N"),

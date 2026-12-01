@@ -27,17 +27,10 @@ extension UITest {
             menu.update()
             return menu
         }
-        func notices() -> [Notice] { model.notices.filter { $0.source == AppModel.claudeUpdateSource } }
-
         AppModel.claudeInstalledInTest = "2.1.325"
         model.checkClaudeVersions()
         await ui.settle(0.2)
-        await check("a newer Claude Code installed is said once, in Updates, with the count of sessions on an older one",
-                    notices().count == 1 && notices().first?.level == .update && notices().first?.action == .restartIdle
-                    && notices().first?.text.hasPrefix("Claude Code 2.1.325 is installed: 2 sessions run an older one") == true, notices().first?.text ?? "none")
-        model.checkClaudeVersions()
-        await ui.settle(0.2)
-        await check("and only once for that version", notices().count == 1 && notices().first?.count == 1)
+        await check("a newer Claude Code installed adds no row (T-893)", model.notices.isEmpty || !model.notices.contains { $0.text.hasPrefix("Claude Code 2.1.325") })
         await check("the model chip's tooltip says it", model.session(idle)?.claudeVersionLine(installed: model.installedClaude)
                     == "Claude Code 2.1.300; 2.1.325 is installed: Restart Session picks it up")
         let idleItem = menu(idle)?.items.first { $0.title == "Restart Session" }, busyItem = menu(busy)?.items.first { $0.title == "Restart Session" }
@@ -76,13 +69,10 @@ extension UITest {
         await ui.until(2) { MenuState.shared.restartIdleCount == 1 }
         await check("the Session menu's Restart Idle Sessions counts the idle one only", MenuState.shared.restartIdleCount == 1)
 
-        // From the notification's button: the idle one restarts, the working one keeps running.
+        // Session › Restart Idle Sessions: the idle one restarts, the working one keeps running.
         let order = model.session(idle)?.order
-        model.openCenter()
-        await ui.settle(0.4)
-        guard let row = notices().first else { return await check("the notification", false) }
         let log = model.ghosttyLog.count
-        await ui.click(await ui.steadyAnchor("restart-idle:\(row.id.uuidString)"), inSheet: true)
+        model.restartIdleSessions()
         await ui.until(2) { model.session(idle)?.restarting == true }
         await check("Restart Idle Sessions asks with its counts, then types /exit in the idle one's terminal only",
                     model.ghosttyLog.dropFirst(log).contains("confirm restart 1 idle, 1 busy")
@@ -100,7 +90,6 @@ extension UITest {
         await ui.settle(0.2)
         await check("its Claude back, the card is as it was", model.session(idle)?.restarting == false && model.session(idle)?.awaitingStart == nil
                     && model.session(idle)?.order == order && model.session(idle)?.isRunning == true)
-        model.notices.removeAll { $0.source == AppModel.claudeUpdateSource }
         model.sessions.removeAll { [idle, busy].contains($0.id) }
         Prefs.defaults.removeObject(forKey: "claude.notified")
         await ui.settle(0.2)

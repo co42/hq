@@ -59,10 +59,6 @@ extension SelfTest {
         if let review = model.waitingReviews.first {
             menu("a PR's menu in Needs You: Dismiss", PullRequestMenu(item: review), model, ["Open", "Open on GitHub", "Start Review Session…",
                  "Dismiss", "—", "Link to Task…", "—", "Remind Me…", "Copy ▸"])
-            menu("a review request's menu", ReviewMenu(item: review, later: nil) {}, model, ["Review", "Open on GitHub", "Start Review Session…",
-                 "Dismiss", "—", "Link to Task…", "—", "Later ▸", "Copy ▸"])
-            menu("a review put away", ReviewMenu(item: review, later: .now) {}, model, ["Review", "Open on GitHub", "Start Review Session…",
-                 "Dismiss", "—", "Link to Task…", "—", "Bring Back Now", "Copy ▸"])
             model.dismissReview(review.url)
             menu("a dismissed review's menu: Bring Back", PullRequestMenu(item: review), model, ["Open", "Open on GitHub", "Start Review Session…",
                  "Bring Back", "—", "Link to Task…", "—", "Remind Me…", "Copy ▸"])

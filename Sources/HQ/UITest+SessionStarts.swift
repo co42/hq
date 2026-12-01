@@ -15,9 +15,9 @@ extension UITest {
             menu.update()
             return menu.items.map(\.title)
         }
-        func notice(_ id: String) -> Notice? { model.notices.last { $0.source == id } }
+        func banner(_ id: String) -> String? { model.ghosttyLog.last { $0.hasPrefix("banner ") && $0.hasSuffix("→ session:\(id)") } }
 
-        // Started from HQ by the user: Needs You.
+        // Started from HQ by the user: a banner (T-893: no row).
         AppModel.claudeRunsInTest = false
         let tabs = { model.ghosttyLog.filter { $0.hasPrefix("new tab in /tmp: claude --session-id") }.count }
         let log = tabs()
@@ -26,8 +26,7 @@ extension UITest {
         await check("a session whose Claude never reports turns to Didn't start, drawn like Failed",
                     model.session(id)?.startTrouble == .didntStart && model.session(id)?.stateWords == "Didn't start", "\(String(describing: model.session(id)?.startTrouble))")
         await check("its menu has Start Again and Close Session", ["Start Again", "Close Session"].allSatisfy(menu(id).contains), menu(id).joined(separator: ", "))
-        await check("the user started it: Needs You says it didn't start", notice(id)?.level == .important && notice(id)?.text.contains("didn't start") == true,
-                    notice(id)?.text ?? "none")
+        await check("the user started it: a banner says it didn't start", banner(id)?.contains("didn't start") == true, banner(id) ?? "none")
         await check("hq says so", (model.session(id)?.agentJSON(model)["state"] as? String) == "Didn't start")
         model.selectedSession = id
         func barMenu() -> [String] {
@@ -71,8 +70,8 @@ extension UITest {
                     && model.session(quiet)?.stateWords == "Not reporting", "\(String(describing: model.session(quiet)?.startTrouble))")
         await check("its menu has Close Session and no Start Again", menu(quiet).contains("Close Session") && !menu(quiet).contains("Start Again"),
                     menu(quiet).joined(separator: ", "))
-        await check("a session started it: the notice is an update", notice(quiet)?.level == .update && notice(quiet)?.text.contains("doesn't report") == true,
-                    notice(quiet)?.text ?? "none")
+        await check("a session started it: no banner, its card says it", banner(quiet) == nil && model.session(quiet)?.stateWords == "Not reporting",
+                    banner(quiet) ?? "\(String(describing: model.session(quiet)?.stateWords))")
         SelfTest.agent("hook", ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(quiet)\",\"cwd\":\"/tmp\",\"source\":\"startup\"}"])
         await ui.settle(0.2)
         await check("a hook from it clears what HQ judged", model.session(quiet)?.startTrouble == nil && model.session(quiet)?.awaitingStart == nil)

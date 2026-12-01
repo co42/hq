@@ -105,7 +105,7 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
     public var checkRuns: [Check]
     /// All its checks by state, the review checks left out; nil from a cache written before HQ counted them.
     public var checkCount: CheckCount?
-    /// Its latest reviews and comments, newest last: what the notification center tells about.
+    /// Its latest reviews and comments, newest last: what its row counts as new (T-893).
     public var activity: [Activity] = []
 
     public var id: String { url }
@@ -162,6 +162,8 @@ public struct GitHubSnapshot: Sendable, Hashable, Codable {
     public var viewer: String
     public var items: [GitHubItem]
     public var fetchedAt: Date
+    /// GitHub's unread threads the user takes part in, as `/notifications` last answered; nil before it did.
+    public var threads: [GitHubThreads.Thread]?
 
     public init(viewer: String, items: [GitHubItem], fetchedAt: Date) {
         self.viewer = viewer
@@ -254,7 +256,7 @@ public enum GitHubQuery {
     }
 
     /// One poll's requests, sent together: each search alone, then the linked URLs 20 at a time. Only the user's own PRs
-    /// ask the text of reviews and comments and the checks' names: Updates tell those, and they cost GitHub the most.
+    /// ask the text of reviews and comments and the checks' names: they cost GitHub the most (T-872).
     public static func queries(linked urls: [String]) -> [String] {
         let asked = searches.map { alias, query in
             let mine = alias == "mine"
@@ -306,8 +308,8 @@ public enum GitHubQuery {
 
     static let prFragment = pullRequest("pr", detail: false)
 
-    /// The user's own PRs add the text of reviews and comments and the first checks' names, for Updates. One fragment,
-    /// not two spread together: GitHub charges a connection each time it's asked.
+    /// The user's own PRs add the text of reviews and comments, for what's new on their rows (T-893), and the first checks'
+    /// names. One fragment, not two spread together: GitHub charges a connection each time it's asked.
     static let detailFragment = pullRequest("detail", detail: true)
 
     static func pullRequest(_ name: String, detail: Bool) -> String {
@@ -567,9 +569,10 @@ extension GitInfo {
     }
 }
 
-/// GitHub's notifications for threads the user takes part in: mentions and replies, where the PR query can't see them.
+/// GitHub's unread notifications for threads the user takes part in (T-893): one read there is read in HQ, and a mention
+/// or a reply outside the inbox shows in its Replies group.
 public enum GitHubThreads {
-    public struct Thread: Sendable, Hashable {
+    public struct Thread: Sendable, Hashable, Codable {
         public var reason: String
         /// The PR's or issue's page.
         public var url: String
@@ -577,18 +580,38 @@ public enum GitHubThreads {
         public var updatedAt: Date
         /// The API URL of the comment that made it unread.
         public var latestComment: String?
+        /// That comment, once read: an issue's only news, which the PR query doesn't ask.
+        public var latest: GitHubItem.Activity?
+
+        public init(reason: String, url: String, title: String, updatedAt: Date, latestComment: String? = nil, latest: GitHubItem.Activity? = nil) {
+            self.reason = reason
+            self.url = url
+            self.title = title
+            self.updatedAt = updatedAt
+            self.latestComment = latestComment
+            self.latest = latest
+        }
+
+        /// A mention or a reply: worth a row in Replies when it's outside the inbox.
+        public var asksTheUser: Bool { ["mention", "team_mention", "comment"].contains(reason) }
     }
 
-    /// What a reply or a mention is worth telling: a PR or an issue, mentioned or answered.
+    /// Every unread thread about a PR or an issue, whatever its reason.
     public static func parse(_ data: Data) -> [Thread] {
         guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
         return list.compactMap { entry in
-            guard let reason = entry["reason"] as? String, ["mention", "team_mention", "comment"].contains(reason),
+            guard let reason = entry["reason"] as? String, entry["unread"] as? Bool != false,
                   let subject = entry["subject"] as? [String: Any], let api = subject["url"] as? String,
                   let url = page(api), let updated = GitHubQuery.date(entry["updated_at"]) else { return nil }
             return Thread(reason: reason, url: url, title: subject["title"] as? String ?? "", updatedAt: updated,
                           latestComment: subject["latest_comment_url"] as? String)
         }
+    }
+
+    /// Threads gone from GitHub's unread list since `before`, changed after `floor`: read on github.com.
+    public static func read(before: [Thread], now: [Thread], floor: Date) -> [String] {
+        let unread = Set(now.map(\.url))
+        return before.filter { !unread.contains($0.url) && $0.updatedAt > floor }.map(\.url)
     }
 
     /// A comment's author, whether a bot wrote it, and its first line.

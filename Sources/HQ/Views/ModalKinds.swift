@@ -740,6 +740,7 @@ struct SessionModal: View {
                     }
                 }
                 if session.status.needsYou { needsYouBox(session) }
+                if let ping = session.ping { pingBox(session, ping) }
                 if session.isRunning, model.backgroundHandles[id] != nil {
                     Text("Running in the background (claude --bg), in no terminal of its own: Focus brings forward a Ghostty tab that shows it, when one does. Close Session stops it.")
                         .kitType(.callout).foregroundStyle(.secondary)
@@ -871,6 +872,45 @@ struct SessionModal: View {
         .padding(Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .surface(glow: failed ? Ink.failed : Ink.needsYou)
+    }
+
+    /// Its ping, while it waits on the user (T-893): when, its words in full, what it links; Done once it no longer holds.
+    @ViewBuilder
+    private func pingBox(_ session: SessionItem, _ ping: SessionPing) -> some View {
+        let routes = ping.links.compactMap(ModalRoute.init(noticeKey:)).filter { $0 != .session(session.id) }
+        VStack(alignment: .leading, spacing: Space.sm) {
+            HStack(spacing: Space.sm) {
+                Text("Pinged \(AppModel.ago(ping.at, now: model.now))")
+                    .kitType(.titleStrong)
+                    .foregroundStyle(Ink.needsYouText)
+                Spacer(minLength: 0)
+                Button("Done") { model.readPings(of: session.id, by: "its window") }
+                    .buttonStyle(PlateButtonStyle(shape: .capsule, outset: CGSize(width: Space.sm, height: Metric.lineGap)))
+                    .kitType(.callout)
+                    .help("It no longer waits on you")
+                    .uiTestAnchor("ping-done")
+            }
+            MarkdownLine.text(ping.text)
+                .kitType(.body)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            if !routes.isEmpty {
+                HStack(spacing: Space.xs) {
+                    ForEach(routes.prefix(4), id: \.self) { route in
+                        Button { model.open(route, push: true) } label: { OutputChip(route: route, plain: true, plated: true) }
+                            .buttonStyle(.plain)
+                            .help("Open \(model.title(of: route))")
+                    }
+                }
+            }
+            Text(session.isRunning ? "Looking at its terminal reads it: Focus." : "Resume it to carry on.")
+                .kitType(.secondary)
+                .foregroundStyle(.secondary)
+        }
+        .padding(Space.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surface(glow: Ink.needsYou)
+        .uiTestAnchor("session-ping")
     }
 }
 

@@ -29,14 +29,14 @@ skills=(${(f)"$(command ls "$here/plugin/skills")"})
 
 # Names the app no longer has, and what replaced them.
 retired=(
-  'Review Next' 'the notification center (⌘J)'
-  'Mark All Seen' 'the notification center'
+  'Review Next' 'Next Review'
+  'Mark All Seen' 'nothing: a PR row counts its new comments (T-893)'
   'Show Reviewed' 'the Reviews filter'
   'Unfiled' 'projects'
   'hq ls folders' 'hq ls projects'
   'blue dot' 'nothing: v9 removed them'
   'second accent ring' 'nothing: the focus has the hover fill (T-708)'
-  '--reason' 'hq notify'
+  '--reason' 'hq ping'
   'Open in Ghostty' 'Focus'
   'Folder and GitHub…' 'Edit Project…'
   'Not Dismissed' 'Active (the inbox)'
@@ -45,7 +45,7 @@ retired=(
   'Glass background' 'nothing: removed after trying it (T-642)'
   'Start in Ghostty' 'Start'
   'Hidden and Closed' 'Closed Sessions'
-  'Mark All Read' 'nothing: each notification on its own (T-310)'
+  'Mark All Read' 'nothing: there is no notification center (T-893)'
   'the next morning' 'nothing: no task moves on its own (T-345)'
   'Done rule' 'nothing: no task moves on its own (T-345)'
   'claude attach' 'nothing: HQ never attaches a background session (T-327)'
@@ -58,6 +58,12 @@ retired=(
   'hq-tasks' 'the hq skill: plugin 0.10.0 merged them'
   'under the task'"'"'s row' 'on the task'"'"'s card (v13)'
   'Exit code 4' 'nothing: hq opens HQ, sessions never met it'
+  'notification center' 'who waits, the Reminders popover, a PR'"'"'s new comments (T-893)'
+  'Needs You' 'who waits (T-893)'
+  'Go › Notifications' 'Go › Reminders (T-893)'
+  'hq ls notifications' 'hq ls reminders (T-893)'
+  'hq notify "' 'hq ping (T-893)'
+  'NotificationCenterView' 'RemindersPopover (T-893)'
   'snail' 'the skunk, in its place among the animals (T-903)'
   'Fork Session' 'Start Session from Its History… (T-408)'
   'accent bar between' 'a line with a ring where it lands (T-437)'
@@ -96,12 +102,12 @@ lint='
   BEGIN {
     open my $s, "<", $ENV{SCHEMA} or die;
     while (<$s>) { chomp; my ($n, $o) = split /\t/; $cmd{$n} = { map { $_ => 1 } split / /, ($o // "") }; }
-    %two = map { $_ => 1 } qw(task project file artifact notification session role);
-    %kinds = map { $_ => 1 } qw(sessions tasks prs files artifacts projects notifications reminders roles);
+    %two = map { $_ => 1 } qw(task project file artifact reminder notification session role);
+    %kinds = map { $_ => 1 } qw(sessions tasks prs files artifacts projects reminders roles);
     %moves = map { $_ => 1 } qw(todo doing done backlog);
     %skill = map { $_ => 1 } split / /, $ENV{SKILLS};
     # The filters each kind of hq ls takes; --limit and --offset go with any.
-    %filters = (sessions => "all here tree", tasks => "backlog search archived parent project tag all", prs => "all", notifications => "all", reminders => "all");
+    %filters = (sessions => "all here tree", tasks => "backlog search archived parent project tag all", prs => "all", reminders => "all");
     @retired = split /\t/, $ENV{RETIRED};
     $count = 0;
   }

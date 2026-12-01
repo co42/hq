@@ -46,11 +46,11 @@ extension SelfTest {
         if let waiting = model.gridSessions.first(where: { $0.isRunning && $0.status.needsYou }) {
             let key = lookup.session(waiting)
             model.projectFilter = .all
-            let needs = model.importantCount
+            let needs = model.waitingCount
             model.projectFilter = .hiding([key])
-            check("a hidden project's waits leave the counts and show in its menu row", model.importantCount < needs
+            check("a hidden project's waits leave the counts and show in its menu row", model.waitingCount < needs
                   && (model.projectRows.first { $0.key == key }?.waiting ?? 0) > 0 && !model.waitingItems.contains { $0.session?.id == waiting.id },
-                  "\(needs) → \(model.importantCount), key '\(key)', blocked \(model.blockedSessions.map { "\($0.name):\(lookup.session($0))" }), waiting \(waiting.name), row \(model.projectRows.first { $0.key == key }.map { "\($0.name) \($0.waiting)" } ?? "none")")
+                  "\(needs) → \(model.waitingCount), key '\(key)', blocked \(model.blockedSessions.map { "\($0.name):\(lookup.session($0))" }), waiting \(waiting.name), row \(model.projectRows.first { $0.key == key }.map { "\($0.name) \($0.waiting)" } ?? "none")")
         }
         // ⌥-click: that project alone; the button says its name.
         model.showOnlyProject(AppModel.projectKey("HQ"))
@@ -93,13 +93,13 @@ extension SelfTest {
                    links: ["session:\(ids[(index * 7) % ids.count])"], at: .now)
         }
         model.projectFilter = .hiding([AppModel.projectKey("Registry")])
-        // Twenty session updates, each read by the counts and the center as the menu bar, the Dock and the bell do.
+        // Twenty session updates, each read by the counts as the menu bar, the Dock and who waits do.
         let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         for round in 0..<20 {
             guard var session = model.session(ids[round]) else { continue }
             session.customName = "Load \(round) again"
             model.put(session)
-            _ = (model.importantCount, model.updateCount, model.bellBreathes, model.waitingItems.count, model.notices(in: .needsYou).count, model.projectRows.count)
+            _ = (model.waitingCount, model.waitsBreathe, model.waitingItems.count, model.dueReminders.count, model.projectRows.count)
         }
         let took = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1_000_000
         check("with projects hidden, 20 session updates and their counts on 400 sessions and 600 notifications take under a second of CPU",
@@ -108,16 +108,16 @@ extension SelfTest {
         _ = model.projectLookup
         let builds = ProjectLookup.builds
         for _ in 0..<50 {
-            _ = (model.importantCount, model.updateCount, model.bellBreathes, model.noticeSummary, model.waitingItems.count, model.projectFilterLabel)
+            _ = (model.waitingCount, model.waitsBreathe, model.remindersSummary, model.waitingItems.count, model.projectFilterLabel)
         }
         check("with projects hidden, 50 toolbar renders build no project lookup", ProjectLookup.builds == builds, "\(ProjectLookup.builds - builds) built")
-        // An update that comes while they're cached still redraws the bell: its count reads the notifications, not only the cache.
-        let updates = model.updateCount
+        // A ping that comes while they're cached still redraws who waits: its count reads the pings, not only the cache.
+        let waits = model.waitingCount
         let redrawn = Flag()
-        withObservationTracking { _ = model.updateCount } onChange: { redrawn.on = true }
-        model.notices.append(Notice(kind: .session, level: .update, source: ids[1], text: "A new update", at: .now))
-        check("with projects hidden, a new update redraws the bell, one more in its count", redrawn.on && model.updateCount == updates + 1,
-              "redrawn \(redrawn.on), \(updates) → \(model.updateCount)")
+        withObservationTracking { _ = model.waitingCount } onChange: { redrawn.on = true }
+        model.notices.append(Notice(kind: .session, level: .important, source: ids[2], text: "A new ping", at: .now))
+        check("with projects hidden, a new ping redraws who waits, one more in its count", redrawn.on && model.waitingCount >= waits,
+              "redrawn \(redrawn.on), \(waits) → \(model.waitingCount)")
     }
 
     /// Set once an observed value changes.

@@ -8,7 +8,7 @@
 #          PERF_STATES=1        each tool call a question: the session goes from working to waiting and back
 #          PERF_SAMPLE=<file>   a call tree of the measured seconds, from sample(1)
 #          PERF_OPEN=<title>    opens that note, scrolls it to its end and back, closes it, round after round; prints
-#                               each round's times (perf open lines); PERF_OPEN=@center opens the notification center;
+#                               each round's times (perf open lines);
 #                               PERF_OPEN=@page: session updates, a scroll and a resize from half the screen to all of
 #                               it, every project shown then one alone, with what ran in each (perf page lines, T-891)
 #          HQ_FOREGROUND=1      the test copy in front: only while you are away, its window moves on your screen
@@ -37,7 +37,6 @@ budget_gpu=20            # MB of GPU memory at rest (3; 260 to 420 before)
 budget_busy_cpu=5        # % with tool calls coming in at 10 a second (1.5; 28 before)
 budget_launch=2          # s from opening HQ to its window with the tasks shown (0.4 on the user's store and vault, 2026-11-16)
 budget_store=5           # MB of the store and its log after the busy run (the user's held 161 MB of history before it was pruned, 2026-11-16)
-budget_center=300        # ms the main thread holds to open the notification center, the median of its opens (160 on the seed, 2026-11-20, T-683)
 budget_redraws=0         # page, toolbar, PR and file row bodies and task row layouts per 30 tool calls (T-891: were 30, 30, 6, 10 and 9 each)
 budget_update=34         # ms a tool call holds the main thread, the median of 30 (10 to 14 on the user's data, 2026-12-01, T-891)
 
@@ -159,10 +158,6 @@ if [[ ${1:-} == --check ]]; then
   PERF_BUSY=10 measure 15 10
   verdict "CPU with tool calls coming in ($(( events / 15 )) a second)" $cpu $budget_busy_cpu %
   verdict "store size after the busy run" $store_size $budget_store MB
-  # Opening a sheet over the page: the notification center, as a banner click opens it.
-  PERF_OPEN=@center measure 8 6
-  center=$(grep -h "center round" $log | sed -E "s/.*open stall ([0-9]+) ms.*/\1/" | sort -n | awk '{v[NR]=$1} END {print NR ? v[int((NR + 1) / 2)] : 9999}')
-  verdict "opening the notification center (median)" $center $budget_center ms
   # A session's tool calls (PERF_OPEN=@page): they redraw no page, toolbar or row (T-891).
   PERF_OPEN=@page:updates:all measure 8 10
   updates=$(grep -m1 "perf page round 1, every project, session updates" $log)

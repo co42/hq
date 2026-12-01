@@ -13,11 +13,11 @@ extension SelfTest {
         func body(_ ref: String) -> String { model.task(TaskItem.key(ref))?.body ?? "" }
 
         // Parsing, as models write flags.
-        if let add = command("task add"), let notify = command("notify"), let link = command("task link") {
+        if let add = command("task add"), let ping = command("ping"), let link = command("task link") {
             let inline = try? AgentCLI.parse(["Title", "--project=HQ", "--status=doing"], for: add)
             check("--name=value is parsed", inline?["project"] == "HQ" && inline?["status"] == "doing" && inline?["title"] == "Title",
                   "\(String(describing: inline))")
-            let twice = try? AgentCLI.parse(["Ready", "--link", "T-1", "--link", "T-2"], for: notify)
+            let twice = try? AgentCLI.parse(["Ready", "--link", "T-1", "--link", "T-2"], for: ping)
             check("a list option given twice keeps both", twice?["link"] == "T-1,T-2", "\(String(describing: twice))")
             let scalar = Result { try AgentCLI.parse(["Title", "--project", "A", "--project", "B"], for: add) }
             check("any other option given twice with two values is refused", (try? scalar.get()) == nil)
@@ -57,9 +57,6 @@ extension SelfTest {
             check("session show takes the start of an id", shown["id"] as? String == session.id && shown["cwd"] != nil, "\(shown)")
             check("but not a start too short to be sure", failure(agent("session show", ["session": String(session.id.prefix(3))]))?.code == "not_found")
         }
-        let reviewRows = (agent("ls", ["kind": "notifications"])["notifications"] as? [JSONObject] ?? []).filter { $0["kind"] as? String == "review" && $0["section"] as? String == "needsYou" }
-        check("ls notifications lists the review requests Needs You counts", reviewRows.count == model.waitingReviews.count,
-              "\(reviewRows.count) of \(model.waitingReviews.count)")
 
         // A subtask takes its parent's project; a new task takes its links; -q gives the key.
         let story = agent("task add", ["title": "CLI story", "project": "Registry", "body": "The goal."])
@@ -187,9 +184,9 @@ extension SelfTest {
             check("--list tasks is dropped", AgentCLI.retired(["T-9", "todo", "--list=tasks"], for: move) == ["T-9", "todo"])
             check("task add --backlog still runs, as --status backlog", AgentCLI.retired(["Later", "--backlog"], for: add) == ["Later", "--status", "backlog"])
         }
-        let told = agent("notify", ["text": "CLI story ready", "task": key(story)])
+        let told = agent("ping", ["text": "CLI story ready", "task": key(story)])
         let set = agent("remind", ["text": "CLI story again", "at": "in 2h", "task": key(story)])
-        check("notify and remind take --task", (told["links"] as? [JSONObject])?.first?["id"] as? String == key(story)
+        check("ping and remind take --task", (told["links"] as? [JSONObject])?.first?["id"] as? String == key(story)
               && (set["links"] as? [JSONObject])?.first?["id"] as? String == key(story), "\(told) \(set)")
         for row in [told, set] { if let rowID = (row["id"] as? String).flatMap({ UUID(uuidString: $0) }) { model.removeNotice(rowID) } }
         // A deleted task's key isn't given to the next new one, though nothing names it any more (T-516).
@@ -199,20 +196,38 @@ extension SelfTest {
             check("a deleted task's key isn't given again", (next?.id ?? 0) > gone.id, "T-\(gone.id) then T-\(next?.id ?? 0)")
             if let next { model.deleteTasks([next.id]) }
         }
-        // A session's second notify replaces its unread one, and says so; a ping gets its own row (T-511).
+        // A ping is the session's state (T-893): its card says Pinged until the user looks or answers; a second one replaces it,
+        // and says so; hq notify --important is its old name, plain hq notify is refused.
         let speaker = "cli-speaker-session"
         model.put(SessionItem(id: speaker, customName: "CLI speaker", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "cli", branch: "main",
                               started: .now, order: model.nextGridOrder))
-        func notifyRaw(_ args: [String: String]) -> JSONObject {
-            (try? JSONSerialization.jsonObject(with: AgentRouter.handle(JSON.data(["command": "notify", "args": args.merging(["_session": speaker]) { a, _ in a }])))) as? JSONObject ?? [:]
+        func said(_ command: String, _ args: [String: String]) -> JSONObject {
+            (try? JSONSerialization.jsonObject(with: AgentRouter.handle(JSON.data(["command": command, "args": args.merging(["_session": speaker]) { a, _ in a }])))) as? JSONObject ?? [:]
         }
-        let first = notifyRaw(["text": "Retry budget ready to check"])
-        let second = notifyRaw(["text": "Retry budget merged"])
-        let pinged = notifyRaw(["text": "Need your call", "important": "true"])
-        check("a session's second notify says it replaced its unread one; the first doesn't",
-              (first["warnings"] as? [String] ?? []).isEmpty
-              && (second["warnings"] as? [String])?.first?.hasPrefix("replaced your unread notification “Retry budget ready to check”") == true
-              && (pinged["warnings"] as? [String] ?? []).isEmpty, "\(second["warnings"] ?? "none")")
+        func prompt(_ text: String) -> HookEvent {
+            var event = HookEvent(name: "UserPromptSubmit", sessionID: speaker)
+            event.prompt = text
+            return event
+        }
+        let first = said("ping", ["text": "Retry budget ready to check"])
+        check("a ping is on its session: Pinged on its card, its words in its tooltip", model.session(speaker)?.stateWords == "Pinged"
+              && model.session(speaker)?.waitReason == "Pinged: Retry budget ready to check" && model.session(speaker)?.waitsOnUser == true,
+              "\(String(describing: model.session(speaker)?.stateWords))")
+        let second = said("notify", ["text": "Retry budget merged: restart HQ", "important": "true"])
+        check("hq notify --important pings too, and a second ping says it replaced the first; the first doesn't",
+              (first["warnings"] as? [String] ?? []).isEmpty && model.session(speaker)?.ping?.text == "Retry budget merged: restart HQ"
+              && (second["warnings"] as? [String])?.first?.hasPrefix("replaced your unread ping “Retry budget ready to check”") == true,
+              "\(second["warnings"] ?? "none")")
+        let news = said("notify", ["text": "Step 2 done"])
+        check("plain hq notify is refused, pointing to the task's Status and hq ping", (news["error"] as? JSONObject)?["code"] as? String == "usage"
+              && ((news["error"] as? JSONObject)?["message"] as? String)?.contains("hq ping") == true, "\(news)")
+        model.receive(prompt("<cross-session-message from=\"x\">Done</cross-session-message>"))
+        check("another session's message leaves the ping", model.session(speaker)?.ping != nil)
+        model.receive(prompt("Merged, thanks"))
+        check("the user's next prompt reads it", model.session(speaker)?.ping == nil && model.session(speaker)?.stateWords != "Pinged")
+        said("ping", ["text": "One more thing"])
+        let cleared = said("ping", ["clear": "true"])
+        check("hq ping --clear ends it", (cleared["result"] as? JSONObject)?["cleared"] as? Int == 1 && model.session(speaker)?.ping == nil, "\(cleared)")
         model.notices.removeAll { $0.source == speaker }
         model.sessions.removeAll { $0.id == speaker }
 

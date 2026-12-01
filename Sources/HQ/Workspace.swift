@@ -72,6 +72,11 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     var claudeVersion: String?
     /// Restart Session: its Claude was asked to quit, `claude --resume` follows in its terminal; not stored (T-454).
     var restarting = false
+    /// Its ping that waits on the user, from `hq ping`; not stored here: its notification is (DESIGN.md §5, T-893).
+    var ping: SessionPing?
+
+    /// It waits on the user: it asks, wants a permission, has a plan ready or failed, or it pinged them.
+    var waitsOnUser: Bool { (isRunning && status.needsYou) || ping != nil }
 
     /// The user's name, else Claude's title, else the first prompt, else the repository.
     var name: String {
@@ -150,6 +155,10 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
         }
     }
 
+    /// What it waits on the user for; its ping's words when it pinged them (T-893).
+    var waitReason: String? { reason ?? ping.map { "Pinged: \($0.text)" } }
+
+
     var place: String { branch.isEmpty ? repo : "\(repo) · \(branch)" }
 
     var resumeCommand: String { "claude --resume \(id)" }
@@ -159,6 +168,15 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
 }
 
 /// A session HQ opened a tab for whose Claude didn't report in time (T-507).
+/// A session's ping (T-893): what it said, what it links and when, until the user looks at it.
+nonisolated struct SessionPing: Hashable, Sendable {
+    var id: UUID
+    var text: String
+    var at: Date
+    var links: [String]
+}
+
+
 nonisolated enum StartTrouble: String, Hashable, Sendable {
     /// No Claude reported, and none runs on its terminal.
     case didntStart

@@ -91,13 +91,13 @@ extension SelfTest {
         Ghostty.fake.withLock { $0 = Ghostty.Fake(); $0.front = true; $0.focused = tty }
         let skipped = "banner skipped: \(name) needs you → notice:", shown = "banner shown: \(name) needs you → notice:"
         AppLog.expected.append(skipped)
-        let ping = model.notify("Merge it?", level: .important, source: id)
+        let ping = model.ping("Merge it?", source: id)
         await expect("a ping from a session whose terminal has the focus: no banner", model.ghosttyLog.contains("no banner \(name) needs you: its terminal has the focus"))
         await expect("notices.log says the banner was skipped and why (T-705)", !AppLog.expected.contains(skipped), within: 1)
         model.notices.removeAll { $0.id == ping.id }
         Ghostty.fake.withLock { $0.front = false }
         AppLog.expected.append(shown)
-        let other = model.notify("Merge it now?", level: .important, source: id)
+        let other = model.ping("Merge it now?", source: id)
         await expect("the same ping, Ghostty in the back: a banner", model.ghosttyLog.contains { $0.hasPrefix("banner \(name) needs you: Merge it now?") })
         await expect("notices.log says the banner was shown (T-705)", !AppLog.expected.contains(shown), within: 1)
         model.notices.removeAll { $0.id == other.id }
@@ -145,7 +145,7 @@ extension SelfTest {
         event("PermissionRequest", id, #","tool_name":"Bash","tool_input":{"command":"make deploy"}"#)
         let waiting = await click("Banner clicks needs you: ")
         check("a waiting session's banner focuses its terminal, the center stays shut", waiting == "focus \(tty)" && model.modal == nil, waiting ?? "none")
-        let ping = model.notify("Canary green: merge?", level: .important, source: id)
+        let ping = model.ping("Canary green: merge?", source: id)
         AppLog.expected.append("ping read by a click on its banner: session Banner clicks")
         let pinged = await click("Canary green: merge?")
         check("a ping's banner focuses its session's terminal and reads it", pinged == "focus \(tty)" && model.notices.first { $0.id == ping.id }?.readAt != nil,
@@ -154,8 +154,9 @@ extension SelfTest {
         let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1), level: .important)
         model.fireDue()
         _ = await click("Call the bank")
-        check("a reminder's banner opens the center on its row", model.modal == .notifications && model.noticeSelection == reminder.id.uuidString,
-              "\(String(describing: model.modal)), \(model.noticeSelection ?? "-")")
+        check("a reminder's banner opens the Reminders popover on it (T-893)", model.remindersShown && model.reminderSelection == reminder.id,
+              "\(model.remindersShown), \(String(describing: model.reminderSelection))")
+        model.remindersShown = false
         model.notices.removeAll { $0.id == reminder.id }
         if let review = model.waitingReviews.first {
             let events = model.noticeStore.githubEvents

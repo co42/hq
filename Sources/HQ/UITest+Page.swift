@@ -539,26 +539,6 @@ extension UITest {
         await ui.until(2) { model.modal == .newReminder && ui.sheetIsTyping }
         await sheetKey(ui, "\u{1b}", code: 53)
         await check("Escape in Remind Me… over a task goes back to the task", model.modal == .task(task.id), "\(String(describing: model.modal))")
-
-        model.closeModal()
-        await ui.until(2) { ui.window.attachedSheet == nil }
-        model.openCenter()
-        await ui.until(2) { ui.window.attachedSheet != nil }
-        await ui.settle(0.5)
-        model.beginReminder()
-        await ui.until(2) { model.modal == .newReminder && ui.sheetIsTyping }
-        await sheetKey(ui, "\u{1b}", code: 53)
-        await check("Escape in New Reminder… over the center goes back to the center", model.modal == .notifications, "\(String(describing: model.modal))")
-
-        let waiting = model.remind("Call the bank", at: .now.addingTimeInterval(7200), level: .update)
-        await ui.settle(0.4)
-        model.noticeSelection = waiting.id.uuidString
-        await ui.settle(0.3)
-        await ui.click(await ui.steadyAnchor("edit:\(waiting.id.uuidString)"), inSheet: true)
-        await ui.until(2) { ui.anchor("reminder-text") != nil && ui.sheetIsTyping }
-        await sheetKey(ui, "\u{1b}", code: 53)
-        await check("Escape in the center's reminder editor ends the edit and leaves the center",
-              model.modal == .notifications && ui.anchorFrame("reminder-text") == nil, "\(String(describing: model.modal))")
     }
 
     /// ⇧⌘B in a task's window moves the selected subtask to the backlog, as B and ⌘⌫ act on it, not the window's task.

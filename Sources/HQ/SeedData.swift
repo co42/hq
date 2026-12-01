@@ -244,31 +244,33 @@ enum SeedData {
         model.setup = SetupStatus(pluginInstalled: true, ghosttyAllowed: true, vaultPath: SetupStatus.defaultVault,
                                   ghPath: "/opt/homebrew/bin/gh", githubAccount: "alex")
         model.seen = [:]
-        // The center: two pings, updates from sessions and GitHub, reminders in Later, what was read earlier.
-        let pr418 = gh + "registry/pull/418", pr520 = gh + "static-cdn/pull/520", pr80 = gh + "image-sync/pull/80"
+        // A ping, a due important reminder, two for later (T-893).
+        let pr418 = gh + "registry/pull/418", pr80 = gh + "image-sync/pull/80"
         model.noticeStore = NoticeStore(notices: [
             Notice(kind: .session, level: .important, source: s8, text: "Push progress works on a 10 GB image. Watch it run before I merge?",
                    links: ["task:53", "github:\(pr80)"], at: ago(8)),
             Notice(kind: .reminder, level: .important, text: "Call noor about the GPU quota", links: ["task:13"], at: ago(5)),
-            Notice(kind: .session, level: .update, source: s1, text: "Retry budget ready to check: PR #418 is open, the canary is green. The plan has the numbers per region: eu-west still retries twice on large layers, left for a follow-up since the fix touches the S3 client. Merge when you're happy with the canary.",
-                   count: 2, links: ["task:13", "file:2026-11-04 - Retry budget plan.md", "artifact:https://claude.ai/artifact/5eed-canary", "github:\(pr418)"],
-                   at: ago(15), replaced: ["Retry budget plan written: one budget per upload, shared by its parts."]),
-            Notice(kind: .session, level: .update, source: s5, text: "The mockup is ready to look at",
-                   links: ["task:44", "artifact:https://claude.ai/artifact/5eed-mockup"], at: ago(3)),
-            Notice(kind: .github, level: .update, source: pr418, text: "noor approved your PR: “Nice, the budget per upload reads well”",
-                   count: 3, links: ["github:\(pr418)", "task:13"], at: ago(20)),
-            Notice(kind: .github, level: .update, source: pr520, text: "theo asked for changes: “Split the window change from the metrics”",
-                   links: ["github:\(pr520)", "task:14"], at: ago(55)),
             Notice(kind: .reminder, level: .update, text: "Write the Q1 infra plan", at: ago(600),
                    dueAt: ReminderTime.date(.nextWeek, now: now)),
             Notice(kind: .reminder, level: .update, text: "Review the tokio bump before standup", links: ["github:\(gh)registry/pull/430"], at: ago(40),
                    dueAt: ReminderTime.date(.tomorrow, now: now)),
-            Notice(kind: .github, level: .update, source: gh + "registry/pull/430", text: "Look again once theo pushes the fixes",
-                   links: ["github:\(gh)registry/pull/430"], at: ago(120), dueAt: ReminderTime.date(.tomorrow, now: now)),
-            Notice(kind: .session, level: .update, source: e1, text: "The cron analysis is published", links: ["task:23", "artifact:https://claude.ai/artifact/5eed-cron"],
-                   at: ago(270), readAt: ago(200)),
-            Notice(kind: .session, level: .update, source: s7, text: "Notes for the weekly infra sync are in the vault", at: ago(95), readAt: ago(80)),
-        ], bellSeenAt: ago(30))
+        ], waitsSeenAt: ago(30))
+        // What people wrote since the user last looked (T-893): three on #80, a review on #418, a mention on issue #77 in Replies.
+        let issue77 = gh + "image-sync/issues/77"
+        if var github = model.github {
+            let written: [String: [GitHubItem.Activity]] = [
+                pr80: [.init(kind: .changesRequested, author: "theo", at: ago(9), text: "Split the GC job from the bench: it skews p99", url: pr80 + "#pullrequestreview-1"),
+                       .init(kind: .commented, author: "theo", at: ago(8), text: "Also the warmup loop runs twice", url: pr80 + "#issuecomment-2"),
+                       .init(kind: .commented, author: "noor", at: ago(2), text: "+1 on splitting", url: pr80 + "#issuecomment-3")],
+                pr418: [.init(kind: .approved, author: "noor", at: ago(20), text: "Nice, the budget per upload reads well", url: pr418 + "#pullrequestreview-4")],
+            ]
+            for index in github.items.indices { github.items[index].activity += written[github.items[index].url] ?? [] }
+            github.threads = [GitHubThreads.Thread(reason: "mention", url: issue77, title: "Push progress stalls at 99%", updatedAt: ago(6),
+                                                   latest: .init(kind: .commented, author: "noor", at: ago(6), text: "@alex is this the stall #405 fixes?",
+                                                                 url: issue77 + "#issuecomment-5"))]
+            model.github = github
+            for url in [pr80, pr418, issue77] { model.seen[AppModel.readKey(url)] = ago(30) }
+        }
         model.storyFilter = [13]
         model.shownDescriptions = [44]
         // Roles: the two that ship with HQ, and one of the user's.

@@ -288,7 +288,7 @@ extension AppModel {
         var waits: [String: Int] = [:]
         if projectFilter.isFiltering {
             let lookup = projectLookup
-            for session in gridSessions where session.isRunning && session.status.needsYou { waits[lookup.session(session), default: 0] += 1 }
+            for session in gridSessions where session.waitsOnUser { waits[lookup.session(session), default: 0] += 1 }
             for item in allReviewRequests where waitsForReview(item) && !dismissed(item) { waits[lookup.pullRequest(item), default: 0] += 1 }
             for notice in notices where notice.level == .important && notice.readAt == nil && (notice.dueAt.map { $0 <= now } ?? true) {
                 waits[lookup.notice(notice), default: 0] += 1

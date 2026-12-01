@@ -123,10 +123,25 @@ private func item(_ url: String, _ state: GitHubItem.State = .open, at: Date = n
 }
 
 @Test func githubAsksTextOnlyForTheUsersOwnPullRequests() {
-    // Comments' text and check names cost GitHub the most and only Updates on the user's PRs use them.
+    // Comments' text and check names cost GitHub the most (T-872): only the user's own PRs ask them.
     let queries = GitHubQuery.queries(linked: urls(1...60))
     #expect(queries.filter { $0.contains("bodyText") || $0.contains("... on CheckRun") }.count == 1)
     #expect(queries.first { $0.contains("bodyText") }?.contains("mine: search") == true)
+}
+
+@Test func githubThreadsKeepEveryUnreadReasonAndTellWhatWasRead() throws {
+    func entry(_ reason: String, _ number: Int, unread: Bool = true) -> [String: Any] {
+        ["reason": reason, "unread": unread, "updated_at": "2026-11-04T10:00:00Z",
+         "subject": ["url": "https://api.github.com/repos/a/b/pulls/\(number)", "title": "T\(number)"]]
+    }
+    let data = try JSONSerialization.data(withJSONObject: [entry("author", 1), entry("mention", 2), entry("comment", 3, unread: false)])
+    let threads = GitHubThreads.parse(data)
+    #expect(threads.map(\.url) == ["https://github.com/a/b/pull/1", "https://github.com/a/b/pull/2"])
+    #expect(threads.map(\.asksTheUser) == [false, true])
+    let floor = try #require(GitHubQuery.date("2026-11-01T00:00:00Z"))
+    #expect(GitHubThreads.read(before: threads, now: [threads[1]], floor: floor) == ["https://github.com/a/b/pull/1"])
+    // A thread older than the lookback leaves the list unread: not read.
+    #expect(GitHubThreads.read(before: threads, now: [], floor: threads[0].updatedAt).isEmpty)
 }
 
 @Test func githubOwnPullRequestKeepsItsDetailWhenAlsoLinked() throws {

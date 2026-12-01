@@ -33,7 +33,7 @@ report='
   # The invocation an error is about: the one with its task key or flag, else the first.
   def call($line): [$line | scan("T-[0-9]+|--[a-z-]+")] as $t | ([calls[] | select(. as $c | any($t[]; . as $k | $c | contains($k)))][0] // calls[0] // "") | short;
   def name: [scan("(?:^|[^A-Za-z0-9_./-])hq\\s+([a-z-]+)(?:\\s+([a-z-]+))?")][]
-    | select(.[0] | IN("ctx", "status", "ls", "task", "file", "project", "notification", "session", "artifact", "notify", "remind", "help", "hook", "link", "tag", "show"))
+    | select(.[0] | IN("ctx", "status", "ls", "task", "file", "project", "notification", "session", "artifact", "notify", "ping", "remind", "help", "hook", "link", "tag", "show"))
     | if (.[0] | IN("task", "file", "project", "notification", "session", "artifact")) and .[1] != null then "\(.[0]) \(.[1])" else .[0] end;
   def cause: gsub("T-[0-9]+"; "T-n") | gsub("“[^”]*”"; "“…”") | gsub("\\b[0-9A-F]{8}\\b"; "<id>") | gsub("https?://\\S+"; "<url>") | .[0:120];
   (map(select(.k == "use")) | INDEX(.id)) as $uses

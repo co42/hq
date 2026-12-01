@@ -83,26 +83,6 @@ extension UITest {
             await check("a point on the card that no control takes", false)
         }
 
-        // The notification center: a face, Later, Focus.
-        await ui.click(ui.anchor("bell"))
-        await ui.until(2) { model.modal == .notifications }
-        await ui.settle(0.5)
-        let sheet = ui.window.attachedSheet ?? ui.window
-        var inCenter: [PlateKind] = []
-        if let notice = model.notices.first(where: { $0.kind == .session && $0.readAt == nil && model.session($0.source) != nil }) {
-            model.noticeSelection = notice.id.uuidString
-            await ui.settle(0.4)
-            inCenter.append(PlateKind(name: "a notification's face", point: { ui.anchor("notice-avatar:\(notice.id.uuidString)") }, shape: .face(Metric.faceRow + Space.xs)))
-            inCenter.append(PlateKind(name: "a notification's Later", point: { ui.anchor("later:\(notice.id.uuidString)") }, shape: .chip))
-        }
-        if let blocked = model.blockedSessions.first { inCenter.append(PlateKind(name: "Focus", point: { ui.anchor("focus:\(blocked.id)") }, shape: .capsule)) }
-        var centerFaults: [String] = []
-        for kind in inCenter {
-            guard let point = kind.point() else { centerFaults.append("\(kind.name): not in the center"); continue }
-            if let fault = await plate(at: point, in: sheet, kind.shape, ui) { centerFaults.append("\(kind.name): \(fault)") }
-        }
-        await check("the notification center's controls show their plate", !inCenter.isEmpty && centerFaults.isEmpty, centerFaults.joined(separator: "; "))
-        model.closeModal()
         model.notices.removeAll { $0.id == page.reminder.id }
         await ui.settle(0.3)
     }

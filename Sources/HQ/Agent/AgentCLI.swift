@@ -260,7 +260,7 @@ enum AgentCLI {
     private static let retiredFlags: [(flag: String, commands: Set<String>, value: Bool, note: String)] = [
         ("type", ["task add", "task edit", "ls"], true, "--type is gone: tasks have no type; ignored"),
         ("now", ["task add"], false, "--now is gone: a new task goes to the end of Tasks anyway; ignored"),
-        ("reason", ["task move"], true, "--reason is gone: tell the user what to check with hq notify; ignored"),
+        ("reason", ["task move"], true, "--reason is gone: tell the user what to check with hq ping; ignored"),
         ("overview", ["ls"], false, "--overview is gone: one list, and hq ls tasks lists its todo and doing tasks; ignored"),
     ]
 
@@ -489,15 +489,12 @@ enum AgentCLI {
         return "\(kind): \(item["title"] as? String ?? "")\(state)\(place)"
     }
 
-    /// `3F2A9C1B [later] Check the canary · due Saturday 7 November, 18:00`: a notification, with the id its commands take;
-    /// a session or a review that waits has no id.
+    /// `3F2A9C1B [later] Check the canary · due Saturday 7 November, 18:00`: a reminder or a ping, with the id its commands take.
     private static func notice(_ object: JSONObject) -> String? {
-        guard let section = object["section"] as? String, let text = object["text"] as? String else { return nil }
+        guard object["level"] != nil, let state = object["state"] as? String, let text = object["text"] as? String else { return nil }
         let id = (object["id"] as? String).map { "\($0.prefix(8)) " } ?? ""
         let due = (object["when"] as? String ?? object["due"] as? String).map { " · due \($0)" } ?? ""
-        let read = object["read"] != nil ? " · read" : ""
-        let place = (object["url"] as? String).map { " · \($0)" } ?? (object["session"] as? String).map { " · session \($0.prefix(8))" } ?? ""
-        return "\(id)[\(section)] \(text)\(due)\(read)\(place)"
+        return "\(id)[\(state)] \(text)\(due)"
     }
 
     /// One line per item, short enough for a card: `T-4 [doing] Title #ui · HQ`. `--json` has every field.
@@ -533,7 +530,8 @@ enum AgentCLI {
         if let url = object["url"] as? String, let state = object["state"] as? String, let number = object["number"] as? Int {
             // "Reviews: Waiting for you", "Yours: Approved by noor".
             let card = (object["group"] as? String).map { " · \(PRGroupKind(rawValue: $0)?.title ?? $0): \(object["status"] as? String ?? "")" } ?? ""
-            return "#\(number) [\(state)] \(title)\(card) · \(url)"
+            let new = (object["new"] as? Int).map { " · \($0) new" } ?? ""
+            return "#\(number) [\(state)] \(title)\(card)\(new) · \(url)"
         }
         if object["status"] == nil, object["url"] == nil, let path = object["path"] as? String {
             return "\(object["name"] as? String ?? (path as NSString).lastPathComponent)\(tags)"

@@ -76,11 +76,11 @@ struct KitGallery: View {
                     SessionCard(session: sessions[0], now: now, dropTarget: true)
                 }
             }
-            section("The bell") {
+            section("Reminders") {
                 HStack(spacing: Space.sm) {
-                    NotificationBell(needs: 0, updates: 0) {}
-                    NotificationBell(needs: 0, updates: 4) {}
-                    NotificationBell(needs: 3, updates: 4) {}
+                    RemindersButton(due: 0, urgent: false) {}
+                    RemindersButton(due: 2, urgent: false) {}
+                    RemindersButton(due: 3, urgent: true) {}
                 }
             }
             section("The When picker") {

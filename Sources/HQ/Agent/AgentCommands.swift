@@ -7,9 +7,9 @@ enum AgentCommands {
     static let all: [AgentCommand] = [
         AgentCommand(name: "status", summary: "Show whether HQ runs, which build, and what needs the user.",
                      example: "hq status --json",
-                     output: "{running, version, startedAt, needsYou, updates, sessions, tasks, files, artifacts}", readOnly: true) { _, model in
+                     output: "{running, version, startedAt, waiting, sessions, tasks, files, artifacts}", readOnly: true) { _, model in
             ["running": true, "version": AgentVersion.atLaunch, "startedAt": JSON.date(AgentVersion.launchedAt),
-             "needsYou": model.importantCount, "updates": model.updateCount, "sessions": model.gridSessions.count,
+             "waiting": model.waitingCount, "sessions": model.gridSessions.count,
              "tasks": model.tasks.count, "files": model.files.count, "artifacts": model.artifacts.count]
         },
         AgentCommand(name: "ctx", summary: "Show this session's role, the session that started it, its tasks, every session it started and theirs, closed ones too, with their role, state and task, "
@@ -19,8 +19,8 @@ enum AgentCommands {
                      example: "hq ctx",
                      output: "{text, session, startedBy: session, team: [session with depth], tasks: [task], overview: [task], elsewhere, files: [file], artifacts: [artifact], sessions: [session]}",
                      readOnly: true) { args, model in try contextCommand(args, model) },
-        AgentCommand(name: "ls", summary: "List sessions, tasks, prs, files, artifacts, projects, notifications, reminders or roles. A list that is cut says so on its last line.",
-                     params: [.init(name: "kind", positional: true, help: "sessions (default), tasks, prs (Review, Fix, Merge, then Drafts, as on the page under Active; --all: Waiting on others too), files, artifacts, projects, notifications (--all: with what was read today), reminders or roles"),
+        AgentCommand(name: "ls", summary: "List sessions, tasks, prs, files, artifacts, projects, reminders or roles. A list that is cut says so on its last line.",
+                     params: [.init(name: "kind", positional: true, help: "sessions (default), tasks, prs (Review, Fix, Merge, then Drafts, as on the page under Active; --all: Waiting on others too), files, artifacts, projects, reminders (--all: done ones too) or roles"),
                               .init(name: "here", kind: .boolean, help: "sessions: only the ones in this repository (or this folder)"),
                               .init(name: "tree", kind: .boolean, help: "sessions: the top-level ones, each with the sessions it started under it, indented; with --all, closed ones in their teams"),
                               .init(name: "backlog", kind: .boolean, help: "tasks: backlog ones too, as the page's Backlog toggle shows them"),
@@ -29,7 +29,7 @@ enum AgentCommands {
                               .init(name: "parent", help: "tasks: T-12's subtasks, the whole tree under it"),
                               .init(name: "project", help: "tasks: only this project"),
                               .init(name: "tag", help: "tasks: only with this tag"),
-                              .init(name: "all", kind: .boolean, help: "sessions: closed ones too; tasks: every status, backlog and done too; prs: Waiting on others, merged and closed too; notifications: read today too"),
+                              .init(name: "all", kind: .boolean, help: "sessions: closed ones too; tasks: every status, backlog and done too; prs: Waiting on others, merged and closed too; reminders: done ones too"),
                               .init(name: "limit", kind: .integer, help: "at most this many (default 50; tasks with --project, --parent or --search: all)"),
                               .init(name: "offset", kind: .integer, help: "skip this many, for the next page")],
                      example: "hq ls tasks --parent T-12",
@@ -79,7 +79,7 @@ enum AgentCommands {
                      example: "hq task unarchive T-12", output: "{id, title, status, project, tags, note}") { args, model in try unarchiveCommand(args, model) },
         AgentCommand(name: "task move", summary: "Set a task's status: backlog, todo, doing or done, at any level; a status alone moves nothing in the list. "
                         + "--before, --after, --first or --last places it in the outline instead or as well, as a drag does (hq task undo puts it back). "
-                        + "When the user must check something, keep it doing and tell them with hq notify.",
+                        + "When the user must check something, keep it doing and tell them with hq ping.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"),
                               .init(name: "status", positional: true, help: "todo, doing (also takes the backlog tasks above it to todo), done, or backlog (later: hidden until the user shows the backlog)"),
                               .init(name: "before", help: "T-34: just above it, in its list (under its parent)"),
@@ -233,7 +233,7 @@ enum AgentCommands {
             }
             return projectsJSON(model)
         },
-        AgentCommand(name: "project hide", summary: "Hide projects from HQ's page, its notifications and banners (the Projects menu): only when the user asks.",
+        AgentCommand(name: "project hide", summary: "Hide projects from HQ's page, its reminders and banners (the Projects menu): only when the user asks.",
                      params: [.init(name: "projects", required: true, positional: true, list: true, help: "project names, comma separated; Default for what matches no project")],
                      example: "hq project hide Jobs,Default", output: projectsOutput) { args, model in
             for key in try projectKeys(args, model) where model.projectFilter.shows(key) { model.toggleProject(key) }
@@ -297,34 +297,30 @@ enum AgentCommands {
             }
             return model.importArtifact(url, title: title, published: date, task: task).agentJSON
         },
-        AgentCommand(name: "notify", summary: "Tell the user something in HQ's notification center. --important (a ping) whenever this session waits on them to act: work ready to check, a PR to review or merge, an app to restart, something to try, a screen to unlock; plain for news that needs nothing from them. A decision is a question (AskUserQuestion), not a notification. While this session's last one at that level is unread, a new one replaces it and says so: say in each everything that still holds.",
-                     params: [.init(name: "text", required: true, positional: true, help: "what they should know, in a sentence or two: what is ready and what to check"),
-                              .init(name: "important", kind: .boolean, help: "Needs You, with a banner: the session waits on them to act, or they asked to be pinged"),
-                              .init(name: "link", list: true, help: "what to open, comma-separated: T-12, a URL, a file, an artifact (default: this session's open tasks and what it made since its last notification)"),
-                              .init(name: "task", list: true, help: "T-12: the task it is about, the same as --link T-12")],
-                     example: "hq notify --important \"Retry budget ready to check: the canary is green\" --task T-12", output: noticeOutput) { args, model in
-            let text = try args.required("text").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { throw AgentError.usage("say what the user should know") }
-            let session = model.session(args.string(sessionArg))?.id
-            let links = try linked(args, model) ?? session.map { model.defaultLinks(forSession: $0) } ?? []
-            let level: Notice.Level = try args.bool("important") == true ? .important : .update
-            let row = model.notify(text, level: level, source: session, links: links)
-            // One unread row per session and level: the session learns its last one was replaced (T-511).
-            if row.count > 1, let previous = row.replaced?.first {
-                let short = previous.count > 60 ? previous.prefix(60) + "…" : Substring(previous)
-                AgentRouter.warn("replaced your unread notification “\(short)”: one row per session, so say in it everything that still holds")
-            }
-            // Hidden means hidden (T-863): the session learns the user won't see it, so it can say so in its chat.
-            let key = model.projectLookup.notice(row)
-            if !model.projectFilter.shows(key) {
-                AgentRouter.warn("\(model.projectName(ofKey: key)) is hidden in HQ's Projects menu: the user sees this once they show it")
-            }
-            return model.noticeJSON(row, section: model.section(of: row))
+        AgentCommand(name: "ping", summary: "Tell the user this session waits on them to act: work ready to check, a PR to review or merge, an app to restart, something to try, a screen to unlock. Their banner, this session's face in who waits, its card Pinged, until they look at its terminal or answer it. A decision is a question (AskUserQuestion), not a ping; news that needs nothing from them goes in the task's Status. A new ping replaces this session's unread one: say in each everything that still holds.",
+                     params: [.init(name: "text", positional: true, help: "what is ready and what to do, in a sentence or two"),
+                              .init(name: "link", list: true, help: "what to open, comma-separated: T-12, a URL, a file, an artifact (default: this session's open tasks and what it made since its last ping)"),
+                              .init(name: "task", list: true, help: "T-12: the task it is about, the same as --link T-12"),
+                              .init(name: "clear", kind: .boolean, help: "this session's ping no longer holds: it waits on the user no more")],
+                     example: "hq ping \"Retry budget ready to check: the canary is green. Merge #418 if eu-west looks fine.\" --task T-12",
+                     output: noticeOutput + ", or {cleared} with --clear") { args, model in
+            try ping(args, model)
         },
-        AgentCommand(name: "remind", summary: "Set a reminder in HQ's notification center: it shows in Later, then comes back at its time.",
+        AgentCommand(name: "notify", summary: "hq ping's old name, for one release: --important pings; without it, refused (news goes in the task's Status).",
+                     params: [.init(name: "text", required: true, positional: true, help: "what is ready and what to do"),
+                              .init(name: "important", kind: .boolean, help: "a ping: the session waits on the user to act"),
+                              .init(name: "link", list: true, help: "as hq ping"),
+                              .init(name: "task", list: true, help: "as hq ping")],
+                     example: "hq ping \"Retry budget ready to check: the canary is green\" --task T-12", output: noticeOutput) { args, model in
+            guard try args.bool("important") == true else {
+                throw AgentError.usage("HQ keeps no updates since v20: news goes in the task's Status (hq task edit T-12 --section Status --body -); a wait on the user is hq ping")
+            }
+            return try ping(args, model)
+        },
+        AgentCommand(name: "remind", summary: "Set a reminder in HQ's Reminders: it waits with what comes later, then is due at its time, and marks what it links.",
                      params: [.init(name: "text", required: true, positional: true, help: "what to remember, one line"),
                               .init(name: "at", required: true, help: "when: 16:00, in 2h, tomorrow at 15:00, friday 3pm, next week, 2026-11-09T09:00; a word it doesn't read is refused"),
-                              .init(name: "important", kind: .boolean, help: "Needs You, with a banner, when it's due: the user asked to be reminded"),
+                              .init(name: "important", kind: .boolean, help: "in who waits, with a banner, when it's due: the user asked to be reminded"),
                               .init(name: "link", list: true, help: "what to open, comma-separated: T-12, a URL, a file, an artifact"),
                               .init(name: "task", list: true, help: "T-12: the task it is about, the same as --link T-12")],
                      example: "hq remind \"Check the canary\" --at \"in 2h\" --important --task T-12", output: noticeOutput) { args, model in
@@ -334,25 +330,22 @@ enum AgentCommands {
             let links = try linked(args, model) ?? []
             let level: Notice.Level = try args.bool("important") == true ? .important : .update
             let row = model.remind(text, at: due, level: level, source: model.session(args.string(sessionArg))?.id, links: links)
-            return model.noticeJSON(row, section: .later)
+            return model.noticeJSON(row)
         },
-        AgentCommand(name: "notification done", summary: "Mark a notification this session sent read, or a reminder it set done: it no longer needs the user.",
-                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq notify, hq remind or hq ls notifications; its first 8 characters do"),
-                              .init(name: "not-mine", kind: .boolean, help: "one this session didn't send, that the user named")],
-                     example: "hq notification done 3F2A9C1B", output: noticeOutput) { args, model in
-            let row = try ownNotice(args, model)
-            model.setDone(row.id, true, by: "hq notification done")
-            let done = model.notices.first { $0.id == row.id } ?? row
-            return model.noticeJSON(done, section: model.section(of: done))
-        },
-        AgentCommand(name: "notification delete", summary: "Delete a notification this session sent or a reminder it set: a ping that no longer holds, a follow-up done early.",
-                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq notify, hq remind or hq ls notifications; its first 8 characters do"),
-                              .init(name: "not-mine", kind: .boolean, help: "one this session didn't send, that the user named")],
-                     example: "hq notification delete 3F2A9C1B", output: "{deleted: id, text}") { args, model in
-            let row = try ownNotice(args, model)
-            model.removeNotice(row.id)
-            return ["deleted": row.id.uuidString, "text": row.text]
-        },
+        AgentCommand(name: "reminder done", summary: "Mark a reminder this session set done: it no longer needs the user. A ping that no longer holds ends with hq ping --clear.",
+                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq remind or hq ls reminders; its first 8 characters do"),
+                              .init(name: "not-mine", kind: .boolean, help: "one this session didn't set, that the user named")],
+                     example: "hq reminder done 3F2A9C1B", output: noticeOutput) { args, model in try reminderDone(args, model) },
+        AgentCommand(name: "reminder delete", summary: "Delete a reminder this session set: a follow-up done early, or one that no longer holds.",
+                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq remind or hq ls reminders; its first 8 characters do"),
+                              .init(name: "not-mine", kind: .boolean, help: "one this session didn't set, that the user named")],
+                     example: "hq reminder delete 3F2A9C1B", output: "{deleted: id, text}") { args, model in try reminderDelete(args, model) },
+        AgentCommand(name: "notification done", summary: "hq reminder done's old name, for one release.",
+                     params: [.init(name: "id", required: true, positional: true, help: "as hq reminder done"), .init(name: "not-mine", kind: .boolean, help: "as hq reminder done")],
+                     example: "hq reminder done 3F2A9C1B", output: noticeOutput) { args, model in try reminderDone(args, model) },
+        AgentCommand(name: "notification delete", summary: "hq reminder delete's old name, for one release.",
+                     params: [.init(name: "id", required: true, positional: true, help: "as hq reminder delete"), .init(name: "not-mine", kind: .boolean, help: "as hq reminder delete")],
+                     example: "hq reminder delete 3F2A9C1B", output: "{deleted: id, text}") { args, model in try reminderDelete(args, model) },
         AgentCommand(name: "session new", summary: "Start a fresh, named Claude session. Started from a session, it's yours: it sits under you, "
                         + "opens behind in your Ghostty window (Ghostty keeps the front) and reports to you. With --task it works on that task and is linked to it.",
                      params: [.init(name: "name", required: true, positional: true, help: "the session's name, short: \"T-12 Dedup layers\""),
@@ -514,12 +507,24 @@ enum AgentCommands {
 
     /// A notification by its id or the id's first characters, when this session sent or set it, or the user named it
     /// (--not-mine). From a terminal, or a session HQ doesn't know, anything goes.
+    private static func reminderDone(_ args: Args, _ model: AppModel) throws -> Any {
+        let row = try ownNotice(args, model)
+        model.setDone(row.id, true, by: "hq reminder done")
+        return model.noticeJSON(model.notices.first { $0.id == row.id } ?? row)
+    }
+
+    private static func reminderDelete(_ args: Args, _ model: AppModel) throws -> Any {
+        let row = try ownNotice(args, model)
+        model.removeNotice(row.id)
+        return ["deleted": row.id.uuidString, "text": row.text] as JSONObject
+    }
+
     private static func ownNotice(_ args: Args, _ model: AppModel) throws -> Notice {
         let ref = try args.required("id").trimmingCharacters(in: .whitespaces).uppercased()
         let found = model.notices.filter { $0.id.uuidString.hasPrefix(ref) }
         guard ref.count >= 4, found.count == 1, let row = found.first else {
-            throw AgentError.notFound(found.count > 1 ? "\(ref) starts several notifications: give more of its id"
-                                                      : "no notification \(ref). Run `hq ls notifications --all`")
+            throw AgentError.notFound(found.count > 1 ? "\(ref) starts several: give more of its id"
+                                                      : "no ping or reminder \(ref). Run `hq ls reminders --all`")
         }
         guard let session = args.string(sessionArg), model.session(session) != nil else { return row }
         if try args.bool("not-mine") == true {
@@ -527,7 +532,7 @@ enum AgentCommands {
             return row
         }
         guard row.source == session else {
-            throw AgentError.notMine("“\(row.text)” isn't from this session. Check the id (`hq ls notifications --all`); "
+            throw AgentError.notMine("“\(row.text)” isn't from this session. Check the id (`hq ls reminders --all`); "
                 + "if it's the one the user means, run again with --not-mine")
         }
         return row
@@ -601,6 +606,32 @@ enum AgentCommands {
         return routes
     }
 
+    /// `hq ping` (T-893): this session waits on the user, its ping on it until they look; `--clear` ends it.
+    private static func ping(_ args: Args, _ model: AppModel) throws -> Any {
+        let session = model.session(args.string(sessionArg))?.id
+        if try args.bool("clear") == true {
+            guard let session else { throw AgentError.usage("--clear ends this session's ping: run it from a Claude session") }
+            let cleared = model.unreadPings(of: session).count
+            model.readPings(of: session, by: "hq ping --clear")
+            return ["cleared": cleared] as JSONObject
+        }
+        let text = (args.string("text") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw AgentError.usage("say what is ready and what the user should do") }
+        let links = try linked(args, model) ?? session.map { model.defaultLinks(forSession: $0) } ?? []
+        let row = model.ping(text, source: session, links: links)
+        // One ping per session: the session learns its last one was replaced (T-511).
+        if row.count > 1, let previous = row.replaced?.first {
+            let short = previous.count > 60 ? previous.prefix(60) + "…" : Substring(previous)
+            AgentRouter.warn("replaced your unread ping “\(short)”: one per session, so say in it everything that still holds")
+        }
+        // Hidden means hidden (T-863): the session learns the user won't see it, so it can say so in its chat.
+        let key = model.projectLookup.notice(row)
+        if !model.projectFilter.shows(key) {
+            AgentRouter.warn("\(model.projectName(ofKey: key)) is hidden in HQ's Projects menu: the user sees this once they show it")
+        }
+        return model.noticeJSON(row)
+    }
+
     /// A notification's `--link` and `--task`, as selection keys; nil when neither is given.
     private static func linked(_ args: Args, _ model: AppModel) throws -> [String]? {
         let given = [args.string("link"), args.string("task")].compactMap { $0 }
@@ -627,7 +658,7 @@ enum AgentCommands {
     /// The shapes `hq help` prints after JSON:, shared by the commands that return them.
     static let taskOutput = "{id, title, status, project, parent, tags, links, related, sessions, state, flow, blocked, blockedReason, blockedBy, after, modified}"
     static let fileOutput = "{name, title, path, modified, tasks}"
-    static let noticeOutput = "{id, section, level, kind, text, at, due, when, read, source, links: [{kind, title, id | name | url}]}"
+    static let noticeOutput = "{id, state (ping, read, due, later, done), level, kind, text, at, due, when, read, source, links: [{kind, title, id | name | url}]}"
     static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, role, parent, model, effort, context, backgroundTasks, keptRunning, thisSession}"
 
     /// What each session last read of each description, as a digest: `task edit --body` refuses to write over a newer one.
@@ -702,7 +733,7 @@ enum AgentCommands {
         let key = ModalRoute.task(task.id).selectionKey
         let reminders = model.notices.filter { $0.kind == .reminder && $0.readAt == nil && $0.links.contains(key) }
             .sorted { ($0.dueAt ?? $0.at) < ($1.dueAt ?? $1.at) }
-        if !reminders.isEmpty { json["reminders"] = reminders.map { model.noticeJSON($0, section: model.section(of: $0)) } }
+        if !reminders.isEmpty { json["reminders"] = reminders.map { model.noticeJSON($0) } }
         // The whole tree under it, in the outline's order, with what holds each task.
         let depth = tree.depth(of: task.id)
         let subtree = tree.subtree(of: task.id).dropFirst().compactMap { model.task($0) }
@@ -887,12 +918,14 @@ extension AppModel {
         case .session(let id): ["kind": "session", "id": id, "title": title(of: route)]
         case .web(let url): ["kind": "web", "title": title(of: route), "url": url]
         case .slack(let url): ["kind": "slack", "title": title(of: route), "url": url]
-        case .start, .closedSessions, .notifications, .roles, .newTask, .newReminder, .newFile, .importArtifact, .archive, .archivedTask, .block: ["kind": "other", "title": title(of: route)]
+        case .start, .closedSessions, .roles, .newTask, .newReminder, .newFile, .importArtifact, .archive, .archivedTask, .block: ["kind": "other", "title": title(of: route)]
         }
     }
 
-    func noticeJSON(_ row: Notice, section: NoticeSection) -> JSONObject {
-        var json: JSONObject = ["id": row.id.uuidString, "section": "\(section)", "level": row.level.rawValue, "kind": row.kind.rawValue,
+    /// A ping or a reminder; its state: ping (unread), read, due, later (its time to come), done.
+    func noticeJSON(_ row: Notice) -> JSONObject {
+        let state = row.kind == .session ? (row.readAt == nil ? "ping" : "read") : row.readAt != nil ? "done" : (row.dueAt ?? .distantPast) > now ? "later" : "due"
+        var json: JSONObject = ["id": row.id.uuidString, "state": state, "level": row.level.rawValue, "kind": row.kind.rawValue,
                                 "text": row.text, "at": JSON.date(row.at),
                                 "links": row.links.compactMap { ModalRoute(noticeKey: $0).map(linkJSON) }]
         if let source = row.source { json["source"] = source }
@@ -1056,10 +1089,10 @@ extension AgentCommands {
         let kind = args.string("kind") ?? "sessions"
         // Each filter applies to some kinds only: given to another, it's a mistake, not a no-op.
         let takes: [String: Set<String>] = ["sessions": ["all", "here", "tree"], "tasks": ["backlog", "search", "archived", "parent", "project", "tag", "all"],
-                                            "prs": ["all"], "notifications": ["all"], "reminders": ["all"]]
+                                            "prs": ["all"], "reminders": ["all"]]
         for flag in ["here", "tree", "backlog", "search", "archived", "parent", "project", "tag", "all"] where args.values[flag] != nil && takes[kind]?.contains(flag) != true {
             let kinds = takes.filter { $0.value.contains(flag) }.keys.sorted().joined(separator: ", ")
-            guard ["sessions", "tasks", "prs", "files", "artifacts", "projects", "notifications", "reminders", "roles"].contains(kind) else { break }
+            guard ["sessions", "tasks", "prs", "files", "artifacts", "projects", "reminders", "roles"].contains(kind) else { break }
             throw AgentError.usage("--\(flag) is for \(kinds), not \(kind)")
         }
         let all = try args.bool("all") ?? false
@@ -1112,38 +1145,32 @@ extension AgentCommands {
             // dismissed ones too), the latest first in each; --all adds Waiting on others; then the other linked ones.
             let reminded = model.inLater
             let reviews = model.allReviewRequests.filter { !reminded.contains($0.url) }, yours = model.allOwnPullRequests
-            let shown = Set((reviews + yours).map(\.url))
+            let replies = model.prReplies
+            let shown = Set((reviews + yours + replies).map(\.url))
             let others = (model.github?.items ?? []).filter { !shown.contains($0.url) && (all || $0.state == .open || $0.state == .draft) }
             @MainActor func json(_ item: GitHubItem, group: PRGroupKind?) -> JSONObject {
                 var json = item.agentJSON
                 json["group"] = group?.rawValue
                 if group != nil { json["status"] = model.reviewText(item) }
+                let new = model.newActivity(item).count
+                if new > 0 { json["new"] = new }
                 return json
             }
             let order = PRGroupKind.allCases
             let grouped = (reviews + yours).map { (item: $0, group: model.prGroup($0), date: $0.mine && !$0.reviewRequested ? $0.updatedAt : $0.reviewAskedAt) }
                 .filter { all || $0.group != .waiting }
                 .sorted { ((order.firstIndex(of: $0.group) ?? 0), $1.date) < ((order.firstIndex(of: $1.group) ?? 0), $0.date) }
-            items = grouped.map { json($0.item, group: $0.group) } + others.map { json($0, group: nil) }
+            items = replies.map { json($0, group: .replies) } + grouped.map { json($0.item, group: $0.group) } + others.map { json($0, group: nil) }
         case "files":
             items = model.files.sorted { $0.modified > $1.modified }.map(\.agentJSON)
         case "artifacts":
             items = model.artifacts.sorted { $0.published > $1.published }.map(\.agentJSON)
         case "projects":
             items = model.projectsListJSON
-        case "notifications":
-            // What Needs You counts: sessions that wait, review requests, then the rows.
-            let sections: [NoticeSection] = all ? [.needsYou, .updates, .later, .earlier] : [.needsYou, .updates, .later]
-            let sessions: [JSONObject] = model.blockedSessions.map { ["section": "needsYou", "kind": "session", "session": $0.id, "text": "\($0.name): \($0.reason ?? $0.status.title)"] }
-            let waiting: [JSONObject] = model.waitingReviews.map { ["section": "needsYou", "kind": "review", "url": $0.url, "text": "Review #\($0.number) \($0.title)"] }
-            let later: [JSONObject] = model.laterReviews.map { ["section": "later", "kind": "review", "url": $0.item.url, "text": "Review #\($0.item.number) \($0.item.title)",
-                                            "due": JSON.date($0.until), "when": ReminderTime.full($0.until)] }
-            let rows: [JSONObject] = sections.flatMap { section in model.notices(in: section).map { model.noticeJSON($0, section: section) } }
-            items = sessions + waiting + rows + later
         case "reminders":
             items = model.notices.filter { $0.kind == .reminder && (all || $0.readAt == nil) }
                 .sorted { ($0.dueAt ?? $0.at) < ($1.dueAt ?? $1.at) }
-                .map { model.noticeJSON($0, section: model.section(of: $0)) }
+                .map { model.noticeJSON($0) }
         case "roles":
             items = model.roles.map { $0.agentJSON(model) }
         default:
@@ -1212,7 +1239,7 @@ extension AgentCommands {
         let raw = args.string("status")?.lowercased()
         if raw == "review" {
             throw AgentError.usage("there is no review status. Keep the task doing and tell the user what to check: "
-                                   + "hq notify \"PR #418 is ready to merge\" --task \(args.string("task") ?? "T-12")")
+                                   + "hq ping \"PR #418 is ready to merge\" --task \(args.string("task") ?? "T-12")")
         }
         let task = try ownTask(args, model)
         let status = try raw.map { raw in

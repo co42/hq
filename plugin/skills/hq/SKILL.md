@@ -1,19 +1,19 @@
 ---
 name: hq
-description: Keep HQ, the user's cockpit, current - tasks, notifications, reminders and links. Use at the start of work and the moment work on something starts (read the task, move it to doing), whenever work is agreed, planned, blocked, ready for the user to check or finished, when the user mentions HQ, a task key like T-12, a subtask, a story, Tasks, the Backlog, todo, doing or done, sessions, notifications or pull requests in HQ, asks to be pinged or reminded, or asks to note something to do.
+description: Keep HQ, the user's cockpit, current - tasks, pings, reminders and links. Use at the start of work and the moment work on something starts (read the task, move it to doing), whenever work is agreed, planned, blocked, ready for the user to check or finished, when the user mentions HQ, a task key like T-12, a subtask, a story, Tasks, the Backlog, todo, doing or done, sessions, pings, reminders or pull requests in HQ, asks to be pinged or reminded, or asks to note something to do.
 ---
 
 # HQ
 
-HQ is the user's cockpit beside Ghostty: one page with the pull requests that wait on them, every Claude session as a card, files and artifacts, and their tasks as one outline: todo and doing show, the **backlog** (later) and done tasks behind two toggles. A bell opens the notification center: **Needs You**, **Updates**, **Later**. The user follows your work there, not in the chat. The plugin's hooks report this session on their own; your part is the tasks and telling the user.
+HQ is the user's cockpit beside Ghostty: one page with the pull requests that wait on them, every Claude session as a card, files and artifacts, and their tasks as one outline: todo and doing show, the **backlog** (later) and done tasks behind two toggles. A session that waits on them, or pinged them, glows on its card and shows by face in the toolbar; reminders are in the toolbar's Reminders. The user follows your work there, not in the chat. The plugin's hooks report this session on their own; your part is the tasks and telling the user.
 
 Everything goes through `hq`. `hq help <command>` gives its options, an example and the shape of its `--json`. A command or flag `hq help` doesn't list doesn't exist.
 
 ## The rule
 
 - **`doing` the moment work starts**, before the first edit or investigation; each subtask too, as you start it: the parent's doing never covers them. A task left todo while you work on it looks untouched.
-- **Finished, for the user to check** (most work: a PR to review or merge, a page, a choice, an app to restart): its Status says what changed, its checklist is ticked, it stays `doing`, and `hq notify --important` says what to check: the work waits on them. The user moves it to `done`.
-- **Every wait on the user reaches them.** A turn that leaves this session waiting on the user ends with AskUserQuestion when they decide, or `hq notify --important` when they have to do something (try, restart, review, merge, step away, unlock). A plain `hq notify` only for news that needs nothing from them. Never text alone. A Worker tells its leader instead.
+- **Finished, for the user to check** (most work: a PR to review or merge, a page, a choice, an app to restart): its Status says what changed, its checklist is ticked, it stays `doing`, and `hq ping` says what to check: the work waits on them. The user moves it to `done`.
+- **Every wait on the user reaches them.** A turn that leaves this session waiting on the user ends with AskUserQuestion when they decide, or `hq ping` when they have to do something (try, restart, review, merge, step away, unlock). News that needs nothing from them goes in the task's Status. Never text alone. A Worker tells its leader instead.
 - **Finished, nothing to check** (a chore, a subtask whose parent they'll review): `hq task move T-n done`.
 - **New tasks are todo.** `--status backlog` only when the user says Backlog, or later.
 
@@ -64,10 +64,10 @@ The tree is the user's map of the work: few tasks, each one the user would want 
 
 - **Titles**: a few words saying what it delivers ("Dedup layers on push"). No status, dates, keys or explanations: the description holds them.
 - **Status**: `backlog`, `todo`, `doing`, `done`, at any level. `hq task move T-n backlog` puts it in the backlog (the user hides it until they show the backlog), `hq task move T-n todo` brings it out; doing takes the backlog tasks above it to todo. A status moves nothing in the list; `hq task move T-n --after T-m` (`--before T-m`, `--first`, `--last`) places a task, in T-m's list, as a drag does. There is no review status.
-- **Project**: the product or area (HQ, Registry, Billing). A task you create always gets one: `--project` on a top-level task; a subtask takes its parent's. Reuse a project in use (`hq ls projects`); naming a new one creates it. The user can hide projects in HQ (its Projects menu): `hq notify` and `hq ctx` say when this session's project is hidden, since the user then sees neither its card nor its pings; say so in the chat. `hq project show|hide|only Name,…` changes it only when the user asks.
+- **Project**: the product or area (HQ, Registry, Billing). A task you create always gets one: `--project` on a top-level task; a subtask takes its parent's. Reuse a project in use (`hq ls projects`); naming a new one creates it. The user can hide projects in HQ (its Projects menu): `hq ping` and `hq ctx` say when this session's project is hidden, since the user then sees neither its card nor its pings; say so in the chat. `hq project show|hide|only Name,…` changes it only when the user asks.
 - **Tags**: optional, for what cuts across projects (`perf`, `security`).
 - **Subtasks** (`--parent T-12`): by the same rule; steps stay in the checklist.
-- **Blocked**, unasked, the moment a task can't move without someone: a PR to merge, a decision from the user or another person, an answer, a freeze. The reason says who and what, so the user knows what to do: `hq task block T-n "Merge #418"` ("Decide: keep the old scope?", "Storage team reviews #92"), then `hq notify --important` when it waits on the user (a plain `hq notify` when on someone else); `hq task unblock T-n` once it moves.
+- **Blocked**, unasked, the moment a task can't move without someone: a PR to merge, a decision from the user or another person, an answer, a freeze. The reason says who and what, so the user knows what to do: `hq task block T-n "Merge #418"` ("Decide: keep the old scope?", "Storage team reviews #92"), then `hq ping` when it waits on the user (when it waits on someone else, the reason says so); `hq task unblock T-n` once it moves.
 - **Blocked by**, unasked, the moment it can't go on until another task is done (a stacked PR, an API that must ship first): `hq task link T-n --blocked-by T-m`. **After**, an order without a hard wait: `--after T-m`. Neither moves a task. Before picking the next one, `hq task show` the story's top task: its Ready line says what can start.
 
 ## Links
@@ -80,19 +80,18 @@ A task you create, or move to doing, shows this session's face on its card. Note
 
 Nothing notifies when a turn ends. Tell them when they should look:
 
-- **A question that needs them now** (a decision, a plan to approve, a choice between mockups, "should I start?"): ask it with AskUserQuestion, never as text at the end of a turn. HQ shows the session as one that asks: its face in the toolbar, a banner, Needs You. Up to 4 questions per call, every open one at once, your recommendation first. A Worker asks its leader instead.
-- **`hq notify "…" --important --task T-12`** (Needs You, with a banner): a ping, for every wait on them that isn't a decision: work they asked for is ready to check, a PR to review or merge, an app to restart, something to try, a front run that needs them away, a screen to unlock. What's ready, then what to do: `hq notify --important "Retry budget ready to check: the canary is green. Merge #418 if eu-west looks fine."` "Ping me" always means this, sent when what they wait for happens. A ping covers the thing it waits on; news after it is an update again.
-- **`hq notify "…"`** (Updates): news that needs nothing from them: a report written, a step done while you go on, a fix they didn't wait for.
-- Either one: without `--task` or `--link` it links this session's open tasks and what it made since its last notification. While your last one is unread, a new one replaces it (the user can still open the old text): say in each everything that still holds. Not at every turn end, nor while a build runs: when the result is there.
+- **A question that needs them now** (a decision, a plan to approve, a choice between mockups, "should I start?"): ask it with AskUserQuestion, never as text at the end of a turn. HQ shows the session as one that asks: its face in the toolbar, its card, a banner. Up to 4 questions per call, every open one at once, your recommendation first. A Worker asks its leader instead.
+- **`hq ping "…" --task T-12`**: for every wait on them that isn't a decision: work they asked for is ready to check, a PR to review or merge, an app to restart, something to try, a front run that needs them away, a screen to unlock. What's ready, then what to do: `hq ping "Retry budget ready to check: the canary is green. Merge #418 if eu-west looks fine."` "Ping me" always means this, sent when what they wait for happens. They get a banner, your face in the toolbar and your card saying Pinged, until they look at your terminal or answer you. Without `--task` or `--link` it links this session's open tasks and what it made since its last ping. A new one replaces your unread one: say in each everything that still holds. Not at every turn end, nor while a build runs: when the result is there.
+- **News that needs nothing from them** (a report written, a step done while you go on, a fix they didn't wait for): the task's Status, where they read where it stands. HQ keeps no updates.
 - **`hq remind "…" --at "tomorrow 9:00"`**: the user asks to be reminded (`--important`), or a follow-up needs them later. `--at` takes `16:00`, `in 2h`, `tomorrow at 15:00`, `friday 3pm`, `next week`. A task's reminders show in `hq task show`.
-- One that no longer holds: `hq notification done <id>` or `hq notification delete <id>`; the id starts the line `notify` printed.
+- A ping that no longer holds: `hq ping --clear`. A reminder: `hq reminder done <id>` or `hq reminder delete <id>`; the id starts the line `remind` printed.
 
 ## Commands
 
 ```
 hq ctx [--all]                       # this session's role, leader, tasks, its sessions, what is doing in its project, its files
 hq ls tasks [--backlog] [--search words] [--archived] [--parent T-12] [--project p] [--tag t] [--all]
-hq ls sessions [--here] [--tree] | prs | files | artifacts | projects | notifications | reminders | roles
+hq ls sessions [--here] [--tree] | prs | files | artifacts | projects | reminders | roles
 hq task show T-12 [T-13 …] [--deep|--brief|--body]
 hq task add "Title" [--project p] [--parent T-12] [--status doing|backlog] [--link url] [--body -]
 hq task move T-12 backlog|todo|doing|done   # --before T-34, --after T-34, --first, --last: its place in the list

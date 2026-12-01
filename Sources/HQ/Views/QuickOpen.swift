@@ -52,7 +52,7 @@ enum QuickOpen {
         let shows = { (key: String) in !filter.isFiltering || filter.shows(key) }
         let sessions = query.isEmpty ? model.gridSessions : model.sessions
         for session in sessions where shows(lookup.session(session)) {
-            add(.session(session.id), .sessions, session.name, session.status.needsYou ? "Needs you" : session.repo)
+            add(.session(session.id), .sessions, session.name, session.waitsOnUser ? "Needs you" : session.repo)
         }
         let tasks = query.isEmpty ? model.tasks.filter { $0.status == .doing } : model.tasks
         for task in tasks where shows(lookup.task(task.id)) {

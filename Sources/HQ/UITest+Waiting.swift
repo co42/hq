@@ -3,7 +3,7 @@ import HQKit
 
 extension UITest {
     /// The toolbar's who waits (T-655): the faces of what waits on the user, newest first, three then "+n", reviews out;
-    /// a click focuses the session's terminal and reads its pings, a reminder opens the center on it; nothing when
+    /// a click focuses the session's terminal and reads its pings, a reminder opens the Reminders popover on it (T-893); nothing when
     /// nothing waits.
     static func waitingFaces(_ model: AppModel, _ ui: Driver) async {
         model.closeModal()
@@ -27,7 +27,7 @@ extension UITest {
         guard let quiet = model.gridSessions.first(where: { $0.isRunning && !$0.status.needsYou && $0.tty != nil }) else {
             return await check("a running session that doesn't wait", false)
         }
-        let ping = model.notify("Canary green, merge #418?", level: .important, source: quiet.id)
+        let ping = model.ping("Canary green, merge #418?", source: quiet.id)
         await ui.until(2) { ui.anchor("waiting:session:\(quiet.id)") != nil }
         await check("a ping shows its session's face first, with a bell", model.waitingItems.first?.session?.id == quiet.id
                     && model.waitingItems.first?.glyph == .ping && ui.anchor("waiting:session:\(quiet.id)") != nil)
@@ -41,21 +41,22 @@ extension UITest {
         // A ping from a session that waits: one face, its wait's badge.
         if let waiting = model.blockedSessions.first {
             let before = model.waitingItems.count
-            let merged = model.notify("Still need your answer", level: .important, source: waiting.id)
+            let merged = model.ping("Still need your answer", source: waiting.id)
             await check("a waiting session's ping adds no face: its wait shows", model.waitingItems.count == before
                         && model.waitingItems.first { $0.session?.id == waiting.id }?.glyph == SessionGlyphKind(waiting.status))
-            model.markRead(merged.id)
+            model.markRead(merged.id, by: "the UI test")
         }
 
-        // A due important reminder: its tile; a click opens the center on it.
+        // A due important reminder: its tile; a click opens the Reminders popover on it (T-893).
         let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1), level: .important)
         let key = "waiting:notice:\(reminder.id.uuidString)"
         await ui.until(2) { ui.anchor(key) != nil }
         await ui.click(ui.anchor(key))
-        await ui.until(2) { model.modal == .notifications }
-        await check("a click on a reminder opens the center on it", model.modal == .notifications && model.noticeSelection == reminder.id.uuidString,
-                    "\(String(describing: model.modal)), \(model.noticeSelection ?? "-")")
-        model.closeModal()
+        await ui.until(2) { ui.popoverWindow("reminders-popover") != nil }
+        await check("a click on a reminder opens the Reminders popover on it", model.remindersShown && model.reminderSelection == reminder.id
+                    && ui.popoverWindow("reminders-popover") != nil, "\(model.remindersShown), \(String(describing: model.reminderSelection))")
+        model.remindersShown = false
+        await ui.settle(0.3)
         model.notices.removeAll { $0.id == reminder.id }
 
         // Nothing waits: no group.
@@ -68,7 +69,7 @@ extension UITest {
         }
         for index in model.notices.indices where model.notices[index].level == .important { model.notices[index].readAt = .now }
         await ui.until(2) { ui.anchor("waiting") == nil }
-        await check("nothing waits: who waits is gone, the bell stays", ui.anchor("waiting") == nil && ui.anchor("bell") != nil && !model.waitingReviews.isEmpty)
+        await check("nothing waits: who waits is gone, Reminders stays", ui.anchor("waiting") == nil && ui.anchor("reminders") != nil && !model.waitingReviews.isEmpty)
         model.sessions = sessions
         model.notices = notices
         await ui.settle(0.3)
