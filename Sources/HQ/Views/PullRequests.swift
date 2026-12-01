@@ -49,8 +49,17 @@ struct PullRequestsSection: View {
                     .symbolEffect(.rotate, isActive: model.githubPolling)
             }
             .disabled(model.githubPolling)
-            .help("Refresh: ask GitHub now. \(PullRequestsSection.updated(fetched, now: model.now)); HQ asks every two minutes while it's on screen")
+            .help(help(fetched))
             .accessibilityLabel(model.githubPolling ? "Refreshing" : "Refresh")
+        }
+
+        /// What it does, when GitHub last answered, and when a nearly spent rate limit lets HQ ask again.
+        private func help(_ fetched: Date) -> String {
+            let updated = PullRequestsSection.updated(fetched, now: model.now)
+            if let until = model.githubLimitedUntil, until > model.now {
+                return "Refresh: ask GitHub now. \(updated). GitHub's rate limit is nearly spent: HQ asks again at \(until.formatted(date: .omitted, time: .shortened))"
+            }
+            return "Refresh: ask GitHub now. \(updated); HQ looks for changes every 30 seconds while it's on screen"
         }
     }
 

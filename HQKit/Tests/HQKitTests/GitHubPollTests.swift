@@ -92,3 +92,53 @@ private func item(_ url: String, _ state: GitHubItem.State = .open, at: Date = n
     shard.reviewRequestedAt = review.addingTimeInterval(600)
     #expect(shard.waitsForReview)
 }
+
+@Test func githubPollStaysWithinItsBudget() {
+    // GitHub charged 2 per search and 1 per batch of 20 linked URLs (2026-12-01).
+    let queries = GitHubQuery.queries(linked: urls(1...60))
+    #expect(queries.map(GitHubQuery.points) == [2, 2, 2, 1, 1, 1])
+    #expect(queries.map(GitHubQuery.points).reduce(0, +) <= GitHubQuery.pollBudget)
+    #expect(GitHubQuery.points(GitHubQuery.changeQuery) == 1)
+    #expect(queries.allSatisfy { $0.contains("rateLimit { cost }") } && GitHubQuery.changeQuery.contains("rateLimit { cost }"))
+}
+
+@Test func githubAsksTextOnlyForTheUsersOwnPullRequests() {
+    // Comments' text and check names cost GitHub the most and only Updates on the user's PRs use them.
+    let queries = GitHubQuery.queries(linked: urls(1...60))
+    #expect(queries.filter { $0.contains("bodyText") || $0.contains("... on CheckRun") }.count == 1)
+    #expect(queries.first { $0.contains("bodyText") }?.contains("mine: search") == true)
+}
+
+@Test func githubOwnPullRequestKeepsItsDetailWhenAlsoLinked() throws {
+    let url = "https://github.com/a/b/pull/1"
+    func pr(_ detail: Bool) -> [String: Any] {
+        ["__typename": "PullRequest", "url": url, "number": 1, "title": "T", "author": ["login": "alex"], "repository": ["nameWithOwner": "a/b"],
+         "comments": ["nodes": [["author": ["login": "noor"], "createdAt": "2026-11-04T10:00:00Z", "url": url, "bodyText": detail ? "Looks good" : NSNull()]]]]
+    }
+    let answer = try JSONSerialization.data(withJSONObject: ["data": ["viewer": ["login": "alex"], "mine": ["nodes": [pr(true)]], "r0": pr(false)]])
+    let snapshot = try GitHubQuery.parse([answer], linked: [url])
+    #expect(snapshot.items.first?.activity.first?.text == "Looks good")
+}
+
+@Test func githubChangeSignatureMovesOnlyWithAChange() throws {
+    func answer(_ updated: String, _ state: String, order: [Int] = [1, 2]) throws -> Data {
+        let nodes = order.map { n -> [String: Any] in
+            ["url": "https://github.com/a/b/pull/\(n)", "updatedAt": n == 1 ? updated : "2026-11-04T09:00:00Z",
+             "commits": ["nodes": [["commit": ["oid": "abc\(n)", "statusCheckRollup": ["state": n == 1 ? state : "SUCCESS"]]]]]]
+        }
+        return try JSONSerialization.data(withJSONObject: ["data": ["rateLimit": ["cost": 1], "mine": ["nodes": nodes], "review": ["nodes": []]]])
+    }
+    let base = try #require(GitHubQuery.changeSignature([try answer("2026-11-04T10:00:00Z", "PENDING")]))
+    #expect(GitHubQuery.changeSignature([try answer("2026-11-04T10:00:00Z", "PENDING", order: [2, 1])]) == base)
+    #expect(GitHubQuery.changeSignature([try answer("2026-11-04T10:00:00Z", "SUCCESS")]) != base)
+    #expect(GitHubQuery.changeSignature([try answer("2026-11-04T10:05:00Z", "PENDING")]) != base)
+    #expect(GitHubQuery.changeSignature([Data(#"{"errors":[]}"#.utf8)]) == nil)
+    #expect(GitHubQuery.cost(try answer("2026-11-04T10:00:00Z", "PENDING")) == 1)
+}
+
+@Test func githubPollAnswersWhatTheChangeCheckAsks() {
+    // A poll sets the change check's baseline: its searches ask each field the check compares.
+    for fragment in [GitHubQuery.prFragment, GitHubQuery.detailFragment] {
+        #expect(["url", "updatedAt", "commit { oid", "statusCheckRollup { state"].allSatisfy(fragment.contains))
+    }
+}

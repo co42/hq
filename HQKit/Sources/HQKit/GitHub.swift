@@ -178,6 +178,8 @@ public enum GitHubPoll {
     public static let lowRemaining = 100
     /// HQ back in front or on screen asks again only after this long.
     public static let returnFloor: TimeInterval = 60
+    /// While HQ shows, what tells whether anything moved is asked this often between polls.
+    public static let changeCheck: TimeInterval = 30
 
     /// The next poll: in 2 minutes while HQ shows, 5 otherwise; doubled per failure up to 30 minutes; never before a
     /// limit lifts.
@@ -231,40 +233,96 @@ public enum GitHubQuery {
         return first + others.prefix(linkedLimit - first.count)
     }
 
-    /// One poll's requests, sent together: review requests, the open PRs the user reviewed and their own open PRs,
-    /// each alone, then the linked URLs 20 at a time.
+    /// Points one poll may cost, by GitHub's formula (`points(_:)`): it measured 9 on 2026-12-01.
+    public static let pollBudget = 10
+
+    /// The three searches, by their alias: review requests, the open PRs the user reviewed, their own open PRs.
+    static let searches = [
+        ("review", "is:pr is:open user-review-requested:@me archived:false"),
+        ("reviewed", "is:pr is:open reviewed-by:@me -author:@me archived:false"),
+        ("mine", "is:pr is:open author:@me archived:false"),
+    ]
+
+    static func search(_ alias: String, _ query: String, _ fragments: String) -> String {
+        "\(alias): search(query: \(quoted(query)), type: ISSUE, first: 30) { nodes { __typename \(fragments) } }"
+    }
+
+    /// One poll's requests, sent together: each search alone, then the linked URLs 20 at a time. Only the user's own PRs
+    /// ask the text of reviews and comments and the checks' names: Updates tell those, and they cost GitHub the most.
     public static func queries(linked urls: [String]) -> [String] {
-        let searches = [
-            "viewer { login }\n  review: search(query: \"is:pr is:open user-review-requested:@me archived:false\", type: ISSUE, first: 30) { nodes { __typename ...pr } }",
-            "reviewed: search(query: \"is:pr is:open reviewed-by:@me -author:@me archived:false\", type: ISSUE, first: 30) { nodes { __typename ...pr } }",
-            "mine: search(query: \"is:pr is:open author:@me archived:false\", type: ISSUE, first: 30) { nodes { __typename ...pr } }",
-        ].map { "query {\n  \($0)\n}\n\(prFragment)" }
+        let asked = searches.map { alias, query in
+            let mine = alias == "mine"
+            let fields = (alias == "review" ? "viewer { login }\n  " : "") + search(alias, query, mine ? "...detail" : "...pr")
+            return "query {\n  rateLimit { cost }\n  \(fields)\n}\n\(mine ? detailFragment : prFragment)"
+        }
         let linked = Array(urls.prefix(linkedLimit).enumerated())
         let batches = stride(from: 0, to: linked.count, by: linkedPerRequest).map { start in
             let fields = linked[start..<min(start + linkedPerRequest, linked.count)].map { index, url in
                 "  r\(index): resource(url: \(quoted(url))) { __typename ...pr ...issue }"
             }.joined(separator: "\n")
             // GitHub refuses a fragment the query doesn't use: only these declare `issue`.
-            return "query {\n\(fields)\n}\n\(prFragment)\n\(issueFragment)"
+            return "query {\n  rateLimit { cost }\n\(fields)\n}\n\(prFragment)\n\(issueFragment)"
         }
-        return searches + batches
+        return asked + batches
+    }
+
+    /// Between polls, what tells whether anything moved: each search's PRs, when each last changed, its last commit and
+    /// the state of its checks.
+    public static let changeQuery = "query {\n  rateLimit { cost }\n"
+        + searches.map { "  " + search($0, $1, "...change") }.joined(separator: "\n")
+        + "\n}\nfragment change on PullRequest { url updatedAt commits(last: 1) { nodes { commit { oid statusCheckRollup { state } } } } }"
+
+    /// What `changeQuery`, or a poll's searches, answered: one line per PR, the same whenever nothing moved; nil when
+    /// none is an answer.
+    public static func changeSignature(_ answers: [Data]) -> String? {
+        var body: [String: Any] = [:]
+        for data in answers {
+            guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let part = root["data"] as? [String: Any] else { continue }
+            body.merge(part) { first, _ in first }
+        }
+        guard searches.contains(where: { body[$0.0] != nil }) else { return nil }
+        return searches.flatMap { alias, _ in
+            (((body[alias] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []).map { node in
+                let commit = (((node["commits"] as? [String: Any])?["nodes"] as? [[String: Any]])?.first?["commit"]) as? [String: Any]
+                let state = (commit?["statusCheckRollup"] as? [String: Any])?["state"] as? String
+                return [alias, node["url"] as? String, node["updatedAt"] as? String, commit?["oid"] as? String, state].map { $0 ?? "" }.joined(separator: " ")
+            }.sorted()
+        }.joined(separator: "\n")
+    }
+
+    /// The points GitHub says an answer cost (`rateLimit { cost }`).
+    public static func cost(_ data: Data) -> Int {
+        let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return (((root?["data"] as? [String: Any])?["rateLimit"] as? [String: Any])?["cost"] as? Int) ?? 0
     }
 
     static let issueFragment = "fragment issue on Issue { url number title state updatedAt body author { login } repository { nameWithOwner } }"
 
-    static let prFragment = """
-        fragment pr on PullRequest {
-          url number title isDraft state merged updatedAt body
-          author { login } repository { nameWithOwner } headRefName baseRefName reviewDecision
-          latestReviews(first: 20) { nodes { author { __typename login } state submittedAt bodyText url } }
-          comments(last: 5) { nodes { author { __typename login } createdAt bodyText url } }
-          timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 10) { nodes { ... on ReviewRequestedEvent {
-            createdAt requestedReviewer { __typename ... on User { login } } } } }
-          commits(last: 1) { nodes { commit { committedDate \(reviewStatuses) statusCheckRollup { state contexts(first: 30) {
-            checkRunCountsByState { state count } statusContextCountsByState { state count } nodes {
-            __typename ... on CheckRun { name conclusion status } ... on StatusContext { context state } } } } } } }
-        }
-        """
+    static let prFragment = pullRequest("pr", detail: false)
+
+    /// The user's own PRs add the text of reviews and comments and the first checks' names, for Updates. One fragment,
+    /// not two spread together: GitHub charges a connection each time it's asked.
+    static let detailFragment = pullRequest("detail", detail: true)
+
+    static func pullRequest(_ name: String, detail: Bool) -> String {
+        let text = detail ? " bodyText" : ""
+        let names = detail ? """
+             nodes {
+                __typename ... on CheckRun { name conclusion status } ... on StatusContext { context state } }
+            """ : ""
+        return """
+            fragment \(name) on PullRequest {
+              url number title isDraft state merged updatedAt body
+              author { login } repository { nameWithOwner } headRefName baseRefName reviewDecision
+              latestReviews(first: 20) { nodes { author { __typename login } state submittedAt url\(text) } }
+              comments(last: 5) { nodes { author { __typename login } createdAt url\(text) } }
+              timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 10) { nodes { ... on ReviewRequestedEvent {
+                createdAt requestedReviewer { __typename ... on User { login } } } } }
+              commits(last: 1) { nodes { commit { oid committedDate \(reviewStatuses) statusCheckRollup { state contexts(first: 30) {
+                checkRunCountsByState { state count } statusContextCountsByState { state count }\(names) } } } } }
+            }
+            """
+    }
 
     /// The review checks' own states, asked by name: the first 30 contexts may not hold them.
     static let reviewStatuses = "status { " + reviewChecks.enumerated().map { "review\($0): context(name: \(quoted($1))) { state }" }
@@ -291,8 +349,9 @@ public enum GitHubQuery {
         }
         for node in ((body["review"] as? [String: Any])?["nodes"] as? [Any]) ?? [] { add(node, requested: true) }
         for node in ((body["reviewed"] as? [String: Any])?["nodes"] as? [Any]) ?? [] { add(node) }
-        for node in ((body["mine"] as? [String: Any])?["nodes"] as? [Any]) ?? [] { add(node) }
         for index in urls.prefix(linkedLimit).indices { add(body["r\(index)"]) }
+        // Last: the user's own PRs carry the text and check names a linked copy doesn't ask.
+        for node in ((body["mine"] as? [String: Any])?["nodes"] as? [Any]) ?? [] { add(node) }
         // Ties by URL: the same answer reads in the same order.
         return GitHubSnapshot(viewer: viewer, items: items.values.sorted { ($0.updatedAt, $0.url) > ($1.updatedAt, $1.url) }, fetchedAt: now)
     }

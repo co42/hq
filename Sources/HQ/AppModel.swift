@@ -271,6 +271,8 @@ final class AppModel {
     }
     /// GitHub is being asked: the PR section's Refresh turns into a spinner.
     var githubPolling = false
+    /// GitHub's rate limit is nearly spent: no poll before this.
+    var githubLimitedUntil: Date?
     /// When GitHub last answered, when that's later than `github`: a poll that changed nothing sets only this.
     var githubAnswered: Date?
     var githubUpdated: Date? { [githubAnswered, github?.fetchedAt].compactMap(\.self).max() }

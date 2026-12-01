@@ -12,8 +12,15 @@ final class GitHubService {
     private var failures = 0
     /// When a poll last started: HQ back in front asks again only a minute later.
     private var lastAttempt: Date?
-    /// GitHub's rate limit is nearly spent, or it said to wait: no poll before this.
-    private var limitedUntil: Date?
+    /// GitHub's rate limit is nearly spent, or it said to wait: no poll before this. The Refresh button says so.
+    private var limitedUntil: Date? {
+        didSet { model?.githubLimitedUntil = limitedUntil }
+    }
+    /// What the last poll or change check saw of the searches: a change check that sees otherwise polls at once.
+    private var changeSignature: String?
+    private var checker: Task<Void, Never>?
+    /// `/notifications`' ETag, as last read: a 304 to it costs no REST request.
+    private var threadsTag: String?
     /// When each linked URL was last asked about: the ones past the limit take turns.
     private var asked: [String: Date] = [:]
     /// `gh auth token` failed this many times in a row: once can be a slow start, twice is signed out.
@@ -52,6 +59,13 @@ final class GitHubService {
         Task { [weak self] in
             await self?.findGH()
             self?.poll()
+        }
+        checker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(GitHubPoll.changeCheck))
+                guard let self else { return }
+                await self.checkForChanges()
+            }
         }
     }
 
@@ -108,6 +122,23 @@ final class GitHubService {
         }
     }
 
+    /// Between polls while HQ is on screen: its searches' PRs, when each changed and its checks' state (1 point), and
+    /// whether `/notifications` changed (a 304 is free). Anything moved: a poll at once.
+    private func checkForChanges() async {
+        guard let token, onScreen, !polling, failures == 0, (limitedUntil ?? .distantPast) <= .now,
+              let lastAttempt, Date.now.timeIntervalSince(lastAttempt) >= GitHubPoll.changeCheck else { return }
+        async let threads = threadsMoved(token: token)
+        guard let (data, until) = try? await Self.post(GitHubQuery.changeQuery, token: token) else { return }
+        limitedUntil = until
+        let signature = GitHubQuery.changeSignature([data])
+        let moved = signature != nil && changeSignature != nil && signature != changeSignature
+        let notified = await threads
+        if let signature { changeSignature = signature }
+        guard moved || notified, !polling else { return }
+        NSLog("HQ: GitHub moved (%@): polling now", moved ? "pull requests" : "notifications")
+        poll()
+    }
+
     private func schedule() {
         let delay = GitHubPoll.delay(onScreen: onScreen, failures: failures, limitedUntil: limitedUntil, now: .now)
         timer = Task { [weak self] in
@@ -154,13 +185,16 @@ final class GitHubService {
             if let limitedUntil { NSLog("HQ: GitHub's rate limit is nearly spent: next poll after %@", limitedUntil.formatted(.iso8601)) }
             // Read and compared off the main thread; the cache is written there too.
             let cache = Self.cacheURL
-            let (snapshot, changed) = try await Task.detached {
-                var snapshot = try GitHubQuery.parse(answers.map(\.0), linked: linked)
+            let (snapshot, changed, signature, points) = try await Task.detached {
+                let data = answers.map(\.0)
+                var snapshot = try GitHubQuery.parse(data, linked: linked)
                 snapshot.keep(left, from: previous)
                 let changed = snapshot.viewer != previous?.viewer || snapshot.items != previous?.items
                 if changed { Self.saveCache(snapshot, to: cache) }
-                return (snapshot, changed)
+                return (snapshot, changed, GitHubQuery.changeSignature(data), data.map(GitHubQuery.cost).reduce(0, +))
             }.value
+            changeSignature = signature
+            NSLog("HQ: GitHub poll: %d points, %d KB, %.1f s", points, answers.map(\.0.count).reduce(0, +) / 1024, Date.now.timeIntervalSince(start))
             failures = 0
             for url in linked { asked[url] = start }
             asked = asked.filter { left.contains($0.key) || linked.contains($0.key) }
@@ -230,10 +264,12 @@ final class GitHubService {
     /// Mentions and comments on threads the user takes part in, outside their own PRs (the poll's query has those),
     /// within the lookback. Never a bot's or the user's own.
     private func fetchThreads(token: String) async {
-        guard let model, var components = URLComponents(string: "https://api.github.com/notifications") else { return }
+        guard let model else { return }
         let floor = model.githubFloor()
-        components.queryItems = [.init(name: "participating", value: "true"), .init(name: "since", value: floor.formatted(.iso8601))]
-        guard let url = components.url, let data = await get(url, token: token) else { return }
+        guard let url = threadsURL(floor: floor) else { return }
+        let answer = await get(url, token: token, tag: threadsTag)
+        guard answer.status == 200, let data = answer.data else { return }
+        threadsTag = answer.tag
         let mine = Set((model.github?.items ?? []).filter(\.mine).map(\.url))
         var known = model.noticeStore.githubEvents
         for thread in GitHubThreads.parse(data) where !mine.contains(thread.url) && thread.updatedAt > floor {
@@ -252,15 +288,35 @@ final class GitHubService {
         if known != model.noticeStore.githubEvents { model.noticeStore.githubEvents = known }
     }
 
+    /// The threads the user takes part in, updated since `floor`.
+    private func threadsURL(floor: Date) -> URL? {
+        var components = URLComponents(string: "https://api.github.com/notifications")
+        components?.queryItems = [.init(name: "participating", value: "true"), .init(name: "since", value: floor.formatted(.iso8601))]
+        return components?.url
+    }
+
+    /// Whether `/notifications` changed since the last poll read it: asked with its ETag, a 304 costs nothing. The
+    /// poll reads it, so the ETag stays the poll's.
+    private func threadsMoved(token: String) async -> Bool {
+        guard let threadsTag, let model, let url = threadsURL(floor: model.githubFloor()) else { return false }
+        return await get(url, token: token, tag: threadsTag).status == 200
+    }
+
     private func get(_ url: URL, token: String) async -> Data? {
-        var request = URLRequest(url: url)
+        let answer = await get(url, token: token, tag: nil)
+        return answer.status == 200 ? answer.data : nil
+    }
+
+    /// A REST GET; with `tag`, GitHub answers 304 when nothing changed.
+    private func get(_ url: URL, token: String, tag: String?) async -> (status: Int, data: Data?, tag: String?) {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("HQ (macOS)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        if let tag { request.setValue(tag, forHTTPHeaderField: "If-None-Match") }
         request.timeoutInterval = 20
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return data
+        guard let (data, response) = try? await URLSession.shared.data(for: request), let http = response as? HTTPURLResponse else { return (0, nil, nil) }
+        return (http.statusCode, data, http.value(forHTTPHeaderField: "ETag"))
     }
 
     private func set(_ problem: Problem?) {
