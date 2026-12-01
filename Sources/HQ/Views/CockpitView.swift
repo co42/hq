@@ -34,24 +34,24 @@ struct CockpitView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.xxl + Space.xs) {
                     PageTitle()
-                    PullRequestsSection(width: column.width)
-                        .sectionKeys(.pullRequests, focus: $keyboard)
-                        .pinsItsHeader()
-                        .modifier(SectionTop(section: .pullRequests, tops: tops))
                     SessionsSection(width: column.width)
                         .pinsItsHeader()
                         .modifier(SectionTop(section: .sessions, tops: tops))
                         // An open team's card floats over the next sections.
                         .zIndex(1)
-                    FilesSection(width: column.width)
-                        .sectionKeys(.files, focus: $keyboard)
+                    PullRequestsSection(width: column.width)
+                        .sectionKeys(.pullRequests, focus: $keyboard)
                         .pinsItsHeader()
-                        .modifier(SectionTop(section: .files, tops: tops))
+                        .modifier(SectionTop(section: .pullRequests, tops: tops))
                         // Its header pinned, the team cards are gone under the toolbar: an open one folds, never over the header.
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -0.5 } action: { if $0 { model.foldTeam() } }
                     TasksSection(width: column.width)
                         .pinsItsHeader()
                         .modifier(SectionTop(section: .tasks, tops: tops))
+                    FilesSection(width: column.width)
+                        .sectionKeys(.files, focus: $keyboard)
+                        .pinsItsHeader()
+                        .modifier(SectionTop(section: .files, tops: tops))
                 }
                 .environment(\.pinLine, PinLine(bar: pinTop, inset: column.inset, width: visible, gap: Space.xxl + Space.xs, mood: model.skyMood))
                 .frame(width: column.width, alignment: .leading)
@@ -144,13 +144,14 @@ struct CockpitView: View {
     @ObservationIgnored var atBottom = false
     /// A click on the bar holds its section while the page scrolls there.
     @ObservationIgnored private var heldUntil = Date.distantPast
-    var current: PageSection = .pullRequests
+    var current: PageSection = PageSection.allCases[0]
 
     /// The section in view: the last one whose top passed under the section bar, or the last section at the page's end.
     func update() {
         guard Date.now >= heldUntil else { return }
         let line = Metric.skyHeight / 3
-        let now = atBottom ? PageSection.tasks : PageSection.allCases.last { (tops[$0] ?? .infinity) <= line } ?? .pullRequests
+        let all = PageSection.allCases
+        let now = atBottom ? all[all.count - 1] : all.last { (tops[$0] ?? .infinity) <= line } ?? all[0]
         if now != current { current = now }
     }
 

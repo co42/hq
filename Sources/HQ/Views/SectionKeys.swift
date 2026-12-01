@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The page's sections, in Tab order.
 enum PageSection: String, CaseIterable {
-    case pullRequests, sessions, files, tasks
+    case sessions, pullRequests, tasks, files
 
     /// Its header's title.
     var title: String {

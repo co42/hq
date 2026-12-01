@@ -326,7 +326,7 @@ struct SlackSettings: View {
 
 struct KeysSettings: View {
     static let keys: [(String, String)] = [
-        ("Next or previous section", "Tab  ⇧Tab"),
+        ("Next or previous section: Sessions, Pull Requests, Tasks, Files", "Tab  ⇧Tab"),
         ("Select in a section, open", "↑  ↓, Return or Space"),
         ("Copy the selected item’s line", "⌘C"),
         ("Notifications", "⌘J"),

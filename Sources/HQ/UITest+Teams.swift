@@ -193,7 +193,7 @@ extension UITest {
 
     /// With the sections below folded, the page makes room past its end for the open card: its last row scrolls into view.
     private static func openCardFits(_ model: AppModel, _ ui: Driver, _ lead: String) async {
-        model.folded = [.files, .tasks]
+        model.folded = Set(PageSection.allCases.drop { $0 != .sessions }.dropFirst())
         model.moveSession(lead, to: model.gridRoots.count)
         // A big team, last on the grid: its card reaches past the page's end, and past the window's.
         for index in 0..<12 {

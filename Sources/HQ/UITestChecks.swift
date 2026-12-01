@@ -309,7 +309,7 @@ extension UITest {
         if model.hasRows(.files) {
             model.folded = [.files]
             await ui.settle(0.4)
-            await check("a folded section has no rows for Tab", !model.hasRows(.files) && model.moveSection(from: .sessions, by: 1) != .files)
+            await check("a folded section has no rows for Tab", !model.hasRows(.files) && model.moveSection(from: .tasks, by: 1) != .files)
             model.folded = []
             await ui.settle(0.3)
         }
@@ -357,21 +357,21 @@ extension UITest {
             await check("as wide as the screen and back, every card's line stays at its card's left", wide.isEmpty && back.isEmpty,
                   (wide + back).prefix(4).joined(separator: "; "))
         }
-        // Tab to Pull Requests from the bottom of the page brings the selected row into view.
+        // Shift-Tab from Tasks to Pull Requests, far down the page, brings the selected row into view.
         if let scroll = outline.enclosingScrollView {
             scroll.contentView.scroll(to: NSPoint(x: 0, y: max((scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height, 0)))
             scroll.reflectScrolledClipView(scroll.contentView)
             await ui.settle(0.3)
             model.parkedItems[.pullRequests] = nil
             model.selectedItem = nil
-            model.moveSection(from: .tasks, by: 1)
+            model.moveSection(from: .tasks, by: -1)
             await ui.until { model.selectedItem?.hasPrefix("github:") == true }
             await ui.settle(0.5)
             func view() -> NSView? {
                 let row = model.selectedItem.flatMap { key in model.githubItem(String(key.dropFirst("github:".count))) }
                 return row.flatMap { UITest.anchors["pr:\($0.number)", default: []].compactMap(\.view).last }
             }
-            await check("Tab to Pull Requests from far down the page scrolls its selected row into view", view().map { !$0.visibleRect.isEmpty } == true,
+            await check("Shift-Tab to Pull Requests from far down the page scrolls its selected row into view", view().map { !$0.visibleRect.isEmpty } == true,
                   model.selectedItem ?? "-")
             // The keyboard goes back to the outline, as the next checks expect.
             model.selectSection(nil)
@@ -2096,7 +2096,7 @@ extension UITest {
             case .tasks: rows()
             }
         }
-        for section in sections.prefix(while: { $0 != .tasks }).reversed() {
+        for section in (sections.drop(while: { $0 != .tasks }).dropFirst() + sections.prefix(while: { $0 != .tasks })).reversed() {
             await ui.key(.tab, .shift)
             await ui.until { reached(section) }
             await check("Shift-Tab takes the keyboard back to \(section), the section left unselected", reached(section) && model.selectedTasks.isEmpty, state())

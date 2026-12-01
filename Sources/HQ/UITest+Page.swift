@@ -254,8 +254,6 @@ extension UITest {
     /// ↓ brings a row past the twentieth into view; a search with more matches scrolls too; Show Fewer folds it where it was.
     private static func capsAtTwenty(_ model: AppModel, _ ui: Driver) async {
         let made = (1...24).compactMap { model.addFile(title: "Long list \($0)") }
-        // Tasks under the cards: the page is long enough below them that folding never meets its end.
-        for n in 1...20 { _ = model.addTask(status: .todo, title: "Below the cards \(n)") }
         await ui.settle(0.5)
         let rows = model.listedFiles.map { ModalRoute.file($0.id).selectionKey }
         guard made.count == 24, rows.count > PRCards.scrollsPast else { return await check("more than twenty files", false, "\(rows.count)") }
@@ -283,11 +281,16 @@ extension UITest {
         let page = UITest.anchors["card:files", default: []].compactMap(\.view).last { $0.window != nil }?.enclosingScrollView
         func scrolled() -> String { page.map { "offset \($0.contentView.bounds.minY) of \(($0.documentView?.frame.height ?? 0) - $0.contentView.bounds.height)" } ?? "no page" }
         let before = scrolled()
+        let offset = page?.contentView.bounds.minY ?? 0
+        let button = ui.anchorFrame("show-more:files")
         await ui.click(fewer)
-        await check("Show Fewer folds the long card back to five, its top where it was",
+        // Files is the page's last section (T-873): at the page's end the page keeps its end, Show More under the pointer.
+        let atEnd = (page?.contentView.bounds.minY ?? 0) < offset - 1
+        await check("Show Fewer folds the long card back to five, its top where it was, or at the page's end Show More where Show Fewer was",
                     !model.expandedCards.contains(.files) && ui.anchorFrame("card-scroll:files") == nil
-                    && abs((ui.anchorFrame("card:files")?.maxY ?? 0) - top) < 1,
-                    "top \(top), now \(String(describing: ui.anchorFrame("card:files"))); page before \(before), after \(scrolled())")
+                    && (atEnd ? abs((ui.anchorFrame("show-more:files")?.midY ?? 0) - (button?.midY ?? .infinity)) < 1
+                              : abs((ui.anchorFrame("card:files")?.maxY ?? 0) - top) < 1),
+                    "top \(top), now \(String(describing: ui.anchorFrame("card:files"))), button \(String(describing: button)) now \(String(describing: ui.anchorFrame("show-more:files"))); page before \(before), after \(scrolled())")
 
         model.search = "Long list"
         await ui.settle(0.4)
@@ -513,7 +516,7 @@ extension UITest {
             model.openTeam = lead
             await ui.settle(0.3)
             await scrollPast(grid, by: grid.bounds.height + Metric.skyHeight / 2)
-            await check("an open team folds once Files' header pins, never over it", model.openTeam == nil)
+            await check("an open team folds once Pull Requests' header pins, never over it", model.openTeam == nil)
         } else {
             await check("a seed team to open", false)
         }
