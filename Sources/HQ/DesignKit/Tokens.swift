@@ -230,6 +230,26 @@ nonisolated enum Metric {
     static var glyph: CGFloat { 14 * Zoom.factor }
     static var glyphSlot: CGFloat { 16 * Zoom.factor }
     static var glyphStroke: CGFloat { 1.5 * Zoom.factor }
+    /// A status glyph drawn from Phosphor: its ring spans 216/256 of the box, so this box draws a `glyph`-wide ring.
+    static var glyphBox: CGFloat { glyph * 256 / 216 }
+    /// Icon boxes (T-869): a Phosphor glyph spans 208/256 of its box and its bold stroke is 24/256, so the box sets both.
+    /// Header buttons and the modal's (a 1.5 pt stroke, as the status glyphs').
+    static var icon: CGFloat { 16 * Zoom.factor }
+    /// Link chips, checks, the section bar, small buttons in rows; drawn centered over a 12 pt slot.
+    static var iconRow: CGFloat { 14 * Zoom.factor }
+    /// A card's marks (reminder, description, filter, chevron), pill icons and kind tiles.
+    static var iconMark: CGFloat { 13 * Zoom.factor }
+    /// On a section's 24 pt tile, and on a pinned header's 18 pt one.
+    static var iconTile: CGFloat { 15 * Zoom.factor }
+    static var iconTileSmall: CGFloat { 11.5 * Zoom.factor }
+    /// The native toolbar's and Settings' tabs: they don't zoom.
+    static let iconToolbar: CGFloat = 18
+    /// An empty state's icon (`ContentUnavailableView`, `AllClear`).
+    static var iconLarge: CGFloat { 36 * Zoom.factor }
+    /// Beside a large field or title: Quick Open's search, Setup's rows.
+    static var iconField: CGFloat { 20 * Zoom.factor }
+    /// How far below an icon's middle the text's baseline sits, beside Body 13: half its capitals.
+    static var iconBaseline: CGFloat { 4.5 * Zoom.factor }
     static var unreadDot: CGFloat { 8 * Zoom.factor }
     static var lineGap: CGFloat { 2 * Zoom.factor }
     /// How far a hover plate reaches outside a face or a glyph; a key's sideways and up and down.

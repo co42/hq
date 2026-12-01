@@ -34,9 +34,7 @@ private struct HeaderControl<Label: View>: View {
     var body: some View {
         let height = height ?? (pinned ? Metric.pinnedControl : Metric.headerControl)
         label
-            .labelStyle(.iconOnly)
-            .imageScale(.medium)
-            .kitType(.callout)
+            .labelStyle(.iconOnly)            .kitType(.callout)
             .fontWeight(.medium)
             .lineLimit(1)
             .foregroundStyle(on ? AnyShapeStyle(Ink.onAccent) : hovering && enabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -74,9 +72,7 @@ private struct ModalControl<Label: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: circle ? Metric.modalButton / 2 : Radius.control)
-        label
-            .imageScale(.medium)
-            .lineLimit(1)
+        label            .lineLimit(1)
             .foregroundStyle(prominent ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(.primary))
             .padding(.horizontal, circle ? 0 : Space.sm + 2)
             .frame(minWidth: Metric.modalButton, minHeight: Metric.modalButton, maxHeight: Metric.modalButton)
@@ -97,8 +93,7 @@ struct HeaderSearch: View {
 
     var body: some View {
         HStack(spacing: Space.xs) {
-            KitIcon.search.image
-                .imageScale(.small)
+            KitIcon.search.image(Metric.iconRow)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             TextField(prompt, text: $text)
@@ -106,10 +101,9 @@ struct HeaderSearch: View {
                 .kitType(.callout)
                 .onExitCommand { text = "" }
             if !text.isEmpty {
-                Button("Clear", icon: .close) { text = "" }
+                Button("Clear", icon: .close, size: Metric.iconRow) { text = "" }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
-                    .imageScale(.small)
                     .foregroundStyle(.secondary)
                     .help("Clear the search (Escape)")
             }

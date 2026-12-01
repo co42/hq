@@ -54,7 +54,7 @@ struct CalloutBox<Content: View>: View {
             let header = HStack(spacing: Space.sm) {
                 kind.icon.image.foregroundStyle(kind.color)
                 Text(title).kitType(.titleStrong)
-                if foldable { (folded ? KitIcon.disclosure : KitIcon.disclosed).image.imageScale(.small).foregroundStyle(.secondary) }
+                if foldable { (folded ? KitIcon.disclosure : KitIcon.disclosed).image(Metric.iconRow).foregroundStyle(.secondary) }
             }
             if foldable {
                 Button { folded.toggle() } label: { header.contentShape(Rectangle()) }

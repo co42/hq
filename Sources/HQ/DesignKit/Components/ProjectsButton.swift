@@ -21,7 +21,7 @@ struct ProjectsButton: View {
             }
         } label: {
             if let label {
-                Label(label, icon: .project)
+                Label(label, icon: .project, size: Metric.iconRow)
                     .labelStyle(.titleAndIcon)
                     .kitType(.titleStrong)
                     .foregroundStyle(Ink.accentText)
@@ -29,7 +29,7 @@ struct ProjectsButton: View {
                     .frame(minHeight: Metric.sectionBarItem)
                     .glassEffect(.regular.tint(Ink.filterGlass), in: Capsule())
             } else {
-                Label("Projects", icon: .project)
+                Label("Projects", icon: .project, size: Metric.iconToolbar)
             }
         }
         .menuIndicator(.hidden)

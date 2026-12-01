@@ -66,8 +66,7 @@ struct ProjectPicker: View {
                 if let project {
                     LabelChip(text: project, color: model.labelColor(.project, project), icon: .project)
                 } else if iconOnly {
-                    KitIcon.project.image
-                        .imageScale(.small)
+                    KitIcon.project.image(Metric.iconRow)
                         .foregroundStyle(Ink.quieter)
                         .frame(height: Metric.chipHeight)
                 } else {
@@ -166,8 +165,7 @@ struct TagAdder: View {
                 .uiTestAnchor("tag-adder-field")
         } else {
             Button { adding = true } label: {
-                KitIcon.new.image
-                    .imageScale(.small)
+                KitIcon.new.image(Metric.iconRow)
                     .frame(width: Metric.chipHeight, height: Metric.chipHeight)
                     .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
             }

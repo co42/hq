@@ -11,6 +11,7 @@ struct InlineBanner: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
             KitIcon.problem.image
                 .foregroundStyle(Ink.needsYou)
+                .iconBaseline()
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Metric.lineGap) {
                 Text(message).kitType(.titleStrong)

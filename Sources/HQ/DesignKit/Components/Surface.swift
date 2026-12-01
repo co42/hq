@@ -215,8 +215,7 @@ struct CardToggle: View {
 
     var body: some View {
         Button(action: action) {
-            icon.image
-                .fontWeight(.semibold)
+            icon.image(Metric.iconMark)
                 .foregroundStyle(on ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(.secondary))
                 .frame(width: Metric.rowAction, height: Metric.rowAction)
                 .background(on ? Color(nsColor: Ink.markOnNS) : .clear, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
@@ -407,13 +406,7 @@ struct KindTile: View {
             .tileFill(tint, radius: Radius.kindTile)
     }
 
-    @ViewBuilder private var glyph: some View {
-        if icon.isDrawn {
-            icon.image.resizable().frame(width: size * 0.6, height: size * 0.6)
-        } else {
-            icon.image.font(.system(size: size * 0.5, weight: .bold))
-        }
-    }
+    private var glyph: some View { icon.image(size * Metric.iconMark / Metric.kindTile) }
 }
 
 extension View {
@@ -463,8 +456,7 @@ struct SectionTile: View {
     var size = Metric.sectionTile
 
     var body: some View {
-        icon.image
-            .font(.system(size: size * 0.5, weight: .semibold))
+        icon.image(size * Metric.iconTile / Metric.sectionTile)
             .foregroundStyle(Ink.onTile)
             .frame(width: size, height: size)
             .tileFill(tint, radius: Radius.tile * size / Metric.sectionTile)

@@ -9,9 +9,7 @@ struct AllClear: View {
 
     var body: some View {
         VStack(spacing: Space.sm) {
-            icon.image
-                .font(.system(size: 30))
-                .symbolRenderingMode(.hierarchical)
+            icon.image(Metric.iconLarge)
                 .foregroundStyle(icon == .allReviewed ? AnyShapeStyle(Ink.done) : AnyShapeStyle(.secondary))
             Text(title).kitType(.titleStrong)
             if let line { Text(line).kitType(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }

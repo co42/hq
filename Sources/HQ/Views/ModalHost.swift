@@ -379,7 +379,6 @@ private struct ReloadButton: View {
         let loading = model.loadingPage == page
         Button("Reload", icon: .reload) { model.artifactReloads += 1 }
             .labelStyle(.iconOnly)
-            .symbolEffect(.rotate, isActive: loading)
             .help(loading ? "Loading…" : "Load the page again (⌘R)")
             .accessibilityValue(loading ? "Loading" : "")
             .uiTestAnchor("reload")

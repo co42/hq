@@ -17,3 +17,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## Mermaid
 
 `Vendor/mermaid` holds [Mermaid](https://github.com/mermaid-js/mermaid), under the MIT License. Its notice is in [Vendor/mermaid/LICENSE](Vendor/mermaid/LICENSE).
+
+## Phosphor Icons
+
+`Vendor/phosphor` holds icons from [Phosphor Icons](https://phosphoricons.com) (bold and fill weights), under the MIT License, Copyright (c) 2023 Phosphor Icons. `tools/vendor-phosphor.sh` compiles them into `Sources/HQ/DesignKit/PhosphorIcons.swift`. Its notice is in [Vendor/phosphor/LICENSE](Vendor/phosphor/LICENSE).

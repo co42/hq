@@ -256,9 +256,7 @@ private struct SectionBar: View {
                 ForEach(PageSection.allCases, id: \.self) { section in
                     Button { go(section) } label: {
                         HStack(spacing: Space.xs + 2) {
-                            section.icon.image
-                                .imageScale(.small)
-                                .fontWeight(.semibold)
+                            section.icon.image(Metric.iconRow)
                                 .foregroundStyle(current == section ? AnyShapeStyle(Ink.section(section)) : AnyShapeStyle(.secondary))
                             Text(section.shortTitle)
                                 .kitType(current == section ? .titleStrong : .title)
@@ -324,7 +322,7 @@ struct CockpitToolbar: ToolbarContent {
                 Button("New Session…") { model.beginStart() }
                 Button("New Reminder…") { model.beginReminder() }
             } label: {
-                Label("New", icon: .new)
+                Label("New", icon: .new, size: Metric.iconToolbar)
             }
             .menuIndicator(.hidden)
             .uiTestAnchor("new")

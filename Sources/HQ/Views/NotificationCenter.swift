@@ -689,7 +689,7 @@ struct ReminderMark: View {
         if let notice = model.reminder(for: route) {
             let mark = model.reminderMark(notice)
             Button { model.showReminder(notice) } label: {
-                KitIcon.reminder.image.imageScale(.small).fontWeight(.semibold)
+                KitIcon.reminder.image(Metric.iconRow)
                     .foregroundStyle(mark.due && notice.level == .important ? AnyShapeStyle(Ink.needsYou) : AnyShapeStyle(.secondary))
             }
             .buttonStyle(PlateButtonStyle(shape: .chip, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset)))

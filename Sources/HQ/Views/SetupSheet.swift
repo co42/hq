@@ -60,8 +60,7 @@ struct SetupSheet: View {
 
     private func row(icon: KitIcon, title: String, detail: String, ok: Bool, action: String, perform: @escaping () -> Void) -> some View {
         HStack(spacing: Space.md) {
-            icon.image
-                .font(KitType.section.font)
+            icon.image(Metric.iconField)
                 .foregroundStyle(.secondary)
                 .frame(width: Space.section)
                 .accessibilityHidden(true)

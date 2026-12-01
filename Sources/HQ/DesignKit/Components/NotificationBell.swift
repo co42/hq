@@ -10,7 +10,7 @@ struct NotificationBell: View {
 
     var body: some View {
         Button(action: action) {
-            Label("Notifications", icon: needs > 0 ? .bellFill : .bell)
+            Label("Notifications", icon: needs > 0 ? .bellFill : .bell, size: Metric.iconToolbar)
                 .labelStyle(.iconOnly)
                 .foregroundStyle(needs > 0 ? AnyShapeStyle(Ink.needsYou) : AnyShapeStyle(.primary))
                 .background {

@@ -73,7 +73,7 @@ struct LabelChip: View {
             if icon == .tag || icon == nil {
                 Circle().fill(color.base).frame(width: Metric.labelDot, height: Metric.labelDot)
             } else if let icon {
-                icon.image.imageScale(.small).foregroundStyle(color.text)
+                icon.image(Metric.iconRow).foregroundStyle(color.text)
             }
             Text(text).lineLimit(1).foregroundStyle(.secondary)
         }

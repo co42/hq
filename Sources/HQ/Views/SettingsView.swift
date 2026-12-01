@@ -47,7 +47,7 @@ struct SettingsView: View {
         TabView(selection: $model.settingsTab) {
             ForEach(SettingsTab.allCases) { tab in
                 page(tab)
-                    .tabItem { Label(tab.title, icon: tab.icon) }
+                    .tabItem { Label(tab.title, icon: tab.icon, size: Metric.iconToolbar) }
                     .tag(tab)
             }
         }

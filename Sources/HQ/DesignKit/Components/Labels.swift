@@ -85,9 +85,7 @@ private struct Row<Trailing: View>: View {
                     .contentTransition(.numericText())
             }
             if let open, !pinned {
-                KitIcon.disclosure.image
-                    .imageScale(.small)
-                    .fontWeight(.bold)
+                KitIcon.disclosure.image(Metric.iconMark)
                     .foregroundStyle(.tertiary)
                     .rotationEffect(.degrees(open ? 90 : 0))
                     .frame(width: Metric.glyphSlot)
@@ -116,7 +114,7 @@ struct Chip: View {
 
     var body: some View {
         HStack(spacing: Space.xs) {
-            if let icon { icon.image.imageScale(.small) }
+            if let icon { icon.image(Metric.iconRow) }
             Text(text).lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
@@ -290,9 +288,7 @@ struct ModalGroup<Content: View, Actions: View>: View {
                 Button { withAnimation(Motion.lift) { open.wrappedValue.toggle() } } label: {
                     HStack(spacing: Space.xs) {
                         label
-                        KitIcon.disclosure.image
-                            .imageScale(.small)
-                            .fontWeight(.bold)
+                        KitIcon.disclosure.image(Metric.iconMark)
                             .foregroundStyle(.tertiary)
                             .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
                     }
@@ -374,10 +370,9 @@ struct CodeBlock: View {
             .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .overlay(alignment: .topTrailing) {
                 if copies {
-                    Button("Copy", icon: .copy) { Pasteboard.copy(text) }
+                    Button("Copy", icon: .copy, size: Metric.iconRow) { Pasteboard.copy(text) }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
-                        .imageScale(.small)
                         .padding(Space.xs)
                         .help("Copy this code")
                         .ownsItsClicks()
@@ -404,10 +399,9 @@ struct CopyableValue: View {
                 .textSelection(.enabled)
                 .help(value)
             Spacer(minLength: Space.sm)
-            Button("Copy \(label)", icon: .copy) { Pasteboard.copy(value) }
+            Button("Copy \(label)", icon: .copy, size: Metric.iconRow) { Pasteboard.copy(value) }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .imageScale(.small)
                 .help("Copy the \(label.lowercased())")
         }
         .padding(.horizontal, Space.md)

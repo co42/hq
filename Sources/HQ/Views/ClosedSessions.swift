@@ -89,7 +89,7 @@ struct ClosedSessionsModal: View {
             if toggled.contains(group.id) { toggled.remove(group.id) } else { toggled.insert(group.id) }
         } label: {
             HStack(spacing: Space.xs) {
-                (open ? KitIcon.disclosed : KitIcon.disclosure).image.kitType(.meta)
+                (open ? KitIcon.disclosed : KitIcon.disclosure).image(Metric.iconMark)
                 Text("\(count) closed session\(count == 1 ? "" : "s")")
             }
             .frame(maxWidth: .infinity, alignment: .leading)

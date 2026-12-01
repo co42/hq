@@ -2,136 +2,148 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// Every SF Symbol HQ uses, named once. The self-test checks that each exists.
+/// Every icon HQ draws, named once: a Phosphor icon in its bold weight, `-fill` its fill weight (T-869). Their SVGs are
+/// in `PhosphorIcons`, made by `tools/vendor-phosphor.sh`; the self-test checks each case has one.
 enum KitIcon: String, CaseIterable {
     // Toolbar and page
     case new = "plus"
     case remove = "minus"
-    case addTask = "plus.circle.fill"
-    case markRead = "checkmark.circle"
+    case addTask = "plus-circle"
+    case markRead = "check-circle"
     case bell = "bell"
-    case bellFill = "bell.fill"
+    case bellFill = "bell-fill"
     case reminder = "alarm"
     case later = "clock"
-    case newReminder = "alarm.waves.left.and.right"
-    case markUnread = "envelope.badge"
-    case edit = "pencil"
-    case more = "ellipsis"
+    case markUnread = "envelope-simple"
+    case edit = "pencil-simple"
+    case more = "dots-three"
     case important = "flag"
-    case importantOn = "flag.fill"
-    case pickDate = "calendar"
-    case search = "magnifyingglass"
-    case closedSessions = "clock.arrow.circlepath"
+    case importantOn = "flag-fill"
+    case pickDate = "calendar-blank"
+    case search = "magnifying-glass"
+    case closedSessions = "clock-counter-clockwise"
     /// The Archive (T-471): its button, an archived task's mark, Unarchive.
-    case archive = "archivebox"
-    case unarchive = "tray.and.arrow.up"
+    case archive = "archive"
+    case unarchive = "tray-arrow-up"
     /// Roles, on the Sessions header and in a role chip: playing a role.
-    case roles = "theatermasks"
-    case role = "theatermasks.fill"
-    case disclosure = "chevron.right"
-    case disclosed = "chevron.down"
-    /// A story's filter, off and on: only its Blocked and doing tasks (2026-11-12).
-    case storyFilter = "line.3.horizontal.decrease.circle"
-    case storyFilterOn = "line.3.horizontal.decrease.circle.fill"
+    case roles = "mask-happy"
+    case role = "mask-happy-fill"
+    case disclosure = "caret-right"
+    case disclosed = "caret-down"
+    /// A story's filter on (2026-11-12); off, it's `filter`.
+    case storyFilterOn = "funnel-simple-fill"
     /// A task no session works on: the plain avatar in its face slot.
-    case noSession = "person.fill"
+    case noSession = "user-fill"
     // Section tiles
-    case sessions = "sparkles"
-    case files = "doc.on.doc.fill"
-    case tasks = "checklist"
+    case sessions = "sparkle"
+    case files = "files"
+    case tasks = "list-checks"
     // Rows
-    case startSession = "apple.terminal"
-    case description = "text.alignleft"
-    case toBacklog = "tray.and.arrow.down"
+    case description = "text-align-left"
     case trash = "trash"
-    case project = "shippingbox"
+    case project = "package"
     case tag = "tag"
-    case pin = "pin"
-    case pinned = "pin.fill"
+    case pin = "push-pin"
+    case pinned = "push-pin-fill"
     // Outputs
-    case file = "doc.text"
-    case fileTile = "doc.text.fill"
-    case artifact = "globe"
-    case pullRequest = "arrow.triangle.pull"
-    case merged = "arrow.triangle.merge"
-    case closedPR = "xmark.circle"
-    case issue = "smallcircle.filled.circle"
-    case checkPassed = "checkmark.circle.fill"
-    case checkFailed = "xmark.circle.fill"
-    case checkRunning = "circle.dotted"
-    case allReviewed = "checkmark.seal.fill"
+    case file = "file-text"
+    case artifact = "globe-simple"
+    case pullRequest = "git-pull-request"
+    case merged = "git-merge"
+    case closedPR = "x-circle"
+    case issue = "record"
+    case checkPassed = "check-circle-fill"
+    case checkFailed = "x-circle-fill"
+    case allReviewed = "seal-check-fill"
     // Actions
-    case copy = "document.on.document"
+    case copy = "copy"
     /// A table or a diagram to the whole sheet, and an expanded diagram's zoom (T-490).
-    case expand = "arrow.up.left.and.arrow.down.right"
+    case expand = "arrows-out-simple"
     /// A note's card to the sheet's width, and back (T-523).
-    case widen = "arrow.left.and.right"
-    case narrow = "arrow.right.and.line.vertical.and.arrow.left"
-    case zoomIn = "plus.magnifyingglass"
-    case zoomOut = "minus.magnifyingglass"
+    case widen = "arrows-horizontal"
+    case narrow = "arrows-in-line-horizontal"
+    case zoomIn = "magnifying-glass-plus"
+    case zoomOut = "magnifying-glass-minus"
     /// Markdown callouts' kinds (T-368).
-    case calloutNote = "info.circle"
+    case calloutNote = "info"
     case calloutTip = "lightbulb"
-    case calloutWarning = "exclamationmark.triangle"
-    case calloutDanger = "xmark.octagon"
-    case calloutQuestion = "questionmark.circle"
-    case calloutQuote = "quote.opening"
-    case openExternal = "arrow.up.right.square"
-    case close = "xmark"
-    case back = "chevron.backward"
-    case reload = "arrow.clockwise"
-    case unlink = "minus.circle.fill"
+    case calloutWarning = "warning"
+    case calloutDanger = "warning-octagon"
+    case calloutQuestion = "question"
+    case calloutQuote = "quotes"
+    case openExternal = "arrow-square-out"
+    case close = "x"
+    case back = "caret-left"
+    case reload = "arrow-clockwise"
     /// Blocked, and what a task is blocked by.
-    case blocked = "minus.circle"
+    case blocked = "minus-circle"
+    case blockedOn = "minus-circle-fill"
     /// One task after another.
-    case after = "arrow.down"
-    case link = "link"
-    case slack = "text.bubble"
-    case copied = "checkmark"
-    case randomize = "dice"
-    case filter = "line.3.horizontal.decrease"
-    case importItem = "square.and.arrow.down"
+    case after = "arrow-down"
+    case link = "link-simple"
+    case slack = "slack-logo"
+    case copied = "check"
+    case randomize = "dice-five"
+    case filter = "funnel-simple"
+    case importItem = "download-simple"
     // Health and Settings
-    case problem = "exclamationmark.triangle.fill"
-    case pending = "circle.dashed"
-    case plugin = "puzzlepiece.extension"
-    case vault = "books.vertical"
-    case general = "gearshape"
-    case appearance = "paintpalette"
+    case problem = "warning-fill"
+    case pending = "circle-dashed"
+    case plugin = "puzzle-piece"
+    case vault = "books"
+    case general = "gear-six"
+    case appearance = "palette"
     case keyboard = "keyboard"
-    case ghostty = "terminal"
-    case checked = "checkmark.square.fill"
+    case ghostty = "terminal-window"
+    case checked = "check-square-fill"
     case unchecked = "square"
+    // Status glyphs (Glyphs.swift)
+    case ring = "circle"
+    case halfRing = "circle-half-fill"
+    case workingRing = "circle-notch"
+    case permission = "warning-circle-fill"
+    case question = "question-fill"
 
     var name: String { rawValue }
 
-    /// Drawn by HQ, not an SF Symbol: the pull request glyph (T-868, Co).
-    var isDrawn: Bool { self == .pullRequest }
-
-    var image: Image { isDrawn ? Image(nsImage: PullRequestGlyph.image(12)) : Image(systemName: rawValue) }
-
-    var nsImage: NSImage? {
-        isDrawn ? PullRequestGlyph.image(13) : NSImage(systemSymbolName: rawValue, accessibilityDescription: nil)
-    }
-
-    /// Symbol sizes in AppKit rows: `.row` for row actions and type icons, `.mark` for the open arrow and pill icons.
-    enum RowSize { case row, mark }
-
-    /// Made once per size and weight: rows ask on every update.
-    func nsImage(_ size: RowSize, weight: NSFont.Weight = .regular) -> NSImage? {
-        if isDrawn { return PullRequestGlyph.image(size == .row ? 12 : 11) }
-        let key = "\(rawValue) \(size) \(weight.rawValue)"
-        if let image = Self.rowImages[key] { return image }
-        let image = nsImage?.withSymbolConfiguration(.init(pointSize: size == .row ? 11 : 10, weight: weight))
-        Self.rowImages[key] = image
-        return image
-    }
-
-    private static var rowImages: [String: NSImage?] = [:]
-
+    /// A file's kind tile, a PR's running checks, a story's filter: the same icon as another case.
+    static let fileTile = KitIcon.file
+    static let checkRunning = KitIcon.pending
+    static let storyFilter = KitIcon.filter
     /// Tasks' toggles (T-471): the backlog glyph's dashed ring, the done glyph's check.
     static let showBacklog = KitIcon.pending
     static let showDone = KitIcon.markRead
+
+    /// The icon in a SwiftUI view, `box` points square (the header's size unless asked): it takes the foreground style.
+    func image(_ box: CGFloat = Metric.icon) -> Image {
+        guard let image = nsImage(box: box) else { return Image(nsImage: NSImage()) }
+        return Image(nsImage: image).renderingMode(.template)
+    }
+
+    var image: Image { image() }
+
+    /// A template image `box` points square, made once per size.
+    func nsImage(box: CGFloat) -> NSImage? {
+        let key = "\(rawValue) \(box)"
+        if let image = Self.images[key] { return image }
+        let image = PhosphorIcons.svg[rawValue].flatMap { NSImage(data: Data($0.utf8)) }
+        image?.size = NSSize(width: box, height: box)
+        image?.isTemplate = true
+        Self.images[key] = image
+        return image
+    }
+
+    /// At the header's size: whether it has its SVG, for the self-test.
+    var nsImage: NSImage? { nsImage(box: Metric.icon) }
+
+    /// Sizes in AppKit rows: `.row` for link chips and checks, `.mark` for a card's marks and pill icons.
+    enum RowSize { case row, mark }
+
+    func nsImage(_ size: RowSize) -> NSImage? {
+        nsImage(box: size == .row ? Metric.iconRow : Metric.iconMark)
+    }
+
+    private static var images: [String: NSImage?] = [:]
 
     static func github(_ item: GitHubItem) -> KitIcon {
         if item.kind == .issue { return .issue }
@@ -144,20 +156,21 @@ enum KitIcon: String, CaseIterable {
 }
 
 extension Label where Title == Text, Icon == Image {
-    init(_ title: String, icon: KitIcon) {
-        self.init(title, systemImage: icon.rawValue)
+    init(_ title: String, icon: KitIcon, size: CGFloat = Metric.icon) {
+        self.init { Text(title) } icon: { icon.image(size) }
     }
 }
 
 extension Button where Label == SwiftUI.Label<Text, Image> {
-    init(_ title: String, icon: KitIcon, action: @escaping () -> Void) {
-        self.init(title, systemImage: icon.rawValue, action: action)
+    init(_ title: String, icon: KitIcon, size: CGFloat = Metric.icon, action: @escaping () -> Void) {
+        self.init(action: action) { SwiftUI.Label(title, icon: icon, size: size) }
     }
 }
 
 extension ContentUnavailableView where Label == SwiftUI.Label<Text, Image>, Description == Text?, Actions == EmptyView {
     init(_ title: String, icon: KitIcon) {
-        self.init(title, systemImage: icon.rawValue)
+        self.init(label: { SwiftUI.Label { Text(title) } icon: { icon.image(Metric.iconLarge) } },
+                  description: { nil as Text? }, actions: { EmptyView() })
     }
 }
 
@@ -171,5 +184,18 @@ extension NSImage {
             rect.fill(using: .sourceIn)
             return true
         }
+    }
+
+    /// Drawn at its own size, centered on `slot`'s center: an icon's box may be larger than the slot it sits in.
+    func drawCentered(in slot: NSRect) {
+        draw(in: NSRect(x: slot.midX - size.width / 2, y: slot.midY - size.height / 2, width: size.width, height: size.height),
+             from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    }
+}
+
+extension View {
+    /// An icon in a row aligned on its text's first baseline: its middle on the middle of the text's capitals, as a symbol sits.
+    func iconBaseline() -> some View {
+        alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + Metric.iconBaseline }
     }
 }

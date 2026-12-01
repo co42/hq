@@ -183,8 +183,7 @@ struct QuickOpenView: View {
         let index = min(model.quickOpenIndex, max(results.count - 1, 0))
         VStack(spacing: 0) {
             HStack(spacing: Space.md) {
-                KitIcon.search.image
-                    .font(KitType.field.font)
+                KitIcon.search.image(Metric.iconField)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 QuickOpenField(text: $model.quickOpenQuery, prompt: "Open a session, task, pull request, file or artifact",

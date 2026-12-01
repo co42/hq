@@ -255,6 +255,7 @@ private struct MarkdownBlockView: View {
         if let checked {
             let mark = (checked ? KitIcon.checked : KitIcon.unchecked).image
                 .foregroundStyle(checked ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(.secondary))
+                .iconBaseline()
             if let toggle, let task {
                 Button { toggle.run(task) } label: { mark }
                     .buttonStyle(.plain)

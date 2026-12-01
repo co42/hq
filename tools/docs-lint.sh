@@ -84,6 +84,8 @@ retired=(
   'handCursors()' 'nothing: the arrow over controls, the hand over text links only (T-601)'
   'trackHandCursor' 'nothing: the arrow over controls, the hand over text links only (T-601)'
   'HandTrackingView' 'nothing: the arrow over controls, the hand over text links only (T-601)'
+  'PullRequestArt' 'git-pull-request, a Phosphor icon (T-869)'
+  'SF Symbol' 'a Phosphor icon (T-869)'
 )
 
 lint='

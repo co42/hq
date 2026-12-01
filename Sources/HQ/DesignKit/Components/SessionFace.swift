@@ -370,7 +370,7 @@ final class NoSessionFace: NSView {
         let tile = NSRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
         Ink.labelFillNS.setFill()
         NSBezierPath(roundedRect: tile, xRadius: side * FaceArt.corner, yRadius: side * FaceArt.corner).fill()
-        guard let image = KitIcon.noSession.nsImage?.withSymbolConfiguration(.init(pointSize: side * 0.5, weight: .regular)) else { return }
+        guard let image = KitIcon.noSession.nsImage(box: side * 0.6) else { return }
         let size = image.size
         image.tinted(Ink.quietMarkNS).draw(in: NSRect(x: tile.midX - size.width / 2, y: tile.midY - size.height / 2, width: size.width, height: size.height),
                                            from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)

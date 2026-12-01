@@ -318,9 +318,9 @@ final class BlockersView: NSView, NSViewToolTipOwner {
             Ink.blockedChipNS.setFill()
             capsule.fill()
             var x = frame.minX + Space.sm
-            if chip.ids.count == 1, let mark = KitIcon.blocked.nsImage(.mark, weight: .semibold) {
+            if chip.ids.count == 1, let mark = KitIcon.blocked.nsImage(.mark) {
                 let rect = NSRect(x: x, y: frame.midY - markSide / 2, width: markSide, height: markSide)
-                mark.tinted(Ink.blockedTextNS).draw(in: rect)
+                mark.tinted(Ink.blockedTextNS).drawCentered(in: rect)
                 x += markSide + Space.xs
             }
             let text = NSAttributedString(string: chip.text, attributes: [.font: font, .foregroundColor: Ink.blockedTextNS])
@@ -413,8 +413,7 @@ class LabelStripView: NSView {
             } else if let icon = label.icon {
                 let side = Metric.pillIcon
                 let iconRect = NSRect(x: textX, y: (bounds.height - side) / 2, width: side, height: side)
-                icon.tinted(label.color?.textNS ?? Ink.quietMarkNS)
-                    .draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                icon.tinted(label.color?.textNS ?? Ink.quietMarkNS).drawCentered(in: iconRect)
                 textX += side + Space.xs + 1
             }
             let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Ink.secondaryTextNS]
@@ -645,7 +644,7 @@ final class TaskCell: NSTableCellView {
         title.setAccessibilityLabel("Task title")
         textField = title
         reminderMark.isBordered = false
-        reminderMark.image = KitIcon.reminder.nsImage(.mark, weight: .semibold)
+        reminderMark.image = KitIcon.reminder.nsImage(.mark)
         reminderMark.target = self
         reminderMark.action = #selector(showReminder)
         reminderMark.isHidden = true
@@ -656,7 +655,7 @@ final class TaskCell: NSTableCellView {
         note.isBordered = false
         note.target = self
         note.action = #selector(toggleNote)
-        note.image = KitIcon.description.nsImage(.mark, weight: .semibold)
+        note.image = KitIcon.description.nsImage(.mark)
         note.wantsLayer = true
         note.layer?.cornerRadius = Radius.chip
         filter.isBordered = false
@@ -670,7 +669,7 @@ final class TaskCell: NSTableCellView {
         reason.font = KitType.secondary.nsFont
         reason.textColor = Ink.blockedTextNS
         reason.lineBreakMode = .byTruncatingTail
-        reasonMark.image = KitIcon.blocked.nsImage(.mark, weight: .semibold)
+        reasonMark.image = KitIcon.blocked.nsImage(.mark)
         reasonMark.contentTintColor = Ink.blockedTextNS
         reasonMark.imageScaling = .scaleProportionallyDown
         addSubview(plate)
@@ -739,12 +738,12 @@ final class TaskCell: NSTableCellView {
         }
         reminderMark.isHidden = reminderNotice == nil
         fold.isHidden = !expandable
-        fold.image = (self.open ? KitIcon.disclosed : KitIcon.disclosure).nsImage(.mark, weight: .semibold)
+        fold.image = (self.open ? KitIcon.disclosed : KitIcon.disclosure).nsImage(.mark)
         fold.toolTip = self.open ? "Hide its subtasks (←)" : "Show its subtasks (→)"
         fold.setAccessibilityLabel(fold.toolTip ?? "")
         let filtered = model.storyFilter.contains(id)
         filter.isHidden = !filterable
-        filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark, weight: .semibold)
+        filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark)
         filter.contentTintColor = filtered ? Ink.accentNS : Ink.secondaryTextNS
         filter.layer?.backgroundColor = filtered ? Ink.markOnNS.cgColor : nil
         filter.toolTip = filtered ? "Showing only its Blocked and doing tasks: click to show all" : "Show only its Blocked and doing tasks"
@@ -1116,12 +1115,9 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
     override func draw(_ dirtyRect: NSRect) {
         for (frame, token) in zip(layoutFrames(), tokens) {
             var x = frame.minX
-            if let icon = token.icon, let image = icon.nsImage(.row, weight: .medium) {
-                // The symbol's own proportions, centered in its slot, in its tint.
-                let scale = min(iconSide / max(image.size.width, 1), iconSide / max(image.size.height, 1), 1)
-                let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
-                let rect = NSRect(x: x + (iconSide - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
-                image.tinted(token.tint).draw(in: rect)
+            if let icon = token.icon, let image = icon.nsImage(.row) {
+                // Its box centered on its slot, in its tint.
+                image.tinted(token.tint).drawCentered(in: NSRect(x: x, y: 0, width: iconSide, height: bounds.height))
                 x += iconSide + Space.xs - 1
             }
             let (text, mark) = parts(token, compact: compact)
@@ -1131,11 +1127,8 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
                 string.draw(at: NSPoint(x: x, y: (bounds.height - size.height) / 2))
                 x += ceil(size.width) + Space.xs
             }
-            if let mark, let image = mark.nsImage(.row, weight: .medium) {
-                let scale = min(iconSide / max(image.size.width, 1), iconSide / max(image.size.height, 1), 1)
-                let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
-                let rect = NSRect(x: x - 1 + (iconSide - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
-                image.tinted(token.markColor ?? Ink.secondaryTextNS).draw(in: rect)
+            if let mark, let image = mark.nsImage(.row) {
+                image.tinted(token.markColor ?? Ink.secondaryTextNS).drawCentered(in: NSRect(x: x - 1, y: 0, width: iconSide, height: bounds.height))
             }
         }
     }
@@ -1546,12 +1539,12 @@ struct OutputChip: View {
     private var icon: some View {
         switch route {
         case .github(let url):
-            GitHubStateIcon(url: url, item: model.githubItem(url)).fontWeight(.semibold)
+            GitHubStateIcon(url: url, item: model.githubItem(url))
         // The kinds' colors, as on their rows' tiles.
         case .file: KitIcon.fileTile.image.foregroundStyle(Ink.fileTile).accessibilityLabel("File")
-        case .artifact: KitIcon.artifact.image.fontWeight(.semibold).foregroundStyle(Ink.artifactTile).accessibilityLabel("Artifact")
-        case .web: KitIcon.link.image.fontWeight(.semibold).foregroundStyle(.secondary).accessibilityLabel("Web page")
-        case .slack: KitIcon.slack.image.fontWeight(.semibold).foregroundStyle(.secondary).accessibilityLabel("Slack")
+        case .artifact: KitIcon.artifact.image.foregroundStyle(Ink.artifactTile).accessibilityLabel("Artifact")
+        case .web: KitIcon.link.image.foregroundStyle(.secondary).accessibilityLabel("Web page")
+        case .slack: KitIcon.slack.image.foregroundStyle(.secondary).accessibilityLabel("Slack")
         case .task(let id): if let task = model.task(id) { TaskGlyph(status: task.status).scaleEffect(compact ? 0.86 : 1) }
         default: EmptyView()
         }

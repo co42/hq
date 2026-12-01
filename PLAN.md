@@ -279,6 +279,7 @@ hq/
   Sources/HQ/        app: App.swift, Views/, DesignKit/, Agent/ (CLI + socket), Ghostty.swift, GitHub.swift, Snapshot.swift, SelfTest.swift, UITest.swift
   HQKit/            its own package (swift test --package-path HQKit), no UI: model rules, front matter, markdown, faces, GitHub parsing, hook events, state machine
   Vendor/mermaid/    mermaid.js 11.17.2 and its MIT license, copied into the bundle by build.sh
+  Vendor/phosphor/   the Phosphor icons KitIcon names (bold, fill) and their MIT license, compiled into DesignKit/PhosphorIcons.swift by tools/vendor-phosphor.sh
   HQKit/Tests/       unit tests and GitHub fixtures
   plugin/            .claude-plugin/plugin.json, hooks/, skills/, bin/hq
   .claude-plugin/marketplace.json

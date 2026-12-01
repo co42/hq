@@ -305,9 +305,7 @@ private struct TeamToggle: View {
     @State private var hovering = false
 
     var body: some View {
-        KitIcon.disclosure.image
-            .imageScale(.small)
-            .fontWeight(.semibold)
+        KitIcon.disclosure.image(Metric.iconMark)
             .rotationEffect(.degrees(open ? 90 : 0))
             .foregroundStyle(open ? AnyShapeStyle(Ink.accentText) : hovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .frame(width: Metric.teamToggle, height: Metric.teamToggle)

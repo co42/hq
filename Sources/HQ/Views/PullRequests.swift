@@ -46,7 +46,6 @@ struct PullRequestsSection: View {
             let fetched = model.githubUpdated ?? model.now
             Button { model.refreshGitHub() } label: {
                 HeaderIcon(icon: .reload)
-                    .symbolEffect(.rotate, isActive: model.githubPolling)
             }
             .disabled(model.githubPolling)
             .help(help(fetched))
@@ -607,9 +606,9 @@ struct PRRow: View {
     private var checksMark: some View {
         HStack(spacing: Space.xs) {
             switch item.checks {
-            case .passed: KitIcon.checkPassed.image.foregroundStyle(Ink.done).accessibilityHidden(true)
-            case .failed: KitIcon.checkFailed.image.foregroundStyle(Ink.failed).accessibilityHidden(true)
-            case .running: KitIcon.checkRunning.image.foregroundStyle(.secondary).accessibilityHidden(true)
+            case .passed: KitIcon.checkPassed.image(Metric.iconRow).foregroundStyle(Ink.done).accessibilityHidden(true)
+            case .failed: KitIcon.checkFailed.image(Metric.iconRow).foregroundStyle(Ink.failed).accessibilityHidden(true)
+            case .running: KitIcon.checkRunning.image(Metric.iconRow).foregroundStyle(.secondary).accessibilityHidden(true)
             case .none: EmptyView()
             }
             if wide && item.checks != .none {
@@ -619,7 +618,6 @@ struct PRRow: View {
         .help(Self.checksText(item))
         .accessibilityLabel(Self.checksText(item))
         .kitType(.secondary)
-        .imageScale(.small)
         .lineLimit(1)
     }
 

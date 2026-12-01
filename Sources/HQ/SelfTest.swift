@@ -25,7 +25,7 @@ enum SelfTest {
             // The window brings the Undo manager.
             for _ in 0..<100 where model.window == nil { try? await Task.sleep(for: .milliseconds(20)) }
             let missing = KitIcon.allCases.filter { $0.nsImage == nil }.map(\.name)
-            check("every KitIcon symbol exists", missing.isEmpty, missing.joined(separator: ", "))
+            check("every KitIcon has its Phosphor SVG", missing.isEmpty, missing.joined(separator: ", "))
             menuBarChecks()
             oldStore()
             SeedData.fill(model, now: .now)

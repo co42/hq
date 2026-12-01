@@ -2,9 +2,9 @@ import AppKit
 import HQKit
 import SwiftUI
 
-// Status glyphs: one drawn family, 14 pt in a 16 pt slot, 1.5 pt stroke.
-// Marks inside discs are cut out, so they show the row behind them: white on
-// a light row, dark on a dark row, the accent on a selected row.
+// Status glyphs: Phosphor icons drawn so their ring is 14 pt in a 16 pt slot (T-869); plan and ping are drawn discs, as
+// Phosphor has none. Marks inside discs are cut out, so they show the row behind them: white on a light row, dark on a
+// dark row, the accent on a selected row.
 
 /// A session's state as a glyph.
 enum SessionGlyphKind: String, CaseIterable, Identifiable {
@@ -54,21 +54,17 @@ struct SessionGlyph: View {
     var body: some View {
         GlyphSlot {
             switch kind {
-            case .permission: Disc(fill: fill(Ink.needsYou), mark: .exclamation)
-            case .question: Disc(fill: fill(Ink.needsYou), mark: .question)
+            case .permission: KitIcon.permission.image(Metric.glyphBox).foregroundStyle(fill(Ink.needsYou))
+            case .question: KitIcon.question.image(Metric.glyphBox).foregroundStyle(fill(Ink.needsYou))
             case .plan: Disc(fill: fill(Ink.needsYou), mark: .lines)
-            case .failed: Disc(fill: fill(Ink.failed), mark: .cross)
+            case .failed: KitIcon.checkFailed.image(Metric.glyphBox).foregroundStyle(fill(Ink.failed))
             case .ping: Disc(fill: fill(Ink.needsYou), mark: .bell)
             case .unread:
                 Circle().fill(fill(Ink.accent)).frame(width: Metric.unreadDot, height: Metric.unreadDot)
-            case .working:
-                ZStack {
-                    Ring(style: fill(Ink.accentText).opacity(0.3))
-                    Ring(style: fill(Ink.accentText), trim: 0.75)
-                }
-            case .compacting: Ring(style: fill(Ink.accentText), dashed: true)
-            case .idle: Ring(style: onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(Ink.quiet))
-            case .ended: Ring(style: onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(Ink.quieter), dashed: true)
+            case .working: KitIcon.workingRing.image(Metric.glyphBox).foregroundStyle(fill(Ink.accentText))
+            case .compacting: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(fill(Ink.accentText))
+            case .idle: KitIcon.ring.image(Metric.glyphBox).foregroundStyle(onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(Ink.quiet))
+            case .ended: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(Ink.quieter))
             }
         }
         .accessibilityElement()
@@ -91,14 +87,10 @@ struct TaskGlyph: View {
     var body: some View {
         GlyphSlot {
             switch status {
-            case .backlog: Ring(style: style(AnyShapeStyle(Ink.quiet)), dashed: true)
-            case .todo: Ring(style: style(AnyShapeStyle(Ink.quiet)))
-            case .doing:
-                ZStack {
-                    Ring(style: style(AnyShapeStyle(Ink.doing)))
-                    Pie(share: 0.5).fill(style(AnyShapeStyle(Ink.doing)))
-                }
-            case .done: Disc(fill: style(AnyShapeStyle(Ink.done)), mark: .check)
+            case .backlog: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.quiet)))
+            case .todo: KitIcon.ring.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.quiet)))
+            case .doing: KitIcon.halfRing.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.doing)))
+            case .done: KitIcon.checkPassed.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.done)))
             }
         }
         .accessibilityElement()
@@ -119,24 +111,6 @@ private struct GlyphSlot<Content: View>: View {
             .frame(width: Metric.glyph, height: Metric.glyph)
             .frame(width: Metric.glyphSlot, height: Metric.glyphSlot)
             .contentShape(Rectangle())
-    }
-}
-
-private struct Ring<S: ShapeStyle>: View {
-    let style: S
-    var trim: CGFloat = 1
-    var dashed = false
-
-    var body: some View {
-        let inset = Metric.glyphStroke / 2
-        // Ten dashes that close evenly around the ring.
-        let segment = .pi * (Metric.glyph - Metric.glyphStroke) / 10
-        Circle()
-            .inset(by: inset)
-            .trim(from: 0, to: trim)
-            .stroke(style, style: StrokeStyle(lineWidth: Metric.glyphStroke, lineCap: dashed ? .butt : .round,
-                                              dash: dashed ? [segment * 0.55, segment * 0.45] : []))
-            .rotationEffect(.degrees(-90))
     }
 }
 
@@ -173,15 +147,9 @@ nonisolated private struct GlyphMark: Shape {
     static var scale: CGFloat { Metric.glyph / box }
 
     enum Kind {
-        case exclamation, question, lines, cross, check, bell
+        case lines, bell
 
-        var dot: CGPoint? {
-            switch self {
-            case .exclamation, .question: CGPoint(x: 7, y: 10.4)
-            case .bell: CGPoint(x: 7, y: 10.7)
-            default: nil
-            }
-        }
+        var dot: CGPoint? { self == .bell ? CGPoint(x: 7, y: 10.7) : nil }
     }
 
     let kind: Kind
@@ -189,28 +157,11 @@ nonisolated private struct GlyphMark: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         switch kind {
-        case .exclamation:
-            p.move(to: CGPoint(x: 7, y: 3.6))
-            p.addLine(to: CGPoint(x: 7, y: 7.9))
-        case .question:
-            p.move(to: CGPoint(x: 5.3, y: 5.3))
-            p.addArc(center: CGPoint(x: 7, y: 5.3), radius: 1.7, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-            p.addQuadCurve(to: CGPoint(x: 7, y: 7.3), control: CGPoint(x: 8.7, y: 6.4))
-            p.addLine(to: CGPoint(x: 7, y: 8.0))
         case .lines:
             for (y, end) in [(4.5, 9.75), (7.0, 9.75), (9.5, 7.75)] {
                 p.move(to: CGPoint(x: 4.25, y: y))
                 p.addLine(to: CGPoint(x: end, y: y))
             }
-        case .cross:
-            p.move(to: CGPoint(x: 4.9, y: 4.9))
-            p.addLine(to: CGPoint(x: 9.1, y: 9.1))
-            p.move(to: CGPoint(x: 9.1, y: 4.9))
-            p.addLine(to: CGPoint(x: 4.9, y: 9.1))
-        case .check:
-            p.move(to: CGPoint(x: 4.3, y: 7.3))
-            p.addLine(to: CGPoint(x: 6.2, y: 9.1))
-            p.addLine(to: CGPoint(x: 9.8, y: 5.0))
         case .bell:
             p.move(to: CGPoint(x: 7, y: 3.4))
             p.addCurve(to: CGPoint(x: 4.7, y: 8.2), control1: CGPoint(x: 5.2, y: 3.4), control2: CGPoint(x: 4.7, y: 5.2))
@@ -225,22 +176,7 @@ nonisolated private struct GlyphMark: Shape {
     }
 }
 
-/// Progress inside the ring, clockwise from the top: half for doing, three quarters for review.
-nonisolated private struct Pie: Shape {
-    let share: Double
-
-    func path(in rect: CGRect) -> Path {
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let radius = rect.width / 2 - Metric.glyphStroke * 2.25
-        var p = Path()
-        p.move(to: center)
-        p.addArc(center: center, radius: radius, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * share), clockwise: false)
-        p.closeSubpath()
-        return p
-    }
-}
-
-/// The task glyph for AppKit rows: the same family, drawn with Core Graphics.
+/// The task glyph for AppKit rows: the same Phosphor icons, tinted.
 class TaskGlyphView: NSView {
     var status = TaskStatus.todo { didSet { needsDisplay = true; setAccessibilityLabel(status.title) } }
     /// Blocked shows over the status: a red disc with a bar; blocked by a task, a red ring with one.
@@ -281,70 +217,18 @@ class TaskGlyphView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        let side = Metric.glyph
-        let rect = CGRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
-        let stroke = Metric.glyphStroke
-        func color(_ ns: NSColor) -> CGColor { (onSelection ? NSColor.alternateSelectedControlTextColor : ns).cgColor }
-        let ring = rect.insetBy(dx: stroke / 2, dy: stroke / 2)
-        func pie(_ share: CGFloat, _ ns: NSColor) {
-            let center = CGPoint(x: rect.midX, y: rect.midY)
-            let radius = side / 2 - stroke * 2.25
-            ctx.move(to: center)
-            ctx.addArc(center: center, radius: radius, startAngle: -.pi / 2, endAngle: -.pi / 2 + 2 * .pi * share, clockwise: false)
-            ctx.closePath()
-            ctx.setFillColor(color(ns))
-            ctx.fillPath()
-        }
-        ctx.setLineWidth(stroke)
-        if status != .done, hold == .blocked || hold == .blockedBy {
-            let bar = side * 0.24
-            if hold == .blocked {
-                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-                ctx.setFillColor(color(Ink.blockedNS))
-                ctx.fillEllipse(in: rect)
-                ctx.setBlendMode(.clear)
-            } else {
-                ctx.setStrokeColor(color(Ink.blockedNS))
-                ctx.strokeEllipse(in: ring)
+        let blocked = status != .done && (hold == .blocked || hold == .blockedBy)
+        let icon: KitIcon, color: NSColor
+        if blocked {
+            (icon, color) = (hold == .blocked ? .blockedOn : .blocked, Ink.blockedNS)
+        } else {
+            switch status {
+            case .backlog: (icon, color) = (.pending, .secondaryLabelColor)
+            case .todo: (icon, color) = (.ring, .secondaryLabelColor)
+            case .doing: (icon, color) = (.halfRing, Ink.doingNS)
+            case .done: (icon, color) = (.checkPassed, Ink.doneNS)
             }
-            ctx.setStrokeColor(color(Ink.blockedNS))
-            ctx.setLineCap(.round)
-            ctx.move(to: CGPoint(x: rect.midX - bar, y: rect.midY))
-            ctx.addLine(to: CGPoint(x: rect.midX + bar, y: rect.midY))
-            ctx.strokePath()
-            if hold == .blocked { ctx.endTransparencyLayer() }
-            return
         }
-        switch status {
-        case .backlog:
-            // Ten dashes that close evenly around the ring, as the SwiftUI glyph draws them.
-            let segment = .pi * ring.width / 10
-            ctx.setStrokeColor(color(.secondaryLabelColor))
-            ctx.setLineDash(phase: 0, lengths: [segment * 0.55, segment * 0.45])
-            ctx.strokeEllipse(in: ring)
-            ctx.setLineDash(phase: 0, lengths: [])
-        case .todo:
-            ctx.setStrokeColor(color(.secondaryLabelColor))
-            ctx.strokeEllipse(in: ring)
-        case .doing:
-            ctx.setStrokeColor(color(Ink.doingNS))
-            ctx.strokeEllipse(in: ring)
-            pie(0.5, Ink.doingNS)
-        case .done:
-            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-            ctx.setFillColor(color(Ink.doneNS))
-            ctx.fillEllipse(in: rect)
-            ctx.setBlendMode(.clear)
-            ctx.setLineCap(.round)
-            ctx.setLineJoin(.round)
-            // The check of GlyphMark, at the glyph's zoom.
-            let scale = side / 14
-            ctx.move(to: CGPoint(x: rect.minX + 4.3 * scale, y: rect.minY + 7.3 * scale))
-            ctx.addLine(to: CGPoint(x: rect.minX + 6.2 * scale, y: rect.minY + 9.1 * scale))
-            ctx.addLine(to: CGPoint(x: rect.minX + 9.8 * scale, y: rect.minY + 5.0 * scale))
-            ctx.strokePath()
-            ctx.endTransparencyLayer()
-        }
+        icon.nsImage(box: Metric.glyphBox)?.tinted(onSelection ? .alternateSelectedControlTextColor : color).drawCentered(in: bounds)
     }
 }
