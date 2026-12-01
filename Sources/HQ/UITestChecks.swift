@@ -2584,6 +2584,43 @@ extension UITest {
         }
         await check("a top-level task with no subtasks is a one-line card: its title semibold on the glyph's line, a root card's height, a card's radius",
                     oneLine(), "big \(coordinator.isBig(id)) height \(cardHeight()) radius \(String(describing: shape()?.radius)) font \(String(describing: cell()?.title.font))")
+        // What shows under its line keeps the root card's padding below it.
+        func under(_ view: (TaskCell) -> NSView?) -> Bool {
+            guard let cell = cell() else { return false }
+            cell.layoutSubtreeIfNeeded()
+            guard let frame = view(cell)?.frame, view(cell)?.isHidden == false else { return false }
+            return frame.minY >= cell.glyph.frame.maxY && frame.maxY <= cell.bounds.height - Metric.rootCardPadding + 0.5
+        }
+        model.block(id, reason: "Waiting on the storage team")
+        await check("blocked: its reason under its line, a reason line taller, its padding kept below",
+                    under { $0.reason } && abs(cardHeight() - rootHeight - Metric.reasonLine) < 0.5,
+                    "height \(cardHeight()) reason \(String(describing: cell()?.reason.frame))")
+        model.unblock(id)
+        model.setDescription(id, "Why it matters, in a line.")
+        model.toggleDescription(id)
+        await check("its description shown: under its line, its padding kept below", under { $0.descriptionHost } && cardHeight() > rootHeight,
+                    "height \(cardHeight()) description \(String(describing: cell()?.descriptionHost?.frame))")
+        model.toggleDescription(id)
+        await check("and hidden: a root card's height again", oneLine(), "height \(cardHeight())")
+        // A drag over the top edge of the root card under it: the line in the gap between the two.
+        if let next = model.addTask(after: id, title: "Loose neighbour") {
+            await ui.settle(0.3)
+            let kids = coordinator.snapshot.children(of: .header).filter { if case .task = $0 { true } else { false } }
+            let nextRow = outline.row(forItem: coordinator.node(.task(next.id)))
+            if let index = kids.firstIndex(of: .task(next.id)), let above = outline.cardFrame(ofRow: row()), let below = outline.cardFrame(ofRow: nextRow) {
+                let probe = FakeDrag(tasks: [id], source: outline, at: outline.convert(NSPoint(x: below.midX, y: below.minY + 2), to: nil))
+                let operation = coordinator.outlineView(outline, validateDrop: probe, proposedItem: coordinator.node(.header), proposedChildIndex: index)
+                let line = outline.cardsView.dropLine
+                await check("over the top edge of the next root card, a line in the gap between them", operation == .move
+                            && line.map { $0.minY >= above.maxY - 0.5 && $0.maxY <= below.minY + 0.5 && abs($0.minX - below.minX) < 1 } == true,
+                            "line \(String(describing: line)) above \(above) below \(below)")
+                coordinator.dragEnded()
+            } else {
+                await check("two root cards one under the other", false, "\(kids)")
+            }
+            _ = model.deleteTasks([next.id], tell: false)
+            await ui.settle(0.3)
+        }
         guard let step = model.addSubtask(to: id, title: "Its first step") else { return await check("a first subtask", false) }
         await check("its first subtask makes it a story's big card, its title under its first line",
                     coordinator.isBig(id) && cardHeight() > Metric.outlineRow + Metric.bigTitleLine && !titleOnFirstLine()
