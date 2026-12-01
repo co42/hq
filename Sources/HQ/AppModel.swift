@@ -174,7 +174,6 @@ final class AppModel {
     /// Every session HQ heard of. Saved a second after a change.
     var sessions: [SessionItem] = [] {
         didSet {
-            outputsCache = nil
             lookupCache = nil
             sessionsVersion += 1
             syncMenuSoon()
