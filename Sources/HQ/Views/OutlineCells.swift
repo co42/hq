@@ -570,18 +570,29 @@ final class TaskCell: NSTableCellView {
     /// Where the lines under the first start: after the face and the status glyph.
     static var titleX: CGFloat { faceSlot + Metric.glyphSlot + Space.sm }
 
+    /// A card's size: a subtask's line, a top-level task's taller line, a story's big card.
+    enum Size { case line, root, big }
+
     /// Where a card's first line sits, from the card's top.
-    static func lineTop(big: Bool) -> CGFloat { big ? Metric.bigCardPadding : (Metric.outlineRow - Metric.cardLine) / 2 }
+    static func lineTop(_ size: Size) -> CGFloat {
+        switch size {
+        case .line: (Metric.outlineRow - Metric.cardLine) / 2
+        case .root: Metric.rootCardPadding
+        case .big: Metric.bigCardPadding
+        }
+    }
 
     /// What a card shows, top to bottom.
     struct Stack: Equatable {
-        var big = false
+        var size = Size.line
         var reason = false
         var story = false
 
+        var big: Bool { size == .big }
+
         /// The card's height, its description left out.
         var height: CGFloat {
-            var height = TaskCell.lineTop(big: big) * 2 + Metric.cardLine
+            var height = TaskCell.lineTop(size) * 2 + Metric.cardLine
             if big { height += Space.xs + Metric.bigTitleLine }
             if reason { height += Metric.reasonLine }
             if story { height += Space.xs + Metric.storyLine }
@@ -589,12 +600,12 @@ final class TaskCell: NSTableCellView {
         }
 
         /// Where the description starts, under the rest.
-        var descriptionTop: CGFloat { height - TaskCell.lineTop(big: big) }
+        var descriptionTop: CGFloat { height - TaskCell.lineTop(size) }
     }
 
-    static func stack(_ model: AppModel, _ id: Int, big: Bool, description: Bool) -> Stack {
-        Stack(big: big, reason: reason(model, id) != nil,
-              story: big && showsStory(model, id))
+    static func stack(_ model: AppModel, _ id: Int, size: Size, description: Bool) -> Stack {
+        Stack(size: size, reason: reason(model, id) != nil,
+              story: size == .big && showsStory(model, id))
     }
 
     /// A top-level task with subtasks: its story's progress shows under its title.
@@ -721,8 +732,9 @@ final class TaskCell: NSTableCellView {
         self.id = id
         title.task = id
         title.delegate = coordinator
-        let big = coordinator.isBig(id)
-        title.font = big ? KitType.storyTitle.nsFont : KitType.title.nsFont
+        let size = coordinator.size(of: id)
+        let big = size == .big
+        title.font = (big ? KitType.storyTitle : size == .root ? KitType.titleStrong : KitType.title).nsFont
         title.textColor = task.status == .done ? Ink.secondaryTextNS : Ink.textNS
         // A title being edited keeps what's typed.
         if title.currentEditor() == nil, title.stringValue != task.title { title.stringValue = task.title }
@@ -737,7 +749,7 @@ final class TaskCell: NSTableCellView {
         reason.stringValue = because ?? ""
         reason.toolTip = because
         shownDescription = coordinator.descriptionShown(id)
-        stack = Self.stack(model, id, big: big, description: shownDescription)
+        stack = Self.stack(model, id, size: size, description: shownDescription)
         if stack.story {
             let view = AnyView(StorySummary(id: id).environment(model))
             if let storyHost { storyHost.rootView = view } else {
@@ -869,7 +881,7 @@ final class TaskCell: NSTableCellView {
         super.layout()
         let slot = Metric.glyphSlot
         let big = stack.big
-        let top = gap + Self.lineTop(big: big)
+        let top = gap + Self.lineTop(stack.size)
         let line = Metric.cardLine
         func centered(_ height: CGFloat) -> CGFloat { top + (line - height) / 2 }
         glyph.frame = NSRect(x: Self.faceSlot, y: centered(slot), width: slot, height: slot)
@@ -961,7 +973,7 @@ final class TaskCell: NSTableCellView {
         if let descriptionHost {
             let start = gap + stack.descriptionTop
             descriptionHost.frame = NSRect(x: underX, y: start, width: max(bounds.width - underX, 0),
-                                           height: max(bounds.height - start - Self.lineTop(big: big), 0))
+                                           height: max(bounds.height - start - Self.lineTop(stack.size), 0))
         }
         plate.frame = bounds
         plate.spots = plateSpots()

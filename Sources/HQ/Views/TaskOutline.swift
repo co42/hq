@@ -451,7 +451,7 @@ final class TaskOutlineView: NSOutlineView {
     /// Where a card's first line sits, from its top.
     func lineTop(ofRow row: Int) -> CGFloat {
         guard let id = (item(atRow: row) as? OutlineNode)?.task, let coordinator else { return 0 }
-        return TaskCell.lineTop(big: coordinator.isBig(id))
+        return TaskCell.lineTop(coordinator.size(of: id))
     }
 
     /// The face, in its slot at the card's left, before the status glyph (2026-11-10).
@@ -907,6 +907,9 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
 
     /// A story: its big card.
     func isBig(_ id: Int) -> Bool { plan.big.contains(id) }
+
+    /// A card's size: a story's big card, a top-level task's taller line (2026-12-01, T-864), a subtask's line.
+    func size(of id: Int) -> TaskCell.Size { isBig(id) ? .big : plan.depth[id] == 0 ? .root : .line }
 
     /// The padding left and right inside a task's card: one for every card; a top-level task with no tray of its own
     /// takes a story's tray too, so every story's glyph, title and end line up (2026-11-10).
@@ -1519,7 +1522,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     /// A task's face, on its card's first line.
     private func dress(_ faces: FacesCell, _ id: Int) {
         faces.gap = gap(of: id)
-        faces.lineTop = TaskCell.lineTop(big: isBig(id))
+        faces.lineTop = TaskCell.lineTop(size(of: id))
         faces.show(model: model, id: id)
     }
 
@@ -1564,7 +1567,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     private func height(of id: Int) -> CGFloat {
         let big = isBig(id)
         let shown = descriptionShown(id)
-        let line = TaskCell.stack(model, id, big: big, description: shown).height
+        let line = TaskCell.stack(model, id, size: size(of: id), description: shown).height
         guard shown else { return line }
         let task = model.task(id)
         let editing = model.editingDescription == id

@@ -355,6 +355,8 @@ nonisolated enum Metric {
     static var cardPadding: CGFloat { 12 * Zoom.factor }
     /// A top-level task's big card: its padding all around.
     static var bigCardPadding: CGFloat { 14 * Zoom.factor }
+    /// A top-level task's one-line card: its padding above and below its line (2026-12-01, T-864).
+    static var rootCardPadding: CGFloat { 12 * Zoom.factor }
     /// A big card's title line, under its first line.
     static var bigTitleLine: CGFloat { 24 * Zoom.factor }
     /// A subtask's card, in from its parent's (but a story's own subtasks).
