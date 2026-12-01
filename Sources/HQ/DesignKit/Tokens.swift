@@ -257,17 +257,17 @@ nonisolated enum Metric {
     static var pageMarginNarrow: CGFloat { 20 * Zoom.factor }
     /// Below this window width the page takes the narrow margins.
     static var narrowWindow: CGFloat { 900 * Zoom.factor }
-    /// Session cards: fixed height, two columns from this content width.
+    /// Session cards: fixed height; as many columns as cards of at least `cardMin` fit, `cardColumns` at most (T-901).
     static var card: CGFloat { 68 * Zoom.factor }
     static var cardGap: CGFloat { 12 * Zoom.factor }
-    static var twoColumns: CGFloat { 1060 * Zoom.factor }
+    static var cardMin: CGFloat { 340 * Zoom.factor }
+    static let cardColumns = 4
     /// A team on its card: the faces in its tray, the toggle after them, their state badges.
     static var faceTeam: CGFloat { 26 * Zoom.factor }
     static var teamToggle: CGFloat { 26 * Zoom.factor }
     static var teamBadge: CGFloat { 13 * Zoom.factor }
-    /// The name keeps at least this much beside a team's faces, and the time over the state takes about this much.
+    /// A card's chips keep at least this much beside its team's faces.
     static var teamName: CGFloat { 190 * Zoom.factor }
-    static var cardState: CGFloat { 110 * Zoom.factor }
     /// An open team's rows: their height, their face, and how far each level sits in.
     static var teamRow: CGFloat { 34 * Zoom.factor }
     static var faceTeamRow: CGFloat { 24 * Zoom.factor }

@@ -105,14 +105,18 @@ extension UITest {
         await ui.until { leadCard.tray != .zero }
         guard let content = leadCard.content else { return await check("the team card's content", false) }
         let spots = SessionCard.traySpots(content, in: leadCard.tray)
-        await check("at rest, the team's faces in their order and its toggle", spots.faces.map(\.id) == team && spots.toggle.minX > spots.faces.last?.rect.maxX ?? 0,
-                    "\(spots.faces.count) faces")
+        // A narrow card shows the first faces and "+N", the one that needs the user among them (T-901).
+        let asking = team[2]
+        let shown = SessionCard.trayFaces(content).shown.map(\.id)
+        await check("at rest, the team's faces in their order, the one that needs the user among them, and its toggle",
+                    spots.faces.map(\.id) == shown && shown == team.filter(shown.contains) && shown.contains(asking) && shown.count >= 2
+                    && spots.toggle.minX > spots.faces.last?.rect.maxX ?? 0, "\(spots.faces.count) faces of \(team.count)")
 
         // A small face focuses its terminal, as every face does; nothing is selected.
-        let asking = team[2]
+        guard let askingFace = spots.faces.first(where: { $0.id == asking }) else { return await check("the asking session's face in the tray", false) }
         model.selectSection(nil)
         let logged = model.ghosttyLog.count
-        await press(collection, at: center(spots.faces[2].rect, in: leadCard), ui)
+        await press(collection, at: center(askingFace.rect, in: leadCard), ui)
         await check("a click on a team's face focuses that session's terminal, and selects nothing",
                     model.ghosttyLog.count == logged + 1 && model.ghosttyLog.last == "focus \(model.session(asking)?.tty ?? "-")" && model.selectedSession == nil,
                     "\(model.ghosttyLog.suffix(1))")

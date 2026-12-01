@@ -57,8 +57,10 @@ struct SessionGrid: NSViewRepresentable {
     var link = GridLink()
     @Environment(AppModel.self) private var model
 
-    /// Two columns from 1060 pt of content, one below (2026-11-10).
-    static func columns(for width: CGFloat) -> Int { width >= Metric.twoColumns ? 2 : 1 }
+    /// As many columns as cards of at least 340 pt fit with their gaps, 4 at most (2026-12-01, T-901, Co).
+    static func columns(for width: CGFloat) -> Int {
+        min(Metric.cardColumns, max(1, Int((width + Metric.cardGap) / (Metric.cardMin + Metric.cardGap))))
+    }
 
     static func itemWidth(_ width: CGFloat) -> CGFloat {
         let columns = CGFloat(columns(for: width))
