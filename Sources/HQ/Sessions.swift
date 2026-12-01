@@ -522,8 +522,12 @@ extension AppModel {
     var closedSessions: [SessionItem] {
         let recent = now.addingTimeInterval(-14 * 86_400)
         let tree = sessionTree
-        return sessions.filter { ($0.closedAt ?? .distantPast) >= recent && !tree.isShown($0.id) }
+        let versions = [sessionsVersion, tasksVersion]
+        if let closedCache, closedCache.versions == versions, closedCache.recent == recent { return closedCache.closed }
+        let closed = sessions.filter { ($0.closedAt ?? .distantPast) >= recent && !tree.isShown($0.id) }
             .sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
+        closedCache = (versions, recent, closed)
+        return closed
     }
 
     /// Tasks a session works on.

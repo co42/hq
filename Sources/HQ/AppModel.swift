@@ -266,6 +266,7 @@ final class AppModel {
             Zoom.factor = zoom
             KitType.resetFonts()
             remember(Double(zoom), as: "view.zoom")
+            updateWideWindow()
             syncMenu()
         }
     }
@@ -486,8 +487,15 @@ final class AppModel {
     var pluginError: String?
     var quickOpenQuery = ""
     var quickOpenIndex = 0
-    /// The window's content size: the modal is sized from it.
-    var windowSize = CGSize.zero
+    /// The window's content size: the modal is sized from it. The page reads `wideWindow`, which changes far less often (T-891).
+    var windowSize = CGSize.zero { didSet { updateWideWindow() } }
+    /// The window has room for the section bar in its toolbar.
+    private(set) var wideWindow = false
+
+    func updateWideWindow() {
+        let wide = windowSize.width >= Metric.sectionBarWindow
+        if wide != wideWindow { wideWindow = wide }
+    }
     /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
     var settingsTab: SettingsTab = SettingsTab(rawValue: Prefs.defaults.string(forKey: "settings.tab") ?? "") ?? .general {
         didSet { Prefs.defaults.set(settingsTab.rawValue, forKey: "settings.tab") }
@@ -551,6 +559,8 @@ final class AppModel {
     /// The grid's sessions and the teams, by sessions' and tasks' versions: an empty session leaves the grid by its tasks (T-891).
     @ObservationIgnored var gridCache: (versions: [Int], grid: [SessionItem])?
     @ObservationIgnored var sessionTreeCache: (versions: [Int], tree: SessionTree)?
+    /// Closed Sessions, by the same versions and the clock.
+    @ObservationIgnored var closedCache: (versions: [Int], recent: Date, closed: [SessionItem])?
     /// The tasks each session works on, by tasks' version.
     @ObservationIgnored var sessionTasksCache: (version: Int, tasks: [String: [Int]])?
     /// Each item's project (`projectLookup`): emptied when what it reads changes.

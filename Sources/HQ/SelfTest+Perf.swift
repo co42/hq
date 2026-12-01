@@ -40,6 +40,20 @@ extension SelfTest {
         session.toolInput = nil
         model.put(session)
     }
+
+    /// A resize redraws the page, not the window's view and its toolbar, which read only whether the section bar fits (T-891).
+    static func resizePerfChecks(_ model: AppModel) {
+        let size = model.windowSize
+        defer { model.windowSize = size }
+        let wide = Metric.sectionBarWindow
+        model.windowSize = CGSize(width: wide + 200, height: 800)
+        let redrawn = PerfFlag()
+        withObservationTracking { _ = model.wideWindow } onChange: { redrawn.on = true }
+        for step in 1...30 { model.windowSize = CGSize(width: wide + 200 + CGFloat(step) * 10, height: 800) }
+        check("30 resize steps above the section bar's width leave the window's view and its toolbar alone", !redrawn.on && model.wideWindow)
+        model.windowSize = CGSize(width: wide - 10, height: 800)
+        check("narrower than the section bar, the toolbar is redrawn without it", redrawn.on && !model.wideWindow)
+    }
 }
 
 /// Set once an observed value changes.

@@ -55,6 +55,7 @@ enum SelfTest {
             projectChecks(model)
             projectCostChecks(model)
             pagePerfChecks(model)
+            resizePerfChecks(model)
             projectManageChecks(model)
             await sessionChecks(model)
             await sessionFixChecks(model)

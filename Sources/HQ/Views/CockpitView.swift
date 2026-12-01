@@ -6,17 +6,10 @@ import SwiftUI
 /// Backlog, top to bottom, on a canvas with the sky at its top; the section bar sits in the toolbar.
 struct CockpitView: View {
     @Environment(AppModel.self) private var model
-    /// The width the scroll view gives the page: a scroll bar shown always takes some of the window's (T-436).
-    @State private var visible: CGFloat = 0
     /// The SwiftUI section with the keyboard.
     @FocusState private var keyboard: PageSection?
     /// Each section's top in the scroll view, and the section in view: only the section bar reads it, so scrolling never redraws the page.
     @State private var tops = SectionTops()
-    /// Room at the page's end for an open team's card that reaches past it: only the page's end observes it.
-    @State private var end = PageEnd()
-    /// The page's visible top under the toolbar, where a section's header pins.
-    @State private var pinTop: CGFloat = 0
-    /// A section's header is pinned: its band joins the toolbar, whose own background hides.
 
     /// The column's leading inset and width: centered on the 4 pt grid, at most `pageMax` wide.
     static func column(_ visible: CGFloat) -> (inset: CGFloat, width: CGFloat) {
@@ -25,91 +18,25 @@ struct CockpitView: View {
         return (inset, max(min(visible - inset * 2, Metric.pageMax), 0))
     }
 
+    // The window and its toolbar: a resize or a session's change redraws the page inside it, not these (T-891).
     var body: some View {
-        let _ = PerfCount.count("page body")
+        let _ = PerfCount.count("window body")
         @Bindable var model = model
         // Sizes read `Zoom.factor`, which SwiftUI doesn't observe: read here, each step makes the page again at once.
         let zoom = model.zoom
-        let column = Self.column(visible)
         ScrollViewReader { scroller in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.xxl + Space.xs) {
-                    PageTitle()
-                    SessionsSection(width: column.width)
-                        .pinsItsHeader()
-                        .modifier(SectionTop(section: .sessions, tops: tops))
-                        // An open team's card floats over the next sections.
-                        .zIndex(1)
-                    PullRequestsSection()
-                        .sectionKeys(.pullRequests, focus: $keyboard)
-                        .pinsItsHeader()
-                        .modifier(SectionTop(section: .pullRequests, tops: tops))
-                        // Its header pinned, the team cards are gone under the toolbar: an open one folds, never over the header.
-                        .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -0.5 } action: { if $0 { model.foldTeam() } }
-                    TasksSection(width: column.width)
-                        .pinsItsHeader()
-                        .modifier(SectionTop(section: .tasks, tops: tops))
-                    FilesSection(width: column.width)
-                        .sectionKeys(.files, focus: $keyboard)
-                        .pinsItsHeader()
-                        .modifier(SectionTop(section: .files, tops: tops))
+            PageScroll(tops: tops, keyboard: $keyboard, scroller: scroller, zoom: zoom)
+                // One row (T-326): the section bar sits in the toolbar, while the window has room for it.
+                .toolbar {
+                    CockpitToolbar(tops: tops, sections: model.wideWindow, zoom: zoom) { section in
+                        tops.hold(section)
+                        withAnimation(Motion.glide) { scroller.scrollTo(SectionTop.id(section), anchor: .top) }
+                    }
                 }
-                .environment(\.pinLine, PinLine(bar: pinTop, inset: column.inset, width: visible, gap: Space.xxl + Space.xs, mood: model.skyMood))
-                .frame(width: column.width, alignment: .leading)
-                .uiTestAnchor("page-column")
-                .coordinateSpace(.named(PageEnd.space))
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { end.content = $0 }
-                .onPreferenceChange(OpenTeamBottom.self) { end.openBottom = $0 }
-                .padding(.leading, column.inset)
-                .padding(.top, Metric.pageTitleTop)
-                .padding(.bottom, Space.section + end.overflow)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // The clip view's width, from AppKit: a scroll bar shown always takes its room even when SwiftUI keeps the content wider.
-                .background(ClipWidth { width in if abs(width - visible) >= 1 { visible = width } })
-                .contentShape(Rectangle())
-                .onTapGesture { model.selectSection(nil) }
-                .gridArea("page", inset: 0)
-                .controlSize(Zoom.controlSize(zoom))
-                .id(zoom)
-            }
-            .scrollEdgeEffectStyle(.soft, for: .top)
-            // The toolbar has no background of its own: its glass floats over the sky, and a pinned header's band (T-800).
-            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, top in pinTop = top }
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentSize.height > geometry.visibleRect.height + 1 && geometry.visibleRect.maxY >= geometry.contentSize.height - 2
-            } action: { _, bottom in
-                tops.atBottom = bottom
-                tops.update()
-            }
-            // The keyboard selected a row out of view: the page brings it in.
-            .onChange(of: model.scrollTarget) { _, target in
-                guard let target else { return }
-                model.scrollTarget = nil
-                scroller.scrollTo(target)
-            }
-            .safeAreaBar(edge: .top, spacing: 0) {
-                if let problem = model.problem {
-                    InlineBanner(message: problem.message, detail: problem.detail, actionTitle: problem.fixTitle) { model.fix(problem) }
-                        .frame(width: column.width)
-                        .uiTestAnchor("problem-banner")
-                        .padding(.leading, column.inset)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, Space.sm)
-                        .id(zoom)
-                }
-            }
-            // One row (T-326): the section bar sits in the toolbar, while the window has room for it.
-            .toolbar {
-                CockpitToolbar(tops: tops, sections: model.windowSize.width >= Metric.sectionBarWindow, zoom: zoom) { section in
-                    tops.hold(section)
-                    withAnimation(Motion.glide) { scroller.scrollTo(SectionTop.id(section), anchor: .top) }
-                }
-            }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { model.windowSize = $0 }
         .background(alignment: .top) {
-            CanvasView(mood: model.skyMood)
+            PageSky()
             .id(zoom)
             .ignoresSafeArea()
         }
@@ -120,6 +47,100 @@ struct CockpitView: View {
             ModalHost()
         }
         .sheet(isPresented: $model.showSetup) { SetupSheet().id(zoom) }
+    }
+}
+
+/// The canvas behind the page, in the sky's mood: its own view, so a change of mood redraws only the sky.
+private struct PageSky: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View { CanvasView(mood: model.skyMood) }
+}
+
+/// The page's scroll view: its column follows the window's width, its sections top to bottom.
+private struct PageScroll: View {
+    let tops: SectionTops
+    var keyboard: FocusState<PageSection?>.Binding
+    let scroller: ScrollViewProxy
+    let zoom: CGFloat
+    @Environment(AppModel.self) private var model
+    /// The width the scroll view gives the page: a scroll bar shown always takes some of the window's (T-436).
+    @State private var visible: CGFloat = 0
+    /// Room at the page's end for an open team's card that reaches past it: only the page's end observes it.
+    @State private var end = PageEnd()
+    /// The page's visible top under the toolbar, where a section's header pins.
+    @State private var pinTop: CGFloat = 0
+
+    var body: some View {
+        let _ = PerfCount.count("page body")
+        let column = CockpitView.column(visible)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.xxl + Space.xs) {
+                PageTitle()
+                SessionsSection(width: column.width)
+                    .pinsItsHeader()
+                    .modifier(SectionTop(section: .sessions, tops: tops))
+                    // An open team's card floats over the next sections.
+                    .zIndex(1)
+                PullRequestsSection()
+                    .sectionKeys(.pullRequests, focus: keyboard)
+                    .pinsItsHeader()
+                    .modifier(SectionTop(section: .pullRequests, tops: tops))
+                    // Its header pinned, the team cards are gone under the toolbar: an open one folds, never over the header.
+                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -0.5 } action: { if $0 { model.foldTeam() } }
+                TasksSection(width: column.width)
+                    .pinsItsHeader()
+                    .modifier(SectionTop(section: .tasks, tops: tops))
+                FilesSection(width: column.width)
+                    .sectionKeys(.files, focus: keyboard)
+                    .pinsItsHeader()
+                    .modifier(SectionTop(section: .files, tops: tops))
+            }
+            .environment(\.pinLine, PinLine(bar: pinTop, inset: column.inset, width: visible, gap: Space.xxl + Space.xs, mood: model.skyMood))
+            .frame(width: column.width, alignment: .leading)
+            .uiTestAnchor("page-column")
+            .coordinateSpace(.named(PageEnd.space))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { end.content = $0 }
+            .onPreferenceChange(OpenTeamBottom.self) { end.openBottom = $0 }
+            .padding(.leading, column.inset)
+            .padding(.top, Metric.pageTitleTop)
+            .padding(.bottom, Space.section + end.overflow)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // The clip view's width, from AppKit: a scroll bar shown always takes its room even when SwiftUI keeps the content wider.
+            .background(ClipWidth { width in if abs(width - visible) >= 1 { visible = width } })
+            .contentShape(Rectangle())
+            .onTapGesture { model.selectSection(nil) }
+            .gridArea("page", inset: 0)
+            .controlSize(Zoom.controlSize(zoom))
+            .id(zoom)
+        }
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        // The toolbar has no background of its own: its glass floats over the sky, and a pinned header's band (T-800).
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, top in pinTop = top }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentSize.height > geometry.visibleRect.height + 1 && geometry.visibleRect.maxY >= geometry.contentSize.height - 2
+        } action: { _, bottom in
+            tops.atBottom = bottom
+            tops.update()
+        }
+        // The keyboard selected a row out of view: the page brings it in.
+        .onChange(of: model.scrollTarget) { _, target in
+            guard let target else { return }
+            model.scrollTarget = nil
+            scroller.scrollTo(target)
+        }
+        .safeAreaBar(edge: .top, spacing: 0) {
+            if let problem = model.problem {
+                InlineBanner(message: problem.message, detail: problem.detail, actionTitle: problem.fixTitle) { model.fix(problem) }
+                    .frame(width: column.width)
+                    .uiTestAnchor("problem-banner")
+                    .padding(.leading, column.inset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, Space.sm)
+                    .id(zoom)
+            }
+        }
     }
 }
 
