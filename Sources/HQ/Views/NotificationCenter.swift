@@ -29,7 +29,7 @@ struct NotificationCenterView: View {
                 }
                 if !blocked.isEmpty || !reviews.isEmpty || !needs.isEmpty {
                     ModalGroup(title: "Needs You · \(blocked.count + reviews.count + needs.count)") {
-                        NoticeCards {
+                        NoticeCards(name: "needs") {
                             ForEach(blocked) { session in
                                 BlockedRow(session: session, selected: model.noticeSelection == key(session), active: focused, expanded: expanded(key(session)))
                                     .id(key(session))
@@ -41,11 +41,11 @@ struct NotificationCenterView: View {
                     }
                 }
                 if !updates.isEmpty {
-                    ModalGroup(title: "Updates · \(updates.count)") { NoticeCards { ForEach(updates) { notice in row(notice) } } }
+                    ModalGroup(title: "Updates · \(updates.count)") { NoticeCards(name: "updates") { ForEach(updates) { notice in row(notice) } } }
                 }
                 if !later.isEmpty || !laterReviews.isEmpty {
                     ModalGroup(title: "Later · \(later.count + laterReviews.count)") {
-                        NoticeCards {
+                        NoticeCards(name: "later") {
                             ForEach(laterReviews, id: \.item.url) { entry in reviewRow(entry.item, until: entry.until) }
                             ForEach(later) { notice in row(notice) }
                         }
@@ -53,7 +53,7 @@ struct NotificationCenterView: View {
                 }
                 if !earlier.isEmpty {
                     ModalGroup(title: "Earlier · \(earlier.count)", open: Binding(get: { model.earlierOpen }, set: { model.earlierOpen = $0 })) {
-                        NoticeCards {
+                        NoticeCards(name: "earlier") {
                             ForEach(shownEarlier(earlier)) { notice in row(notice) }
                             if earlier.count > Self.earlierShown {
                                 Button(allEarlier ? "Show Fewer" : "Show \(earlier.count - Self.earlierShown) More") { allEarlier.toggle() }
@@ -581,12 +581,14 @@ struct ReminderEditor: View {
     }
 }
 
-/// A section's cards, as tasks' are: 8 pt apart (T-458).
+/// A section's cards, as tasks' are: 8 pt apart (T-458). None reaches past the column (T-877).
 private struct NoticeCards<Content: View>: View {
+    let name: String
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.sm) { content }
+            .gridArea("notices-\(name)", inset: 0, within: "modal-column")
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -603,7 +605,8 @@ private struct MoreToggle: View {
     }
 }
 
-/// What a card links, on one line: the chips that fit, then "+3", a menu of the rest.
+/// What a card links, on one line: the chips that fit, then "+3", a menu of the rest. The first chip alone is cut to the
+/// line, its tooltip has the rest (T-877).
 private struct ChipLine: View {
     let routes: [ModalRoute]
     let notice: Notice?
@@ -611,15 +614,19 @@ private struct ChipLine: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            ForEach(Array(stride(from: routes.count, through: 1, by: -1)), id: \.self) { shown in
-                HStack(spacing: Space.xs) {
-                    ForEach(routes.prefix(shown), id: \.self) { NoticeChip(route: $0, notice: notice) }
-                    if shown < routes.count { more(Array(routes.dropFirst(shown))) }
-                }
-                .fixedSize()
+            ForEach(Array(stride(from: routes.count, through: 2, by: -1)), id: \.self) { shown in
+                chips(shown).fixedSize()
             }
+            chips(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func chips(_ shown: Int) -> some View {
+        HStack(spacing: Space.xs) {
+            ForEach(routes.prefix(shown), id: \.self) { NoticeChip(route: $0, notice: notice) }
+            if shown < routes.count { more(Array(routes.dropFirst(shown))) }
+        }
     }
 
     private func more(_ rest: [ModalRoute]) -> some View {

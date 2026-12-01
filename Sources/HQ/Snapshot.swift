@@ -387,6 +387,19 @@ enum Snapshot {
                 model.noticeSelection = cut.id.uuidString
                 model.openCenter()
             },
+            // Later, scrolled to: a reminder linking a Slack message whose first line runs for a paragraph; its chip is cut and
+            // the card keeps the column's width (T-877).
+            Page(name: "modal-notifications-later", capture: .sheet) { model in
+                reset(model)
+                _ = model.remind("Answer Julien before the freeze", at: ReminderTime.date(.tomorrow, now: model.now), level: .update,
+                                 links: [ModalRoute.slack(SlackService.longFixtureLink).selectionKey])
+                model.openCenter()
+                await ready()
+                if let scroll = PerfOpen.sheetScroll(model), let document = scroll.documentView {
+                    scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, document.frame.height - scroll.contentView.bounds.height)))
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                }
+            },
             Page(name: "modal-session-question", capture: .sheet) { reset($0); $0.open(.session("250a8563-5c74-4592-a463-b41398dc5b55")) },
             Page(name: "modal-session-plan", capture: .sheet) { reset($0); $0.open(.session("83b6ab7a-8155-40ac-b149-16e2b8313b81")) },
             Page(name: "modal-file", capture: .sheet) { model in reset(model); if let file = model.files.first { model.open(.file(file.id)) } },
