@@ -29,6 +29,33 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
         }
     }
 
+    /// How many of its checks passed, failed and still run, every one counted.
+    public struct CheckCount: Sendable, Hashable, Codable {
+        public var passed = 0
+        public var failed = 0
+        public var running = 0
+
+        public var total: Int { passed + failed + running }
+
+        /// Failed over running over passed.
+        public var state: Checks { failed > 0 ? .failed : running > 0 ? .running : passed > 0 ? .passed : .none }
+
+        mutating func add(_ checks: Checks, _ n: Int) {
+            switch checks {
+            case .passed: passed += n
+            case .failed: failed += n
+            case .running: running += n
+            case .none: break
+            }
+        }
+
+        public init(passed: Int = 0, failed: Int = 0, running: Int = 0) {
+            self.passed = passed
+            self.failed = failed
+            self.running = running
+        }
+    }
+
     public struct Check: Sendable, Hashable, Codable {
         public var name: String
         public var checks: Checks
@@ -68,7 +95,10 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
     public var reviewRequested: Bool
     public var mine: Bool
     public var body: String?
+    /// Its first checks, for their names: GitHub sends 30 at most.
     public var checkRuns: [Check]
+    /// All its checks by state, the review checks left out; nil from a cache written before HQ counted them.
+    public var checkCount: CheckCount?
     /// Its latest reviews and comments, newest last: what the notification center tells about.
     public var activity: [Activity] = []
 
@@ -230,10 +260,15 @@ public enum GitHubQuery {
           comments(last: 5) { nodes { author { __typename login } createdAt bodyText url } }
           timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 10) { nodes { ... on ReviewRequestedEvent {
             createdAt requestedReviewer { __typename ... on User { login } } } } }
-          commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state contexts(first: 30) { nodes {
+          commits(last: 1) { nodes { commit { committedDate \(reviewStatuses) statusCheckRollup { state contexts(first: 30) {
+            checkRunCountsByState { state count } statusContextCountsByState { state count } nodes {
             __typename ... on CheckRun { name conclusion status } ... on StatusContext { context state } } } } } } }
         }
         """
+
+    /// The review checks' own states, asked by name: the first 30 contexts may not hold them.
+    static let reviewStatuses = "status { " + reviewChecks.enumerated().map { "review\($0): context(name: \(quoted($1))) { state }" }
+        .joined(separator: " ") + " }"
 
     /// The answers to `queries(linked:)`, in any order, read as one: `urls` are the linked URLs they covered.
     public static func parse(_ answers: [Data], linked urls: [String], now: Date = .now) throws -> GitHubSnapshot {
@@ -346,22 +381,42 @@ public enum GitHubQuery {
             if let name = context["context"] as? String { return GitHubItem.Check(name: name, checks: checks(context["state"] as? String)) }
             return nil
         }
+        item.checkRuns.removeAll { reviewChecks.contains($0.name) }
+        guard let connection = rollup?["contexts"] as? [String: Any],
+              connection["checkRunCountsByState"] != nil || connection["statusContextCountsByState"] != nil else { return item }
+        var count = checkCount(connection)
         // A check that waits for a review, not on the code, would read "running" until someone reviews (T-822).
-        if item.checkRuns.contains(where: { reviewChecks.contains($0.name) }) {
-            item.checkRuns.removeAll { reviewChecks.contains($0.name) }
-            if item.checks == .running { item.checks = Self.rollup(item.checkRuns) }
+        let statuses = commit?["status"] as? [String: Any]
+        let reviewStates = reviewChecks.indices.compactMap { (statuses?["review\($0)"] as? [String: Any]).map { checks($0["state"] as? String) } }
+        for review in reviewStates { count.add(review, -1) }
+        item.checkCount = count
+        if !reviewStates.isEmpty, item.checks == .running {
+            item.checks = count.state
         }
         return item
     }
 
-    /// Checks that stand for a review: left out of a PR's checks.
-    static let reviewChecks: Set<String> = ["workloads-review"]
+    /// Commit statuses that stand for a review: left out of a PR's checks.
+    static let reviewChecks = ["workloads-review"]
 
-    /// The checks' state from its runs: failed over running over passed.
-    static func rollup(_ runs: [GitHubItem.Check]) -> GitHubItem.Checks {
-        if runs.contains(where: { $0.checks == .failed }) { return .failed }
-        if runs.contains(where: { $0.checks == .running }) { return .running }
-        return runs.isEmpty ? .none : .passed
+    /// Every check of a rollup by state, from GitHub's counts: its contexts' nodes stop at a page.
+    static func checkCount(_ connection: [String: Any]) -> GitHubItem.CheckCount {
+        var count = GitHubItem.CheckCount()
+        func each(_ key: String, _ read: (String) -> GitHubItem.Checks) {
+            for entry in (connection[key] as? [[String: Any]]) ?? [] {
+                count.add(read((entry["state"] as? String ?? "").uppercased()), entry["count"] as? Int ?? 0)
+            }
+        }
+        each("checkRunCountsByState") { state in
+            switch state {
+            case "SUCCESS", "NEUTRAL", "SKIPPED", "COMPLETED": .passed
+            case "IN_PROGRESS", "QUEUED", "PENDING", "WAITING", "REQUESTED": .running
+            case "": .none
+            default: .failed
+            }
+        }
+        each("statusContextCountsByState") { checks($0) }
+        return count
     }
 
     static func activity(_ kind: GitHubItem.Activity.Kind, _ node: [String: Any], at: Date) -> GitHubItem.Activity {

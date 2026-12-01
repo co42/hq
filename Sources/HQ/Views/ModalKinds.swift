@@ -1081,14 +1081,14 @@ struct GitHubModal: View {
         if let branch = item.headBranch { parts.append(branch) }
         if item.kind == .pullRequest {
             parts.append(reviewText)
-            let failed = item.checkRuns.filter { $0.checks == .failed }.count
-            let running = item.checkRuns.filter { $0.checks == .running }.count
-            if failed > 0 {
-                parts.append("\(failed) of \(item.checkRuns.count) checks failed")
-            } else if running > 0 {
-                parts.append("\(running) of \(item.checkRuns.count) checks running")
-            } else if !item.checkRuns.isEmpty {
-                parts.append("\(item.checkRuns.count) checks passed")
+            if let count = item.checkCount {
+                if count.failed > 0 {
+                    parts.append("\(count.failed) of \(count.total) checks failed")
+                } else if count.running > 0 {
+                    parts.append("\(count.running) of \(count.total) checks running")
+                } else if count.total > 0 {
+                    parts.append("\(count.total) checks passed")
+                }
             }
         }
         return parts.joined(separator: " · ")
