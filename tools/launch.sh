@@ -24,6 +24,9 @@ before=(${(f)"$(pgrep -f "$app/Contents/MacOS/HQ")"})
 start=$EPOCHREALTIME
 open -g -n "$app" $env --stdout $log --stderr $log --args -ApplePersistenceIgnoreState YES
 pid=""
+# Ended or interrupted: the test copy goes with the run (T-715).
+trap '[[ -n $pid ]] && kill $pid 2>/dev/null' EXIT
+trap 'exit 130' INT TERM HUP
 while [[ -z $pid ]]; do
   for p in ${(f)"$(pgrep -f "$app/Contents/MacOS/HQ")"}; do (( ${before[(Ie)$p]} )) || pid=$p; done
 done

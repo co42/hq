@@ -546,6 +546,8 @@ final class AppModel {
     @ObservationIgnored var vaultWrites: [String: Date] = [:]
     /// Writes to notes queued or running on the background writer, by path.
     @ObservationIgnored var pendingWrites: [String: Int] = [:]
+    /// What HQ typed in a tab it opened for a session, typed once more when its Claude hasn't started by the deadline.
+    @ObservationIgnored var startTyping: [SessionItem.ID: String] = [:]
     /// Sample files' text, with no vault.
     @ObservationIgnored var fileDrafts: [FileItem.ID: String] = [:]
     /// Notes' and plans' text read in the background, by path, with the date it was read for.

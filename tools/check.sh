@@ -107,6 +107,9 @@ if [[ -z ${UITEST_ONLY:-}${APP_SNAPSHOT_PAGES:-} && $skip == ",," ]]; then
   verdict uitest && grep -h "^GROUP " $logs/uitest.log | awk '{ sub(/s,$/, "", $3); print $2, $3 }' >| $HOME/Library/Developer/HQ/uitest-times
 fi
 grep -h "^WARN  shard " $logs/uitest.log 2>/dev/null
+# Every tool quits its test copy, even on a failure: one still running is a leak to fix (T-715).
+left=(${(f)"$(pgrep -f "${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ" 2>/dev/null)"})
+(( ${#left} )) && print "WARN  ${#left} test copies still run after the checks: pid ${left[*]}"
 print "TOTAL $(( SECONDS - started ))s ($mode)"
 
 if (( ! failed )) && [[ $mode == release ]]; then

@@ -1252,7 +1252,7 @@ extension AppModel {
         put(item)
         // No tab: the card goes back where it was.
         newTab(in: item.cwd, command: item.resumeCommand, beside: windowTTY(forChildOf: parent), behind: behind) { [weak self] started, tty in
-            if started { self?.awaitStart(id, tty: tty) }
+            if started { self?.awaitStart(id, tty: tty, typing: Self.typing(item.resumeCommand, in: item.cwd)) }
             guard !started, var back = self?.session(id), !back.isRunning else { return }
             (back.closedAt, back.order) = before
             self?.put(back)
@@ -1288,7 +1288,7 @@ extension AppModel {
             command += " \"$(cat \(Self.shellQuoted(file.path)))\""
         }
         newTab(in: directory, command: command, beside: windowTTY(forChildOf: item.parent), behind: behind) { [weak self] started, tty in
-            if started { self?.awaitStart(id, tty: tty) } else { self?.sessions.removeAll { $0.id == id } }
+            if started { self?.awaitStart(id, tty: tty, typing: Self.typing(command, in: directory)) } else { self?.sessions.removeAll { $0.id == id } }
             done(started)
         }
         return id
@@ -1372,9 +1372,16 @@ extension AppModel {
     /// A test copy's answer to "does Claude run on its terminal?".
     static var claudeRunsInTest = false
 
+    /// The text that starts a session in a shell in any folder.
+    static func typing(_ command: String, in directory: String) -> String {
+        "cd \(shellQuoted((directory as NSString).expandingTildeInPath)) && \(command)"
+    }
+
     /// HQ opened its tab: its Claude has `startDeadline` to report, else it didn't start, or runs without reporting.
-    func awaitStart(_ id: SessionItem.ID, tty: String?) {
+    /// `typing`: what started it, typed once more at the deadline when no Claude runs there (a loaded machine can lose it).
+    func awaitStart(_ id: SessionItem.ID, tty: String?, typing: String? = nil) {
         guard var item = session(id) else { return }
+        startTyping[id] = typing
         let since = Date.now
         item.awaitingStart = since
         if let tty, item.tty == nil { item.tty = tty }
@@ -1391,13 +1398,30 @@ extension AppModel {
         let tty = start.tty ?? ""
         let runs = Store.isOverridden ? Self.claudeRunsInTest : await Task.detached { Self.claudeRuns(on: tty) }.value
         guard var item = session(id), item.awaitingStart == since else { return }
+        if !runs, let typing = startTyping.removeValue(forKey: id), !tty.isEmpty {
+            AppLog.write("\(id.prefix(8)) \(item.name): no Claude on \(tty) \(Int(Self.startDeadline)) s after its tab opened, its command typed again", to: "sessions.log")
+            typeAgain(typing, tty: tty)
+            return awaitStart(id, tty: tty)
+        }
+        startTyping[id] = nil
         let trouble: StartTrouble = runs ? .notReporting : .didntStart
         item.awaitingStart = nil
         item.startTrouble = trouble
         put(item)
-        AppLog.write("\(id.prefix(8)) \(item.name): \(trouble.because), \(Int(Self.startDeadline)) s after its tab opened", to: "sessions.log")
+        AppLog.write("\(id.prefix(8)) \(item.name): \(trouble.because), \(Int(Self.startDeadline)) s after its command was typed", to: "sessions.log")
         let text = "“\(item.name)” \(trouble.because)." + (trouble == .didntStart ? " Start Again from its card." : "")
         _ = notify(text, level: item.startedBySession ? .update : .important, source: id, links: ["session:\(id)"])
+    }
+
+    /// The shell's line emptied (Control-C), then `text` and Return.
+    private func typeAgain(_ text: String, tty: String) {
+        if Store.isOverridden { return ghosttyLog.append("type again \(text) in \(tty)") }
+        Task {
+            let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
+                do throws(Ghostty.Failure) { return .success(try Ghostty.type(text, tty: tty, clearing: true)) } catch { return .failure(error) }
+            }.value
+            ghostty { if case .failure(let failure) = typed { throw failure } }
+        }
     }
 
     /// A `claude` process runs on the terminal `tty` (/dev/ttys012): off the main thread.
@@ -1423,6 +1447,7 @@ extension AppModel {
         AppLog.write("\(item.id.prefix(8)) \(item.name): Claude reported\(after)", to: "sessions.log")
         item.awaitingStart = nil
         item.startTrouble = nil
+        startTyping[item.id] = nil
     }
 
     /// Start Again on a session that didn't start: a fresh tab as it was asked for, its card replaced; a resume, resumed again.

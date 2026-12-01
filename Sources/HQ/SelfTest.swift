@@ -67,6 +67,7 @@ enum SelfTest {
             await roleChecks(model)
             await cliTeamChecks(model)
             await cliSessionLifeChecks(model)
+            await lateStartChecks(model)
             await githubFixChecks(model)
             await editorChecks(model)
             await slackChecks(model)

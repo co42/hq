@@ -35,32 +35,93 @@ nonisolated enum AgentSocket {
 
     // MARK: App side
 
-    /// Starts listening. `prepare` runs first on the request's own thread, for what it reads off the main thread (the
-    /// Archive), and returns what lets it go; `handle` then runs on the main actor.
+    /// Starts listening, unless another HQ answers on the socket: false then, and it keeps it. `prepare` runs first on the
+    /// request's own thread, for what it reads off the main thread (the Archive), and returns what lets it go; `handle`
+    /// then runs on the main actor. The socket is watched: gone, or replaced by one nobody answers on, it's bound again.
+    @discardableResult
     static func listen(prepare: @escaping @Sendable (Data) -> (@Sendable () -> Void)? = { _ in nil },
-                       handle: @escaping @MainActor @Sendable (Data) -> Data) {
+                       handle: @escaping @MainActor @Sendable (Data) -> Data) -> Bool {
         // The build that runs, fixed now: `hq` compares it with its own.
         _ = (AgentVersion.atLaunch, AgentVersion.launchedAt)
         let path = self.path
-        unlink(path)
-        let server = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard server >= 0, var address = try? address(path) else { return }
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(server, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        if let other = answer(on: path) {
+            print("AGENT another HQ answers on \(path) (\(other)): it keeps the socket")
+            return false
         }
-        guard bound == 0, Darwin.listen(server, 16) == 0 else {
+        guard let inode = bind(path, prepare: prepare, handle: handle) else { return true }
+        Thread.detachNewThread { watch(path, inode: inode, prepare: prepare, handle: handle) }
+        return true
+    }
+
+    /// The version of the HQ that answers `status` on `path` within a second, if one does.
+    static func answer(on path: String) -> String? {
+        guard let reply = try? exchange(JSON.data(["command": "status", "args": [String: String]()]), timeout: 1, path: path),
+              let object = try? JSONSerialization.jsonObject(with: reply) as? JSONObject,
+              let result = object["result"] as? JSONObject else { return nil }
+        return result["version"] as? String ?? "an HQ"
+    }
+
+    /// The server socket that accepts now; closed when the file is bound again, which ends its accept loop.
+    nonisolated(unsafe) private static var server: Int32 = -1
+
+    /// Binds `path` afresh and accepts on it; the bound file's inode, nil when it couldn't.
+    private static func bind(_ path: String, prepare: @escaping @Sendable (Data) -> (@Sendable () -> Void)?,
+                             handle: @escaping @MainActor @Sendable (Data) -> Data) -> ino_t? {
+        unlink(path)
+        let fresh = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fresh >= 0, var address = try? address(path) else { return nil }
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fresh, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        guard bound == 0, Darwin.listen(fresh, 16) == 0 else {
             print("AGENT could not listen on \(path): \(String(cString: strerror(errno)))")
-            close(server)
-            return
+            close(fresh)
+            return nil
         }
         chmod(path, 0o600)
+        let old = server
+        server = fresh
+        if old >= 0 { close(old) }
         Thread.detachNewThread {
             while true {
-                let client = accept(server, nil, nil)
-                guard client >= 0 else { continue }
+                let client = accept(fresh, nil, nil)
+                if client < 0 {
+                    if errno == EINTR || errno == ECONNABORTED { continue }
+                    return
+                }
                 Thread.detachNewThread { serve(client, prepare: prepare, handle: handle) }
             }
         }
+        var info = stat()
+        return stat(path, &info) == 0 ? info.st_ino : nil
+    }
+
+    /// Every 5 s: the socket file gone, or another in its place that nobody answers on, is bound again; one another HQ
+    /// answers on stays its own, said once.
+    private static func watch(_ path: String, inode: ino_t, prepare: @escaping @Sendable (Data) -> (@Sendable () -> Void)?,
+                              handle: @escaping @MainActor @Sendable (Data) -> Data) {
+        var inode = inode
+        var told = false
+        while true {
+            Thread.sleep(forTimeInterval: 5)
+            var info = stat()
+            let present = stat(path, &info) == 0
+            if present, info.st_ino == inode { told = false; continue }
+            if present, let other = answer(on: path) {
+                if !told { report("another HQ (\(other)) took the socket \(path); this one no longer hears hq or hooks") }
+                told = true
+                continue
+            }
+            guard let fresh = bind(path, prepare: prepare, handle: handle) else { continue }
+            report("the socket \(path) was \(present ? "replaced by a dead one" : "gone"): bound again")
+            inode = fresh
+            told = false
+        }
+    }
+
+    private static func report(_ line: String) {
+        print("AGENT \(line)")
+        DispatchQueue.main.async { MainActor.assumeIsolated { AppLog.write(line, to: "sessions.log") } }
     }
 
     private static func serve(_ client: Int32, prepare: @Sendable (Data) -> (@Sendable () -> Void)?,
@@ -95,7 +156,7 @@ nonisolated enum AgentSocket {
         try exchange(request, timeout: seconds)
     }
 
-    private static func exchange(_ request: Data, timeout seconds: Int = 30) throws -> Data {
+    private static func exchange(_ request: Data, timeout seconds: Int = 30, path: String = path) throws -> Data {
         let client = socket(AF_UNIX, SOCK_STREAM, 0)
         guard client >= 0 else { throw AgentError.unavailable("no socket") }
         defer { close(client) }

@@ -22,6 +22,9 @@ vault=/tmp/HQ-perf-vault
 log=/tmp/HQ-perf.log
 notes="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Notes"
 perf_history="$HOME/Library/Developer/HQ/perf-history.tsv"
+# Ended, failed or interrupted: no test copy outlives the run (T-715).
+trap 'for p in ${(f)"$(lsof -t $store 2>/dev/null)"}; do kill $p 2>/dev/null; done' EXIT
+trap 'exit 130' INT TERM HUP
 
 # Budgets for --check: loose enough for any machine, tight enough to catch a redraw loop or SwiftUI's GPU renderer.
 budget_rest_cpu=3        # % at rest, faces swaying and cards breathing (0.1 alone; 1.0 beside the tests, 2026-11-11)

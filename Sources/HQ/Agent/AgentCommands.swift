@@ -377,7 +377,7 @@ enum AgentCommands {
                      example: "hq session edit 41ccc6 --name \"T-14 Retry budget\"", output: sessionOutput + "; note") { args, model in
             try editSessionCommand(args, model)
         },
-        AgentCommand(name: "session show", summary: "Show a session: its state, name, folder and the tasks it works on. Didn't start: HQ opened its tab but its Claude never reported within 30 s (Not reporting: Claude runs there without HQ's hooks); hq session close removes it.",
+        AgentCommand(name: "session show", summary: "Show a session: its state, name, folder and the tasks it works on. Didn't start: HQ opened its tab but its Claude never reported, its command typed twice, in a minute (Not reporting: Claude runs there without HQ's hooks); hq session close removes it.",
                      params: [.init(name: "session", required: true, positional: true, help: "its id, or the start of it (6 characters or more)")],
                      example: "hq session show 5e55a1", output: sessionOutput, readOnly: true) { args, model in
             let ref = try args.required("session").trimmingCharacters(in: .whitespaces)
