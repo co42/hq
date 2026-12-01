@@ -11,7 +11,7 @@ extension SelfTest {
             model.put(SessionItem(id: id, customName: name, status: SessionStatus(state: .idle, since: .now), cwd: NSTemporaryDirectory(),
                                   repo: "team", branch: "main", started: .now, order: model.nextGridOrder))
         }
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.setParent(worker, to: lead)
         model.setParent(helper, to: worker)
         check("a session moved under another sits in its team, not on the grid",
@@ -20,7 +20,7 @@ extension SelfTest {
               "\(model.team(of: lead).map { "\($0.session.name) \($0.depth)" })")
         model.setParent(lead, to: helper)
         check("never under a session of its own team", model.session(lead)?.parent == nil)
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.setParent(helper, to: nil)
         check("Make Root puts it on the grid right after its team",
               model.gridRoots.firstIndex { $0.id == helper } == model.gridRoots.firstIndex { $0.id == lead }.map { $0 + 1 },
@@ -32,14 +32,14 @@ extension SelfTest {
         let aid = "7ea70000-0000-4000-8000-0000000000a4"
         model.put(SessionItem(id: aid, customName: "Team aid", status: SessionStatus(state: .idle, since: .now), cwd: NSTemporaryDirectory(),
                               repo: "team", branch: "main", started: .now, order: model.nextGridOrder))
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         let grid = model.gridRoots.map(\.id)
         check("a session placed before another under a parent sits there, its parent's sessions in that order",
               model.placeSession(aid, at: SessionPlace(parent: lead, before: worker)) && model.team(of: lead).map(\.session.id) == [aid, worker, helper]
               && model.undoManager?.undoActionName == "Move Under", "\(model.team(of: lead).map(\.session.name))")
         check("placed where it already is, nothing changes", !model.placeSession(aid, at: SessionPlace(parent: lead, before: worker)))
         check("never into its own team", !model.placeSession(lead, at: SessionPlace(parent: helper)) && model.session(lead)?.parent == nil)
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         model.undoManager?.undo()
         await expect("and one Undo puts it back on the grid, in its place", model.session(aid)?.parent == nil && model.gridRoots.map(\.id) == grid)
         model.sessions.removeAll { $0.id == aid }

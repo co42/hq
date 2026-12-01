@@ -94,7 +94,7 @@ extension SelfTest {
         check("and nothing for words no session has, every team folded when empty",
               search("zzzz qqqq").isEmpty && search(" ") == groups.map(\.head.id) && model.closedGroups(groups, matching: " ").found == model.closedSessions.count)
 
-        await UITest.endUndoGroup(model)
+        await undoStep(model)
         // Roles edited in place: a rename follows to the sessions that have it; Cancel writes nothing.
         model.selectedRole = "Worker"
         model.beginRoleEdit(.name)
