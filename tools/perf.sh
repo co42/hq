@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Measures a test copy of HQ: CPU, memory and GPU memory, on copies of your store and vault (read only: the
-# originals stay untouched) or on the seed. It runs beside your own HQ.
+# Measures a test copy of HQ: CPU, memory and GPU memory, on copies of your store, notifications, preferences and vault
+# (read only: the originals stay untouched) or on the seed. It runs beside your own HQ.
 # Usage: tools/perf.sh [seconds measured, 30] [seconds to settle first, 20]
 #          PERF_SEED=1          the seed data
 #          PERF_ARCHIVE=10000   with the seed, an Archive of that many tasks (T-471): --check runs with 10,000
@@ -45,7 +45,7 @@ megabytes() {
 measure() {
   local measure=$1 settle=$2
   rm -f $store $store-shm $store-wal $store.sock $log
-  rm -rf $vault && mkdir -p $vault
+  rm -rf $vault $store.d && mkdir -p $vault $store.d
   local env=(--env APP_STORE=$store --env HQ_VAULT=$vault --env HQ_GITHUB=fixtures --env HQ_LAUNCH_LOG=1)
   [[ -n ${PERF_OPEN:-} ]] && env+=(--env "HQ_PERF_OPEN=$PERF_OPEN")
   if [[ ${PERF_SEED:-0} == 1 ]]; then
@@ -62,6 +62,9 @@ measure() {
   else
     sqlite3 "$HOME/Library/Application Support/HQ/HQ.store" ".backup $store"
     cp -R "$notes/hq" $vault/
+    # Its notifications and preferences too, as your HQ has them: the projects it hides among them (T-867).
+    cp "$HOME/Library/Application Support/HQ/notifications.json" $store.d/ 2>/dev/null
+    env+=(--env HQ_PREFS=copy)
   fi
   local opened=$EPOCHREALTIME
   open -g -n "$app" $env --stdout $log --stderr $log --args -ApplePersistenceIgnoreState YES

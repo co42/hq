@@ -11,7 +11,7 @@ struct MenuBarMenu: View {
         Button("Open HQ") { model.bringForward() }
         Button(model.importantCount > 0 ? "Notifications · \(model.importantCount) need you" : "Notifications") {
             model.bringForward()
-            model.openCenter()
+            model.openCenter(from: "the menu bar")
         }
         Divider()
         Button("New Task…") {

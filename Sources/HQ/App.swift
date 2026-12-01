@@ -219,7 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func dockNotifications() {
         model.bringForward()
-        model.openCenter()
+        model.openCenter(from: "the Dock menu")
     }
 
     /// The self-test's result becomes the exit code, after a normal quit.

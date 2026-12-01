@@ -245,7 +245,7 @@ private struct DeleteProjectSheet: View {
 extension AppModel {
     /// What a project holds now, as the filter resolves it: open tasks and open sessions.
     func projectCounts(_ key: String) -> (tasks: Int, sessions: Int) {
-        let lookup = ProjectLookup(self)
+        let lookup = projectLookup
         return (tasks.count { $0.status != .done && lookup.task($0.id) == key }, gridSessions.count { lookup.session($0) == key })
     }
 
@@ -256,7 +256,7 @@ extension AppModel {
 
     /// "Now in Registry: 31 open tasks · 4 sessions · 6 pull requests · 2 files · 1 artifact".
     func projectNowLine(_ key: String) -> String {
-        let lookup = ProjectLookup(self)
+        let lookup = projectLookup
         let tasks = tasks.count { $0.status != .done && lookup.task($0.id) == key }
         let sessions = gridSessions.count { lookup.session($0) == key }
         let prs = (github?.items ?? []).count { $0.kind == .pullRequest && ($0.state == .open || $0.state == .draft) && lookup.pullRequest($0) == key }

@@ -140,33 +140,62 @@ struct StoredProject: Codable, Equatable {
 // MARK: Which project, and is it shown
 
 /// Each item's project, as a key (`projectKey`; Default is `ProjectFilter.defaultKey`), first match wins (DESIGN.md §3,
-/// T-863). Made once per list: it reads the projects' folders and repositories once.
-struct ProjectLookup {
+/// T-863). One per change of what it reads (`AppModel.projectLookup`): its maps are built once, each key found once.
+final class ProjectLookup {
     let model: AppModel
     let places: [ProjectPlace]
+    private let pullRequests: [String: GitHubItem]
+    /// The first task that links each address.
+    private let linkingTask: [String: Int]
+    private let files: [String: FileItem]
+    private let artifacts: [URL: ArtifactItem]
+    private var taskKeys: [Int: String] = [:]
+    private var sessionKeys: [String: String] = [:]
+    /// How many were built, for the self-test.
+    static var builds = 0
 
     init(_ model: AppModel) {
         self.model = model
+        Self.builds += 1
         places = model.allProjects.map { name in
             let links = model.links(of: name)
             let folders = links.folders.map { (($0 as NSString).expandingTildeInPath as NSString).standardizingPath }
             return ProjectPlace(key: AppModel.projectKey(name), folders: folders, repos: links.repos)
         }
+        pullRequests = Dictionary((model.github?.items ?? []).map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+        var linking: [String: Int] = [:]
+        for task in model.tasks { for link in task.links where linking[link.absoluteString] == nil { linking[link.absoluteString] = task.id } }
+        linkingTask = linking
+        files = Dictionary(model.files.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        artifacts = Dictionary(model.artifacts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     private static func key(_ name: String?) -> String { name.map(AppModel.projectKey) ?? ProjectFilter.defaultKey }
 
     /// A task: its own project, else the nearest parent's.
-    func task(_ id: Int?) -> String { Self.key(model.project(ofTask: id)) }
+    func task(_ id: Int?) -> String {
+        guard let id else { return Self.key(nil) }
+        if let known = taskKeys[id] { return known }
+        let key = Self.key(model.project(ofTask: id))
+        taskKeys[id] = key
+        return key
+    }
 
     /// A session goes with its team: its top session's task (an open one first), else its folder, else its origin's repository.
     func session(_ item: SessionItem) -> String {
+        if let known = sessionKeys[item.id] { return known }
+        let key = sessionKey(item)
+        sessionKeys[item.id] = key
+        return key
+    }
+
+    private func sessionKey(_ item: SessionItem) -> String {
         var top = model.session(item.id) ?? item
         var seen: Set<String> = [item.id]
         while let parent = top.parent, seen.insert(parent).inserted, let next = model.session(parent) { top = next }
         if let own = top.project { return Self.key(own) }
         let tasks = model.tasks(of: top.id)
-        if let task = tasks.first(where: { $0.status != .done }) ?? tasks.first { return self.task(task.id) }
+        if let found = tasks.first(where: { $0.status != .done }) ?? tasks.first { return task(found.id) }
         if !top.cwd.isEmpty, let key = ProjectPlace.project(holding: (top.cwd as NSString).standardizingPath, in: places) { return key }
         if let origin = top.origin, let key = ProjectPlace.project(ofRepo: origin, in: places) { return key }
         return ProjectFilter.defaultKey
@@ -175,7 +204,7 @@ struct ProjectLookup {
     /// A PR or an issue: the project with its repository, else its task's.
     func pullRequest(_ item: GitHubItem) -> String {
         if let key = ProjectPlace.project(ofRepo: item.repo, in: places) { return key }
-        if let task = model.tasks.first(where: { $0.links.contains { $0.absoluteString == item.url } }) { return self.task(task.id) }
+        if let task = linkingTask[item.url] { return self.task(task) }
         return ProjectFilter.defaultKey
     }
 
@@ -192,8 +221,8 @@ struct ProjectLookup {
             case .task(let id): return task(id)
             case .session(let id): if let session = model.session(id) { return self.session(session) }
             case .github(let url): if let key = github(url) { return key }
-            case .file(let id): if let file = model.files.first(where: { $0.id == id }) { return self.file(file) }
-            case .artifact(let url): if let artifact = model.artifacts.first(where: { $0.id == url }) { return self.artifact(artifact) }
+            case .file(let id): if let file = files[id] { return self.file(file) }
+            case .artifact(let url): if let artifact = artifacts[url] { return self.artifact(artifact) }
             default: continue
             }
         }
@@ -201,7 +230,7 @@ struct ProjectLookup {
     }
 
     private func github(_ url: String) -> String? {
-        if let item = model.github?.items.first(where: { $0.url == url }) { return pullRequest(item) }
+        if let item = pullRequests[url] { return pullRequest(item) }
         let parts = URL(string: url)?.pathComponents ?? []
         return parts.count > 2 ? ProjectPlace.project(ofRepo: "\(parts[1])/\(parts[2])", in: places) : nil
     }
@@ -211,10 +240,20 @@ extension AppModel {
     /// The keys the filter knows: every project's, then Default's.
     var projectFilterKeys: [String] { allProjects.map(Self.projectKey) + [ProjectFilter.defaultKey] }
 
+    /// Each item's project, until the sessions, tasks, files, artifacts, PRs or projects' links change (T-867).
+    var projectLookup: ProjectLookup {
+        // What it reads, read here too: a view that asks for it redraws when one changes, the lookup cached or not.
+        _ = (sessions.count, tasks.count, files.count, artifacts.count, github?.items.count, projectLinks.count)
+        if let lookupCache { return lookupCache }
+        let lookup = ProjectLookup(self)
+        lookupCache = lookup
+        return lookup
+    }
+
     /// The items of a list whose project the filter shows; all of them while nothing is filtered.
     func inShownProjects<Item>(_ items: [Item], _ key: (ProjectLookup, Item) -> String) -> [Item] {
         guard projectFilter.isFiltering else { return items }
-        let lookup = ProjectLookup(self), filter = projectFilter
+        let lookup = projectLookup, filter = projectFilter
         return items.filter { filter.shows(key(lookup, $0)) }
     }
 
@@ -222,10 +261,18 @@ extension AppModel {
     var shownSessions: [SessionItem] { inShownProjects(gridSessions) { $0.session($1) } }
 
     /// The notifications and reminders the filter shows.
-    var shownNotices: [Notice] { inShownProjects(notices) { $0.notice($1) } }
+    var shownNotices: [Notice] {
+        guard projectFilter.isFiltering else { return notices }
+        // Read before the cache: a view that shows these redraws when a notification comes, the lookup's inputs too.
+        _ = (noticeStore.notices.count, projectLookup)
+        if let shownNoticesCache { return shownNoticesCache }
+        let shown = inShownProjects(notices) { $0.notice($1) }
+        shownNoticesCache = shown
+        return shown
+    }
 
     func shows(_ session: SessionItem) -> Bool {
-        !projectFilter.isFiltering || projectFilter.shows(ProjectLookup(self).session(session))
+        !projectFilter.isFiltering || projectFilter.shows(projectLookup.session(session))
     }
 
     /// One project in the Projects menu: shown or not, and what waits there while hidden.
@@ -240,7 +287,7 @@ extension AppModel {
     var projectRows: [ProjectRow] {
         var waits: [String: Int] = [:]
         if projectFilter.isFiltering {
-            let lookup = ProjectLookup(self)
+            let lookup = projectLookup
             for session in gridSessions where session.isRunning && session.status.needsYou { waits[lookup.session(session), default: 0] += 1 }
             for item in allReviewRequests where waitsForReview(item) && !dismissed(item) { waits[lookup.pullRequest(item), default: 0] += 1 }
             for notice in notices where notice.level == .important && notice.readAt == nil && (notice.dueAt.map { $0 <= now } ?? true) {

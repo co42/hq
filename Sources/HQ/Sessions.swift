@@ -237,7 +237,14 @@ extension AppModel {
     }
 
     func session(_ id: String?) -> SessionItem? {
-        id.flatMap { id in sessions.first { $0.id == id } }
+        guard let id else { return nil }
+        if sessionIndexCache?.version != sessionsVersion {
+            sessionIndexCache = (sessionsVersion, Dictionary(sessions.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }))
+        }
+        // The index follows every change of the sessions: an id it lacks has no session.
+        guard let index = sessionIndexCache?.index[id] else { return nil }
+        if sessions.indices.contains(index), sessions[index].id == id { return sessions[index] }
+        return sessions.first { $0.id == id }
     }
 
     /// A session by the start of its id, when only one matches.
@@ -506,7 +513,12 @@ extension AppModel {
 
     /// Tasks a session works on.
     func tasks(of session: String) -> [TaskItem] {
-        tasks.filter { $0.sessions.contains(session) }
+        if sessionTasksCache?.version != tasksVersion {
+            var index: [String: [Int]] = [:]
+            for task in tasks { for id in Set(task.sessions) { index[id, default: []].append(task.id) } }
+            sessionTasksCache = (tasksVersion, index)
+        }
+        return (sessionTasksCache?.tasks[session] ?? []).compactMap { task($0) }
     }
 
     /// The sessions on a task: open ones, then with `includeEnded` the ended ones, latest first.

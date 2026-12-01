@@ -27,7 +27,7 @@ extension UITest {
                     && model.projectRows.allSatisfy { titles.contains($0.name) }, "\(titles) mirror \(MenuState.shared.projectRows.map(\.name)) all \(menu()?.items.map(\.title) ?? [])")
         await check("each project has its ⌥ Show Only", menu()?.items.contains { $0.isAlternate && $0.title == "Show Only HQ"
             && $0.keyEquivalentModifierMask.contains(.option) } == true)
-        let lookup = ProjectLookup(model)
+        let lookup = model.projectLookup
         // The project of the first card, and its name in the menu.
         let registry = model.gridRoots.first.map { lookup.session($0) } ?? ProjectFilter.defaultKey
         let name = model.projectName(ofKey: registry)

@@ -309,7 +309,7 @@ struct CockpitToolbar: ToolbarContent {
             .sharedBackgroundVisibility(.hidden)
         }
         ToolbarItem(id: "bell", placement: .navigation) {
-            NotificationBell(needs: model.importantCount, updates: model.updateCount, breathing: model.bellBreathes) { model.openCenter() }
+            NotificationBell(needs: model.importantCount, updates: model.updateCount, breathing: model.bellBreathes) { model.openCenter(from: "the bell") }
                 .id(zoom)
                 .help("\(model.noticeSummary). Open the notifications (⌘J)")
                 .uiTestAnchor("bell")

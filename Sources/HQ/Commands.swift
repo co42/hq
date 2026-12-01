@@ -143,7 +143,7 @@ struct HQCommands: Commands {
         }
 
         CommandMenu("Go") {
-            Button("Notifications") { model.openCenter() }
+            Button("Notifications") { model.openCenter(from: "Go › Notifications or ⌘J") }
                 .keyboardShortcut("j")
                 .disabled(menu.inCenter)
             Button("Back") { model.back() }

@@ -53,6 +53,7 @@ enum SelfTest {
             noticeChecks(model)
             faceChecks(model)
             projectChecks(model)
+            projectCostChecks(model)
             projectManageChecks(model)
             await sessionChecks(model)
             await sessionFixChecks(model)

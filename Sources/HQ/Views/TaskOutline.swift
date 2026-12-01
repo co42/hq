@@ -165,7 +165,7 @@ struct OutlineSnapshot: Equatable {
         guard model.projectFilter.isFiltering else { return nil }
         let key = "\(model.tasksVersion)"
         if let cached = model.projectKeptCache, cached.key == key { return cached.kept }
-        let tree = model.taskTree, lookup = ProjectLookup(model), filter = model.projectFilter
+        let tree = model.taskTree, lookup = model.projectLookup, filter = model.projectFilter
         var kept = Set<Int>()
         for task in model.tasks where filter.shows(lookup.task(task.id)) {
             kept.insert(task.id)

@@ -1,5 +1,6 @@
 import AppKit
 import HQKit
+import Observation
 
 extension SelfTest {
     /// The Projects filter (DESIGN.md §3, T-863): every item resolves to one project, Default last; hiding one takes its
@@ -12,7 +13,7 @@ extension SelfTest {
         check("the Projects menu lists every project, then Default", model.projectRows.last?.key == ProjectFilter.defaultKey
               && model.projectRows.count == keys.count && model.projectRows.allSatisfy(\.shown) && model.projectFilterLabel == nil,
               "\(model.projectRows.map(\.name))")
-        let lookup = ProjectLookup(model)
+        let lookup = model.projectLookup
         let registry = AppModel.projectKey("Registry")
         // A task takes its parent's project; a session its tasks'.
         if let sub = model.tasks.first(where: { $0.project == nil && $0.parent.flatMap(model.task)?.project == "Registry" }) {
@@ -71,6 +72,61 @@ extension SelfTest {
 }
 
 extension SelfTest {
+    /// With projects hidden, a session's update and the counts stay quick on a large store (T-867): each item's project is
+    /// found once per change, never by scanning every session and task for each notification (a 78 s freeze before).
+    static func projectCostChecks(_ model: AppModel) {
+        let sessions = model.sessions, notices = model.notices, filter = model.projectFilter
+        defer {
+            model.sessions = sessions
+            model.notices = notices
+            model.projectFilter = filter
+        }
+        let ids = (0..<400).map { String(format: "7e1e0000-0000-4000-8000-%012d", 867_000 + $0) }
+        var many = sessions
+        for (index, id) in ids.enumerated() {
+            many.append(SessionItem(id: id, customName: "Load \(index)", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp/load-\(index % 9)",
+                                    repo: "load", branch: "main", started: .now, order: Double(index)))
+        }
+        model.sessions = many
+        model.notices = notices + (0..<600).map { index in
+            Notice(kind: .session, level: index % 3 == 0 ? .important : .update, source: ids[index % ids.count], text: "Load \(index)",
+                   links: ["session:\(ids[(index * 7) % ids.count])"], at: .now)
+        }
+        model.projectFilter = .hiding([AppModel.projectKey("Registry")])
+        // Twenty session updates, each read by the counts and the center as the menu bar, the Dock and the bell do.
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        for round in 0..<20 {
+            guard var session = model.session(ids[round]) else { continue }
+            session.customName = "Load \(round) again"
+            model.put(session)
+            _ = (model.importantCount, model.updateCount, model.bellBreathes, model.waitingItems.count, model.notices(in: .needsYou).count, model.projectRows.count)
+        }
+        let took = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1_000_000
+        check("with projects hidden, 20 session updates and their counts on 400 sessions and 600 notifications take under a second of CPU",
+              took < 1000, "\(Int(took)) ms")
+        // The toolbar reads them on every render, each frame of a resize: the lookup is built once per change, not per render.
+        _ = model.projectLookup
+        let builds = ProjectLookup.builds
+        for _ in 0..<50 {
+            _ = (model.importantCount, model.updateCount, model.bellBreathes, model.noticeSummary, model.waitingItems.count, model.projectFilterLabel)
+        }
+        check("with projects hidden, 50 toolbar renders build no project lookup", ProjectLookup.builds == builds, "\(ProjectLookup.builds - builds) built")
+        // An update that comes while they're cached still redraws the bell: its count reads the notifications, not only the cache.
+        let updates = model.updateCount
+        let redrawn = Flag()
+        withObservationTracking { _ = model.updateCount } onChange: { redrawn.on = true }
+        model.notices.append(Notice(kind: .session, level: .update, source: ids[1], text: "A new update", at: .now))
+        check("with projects hidden, a new update redraws the bell, one more in its count", redrawn.on && model.updateCount == updates + 1,
+              "redrawn \(redrawn.on), \(updates) → \(model.updateCount)")
+    }
+
+    /// Set once an observed value changes.
+    private nonisolated final class Flag: @unchecked Sendable {
+        var on = false
+    }
+}
+
+extension SelfTest {
     /// Managing projects (T-863, part 2): folders as a list, rename, merge and delete as one Undo, a session's own project.
     static func projectManageChecks(_ model: AppModel) {
         let legacy = #"{"name":"Old","links":{"folder":"~/code/old","repos":["acme/old"]}}"#
@@ -110,7 +166,7 @@ extension SelfTest {
         // A session's own project comes before its tasks and folder.
         if let session = model.gridSessions.first(where: { $0.parent == nil }) {
             model.setSessionProject(session.id, "Home")
-            check("a session's own project wins", ProjectLookup(model).session(session) == AppModel.projectKey("Home"))
+            check("a session's own project wins", model.projectLookup.session(session) == AppModel.projectKey("Home"))
             undo.undo()
             check("and Undo gives it back to its tasks and folder", model.session(session.id)?.project == nil)
         }

@@ -172,24 +172,33 @@ struct SetupStatus: Hashable {
 @Observable
 final class AppModel {
     /// Every session HQ heard of. Saved a second after a change.
-    var sessions: [SessionItem] = [] { didSet { outputsCache = nil; syncMenu(); saveSessionsSoon() } }
+    var sessions: [SessionItem] = [] {
+        didSet {
+            outputsCache = nil
+            lookupCache = nil
+            sessionsVersion += 1
+            syncMenu()
+            saveSessionsSoon()
+        }
+    }
     /// Notes in the vault; a change writes the notes that changed.
     var tasks: [TaskItem] = [] {
         didSet {
             tasksVersion += 1
             outputsCache = nil
+            lookupCache = nil
             taskIndex = Dictionary(tasks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
             persistTasks(from: oldValue)
             syncMenu()
         }
     }
-    var files: [FileItem] = [] { didSet { outputsCache = nil; persistFiles(from: oldValue) } }
+    var files: [FileItem] = [] { didSet { outputsCache = nil; lookupCache = nil; persistFiles(from: oldValue) } }
     /// The roles a session can start with: notes in <vault>/hq/roles/, Leader and Worker first.
     var roles: [RoleItem] = [] { didSet { if roles.map(\.name) != oldValue.map(\.name) { syncMenu() } } }
     /// Pages Claude published, captured from its hooks. Saved at once.
-    var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; if artifacts != oldValue { storage?.save(artifacts) } } }
+    var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; if artifacts != oldValue { storage?.save(artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
-    var github: GitHubSnapshot? { didSet { outputsCache = nil; syncMenu() } }
+    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; syncMenu() } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
     var githubFailing: [String: FailingChecks] = [:]
     /// The web page shown, for Find (⌘F, ⌘G; T-876).
@@ -204,7 +213,7 @@ final class AppModel {
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
     var seen: [String: Date] = [:] { didSet { saveAttentionSoon() } }
     /// The notification center's rows, and what it remembers (`notifications.json`).
-    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; saveNoticesSoon(); syncMenu() } }
+    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; saveNoticesSoon(); syncMenu() } }
     var notices: [Notice] {
         get { noticeStore.notices }
         set { noticeStore.notices = newValue }
@@ -342,13 +351,14 @@ final class AppModel {
     /// Each project's folder and repositories, by its key.
     var projectLinks: [String: StoredProject] = Prefs.defaults.data(forKey: "projects.links")
         .flatMap { try? JSONDecoder().decode([String: StoredProject].self, from: $0) } ?? [:] {
-        didSet { if let data = try? JSONEncoder().encode(projectLinks) { remember(data, as: "projects.links") } }
+        didSet { lookupCache = nil; if let data = try? JSONEncoder().encode(projectLinks) { remember(data, as: "projects.links") } }
     }
     /// Which projects the page shows (DESIGN.md §3, T-863): the toolbar's Projects menu, View › Projects, `hq project`.
     var projectFilter: ProjectFilter = Prefs.defaults.data(forKey: "projects.filter")
         .flatMap { try? JSONDecoder().decode(ProjectFilter.self, from: $0) } ?? .all {
         didSet {
             projectKeptCache = nil
+            shownNoticesCache = nil
             if let data = try? JSONEncoder().encode(projectFilter) { remember(data, as: "projects.filter") }
             syncMenu()
         }
@@ -535,6 +545,17 @@ final class AppModel {
     @ObservationIgnored var treeCache: (version: Int, tree: TaskTree)?
     @ObservationIgnored var flowCache: (version: Int, flow: TaskFlow)?
     @ObservationIgnored var taskIndex: [Int: Int] = [:]
+    @ObservationIgnored var sessionsVersion = 0
+    /// Each session's place in `sessions`, by sessions' version.
+    @ObservationIgnored var sessionIndexCache: (version: Int, index: [String: Int])?
+    /// The tasks each session works on, by tasks' version.
+    @ObservationIgnored var sessionTasksCache: (version: Int, tasks: [String: [Int]])?
+    /// Each item's project (`projectLookup`): emptied when what it reads changes.
+    @ObservationIgnored var lookupCache: ProjectLookup? { didSet { if lookupCache == nil { shownNoticesCache = nil } } }
+    /// The notifications the project filter shows: emptied with the lookup, the notifications and the filter.
+    @ObservationIgnored var shownNoticesCache: [Notice]?
+    /// The counts' update waits for the end of the main loop's turn.
+    @ObservationIgnored var countsPending = false
     /// Every task's outputs, by task.
     @ObservationIgnored var outputsCache: [Int: [ModalRoute]]?
     /// Open reminders by the selection key of what they link, the soonest first (T-311).
@@ -769,10 +790,17 @@ final class AppModel {
 
     func syncMenu() {
         MenuState.shared.update(model: self)
-        let count = importantCount
-        MenuBarIcon.shared.update(count: count, blinks: bellBreathes)
-        let badge = count > 0 ? "\(count)" : nil
-        if NSApp?.dockTile.badgeLabel != badge { NSApp?.dockTile.badgeLabel = badge }
+        guard !countsPending else { return }
+        // The menu bar icon's and the Dock's count once a turn of the main loop, however many changes came in it (T-867).
+        countsPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            countsPending = false
+            let count = importantCount
+            MenuBarIcon.shared.update(count: count, blinks: bellBreathes)
+            let badge = count > 0 ? "\(count)" : nil
+            if NSApp?.dockTile.badgeLabel != badge { NSApp?.dockTile.badgeLabel = badge }
+        }
     }
 }
 

@@ -322,7 +322,16 @@ extension AppModel {
         }
     }
 
-    func openCenter() {
+    /// `from`: what was clicked; window.log says how long the center took to show (T-867).
+    func openCenter(from: String? = nil) {
+        if let from {
+            let clicked = CACurrentMediaTime()
+            Task {
+                for _ in 0..<500 where window?.attachedSheet == nil { try? await Task.sleep(for: .milliseconds(20)) }
+                AppLog.write("center from \(from): \(window?.attachedSheet == nil ? "not shown" : "shown") after \(Int((CACurrentMediaTime() - clicked) * 1000)) ms",
+                             to: "window.log")
+            }
+        }
         if modal == .notifications { return }
         if modalStack.contains(.notifications) {
             modalStack.removeAll()
@@ -582,7 +591,7 @@ extension AppModel {
     /// A macOS banner with its sound for what needs the user (DESIGN.md §11, T-657), HQ in front or not; a session's
     /// ping none while its terminal has the focus. Never in a test run: those keep it in `ghosttyLog`.
     func banner(_ row: Notice) {
-        guard !projectFilter.isFiltering || projectFilter.shows(ProjectLookup(self).notice(row)) else {
+        guard !projectFilter.isFiltering || projectFilter.shows(projectLookup.notice(row)) else {
             return AppLog.write("banner skipped: \(noticeLogName(row)): its project is hidden", to: "notices.log")
         }
         let title: String = switch row.kind {

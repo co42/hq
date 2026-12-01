@@ -48,7 +48,7 @@ enum QuickOpen {
             }
         }
         // Only what the Projects filter shows (DESIGN.md §3, T-863, Co).
-        let lookup = ProjectLookup(model), filter = model.projectFilter
+        let lookup = model.projectLookup, filter = model.projectFilter
         let shows = { (key: String) in !filter.isFiltering || filter.shows(key) }
         let sessions = query.isEmpty ? model.gridSessions : model.sessions
         for session in sessions where shows(lookup.session(session)) {

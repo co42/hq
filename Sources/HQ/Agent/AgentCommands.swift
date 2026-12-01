@@ -310,7 +310,7 @@ enum AgentCommands {
                 AgentRouter.warn("replaced your unread notification “\(short)”: one row per session, so say in it everything that still holds")
             }
             // Hidden means hidden (T-863): the session learns the user won't see it, so it can say so in its chat.
-            let key = ProjectLookup(model).notice(row)
+            let key = model.projectLookup.notice(row)
             if !model.projectFilter.shows(key) {
                 AgentRouter.warn("\(model.projectName(ofKey: key)) is hidden in HQ's Projects menu: the user sees this once they show it")
             }
@@ -985,7 +985,7 @@ extension AgentCommands {
         guard let session = model.session(id) ?? (id.flatMap { model.session(prefix: $0) }) else {
             throw AgentError.notFound("no session \(id ?? "here"). Run it inside a Claude session, or pass --session <id>")
         }
-        let key = ProjectLookup(model).session(session)
+        let key = model.projectLookup.session(session)
         if !model.projectFilter.shows(key) {
             AgentRouter.warn("this session's project, \(model.projectName(ofKey: key)), is hidden in HQ: the user sees neither its card nor its pings until they show it")
         }
