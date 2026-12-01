@@ -491,6 +491,10 @@ final class AppModel {
     @ObservationIgnored var closingTerminals: [Int32: String] = [:]
     /// Background sessions (`claude --bg`) by their handle in `claude stop`, learnt when first reached.
     var backgroundHandles: [String: String] = [:]
+    /// The background tasks each running session's Claude has running, from its transcript (T-830).
+    @ObservationIgnored var backgroundTasks: [String: Int] = [:]
+    /// Sessions whose Claude didn't quit on a close from hq: it asked about its background work and HQ pressed Esc (T-830).
+    @ObservationIgnored var keptRunning: Set<String> = []
     /// Running sessions' transcripts, watched for a /rename.
     @ObservationIgnored var titleWatchers: [String: DispatchSourceFileSystemObject] = [:]
     /// Hook events that moved only a session's last activity, by session: not in `sessions` yet (`settleActivity`).

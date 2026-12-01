@@ -13,6 +13,12 @@ extension AgentCommands {
             throw AgentError.invalid("“\(session.name)” (\(short)) waits on the user: \(session.reason ?? session.stateWords). hq types nothing into "
                                      + "its prompt: the user answers it or presses Esc in its terminal, then close it")
         }
+        let force = try args.bool("force") == true
+        let typesExit = session.isRunning && !model.neverReported(session) && session.tty != nil && model.backgroundHandles[session.id] == nil
+        if typesExit, !force, let running = model.runningBackgroundTasks(session.id) {
+            throw AgentError.invalid("“\(session.name)” (\(short)) has \(BackgroundTasks.phrase(running)) running: closing it stops "
+                                     + "\(running == 1 ? "it" : "them"). hq session close \(short) --force closes it anyway")
+        }
         let note: String
         if !session.isRunning {
             note = "“\(session.name)” had ended: it's in Closed Sessions now. hq session resume \(short) brings it back"
@@ -23,11 +29,14 @@ extension AgentCommands {
         } else {
             let working = session.status.state == .working || session.status.state == .compacting
             note = "Closing “\(session.name)”: \(working ? "Escape to stop its turn, then " : "")its input emptied and /exit typed in its terminal, "
-                + "which closes once Claude quits. Its conversation stays: hq session resume \(short) brings it back"
+                + "which closes once Claude quits" + (force ? ", HQ answering Exit and stop tasks if it asks about background work" : "")
+                + ". Its conversation stays: hq session resume \(short) brings it back"
         }
-        model.closeSession(session.id, quietly: true)
+        model.closeSession(session.id, quietly: true, force: force)
         var json = (model.session(session.id) ?? session).agentJSON(model)
         json["note"] = note
+        // The command waits for it to quit: Claude may still ask about background work its transcript didn't show.
+        if typesExit, !force, model.session(session.id)?.isRunning == true { json["quitting"] = true }
         return json
     }
 

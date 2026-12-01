@@ -357,9 +357,12 @@ enum AgentCommands {
             return json
         },
         AgentCommand(name: "session close", summary: "Close a session you started, or one of theirs, as Close Session does in HQ: its input emptied, /exit typed in its "
-                        + "terminal, the terminal closed once Claude quits. Its conversation stays for session resume. One that waits on the user is refused.",
-                     params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name: a session under this one")],
-                     example: "hq session close 41ccc6", output: sessionOutput + "; note") { args, model in
+                        + "terminal, the terminal closed once Claude quits. Its conversation stays for session resume. One that waits on the user is refused, "
+                        + "and one whose Claude runs background tasks (shells, agents, monitors it started in the background) too, unless --force: "
+                        + "quitting stops them. Without --force, it waits a few seconds for Claude to quit and fails if Claude asks about background work instead.",
+                     params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name: a session under this one"),
+                              .init(name: "force", kind: .boolean, help: "close it even with background tasks running: HQ answers Claude's question with Exit and stop tasks")],
+                     example: "hq session close 41ccc6", output: sessionOutput + "; note, quitting") { args, model in
             try closeSessionCommand(args, model)
         },
         AgentCommand(name: "session clear", summary: "Clear the conversation of a session you started, or one of theirs, as Clear Conversation does in HQ: "
@@ -593,7 +596,7 @@ enum AgentCommands {
     static let taskOutput = "{id, title, status, project, parent, tags, links, related, sessions, state, flow, blocked, blockedReason, blockedBy, after, modified}"
     static let fileOutput = "{name, title, path, modified, tasks}"
     static let noticeOutput = "{id, section, level, kind, text, at, due, when, read, source, links: [{kind, title, id | name | url}]}"
-    static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, role, parent, model, effort, context, thisSession}"
+    static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, role, parent, model, effort, context, backgroundTasks, keptRunning, thisSession}"
 
     /// What each session last read of each description, as a digest: `task edit --body` refuses to write over a newer one.
     private static var reads: [String: [Int: Int]] = [:]
@@ -747,6 +750,8 @@ extension SessionItem {
             if let model = self.model { json["model"] = model }
             if let effort { json["effort"] = effort }
             if let contextTokens { json["context"] = contextTokens }
+            if let running = model.runningBackgroundTasks(id) { json["backgroundTasks"] = running }
+            if model.keptRunning.contains(id) { json["keptRunning"] = true }
         }
         return json
     }

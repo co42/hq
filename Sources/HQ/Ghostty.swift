@@ -201,6 +201,25 @@ enum Ghostty {
         """
     }
 
+    /// A key in the terminal on `tty`, without Return: an answer to Claude's question when /exit would stop background work.
+    enum Key: Sendable { case text(String), escape }
+
+    nonisolated static func press(_ key: Key, tty: String) throws(Failure) -> Bool {
+        guard reachable else { return false }
+        let send = switch key {
+        case .text(let text): "input text \"\(escape(text))\" to (item 1 of found)"
+        case .escape: "send key \"escape\" to (item 1 of found)"
+        }
+        return try run("""
+        tell application id "\(bundleID)"
+            set found to every terminal whose tty is "\(escape(tty))"
+            if (count of found) is 0 then return false
+            \(send)
+            return true
+        end tell
+        """, test: NSAppleEventDescriptor(boolean: true)).booleanValue
+    }
+
     /// Closes the terminal on `tty`: its tab goes with it when it was the tab's only one. False when no Ghostty terminal has it.
     nonisolated static func close(tty: String) throws(Failure) -> Bool {
         guard reachable else { return false }

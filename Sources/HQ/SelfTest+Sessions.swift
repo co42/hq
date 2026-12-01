@@ -11,6 +11,7 @@ extension SelfTest {
         await ghosttyQueueChecks()
         subagentChecks(model)
         await closeKeysChecks(model)
+        await backgroundTaskChecks(model)
         neverStartedChecks(model)
         await reopenChecks(model)
         clearChecks(model)

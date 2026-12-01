@@ -57,8 +57,10 @@ extension AppModel {
         return "At its prompt only: it's \(item.stateWords.lowercased()) now"
     }
 
-    func restartSession(_ id: String) {
+    /// One with background tasks running asks first, since quitting stops them; `force` restarts it anyway (T-830).
+    func restartSession(_ id: String, force: Bool = false) {
         guard var item = session(id), canChangeRun(item), let pid = item.pid, let tty = item.tty else { return }
+        if !force, let running = runningBackgroundTasks(id) { return askToStopBackground(item, running: running, restart: true) }
         sessionRestarts[pid] = (id, tty)
         item.restarting = true
         put(item)
@@ -70,12 +72,16 @@ extension AppModel {
             self.sessionRestarts[pid] = nil
             if var back = self.session(id) { back.restarting = false; self.put(back) }
         }
-        if Store.isOverridden { return ghosttyLog.append("restart: clear the input, then type /exit in \(tty)") }
+        if Store.isOverridden {
+            ghosttyLog.append("restart: clear the input, then type /exit in \(tty)")
+            return afterExit(id, pid: pid, tty: tty, force: force, quietly: false, restart: true)
+        }
         Task {
             let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
                 do throws(Ghostty.Failure) { return .success(try Ghostty.type("/exit", tty: tty, clearing: true)) } catch { return .failure(error) }
             }.value
             ghostty { if case .failure(let failure) = typed { throw failure } }
+            if case .success(true) = typed { afterExit(id, pid: pid, tty: tty, force: force, quietly: false, restart: true) }
         }
     }
 
@@ -110,20 +116,22 @@ extension AppModel {
         }
     }
 
-    /// Restart Idle Sessions (N): asks with the counts, then restarts each outdated session at its prompt.
+    /// Restart Idle Sessions (N): asks with the counts, naming the ones with background tasks, then restarts each outdated
+    /// session at its prompt, their background tasks stopped.
     func restartIdleSessions() {
         let idle = restartableIdle
         guard !idle.isEmpty, let installedClaude else { return }
         let busy = outdatedSessions.count - idle.count
-        let restart = { [weak self] in for item in idle { self?.restartSession(item.id) } }
+        let tasks = backgroundSentence(idle, "restarting")
+        let restart = { [weak self] in for item in idle { self?.restartSession(item.id, force: true) } }
         if Store.isOverridden {
-            ghosttyLog.append("confirm restart \(idle.count) idle, \(busy) busy")
+            ghosttyLog.append("confirm restart \(idle.count) idle, \(busy) busy" + tasks)
             return restart()
         }
         let alert = NSAlert()
         alert.messageText = "Restart \(idle.count) idle session\(idle.count == 1 ? "" : "s") on Claude Code \(installedClaude)?"
         alert.informativeText = "Each quits and resumes in its own tab, its conversation kept; text left unsent in its input is cleared."
-            + (busy == 0 ? "" : " The \(busy) working or waiting one\(busy == 1 ? " keeps" : "s keep") running until you restart \(busy == 1 ? "it" : "them").")
+            + (busy == 0 ? "" : " The \(busy) working or waiting one\(busy == 1 ? " keeps" : "s keep") running until you restart \(busy == 1 ? "it" : "them").") + tasks
         alert.addButton(withTitle: "Restart \(idle.count) Session\(idle.count == 1 ? "" : "s")")
         alert.addButton(withTitle: "Cancel")
         let finish = { (response: NSApplication.ModalResponse) in if response == .alertFirstButtonReturn { restart() } }

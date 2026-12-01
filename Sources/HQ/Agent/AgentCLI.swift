@@ -120,7 +120,10 @@ enum AgentCLI {
             for line in object["warnings"] as? [String] ?? [] { note("note: " + line) }
         }
         if object["ok"] as? Bool == true {
-            let result = object["result"] ?? [:]
+            var result = object["result"] ?? [:]
+            if command.name == "session close", let closing = result as? JSONObject, closing["quitting"] as? Bool == true {
+                result = try awaitQuit(closing, values)
+            }
             if quiet, let keys = keys(result) {
                 print(keys)
             } else {
@@ -132,6 +135,27 @@ enum AgentCLI {
         let code = error["code"] as? String ?? "error"
         throw AgentError(code: code, message: error["message"] as? String ?? "unknown error",
                          exit: ["usage": 2, "not_found": 3, "app_unavailable": 4, "not_mine": 5][code] ?? 1)
+    }
+
+    /// `session close`: its Claude gets a few seconds to quit. One still running asked about background work its transcript
+    /// didn't show; HQ pressed Esc, and the command fails saying how to close it anyway (T-830).
+    private static func awaitQuit(_ closing: JSONObject, _ values: [String: String]) throws -> JSONObject {
+        guard let id = closing["id"] as? String else { return closing }
+        var args = ["session": id]
+        args[AgentCommands.sessionArg] = values[AgentCommands.sessionArg]
+        let request = JSON.data(["command": "session show", "args": args])
+        for _ in 0..<16 {
+            Thread.sleep(forTimeInterval: 0.5)
+            guard let reply = try? AgentSocket.sendOnce(request, timeout: 5),
+                  let shown = ((try? JSONSerialization.jsonObject(with: reply)) as? JSONObject)?["result"] as? JSONObject else { continue }
+            if shown["closed"] as? Bool == true { return shown.merging(["note": closing["note"] ?? ""]) { $1 } }
+            if shown["keptRunning"] as? Bool == true {
+                let short = id.prefix(8)
+                throw AgentError.invalid("“\(closing["name"] as? String ?? short.description)” (\(short)) didn't quit: its Claude asks before stopping "
+                                         + "background work, so HQ pressed Esc and it runs on. hq session close \(short) --force closes it anyway")
+            }
+        }
+        return closing
     }
 
     /// --name value, --name=value, --flag, and positional values, checked against the params.

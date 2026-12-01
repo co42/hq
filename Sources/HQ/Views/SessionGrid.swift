@@ -1405,22 +1405,25 @@ extension AppModel {
     }
 
     /// Close Team (N sessions)…: asks with the count, then closes each one as Close Session does. One that waits on the
-    /// user is left for them to answer, and the alert says so.
+    /// user is left for them to answer, and the alert says so; the ones with background tasks are named, and the one
+    /// answer stops them too (T-830).
     func closeTeam(_ id: SessionItem.ID) {
         let open = openSessions(ofTeam: id)
         guard let top = session(id), !open.isEmpty else { return }
         let waiting = open.filter { if case .waiting = $0.status.state { true } else { false } }
+        let closing = open.filter { item in !waiting.contains { $0.id == item.id } }
+        let tasks = backgroundSentence(closing, "closing")
         let close = { [weak self] in
-            for item in open.reversed() where !waiting.contains(where: { $0.id == item.id }) { self?.closeSession(item.id) }
+            for item in closing.reversed() { self?.closeSession(item.id, force: true) }
         }
         if Store.isOverridden {
-            ghosttyLog.append("confirm close team \(id), \(open.count) sessions")
+            ghosttyLog.append("confirm close team \(id), \(open.count) sessions" + tasks)
             return close()
         }
         let alert = NSAlert()
         alert.messageText = "Close “\(top.name)” and its team, \(open.count) session\(open.count == 1 ? "" : "s")?"
         alert.informativeText = "Each one quits its Claude and closes its terminal; they go to Closed Sessions, where Resume brings each back."
-            + (waiting.isEmpty ? "" : " \(waiting.count == 1 ? "One waits" : "\(waiting.count) wait") on you and stay\(waiting.count == 1 ? "s" : "") open: answer \(waiting.count == 1 ? "it" : "them") first.")
+            + (waiting.isEmpty ? "" : " \(waiting.count == 1 ? "One waits" : "\(waiting.count) wait") on you and stay\(waiting.count == 1 ? "s" : "") open: answer \(waiting.count == 1 ? "it" : "them") first.") + tasks
         alert.addButton(withTitle: "Close \(open.count) Session\(open.count == 1 ? "" : "s")")
         alert.addButton(withTitle: "Cancel")
         let finish = { (response: NSApplication.ModalResponse) in
