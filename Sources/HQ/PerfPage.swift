@@ -4,17 +4,19 @@ import HQKit
 /// What the page's update paths cost, counted and timed in a test copy (T-891): `PerfPage` prints them per phase.
 @MainActor
 enum PerfCount {
+    /// Test copies only: read once, a count costs nothing else.
+    private static let enabled = Store.isOverridden
     private(set) static var counts: [String: Int] = [:]
     private(set) static var times: [String: Double] = [:]
 
     static func count(_ name: String) {
-        guard Store.isOverridden else { return }
+        guard enabled else { return }
         counts[name, default: 0] += 1
     }
 
     /// Runs `work`, adding its time to `name`'s.
     static func time<T>(_ name: String, _ work: () -> T) -> T {
-        guard Store.isOverridden else { return work() }
+        guard enabled else { return work() }
         let started = CACurrentMediaTime()
         defer {
             counts[name, default: 0] += 1
@@ -63,7 +65,7 @@ enum PerfPage {
                     try? await Task.sleep(for: .seconds(1))
                     let phases = ["updates", "scroll", "resize"]
                     if runs("updates", among: phases) { await phase("round \(round), \(name), session updates") { await updates(model, round) } }
-                    if runs("scroll", among: phases) { await phase("round \(round), \(name), scroll") { await scroll(window) } }
+                    if runs("scroll", among: phases) { await phase("round \(round), \(name), scroll") { await scroll(window, model) } }
                     if runs("resize", among: phases) { await phase("round \(round), \(name), resize") { await resize(window, from: half, to: full) } }
                 }
             }
@@ -88,11 +90,12 @@ enum PerfPage {
     }
 
     /// The page to its end and back, 40 pt a frame, as a trackpad scrolls.
-    private static func scroll(_ window: NSWindow) async -> Stall.Result {
+    private static func scroll(_ window: NSWindow, _ model: AppModel) async -> Stall.Result {
         guard let content = window.contentView else { return Stall.Result(steps: [0]) }
         func all(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
         guard let page = all(content).max(by: { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }) else { return Stall.Result(steps: [0]) }
         let end = max((page.documentView?.frame.height ?? 0) - page.contentView.bounds.height, 0)
+        report("page \(Int(page.documentView?.frame.height ?? 0)) pt tall, \(model.tasksWithOutputs.count) tasks with outputs")
         let ys = Array(stride(from: 0, through: min(end, 4000), by: 40))
         return await Stall.measure((ys + ys.reversed()).map { y in {
             page.contentView.scroll(to: NSPoint(x: 0, y: y))
