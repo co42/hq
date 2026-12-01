@@ -218,10 +218,10 @@ private func animalSpec(_ animal: Animal, prop: Prop = .none, index: Int) -> Fac
     var spec = FaceSpec(id: "gallery-\(animal.rawValue)", style: .animals)
     spec.animal.animal = animal
     spec.animal.prop = prop
-    spec.animal.propColor = index % FacePalette.clothes.count
+    spec.animal.propColor = AnimalFace.propColor(from: index % FacePalette.clothes.count, on: animal)
     let count = FacePalette.backgrounds.count
     spec.animal.background = (0..<count).map { (index * 5 + $0) % count }
-        .first { animal.main.contrast(FacePalette.backgrounds[$0]) >= FaceSpec.skinContrast } ?? 0
+        .first { animal.standsOut(on: FacePalette.backgrounds[$0]) } ?? 0
     return spec
 }
 

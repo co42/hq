@@ -28,6 +28,22 @@ public struct RGB: Sendable, Hashable {
         let (a, b) = (luminance, other.luminance)
         return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
+
+    /// CIELAB L*, a*, b* under D65.
+    public var lab: (l: Double, a: Double, b: Double) {
+        func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+        let (r, g, b) = (linear(red), linear(green), linear(blue))
+        let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+        func f(_ t: Double) -> Double { t > 0.008856 ? cbrt(t) : 7.787 * t + 16.0 / 116 }
+        return (116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z)))
+    }
+
+    /// How far apart two colors look: CIE76 ΔE.
+    public func difference(_ other: RGB) -> Double {
+        let (p, q) = (lab, other.lab)
+        return ((p.l - q.l) * (p.l - q.l) + (p.a - q.a) * (p.a - q.a) + (p.b - q.b) * (p.b - q.b)).squareRoot()
+    }
 }
 
 /// The faces' colors. Backgrounds come in two tiers (pastel and deep) of one OKLCH lightness and
@@ -141,6 +157,10 @@ public struct FaceSpec: Sendable, Hashable {
 
     /// Skin against the background, so the head's silhouette reads at 16 pt.
     public static let skinContrast = 1.4
+    /// An animal against its background, in hue as well (CIELAB ΔE).
+    public static let hueDifference = 24.0
+    /// A prop against the fur it sits on.
+    public static let propContrast = 1.3
     /// Eyes and mouth against the skin.
     public static let featureContrast = 3.0
 

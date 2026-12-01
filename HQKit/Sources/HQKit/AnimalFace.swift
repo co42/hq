@@ -11,11 +11,16 @@ public enum Animal: Int, Sendable, CaseIterable {
     case lion, tiger, owl, penguin, frog, monkey, raccoon, hedgehog, sheep, chick
     case elephant, giraffe, deer, unicorn, duck, sloth, hamster, redPanda, wolf, axolotl
     case octopus, otter, seal, bee, ladybug, turtle, shark, dragon, alpaca, beaver
-    case parrot, bat, crab, snail, zebra, hippo, flamingo, toucan, ram, rhino
+    case parrot, bat, crab, skunk, zebra, hippo, flamingo, toucan, ram, rhino
 
     /// Its main color: what has to stand out from the background.
     public var main: RGB {
         RGB(Self.mains[rawValue])
+    }
+
+    /// It reads on `background`: lighter or darker by 1.4:1, and a hue apart (CIELAB ΔE 24), so a green head never sits on green.
+    public func standsOut(on background: RGB) -> Bool {
+        main.contrast(background) >= FaceSpec.skinContrast && main.difference(background) >= FaceSpec.hueDifference
     }
 
     public var name: String {
@@ -30,7 +35,7 @@ public enum Animal: Int, Sendable, CaseIterable {
         0xA85A22, 0xF2902E, 0x94704F, 0x25262E, 0x6CBF5B, 0x7A4E32, 0x8E8A93, 0x7A5A44, 0xF4F1EA, 0xF8D24A,
         0x93A7BC, 0xF1BF4C, 0xB57A48, 0xF7F2FB, 0x2F8060, 0xA88A6C, 0xE8A85C, 0xC4542C, 0x7E8896, 0xF6A8C2,
         0x9B6BD3, 0x8A6448, 0x9DB0C2, 0xF6C445, 0xE0403A, 0x93C46A, 0x5689B5, 0x3BAE92, 0xE2C39A, 0x9A6A42,
-        0x2F7FD0, 0x4B3F63, 0xE9603F, 0xD08A47, 0xF7F7F4, 0xB4A9C8, 0xF59AB4, 0x24242A, 0xD9C2A0, 0x9C958C,
+        0x2F7FD0, 0x4B3F63, 0xE9603F, 0x2B2A33, 0xF7F7F4, 0xB4A9C8, 0xF59AB4, 0x24242A, 0xD9C2A0, 0x9C958C,
     ]
 }
 
@@ -59,15 +64,23 @@ public struct AnimalFace: Sendable, Hashable {
         // About three in five wear nothing; the others one prop of twenty, each as likely.
         prop = random.pick(Dictionary(uniqueKeysWithValues: Prop.allCases.map { ($0, $0 == .none ? 30 : 1) }))
         propColor = random.index(FacePalette.clothes.count)
-        for _ in 0..<12 where animal.main.contrast(FacePalette.backgrounds[background]) < FaceSpec.skinContrast {
+        for _ in 0..<12 where !animal.standsOut(on: FacePalette.backgrounds[background]) {
             background = random.index(FacePalette.backgrounds.count)
         }
-        if animal.main.contrast(FacePalette.backgrounds[background]) < FaceSpec.skinContrast {
+        if !animal.standsOut(on: FacePalette.backgrounds[background]) {
             let main = animal.main
             background = FacePalette.backgrounds.indices.max { main.contrast(FacePalette.backgrounds[$0]) < main.contrast(FacePalette.backgrounds[$1]) } ?? 0
         }
+        propColor = Self.propColor(from: propColor, on: animal)
     }
 
     /// The traits two open sessions must not share.
     public var signature: Int { animal.rawValue * 16 + background }
+
+    /// The first clothes color from `start` that stands out from the animal's fur.
+    public static func propColor(from start: Int, on animal: Animal) -> Int {
+        let count = FacePalette.clothes.count
+        return (0..<count).map { (start + $0) % count }
+            .first { FacePalette.clothes[$0].contrast(animal.main) >= FaceSpec.propContrast } ?? start
+    }
 }

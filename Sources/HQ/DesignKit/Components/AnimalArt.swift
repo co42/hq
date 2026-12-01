@@ -89,6 +89,12 @@ enum AnimalArt {
         var shapes: [Shape]
         var eyes: Eyes?
         var anchor: Anchor
+        /// The top of its eyes: a hat's brim stays above it.
+        var eyeTop: CGFloat
+        /// Eyes on dark fur or a mask: eyewear there is drawn light.
+        var darkEyes: Bool
+        /// Eyes on top of the head or on stalks, over a hat (the hippo's, the crab's): its hat doesn't rise.
+        var eyesOverHat: Bool
         var hatBox: HatBox?
         var fit: CGAffineTransform
         var scale: CGFloat
@@ -113,6 +119,7 @@ enum AnimalArt {
         if face.prop.isUnder { props.draw() }
         for shape in shown where shape.opt.roles.contains(.over) { paint(shape, minimum: minimum, in: ctx) }
         if !face.prop.isUnder { props.draw() }
+        if figure.eyesOverHat && face.prop.isHat { eyes(figure.eyes, detail: detail, in: ctx) }
         ctx.restoreGState()
     }
 
@@ -156,7 +163,8 @@ enum AnimalArt {
 
     // MARK: Building
 
-    private static func make(eyes: Eyes?, glasses: Eyes? = nil, weight: CGFloat = 1, hatBox: HatBox? = nil, _ parts: [[Shape]]) -> Figure {
+    private static func make(eyes: Eyes?, glasses: Eyes? = nil, weight: CGFloat = 1, hatBox: HatBox? = nil, ownEyes: CGFloat? = nil, darkEyes: Bool = false,
+                             eyesOverHat: Bool = false, _ parts: [[Shape]]) -> Figure {
         let shapes = parts.flatMap { $0 }
         let real = shapes.filter { !$0.isEyes }
         let core = real.filter { $0.opt.roles.contains(.core) }
@@ -172,7 +180,10 @@ enum AnimalArt {
         let head = box(marked.isEmpty ? core : marked)
         let at = eyes ?? glasses ?? Eyes(y: 20, dx: 4)
         let anchor = Anchor(x: at.x, hx: head.midX, top: head.minY, bottom: head.maxY, x0: head.minX, x1: head.maxX, eyeY: at.y, eyeDX: at.dx)
-        return Figure(shapes: shapes, eyes: eyes, anchor: anchor, hatBox: hatBox, fit: fit, scale: scale)
+        // Its eyes at 21 to 31 pt, ringed when light, or the radius of the eyes it draws itself.
+        let radius = eyes.map { 1.45 * $0.size + ($0.light ? 0.55 : 0) } ?? ownEyes ?? 1.45
+        return Figure(shapes: shapes, eyes: eyes, anchor: anchor, eyeTop: at.y - radius, darkEyes: darkEyes, eyesOverHat: eyesOverHat,
+                      hatBox: hatBox, fit: fit, scale: scale)
     }
 
     private static func box(_ shapes: [Shape]) -> CGRect {
@@ -184,6 +195,44 @@ enum AnimalArt {
             }
         }
         return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+    }
+
+    /// How far below a head's top each hat reaches, on the hats' own grid (top at 10).
+    static func brim(of prop: Prop) -> CGFloat {
+        switch prop {
+        case .beanie: 17.8
+        case .cap: 17
+        case .capBack: 16.1
+        case .topHat, .chef: 16
+        case .beret: 15.6
+        case .party: 15
+        case .crown: 14.6
+        case .flowerCrown: 16.4
+        case .wizard: 17.3
+        case .pirate: 15.8
+        case .bandana: 17.2
+        default: 10
+        }
+    }
+
+    /// Where a hat's top sits: on the head's top, raised at most 3 until its brim clears the eyes.
+    static func hatTop(_ figure: Figure, _ prop: Prop) -> CGFloat {
+        let a = figure.anchor
+        if let box = figure.hatBox { return box.top }
+        if figure.eyesOverHat { return a.top }
+        let brim = a.top + (brim(of: prop) - 10) * a.k
+        return a.top - min(3, max(0, brim - (figure.eyeTop - 0.6)))
+    }
+
+    /// The animals and hats whose brim reaches the eyes' centers: none, for the self-test.
+    static func eyesUnderHats() -> [String] {
+        figures.flatMap { animal, figure in
+            Prop.allCases.filter(\.isHat).compactMap { prop -> String? in
+                guard figure.hatBox == nil, !figure.eyesOverHat else { return nil }
+                let brim = hatTop(figure, prop) + (brim(of: prop) - 10) * figure.anchor.k
+                return brim < figure.anchor.eyeY ? nil : "\(animal) \(prop)"
+            }
+        }
     }
 
     private static let mirror = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 40, ty: 0)
@@ -356,7 +405,7 @@ enum AnimalArt {
             P("M9.6 17.4 Q9.6 10.8 20 10.8 Q30.4 10.8 30.4 17.4 Q30.4 22.6 26 26.8 Q22 30.8 20 30.8 Q18 30.8 14 26.8 Q9.6 22.6 9.6 17.4 Z", 0xE9823A, .k),
             P("M9.8 19.2 Q13.6 22.6 17.2 22.2 Q20 21.8 20 21.8 Q20 21.8 22.8 22.2 Q26.4 22.6 30.2 19.2 Q29.8 23.4 26 26.8 Q22 30.8 20 30.8 Q18 30.8 14 26.8 Q10.2 23.4 9.8 19.2 Z", 0xFFF4E6),
             E(20, 27.2, 1.6, 1.15, 0x3B2A22) ])
-        case .cat: make(eyes: nil, glasses: Eyes(y: 20, dx: 4.1), [
+        case .cat: make(eyes: nil, glasses: Eyes(y: 20, dx: 4.1), ownEyes: 2.3, darkEyes: true, [
             P2("M10.2 17 L11 6.2 L18.4 11.6 Z", 0x2F2C35, .s), P2("M11.8 9 L12.2 13 L15.6 11.8 Z", 0xF29BB0, .d1),
             E(20, 21.2, 10.4, 9.2, 0x2F2C35, .k),
             C2(15.9, 20, 2.3, 0xC8DD5A), E2(15.9, 20, 0.75, 1.75, 0x160C08), C2(16.6, 19.2, 0.45, 0xFFFFFF, .d2),
@@ -400,7 +449,7 @@ enum AnimalArt {
             E(20, 21, 10.4, 9.6, 0xF2902E, .k), P("M18.8 11.6 L20 16 L21.2 11.6 Z", 0x2A1E1A),
             P2("M14.6 12.6 L16.6 15.4 L16.2 12 Z", 0x2A1E1A, .d1), P2("M9.8 19.6 L13.8 20.6 L10 22 Z", 0x2A1E1A, .d1),
             E(20, 25.4, 5.8, 3.8, 0xFFF6EA), P("M18.6 23.4 L21.4 23.4 L20 24.8 Z", 0xE46B7C) ])
-        case .owl: make(eyes: nil, glasses: Eyes(y: 20, dx: 4.2), [
+        case .owl: make(eyes: nil, glasses: Eyes(y: 20, dx: 4.2), ownEyes: 4.8, [
             P("M9.4 7.6 L14.6 12 Q20 10.2 25.4 12 L30.6 7.6 L30.2 18 Q31 30.6 20 30.8 Q9 30.6 9.8 18 Z", 0x94704F, .k),
             C2(15.8, 20, 4.8, 0xEAD8BA), C2(15.8, 20, 2.9, 0xF6C443), C2(15.8, 20, 1.5, 0x160C08), C2(16.5, 19.3, 0.5, 0xFFFFFF, .d2),
             P("M18.6 23.2 L21.4 23.2 L20 26.2 Z", 0xE8952C), L("M15.6 28 Q16.8 29 18 28 M22 28 Q23.2 29 24.4 28", 0xEAD8BA, 0.8, .d2) ])
@@ -417,18 +466,18 @@ enum AnimalArt {
             E(20, 20.4, 9.8, 10, 0x7A4E32, .k), P("M18 10.8 Q19 7.8 21.4 8.6 Q20.2 9.6 20.8 10.8 Z", 0x7A4E32, .s1),
             P("M20 17.6 Q18.6 14 15.8 14.6 Q12.4 15.6 13 20 Q13.4 22 14.4 23 Q13.6 29.2 20 29.4 Q26.4 29.2 25.6 23 Q26.6 22 27 20 Q27.6 15.6 24.2 14.6 Q21.4 14 20 17.6 Z", 0xEFC9A0),
             C2(19, 24.2, 0.55, 0x2A1A12, .d1), L("M17.4 26.4 Q20 28.2 22.6 26.4", 0x2A1A12, 0.9, .d1) ])
-        case .raccoon: make(eyes: Eyes(y: 19.4, dx: 4.2, light: true), [
+        case .raccoon: make(eyes: Eyes(y: 19.4, dx: 4.2, light: true), darkEyes: true, [
             P2("M10.8 15.4 Q10.2 7.4 12.8 7 Q16.2 7.8 18.2 11.6 Z", 0x8E8A93, .s), P2("M12 9.6 Q12.2 12.4 12.6 13.6 L15.6 11.4 Q14 9.6 12 9.6 Z", 0x2C2A33, .d1),
             E(20, 21, 10.4, 9.6, 0x8E8A93, .k), P("M14 21.6 Q20 19.6 26 21.6 Q25.4 29.4 20 30.2 Q14.6 29.4 14 21.6 Z", 0xF5F2F0),
             P("M9.8 19.4 Q11.4 15.4 15.8 16.4 Q20 17.6 24.2 16.4 Q28.6 15.4 30.2 19.4 Q28.8 23.4 24.4 22.6 Q20 21.4 15.6 22.6 Q11.2 23.4 9.8 19.4 Z", 0x2C2A33),
             P("M19 11.6 L21 11.6 L20.6 16.6 L19.4 16.6 Z", 0x2C2A33, .d1), E(20, 25.6, 1.8, 1.3, 0x2C2A33) ])
-        case .hedgehog: make(eyes: Eyes(y: 20.6, dx: 3.5), [
+        case .hedgehog: make(eyes: Eyes(y: 20.4, dx: 3.6), [
             P(quills(20, 21.6, 15.6, 10.6, 9, .pi * 0.9, .pi * 2.1), 0x7A5A44, .s),
             E(20, 21.6, 10.8, 9.8, 0x7A5A44, .k), P(quills(20, 21.6, 13.4, 10.4, 9, .pi * 0.95, .pi * 2.05), 0x9A7558, .d2),
             C2(12.8, 15, 2.2, 0xF2DDBE), C2(12.8, 15, 1.1, 0xE2A9A2, .d2),
             P("M11.6 20 Q11.6 13.6 20 13.6 Q28.4 13.6 28.4 20 Q28.4 25 22 29.4 Q20 30.8 18 29.4 Q11.6 25 11.6 20 Z", 0xF2DDBE, .h),
-            C(20, 28.2, 1.6, 0x2A1E1A), E2(14.6, 23.6, 1.5, 0.9, 0xF08AA0, .d2.alpha(0.6)), L("M18.4 25.2 Q20 26.2 21.6 25.2", 0x6B4A36, 0.8, .d1) ])
-        case .sheep: make(eyes: Eyes(y: 21, dx: 2.8, light: true), weight: 0.96, [
+            E(20, 25, 1.8, 1.4, 0x2A1E1A), L("M18.6 27.4 Q20 28.4 21.4 27.4", 0x6B4A36, 0.8, .d1), E2(14.6, 23.6, 1.5, 0.9, 0xF08AA0, .d2.alpha(0.6)) ])
+        case .sheep: make(eyes: Eyes(y: 21, dx: 2.8, light: true), weight: 0.96, darkEyes: true, [
             C(20, 18, 9, 0xF4F1EA, .k), C2(13.6, 12.4, 4, 0xF4F1EA, .s), C(20, 10.6, 4.4, 0xF4F1EA, .s), C2(10.8, 17.6, 3.6, 0xF4F1EA, .s), C2(11.6, 23, 3.2, 0xF4F1EA, .s),
             E2(10.4, 20.6, 3.2, 1.6, 0x3D3743, .plain.rot(-25)), E(20, 22.8, 6.6, 7.6, 0x3D3743),
             C(20, 15.8, 3.4, 0xF4F1EA), C2(17, 16.4, 2.6, 0xF4F1EA), eyesHere, L("M18.6 27 Q20 28 21.4 27", 0xF4F1EA, 0.8, .d1) ])
@@ -455,13 +504,15 @@ enum AnimalArt {
             P("M14 12.8 Q18 9.4 23 11.6 Q19.8 12.4 18.6 16 Q16.8 13.8 14 15.6 Z", 0xB07CDB), P("M23 11.6 Q26.4 12.2 28 15.4 Q25.4 14 23.2 14.6 Z", 0xF59ABF, .d1),
             E(20, 26.6, 6, 4, 0xE9D3F2), E2(18.2, 26.6, 0.6, 0.9, 0x9A6AB8, .d1),
             P("M18.6 11.8 L20 2.6 L21.4 11.8 Z", 0xEBBE4E, .o), L("M19 9 L21 8.2 M19.4 6.4 L20.8 5.8", 0xC99A2E, 0.6, .over2) ])
-        case .duck: make(eyes: Eyes(y: 18.8, dx: 4, light: true), [
-            C(20, 20.6, 10, 0x2F8060, .k), E(20, 14, 4, 1.6, 0x3E9A75, .d2),
-            eyesHere, P("M13.8 24 Q20 21.6 26.2 24 Q27 28.2 20 28.6 Q13 28.2 13.8 24 Z", 0xF4C430), L("M17.6 24.8 L18.4 24.8 M21.6 24.8 L22.4 24.8", 0xB08A1A, 0.8, .d2) ])
-        case .sloth: make(eyes: Eyes(y: 20.6, dx: 4.4, light: true, size: 0.8), [
+        case .duck: make(eyes: Eyes(y: 18.4, dx: 4, light: true), darkEyes: true, [
+            C(20, 20.4, 10, 0x2F8060, .k), E(20, 13.8, 4, 1.6, 0x3E9A75, .d2),
+            P("M10.6 27.4 Q20 32 29.4 27.4 L30.2 29.6 Q20 35 9.8 29.6 Z", 0xFFFFFF, .s),
+            eyesHere, P("M11.8 23.6 Q20 20.4 28.2 23.6 Q30 27.6 25.2 28.6 Q20 29.4 14.8 28.6 Q10 27.6 11.8 23.6 Z", 0xF4C430),
+            L("M17.4 24.4 L18.4 24.4 M21.6 24.4 L22.6 24.4", 0xB08A1A, 0.8, .d1) ])
+        case .sloth: make(eyes: Eyes(y: 20.8, dx: 4.4, light: true, size: 1.05), darkEyes: true, [
             E(20, 21, 10.4, 9.8, 0xA88A6C, .k), P("M15.6 12 Q17.6 9.6 20 11.2 Q22.4 9.6 24.4 12 Z", 0xA88A6C, .s1),
-            E(20, 22, 8.2, 7.6, 0xEEDDC3), E2(15.4, 21, 3.8, 2.2, 0x5A4434, .plain.rot(-18)),
-            eyesHere, E(20, 24.6, 2, 1.4, 0x2A1E1A), L("M18 27 Q20 28.4 22 27", 0x2A1E1A, 0.9, .d1) ])
+            E(20, 22, 8.4, 7.8, 0xEEDDC3), E2(15.2, 21.4, 4.4, 2.6, 0x4E3A2C, .plain.rot(-22)),
+            eyesHere, E(20, 24.8, 2.1, 1.5, 0x2A1E1A), L("M18 27.2 Q20 28.6 22 27.2", 0x2A1E1A, 0.9, .d1) ])
         case .hamster: make(eyes: Eyes(y: 19.6, dx: 4.4), [
             C2(12.6, 12.4, 3, 0xE8A85C, .s), C2(12.6, 12.4, 1.6, 0xF4AFC0, .d1),
             E(20, 21.4, 10.6, 9.4, 0xE8A85C, .k), P("M20 13.6 Q22.2 13.6 22 17.6 Q21.2 20.2 20 20.2 Q18.8 20.2 18 17.6 Q17.8 13.6 20 13.6 Z", 0xFFF4E4, .d1),
@@ -471,11 +522,12 @@ enum AnimalArt {
             E(20, 21, 10.4, 9.4, 0xC4542C, .k), E2(15.4, 16.2, 1.8, 1.2, 0xFFF6EE, .d1),
             P("M12.4 22.6 Q16 20.4 20 22 Q24 20.4 27.6 22.6 Q26.8 29 20 30.4 Q13.2 29 12.4 22.6 Z", 0xFFF6EE), E(20, 24.2, 1.8, 1.3, 0x3A1E14) ])
         case .wolf: make(eyes: Eyes(y: 18.8, dx: 4), [
-            P2("M10.6 15.6 L12.2 5 L18.6 11.4 Z", 0x7E8896, .s), P2("M12.8 8 L13.2 12 L16.4 10.8 Z", 0x4E5663, .d1),
+            P2("M10.8 15.6 L11.4 3.2 L18.6 11.2 Z", 0x7E8896, .s), P2("M12.6 7 L13 12 L16.4 10.6 Z", 0x4E5663, .d1),
+            P2("M10.4 18.4 L6.2 20.6 L9 21.8 L6.6 24.6 L10.4 24.6 L9.8 27.6 L13.4 25.6 Z", 0x7E8896, .s),
             P("M9.6 17.4 Q9.6 10.8 20 10.8 Q30.4 10.8 30.4 17.4 Q30.4 22.6 26 26.8 Q22 30.8 20 30.8 Q18 30.8 14 26.8 Q9.6 22.6 9.6 17.4 Z", 0x7E8896, .k),
-            P("M18.6 11 L21.4 11 L20 17 Z", 0x5F6773, .d1),
+            P("M18.4 10.9 L21.6 10.9 L20 17.4 Z", 0x5F6773),
             P("M9.8 19.2 Q13.6 22.6 17.2 22.2 Q20 21.8 20 21.8 Q20 21.8 22.8 22.2 Q26.4 22.6 30.2 19.2 Q29.8 23.4 26 26.8 Q22 30.8 20 30.8 Q18 30.8 14 26.8 Q10.2 23.4 9.8 19.2 Z", 0xE9ECF0),
-            E(20, 27.2, 1.6, 1.15, 0x262A31) ])
+            E(20, 27.2, 1.8, 1.25, 0x262A31) ])
         case .axolotl: make(eyes: Eyes(y: 19.4, dx: 6), [
             E2(8.6, 13.4, 1.6, 4, 0xE35D8E, .s.rot(-50)), E2(6.6, 19, 1.6, 4, 0xE35D8E, .s.rot(90)), E2(8.6, 24.6, 1.6, 4, 0xE35D8E, .s.rot(50)),
             E(20, 21, 11, 8.6, 0xF6A8C2, .k), L("M16.6 24.2 Q20 26.8 23.4 24.2", 0x5A2A3A, 1, .d1), E2(12.6, 23.4, 1.6, 0.9, 0xE35D8E, .d2.alpha(0.5)) ])
@@ -483,10 +535,11 @@ enum AnimalArt {
             C2(11.4, 29.4, 3, 0x9B6BD3, .s), C2(16.6, 30.8, 3, 0x9B6BD3, .s),
             P("M9.4 22 Q9.4 9.6 20 9.6 Q30.6 9.6 30.6 22 Q30.6 29 20 29 Q9.4 29 9.4 22 Z", 0x9B6BD3, .k),
             C(15, 13.6, 1.4, 0xC7A6EC, .d1), C(24.6, 12.6, 1, 0xC7A6EC, .d1), C(26.4, 15.8, 0.8, 0xC7A6EC, .d1), L("M18 24.4 Q20 26 22 24.4", 0x2D1A44, 1, .d1) ])
-        case .otter: make(eyes: Eyes(y: 18.6, dx: 4.4), [
-            C2(11.2, 14.2, 2.4, 0x7A5640, .s), E(20, 21, 10.6, 9.4, 0x8A6448, .k), E(20, 24.6, 7.6, 5.6, 0xE2C6A2),
-            E(20, 22.4, 2.3, 1.5, 0x2A1A12), L("M20 23.8 L20 25 M18.2 25.6 Q20 26.8 21.8 25.6", 0x2A1A12, 0.8, .d1),
-            C2(15.8, 24.4, 0.4, 0x8A6448, .d2), C2(15, 25.8, 0.4, 0x8A6448, .d2), C2(16.6, 26.2, 0.4, 0x8A6448, .d2) ])
+        case .otter: make(eyes: Eyes(y: 19.6, dx: 4.4), [
+            C2(9.4, 17.6, 2.1, 0x6A4936, .s), E(20, 21.4, 11.4, 8.8, 0x7A5640, .k),
+            P("M10.2 23 Q11.4 17.6 16.4 18 Q20 18.8 23.6 18 Q28.6 17.6 29.8 23 Q28.8 29.8 20 30.2 Q11.2 29.8 10.2 23 Z", 0xE9D3B4),
+            E(20, 23.2, 2.8, 1.8, 0x2A1A12), L("M20 25 L20 26 M17.8 26.6 Q20 27.8 22.2 26.6", 0x2A1A12, 0.8, .d1),
+            C2(15.4, 25, 0.45, 0x7A5640, .d2), C2(14.4, 26.4, 0.45, 0x7A5640, .d2), C2(16.2, 26.8, 0.45, 0x7A5640, .d2) ])
         case .seal: make(eyes: Eyes(y: 19, dx: 4.2, size: 1.15), [
             E(20, 21, 10.6, 9.8, 0x9DB0C2, .k), C(14, 13.6, 0.7, 0x7F93A7, .d2), C(25.6, 14.2, 0.6, 0x7F93A7, .d2),
             E2(18.2, 24.4, 2.8, 2.2, 0xD6E0EA), P("M18.6 22.2 L21.4 22.2 L20 23.8 Z", 0x2B2F38),
@@ -497,7 +550,7 @@ enum AnimalArt {
             C(20, 21, 10.2, 0xF6C445, .k),
             P("M10.4 17.4 Q11 13.2 13.4 12.2 Q20 9.4 26.6 12.2 Q29 13.2 29.6 17.4 Q20 13.4 10.4 17.4 Z", 0x2A2420),
             E2(14.2, 24, 1.7, 1, 0xF59A7A, .d1), L("M17.8 25 Q20 26.6 22.2 25", 0x2A2420, 0.9, .d1) ])
-        case .ladybug: make(eyes: Eyes(y: 26, dx: 3, light: true), weight: 0.95, [
+        case .ladybug: make(eyes: Eyes(y: 26, dx: 3, light: true), weight: 0.95, darkEyes: true, [
             C(20, 19.4, 11, 0xE0403A, .k), L("M20 8.8 L20 21", 0x26222A, 1, .d1),
             C2(14.4, 14.6, 1.9, 0x26222A), C2(13.4, 20.4, 1.6, 0x26222A, .d1),
             E(20, 26.6, 7.8, 5.6, 0x26222A), C2(15.6, 28.2, 0.6, 0xFFFFFF, .d2) ])
@@ -514,7 +567,7 @@ enum AnimalArt {
             P("M13.6 24.6 Q20 29.6 26.4 24.6 Q20 26.4 13.6 24.6 Z", 0x2B2F3A),
             P("M15 25.2 L16 26.4 L17 25.6 L18 26.8 L19 25.8 L20 27 L21 25.8 L22 26.8 L23 25.6 L24 26.4 L25 25.2 Z", 0xFFFFFF, .d1),
             L2("M11 18.6 Q11.8 19.8 11 21 M12.4 18.4 Q13.2 19.6 12.4 20.8", 0x3F6E96, 0.6, .d2) ])
-        case .dragon: make(eyes: nil, glasses: Eyes(y: 19.4, dx: 4.2), [
+        case .dragon: make(eyes: nil, glasses: Eyes(y: 19.4, dx: 4.2), ownEyes: 2.2, [
             P2("M10.4 17 L5.6 13.6 L7.8 18.8 L5.8 21.2 L10.6 20.6 Z", 0x2C8F7B, .s),
             P("M10 19 Q10 10.8 20 10.8 Q30 10.8 30 19 L29.4 23.4 Q28.6 30.6 20 30.6 Q11.4 30.6 10.6 23.4 Z", 0x3BAE92, .k),
             C(20, 14.4, 1, 0x2C8F7B, .d2), C2(17.4, 13.4, 0.7, 0x2C8F7B, .d2),
@@ -534,23 +587,23 @@ enum AnimalArt {
             P("M10.8 24.4 Q20 33.6 29.2 24.4 Q26 28.4 20 28.6 Q14 28.4 10.8 24.4 Z", 0xF5C43A), E2(15.6, 20, 3.4, 3.8, 0xF4F4F4),
             L2("M13.4 21.6 L15 21.4 M13.6 22.8 L15.2 22.6", 0x26242A, 0.5, .d2),
             eyesHere, P("M17.4 21.4 Q20 19.6 22.6 21.4 Q23.4 26.2 20.2 28 Q20.6 25.2 18.8 24.2 Q17.4 23.4 17.4 21.4 Z", 0x2A2A30) ])
-        case .bat: make(eyes: Eyes(y: 19.6, dx: 3.8, light: true), [
-            P2("M11 17 L8.6 3.8 L18 11.2 Z", 0x4B3F63, .s), P2("M11.2 13 L10.4 7.6 L15.2 11.4 Z", 0xC98BA6, .d1),
-            E(20, 21, 10, 9.4, 0x4B3F63, .k), E(20, 22.8, 6.8, 6, 0x6E5E8A),
-            P("M18.6 23.4 L21.4 23.4 L20 24.8 Z", 0x2A2236), L("M17.6 26.2 Q20 27.4 22.4 26.2", 0x2A2236, 0.8, .d1), P2("M18.2 26.6 L18.9 28.2 L19.5 26.8 Z", 0xFFFFFF, .d1) ])
-        case .crab: make(eyes: nil, glasses: Eyes(y: 8.6, dx: 4), [
+        case .bat: make(eyes: Eyes(y: 20, dx: 3.8, light: true), darkEyes: true, [
+            P2("M12 17.4 L3.8 5.2 Q10.6 5 17.8 11.8 Z", 0x4B3F63, .s), P2("M11.6 13.8 L7.2 7.6 Q11.4 7.8 15.4 11.8 Z", 0xC98BA6, .d1),
+            E(20, 21.2, 10, 9.4, 0x4B3F63, .k), E(20, 23.4, 6.8, 5.8, 0x6E5E8A),
+            P("M18.4 22.6 Q20 21.6 21.6 22.6 L20 24.4 Z", 0x2A2236), L("M17.4 25.8 Q20 27.2 22.6 25.8", 0x2A2236, 0.8, .d1),
+            P2("M17.6 26.2 L18.6 29 L19.6 26.6 Z", 0xFFFFFF) ])
+        case .crab: make(eyes: nil, glasses: Eyes(y: 8.6, dx: 4), eyesOverHat: true, [
             L2("M10.6 19.4 Q7.6 17.4 7.6 14", 0xE9603F, 2, .s), E2(6.4, 11.8, 2.2, 3.6, 0xE9603F, .s.rot(-28)), E2(9.4, 10.4, 1.6, 3, 0xE9603F, .s.rot(22)),
             L2("M17 14 L16 9.4", 0xE9603F, 1.4, .o),
             E(20, 21.4, 10.6, 8.4, 0xE9603F, .k), C(15.4, 18, 0.8, 0xF58A6C, .d2), C(25, 17.4, 0.6, 0xF58A6C, .d2),
             C2(16, 8.6, 2.1, 0xFFFFFF, .o), C2(16.2, 8.8, 1.1, 0x160C08, .over), C2(16.6, 8.3, 0.35, 0xFFFFFF, .over2),
             L("M16.8 23.6 Q20 26.4 23.2 23.6", 0x7A2412, 1, .d1), E2(13.8, 23, 1.5, 0.9, 0xF7A08A, .d2) ])
-        case .snail: make(eyes: nil, glasses: Eyes(x: 11.6, y: 22.4, dx: 2.1), [
-            P("M5 31.4 Q5 28.4 8.4 28.4 L32.6 28.4 Q35 28.6 34.6 31.4 Z", 0xB9CC93, .s),
-            C(23.6, 19, 9.6, 0xD08A47, .k),
-            L("M23.8 19.4 Q23.8 17.4 22 17.6 Q19.8 18 20.2 20.4 Q20.8 23 23.8 22.8 Q27.4 22.4 27.2 18.8 Q26.8 14.4 22.4 14.4 Q16.8 14.8 17 20.4", 0x9C5F27, 1.3),
-            L("M9.6 17.6 L8.6 12.4 M13.6 17.6 L14.6 12.4", 0xB9CC93, 1.2, .o), C(8.6, 12.2, 1.4, 0xB9CC93, .o), C(14.6, 12.2, 1.4, 0xB9CC93, .o),
-            E(11.6, 23, 5.6, 6.2, 0xB9CC93, .sh),
-            C(9.5, 22.4, 1.2, 0x160C08), C(13.7, 22.4, 1.2, 0x160C08), L("M10.4 25.6 Q11.6 26.6 12.8 25.6", 0x4A5A32, 0.8, .d1) ])
+        case .skunk: make(eyes: Eyes(y: 20.4, dx: 4.4, light: true), darkEyes: true, [
+            C2(12.2, 13.4, 2.8, 0x2B2A33, .s), C2(12.2, 13.4, 1.4, 0xF29BB0, .d1),
+            E(20, 21.4, 10.2, 9.4, 0x2B2A33, .k),
+            P("M18 22 Q17.6 13.4 18.4 8.6 Q20 5.8 21.6 8.6 Q22.4 13.4 22 22 Q20 23 18 22 Z", 0xF5F3F0, .s),
+            E(20, 25.6, 4.2, 3, 0x45434F), E(20, 24.4, 1.8, 1.3, 0xF29BB0),
+            L("M18.4 26.8 Q20 27.8 21.6 26.8", 0xF5F3F0, 0.8, .d1) ])
         case .zebra: make(eyes: Eyes(y: 19.8, dx: 3.8), [
             P2("M12.6 15.4 L12.4 8 L17.2 12 Z", 0xF7F7F4, .s), P2("M13.4 13 L13.4 10 L15.6 11.8 Z", 0x26262B, .d1),
             P("M17 12 Q18 6.2 20 5.8 Q22 6.2 23 12 Z", 0x26262B, .s),
@@ -558,7 +611,7 @@ enum AnimalArt {
             P("M17.8 11.8 L20 16 L22.2 11.8 Z", 0x26262B), P2("M12.2 15.6 Q15.4 15 17 17.2 Q14.6 17 12.1 18.2 Z", 0x26262B),
             P2("M12.4 21.4 Q15 21 16 22.6 Q14.2 22.6 12.5 23.8 Z", 0x26262B, .d1),
             E(20, 26.6, 6, 4.2, 0x3A3A40), E2(18.2, 26.4, 0.7, 1, 0x9A9AA2, .d1) ])
-        case .hippo: make(eyes: Eyes(y: 13.6, dx: 4.2), [
+        case .hippo: make(eyes: Eyes(y: 13.6, dx: 4.2), eyesOverHat: true, [
             C2(12.6, 10.6, 2.2, 0x8A7DA0, .s), C2(12.6, 10.6, 1, 0xE7B7C4, .d2), C2(15.8, 13.4, 3, 0x9B8FB0, .s),
             E(20, 17.6, 8.6, 7, 0x9B8FB0, .sh),
             P("M8.4 24.4 Q8.4 18.4 14 18.4 L26 18.4 Q31.6 18.4 31.6 24.4 Q31.6 31.6 20 31.6 Q8.4 31.6 8.4 24.4 Z", 0xB4A9C8, .k),
@@ -575,7 +628,8 @@ enum AnimalArt {
             eyesHere, P("M16 20.6 Q20 17.6 24 20.6 Q25.6 27.4 20 33.2 Q14.4 27.4 16 20.6 Z", 0xF59B2A),
             P("M18.2 30.4 Q20 31.8 21.8 30.4 Q21 32.4 20 33.2 Q19 32.4 18.2 30.4 Z", 0x26222A, .d1), L("M20 19.4 L20 27", 0xD97F14, 0.6, .d2) ])
         case .ram: make(eyes: Eyes(y: 20.4, dx: 3.8), [
-            L2("M13.4 13.4 Q7.4 10 5.8 15.6 Q5 21.2 9.8 21.6 Q12.4 21.4 12 18.6 Q11.4 16.6 9.4 17.4", 0xA8845A, 2.8, .s),
+            P2("M15.4 12.2 Q9.6 6.6 5.4 11.4 Q2.4 15.6 5 20.2 Q7.6 24 11.4 22.6 Q14 21.2 13 18.4 Q12 16.2 9.6 17 Q8.2 17.8 9 19.4 Q7 18.6 7.4 16 Q8.4 12.6 12 13.6 Q13.8 14.4 14.2 15.8 Z", 0xB58E5C, .s),
+            L2("M7 12.4 L8.6 14.6 M4.8 16.4 L7.4 16.8 M6 20.6 L8.6 19.4", 0x8E6C40, 0.6, .d1),
             P("M13.2 16.4 Q13.2 12.8 20 12.8 Q26.8 12.8 26.8 16.4 L26 26 Q25.2 31.2 20 31.2 Q14.8 31.2 14 26 Z", 0xD9C2A0, .k),
             C(20, 12.6, 4.6, 0xF2EADA, .s), C2(16, 13.8, 3.2, 0xF2EADA, .s), C(20, 15.4, 3, 0xF2EADA),
             E(20, 27, 4.2, 3.2, 0xE9DCC4), L("M18.4 26.4 Q20 27.4 21.6 26.4 M20 27.4 L20 28.6", 0x6B5440, 0.9) ])
@@ -606,6 +660,7 @@ enum AnimalArt {
         private static let mic = RGB(0x26262B)
         private static let chefEdge = RGB(0xCFCFD6)
         private static let chefPleat = RGB(0xDADAE0)
+        private static let crownRim = RGB(0xA87A1E)
 
         private var hat: RGB { FacePalette.clothes[face.propColor] }
         /// A detail on a hat: dark on a light hat, light on a dark one.
@@ -622,7 +677,7 @@ enum AnimalArt {
                 let x = box.map { ($0.x0 + $0.x1) / 2 } ?? a.hx
                 let k = box.map { ($0.x1 - $0.x0) / 19 } ?? a.k
                 ctx.saveGState()
-                ctx.translateBy(x: x, y: box?.top ?? a.top)
+                ctx.translateBy(x: x, y: AnimalArt.hatTop(figure, face.prop))
                 ctx.scaleBy(x: k, y: k)
                 ctx.translateBy(x: -20, y: -10)
                 hatArt()
@@ -654,7 +709,7 @@ enum AnimalArt {
                 for center in [x - dx, x + dx] { frame.addEllipse(in: CGRect(x: center - lens, y: y - lens, width: lens * 2, height: lens * 2)) }
                 frame.move(to: CGPoint(x: x - dx + lens, y: y - 0.4))
                 frame.addQuadCurve(to: CGPoint(x: x + dx - lens, y: y - 0.4), control: CGPoint(x: x, y: y - 1.2))
-                stroke(frame, FacePalette.inkDark, max(1.1, minimum))
+                stroke(frame, figure.darkEyes ? FacePalette.inkLight : FacePalette.inkDark, max(1.1, minimum))
             case .shades:
                 let shades = CGMutablePath()
                 for center in [x - dx, x + dx] {
@@ -666,6 +721,7 @@ enum AnimalArt {
                     shades.closeSubpath()
                 }
                 fill(shades, FacePalette.lens)
+                if figure.darkEyes { stroke(shades, FacePalette.inkLight, max(0.6, minimum), alpha: 0.7) }
                 rect(x - dx + lens, y - 1.5, max(0.4, 2 * (dx - lens)), 1.1, 0, FacePalette.lens)
                 if full { stroke(line(x - dx - lens + 0.6, y - 0.6, x - dx, y - 0.6), FacePalette.white, 0.7, alpha: 0.5) }
             case .monocle:
@@ -750,7 +806,9 @@ enum AnimalArt {
                 if features { fill("M16.8 10 L23.2 10 L23.9 11.4 L16.1 11.4 Z M18.4 6.6 L21.6 6.6 L22.2 7.8 L17.8 7.8 Z", trim) }
                 circle(20, 3.4, 1.5, FacePalette.gold)
             case .crown:
-                fill("M11.6 14.6 L12.4 6.6 L16.2 10.6 L20 4.4 L23.8 10.6 L27.6 6.6 L28.4 14.6 Z", FacePalette.gold)
+                let crown = AnimalArt.parse("M11.6 14.6 L12.4 6.6 L16.2 10.6 L20 4.4 L23.8 10.6 L27.6 6.6 L28.4 14.6 Z").0
+                stroke(crown, Self.crownRim, 1.8)
+                fill(crown, FacePalette.gold)
                 if features { circle(20, 11.6, 1, gem) }
             case .flowerCrown:
                 let spots: [(CGFloat, CGFloat)] = [(11.4, 14.4), (14.6, 11.2), (20, 9.8), (25.4, 11.2), (28.6, 14.4)]

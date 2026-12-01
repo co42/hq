@@ -58,6 +58,7 @@ retired=(
   'hq-tasks' 'the hq skill: plugin 0.10.0 merged them'
   'under the task'"'"'s row' 'on the task'"'"'s card (v13)'
   'Exit code 4' 'nothing: hq opens HQ, sessions never met it'
+  'snail' 'the skunk, in its place among the animals (T-903)'
   'Fork Session' 'Start Session from Its History… (T-408)'
   'accent bar between' 'a line with a ring where it lands (T-437)'
   'Only Blocking and Doing' 'Only Blocked and Doing (T-442)'

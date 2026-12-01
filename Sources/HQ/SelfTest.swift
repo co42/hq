@@ -450,6 +450,8 @@ enum SelfTest {
         check("faces are animals by default (T-862)", open.allSatisfy { $0.face.style == .animals } && Look.shared.faces == .animals)
         check("the open sessions are all different animals", Set(open.map(\.face.animal.animal)).count == open.count,
               "\(open.map(\.face.animal.animal))")
+        let covered = AnimalArt.eyesUnderHats()
+        check("no hat's brim reaches an animal's eyes (T-903)", covered.isEmpty, "\(covered)")
         model.saveSessionsNow()
         model.waitForSessionSave()
         check("the sessions are saved off the main thread (T-683)", Storage.savedOnMain == false, String(describing: Storage.savedOnMain))
