@@ -90,6 +90,7 @@ hq ls sessions --here                     # the sessions in this repository
 hq ls sessions --tree                     # each team under its top session
 hq task add "Dedup layers on push" --project Registry -q    # prints the new key
 hq task move T-12 doing                   # backlog | todo | doing | done
+hq task move T-12 --after T-34            # its place in the list (--before, --first, --last)
 hq task show T-12 --deep                  # with each open subtask's description
 hq task tick T-12 "At most 3 attempts"    # one checklist item
 hq task edit T-12 --section Status --body -   # one section of the description

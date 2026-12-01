@@ -63,7 +63,7 @@ hq task edit T-12 --replace "until 14:30" --with "until 15:00"   # an exact text
 The tree is the user's map of the work: few tasks, each one the user would want to see on its own. A step, a finding or a follow-up is a line in a description, not another task. A bug found while working is the exception: a task right away, under the story being worked on (`--parent`), not fixed unasked.
 
 - **Titles**: a few words saying what it delivers ("Dedup layers on push"). No status, dates, keys or explanations: the description holds them.
-- **Status**: `backlog`, `todo`, `doing`, `done`, at any level. `hq task move T-n backlog` puts it in the backlog (the user hides it until they show the backlog), `hq task move T-n todo` brings it out; doing takes the backlog tasks above it to todo. Nothing moves in the list. There is no review status.
+- **Status**: `backlog`, `todo`, `doing`, `done`, at any level. `hq task move T-n backlog` puts it in the backlog (the user hides it until they show the backlog), `hq task move T-n todo` brings it out; doing takes the backlog tasks above it to todo. A status moves nothing in the list; `hq task move T-n --after T-m` (`--before T-m`, `--first`, `--last`) places a task, in T-m's list, as a drag does. There is no review status.
 - **Project**: the product or area (HQ, Registry, Billing). A task you create always gets one: `--project` on a top-level task; a subtask takes its parent's. Reuse a project in use (`hq ls projects`); naming a new one creates it. The user can hide projects in HQ (its Projects menu): `hq notify` and `hq ctx` say when this session's project is hidden, since the user then sees neither its card nor its pings; say so in the chat. `hq project show|hide|only Name,…` changes it only when the user asks.
 - **Tags**: optional, for what cuts across projects (`perf`, `security`).
 - **Subtasks** (`--parent T-12`): by the same rule; steps stay in the checklist.
@@ -95,7 +95,7 @@ hq ls tasks [--backlog] [--search words] [--archived] [--parent T-12] [--project
 hq ls sessions [--here] [--tree] | prs | files | artifacts | projects | notifications | reminders | roles
 hq task show T-12 [T-13 …] [--deep|--brief|--body]
 hq task add "Title" [--project p] [--parent T-12] [--status doing|backlog] [--link url] [--body -]
-hq task move T-12 backlog|todo|doing|done
+hq task move T-12 backlog|todo|doing|done   # --before T-34, --after T-34, --first, --last: its place in the list
 hq task edit T-12 [--title t] [--section S --body - | --section S --clear] [--replace "old" --with "new"] [--project p] [--add-tag t] [--parent T-34]
 hq task tick T-12 "item" [--untick]
 hq task link T-12 <item>             # task unlink takes the same; --blocked-by T-34, --after T-34
