@@ -1,5 +1,19 @@
 # Release notes
 
+## v20 · 2026-12-02 · Less noise, your projects (plugin 0.14.0)
+
+- No more notification center: each thing goes to what it's about. Reminders take the bell's place in the toolbar, a popover with Due, Upcoming and a field to add one (⌘J); a due important one joins who waits, with a banner. Sessions that wait on you show in who waits and the Dock and menu bar counts, which count only them; a newly asked review keeps its banner. Mentions and replies on your PRs show in a Replies group at the top of Pull Requests until read, and reading them on github.com clears them. Sessions ping you with `hq ping`; plain `hq notify` is refused, `hq notify --important` stays one more release (plugin 0.14.0).
+- Projects: a Projects button in the toolbar opens a popover with a check per project, Show All and Only. A click shows or hides one and leaves it open. Hidden means hidden across the page, Quick Open, banners and who waits; only its line in the popover says "2 need you". Settings › Projects gives each project its folders and repos, rename and delete into another; a team follows its top session's project.
+- Faces are animal heads by default: 50 animals and 20 props, sized by one rule (Settings › Appearance › Faces: Animals or People). Each session keeps its seed.
+- Pull Requests is one inbox by what to do: Review, Fix, Merge, and Waiting on Others under All only; drafts fold into one line. Checks are one glyph, spinning while they run; hovering a failed one lists each failing workflow and job.
+- Every icon is Phosphor's, bold; section titles share one neutral tile, color stays for state. Task keys are a quiet pill.
+- The page: Sessions first, then Pull Requests, Tasks, Files and Artifacts. Session cards are narrower, two to three in a row on a half screen. A top-level task with no subtasks is a one-line card; stories sit closer together. An empty section is its header line alone. Files and Artifacts rows have no kind icon.
+- ⌘F finds text in every web page HQ shows: PRs, issues, artifacts and links, with n of m, ⌘G and ⇧⌘G.
+- "+N" on a card always shows its menu, and a pick opens the item in HQ, as a chip's click does.
+- Rename… in a session's menu, and `hq session edit --name`; `hq task move T-n --before T-m` (`--after`, `--first`, `--last`) places a task among its siblings (plugin 0.14.0).
+- Faster: a session's update redraws only what it changed (a third of the stall it was), resizing redraws the cards once instead of every step, and GitHub's sync downloads a fifth of what it did with a check for changes every 30 s.
+- Fixes: a session start whose command got lost under load gets it typed again before Didn't start; HQ no longer freezes while projects are hidden; Later cards stay inside the page; Escape in a field leaves the task window open; a title or block reason takes no line break; Move Under from a session drop works.
+
 ## v19.3 · 2026-11-25 · Quieter pull requests (plugin 0.13.5)
 
 - Dismiss works on your own PRs: it takes one out of Yours until it changes (a new commit, or a review or comment by someone else). Yours has a filter pop-up, as Reviews does: Not Dismissed, or All to see them again, with Bring Back. View › Yours does the same.
