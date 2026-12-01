@@ -51,6 +51,32 @@ extension SelfTest {
         model.put(session)
     }
 
+    /// A PR's sessions and a link's tasks come from indexes (T-891): the same as a scan of every session and task.
+    static func indexPerfChecks(_ model: AppModel) {
+        let items = model.github?.items ?? []
+        let scanned = { (item: GitHubItem) -> [String] in
+            let direct = model.sessions.filter { $0.links.contains(item.url) || GitHubLinks.matches(item, branch: $0.branch, origin: $0.origin) }
+            let viaTask = model.tasks.filter { $0.links.contains { $0.absoluteString == item.url } }.flatMap { model.sessions(on: $0.id, includeEnded: true) }
+            var seen = Set<String>()
+            return AppModel.openFirst((direct + viaTask).filter { seen.insert($0.id).inserted }, includeEnded: true).map(\.id)
+        }
+        let differ = items.filter { model.sessions(onPullRequest: $0, includeEnded: true).map(\.id) != scanned($0) }
+        let linked = items.filter { item in model.tasks(linking: item.url).map(\.id) != model.tasks.filter { $0.links.contains { $0.absoluteString == item.url } }.map(\.id) }
+        check("every PR's sessions and tasks from the indexes are a scan's, in its order",
+              !items.isEmpty && differ.isEmpty && linked.isEmpty && items.contains { !model.sessions(onPullRequest: $0).isEmpty },
+              "\(items.count) PRs; sessions differ on \(differ.map(\.number)), tasks on \(linked.map(\.number))")
+        // A session that moves to a PR's branch is on it at once.
+        guard let pr = items.first(where: { $0.kind == .pullRequest && $0.headBranch != nil && model.sessions(onPullRequest: $0).isEmpty }),
+              var session = model.gridSessions.first(where: { !model.sessions(onPullRequest: pr).contains($0) }) else { return }
+        let before = (session.branch, session.origin)
+        session.branch = pr.headBranch ?? ""
+        session.origin = pr.repo
+        model.put(session)
+        check("a session that moves to a PR's branch shows on its row", model.sessions(onPullRequest: pr).contains { $0.id == session.id })
+        (session.branch, session.origin) = before
+        model.put(session)
+    }
+
     /// A resize redraws the page, not the window's view and its toolbar, which read only whether the section bar fits (T-891).
     static func resizePerfChecks(_ model: AppModel) {
         let size = model.windowSize

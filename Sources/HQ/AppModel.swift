@@ -574,6 +574,11 @@ final class AppModel {
     @ObservationIgnored var menuPending = false
     /// The data changed since the menus last followed it.
     @ObservationIgnored var menuStale = false
+    /// The sessions on each PR by its URL, and on each repository's branch (`owner/name#branch`, lowercased), by the
+    /// sessions' structure (`sessions(onPullRequest:)`).
+    @ObservationIgnored var prSessionsCache: (version: Int, byLink: [String: [String]], byBranch: [String: [String]])?
+    /// The tasks that link each address, by tasks' version (`tasks(linking:)`).
+    @ObservationIgnored var linkingCache: (version: Int, byURL: [String: [Int]])?
     /// Each GitHub item's place in `github`, by its URL (`githubItem`).
     @ObservationIgnored var githubIndex: [String: Int]?
     /// Every task's outputs, by task.

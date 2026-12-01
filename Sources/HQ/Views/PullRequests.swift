@@ -238,11 +238,15 @@ private struct PRStack: View {
     let stack: [GitHubItem]
     /// Cut at the group's fifth row: the rest shows behind Show N More.
     var continues = false
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(stack) { item in
-                PRRow(item: item, on: item.stacked(in: stack)?.number)
+                // Its sessions given: a session's change redraws only the rows it's on (T-891).
+                PRRow(item: item, on: item.stacked(in: stack)?.number,
+                      sessions: model.byImportance(model.sessions(onPullRequest: item, includeEnded: true)))
+                    .equatable()
                     .id(ModalRoute.github(item.url).selectionKey)
             }
         }
@@ -485,18 +489,24 @@ private struct PRByline: View {
 }
 
 /// A PR row: its title in the middle; its status and its task's key in fixed columns on the right.
-struct PRRow: View {
+struct PRRow: View, Equatable {
     let item: GitHubItem
     /// The PR of its stack it's stacked on (T-570).
     var on: Int? = nil
+    /// The sessions on it, the one that matters most first.
+    let sessions: [SessionItem]
     @Environment(AppModel.self) private var model
     @State private var hovering = false
+
+    /// Redrawn when its sessions' faces or names change, not at each of their tool calls.
+    static func == (a: PRRow, b: PRRow) -> Bool {
+        a.item == b.item && a.on == b.on && a.sessions.map(SessionFace.Shown.init) == b.sessions.map(SessionFace.Shown.init)
+    }
 
     var body: some View {
         let _ = PerfCount.count("PR row body")
         let waits = model.waitsForReview(item)
         let task = model.tasks(linking: item.url).first
-        let sessions = model.byImportance(model.sessions(onPullRequest: item, includeEnded: true))
         HStack(spacing: Space.sm) {
                 RowLead {
                     // As a task's faces: a click shows the first session's menu, or starts one.

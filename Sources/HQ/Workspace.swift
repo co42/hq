@@ -86,8 +86,9 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     /// On the grid: open.
     var onGrid: Bool { closedAt == nil }
 
-    /// What places it on the page and in its team, and whether it's empty: a change of anything else (its tool, its last
-    /// message, its state while it runs) leaves the teams, the grid's order and Closed Sessions as they were (T-891).
+    /// What places it on the page, in its team and on its PRs, and whether it's empty: a change of anything else (its tool,
+    /// its last message, its state while it runs) leaves the teams, the grid's order, Closed Sessions and the PRs' sessions as
+    /// they were (T-891).
     struct Structure: Equatable {
         var id: String
         var parent: String?
@@ -100,11 +101,13 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
         var title: String?
         var firstPrompt: String?
         var links: [String]
+        var branch: String
+        var origin: String?
     }
 
     var structure: Structure {
         Structure(id: id, parent: parent, order: order, started: started, closedAt: closedAt, running: isRunning, inGhostty: inGhostty,
-                  customName: customName, title: title, firstPrompt: firstPrompt, links: links)
+                  customName: customName, title: title, firstPrompt: firstPrompt, links: links, branch: branch, origin: origin)
     }
 
     var searchText: String { "\(name) \(repo) \(branch)" }
