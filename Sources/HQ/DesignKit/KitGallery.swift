@@ -132,8 +132,9 @@ struct KitGallery: View {
             section("Banner, empty section") {
                 InlineBanner(message: Problem.ghosttyAccess.message, detail: Problem.ghosttyAccess.detail, actionTitle: "Open Settings…") {}
                     .frame(width: 600)
-                EmptySection(title: "No Sessions", message: "Sessions you start with the hq plugin show up here.") {
-                    Button("New Session…") {}
+                SectionHeader(title: PageSection.pullRequests.title, count: "0", tile: PageSection.pullRequests.icon,
+                              note: SectionNote(text: "Nothing to do", link: "4 waiting on others") {}) {
+                    Button {} label: { HeaderIcon(icon: .reload) }
                 }
                 .frame(width: 600)
             }

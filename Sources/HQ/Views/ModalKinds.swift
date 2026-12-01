@@ -72,6 +72,7 @@ struct TaskModal: View {
                             .onChange(of: titleFocused) { if titleFocused { titleBase = title } else { commitTitle() } }
                             .onAppear { title = task.title }
                             .onChange(of: task.title) { if !titleFocused { title = task.title } }
+                            .oneLine($title)
                             .uiTestAnchor("modal-title")
                     }
                 }
@@ -227,6 +228,7 @@ private struct NewSubtaskField: NSViewRepresentable {
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             let model = parent.model, id = parent.id
+            if selector.breaksLine { return true }
             switch selector {
             case #selector(NSResponder.insertNewline(_:)):
                 let text = control.stringValue.trimmingCharacters(in: .whitespaces)
@@ -667,6 +669,45 @@ struct LinkPicker: View {
 
 // MARK: Session
 
+/// Rename… (T-905): the session's name edited where it shows, the keyboard in it, all of it selected. Return or leaving it
+/// renames (a running session gets /rename typed), Escape drops the edit.
+private struct SessionNameField: View {
+    let session: SessionItem
+    @Environment(AppModel.self) private var model
+    @State private var name = ""
+    @FocusState private var typing: Bool
+    @State private var held = false
+
+    var body: some View {
+        TextField("Name", text: $name)
+            .textFieldStyle(.plain)
+            .kitType(.pageTitle)
+            .oneLine($name)
+            .focused($typing)
+            .onSubmit { save() }
+            .onExitCommand { model.renamingSession = nil }
+            .preference(key: OwnsEscape.self, value: true)
+            // Leaving it saves, once it has had the keyboard, while HQ is the active app: a background copy loses it on its own.
+            .onChange(of: typing) { if typing { held = true } else if held, NSApp.isActive { save() } }
+            .onAppear {
+                name = session.name
+                typing = true
+            }
+            // The accent outline 4 pt around it, as an edited description's: it reads as a field, the text where it was.
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Ink.accent).padding(-Space.xs).allowsHitTesting(false)
+            }
+            .accessibilityLabel("Name")
+            .uiTestAnchor("session-name-field")
+    }
+
+    private func save() {
+        guard model.renamingSession == session.id else { return }
+        model.renamingSession = nil
+        model.rename(session: session.id, to: name)
+    }
+}
+
 struct SessionModal: View {
     let id: String
     @Environment(AppModel.self) private var model
@@ -678,7 +719,11 @@ struct SessionModal: View {
                     SessionFace(session, size: Metric.faceModal)
                         .task(id: id) { model.learnBackground(id) }
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(session.name).kitType(.pageTitle).lineLimit(2)
+                        if model.renamingSession == id {
+                            SessionNameField(session: session)
+                        } else {
+                            Text(session.name).kitType(.pageTitle).lineLimit(2)
+                        }
                         Text(session.place).kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         HStack(spacing: Space.sm) {
                             HStack(spacing: Space.xs + 2) {
@@ -1030,6 +1075,8 @@ private struct LoadingReport: ViewModifier {
 
 struct GitHubModal: View {
     let item: GitHubItem
+    /// Read from GitHub: false for a stand-in built from its address (T-888), its line saying HQ asks.
+    var fetched = true
     @Environment(AppModel.self) private var model
     @State private var load = ArtifactLoad.loading
     @State private var find = WebFind()
@@ -1042,17 +1089,7 @@ struct GitHubModal: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(spacing: Space.sm) {
-                    HStack(spacing: Space.xs) {
-                        GitHubStateIcon(item: item)
-                        Text(item.state.rawValue.capitalized).kitType(.callout)
-                    }
-                    .padding(.horizontal, Space.sm)
-                    .padding(.vertical, Metric.lineGap)
-                    .background(Ink.boxFill, in: Capsule())
-                    .fixedSize()
-                    Text(summary)
-                        .kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    if item.kind == .pullRequest, item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
+                    if fetched { state } else { LoadingLine(title: "Asking GitHub about it…") }
                     Spacer(minLength: Space.md)
                     linked
                 }
@@ -1085,6 +1122,21 @@ struct GitHubModal: View {
                     .background(Ink.text)
             }
         }
+    }
+
+    /// Its state pill, its summary and its checks' glyph.
+    @ViewBuilder private var state: some View {
+        HStack(spacing: Space.xs) {
+            GitHubStateIcon(item: item)
+            Text(item.state.rawValue.capitalized).kitType(.callout)
+        }
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Metric.lineGap)
+        .background(Ink.boxFill, in: Capsule())
+        .fixedSize()
+        Text(summary)
+            .kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+        if item.kind == .pullRequest, item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
     }
 
     /// "julien · retry-budget · Approved by anna": the modal's title names it, its checks' glyph follows (T-870).
@@ -1163,6 +1215,17 @@ struct GitHubModal: View {
     private static func standIn(_ item: GitHubItem) -> String? {
         guard Store.isOverridden, ProcessInfo.processInfo.environment["HQ_WEB"] != "1" else { return nil }
         return SeedData.githubPage(item)
+    }
+}
+
+extension GitHubItem {
+    /// A PR or an issue HQ hasn't read from GitHub yet, from its address alone: its window shows its page meanwhile (T-888).
+    static func unfetched(_ url: String) -> GitHubItem? {
+        guard GitHubLinks.isItem(url) else { return nil }
+        let parts = url.split(separator: "/")
+        guard parts.count >= 6, let number = Int(parts[5]) else { return nil }
+        return GitHubItem(url: url, kind: parts[4] == "pull" ? .pullRequest : .issue, number: number, repo: "\(parts[2])/\(parts[3])",
+                          title: "\(parts[2])/\(parts[3])#\(number)", author: "", state: .open, updatedAt: .distantPast)
     }
 }
 

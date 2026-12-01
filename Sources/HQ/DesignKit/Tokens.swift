@@ -125,16 +125,8 @@ enum Ink {
     /// A frosted block's tray: a thin sheet over the sky.
     static let trayFrostedNS = dynamic("trayFrosted", light: gray(1, 0.36), dark: gray(1, 0.05))
 
-    /// The tile behind a section's symbol, and the symbol's tint.
-    static func section(_ section: PageSection) -> Color {
-        switch section {
-        case .pullRequests: Color(nsColor: .systemPurple)
-        case .sessions: Color.accentColor
-        case .files: Color(nsColor: .systemTeal)
-        // Orange is for what needs the user: the Tasks tile isn't (2026-11-11).
-        case .tasks: Color(nsColor: .systemIndigo)
-        }
-    }
+    /// The tile behind a section's symbol: one quiet gray for every section, color staying for state (T-906).
+    static let sectionTile = Color(nsColor: .tertiarySystemFill)
 
     /// Kind tiles: files, artifacts, and a draft PR.
     static let fileTile = Color(nsColor: .systemTeal)

@@ -47,6 +47,7 @@ struct ProjectPicker: View {
         if naming {
             TextField("New project", text: $draft)
                 .textFieldStyle(.roundedBorder)
+                .oneLine($draft)
                 .controlSize(.small)
                 .frame(width: Metric.searchWidth)
                 .focused($focused)
@@ -103,6 +104,7 @@ struct NewProjectField: View {
     var body: some View {
         TextField("New project", text: $name)
             .textFieldStyle(.roundedBorder)
+            .oneLine($name)
             .frame(width: Metric.searchWidth)
             .focused($focused)
             .onSubmit {
@@ -151,6 +153,7 @@ struct TagAdder: View {
         if adding {
             TextField("Tag", text: $draft)
                 .textFieldStyle(.roundedBorder)
+                .oneLine($draft)
                 .controlSize(.small)
                 .frame(width: Metric.tagField)
                 .focused($focused)

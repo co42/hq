@@ -24,6 +24,7 @@ struct HoldPicker: View {
             if kind == .block {
                 TextField("Why (optional)", text: $query)
                     .textFieldStyle(.roundedBorder)
+                    .oneLine($query)
                     .focused($focused)
                     .uiTestAnchor("hold-reason")
                     .onSubmit(block)

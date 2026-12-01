@@ -217,6 +217,22 @@ enum Snapshot {
                 reset(model)
                 model.search = "zzzz"
             },
+            // Every section with nothing in it (T-902): its header's line alone, with the link that helps.
+            Page(name: "cockpit-nothing") { model in
+                reset(model)
+                model.sessions = []
+                model.files = []
+                model.artifacts = []
+                model.tasks = model.tasks.map { task in
+                    var task = task
+                    if task.status.isOpen { task.status = .backlog }
+                    return task
+                }
+                if var github = model.github {
+                    github.items = github.items.filter { model.prGroup($0) == .waiting && $0.state != .draft }
+                    model.github = github
+                }
+            },
             // The seed's biggest team open over the cards under it and Files, one of its rows selected.
             Page(name: "cockpit-team") { model in
                 reset(model)
@@ -445,6 +461,10 @@ enum Snapshot {
             },
             Page(name: "modal-artifact", capture: .sheet) { model in reset(model); if let artifact = model.artifacts.first { model.open(.artifact(artifact.id)) } },
             Page(name: "modal-pr", capture: .sheet) { reset($0); $0.open(.github(pr)) },
+            // A PR HQ hasn't read from GitHub yet (T-888): its window, its page, HQ asking.
+            Page(name: "modal-pr-unfetched", capture: .sheet) { reset($0); $0.open(.github("https://github.com/acme/registry/pull/9999")) },
+            // Rename… (T-905): the name edited in place in the session's window.
+            Page(name: "modal-session-rename", capture: .sheet) { model in reset(model); if let idle = model.gridSessions.first(where: { $0.status.state == .idle }) { model.beginRename(idle.id) } },
             // Find in the page (T-876): the bar under the header, every match marked, the one shown apart.
             Page(name: "modal-artifact-find", capture: .sheet) { model in
                 reset(model)

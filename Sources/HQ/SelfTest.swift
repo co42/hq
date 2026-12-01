@@ -1056,6 +1056,13 @@ enum SelfTest {
         }
         check("a task blocked by a Blocked one is held, and says so", model.taskFlow.state(task.id) == .blockedBy
               && model.flowText(task.id) == "blocked by \(other.key)" && model.flowText(other.id) == "Blocked: Waiting on a decision")
+        // A reason takes no line break (T-780): one typed or sent through hq folds to a space.
+        model.setBlockedReason(other.id, "Waiting on\na decision")
+        let edited = model.task(other.id)?.blockedReason
+        _ = agent("task block", ["task": other.key, "reason": "Waiting on\r\na decision"])
+        check("a Block reason with a line break keeps one line, edited or through hq (T-780)",
+              edited == "Waiting on a decision" && model.task(other.id)?.blockedReason == "Waiting on a decision",
+              "\(edited ?? "none") / \(model.task(other.id)?.blockedReason ?? "none")")
         model.setStatus(other.id, .done)
         check("done lets both go: Blocked clears, the link holds nothing", model.task(other.id)?.blocked == false && model.taskFlow.state(task.id) != .blockedBy)
         _ = agent("task unlink", ["task": task.key, "blocked-by": other.key])

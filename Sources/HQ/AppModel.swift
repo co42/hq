@@ -395,6 +395,8 @@ final class AppModel {
     var newSubtaskFocus: Int?
     /// Edit Reason… in a task's window: its Blocked row's reason takes the keyboard.
     var reasonFocus: Int?
+    /// Rename… (T-905): the session whose window edits its name in place.
+    var renamingSession: String?
     /// Where the outline puts the keyboard after its next update.
     var outlineFocus: OutlineFocus?
     /// A PR opened from a notification at its review or comment: the PR's URL and the page to load (T-328).
@@ -587,8 +589,6 @@ final class AppModel {
     @ObservationIgnored var slackService: SlackService?
     /// The Slack links a test run would have opened.
     @ObservationIgnored var slackLog: [String] = []
-    /// Pages a test run would have opened in the browser.
-    @ObservationIgnored var browserLog: [String] = []
     /// Files HQ couldn't read and moved aside this run (Problem.movedAside shows them).
     @ObservationIgnored var movedAside: [String] = []
     /// How many times a test run asked HQ to restart.
@@ -682,13 +682,9 @@ final class AppModel {
             return
         }
         if case .slack(let url) = route { return openInSlack(url) }
-        // A PR or an issue HQ hasn't loaded from GitHub yet (a link just made, a preview's first poll) opens on GitHub:
-        // never a window that says it's gone. Test runs only log it.
-        if case .github(let url) = route, githubItem(url) == nil {
-            guard !Store.isOverridden || GitHubService.asksGitHub else { return browserLog.append(url) }
-            if let address = URL(string: url) { NSWorkspace.shared.open(address) }
-            return
-        }
+        // A PR or an issue HQ hasn't loaded from GitHub yet (a link just made, one waiting its turn) opens in its window
+        // all the same, never the browser (T-888); HQ asks GitHub about it at once.
+        if case .github(let url) = route, githubItem(url) == nil { pollGitHubSoon() }
         if case .github(let url) = route, githubPage?.pr == url {} else { githubPage = nil }
         showWindow()
         saveModalEdits()
@@ -865,6 +861,7 @@ final class MenuState: ObservableObject {
     @Published private(set) var sessionCanStartAgain = false
     @Published private(set) var sessionNotReporting = false
     @Published private(set) var sessionRestartable = false
+    @Published private(set) var sessionRenamable = false
     /// Model ▸, Effort ▸ and Role ▸, as its context menu has them (T-694): its values, the roles, and whether it takes a change now.
     @Published private(set) var sessionModel = ""
     @Published private(set) var sessionEffort = ""
@@ -943,6 +940,7 @@ final class MenuState: ObservableObject {
         set(\.sessionCanStartAgain, session?.startTrouble == .didntStart)
         set(\.sessionNotReporting, session?.startTrouble == .notReporting)
         set(\.sessionRestartable, session.map { model.promptBlocked($0) == nil } ?? false)
+        set(\.sessionRenamable, session.map { model.renameBlocked($0) == nil } ?? false)
         set(\.sessionModel, session?.model.map { ClaudeModel.family($0).lowercased() } ?? "")
         set(\.sessionEffort, session?.effort ?? "")
         set(\.sessionRole, session.flatMap { model.role(named: $0.role)?.name } ?? "")

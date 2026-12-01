@@ -840,12 +840,12 @@ final class TaskCell: NSTableCellView {
     func setHovered(_ value: Bool) {}
 
 
-    /// The links under a point in window coordinates, with their task.
-    func links(at point: NSPoint) -> (routes: [ModalRoute], task: Int)? {
+    /// The links under a point in window coordinates, with their task, and whether a click picks among them ("+N", or several).
+    func links(at point: NSPoint) -> (routes: [ModalRoute], task: Int, picks: Bool)? {
         guard let id, !links.isHidden else { return nil }
         let local = links.convert(point, from: nil)
-        guard let routes = links.routes(at: local) else { return nil }
-        return (routes, id)
+        guard let token = links.token(at: local) else { return nil }
+        return (token.routes, id, token.picks || token.routes.count > 1)
     }
 
     /// The blocking tasks under a point in window coordinates: one chip's, or the rest behind "+2".
@@ -1039,6 +1039,8 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
         var markColor: NSColor?
         /// A line per link, whole.
         var help: String
+        /// "+3": a click shows the menu to pick from, even for one (T-888).
+        var picks = false
 
         /// Its tooltip, in lines read at a glance (T-429): one link's whole text wrapped, several links a cut line each.
         var tip: String {
@@ -1065,7 +1067,7 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
         if github.count > 2 {
             let rest = Array(github.dropFirst(2))
             tokens.append(Token(routes: rest, icon: nil, tint: Ink.secondaryTextNS, text: "+\(rest.count)",
-                                help: rest.map(model.title(of:)).joined(separator: "\n")))
+                                help: rest.map(model.title(of:)).joined(separator: "\n"), picks: true))
         }
         let kinds: [(KitIcon, String, (ModalRoute) -> Bool)] = [
             (.file, "File", { if case .file = $0 { true } else { false } }),
@@ -1137,9 +1139,9 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
     /// Each token as its click takes it, in this view's coordinates: their hover plates.
     var tokenFrames: [NSRect] { layoutFrames().map { $0.insetBy(dx: -Space.xs / 2, dy: 0) } }
 
-    /// The token's links under a point in this view.
-    func routes(at point: NSPoint) -> [ModalRoute]? {
-        for (frame, token) in zip(layoutFrames(), tokens) where frame.insetBy(dx: -Space.xs / 2, dy: 0).contains(point) { return token.routes }
+    /// The token under a point in this view.
+    func token(at point: NSPoint) -> Token? {
+        for (frame, token) in zip(layoutFrames(), tokens) where frame.insetBy(dx: -Space.xs / 2, dy: 0).contains(point) { return token }
         return nil
     }
 
@@ -1178,7 +1180,7 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
 
     func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
         for (frame, token) in zip(frames, tokens) where frame.contains(point) {
-            return token.tip + (token.routes.count > 1 ? "\nClick to pick one" : "\nClick to open")
+            return token.tip + (token.routes.count > 1 || token.picks ? "\nClick to pick one" : "\nClick to open")
         }
         return ""
     }
@@ -1369,13 +1371,27 @@ struct OutlineHeader: View {
         let tops = model.taskTree.top().filter { kept?.contains($0) != false }
         let open = tops.filter { model.task($0)?.status.isOpen == true }.count
         let searching = !OutlineSnapshot.searchWords(model).isEmpty
-        let count = searching ? "\(OutlineSnapshot.matches(model).count) of \(tops.count)" : "\(open) open"
-        SectionHeader(title: PageSection.tasks.title, count: count, open: model.sectionOpen(.tasks), tile: (PageSection.tasks.icon, Ink.section(.tasks))) {
+        // An open top-level task always shows: only a search or none open can leave the list empty.
+        let shown = searching || open == 0 ? OutlineSnapshot.matches(model).count : open
+        let count = searching ? "\(shown) of \(tops.count)" : "\(open) open"
+        SectionHeader(title: PageSection.tasks.title, count: count, open: model.sectionOpen(.tasks), tile: PageSection.tasks.icon,
+                      note: shown == 0 && !model.vaultLoading ? emptyNote : nil) {
             TaskSearch()
             TaskToggles()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .padding(.bottom, Space.md)
+    }
+
+    /// An empty list is its header's line (T-902): what the search found, or nothing open and a link to the backlog.
+    private var emptyNote: SectionNote {
+        let words = OutlineSnapshot.searchWords(model)
+        if !words.isEmpty { return SectionNote(text: "No match for “\(words.joined(separator: " "))”") }
+        if model.projectFilter.isFiltering, OutlineSnapshot.projectKept(model)?.isEmpty == true, !model.tasks.isEmpty {
+            return SectionNote(text: "Their projects are hidden", link: "Show All") { model.showAllProjects() }
+        }
+        let backlog = model.tasks.count { $0.status == .backlog }
+        guard backlog > 0, !model.showBacklog else { return SectionNote(text: "Nothing open") }
+        return SectionNote(text: "Nothing open", link: "Show the backlog (\(backlog))") { model.showBacklog = true }
     }
 }
 

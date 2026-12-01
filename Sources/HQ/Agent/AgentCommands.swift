@@ -364,10 +364,12 @@ enum AgentCommands {
                      example: "hq session new \"T-12 Dedup layers\" --task T-12 --role Worker", output: sessionOutput + "; started") { args, model in
             try newSessionCommand(args, model)
         },
-        AgentCommand(name: "session edit", summary: "Move a session under another, as Move Under does in HQ, or to the top level with --parent none. Never under its own team.",
+        AgentCommand(name: "session edit", summary: "Rename a session, or move it under another, as Rename… and Move Under do in HQ (--parent none: the top level; never under its own team). "
+                        + "A running session gets /rename typed at its prompt, so Claude's title and HQ's stay one: one that works or waits on the user is refused; an ended one is renamed in HQ.",
                      params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name"),
+                              .init(name: "name", help: "its new name"),
                               .init(name: "parent", help: "the session it goes under: its id or name; none: the top level")],
-                     example: "hq session edit 41ccc6 --parent 8092a3", output: sessionOutput + "; note") { args, model in
+                     example: "hq session edit 41ccc6 --name \"T-14 Retry budget\"", output: sessionOutput + "; note") { args, model in
             try editSessionCommand(args, model)
         },
         AgentCommand(name: "session show", summary: "Show a session: its state, name, folder and the tasks it works on. Didn't start: HQ opened its tab but its Claude never reported within 30 s (Not reporting: Claude runs there without HQ's hooks); hq session close removes it.",

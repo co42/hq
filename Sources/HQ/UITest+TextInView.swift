@@ -116,6 +116,13 @@ extension UITest {
             if lines < 5 { hidden.append("it wraps to \(lines) lines, not past 4") }
         }
         await check("\(field): the line with the caret shows whole as it wraps past four lines, at zoom 1.15", hidden.isEmpty, hidden.joined(separator: "; "))
+        // ⌥Return, then a word: a field that wraps takes no line break (T-780).
+        editor(ui)?.doCommand(by: #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)))
+        await ui.settle(0.2)
+        await type(ui, "after")
+        await ui.until(1) { editor(ui)?.string.contains(where: \.isNewline) == false }
+        await check("\(field): ⌥Return puts no line break in it (T-780)", editor(ui)?.string.contains(where: \.isNewline) == false
+                    && editor(ui)?.string.hasSuffix("after") == true, String(describing: editor(ui)?.string.suffix(40)))
     }
 
     private static func holder(_ ui: Driver) -> String {

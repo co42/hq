@@ -54,6 +54,7 @@ struct TaskBlockers: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help("Why it can't be done now: click to change it")
                 .accessibilityLabel("Blocked reason")
+                .oneLine($reason)
                 .uiTestAnchor("blocked-reason")
             Button("Unblock", icon: .close) { model.unblock(id) }
                 .labelStyle(.iconOnly)

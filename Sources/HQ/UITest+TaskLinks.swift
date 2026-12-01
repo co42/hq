@@ -7,7 +7,42 @@ extension UITest {
     static func taskLinks(_ model: AppModel, _ ui: Driver) async {
         await linksOnSelectedCards(model, ui)
         await scenario(model, ui)
+        await plusOnePicks(model, ui)
+        await scenario(model, ui)
         await longDescriptionScroll(model, ui)
+    }
+
+    /// T-888: a card's "+1" shows its menu with that PR, and a pick opens the PR's window in HQ, though HQ hasn't read
+    /// it from GitHub yet: never the browser.
+    private static func plusOnePicks(_ model: AppModel, _ ui: Driver) async {
+        let gh = "https://github.com/acme/"
+        let third = gh + "registry/pull/9999"
+        guard let task = model.addTask(status: .todo, title: "Three PRs") else { return await check("a task with three PRs", false) }
+        for url in [gh + "registry/pull/418", gh + "registry/pull/405", third] { model.link(.github(url), to: task.id) }
+        await endUndoGroup(model)
+        await ui.settle(0.4)
+        await ui.until { taskCell(ui, task.id)?.links.tokens.contains { $0.text == "+1" } ?? false }
+        var shown: NSMenu?
+        let showMenu = FaceMenu.show
+        FaceMenu.show = { menu, _, _, _ in shown = menu }
+        if let outline = ui.find(TaskOutlineView.self), let point = taskCell(ui, task.id)?.links.windowPoint(of: .github(third)),
+           let down = NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0,
+                                         windowNumber: ui.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+            outline.mouseDown(with: down)
+        }
+        FaceMenu.show = showMenu
+        let items = shown?.items ?? []
+        await check("a click on a card's “+1” shows a menu with that PR, not the PR itself (T-888)",
+                    items.count == 1 && model.modal == nil && model.githubItem(third) == nil,
+                    "\(items.map(\.title)), modal \(String(describing: model.modal))")
+        if !items.isEmpty { shown?.performActionForItem(at: 0) }
+        await ui.until(2) { model.modal == .github(third) }
+        await check("picking it opens the PR's window in HQ, though GitHub hasn't told HQ about it yet (T-888)",
+                    model.modal == .github(third) && ui.anchor("github-page") != nil, String(describing: model.modal))
+        model.closeModal()
+        await ui.settle(0.6)
+        model.deleteTasks([task.id])
+        await endUndoGroup(model)
     }
 
     /// The task's card, made if it's scrolled away.

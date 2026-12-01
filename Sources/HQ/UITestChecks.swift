@@ -868,6 +868,12 @@ extension UITest {
                 await check("a title edited straight after another takes the row's width", edited.cell.title.currentEditor() != nil
                       && edited.cell.title.frame.width > room / 2, "\(edited.cell.title.frame.width) of \(room)")
             }
+            // ⌥Return in a title being edited: no line break (T-780).
+            if let editor = (await row(plain.id))?.cell.title.currentEditor() as? NSTextView {
+                editor.doCommand(by: #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)))
+                await ui.settle(0.2)
+                await check("⌥Return in a title being edited puts no line break (T-780)", !editor.string.contains(where: \.isNewline), editor.string)
+            }
         }
         ui.window.makeFirstResponder(outline)
         await ui.settle(0.3)

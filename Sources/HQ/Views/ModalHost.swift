@@ -40,7 +40,9 @@ struct ModalHost: View {
                 case .file(let id): if let file = model.file(id) { FileModal(file: file).id(id) } else { gone }
                 case .artifact(let url):
                     if let artifact = model.artifacts.first(where: { $0.id == url }) { ArtifactReader(artifact: artifact).id(url) } else { gone }
-                case .github(let url): if let page { GitHubModal(item: page).id(url) } else { gone }
+                case .github(let url):
+                    // One HQ hasn't read from GitHub yet shows its page all the same, never the browser (T-888).
+                    if let item = page ?? GitHubItem.unfetched(url) { GitHubModal(item: item, fetched: page != nil).id(url) } else { gone }
                 // A web page or a Slack link opens outside HQ, never here.
                 case .web, .slack: gone
                 case .newTask(let status): NewTaskForm(status: status)
@@ -77,6 +79,7 @@ struct ModalHost: View {
                 shown = (next, model.modalStack)
             } else {
                 model.modalSelection = nil
+                model.renamingSession = nil
                 // Once the sheet is gone, nothing is drawn: a host SwiftUI keeps around stays cheap.
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(0.6))
@@ -174,7 +177,7 @@ private struct ModalHeader: View {
         case .session: "Session"
         case .file: "File"
         case .artifact: "Artifact"
-        case .github: page.map { $0.kind == .issue ? "Issue \($0.reference)" : "Pull Request \($0.reference)" } ?? "GitHub"
+        case .github(let url): (page ?? GitHubItem.unfetched(url)).map { $0.kind == .issue ? "Issue \($0.reference)" : "Pull Request \($0.reference)" } ?? "GitHub"
         case .web: "Link"
         case .slack: "Slack"
         case .newTask: "New Task"
@@ -282,6 +285,13 @@ private struct ModalActions: View {
                         .help("Open it on github.com (⇧⌘O)")
                 }
                 ModalMore(anchor: "github-more") { PullRequestMenu(item: item) }
+            } else {
+                // Not read from GitHub yet (T-888): its page, without what HQ knows of it.
+                ReloadButton(page: url)
+                CopyItemButton(route: .github(url))
+                Button("Open on GitHub") { if let link = URL(string: url) { NSWorkspace.shared.open(link) } }
+                    .buttonStyle(ModalButtonStyle(prominent: true))
+                    .help("Open it on github.com (⇧⌘O)")
             }
         case .roles:
             // The picked role's actions, in the File modal's order; while editing, Cancel and Save.
