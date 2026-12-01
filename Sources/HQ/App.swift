@@ -110,6 +110,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 model.archiveFromKeys()
                 return nil
             }
+            // A web page's find bar: ⌘G and ⇧⌘G, whatever state the menus were built in; Escape closes it, never the sheet,
+            // the page or its field having the keyboard (T-876).
+            if let find = self?.model.webFind, find.shown, let sheet = find.web?.window,
+               event.window === sheet || event.window === sheet.sheetParent {
+                if key == "g", flags == .command || flags == [.command, .shift] {
+                    if flags.contains(.shift) { find.previous() } else { find.next() }
+                    return nil
+                }
+                if event.keyCode == 53, flags.isEmpty {
+                    find.close()
+                    return nil
+                }
+            }
             guard flags == .command else { return event }
             // ⌘B, ⌘I and ⌘K mark a markdown editor's selection before the menus and the views see them (T-513).
             if let editor = self?.model.keyboardEditor(), editor.format(key) { return nil }

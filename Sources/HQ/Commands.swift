@@ -93,10 +93,10 @@ struct HQCommands: Commands {
                 .keyboardShortcut("f")
             Button("Find Next") { model.findInEditor(.nextMatch) }
                 .keyboardShortcut("g")
-                .disabled(!menu.editorFind)
+                .disabled(!menu.editorFind && !menu.webFind)
             Button("Find Previous") { model.findInEditor(.previousMatch) }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
-                .disabled(!menu.editorFind)
+                .disabled(!menu.editorFind && !menu.webFind)
             Button("Jump to Search Field") { model.focusToolbarSearch() }
                 .keyboardShortcut("f", modifiers: [.command, .option])
         }
@@ -435,20 +435,28 @@ extension AppModel {
         return nil
     }
 
-    /// Find Next and Previous (⌘G, ⇧⌘G) in an editor's find bar.
+    /// Find Next and Previous (⌘G, ⇧⌘G) in an editor's find bar, else in the web page shown (T-876).
     func findInEditor(_ action: NSTextFinder.Action) {
-        guard let editor = findEditor() else { return }
+        guard let editor = findEditor() else {
+            if action == .nextMatch { webFind?.next() } else { webFind?.previous() }
+            return
+        }
         let item = NSMenuItem()
         item.tag = action.rawValue
         editor.performTextFinderAction(item)
     }
 
-    /// Find (⌘F): an editor's find bar while one has the keyboard, else the toolbar's search field.
+    /// Find (⌘F): an editor's find bar while one has the keyboard, else the web page's while one shows (T-876), else the
+    /// toolbar's search field.
     func focusSearch() {
         if let editor = findEditor() {
             let item = NSMenuItem()
             item.tag = NSTextFinder.Action.showFindInterface.rawValue
             editor.performTextFinderAction(item)
+            return
+        }
+        if let webFind, modal != nil {
+            webFind.show()
             return
         }
         focusToolbarSearch()

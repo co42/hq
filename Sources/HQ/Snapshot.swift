@@ -440,6 +440,19 @@ enum Snapshot {
             },
             Page(name: "modal-artifact", capture: .sheet) { model in reset(model); if let artifact = model.artifacts.first { model.open(.artifact(artifact.id)) } },
             Page(name: "modal-pr", capture: .sheet) { reset($0); $0.open(.github(pr)) },
+            // Find in the page (T-876): the bar under the header, every match marked, the one shown apart.
+            Page(name: "modal-artifact-find", capture: .sheet) { model in
+                reset(model)
+                guard let artifact = model.artifacts.first else { return }
+                model.open(.artifact(artifact.id))
+                await ready()
+                for _ in 0..<50 where model.webFind?.web.map({ $0.isLoading || $0.url == nil }) ?? true { try? await Task.sleep(for: .milliseconds(50)) }
+                model.webFind?.query = "upload"
+                model.webFind?.show()
+                try? await Task.sleep(for: .milliseconds(300))
+                model.webFind?.next()
+                try? await Task.sleep(for: .milliseconds(300))
+            },
             Page(name: "modal-review", capture: .sheet) { reset($0); $0.open(.github("https://github.com/acme/static-cdn/pull/512")) },
             Page(name: "modal-start", capture: .sheet) { reset($0); $0.beginStart(task: 13) },
             // At 150%: no bigger than the window, its fields scrolling under its header, its buttons whole (T-564).

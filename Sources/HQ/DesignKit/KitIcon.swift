@@ -109,6 +109,9 @@ enum KitIcon: String, CaseIterable {
     /// A file's kind tile, a story's filter: the same icon as another case.
     static let fileTile = KitIcon.file
     static let storyFilter = KitIcon.filter
+    /// A web page's find bar: the match before and after (T-876).
+    static let findPrevious = KitIcon.back
+    static let findNext = KitIcon.disclosure
     /// Tasks' toggles (T-471): the backlog glyph's dashed ring, the done glyph's check.
     static let showBacklog = KitIcon.pending
     static let showDone = KitIcon.markRead

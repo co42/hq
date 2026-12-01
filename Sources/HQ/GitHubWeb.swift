@@ -11,6 +11,8 @@ struct GitHubWebView: NSViewRepresentable {
     @Binding var state: ArtifactLoad
     /// Bumped by Reload.
     var reloads = 0
+    /// Find in this page (T-876).
+    var find: WebFind?
     /// A form sent from the page (a review submitted, a comment): HQ asks GitHub again soon (T-366).
     var onSubmit: () -> Void = {}
 
@@ -26,6 +28,7 @@ struct GitHubWebView: NSViewRepresentable {
         web.allowsBackForwardNavigationGestures = true
         web.underPageBackgroundColor = Ink.editorNS
         web.setValue(false, forKey: "drawsBackground")
+        find?.web = web
         context.coordinator.observe(web)
         context.coordinator.load(web)
         return web
@@ -35,6 +38,7 @@ struct GitHubWebView: NSViewRepresentable {
         let coordinator = context.coordinator
         let reload = reloads != coordinator.parent.reloads
         coordinator.parent = self
+        find?.web = web
         if reload { coordinator.load(web) }
     }
 
@@ -105,6 +109,7 @@ struct GitHubWebView: NSViewRepresentable {
         }
 
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
+            parent.find?.pageChanged()
             if parent.standIn == nil, let url = web.url, GitHubWebView.isSignIn(url) {
                 set(.signIn)
             } else {

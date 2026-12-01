@@ -11,6 +11,8 @@ struct ArtifactWebView: NSViewRepresentable {
     @Binding var state: ArtifactLoad
     /// Bumped by Reload.
     var reloads = 0
+    /// Find in this page (T-876).
+    var find: WebFind?
     /// The artifact's own title, from its page.
     var onTitle: (String) -> Void = { _ in }
 
@@ -28,6 +30,7 @@ struct ArtifactWebView: NSViewRepresentable {
         web.underPageBackgroundColor = Ink.editorNS
         // No white flash in dark mode before the page paints.
         web.setValue(false, forKey: "drawsBackground")
+        find?.web = web
         context.coordinator.observe(web)
         context.coordinator.load(web)
         return web
@@ -37,6 +40,7 @@ struct ArtifactWebView: NSViewRepresentable {
         let coordinator = context.coordinator
         let reload = reloads != coordinator.parent.reloads
         coordinator.parent = self
+        find?.web = web
         if reload { coordinator.load(web) }
     }
 
@@ -112,6 +116,7 @@ struct ArtifactWebView: NSViewRepresentable {
         }
 
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
+            parent.find?.pageChanged()
             // Through the identity provider's pages, the bar keeps saying what's going on.
             if let url = web.url, parent.standIn == nil, signingIn || ArtifactLoad.isSignIn(url, title: web.title) {
                 set(.signIn)

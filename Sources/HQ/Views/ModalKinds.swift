@@ -936,8 +936,13 @@ struct ArtifactReader: View {
     let artifact: ArtifactItem
     @Environment(AppModel.self) private var model
     @State private var load = ArtifactLoad.loading
+    @State private var find = WebFind()
 
     var body: some View {
+        page.findsInPage(find)
+    }
+
+    private var page: some View {
         VStack(spacing: 0) {
             HStack {
                 Text(load == .signIn ? "Sign in to claude.ai once to see artifacts in HQ." : model.artifactDetail(artifact))
@@ -955,7 +960,7 @@ struct ArtifactReader: View {
             .padding(.horizontal, Space.lg)
             .frame(height: Metric.boxRow)
             Divider()
-            ArtifactWebView(url: artifact.id, standIn: Self.standIn(artifact), state: $load, reloads: model.artifactReloads,
+            ArtifactWebView(url: artifact.id, standIn: Self.standIn(artifact), state: $load, reloads: model.artifactReloads, find: find,
                             onTitle: { model.setArtifactTitle(artifact.id, $0) })
                 .overlay { overlay }
                 .reportsLoading(load, page: artifact.id.absoluteString)
@@ -1027,8 +1032,13 @@ struct GitHubModal: View {
     let item: GitHubItem
     @Environment(AppModel.self) private var model
     @State private var load = ArtifactLoad.loading
+    @State private var find = WebFind()
 
     var body: some View {
+        page.findsInPage(find)
+    }
+
+    private var page: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(spacing: Space.sm) {
@@ -1068,7 +1078,7 @@ struct GitHubModal: View {
             Divider()
             // At the review or comment a notification told of, else the PR (T-328).
             if let url = URL(string: model.githubPage.flatMap { $0.pr == item.url ? $0.page : nil } ?? item.url) {
-                GitHubWebView(url: url, standIn: Self.standIn(item), state: $load, reloads: model.artifactReloads, onSubmit: { model.pollGitHubSoon() })
+                GitHubWebView(url: url, standIn: Self.standIn(item), state: $load, reloads: model.artifactReloads, find: find, onSubmit: { model.pollGitHubSoon() })
                     .overlay { overlay(url) }
                     .reportsLoading(load, page: item.url)
                     .uiTestAnchor("github-page")

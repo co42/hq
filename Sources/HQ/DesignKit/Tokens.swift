@@ -214,6 +214,9 @@ enum Ink {
     /// An editor's background, and behind a diagram's edge labels.
     static let editor = Color(nsColor: .textBackgroundColor)
     static let editorNS = NSColor.textBackgroundColor
+    /// Find in a web page (T-876): every match, as Safari marks them, and the one shown.
+    static let findMatchCSS = "background-color: rgba(255, 214, 10, 0.4); color: inherit"
+    static let findCurrentCSS = "background-color: rgb(255, 214, 10); color: black"
     /// The bar beside a markdown quote.
     static let quoteBar = Color(nsColor: .separatorColor)
 
@@ -400,6 +403,8 @@ nonisolated enum Metric {
     static var quickOpenHeight: CGFloat { 432 * Zoom.factor }
     static var quickOpenRow: CGFloat { 36 * Zoom.factor }
     static var searchWidth: CGFloat { 200 * Zoom.factor }
+    /// A web page's find field, its "2 of 14" inside (T-876).
+    static var findField: CGFloat { 280 * Zoom.factor }
     /// A list's search field in its header.
     static var listSearch: CGFloat { 180 * Zoom.factor }
     /// The Archive's search field: Quick Open's size of field, on a card (T-471).
