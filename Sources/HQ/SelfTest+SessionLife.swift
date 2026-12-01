@@ -137,4 +137,31 @@ extension SelfTest {
 
         model.sessions.removeAll { [lead, worker, helper, asking, stranger, ghost, idle].contains($0.id) }
     }
+
+    /// A slow start (T-887): at the deadline with no Claude on its terminal, HQ types the command once more and waits again;
+    /// Didn't start only after that, and a report from it, however late, brings the card back.
+    static func lateStartChecks(_ model: AppModel) async {
+        let deadline = AppModel.startDeadline
+        AppModel.startDeadline = 0.2
+        AppModel.claudeRunsInTest = false
+        defer { AppModel.startDeadline = deadline }
+        let id = "c2a00001-0000-4000-8000-000000000001", tty = "/dev/ttys091"
+        model.put(SessionItem(id: id, customName: "Slow start", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "", branch: "",
+                              started: .now, order: model.nextGridOrder))
+        let typed = { model.ghosttyLog.filter { $0 == "type again cd '/tmp' && claude --session-id \(id) in \(tty)" }.count }
+        model.awaitStart(id, tty: tty, typing: AppModel.typing("claude --session-id \(id)", in: "/tmp"))
+        await expect("at the deadline with no Claude on its terminal, HQ types its command again and waits", typed() == 1
+                     && model.session(id)?.awaitingStart != nil && model.session(id)?.startTrouble == nil, "\(model.ghosttyLog.suffix(2))")
+        await expect("Didn't start only after the second wait, typed no more", model.session(id)?.startTrouble == .didntStart && typed() == 1,
+                     String(describing: model.session(id)?.startTrouble))
+        agent("hook", ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(id)\",\"cwd\":\"/tmp\",\"source\":\"startup\"}"])
+        await expect("a report after the deadline brings it back: running, not Didn't start", model.session(id)?.startTrouble == nil
+                     && model.session(id)?.stateWords != "Didn't start" && model.session(id)?.closedAt == nil, model.session(id)?.stateWords ?? "gone")
+        model.awaitStart(id, tty: tty, typing: "claude")
+        AppModel.claudeRunsInTest = true
+        await expect("Claude running there without reporting: Not reporting at once, nothing typed", model.session(id)?.startTrouble == .notReporting
+                     && !model.ghosttyLog.contains("type again claude in \(tty)"), String(describing: model.session(id)?.startTrouble))
+        AppModel.claudeRunsInTest = false
+        model.sessions.removeAll { $0.id == id }
+    }
 }
