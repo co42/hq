@@ -71,6 +71,14 @@ extension UITest {
                     model.ghosttyLog.dropFirst(renaming) == ["clear the input, then type /rename Restart renamed in /dev/ttys901"]
                     && model.session(idle)?.name == "Restart renamed" && model.renamingSession == nil,
                     "\(model.ghosttyLog.dropFirst(renaming)) \(model.session(idle)?.name ?? "-")")
+        // Escape drops the name typed, through the app as a real key; the window stays (T-535).
+        model.renamingSession = idle
+        await ui.until(3) { (ui.window.attachedSheet?.firstResponder as? NSTextView)?.string == "Restart renamed" }
+        (ui.window.attachedSheet?.firstResponder as? NSTextView).map { $0.selectAll(nil); $0.insertText("Dropped", replacementRange: NSRange(location: NSNotFound, length: 0)) }
+        await ui.key(.escape)
+        await ui.settle(0.3)
+        await check("Escape in the name drops it and keeps the window", model.session(idle)?.name == "Restart renamed" && model.renamingSession == nil
+                    && model.modal == .session(idle), "\(model.session(idle)?.name ?? "-") \(String(describing: model.modal))")
         model.closeModal()
         await ui.until(2) { ui.window.attachedSheet == nil }
         await ui.until(2) { MenuState.shared.restartIdleCount == 1 }

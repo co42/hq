@@ -265,7 +265,7 @@ private struct RoleDetail: View {
             // Once its view is in the window: SwiftUI ignores focus for a field that isn't there yet.
             .onInWindow { focus.wrappedValue = .field }
             .onSubmit { model.finishRoleEdit() }
-            .onExitCommand { if edit?.fresh == true { model.finishRoleEdit() } else { model.cancelRoleEdit() } }
+            .onExitCommand { model.escapeRoleEdit() }
             .onChange(of: focus.wrappedValue == .field) { _, has in
                 guard !has, model.roleEdit == edit, let edit else { return }
                 // What took the keyboard, and on which event: a front run saw the name edit end as it began (T-535).
@@ -397,6 +397,11 @@ extension AppModel {
     }
 
     func cancelRoleEdit() { roleEdit = nil }
+
+    /// Escape in a name or a line: dropped, but a New Role's first name is kept and goes on to its text.
+    func escapeRoleEdit() {
+        if roleEdit?.fresh == true { finishRoleEdit() } else { cancelRoleEdit() }
+    }
 
     /// A checkbox in a role's text ticks in place, as a task's description's (T-469 item 8). One Undo.
     func toggleRoleCheckbox(_ name: String, at index: Int) {
