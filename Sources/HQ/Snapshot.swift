@@ -22,7 +22,7 @@ enum Snapshot {
     }
 
     struct Page {
-        enum Capture { case window, sheet, quickOpen }
+        enum Capture { case window, sheet, quickOpen, popover }
         let name: String
         var capture = Capture.window
         let configure: (AppModel) async -> Void
@@ -65,6 +65,7 @@ enum Snapshot {
             model.search = ""
             model.problem = nil
             model.projectFilter = .all
+            model.projectsOpen = false
             model.showSetup = false
             model.showBacklog = false
             model.showDone = false
@@ -110,6 +111,12 @@ enum Snapshot {
             Page(name: "cockpit-project-one") { model in
                 reset(model)
                 model.projectFilter = .only([AppModel.projectKey("HQ")])
+            },
+            // The Projects popover (T-910): Registry and CDN unchecked, what waits there on their lines.
+            Page(name: "cockpit-projects-open", capture: .popover) { model in
+                reset(model)
+                model.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")])
+                model.projectsOpen = true
             },
             // Files open past twenty rows: they scroll inside the card, scrolled a little so both edges fade (T-527).
             Page(name: "cockpit-files-open") { model in
@@ -704,9 +711,10 @@ enum Snapshot {
                         case .window:
                             if env["APP_DEBUG_TOOLBAR"] == "1" { debugToolbar(main, "\(page.name) \(Int(size.width))") }
                             await capture(main, to: path)
-                        case .sheet, .quickOpen: await captureRegion(of: main, to: path)
+                        case .sheet, .quickOpen, .popover: await captureRegion(of: main, to: path)
                         }
                         if page.capture == .quickOpen { AppDelegate.shared?.quickOpenPanel.dismiss() }
+                        if page.capture == .popover { model.projectsOpen = false }
                         if page.capture == .sheet {
                             model.showSetup = false
                             model.closeModal()

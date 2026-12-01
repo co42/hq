@@ -365,6 +365,8 @@ final class AppModel {
     }
     /// The project the chip's Edit Project… opens Settings › Projects on.
     var projectEditing: String?
+    /// The toolbar's Projects popover shows (T-910).
+    var projectsOpen = false
     /// Default's name in the Projects menu and Settings: what matches no project. Renaming it writes no note.
     var defaultProjectName: String = Prefs.defaults.string(forKey: "projects.defaultName") ?? "Default" {
         didSet { remember(defaultProjectName, as: "projects.defaultName"); syncMenu() }

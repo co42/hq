@@ -239,7 +239,7 @@ enum AgentCommands {
             for key in try projectKeys(args, model) where model.projectFilter.shows(key) { model.toggleProject(key) }
             return projectsJSON(model)
         },
-        AgentCommand(name: "project only", summary: "Show only these projects on HQ's page (⌥-click in the Projects menu): only when the user asks.",
+        AgentCommand(name: "project only", summary: "Show only these projects on HQ's page (Only in the Projects filter): only when the user asks.",
                      params: [.init(name: "projects", required: true, positional: true, list: true, help: "project names, comma separated; Default for what matches no project")],
                      example: "hq project only HQ,Registry", output: projectsOutput) { args, model in
             model.projectFilter = ProjectFilter.only(Set(try projectKeys(args, model))).normalized(among: model.projectFilterKeys)

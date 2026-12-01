@@ -584,11 +584,7 @@ struct LinkPicker: View {
                                 Spacer(minLength: 0)
                                 Text(Self.kind(route, model)).kitType(.meta).foregroundStyle(.secondary)
                             }
-                            .padding(.horizontal, Space.sm)
-                            .frame(height: Metric.boxRow)
-                            .background(position == index ? Ink.rowSelection : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                            .contentShape(Rectangle())
+                            .pickerLine(highlighted: position == index)
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(position == index ? .isSelected : [])

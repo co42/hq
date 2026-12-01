@@ -53,11 +53,7 @@ struct HoldPicker: View {
                                     Text(model.task(id)?.title ?? "").kitType(.title).lineLimit(1)
                                     Spacer(minLength: 0)
                                 }
-                                .padding(.horizontal, Space.sm)
-                                .frame(height: Metric.boxRow)
-                                .background(position == index ? Ink.rowSelection : Color.clear,
-                                            in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                                .contentShape(Rectangle())
+                                .pickerLine(highlighted: position == index)
                             }
                             .buttonStyle(.plain)
                             .onHover { if $0 { index = position } }

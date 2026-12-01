@@ -408,6 +408,9 @@ nonisolated enum Metric {
     static var linkPicker: CGFloat { 280 * Zoom.factor }
     /// The When picker's popover.
     static var whenPicker: CGFloat { 300 * Zoom.factor }
+    /// The Projects popover, and its projects' height before they scroll (T-910).
+    static var projectsPicker: CGFloat { 300 * Zoom.factor }
+    static var projectsList: CGFloat { 416 * Zoom.factor }
     /// A linked task's chip in a pull request's header, before it truncates.
     static var linkedTaskMax: CGFloat { 240 * Zoom.factor }
     /// The field + opens after a list of tags.

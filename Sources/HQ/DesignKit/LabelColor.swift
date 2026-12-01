@@ -71,7 +71,7 @@ struct LabelChip: View {
     var body: some View {
         HStack(spacing: Space.xs + 1) {
             if icon == .tag || icon == nil {
-                Circle().fill(color.base).frame(width: Metric.labelDot, height: Metric.labelDot)
+                LabelDot(color: color)
             } else if let icon {
                 icon.image(Metric.iconRow).foregroundStyle(color.text)
             }
@@ -99,5 +99,14 @@ private extension View {
             .padding(.horizontal, Space.xs + 2)
             .frame(height: Metric.chipHeight)
             .background(Ink.labelFill, in: Capsule())
+    }
+}
+
+/// A label's color as a dot: a tag's chip, a project's line in the Projects popover.
+struct LabelDot: View {
+    let color: LabelColor
+
+    var body: some View {
+        Circle().fill(color.base).frame(width: Metric.labelDot, height: Metric.labelDot)
     }
 }
