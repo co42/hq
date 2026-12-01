@@ -177,7 +177,7 @@ final class AppModel {
             outputsCache = nil
             lookupCache = nil
             sessionsVersion += 1
-            syncMenu()
+            syncMenuSoon()
             saveSessionsSoon()
         }
     }
@@ -189,7 +189,7 @@ final class AppModel {
             lookupCache = nil
             taskIndex = Dictionary(tasks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
             persistTasks(from: oldValue)
-            syncMenu()
+            syncMenuSoon()
         }
     }
     var files: [FileItem] = [] { didSet { outputsCache = nil; lookupCache = nil; persistFiles(from: oldValue) } }
@@ -198,7 +198,7 @@ final class AppModel {
     /// Pages Claude published, captured from its hooks. Saved at once.
     var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; if artifacts != oldValue { storage?.save(artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
-    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; syncMenu() } }
+    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; syncMenuSoon() } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
     var githubFailing: [String: FailingChecks] = [:]
     /// The web page shown, for Find (⌘F, ⌘G; T-876).
@@ -213,7 +213,7 @@ final class AppModel {
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
     var seen: [String: Date] = [:] { didSet { saveAttentionSoon() } }
     /// The notification center's rows, and what it remembers (`notifications.json`).
-    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; saveNoticesSoon(); syncMenu() } }
+    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; saveNoticesSoon(); syncMenuSoon() } }
     var notices: [Notice] {
         get { noticeStore.notices }
         set { noticeStore.notices = newValue }
@@ -557,8 +557,10 @@ final class AppModel {
     @ObservationIgnored var lookupCache: ProjectLookup? { didSet { if lookupCache == nil { shownNoticesCache = nil } } }
     /// The notifications the project filter shows: emptied with the lookup, the notifications and the filter.
     @ObservationIgnored var shownNoticesCache: [Notice]?
-    /// The counts' update waits for the end of the main loop's turn.
-    @ObservationIgnored var countsPending = false
+    /// The menus' and the counts' update waits for the end of the main loop's turn (`syncMenu`).
+    @ObservationIgnored var menuPending = false
+    /// The data changed since the menus last followed it.
+    @ObservationIgnored var menuStale = false
     /// Every task's outputs, by task.
     @ObservationIgnored var outputsCache: [Int: [ModalRoute]]?
     /// Open reminders by the selection key of what they link, the soonest first (T-311).
@@ -791,19 +793,38 @@ final class AppModel {
 
     // MARK: Menus
 
+    /// The menus follow at once what the user does: a selection, the keyboard, a modal. The counts wait for the end of the turn.
     func syncMenu() {
         MenuState.shared.update(model: self)
-        guard !countsPending else { return }
-        // The menu bar icon's and the Dock's count once a turn of the main loop, however many changes came in it (T-867).
-        countsPending = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            countsPending = false
-            let count = importantCount
-            MenuBarIcon.shared.update(count: count, blinks: bellBreathes)
-            let badge = count > 0 ? "\(count)" : nil
-            if NSApp?.dockTile.badgeLabel != badge { NSApp?.dockTile.badgeLabel = badge }
+        menuStale = false
+        flushSoon()
+    }
+
+    /// The menus and the counts follow the data (sessions, tasks, GitHub, notifications) once a turn of the main loop, however
+    /// many changes came in it (T-867, T-891).
+    func syncMenuSoon() {
+        menuStale = true
+        flushSoon()
+    }
+
+    private func flushSoon() {
+        guard !menuPending else { return }
+        menuPending = true
+        DispatchQueue.main.async { [weak self] in self?.flushMenu() }
+    }
+
+    /// What syncMenuSoon waits to do, now: for a key that reads the menus in the same turn as a change.
+    func flushMenu() {
+        guard menuPending else { return }
+        menuPending = false
+        if menuStale {
+            menuStale = false
+            MenuState.shared.update(model: self)
         }
+        let count = importantCount
+        MenuBarIcon.shared.update(count: count, blinks: bellBreathes)
+        let badge = count > 0 ? "\(count)" : nil
+        if NSApp?.dockTile.badgeLabel != badge { NSApp?.dockTile.badgeLabel = badge }
     }
 }
 

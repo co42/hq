@@ -20,6 +20,22 @@ extension SelfTest {
         model.put(session)
         check("a session change still redraws the grid, which shows it", redrawn.on && model.gridSessions.contains { $0.customName == "Perf check" },
               "redrawn \(redrawn.on)")
+        // The menus follow once a turn of the main loop, however many changes came in it.
+        model.flushMenu()
+        let before = PerfCount.counts["menu state"] ?? 0
+        for round in 0..<20 {
+            session.toolInput = "perf check \(round)"
+            model.put(session)
+        }
+        let during = (PerfCount.counts["menu state"] ?? 0) - before
+        model.flushMenu()
+        check("20 session changes in one turn update the menus once, at its end", during == 0 && (PerfCount.counts["menu state"] ?? 0) - before == 1,
+              "\(during) during, \((PerfCount.counts["menu state"] ?? 0) - before) in all")
+        let selected = model.selectedSession
+        model.selectedSession = session.id
+        model.flushMenu()
+        check("the menus act on the session selected in that turn", MenuState.shared.session == session.id, "\(String(describing: MenuState.shared.session))")
+        model.selectedSession = selected
         session.customName = nil
         session.toolInput = nil
         model.put(session)

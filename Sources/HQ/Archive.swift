@@ -277,6 +277,7 @@ extension AppModel {
     /// ⌃⌘A outside the outline: what Task › Archive says, Unarchive on the Archive's story or Archive on the selected stories;
     /// nothing else.
     func archiveFromKeys() {
+        flushMenu()
         let menu = MenuState.shared
         if let story = menu.archivedStory {
             unarchiveFromWindow(story)
