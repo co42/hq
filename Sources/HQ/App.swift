@@ -59,6 +59,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var keyMonitor: Any?
     private var editorObserver: Any?
 
+    /// The launch in launch.log: the build, and the app whose open event started it (the Dock, a banner, a login item…).
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard !Store.isOverridden else { return }
+        let sender = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        AppLog.write("launched \(Bundle.main.bundlePath) \(version), opened by \(sender.map(Main.process) ?? "no open event"), parent \(Main.process(getppid()))",
+                     to: "launch.log")
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         LaunchLog.mark("launched")
         Self.shared = self
@@ -66,7 +75,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         SessionFace.click = { [weak model] id, view in if let menu = model?.faceMenu(id) { FaceMenu.showUnder(view, menu, id) } }
         // The socket lives with the app, not the window: hooks reach HQ even while its window is closed.
         AgentRouter.model = model
-        AgentSocket.listen(prepare: AgentArchive.prepare) { AgentRouter.handle($0) }
+        // A second HQ never takes the socket of one that answers on it: it leaves.
+        guard AgentSocket.listen(prepare: AgentArchive.prepare, handle: { AgentRouter.handle($0) }) else {
+            AppLog.write("quit: another HQ answers on its socket", to: "launch.log")
+            AppLog.flush()
+            return NSApp.terminate(nil)
+        }
         HangWatch.shared.start()
         // What sessions did while HQ was off; again a moment later for a hook that just missed the socket.
         model.replayPendingHooks()

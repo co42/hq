@@ -83,7 +83,10 @@ elif [[ " $* " == *" --force "* || ! "$top" =~ ' · [0-9]{4}-[0-9]{2}-[0-9]{2}' 
   || [[ -n "$(git -C "$here" status --porcelain)" ]]; then
   version+="-unreleased"
 fi
-sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" -e "s/__VERSION__/$version/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+# A test copy has its own bundle id: a launch by id (a banner click, a reopen) never picks it for the user's HQ.
+bundle_id=io.github.co42.hq
+(( dev )) && bundle_id+=.dev
+sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" -e "s/__VERSION__/$version/" -e "s/__BUNDLE_ID__/$bundle_id/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
 # The icon and the accent: Icon/ -> Resources/Assets.car + AppIcon.icns, rebuilt when Icon/ changed.
 if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   car="$here/Resources/Assets.car"
@@ -109,6 +112,8 @@ fi
 xattr -cr "$app"
 codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "installed $app (signed: ${identity})"
+# LaunchServices reads the new bundle id now, not at its next scan.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app" 2>/dev/null || true
 (( dev )) && exit 0
 # A new bundle at the same path: Spotlight reindexes it.
 mdimport "$app" >/dev/null 2>&1 || true

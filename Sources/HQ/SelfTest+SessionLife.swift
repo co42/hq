@@ -163,5 +163,12 @@ extension SelfTest {
                      && !model.ghosttyLog.contains("type again claude in \(tty)"), String(describing: model.session(id)?.startTrouble))
         AppModel.claudeRunsInTest = false
         model.sessions.removeAll { $0.id == id }
+
+        // A second HQ asks the socket before it binds (T-715): this one answers on its own; nothing does on a dead path.
+        let socket = AgentSocket.path
+        let answered = await Task.detached { AgentSocket.answer(on: socket) }.value
+        let dead = await Task.detached { AgentSocket.answer(on: socket + "-none") }.value
+        check("the socket answers status with this HQ's version, a path with no HQ answers nothing", answered?.contains("dev") == true && dead == nil,
+              "\(answered ?? "nothing") / \(dead ?? "nothing")")
     }
 }

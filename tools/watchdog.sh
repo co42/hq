@@ -9,6 +9,17 @@ log=$1 store=$2 limit=$3
 shift 3
 "$@" &
 runner=$!
+# Ended, failed or interrupted: no test copy outlives its run (T-715).
+interrupted=0
+stop() {
+  # A runner that ended on its own took its test copy with it (open -W waits for the app, snap.sh runs it).
+  kill -0 $runner 2>/dev/null || (( interrupted )) || return 0
+  kill $runner 2>/dev/null
+  local app
+  for app in ${(f)"$(lsof -t $store 2>/dev/null)"}; do kill $app 2>/dev/null; done
+}
+trap stop EXIT
+trap 'interrupted=1; exit 130' INT TERM HUP
 while kill -0 $runner 2>/dev/null; do
   sleep 1
   [[ -f $log ]] || continue
