@@ -148,6 +148,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 return nil
             }
         }
+        // A role's name or line, a session's name: Escape drops the edit before its field ends editing, which would keep it (T-535).
+        if event.keyCode == 53, flags.isEmpty {
+            if model.modal == .roles, let edit = model.roleEdit, edit.field != .text {
+                model.escapeRoleEdit()
+                return nil
+            }
+            if let id = model.renamingSession, model.modal == .session(id) {
+                model.renamingSession = nil
+                return nil
+            }
+        }
         // In a sheet, the AppKit view that ends its own edit on Escape takes it before SwiftUI's shortcuts, the header's Close (T-889).
         if event.keyCode == 53, flags.isEmpty, let window = event.window, let sheet = window.attachedSheet ?? (window.sheetParent != nil ? window : nil),
            let responder = sheet.firstResponder, ModalHost.takesEscape(responder) {
