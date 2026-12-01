@@ -83,6 +83,12 @@ struct WaitingItem: Identifiable, Equatable {
         let click = session?.isRunning == true ? "Click to focus its terminal" : "Click to see it in the notifications"
         return "\(name): \(what)\n\(click)"
     }
+
+    /// The same when it shows the same: its session's face, name, state and reason, whatever else of it changed (T-891).
+    static func == (a: WaitingItem, b: WaitingItem) -> Bool {
+        a.glyph == b.glyph && a.at == b.at && a.pings == b.pings && a.session?.reason == b.session?.reason
+            && a.session.map(SessionFace.Shown.init) == b.session.map(SessionFace.Shown.init)
+    }
 }
 
 /// Where a row shows in the center.

@@ -481,6 +481,8 @@ final class AppModel {
     /// What the toolbar, the sky, the day's line and the menu bar count, made once a turn after a change (`flushMenu`): a
     /// session's tool call that changes none of it redraws none of them (T-891).
     private(set) var counts = PageCounts()
+    /// The sky's mood, on its own: the page and the sky follow it, not every count (`skyMood`).
+    private(set) var mood = SkyMood.calm
     var problem: Problem?
     var lastHookEvent: Date?
     var setup = SetupStatus()
@@ -847,6 +849,7 @@ final class AppModel {
         }
         let fresh = PageCounts(self)
         if fresh != counts { counts = fresh }
+        if fresh.mood != mood { mood = fresh.mood }
         let count = fresh.needs
         MenuBarIcon.shared.update(count: count, blinks: fresh.breathes)
         let badge = count > 0 ? "\(count)" : nil

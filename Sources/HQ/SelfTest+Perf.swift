@@ -55,6 +55,18 @@ extension SelfTest {
             check("20 tool calls leave the toolbar's counts and redraw none of it", !counted.on && model.counts == PageCounts(model),
                   "redrawn \(counted.on), \(model.counts.needs) needs, \(model.counts.waiting.count) waiting")
         }
+        // One that waits on the user is in who waits: what its face and words show counts, not the rest of it.
+        if var waiting = model.gridSessions.first(where: { $0.isRunning && $0.status.needsYou }) {
+            let still = PerfFlag()
+            withObservationTracking { _ = (model.counts, model.skyMood) } onChange: { still.on = true }
+            for round in 0..<5 {
+                waiting.toolInput = "perf waits \(round)"
+                waiting.lastMessage = "perf waits \(round)"
+                model.put(waiting)
+                model.flushMenu()
+            }
+            check("a waiting session's changes it doesn't show leave the toolbar and the sky", !still.on)
+        }
         let needs = model.counts.needs
         withObservationTracking { _ = model.counts } onChange: { counted.on = true }
         model.notices.append(Notice(kind: .session, level: .important, source: session.id, text: "Perf ping", at: .now))

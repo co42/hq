@@ -371,7 +371,7 @@ struct CockpitToolbar: ToolbarContent {
 
 extension AppModel {
     /// The sky's mood: warm while something needs the user, calm otherwise.
-    var skyMood: SkyMood { counts.mood }
+    var skyMood: SkyMood { mood }
 
     /// "4 sessions need you · 2 reviews wait · 3 working · 8 tasks open": one line under the day, what needs the user first
     /// (2026-11-11).
