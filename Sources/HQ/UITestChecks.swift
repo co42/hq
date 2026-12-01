@@ -2561,6 +2561,44 @@ extension UITest {
     // MARK: Modal
 
     /// The row's look: group gaps, a hidden description's first line, the status menu, # completion, the modal's tags.
+    /// A top-level task is a one-line card until it has subtasks to show, then a story's big card (2026-12-01, T-864).
+    static func storyCards(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator) async {
+        guard let loose = model.addTask(status: .todo, title: "Loose task with a title long enough to need the card's whole width, and more") else {
+            return await check("a loose top-level task", false)
+        }
+        let id = loose.id
+        func row() -> Int { outline.row(forItem: coordinator.node(.task(id))) }
+        func cardHeight() -> CGFloat { row() < 0 ? 0 : outline.rect(ofRow: row()).height - coordinator.gap(of: id) }
+        func shape() -> CardShape? { outline.cardsView.shapes.first { $0.key == "card:\(id)" } }
+        func cell() -> TaskCell? { row() < 0 ? nil : outline.view(atColumn: 1, row: row(), makeIfNecessary: true) as? TaskCell }
+        func titleOnFirstLine() -> Bool {
+            guard let cell = cell() else { return false }
+            cell.layoutSubtreeIfNeeded()
+            return abs(cell.title.frame.midY - cell.glyph.frame.midY) < 1 && cell.title.frame.minX > cell.key.frame.maxX
+        }
+        func oneLine() -> Bool {
+            !coordinator.isBig(id) && abs(cardHeight() - Metric.outlineRow) < 0.5 && shape()?.radius == Radius.row && titleOnFirstLine()
+        }
+        await check("a top-level task with no subtasks is a one-line card: its title on the glyph's line, a card's height and radius",
+                    oneLine(), "big \(coordinator.isBig(id)) height \(cardHeight()) radius \(String(describing: shape()?.radius))")
+        guard let step = model.addSubtask(to: id, title: "Its first step") else { return await check("a first subtask", false) }
+        await check("its first subtask makes it a story's big card, its title under its first line",
+                    coordinator.isBig(id) && cardHeight() > Metric.outlineRow + Metric.bigTitleLine && !titleOnFirstLine()
+                    && shape()?.radius == Radius.row + 4, "height \(cardHeight())")
+        await check("its card slides to its new size with its row", outline.rowsInPlace && shape().map { abs($0.rect.maxY - outline.rect(ofRow: row()).maxY) < 0.5 } == true,
+                    within: 3)
+        model.showDone = false
+        model.setStatus(step.id, .done)
+        await check("its only subtask done and hidden by the Done toggle: a one-line card again, its progress at the line's end",
+                    oneLine() && cell().map { !$0.progress.isHidden } == true, "height \(cardHeight())")
+        model.showDone = true
+        await check("Done shown: a story again", coordinator.isBig(id))
+        _ = model.deleteTasks([step.id], tell: false)
+        await check("its last subtask deleted: a one-line card again", oneLine(), "height \(cardHeight())")
+        _ = model.deleteTasks([id], tell: false)
+        await ui.settle(0.4)
+    }
+
     static func outlineLooks(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return await check("the outline is on the page", false) }
         model.shownDescriptions = []
@@ -2602,10 +2640,13 @@ extension UITest {
         }
         if let lent { model.unlink(lent.route, from: lent.task); await ui.settle(0.4) }
         let blockPad = { (id: Int) in coordinator.plan.blocks.contains(id) ? (coordinator.plan.depth[id] == 0 ? Metric.storyTrayPadding : Metric.trayPadding) : 0 }
-        await check("the first task sits at the list's top, a top-level task after another a story's gap lower, a subtask a card's gap",
-              coordinator.gap(of: top[0]) == blockPad(top[0]) && coordinator.gap(of: top[1]) >= Metric.storyGap + blockPad(top[1])
+        // Stories stand apart; one-line top-level cards follow each other a card's gap apart (2026-12-01, T-864).
+        let topGap = coordinator.isBig(top[0]) || coordinator.isBig(top[1]) ? Metric.storyGap : Metric.taskGap
+        await check("the first task sits at the list's top, a story a story's gap from the task before, a subtask a card's gap",
+              coordinator.gap(of: top[0]) == blockPad(top[0]) && coordinator.gap(of: top[1]) >= topGap + blockPad(top[1])
               && coordinator.gap(of: child) >= Metric.taskGap && coordinator.gap(of: child) < Metric.storyGap,
               "\(height(top[0])) \(height(top[1])) \(height(child))")
+        await storyCards(model, ui, outline, coordinator)
 
         // A description, hidden: the card's button says it has one; Show Description shows it.
         model.setDescription(child, "**Why**: the canary flaps.\n\nMore below.")

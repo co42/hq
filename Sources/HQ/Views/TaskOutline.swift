@@ -129,8 +129,9 @@ struct OutlineSnapshot: Equatable {
     var expandable: Set<Int> = []
     /// Tasks with subtasks, shown or folded: their chevron shows.
     var foldable: Set<Int> = []
-    /// Top-level tasks with subtasks: their card has the story's filter button (2026-11-12).
-    var filterable: Set<Int> = []
+    /// Stories: top-level tasks with subtasks to show, folded or not, or their filter on. Their big card has the filter
+    /// button (2026-11-12); the other top-level tasks are one-line cards (2026-12-01, T-864).
+    var stories: Set<Int> = []
 
     /// What the list's searches look for: the toolbar's and its own.
     static func searchWords(_ model: AppModel) -> [String] {
@@ -229,9 +230,11 @@ struct OutlineSnapshot: Equatable {
         let shown: (Int) -> Bool = found == nil ? { shows(model, $0, openBelow: open) } : { _ in true }
         let tops = model.folded.contains(.tasks) ? [] : matches(model, found: found)
         for id in tops {
-            if !tree.children(of: id).isEmpty { snapshot.filterable.insert(id) }
             // A story's filter, on, keeps only its tree's Blocked and doing tasks.
-            add(id, shown: shown, found: found, only: model.storyFilter.contains(id) ? flow.blockedOrDoing(under: id, in: tree) : nil)
+            let filtered = model.storyFilter.contains(id) && !tree.children(of: id).isEmpty
+            add(id, shown: shown, found: found, only: filtered ? flow.blockedOrDoing(under: id, in: tree) : nil)
+            // On, a filter that keeps nothing leaves its story big, so the button that turns it off stays.
+            if filtered || snapshot.foldable.contains(id) { snapshot.stories.insert(id) }
         }
         var rows = tops.map { OutlineNode.Kind.task($0) }
         if !model.folded.contains(.tasks) {
@@ -244,7 +247,7 @@ struct OutlineSnapshot: Equatable {
     func children(of parent: OutlineNode.Kind?) -> [OutlineNode.Kind] { children[parent] ?? [] }
 }
 
-/// Where each task's card sits: a top-level task's big card, a block's tray when its subtasks show, and the space above
+/// Where each task's card sits: a story's big card, a block's tray when its subtasks show, and the space above
 /// each card: from the card before, the trays that close above it, and its own tray's padding. A subtask's card sits a
 /// level in from its parent's, but a story's own subtasks, under its big card (2026-11-10).
 struct OutlinePlan: Equatable {
@@ -259,6 +262,8 @@ struct OutlinePlan: Equatable {
     var depth: [Int: Int] = [:]
     /// Tasks whose subtasks show: each heads a tray.
     var blocks: Set<Int> = []
+    /// Stories, on their big card; the list's other top-level tasks are one-line cards.
+    var big: Set<Int> = []
     var cards: [Int: Edges] = [:]
     var trays: [Int: Edges] = [:]
     /// Blocks whose header sits on its tray's edges, as its sibling cards do (a story's big card sits inside its tray).
@@ -273,14 +278,19 @@ struct OutlinePlan: Equatable {
         func tasks(_ kinds: [OutlineNode.Kind]) -> [Int] { kinds.compactMap { kind -> Int? in if case .task(let id) = kind { id } else { nil } } }
         let scoped = tasks(snapshot.children(of: nil))
         let scopes: [(tops: [Int], depth: Int)] = scoped.isEmpty ? [(tasks(snapshot.children(of: .header)), 0)] : [(scoped, 1)]
+        big = snapshot.stories
         for (tops, top) in scopes {
             var pending: CGFloat = 0
             var first = true
+            var lastBig = false
             func visit(_ id: Int, depth: Int, slot: Edges) {
                 let kids = snapshot.children(of: .task(id)).compactMap { kind -> Int? in if case .task(let kid) = kind { kid } else { nil } }
                 let block = !kids.isEmpty
                 let pad = depth == 0 ? Metric.storyTrayPadding : Metric.trayPadding
-                var gap = first ? 0 : depth == 0 ? Metric.storyGap : Metric.taskGap
+                // Stories stand apart; one-line top-level cards follow each other as cards do (2026-12-01, T-864).
+                let story = depth == 0 && (big.contains(id) || lastBig)
+                if depth == 0 { lastBig = big.contains(id) }
+                var gap = first ? 0 : story ? Metric.storyGap : Metric.taskGap
                 first = false
                 gap += pending
                 pending = 0
@@ -657,7 +667,7 @@ final class TaskOutlineView: NSOutlineView {
                 guard top || ring == .selected || ring == .kept || ring == .drop || ring == .blocked else { continue }
                 cards.append(CardShape(rect: coordinator.plan.flush.contains(id) ? card.insetBy(dx: 2, dy: 2) : card, radius: top ? Radius.row + 4 : Radius.row, kind: top && !flat ? .card : .flat, ring: ring, key: "card:\(id)"))
             } else {
-                cards.append(CardShape(rect: card, radius: top ? Radius.row + 4 : Radius.row, kind: flat ? .flat : .card, ring: ring,
+                cards.append(CardShape(rect: card, radius: coordinator.isBig(id) ? Radius.row + 4 : Radius.row, kind: flat ? .flat : .card, ring: ring,
                                        key: "card:\(id)"))
             }
         }
@@ -809,7 +819,7 @@ final class TaskOutlineView: NSOutlineView {
             return (convert(cell.bounds, from: cell), rep)
         }
         let id = (item(atRow: row) as? OutlineNode)?.task
-        let radius = id.flatMap { coordinator?.plan.depth[$0] } == 0 ? Radius.row + 4 : Radius.row
+        let radius = id.flatMap { coordinator?.isBig($0) } == true ? Radius.row + 4 : Radius.row
         let appearance = effectiveAppearance
         return NSImage(size: card.size, flipped: true) { bounds in
             appearance.performAsCurrentDrawingAppearance {
@@ -885,8 +895,8 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     /// Where each task's card sits: made again when the rows or what's open change.
     private(set) var plan = OutlinePlan()
 
-    /// A top-level task: its big card.
-    func isBig(_ id: Int) -> Bool { plan.depth[id] == 0 }
+    /// A story: its big card.
+    func isBig(_ id: Int) -> Bool { plan.big.contains(id) }
 
     /// The padding left and right inside a task's card: one for every card; a top-level task with no tray of its own
     /// takes a story's tray too, so every story's glyph, title and end line up (2026-11-10).
@@ -1490,7 +1500,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         cell.gap = gap(of: id)
         cell.expandable = snapshot.foldable.contains(id)
         cell.open = snapshot.expandable.contains(id)
-        cell.filterable = root == nil && snapshot.filterable.contains(id)
+        cell.filterable = root == nil && snapshot.stories.contains(id)
         cell.show(model: model, id: id, coordinator: self, hovered: false)
     }
 

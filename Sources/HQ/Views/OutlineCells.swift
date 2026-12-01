@@ -530,8 +530,8 @@ final class KeyField: NSTextField {
 
 /// A task's card (2026-11-10, T-372): its first line (the face's slot, the outline's; status glyph, key, reminder, title,
 /// project and tags, then at its end the tasks blocking it, its links, its block's progress and its fold chevron), then a
-/// Blocked reason, and its description when shown. A top-level task's big card has its title on a line of its own and its
-/// story's progress under it.
+/// Blocked reason, and its description when shown. A story's big card has its title on a line of its own and its
+/// progress under it.
 final class TaskCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("task-cell")
     /// The face's slot at the line's start, every card's (2026-11-10).

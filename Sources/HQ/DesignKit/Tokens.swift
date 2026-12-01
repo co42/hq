@@ -359,8 +359,8 @@ nonisolated enum Metric {
     static var trayPadding: CGFloat { 8 * Zoom.factor }
     /// Between two task cards in the outline.
     static var taskGap: CGFloat { 8 * Zoom.factor }
-    /// Between two top-level tasks: stories read apart.
-    static var storyGap: CGFloat { 24 * Zoom.factor }
+    /// Around a story in the list: stories read apart (2026-12-01, T-864).
+    static var storyGap: CGFloat { 16 * Zoom.factor }
     /// A top-level task's progress line, under its title.
     static var storyLine: CGFloat { 28 * Zoom.factor }
     /// A top-level task's progress bar, and its height.
