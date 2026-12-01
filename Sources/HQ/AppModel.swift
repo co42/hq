@@ -197,7 +197,7 @@ final class AppModel {
     /// Pages Claude published, captured from its hooks. Saved at once.
     var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; if artifacts != oldValue { storage?.save(artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
-    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; syncMenuSoon() } }
+    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; githubIndex = nil; syncMenuSoon() } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
     var githubFailing: [String: FailingChecks] = [:]
     /// The web page shown, for Find (⌘F, ⌘G; T-876).
@@ -574,6 +574,8 @@ final class AppModel {
     @ObservationIgnored var menuPending = false
     /// The data changed since the menus last followed it.
     @ObservationIgnored var menuStale = false
+    /// Each GitHub item's place in `github`, by its URL (`githubItem`).
+    @ObservationIgnored var githubIndex: [String: Int]?
     /// Every task's outputs, by task.
     @ObservationIgnored var outputsCache: [Int: [ModalRoute]]?
     /// Open reminders by the selection key of what they link, the soonest first (T-311).

@@ -2992,6 +2992,28 @@ extension UITest {
         outline.enumerateAvailableRowViews { _, _ in built += 1 }
         await check("the outline builds only the rows in view", built > 0 && built < 120, "\(built) row views for \(outline.numberOfRows) rows")
         scrollPage(to: 0)
+        await ui.settle(0.5)
+
+        // A session's tool calls change no row: none is laid out again nor makes its story bar again (T-891).
+        if var item = model.gridSessions.first, let page = scroll.documentView {
+            // The outline's first rows in view, its stories' bars among them.
+            scrollPage(to: outline.convert(outline.bounds, to: page).minY)
+            await ui.settle(0.5)
+            let hosts = PerfCount.counts["row host"] ?? 0, layouts = PerfCount.counts["row layout"] ?? 0, dresses = PerfCount.counts["row dress"] ?? 0
+            for round in 0..<20 {
+                item.tool = "Bash"
+                item.toolInput = "ui check \(round)"
+                model.put(item)
+                // As SwiftUI's update does: a background copy's window, covered, may get none.
+                outline.coordinator?.refresh()
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+            await ui.settle(0.3)
+            let made = (PerfCount.counts["row host"] ?? 0) - hosts, laid = (PerfCount.counts["row layout"] ?? 0) - layouts
+            let dressed = (PerfCount.counts["row dress"] ?? 0) - dresses
+            await check("20 tool calls dress the rows in view but lay out none again and make no story bar again", dressed > 0 && made == 0 && laid == 0,
+                        "\(made) made, \(laid) laid out, \(dressed) dressed")
+        }
 
         // Every description shown, scrolled, hidden, back to the top: no row keeps a description it no longer shows.
         let described = model.tasks.filter { !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.map(\.id)

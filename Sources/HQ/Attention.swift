@@ -62,7 +62,9 @@ extension AppModel {
     }
 
     func githubItem(_ url: String?) -> GitHubItem? {
-        url.flatMap { url in github?.items.first { $0.url == url } }
+        guard let url, let github else { return nil }
+        if githubIndex == nil { githubIndex = Dictionary(github.items.enumerated().map { ($1.url, $0) }, uniquingKeysWith: { first, _ in first }) }
+        return githubIndex?[url].map { github.items[$0] }
     }
 
     /// A failed PR's failing checks on its last commit, once read.
