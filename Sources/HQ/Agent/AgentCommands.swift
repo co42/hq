@@ -77,12 +77,17 @@ enum AgentCommands {
         AgentCommand(name: "task unarchive", summary: "Bring an archived story back, with its tasks, first in the list, as Unarchive does in HQ.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12, an archived story"), notMine],
                      example: "hq task unarchive T-12", output: "{id, title, status, project, tags, note}") { args, model in try unarchiveCommand(args, model) },
-        AgentCommand(name: "task move", summary: "Set a task's status: backlog, todo, doing or done, at any level; nothing moves in the list. "
+        AgentCommand(name: "task move", summary: "Set a task's status: backlog, todo, doing or done, at any level; a status alone moves nothing in the list. "
+                        + "--before, --after, --first or --last places it in the outline instead or as well, as a drag does (hq task undo puts it back). "
                         + "When the user must check something, keep it doing and tell them with hq notify.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"),
-                              .init(name: "status", required: true, positional: true, help: "todo, doing (also takes the backlog tasks above it to todo), done, or backlog (later: hidden until the user shows the backlog)"),
+                              .init(name: "status", positional: true, help: "todo, doing (also takes the backlog tasks above it to todo), done, or backlog (later: hidden until the user shows the backlog)"),
+                              .init(name: "before", help: "T-34: just above it, in its list (under its parent)"),
+                              .init(name: "after", help: "T-34: just below it, in its list (under its parent)"),
+                              .init(name: "first", kind: .boolean, help: "first in its own list"),
+                              .init(name: "last", kind: .boolean, help: "last in its own list"),
                               notMine],
-                     example: "hq task move T-12 backlog", output: taskOutput) { args, model in try moveCommand(args, model) },
+                     example: "hq task move T-12 --after T-34", output: taskOutput) { args, model in try moveCommand(args, model) },
         AgentCommand(name: "task edit", summary: "Change a task's title, description, project, tags or parent. Everything else stays. "
                         + "--section and --replace change one part of the description; --body alone replaces it all, and is refused when it changed since this session read it.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"),
@@ -1204,28 +1209,60 @@ extension AgentCommands {
     }
 
     static func moveCommand(_ args: Args, _ model: AppModel) throws -> Any {
-        let raw = try args.required("status").lowercased()
+        let raw = args.string("status")?.lowercased()
         if raw == "review" {
             throw AgentError.usage("there is no review status. Keep the task doing and tell the user what to check: "
                                    + "hq notify \"PR #418 is ready to merge\" --task \(args.string("task") ?? "T-12")")
         }
         let task = try ownTask(args, model)
-        guard let status = TaskStatus(rawValue: raw) else {
-            throw AgentError.usage("no status \"\(raw)\". Statuses: backlog, todo, doing, done")
+        let status = try raw.map { raw in
+            guard let status = TaskStatus(rawValue: raw) else { throw AgentError.usage("no status \"\(raw)\". Statuses: backlog, todo, doing, done") }
+            return status
         }
-        // Doing takes the backlog tasks above it to todo; nothing moves in the list.
-        model.setStatus(task.id, status)
-        // The session works on it.
-        if status == .doing { link(task.id, args, model) }
+        let place = try placement(of: task, args, model)
+        guard status != nil || place != nil else {
+            throw AgentError.usage("give a status (backlog, todo, doing, done) or a place (--before T-34, --after T-34, --first, --last). Example: \(args.example)")
+        }
+        if let place { model.drop([task.id], into: place.container, at: place.index) }
+        if let status {
+            // Doing takes the backlog tasks above it to todo; a status alone moves nothing in the list.
+            model.setStatus(task.id, status)
+            // The session works on it.
+            if status == .doing { link(task.id, args, model) }
+        }
         var result = model.task(task.id)?.agentJSON(model) ?? [:]
         // The parent in doing doesn't move its subtasks: say which still read todo.
         let todo = model.taskTree.subtree(of: task.id).dropFirst().compactMap { model.task($0) }.filter { $0.status == .todo }
-        if raw == "doing", let first = todo.first {
+        if status == .doing, let first = todo.first {
             result["next"] = "Still todo under \(task.key): " + todo.prefix(8).map { "\($0.key) \($0.title)" }.joined(separator: "; ")
                 + (todo.count > 8 ? "; and \(todo.count - 8) more" : "")
                 + ". Move each to doing as you start it: hq task move \(first.key) doing"
         }
         return result
+    }
+
+    /// `--before`, `--after`, `--first`, `--last`: where `task move` drops the task. Beside another task, it goes into that task's list.
+    private static func placement(of task: TaskItem, _ args: Args, _ model: AppModel) throws -> (container: TaskTree.Container, index: Int)? {
+        let tree = model.taskTree
+        let given = try ["before", "after"].filter { args.string($0) != nil } + ["first", "last"].filter { try args.bool($0) == true }
+        guard given.count <= 1 else {
+            throw AgentError.usage(given.map { "--\($0)" }.joined(separator: " and ") + " both place it: give one")
+        }
+        guard let name = given.first, let own = tree.container(of: task.id) else { return nil }
+        switch name {
+        case "first": return (own, 0)
+        case "last": return (own, tree.children(of: own).count)
+        default:
+            let ref = try args.required(name)
+            guard let other = model.task(TaskItem.key(ref)), let container = tree.container(of: other.id), let index = tree.index(of: other.id) else {
+                throw missing(ref)
+            }
+            guard other.id != task.id else { throw AgentError.usage("\(task.key) can't go \(name) itself") }
+            guard tree.canMove([task.id], to: container) else {
+                throw AgentError.usage("\(other.key) is under \(task.key): it can't go into its own subtasks")
+            }
+            return (container, name == "before" ? index : index + 1)
+        }
     }
 
     static func editCommand(_ args: Args, _ model: AppModel) throws -> Any {

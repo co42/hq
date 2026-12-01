@@ -152,6 +152,29 @@ extension SelfTest {
         let back = agent("task edit", ["task": key(other), "parent": key(story)])["note"] as? String ?? ""
         check("and back", back.hasPrefix("Changed: parent \(key(child)) → \(key(story))"), back)
 
+        // task move places a task in its list, as a drag does (T-908).
+        let kids = { model.taskTree.children(of: TaskItem.key(key(story)) ?? 0).map { "T-\($0)" } }
+        let edits = { (agent("task history", ["task": key(other)])["edits"] as? [JSONObject]) ?? [] }
+        let logged = edits().count
+        agent("task move", ["task": key(other), "first": "true"])
+        check("task move --first puts it first among its siblings", kids() == [key(other), key(child)], "\(kids())")
+        check("in one history entry", edits().count == logged + 1 && (edits().first?["command"] as? String) == "task move", "\(edits().first ?? [:])")
+        agent("task undo", ["task": key(other), "yes": "true"])
+        check("and task undo puts it back", kids() == [key(child), key(other)], "\(kids())")
+        agent("task move", ["task": key(other), "before": key(child)])
+        check("--before T-m puts it just above", kids() == [key(other), key(child)], "\(kids())")
+        agent("task move", ["task": key(other), "last": "true"])
+        check("--last puts it last", kids() == [key(child), key(other)], "\(kids())")
+        let placed = agent("task add", ["title": "CLI placed"])
+        let beside = agent("task move", ["task": key(placed), "after": key(child), "status": "backlog"])
+        check("--after T-m in another list takes it there, with a status too", kids() == [key(child), key(placed), key(other)] && beside["status"] as? String == "backlog",
+              "\(kids()) \(beside)")
+        check("a move with neither a status nor a place is refused", failure(agent("task move", ["task": key(placed)]))?.code == "usage")
+        check("so are two places", failure(agent("task move", ["task": key(placed), "first": "true", "after": key(child)]))?.code == "usage")
+        check("and a place in its own subtasks", failure(agent("task move", ["task": key(story), "before": key(child)]))?.code == "usage"
+              && model.taskTree.parent(of: TaskItem.key(key(story)) ?? 0) == nil)
+        if let id = TaskItem.key(key(placed)) { model.deleteTasks([id], tell: false) }
+
         // The backlog is a status (v16, T-471): task move takes it at any level, and the flags it replaced still run.
         let later = agent("task add", ["title": "CLI later", "status": "backlog"])
         let brought = agent("task move", ["task": key(later), "status": "todo"])

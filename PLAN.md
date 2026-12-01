@@ -206,7 +206,7 @@ hq project show Name,… | --all                # the Projects menu (T-863), onl
 hq project hide Name,…
 hq project only Name,…
 hq task add "Title" [--project p] [--tag t] [--parent T-n] [--status s] [--link item,…] [--body -]   # first in the list; a subtask goes last under its parent, in its project
-hq task move T-n backlog|todo|doing|done      # any level; doing takes backlog parents to todo; review is refused, pointing to hq notify
+hq task move T-n [backlog|todo|doing|done] [--before T-m | --after T-m | --first | --last]   # any level; doing takes backlog parents to todo; review is refused, pointing to hq notify; a place drops it there as a drag does, in T-m's list, one history entry
 hq task archive T-n                           # a top-level task with its tree, to the Archive (only when the user asks)
 hq task unarchive T-n                         # an archived story back, first in the list; task show reads an archived task, read only
 hq task edit T-n [--title …] [--body - [--force]] [--section S --body - | --section S --clear] [--clear] [--replace old --with new] [--project p] [--add-tag t] [--remove-tag t] [--parent T-m|none]
