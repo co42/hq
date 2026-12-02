@@ -33,7 +33,7 @@ enum AgentCommands {
                               .init(name: "limit", kind: .integer, help: "at most this many (default 50; tasks with --project, --parent or --search: all)"),
                               .init(name: "offset", kind: .integer, help: "skip this many, for the next page")],
                      example: "hq ls tasks --parent T-12",
-                     output: "{<kind>: [item], total, nextOffset (when cut)}; a task {id, title, status, project, parent, tags, links, sessions, state, flow, blocked, blockedBy, after}, a session {id, name, state, since, cwd, branch, tasks, role, parent, model, effort, context, thisSession, depth (--tree)}, a file {name, title, path, modified, tasks}, a notification {id, section, level, kind, text, at, due, when, links}, a role {name, color, line, builtin, changed, sessions}",
+                     output: "{<kind>: [item], total, nextOffset (when cut)}; a task {id, title, status, project, parent, tags, links, sessions, state, flow, blocked, blockedBy, after}, a session {id, name, state, since, cwd, branch, tasks, role, parent, links, model, effort, context, thisSession, depth (--tree)}, a file {name, title, path, modified, tasks}, a notification {id, section, level, kind, text, at, due, when, links}, a role {name, color, line, builtin, changed, sessions}",
                      readOnly: true) { args, model in try listCommand(args, model) },
         AgentCommand(name: "task show", summary: "Show tasks: the tasks each is part of, its reminders, its description, the tree under it and what's linked to it.",
                      params: [.init(name: "task", required: true, positional: true, list: true, help: "T-12, or several: T-12 T-13"),
@@ -357,6 +357,7 @@ enum AgentCommands {
                               .init(name: "beside", kind: .boolean, help: "at this session's level, under the session that started it: a handoff to a fresh session"),
                               .init(name: "history", help: "a session whose conversation it starts with: its id or name"),
                               .init(name: "cwd", help: "its directory (default: the --history session's, else this session's, else the current one)"),
+                              .init(name: "pr", help: "a GitHub PR address: the session starts linked to it, its face on the PR's row, as Start Review Session does (default message: review it)"),
                               .init(name: "message", help: "its first message, markdown; - reads stdin (default: one that sends it to the task)")],
                      example: "hq session new \"T-12 Dedup layers\" --task T-12 --role Worker", output: sessionOutput + "; started") { args, model in
             try newSessionCommand(args, model)
@@ -368,6 +369,19 @@ enum AgentCommands {
                               .init(name: "parent", help: "the session it goes under: its id or name; none: the top level")],
                      example: "hq session edit 41ccc6 --name \"T-14 Retry budget\"", output: sessionOutput + "; note") { args, model in
             try editSessionCommand(args, model)
+        },
+        AgentCommand(name: "session link", summary: "Link this session to a GitHub PR, as Link to Session… does in HQ: its face shows on the PR's row. "
+                        + "--session links one you started or one of theirs. Anything but a PR address is refused.",
+                     params: [.init(name: "url", required: true, positional: true, help: "the PR: https://github.com/owner/repo/pull/123"),
+                              .init(name: "session", help: "its id (6 characters or more) or name: a session under this one (default: this session)")],
+                     example: "hq session link https://github.com/acme/registry/pull/418", output: sessionOutput + "; note") { args, model in
+            try linkSessionCommand(args, model)
+        },
+        AgentCommand(name: "session unlink", summary: "Take a session off a PR it is linked to, as Unlink does. A PR shown on the session from its branch has no link to take off.",
+                     params: [.init(name: "url", required: true, positional: true, help: "the PR: https://github.com/owner/repo/pull/123"),
+                              .init(name: "session", help: "its id (6 characters or more) or name: a session under this one (default: this session)")],
+                     example: "hq session unlink https://github.com/acme/registry/pull/418", output: sessionOutput + "; note") { args, model in
+            try unlinkSessionCommand(args, model)
         },
         AgentCommand(name: "session show", summary: "Show a session: its state, name, folder and the tasks it works on. Didn't start: HQ opened its tab but its Claude never reported, its command typed twice, in a minute (Not reporting: Claude runs there without HQ's hooks); hq session close removes it.",
                      params: [.init(name: "session", required: true, positional: true, help: "its id, or the start of it (6 characters or more)")],
@@ -658,7 +672,7 @@ enum AgentCommands {
     static let taskOutput = "{id, title, status, project, parent, tags, links, related, sessions, state, flow, blocked, blockedReason, blockedBy, after, modified}"
     static let fileOutput = "{name, title, path, modified, tasks}"
     static let noticeOutput = "{id, state (ping, read, due, later, done), level, kind, text, at, due, when, read, source, links: [{kind, title, id | name | url}]}"
-    static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, role, parent, model, effort, context, backgroundTasks, keptRunning, thisSession}"
+    static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, role, parent, links, model, effort, context, backgroundTasks, keptRunning, thisSession}"
 
     /// What each session last read of each description, as a digest: `task edit --body` refuses to write over a newer one.
     private static var reads: [String: [Int: Int]] = [:]
@@ -808,6 +822,7 @@ extension SessionItem {
         }
         if let role = model.role(named: role) { json["role"] = role.name }
         if let parent = model.parentSession(of: id) { json["parent"] = parent.id }
+        if !links.isEmpty { json["links"] = links }
         if isRunning {
             if let model = self.model { json["model"] = model }
             if let effort { json["effort"] = effort }

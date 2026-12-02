@@ -442,4 +442,11 @@ extension AppModel {
             model.put(item)
         }
     }
+
+    /// `hq session unlink`: the PR off the session's links.
+    func unlink(pullRequest url: String, session id: String) {
+        guard var item = session(id), item.links.contains(url) else { return }
+        item.links.removeAll { $0 == url }
+        put(item)
+    }
 }

@@ -7,6 +7,7 @@ extension AgentCommands {
     static let roleOutput = "{name, color, line, model, effort, builtin, changed, sessions: [session id], path}"
 
     static func newSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
+        let pr = try args.string("pr").map { try pullRequest($0, option: "--pr") }
         var task: TaskItem?
         if let ref = args.string("task") {
             guard let found = model.task(TaskItem.key(ref)) else { throw AgentError.notFound("no task \(ref). Run `hq ls tasks`") }
@@ -33,7 +34,8 @@ extension AgentCommands {
         guard FileManager.default.fileExists(atPath: (directory as NSString).expandingTildeInPath) else { throw AgentError.notFound("no directory \(directory)") }
         let name = try args.required("name").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw AgentError.usage("give the session a name") }
-        let message = args.string("message") ?? task.map { AppModel.taskPrompt($0) } ?? ""
+        let review = pr.flatMap { model.githubItem($0) ?? .unfetched($0) }
+        let message = args.string("message") ?? task.map { AppModel.taskPrompt($0) } ?? review.map(AppModel.reviewPrompt) ?? ""
         let window = model.windowTTY(forChildOf: parent?.id)
         let roleItem = model.role(named: role)
         let effort = args.string("effort")?.lowercased() ?? roleItem?.effort
@@ -41,14 +43,16 @@ extension AgentCommands {
             throw AgentError.usage("--effort \(effort): one of \(ClaudeModel.efforts.joined(separator: ", "))")
         }
         let project = args.string("project")?.trimmingCharacters(in: .whitespaces)
-        let id = model.startSession(named: name, in: directory, task: task?.id, message: message, parent: parent?.id, role: role, history: history?.id,
+        let id = model.startSession(named: name, in: directory, task: task?.id, pullRequest: pr, message: message, parent: parent?.id, role: role, history: history?.id,
                                     model: args.string("model") ?? roleItem?.model, effort: effort, project: project?.isEmpty == false ? project : nil, behind: true)
+        if let pr, model.githubItem(pr) == nil { model.pollGitHubSoon() }
         var json = model.session(id)?.agentJSON(model) ?? ["id": id]
         var started = window != nil ? "a new tab in the Ghostty window of “\(parent?.name ?? "")”" : "a new Ghostty tab in \(directory)"
         if let parent { started += parent.id == caller?.id ? ", under this session: it reports to you" : ", under “\(parent.name)”" }
         if let role { started += ", as \(role)" }
         if let picked = model.session(id)?.model { started += ", on \(ClaudeModel.family(picked))\(effort.map { " \(ClaudeModel.effortTitle($0).lowercased())" } ?? "")" }
         if let history { started += ", with the conversation of “\(history.name)”" }
+        if let pr { started += ", linked to \(pr)" }
         json["started"] = started
         return json
     }

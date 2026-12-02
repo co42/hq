@@ -71,12 +71,12 @@ extension AgentCommands {
 
     /// The <session> close and resume act on: one the calling session started, or one of theirs, at any depth. Anything
     /// else is refused, naming it.
-    private static func sessionUnderCaller(_ args: Args, _ model: AppModel, _ verb: String) throws -> SessionItem {
+    static func sessionUnderCaller(_ args: Args, _ model: AppModel, _ verb: String, allowingSelf: Bool = false) throws -> SessionItem {
         let session = try findSession(args.required("session"), model, for: "<session>")
         guard let caller = model.session(args.string(sessionArg)) else {
             throw AgentError.usage("hq session \(verb) acts on the sessions a session started: run it from that Claude session")
         }
-        guard model.sessionTree.descendants(of: caller.id).contains(session.id) else {
+        guard (allowingSelf && session.id == caller.id) || model.sessionTree.descendants(of: caller.id).contains(session.id) else {
             let place = session.id == caller.id ? "it's this session"
                 : model.parentSession(of: session.id).map { "it's under “\($0.name)”" } ?? "it's at the top level"
             throw AgentError.notMine("“\(session.name)” (\(session.id.prefix(8))) isn't under this session: \(place). "

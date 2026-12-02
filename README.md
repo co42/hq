@@ -103,6 +103,7 @@ hq session new "T-12 Retry budget" --task T-12 --beside        # a handoff: at t
 hq session close 41ccc6                   # a session you started, its task done; hq session resume 41ccc6 brings it back
 hq session clear 41ccc6                   # /clear at its prompt before other work: a fresh conversation on the same card
 hq session edit 41ccc6 --name "T-14 Dedup layers"   # renamed for its next task: /rename typed at its prompt
+hq session link https://github.com/acme/registry/pull/418   # this session on a PR's row; unlink takes it off; session new --pr starts one linked
 hq role show Leader                       # a role's line and text; role new | edit | delete
 ```
 
