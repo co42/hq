@@ -533,6 +533,7 @@ struct PRRow: View, Equatable {
         let _ = PerfCount.count("PR row body")
         let waits = model.waitsForReview(item)
         let task = model.tasks(linking: item.url).first
+        let details = model.prDetails(item)
         HStack(spacing: Space.sm) {
                 RowLead {
                     // As a task's faces: a click shows the first session's menu, or starts one.
@@ -563,12 +564,12 @@ struct PRRow: View, Equatable {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 StatePill(text: model.reviewText(item), tone: tone(waits: waits), seal: seal(waits: waits), sealAnchor: "seal:\(item.url)")
-                    .help(model.prDetails(item))
+                    .help(details)
                     .frame(width: Metric.rowStatus, alignment: .trailing)
                     .uiTestAnchor("pill:\(item.url)")
                 NewCommentsMark(url: item.url, new: model.newActivity(item), now: model.now)
                     .frame(width: Metric.rowNew, alignment: .leading)
-                ChecksGlyph(item: item, failing: model.failingChecks(item), help: model.prDetails(item))
+                ChecksGlyph(item: item, failing: model.failingChecks(item), help: details)
                     .frame(width: Metric.rowChecks, alignment: .leading)
                 let date = model.prDate(item)
                 ItemDate(what: date.what, date: date.at)

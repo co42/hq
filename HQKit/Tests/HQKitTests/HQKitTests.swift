@@ -20,6 +20,13 @@ func elapsed(_ seconds: TimeInterval, expected: String) {
     #expect(Elapsed.short(from: now.addingTimeInterval(-seconds), to: now) == expected)
 }
 
+@Test func elapsedSpoken() {
+    let now = Date.now
+    #expect(Elapsed.spoken(from: now.addingTimeInterval(-20), to: now) == "1 minute")
+    #expect(Elapsed.spoken(from: now.addingTimeInterval(-7_300), to: now) == "2 hours")
+    #expect(Elapsed.spoken(from: now.addingTimeInterval(-21 * 86_400), to: now) == "3 weeks")
+}
+
 @Test func fuzzyMatchesInOrder() throws {
     let match = try #require(Fuzzy.match("rph", in: "registry: push hardening"))
     #expect(match.offsets == [0, 10, 15])

@@ -10,11 +10,12 @@ struct PRMark: View {
 
     var body: some View {
         if let mark = Self.mark(item, waits: model.waitsForReview(item)) {
+            let details = model.prDetails(item)
             mark.icon.image(Metric.iconRow)
                 .foregroundStyle(Color(nsColor: mark.color))
                 .frame(width: Metric.glyphSlot)
-                .help(model.prDetails(item))
-                .accessibilityLabel(model.prDetails(item))
+                .help(details)
+                .accessibilityLabel(details)
         }
     }
 

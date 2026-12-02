@@ -77,10 +77,15 @@ public enum Elapsed {
 
     /// Spoken form for VoiceOver: "4 minutes".
     public static func spoken(from start: Date, to now: Date) -> String {
+        spokenFormatter.string(from: max(60, now.timeIntervalSince(start))) ?? ""
+    }
+
+    /// Made once: every row's date asks it at each redraw (T-955).
+    private static let spokenFormatter: DateComponentsFormatter = {
         let formatter = DateComponentsFormatter()
         formatter.unitsStyle = .full
         formatter.maximumUnitCount = 1
         formatter.allowedUnits = [.minute, .hour, .day, .weekOfMonth]
-        return formatter.string(from: max(60, now.timeIntervalSince(start))) ?? ""
-    }
+        return formatter
+    }()
 }
