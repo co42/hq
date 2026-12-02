@@ -10,6 +10,49 @@ extension UITest {
         await plusOnePicks(model, ui)
         await scenario(model, ui)
         await longDescriptionScroll(model, ui)
+        await scenario(model, ui)
+        await prChipMarks(model, ui)
+    }
+
+    /// T-945: a card's PR chip ends with one glyph, its checks while they run or failed, else its review; its tooltip
+    /// gives both. A task per state, each with its PR.
+    private static func prChipMarks(_ model: AppModel, _ ui: Driver) async {
+        let gh = "https://github.com/acme/"
+        let states: [(url: String, icon: KitIcon, color: NSColor)] = [
+            (gh + "image-sync/pull/82", .workingRing, Ink.accentNS),
+            (gh + "static-cdn/pull/520", .checkFailed, Ink.failedNS),
+            (gh + "image-sync/pull/81", .reviewWaiting, Ink.secondaryTextNS),
+            (gh + "static-cdn/pull/512", .reviewWaiting, Ink.needsYouNS),
+            (gh + "registry/pull/436", .reviewWaiting, Ink.needsYouNS),
+            (gh + "registry/pull/418", .reviewApproved, Ink.doneNS),
+            (gh + "image-sync/pull/80", .reviewChanges, Ink.failedNS),
+            (gh + "infra-secrets/pull/44", .pending, Ink.secondaryTextNS),
+        ]
+        var tasks: [String: Int] = [:]
+        for state in states {
+            guard let task = model.addTask(status: .todo, title: "PR \(state.url.split(separator: "/").last!)") else { continue }
+            model.link(.github(state.url), to: task.id)
+            tasks[state.url] = task.id
+        }
+        await endUndoGroup(model)
+        await ui.settle(0.4)
+        let expected = states.map { (task: tasks[$0.url] ?? 0, url: $0.url, icon: $0.icon, color: $0.color) }
+        func token(_ task: Int, _ url: String) -> LinkTokensView.Token? {
+            taskCell(ui, task)?.links.tokens.first { $0.routes == [.github(url)] }
+        }
+        func task(_ url: String) -> Int { tasks[gh + url] ?? 0 }
+        await ui.until(3) { expected.allSatisfy { token($0.task, $0.url) != nil } }
+        let wrong = expected.filter { want in
+            guard let token = token(want.task, want.url) else { return true }
+            return token.mark != want.icon || token.markColor != want.color
+        }
+        await check("a PR chip's one glyph: checks running or failed, else waiting for review (orange when for the user), approved, changes requested; a draft's dashed circle",
+                    wrong.isEmpty, wrong.map { "#\($0.url.split(separator: "/").last!): \(String(describing: token($0.task, $0.url)?.mark))" }.joined(separator: ", "))
+        let tip = token(task("static-cdn/pull/520"), gh + "static-cdn/pull/520")?.tip ?? ""
+        await check("its tooltip gives its checks, each failing job, and its review",
+                    tip.contains("\nChecks failed: 3 of 12\nCI · test (ubuntu-latest)\n") && tip.hasSuffix("\nReview required"), tip)
+        let approved = token(task("registry/pull/436"), gh + "registry/pull/436")?.tip ?? ""
+        await check("a review someone else approved: checks passed, then who approved it", approved.hasSuffix("\nChecks passed: 2\nApproved by noor; your review is still asked"), approved)
     }
 
     /// T-888: a card's "+1" shows its menu with that PR, and a pick opens the PR's window in HQ, though HQ hasn't read

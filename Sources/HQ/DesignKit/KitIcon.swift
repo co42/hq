@@ -57,7 +57,11 @@ enum KitIcon: String, CaseIterable {
     case checkFailed = "x-circle-fill"
     /// What people wrote on a PR since the user last looked (T-893).
     case newComments = "chat-circle-fill"
-    case allReviewed = "seal-check-fill"
+    /// A PR's review on its chip (T-945): waiting for a review, approved, changes requested.
+    case reviewWaiting = "seal-question"
+    /// Approved, and the empty inbox's all reviewed.
+    case reviewApproved = "seal-check-fill"
+    case reviewChanges = "seal-warning-fill"
     // Actions
     case copy = "copy"
     /// A table or a diagram to the whole sheet, and an expanded diagram's zoom (T-490).

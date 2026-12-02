@@ -279,19 +279,6 @@ struct GitHubStateIcon: View {
         }
     }
 
-    /// Its status as a symbol after its number on a task's card (2026-11-10): approved, changes requested or checks
-    /// failed, a draft. Merged and closed say it with their own icon; in review, nothing.
-    static func statusMark(_ item: GitHubItem) -> (icon: KitIcon, color: NSColor)? {
-        guard item.kind == .pullRequest else { return nil }
-        switch item.state {
-        case .merged, .closed: return nil
-        case .draft: return (.pending, Ink.secondaryTextNS)
-        case .open:
-            if item.checks == .failed || item.review == .changesRequested { return (.checkFailed, Ink.failedNS) }
-            return item.review == .approved ? (.checkPassed, Ink.doneNS) : nil
-        }
-    }
-
     static func label(_ url: String, _ item: GitHubItem?) -> String {
         let kind = isIssue(url, item) ? "Issue" : "Pull request"
         guard let item else { return kind }

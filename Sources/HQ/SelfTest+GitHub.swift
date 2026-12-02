@@ -31,7 +31,7 @@ extension SelfTest {
         """#.utf8)
         guard let item = (try? GitHubQuery.parse([answer], linked: []))?.items.first else { return check("the moon-landing PR parses", false) }
         check("a PR whose only failing check is require-moon-landing-review: its checks passed, not in Fix, no ✗ on its chip",
-              item.checks == .passed && model.prGroup(item) != .fix && GitHubStateIcon.statusMark(item) == nil
+              item.checks == .passed && model.prGroup(item) != .fix && PRMark.mark(item, waits: false)?.icon != .checkFailed
               && ChecksGlyph.help(item, failing: nil) == "Checks passed: 2",
               "\(item.checks), \(model.prGroup(item)), \(ChecksGlyph.help(item, failing: nil))")
     }
@@ -45,6 +45,11 @@ extension SelfTest {
         let help = ChecksGlyph.help(item, failing: model.failingChecks(item))
         check("a failed glyph's tooltip counts them and names each one's CI and job",
               help == "Checks failed: 3 of 12\nCI · test (ubuntu-latest)\nBenchmarks · bench / chunk-bridge\nVercel · deploy/preview", help)
+        // T-945: the chip's, the pill's and the checks glyph's tooltip: the checks, then the review.
+        check("a PR's details give its checks, each failing job, then its review", model.prDetails(item) == help + "\nReview required", model.prDetails(item))
+        if let issue = GitHubService.fixture()?.items.first(where: { $0.kind == .issue }) {
+            check("an issue's details, its state alone", model.prDetails(issue) == model.reviewText(issue), model.prDetails(issue))
+        }
         item.headOid = "a-newer-commit"
         check("a new commit's checks wait for their own names", model.failingChecks(item) == nil && ChecksGlyph.help(item, failing: nil) == "Checks failed: 3 of 12")
     }

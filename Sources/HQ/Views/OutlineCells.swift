@@ -1117,13 +1117,15 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
         var markColor: NSColor?
         /// A line per link, whole.
         var help: String
+        /// A PR's checks and review, under its title in the tooltip (T-945).
+        var detail: String? = nil
         /// "+3": a click shows the menu to pick from, even for one (T-888).
         var picks = false
 
         /// Its tooltip, in lines read at a glance (T-429): one link's whole text wrapped, several links a cut line each.
         var tip: String {
             let lines = help.split(separator: "\n").map(String.init)
-            guard lines.count > 1 else { return LineCut.wrap(help) }
+            guard lines.count > 1 else { return LineCut.wrap(help) + (detail.map { "\n" + $0 } ?? "") }
             return lines.map { LineCut.line($0, middle: routes.allSatisfy(\.isWeb)) }.joined(separator: "\n")
         }
     }
@@ -1135,12 +1137,11 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
         for route in github.prefix(2) {
             guard case .github(let url) = route else { continue }
             let item = model.githubItem(url)
-            let status = item.flatMap(GitHubStateIcon.status)
-            let mark = item.flatMap(GitHubStateIcon.statusMark)
+            let mark = item.flatMap { PRMark.mark($0, waits: model.waitsForReview($0)) }
             tokens.append(Token(routes: [route], icon: GitHubStateIcon.icon(url, item),
                                 tint: item.map(GitHubStateIcon.nsColor) ?? Ink.secondaryTextNS, text: model.shortTitle(of: route),
                                 mark: mark?.icon, markColor: mark?.color,
-                                help: model.title(of: route) + (status.map { " · \($0.word)" } ?? "")))
+                                help: model.title(of: route), detail: item.map(model.prDetails)))
         }
         if github.count > 2 {
             let rest = Array(github.dropFirst(2))
@@ -1651,6 +1652,7 @@ struct OutputChip: View {
                 Text(short ? model.shortTitle(of: route) : model.title(of: route))
                     .lineLimit(1)
                     .foregroundStyle(compact ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                if case .github(let url) = route, let item = model.githubItem(url) { PRMark(item: item) }
             }
             .kitType(compact ? .secondary : .callout)
             .padding(.horizontal, compact ? Space.xs + 2 : Space.sm)
@@ -1659,7 +1661,14 @@ struct OutputChip: View {
             .background(compact ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Ink.chipFill),
                         in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .modifier(ChipClick(route: route, task: task, active: !plain))
-            .help(LineCut.wrap(model.title(of: route)))
+            .help(help)
+    }
+
+    /// Its title, wrapped; a PR's checks and review under it (T-945).
+    private var help: String {
+        let title = LineCut.wrap(model.title(of: route))
+        guard case .github(let url) = route, let item = model.githubItem(url) else { return title }
+        return title + "\n" + model.prDetails(item)
     }
 
     @ViewBuilder

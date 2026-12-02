@@ -4,13 +4,13 @@ import SwiftUI
 struct AllClear: View {
     let title: String
     /// Another empty place than a cleared one (the Archive, T-471): its symbol, quiet, and a line under the title.
-    var icon = KitIcon.allReviewed
+    var icon = KitIcon.reviewApproved
     var line: String?
 
     var body: some View {
         VStack(spacing: Space.sm) {
             icon.image(Metric.iconLarge)
-                .foregroundStyle(icon == .allReviewed ? AnyShapeStyle(Ink.done) : AnyShapeStyle(.secondary))
+                .foregroundStyle(icon == .reviewApproved ? AnyShapeStyle(Ink.done) : AnyShapeStyle(.secondary))
             Text(title).kitType(.titleStrong)
             if let line { Text(line).kitType(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
         }

@@ -8,6 +8,8 @@ struct ChecksGlyph: View {
     let item: GitHubItem
     /// Its failing checks, once read.
     var failing: [GitHubItem.Check]?
+    /// Its tooltip, when it says more than its checks: a PR row's gives its review too (T-945).
+    var help: String? = nil
 
     /// Failing checks the tooltip names, then "and 3 more".
     static let named = 12
@@ -29,7 +31,7 @@ struct ChecksGlyph: View {
         .frame(height: Metric.glyphSlot)
         // On a title line, centered on its text.
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + Space.xs }
-        .help(Self.help(item, failing: failing))
+        .help(help ?? Self.help(item, failing: failing))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.summary(item))
         .uiTestAnchor("checks:\(item.url)")

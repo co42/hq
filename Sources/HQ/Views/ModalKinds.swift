@@ -479,6 +479,7 @@ struct OutputRows: View {
                             .truncationMode(route.isWeb ? .middle : .tail)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .help(LineCut.wrap(model.title(of: route)))
+                        if case .github(let url) = route, let item = model.githubItem(url) { PRMark(item: item) }
                         Text(detail(route)).kitType(.secondary).foregroundStyle(.secondary).lineLimit(1)
                         if case .github(let url) = route { OpenOnGitHubButton(url: url) }
                         if let task, model.isLinked(route, to: task) {
@@ -600,6 +601,7 @@ struct LinkPicker: View {
                                 }
                                 .frame(width: Metric.glyphSlot)
                                 Text(Self.name(route, model)).kitType(.title).lineLimit(1)
+                                if case .github(let url) = route, let item = model.githubItem(url) { PRMark(item: item) }
                                 Spacer(minLength: 0)
                                 Text(Self.kind(route, model)).kitType(.meta).foregroundStyle(.secondary)
                             }
