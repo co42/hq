@@ -322,6 +322,7 @@ struct TaskFinder: View {
                             Text("No task matches “\(query)”.").kitType(.callout).foregroundStyle(.secondary).padding(Space.sm)
                         }
                     }
+                    .uiTestAnchors()
                 }
                 .onChange(of: index) {
                     guard found.indices.contains(index) else { return }

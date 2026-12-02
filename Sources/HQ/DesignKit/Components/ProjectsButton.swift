@@ -121,6 +121,7 @@ struct ProjectsPicker: View {
                         line(.project(row), at: position + 1)
                     }
                 }
+                .uiTestAnchors()
             }
             .scrollBounceBehavior(.basedOnSize)
             .fitsContent(max: Metric.projectsList)

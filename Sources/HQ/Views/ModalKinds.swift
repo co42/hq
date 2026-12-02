@@ -23,6 +23,7 @@ struct ModalPage<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .coordinateSpace(.modalPage)
                 .environment(\.revealInPage, PageReveal(scroll: reveal))
+                .uiTestAnchors()
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: ScrollPlace.self) { ScrollPlace(offset: $0.contentOffset.y, reach: $0.contentSize.height - $0.containerSize.height, height: $0.containerSize.height) } action: { _, place in
@@ -618,6 +619,7 @@ struct LinkPicker: View {
                             .kitType(.callout).foregroundStyle(.secondary).padding(Space.xs)
                     }
                 }
+                .uiTestAnchors()
             }
             .onChange(of: index) { scroller.scrollTo(index) }
             }

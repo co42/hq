@@ -29,7 +29,7 @@ struct RolesModal: View {
         Group {
             if sideBySide {
                 HStack(alignment: .top, spacing: Space.xxl) {
-                    ScrollView { list.padding(.vertical, Space.xs) }
+                    ScrollView { list.padding(.vertical, Space.xs).uiTestAnchors() }
                         .scrollBounceBehavior(.basedOnSize)
                         .frame(width: Metric.rolesList)
                     ScrollView {
@@ -38,6 +38,7 @@ struct RolesModal: View {
                             .padding(.vertical, Space.xs)
                             .padding(.bottom, Space.xl)
                             .frame(maxWidth: .infinity)
+                            .uiTestAnchors()
                     }
                 }
                 .padding(.horizontal, Space.xxl)
@@ -50,6 +51,7 @@ struct RolesModal: View {
                     .padding(.horizontal, Space.xxl)
                     .padding(.vertical, Space.xs)
                     .padding(.bottom, Space.xl)
+                    .uiTestAnchors()
                 }
             }
         }

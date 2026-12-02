@@ -96,6 +96,7 @@ private struct PageScroll: View {
             .environment(\.pinLine, PinLine(bar: pinTop, inset: column.inset, width: visible, gap: Space.xxl + Space.xs, mood: model.skyMood))
             .frame(width: column.width, alignment: .leading)
             .uiTestAnchor("page-column")
+            .uiTestAnchors()
             .coordinateSpace(.named(PageEnd.space))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { end.content = $0 }
             .onPreferenceChange(OpenTeamBottom.self) { end.openBottom = $0 }

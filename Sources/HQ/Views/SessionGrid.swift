@@ -913,7 +913,8 @@ struct SessionGrid: NSViewRepresentable {
             host.isHidden = content.open
             host.rootView = AnyView(SessionCard(resting, now: now) { [weak card] in card?.tray = $0 }
                 .accessibilityHidden(true)
-                .uiTestAnchor("card:\(id)"))
+                .uiTestAnchor("card:\(id)")
+                .uiTestAnchors())
             card.setAccessibilityLabel(SessionCard.spoken(content))
             card.selected = content.selected == id
             card.press = { [weak model] in model?.open(.session(id)) }
@@ -1067,7 +1068,8 @@ final class TeamCardView: NSView, NSDraggingSource {
         guard var content else { return }
         if let dropOn { content.dropTarget = dropOn }
         host.rootView = AnyView(SessionCard(content, now: now) { [weak self] in self?.tray = $0 }
-            .uiTestAnchor("team:\(content.session.id)"))
+            .uiTestAnchor("team:\(content.session.id)")
+            .uiTestAnchors())
     }
 
     // MARK: Where
