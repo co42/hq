@@ -12,7 +12,7 @@ struct RealMouse {
         var reasons: [String] = []
         if !CGPreflightPostEventAccess() {
             let path = (Bundle.main.bundlePath as NSString).abbreviatingWithTildeInPath
-            reasons.append("the test copy isn't allowed to post mouse events: System Settings › Privacy & Security › Accessibility, HQ (\(path)), once")
+            reasons.append("the test copy isn't allowed to post mouse events: System Settings › Privacy & Security › Device Control and Data Access, + then \(path), once")
         }
         if Store.background {
             reasons.append("a background run lets clicks through its window (HQ_FOREGROUND=1 runs it)")
