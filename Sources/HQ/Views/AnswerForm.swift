@@ -296,3 +296,46 @@ struct PlanForm: View {
         model.answer(prompt.id, with: .feedback(change))
     }
 }
+
+/// A permission HQ holds for its session (DESIGN.md §8, The answer form; T-976): what it wants to run, then Deny with an
+/// optional reason, Always Allow when Claude Code offers rules, and Allow. Return allows, or denies once a reason is typed.
+struct PermissionForm: View {
+    let prompt: PendingPrompt
+    @Environment(AppModel.self) private var model
+    @State private var reason = ""
+
+    private var because: String { reason.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            if let detail = prompt.detail { Text(detail).kitType(.body).foregroundStyle(.secondary) }
+            if let summary = prompt.summary, !summary.isEmpty {
+                CodeBlock(text: summary, copies: true).uiTestAnchor("answer-input")
+            }
+            HStack(spacing: Space.sm) {
+                TextField("Reason (optional)", text: $reason)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { if !because.isEmpty { deny() } }
+                    .uiTestAnchor("answer-reason")
+                Button("Deny", action: deny)
+                    .help("Claude doesn't run it and gets your reason")
+                    .uiTestAnchor("answer-deny")
+                if prompt.canAlwaysAllow {
+                    Button("Always Allow") { model.answer(prompt.id, with: .alwaysAllow) }
+                        .help("Allow it, and from now on: " + prompt.rules.joined(separator: ", "))
+                        .uiTestAnchor("answer-always")
+                }
+                Button("Allow") { model.answer(prompt.id, with: .allow) }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(because.isEmpty ? .defaultAction : nil)
+                    .help("Run it this once (Return)")
+                    .uiTestAnchor("answer-allow")
+            }
+        }
+        .uiTestAnchor("answer-form")
+    }
+
+    private func deny() {
+        model.answer(prompt.id, with: .deny(because.isEmpty ? nil : because))
+    }
+}

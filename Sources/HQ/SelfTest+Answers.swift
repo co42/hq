@@ -121,14 +121,43 @@ extension SelfTest {
             }
         }
 
+        // A permission: Allow, Always Allow with Claude Code's own suggestions, Deny with the reason or a default one.
+        let suggestions = #"[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"mkdir -p out"}],"behavior":"allow","destination":"localSettings"}]"#
+        let permission = #"{"hook_event_name":"PermissionRequest","session_id":"\#(id)","cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"mkdir -p out","description":"Make the folder"},"permission_suggestions":\#(suggestions)}"#
+        let rulings: [(PromptAnswer, String)] = [(.allow, "allow"), (.alwaysAllow, "allow"), (.deny("Not there"), "Not there"), (.deny(nil), "The user denied this.")]
+        for (answer, expected) in rulings {
+            waiter = Waiter(permission)
+            let holding = await held(model, id)
+            let shown = holding.map { $0.kind == .permission && $0.summary == "mkdir -p out" && $0.rules == ["Bash(mkdir -p out)"] } ?? false
+            let sent = holding.map { model.answer($0.id, with: answer) } ?? false
+            let done = await waiter.exit(within: 3)
+            let decision = ((try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any])
+                .flatMap { ($0["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any] }
+            let added = (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String
+            let right = switch answer {
+            case .allow: decision?["behavior"] as? String == expected && decision?["updatedPermissions"] == nil
+            case .alwaysAllow: decision?["behavior"] as? String == expected && added == "localSettings"
+            default: decision?["behavior"] as? String == "deny" && decision?["message"] as? String == expected
+            }
+            check("a permission's \(answer.line) gives Claude Code its decision (T-976)", shown && sent && right, done.printed)
+        }
+
         // Another session's events go through while a prompt waits; a request HQ won't hold exits at once with nothing.
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
         _ = await held(model, id)
-        let other = Waiter(request("a115e000-0000-4000-8000-0000000000ff", "Bash", #"{"command":"ls"}"#))
+        let otherID = "a115e000-0000-4000-8000-0000000000ff"
+        let other = Waiter(request(otherID, "Bash", #"{"command":"ls"}"#))
+        let otherSent = await held(model, otherID).map { model.answer($0.id, with: .allow) } ?? false
         let quick = await other.exit(within: 3)
-        check("a request HQ doesn't hold (a session it doesn't know) exits at once, printing nothing, while another waits (T-976)",
-              quick.exited && quick.printed.isEmpty && quick.after < 1, String(format: "%.2f s", quick.after))
+        check("another session's request goes through while one waits: held at once, answered on its own (T-976)",
+              otherSent && quick.exited && quick.printed.contains("allow") && quick.after < 1 && model.prompt(of: id) != nil,
+              String(format: "%.2f s", quick.after))
+        _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"\#(otherID)","cwd":"/tmp","reason":"other"}"#])
+        let unread = await Waiter(request(otherID.replacingOccurrences(of: "ff", with: "fe"), "AskUserQuestion", #"{"questions":[]}"#)).exit(within: 3)
+        check("a request HQ doesn't hold (a question it can't read) exits at once, printing nothing (T-976)",
+              unread.exited && unread.printed.isEmpty && unread.after < 1, String(format: "%.2f s", unread.after))
+        _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"a115e000-0000-4000-8000-0000000000fe","cwd":"/tmp","reason":"other"}"#])
         _ = agent("hook", ["event": #"{"hook_event_name":"Stop","session_id":"\#(id)","cwd":"/tmp"}"#])
         let stopped = await waiter.exit(within: 3)
         check("Stop ends every wait of its session", stopped.exited && stopped.printed.isEmpty && model.prompts.isEmpty)

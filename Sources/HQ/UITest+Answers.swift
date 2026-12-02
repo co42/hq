@@ -62,6 +62,22 @@ extension UITest {
                     && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto", sent.printed)
         await check("the window says Approved", model.answerNotes[plans] == .sent("Approved, auto mode"))
         model.closeModal()
+
+        // A permission: Always Allow adds the rules Claude Code suggested.
+        let runs = "5eed0000-0000-4000-8000-00000000000b"
+        let rules = #"[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"kubectl rollout restart"}],"behavior":"allow","destination":"localSettings"}]"#
+        let request = SelfTest.Waiter(#"{"hook_event_name":"PermissionRequest","session_id":"\#(runs)","cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"kubectl rollout restart deploy/registry-api"},"permission_suggestions":\#(rules)}"#)
+        await check("HQ holds the seed session's permission", model.prompt(of: runs)?.kind == .permission, within: 3)
+        model.open(.session(runs))
+        await check("its window shows the command with Allow and Always Allow",
+                    ui.anchor("answer-input") != nil && ui.anchor("answer-allow") != nil && ui.anchor("answer-always") != nil)
+        await ui.click(await ui.steadyAnchor("answer-always"), inSheet: true)
+        sent = await request.exit(within: 3)
+        decision = Self.decision(sent.printed)
+        await check("Always Allow allows it and adds the suggested rule", sent.exited && decision?["behavior"] as? String == "allow"
+                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String == "localSettings", sent.printed)
+        await check("the window says Always allowed", model.answerNotes[runs] == .sent("Always allowed"))
+        model.closeModal()
     }
 
     /// The decision a waiting hook printed.

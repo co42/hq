@@ -876,7 +876,11 @@ struct SessionModal: View {
                     }
                 }
             case .waiting(.permission):
-                if let input = session.toolInput { CodeBlock(text: input, copies: true) }
+                if let prompt = model.prompt(of: session.id), prompt.kind == .permission {
+                    PermissionForm(prompt: prompt).id(prompt.id)
+                } else if let input = session.toolInput {
+                    CodeBlock(text: input, copies: true)
+                }
             case .failed:
                 Text("Nothing is lost: resume the session to carry on.").kitType(.callout).foregroundStyle(.secondary)
             default:
