@@ -37,6 +37,8 @@ struct PageCounts: Equatable {
     /// Reminders due: the Reminders button, orange while one is.
     var due = 0
     var breathes = false
+    /// The menu bar mark blinks: a session asks and the user hasn't looked (T-925).
+    var blinks = false
     var summary = "No reminders"
     var waiting: [WaitingItem] = []
     var day = ""
@@ -48,6 +50,7 @@ struct PageCounts: Equatable {
         needs = waiting.count
         due = model.dueReminders.count
         breathes = model.waitsBreathe
+        blinks = model.menuBarBlinks
         summary = model.remindersSummary
         day = model.daySummary
     }
@@ -179,6 +182,15 @@ extension AppModel {
     var waitsBreathe: Bool {
         let latest = (blockedSessions.map(\.status.since) + shownNotices.filter { $0.kind == .session && $0.level == .important && unread($0) }.map(\.at)).max()
         return latest.map { $0 > noticeStore.waitsSeenAt } ?? false
+    }
+
+    /// The menu bar mark blinks while a session asks (a question, a permission, a plan), until it's answered or the user
+    /// looks: HQ comes to the front, or they see its card or its terminal (T-925).
+    var menuBarBlinks: Bool {
+        blockedSessions.contains { session in
+            guard case .waiting = session.status.state else { return false }
+            return session.status.since > noticeStore.waitsSeenAt && blinks(session)
+        }
     }
 
     /// The user looked: what waits holds still.

@@ -1,8 +1,8 @@
 import AppKit
 
 /// HQ's mark in the menu bar (DESIGN.md §3): the app icon's ring and dot, seen from any app. While something needs the
-/// user it turns orange with the count beside it (who waits and the reminders due), and blinks until they look. A click
-/// opens its menu.
+/// user it turns orange with the count beside it (who waits and the reminders due), and blinks while a session asks until
+/// they look (T-925). A click opens its menu.
 @MainActor
 final class MenuBarIcon: NSObject {
     static let shared = MenuBarIcon()
@@ -33,7 +33,7 @@ final class MenuBarIcon: NSObject {
         let what = Self.summary(needs: needs, due: due)
         button.toolTip = what.map { "\($0): open HQ" } ?? "HQ: nothing needs you"
         button.setAccessibilityLabel(what.map { "HQ, \($0)" } ?? "HQ")
-        if count > 0 && blinks { blink(button) } else { button.layer?.removeAnimation(forKey: "blink") }
+        if count > 0 && blinks && !Motion.still { blink(button) } else { button.layer?.removeAnimation(forKey: "blink") }
     }
 
     /// "2 need you, 1 reminder due", nil when nothing does.
@@ -43,7 +43,8 @@ final class MenuBarIcon: NSObject {
         return text.isEmpty ? nil : text
     }
 
-    /// On the render server, as a card breathes: from bright to faint and back until the user opens the center.
+    /// On the render server, as a card breathes: from bright to faint and back while a session asks and the user hasn't
+    /// looked (T-925). Never in a test copy.
     private func blink(_ button: NSView) {
         guard let layer = button.layer, layer.animation(forKey: "blink") == nil else { return }
         let animation = CABasicAnimation(keyPath: "opacity")

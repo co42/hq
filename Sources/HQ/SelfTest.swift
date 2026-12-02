@@ -208,6 +208,37 @@ enum SelfTest {
               "mark \(String(describing: MenuBarIcon.shared.count)), Dock \(String(describing: NSApp.dockTile.badgeLabel))")
         check("the menu bar mark's tooltip says both counts", MenuBarIcon.summary(needs: 2, due: 1) == "2 need you, 1 reminder due"
               && MenuBarIcon.summary(needs: 0, due: 3) == "3 reminders due" && MenuBarIcon.summary(needs: 0, due: 0) == nil)
+        // T-925: the mark blinks while a session asks, until it's answered or the user looks; never in a test copy.
+        let sessionsBefore = model.sessions
+        model.lookedAtWaits()
+        check("nothing new asks since the user looked: the mark holds still", !model.menuBarBlinks)
+        if let asker = model.gridSessions.first(where: { $0.isRunning && $0.tty != nil }) {
+            var item = asker
+            item.status = SessionStatus(state: .waiting(.question), since: .now)
+            model.put(item)
+            check("a session that asks blinks the menu bar mark (T-925)", model.menuBarBlinks)
+            model.syncMenuSoon()
+            model.flushMenu()
+            check("never in a test copy", Motion.still && !MenuBarIcon.shared.blinking)
+            model.lookedAt(tty: asker.tty ?? "")
+            check("a look at its terminal stops it", !model.menuBarBlinks)
+            item.status = SessionStatus(state: .waiting(.plan), since: .now)
+            model.put(item)
+            check("its next question, a plan, blinks again", model.menuBarBlinks)
+            model.lookedAtWaits()
+            check("HQ coming to the front stops it", !model.menuBarBlinks)
+            item.status = SessionStatus(state: .failed, since: .now)
+            model.put(item)
+            check("a failed session doesn't blink it", !model.menuBarBlinks)
+            item.status = SessionStatus(state: .idle, since: .now)
+            model.put(item)
+            let pinged = model.ping("Ready to check", source: asker.id)
+            check("nor does a ping", !model.menuBarBlinks)
+            model.removeNotice(pinged.id)
+        } else {
+            check("a running session with a terminal to ask", false)
+        }
+        model.sessions = sessionsBefore
         // T-921: no Important: one stored quiet before v20.1 gives its banner too.
         let quiet = Notice(kind: .reminder, level: .update, text: "Water the ficus", at: .now, dueAt: .now.addingTimeInterval(-1))
         model.notices.append(quiet)
