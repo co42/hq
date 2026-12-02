@@ -86,6 +86,15 @@ Nothing notifies when a turn ends. Tell them when they should look:
 - **`hq remind "…" --at "tomorrow 9:00"`**: the user asks to be reminded, or a follow-up needs them later; when it's due they get a banner. Every reminder is alike: `--important` is accepted and ignored for one release. `--at` takes `16:00`, `in 2h`, `tomorrow at 15:00`, `friday 3pm`, `next week`. A task's reminders show in `hq task show`.
 - A ping that no longer holds: `hq ping --clear`. A reminder: `hq reminder done <id>` or `hq reminder delete <id>`; the id starts the line `remind` printed.
 
+## Asking the user
+
+The user answers your AskUserQuestion, plan and permission prompts in HQ, in your session's window, as well as in your terminal: the first answer wins. HQ draws them as markdown, so:
+
+- Put a table or a Mermaid diagram in the question when it says more than a sentence, and code, a layout sketch or a diagram in an option's preview to compare options side by side.
+- Labels of a few words, the recommended one first with "(Recommended)"; each description says what that option means for the user. A header of 12 characters at most: it names the question's tab.
+- Every open decision in one call (up to 4), so they go in one answer.
+- A plan is drawn the same way: a Mermaid diagram belongs in it.
+
 ## Commands
 
 ```
