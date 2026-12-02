@@ -743,17 +743,8 @@ struct SessionModal: View {
                         }
                         Text(session.place).kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         HStack(spacing: Space.sm) {
-                            HStack(spacing: Space.xs + 2) {
-                                SessionGlyph(kind: SessionGlyphKind(session.status))
-                                Text(stateLine(session))
-                                    .kitType(.callout)
-                                    .fontWeight(session.status.needsYou ? .semibold : .medium)
-                                    .foregroundStyle(session.status.needsYou ? AnyShapeStyle(session.status.state == .failed ? Ink.failedText : Ink.needsYouText) : AnyShapeStyle(.primary))
-                            }
-                            .padding(.leading, Space.xs)
-                            .padding(.trailing, Space.sm + 2)
-                            .frame(height: Metric.statePill + Space.xs)
-                            .background(session.status.needsYou ? AnyShapeStyle(session.status.state == .failed ? Ink.failedFill : Ink.needsYouFill) : AnyShapeStyle(Ink.labelFill), in: Capsule())
+                            SessionStatePill(session: session, now: model.now, tall: true)
+                                .uiTestAnchor("session-state")
                             // What it runs on, "Opus VH · 442k", while it runs (T-446, T-475); Model ▸, Effort ▸ and Role ▸ are in ⋯.
                             ModelChip(session: session, tall: true)
                                 .uiTestAnchor("session-model")
@@ -844,11 +835,6 @@ struct SessionModal: View {
                 }
             }
         }
-    }
-
-    private func stateLine(_ session: SessionItem) -> String {
-        guard session.isRunning else { return "Ended " + (session.closedAt ?? session.status.since).formatted(.relative(presentation: .named)) }
-        return "\(session.status.title) · \(Elapsed.short(from: session.status.since, to: model.now))"
     }
 
     @ViewBuilder
@@ -969,11 +955,7 @@ private struct TeamRows: View {
                     Text(session.name).kitType(.title).lineLimit(1)
                     if let role = model.role(named: session.role) { RoleChip(role: role) }
                     Spacer(minLength: Space.sm)
-                    Text(session.isRunning ? session.stateWords : "Ended")
-                        .kitType(.secondary)
-                        .foregroundStyle(session.isRunning && session.status.needsYou
-                                         ? AnyShapeStyle(session.status.state == .failed ? Ink.failedText : Ink.needsYouText) : AnyShapeStyle(.secondary))
-                        .lineLimit(1)
+                    SessionStatePill(session: session, now: model.now)
                 }
                 .padding(.leading, Space.sm + Metric.subtaskIndent * CGFloat(row.depth - 1))
                 .padding(.trailing, Space.sm)

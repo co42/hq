@@ -744,5 +744,31 @@ extension UITest {
         look.frosted = false
         look.litCards = false
         await check("switched off, they are solid and unlit at once", !cards().isEmpty && cards().allSatisfy { $0.alpha == 1 && !$0.rim }, tells())
+        await cardNamesWhole(model, ui)
+    }
+
+    /// On a half-laptop window, at 100% and the user's 115%, every card's name up to 200 pt shows whole beside its state
+    /// capsule, whose time goes first (T-964).
+    private static func cardNamesWhole(_ model: AppModel, _ ui: Driver) async {
+        let frame = ui.window.frame
+        defer { ui.window.setFrame(frame, display: true); model.zoom = 1 }
+        ui.window.setContentSize(NSSize(width: 756, height: 640)) // grid: ok a half-laptop window
+        for zoom in [1, 1.15] as [CGFloat] {
+            model.zoom = zoom
+            await ui.settle(0.3)
+            /// The names cut: what they need and the room their line leaves them before the capsule.
+            func cut() -> [String] {
+                model.shownRoots.compactMap { session in
+                    guard let shown = ui.anchorFrame("card-name:\(session.id)") else { return "\(session.name): no name" }
+                    let font = session.isRunning ? KitType.titleStrong.nsFont
+                        : NSFont.systemFont(ofSize: KitType.titleStrong.nsFont.pointSize, weight: .medium)
+                    let needs = (session.name as NSString).size(withAttributes: [.font: font]).width
+                    guard needs <= 200 * zoom else { return nil } // grid: ok the longest name a 756 pt card keeps whole
+                    return shown.width + 1 < needs ? "\(session.name): \(Int(shown.width)) of \(Int(needs.rounded(.up))) pt" : nil
+                }
+            }
+            await check("at \(Int((zoom * 100).rounded()))% and 756 pt, every card's name up to 200 pt shows whole beside its capsule",
+                        !model.shownRoots.isEmpty && cut().isEmpty, cut().joined(separator: ", "))
+        }
     }
 }

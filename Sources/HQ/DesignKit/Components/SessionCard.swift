@@ -30,8 +30,8 @@ struct CardContent: Equatable {
 }
 
 /// A session on the grid (DESIGN.md §5): a raised card on one row: its face; its name over its role and its place; its
-/// team's faces and their toggle; how long it has lasted over its state. It glows while one of its sessions needs the user
-/// (red when one failed), breathing until the user looks. Open, its team's rows join the card under a rule.
+/// team's faces and their toggle; its state and how long it has lasted in one capsule. It glows while one of its sessions
+/// needs the user (red when one failed), breathing until the user looks. Open, its team's rows join the card under a rule.
 struct SessionCard: View {
     let content: CardContent
     let now: Date
@@ -174,22 +174,12 @@ struct SessionCard: View {
                     }
                 }
                 .uiTestAnchor("card-face:\(session.id)")
-            // Two lines at every width (T-901): the name, its time and state; its chips, then its team's tray.
+            // Two lines at every width (T-901): the name, its state capsule; its chips, then its team's tray.
             VStack(alignment: .leading, spacing: Space.xs) {
-                HStack(spacing: Space.sm) {
-                    Text(session.name)
-                        .kitType(.titleStrong)
-                        .fontWeight(closed ? .medium : nil)
-                        .foregroundStyle(closed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 0)
-                    Text(Elapsed.short(from: session.status.since, to: now))
-                        .kitType(.meta)
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
-                        .fixedSize()
-                    SessionStatePill(session: session).fixedSize()
+                // The capsule's time goes before the name is cut (T-964).
+                ViewThatFits(in: .horizontal) {
+                    nameLine(whole: true)
+                    nameLine(whole: false)
                 }
                 // The tray's height on every card, so names and states line up along a row.
                 HStack(spacing: Space.sm) {
@@ -204,6 +194,22 @@ struct SessionCard: View {
         .padding(.horizontal, Space.md)
         .frame(height: Metric.card)
         .help(help)
+    }
+
+    /// The name then its capsule: whole, both whole with the capsule's time; else the name cut, the capsule without it.
+    private func nameLine(whole: Bool) -> some View {
+        HStack(spacing: Space.sm) {
+            Text(session.name)
+                .kitType(.titleStrong)
+                .fontWeight(closed ? .medium : nil)
+                .foregroundStyle(closed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: whole, vertical: false)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .uiTestAnchor("card-name:\(session.id)")
+            SessionStatePill(session: session, now: now, timed: whole)
+        }
     }
 
     private var help: String {
@@ -355,26 +361,16 @@ private struct TeamRow: View {
     var body: some View {
         HStack(spacing: Space.sm) {
             SessionFace(session, size: Metric.faceTeamRow, badged: false)
-            Text(session.name)
-                .kitType(.title)
-                .fontWeight(.medium)
-                .foregroundStyle(session.isRunning ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                .lineLimit(1)
-                .layoutPriority(1)
-            // The name comes first; on a narrow card the chips shorten as the card's do, down to none (T-901).
+            // The name comes first: on a narrow card the chips shorten as the card's do, down to none (T-901), then the
+            // capsule's time goes (T-964), then the name is cut.
             ViewThatFits(in: .horizontal) {
-                chips(place: session.place, model: true)
-                chips(place: session.repo, model: true)
-                chips(place: session.repo, model: false)
-                chips(place: nil, model: false)
-                Color.clear.frame(width: 0, height: 0)
+                line(place: session.place, model: true)
+                line(place: session.repo, model: true)
+                line(place: session.repo, model: false)
+                line(place: nil, model: false)
+                line(place: nil, model: false, role: false)
+                line(place: nil, model: false, role: false, timed: false)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(Elapsed.short(from: session.status.since, to: now))
-                .kitType(.meta)
-                .foregroundStyle(.secondary)
-                .fixedSize()
-            SessionStatePill(session: session).fixedSize()
         }
         .padding(.leading, SessionCard.indent(member.depth))
         .padding(.horizontal, Space.xs + 2)
@@ -392,11 +388,22 @@ private struct TeamRow: View {
         .help(session.waitReason.map { "\(session.name): \($0)" } ?? session.name)
     }
 
-    private func chips(place: String?, model: Bool) -> some View {
+    /// Its name whole, the chips asked for and its timed capsule; untimed, the name cut and no chips.
+    private func line(place: String?, model: Bool, role: Bool = true, timed: Bool = true) -> some View {
         HStack(spacing: Space.sm) {
-            if let role = member.role { RoleChip(role: role).fixedSize() }
-            if let place { FactChip(text: place).fixedSize() }
-            if model { ModelChip(session: session).fixedSize() }
+            HStack(spacing: Space.sm) {
+                Text(session.name)
+                    .kitType(.title)
+                    .fontWeight(.medium)
+                    .foregroundStyle(session.isRunning ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: timed, vertical: false)
+                if role, let chip = member.role { RoleChip(role: chip).fixedSize() }
+                if let place { FactChip(text: place).fixedSize() }
+                if model { ModelChip(session: session).fixedSize() }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            SessionStatePill(session: session, now: now, timed: timed)
         }
     }
 }
@@ -420,39 +427,72 @@ private struct Elbow: View {
     }
 }
 
-/// A session's state in a capsule, its glyph then its words: orange (red when failed) and semibold when it needs the user.
+/// A session's state and how long it has lasted, in one capsule (T-964): its glyph, then "Asks · 11m"; orange (red when
+/// failed) and semibold when it needs the user. Cards, team rows and the session's window draw it; the full sentence and
+/// since when are in its tooltip.
 struct SessionStatePill: View {
     let session: SessionItem
+    let now: Date
+    /// In the session window's header: a step taller, its type and fill beside the model pill.
+    var tall = false
+    /// With how long it has lasted: false where the name would be cut, the time then in its tooltip only.
+    var timed = true
 
     private var needsYou: Bool { (session.isRunning && session.waitsOnUser) || session.startTrouble != nil }
     private var failed: Bool { session.status.state == .failed || session.startTrouble != nil }
+    private var neutral: AnyShapeStyle { tall ? AnyShapeStyle(Ink.labelFill) : AnyShapeStyle(Ink.chipFill) }
 
     private var tone: (text: AnyShapeStyle, fill: AnyShapeStyle) {
         if needsYou { return failed ? (AnyShapeStyle(Ink.failedText), AnyShapeStyle(Ink.failedFill)) : (AnyShapeStyle(Ink.needsYouText), AnyShapeStyle(Ink.needsYouFill)) }
-        if session.status.isNew { return (AnyShapeStyle(Ink.accentText), AnyShapeStyle(Ink.chipFill)) }
+        if session.status.isNew { return (AnyShapeStyle(Ink.accentText), neutral) }
         if session.status.state == .working || session.status.state == .compacting { return (AnyShapeStyle(Ink.accentText), AnyShapeStyle(Ink.workingFill)) }
-        return (AnyShapeStyle(.secondary), AnyShapeStyle(Ink.chipFill))
+        return (AnyShapeStyle(.secondary), neutral)
+    }
+
+    /// "Asks · 11m", or "Asks" untimed.
+    static func words(_ session: SessionItem, now: Date, timed: Bool = true) -> String {
+        timed ? "\(session.stateShort) · \(Elapsed.short(from: session.stateSince, to: now))" : session.stateShort
+    }
+
+    /// "Wants to run Bash", then "Since Wed 2 Dec at 18:20".
+    static func help(_ session: SessionItem, now: Date) -> String {
+        "\(session.waitReason ?? session.stateWords)\n\(RowDate.help("Since", session.stateSince, now: now))"
     }
 
     var body: some View {
         HStack(spacing: Space.xs + 2) {
             SessionGlyph(kind: session.startTrouble != nil ? .failed : session.showsPinged ? .ping : session.isRunning ? SessionGlyphKind(session.status) : .ended)
-            Text(session.stateWords)
-                .kitType(.secondary)
+            Text(Self.words(session, now: now, timed: timed))
+                .kitType(tall ? .callout : .secondary)
                 .fontWeight(needsYou ? .semibold : .medium)
+                .monospacedDigit()
                 .foregroundStyle(tone.text)
+                .contentTransition(.numericText())
                 .lineLimit(1)
         }
         .padding(.leading, Space.xs)
         .padding(.trailing, Space.sm + 2)
-        .frame(height: Metric.statePill)
+        .frame(height: tall ? Metric.statePill + Space.xs : Metric.statePill)
         .background(tone.fill, in: Capsule())
         .fixedSize()
+        .help(Self.help(session, now: now))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(session.stateWords), \(Elapsed.spoken(from: session.stateSince, to: now))")
     }
 }
 
 extension SessionItem {
-    /// "Working", "Asks a question", "Done", as its card says: what it asks is in the tooltip and its terminal.
+    /// Its capsule's word (T-964): "Asks", "Permission", "Plan ready", "Pinged", "Working"; the sentence is `stateWords`.
+    var stateShort: String {
+        if startTrouble == nil, !restarting, isRunning, !showsPinged, status.state == .waiting(.permission) { return "Permission" }
+        return stateWords == "Asks a question" ? "Asks" : stateWords
+    }
+
+    /// When its state began: when it ended for a closed one.
+    var stateSince: Date { isRunning ? status.since : closedAt ?? status.since }
+
+    /// "Working", "Asks a question", "Wants permission", "Done": its whole state, for tooltips, menus and VoiceOver; the
+    /// capsule says `stateShort`.
     var stateWords: String {
         if let startTrouble { return startTrouble.title }
         if restarting { return "Restarting" }
