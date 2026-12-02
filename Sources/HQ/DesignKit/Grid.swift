@@ -79,6 +79,14 @@ final class GridProbes {
         owners[key] = nil
     }
 
+    /// Forgets the probes whose name starts so: a snapshot page's, before the next page draws its own.
+    func remove(prefix: String) {
+        for key in probes.keys where probes[key]?.name.hasPrefix(prefix) == true {
+            probes[key] = nil
+            owners[key] = nil
+        }
+    }
+
     /// Writes the probes next to a snapshot, for tools/check-layout.swift.
     func write(to path: String, window: CGSize, zoom: CGFloat) {
         struct File: Codable { var window: [String: Double]; var zoom: Double; var probes: [Probe] }

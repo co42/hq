@@ -76,6 +76,8 @@ enum Snapshot {
             model.archiveShown = nil
             model.archiveSelection = nil
             model.folded = []
+            model.fold = [:]
+            GridProbes.shared.remove(prefix: "story-")
             model.prFilter = .active
             model.pinnedOnly = false
             model.expandedCards = []
@@ -194,6 +196,15 @@ enum Snapshot {
                     _ = model.addSubtask(to: inner.id, title: "Refresh it before it expires")
                 }
                 _ = model.addSubtask(to: 51, title: "Retry while the identity isn't ready")
+                await ready()
+                if let root = mainWindow?.contentView, let outline = views(TaskOutlineView.self, in: root).first {
+                    scroll(toTopOf: outline, below: Metric.skyHeight / 4)
+                }
+            },
+            // Stories open on one line, one folded with its progress under its line; their paddings in the layout probe (T-962).
+            Page(name: "cockpit-stories") { model in
+                reset(model)
+                model.setFold(22, .hidden)
                 await ready()
                 if let root = mainWindow?.contentView, let outline = views(TaskOutlineView.self, in: root).first {
                     scroll(toTopOf: outline, below: Metric.skyHeight / 4)

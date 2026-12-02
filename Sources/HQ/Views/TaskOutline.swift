@@ -260,7 +260,7 @@ struct OutlinePlan: Equatable {
     var gaps: [Int: CGFloat] = [:]
     /// 0 for a top-level task.
     var depth: [Int: Int] = [:]
-    /// Tasks whose subtasks show: each heads a tray.
+    /// Tasks whose subtasks show, and stories folded: each heads a tray (a folded story's holds its card alone, T-962).
     var blocks: Set<Int> = []
     /// Stories, on their big card; the list's other top-level tasks are one-line cards.
     var big: Set<Int> = []
@@ -285,7 +285,7 @@ struct OutlinePlan: Equatable {
             var lastBig = false
             func visit(_ id: Int, depth: Int, slot: Edges) {
                 let kids = snapshot.children(of: .task(id)).compactMap { kind -> Int? in if case .task(let kid) = kind { kid } else { nil } }
-                let block = !kids.isEmpty
+                let block = !kids.isEmpty || (depth == 0 && big.contains(id))
                 let pad = depth == 0 ? Metric.storyTrayPadding : Metric.trayPadding
                 // Stories stand apart; one-line top-level cards follow each other as cards do (2026-12-01, T-864).
                 let story = depth == 0 && (big.contains(id) || lastBig)
@@ -454,6 +454,58 @@ final class TaskOutlineView: NSOutlineView {
         return TaskCell.lineTop(coordinator.size(of: id))
     }
 
+    /// What a card shows, in the outline's coordinates: its face, its line's controls and what's under it; its padding is
+    /// the room from its card's edges (the layout probe, the UI check).
+    func contentFrame(ofRow row: Int, layout: Bool = true) -> NSRect? {
+        guard let cell = view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell else { return nil }
+        if layout { cell.layoutSubtreeIfNeeded() }
+        var frame = cell.subviews.filter { !$0.isHidden && $0 !== cell.plate && $0.frame.width > 0 }
+            .reduce(NSRect.null) { $0.union(convert($1.frame, from: cell)) }
+        if let faces = view(atColumn: 0, row: row, makeIfNecessary: false) as? FacesCell {
+            if layout { faces.layoutSubtreeIfNeeded() }
+            frame = frame.union(convert(faces.faceFrame, from: faces))
+        }
+        return frame.isNull ? nil : frame
+    }
+
+    /// The stories' cards and their content, for the layout probe: `story-T-16`, `-folded` while its progress shows (T-962).
+    private func probeStories() {
+        guard GridProbes.enabled, !probing else { return }
+        probing = true
+        DispatchQueue.main.async { [weak self] in
+            self?.probing = false
+            self?.probeStoriesNow()
+        }
+    }
+    private var probing = false
+
+    private func probeStoriesNow() {
+        guard let coordinator, let height = window?.contentView?.bounds.height else { return }
+        func top(_ rect: NSRect) -> NSRect {
+            let base = convert(rect, to: nil)
+            return NSRect(x: base.minX, y: height - base.maxY, width: base.width, height: base.height)
+        }
+        var names: Set<String> = []
+        for row in 0..<numberOfRows {
+            guard let id = (item(atRow: row) as? OutlineNode)?.task, coordinator.isBig(id),
+                  let card = cardFrame(ofRow: row), let content = contentFrame(ofRow: row, layout: false) else { continue }
+            let name = "story-T-\(id)" + (coordinator.showsProgress(id) ? "-folded" : "")
+            let (area, inner) = (top(card), top(content))
+            GridProbes.shared.update(.init(kind: .area, name: name, area: name, inset: Metric.bigCardPadding, x: area.minX, y: area.minY,
+                                           width: area.width, height: area.height), owner: probeOwner)
+            GridProbes.shared.update(.init(kind: .probe, name: name + "-content", area: name, inset: 0, x: inner.minX, y: inner.minY,
+                                           width: inner.width, height: inner.height), owner: probeOwner)
+            names.insert(name)
+        }
+        for name in probed.subtracting(names) {
+            GridProbes.shared.remove(kind: .area, name: name, owner: probeOwner)
+            GridProbes.shared.remove(kind: .probe, name: name + "-content", owner: probeOwner)
+        }
+        probed = names
+    }
+    private let probeOwner = UUID()
+    private var probed: Set<String> = []
+
     /// The face, in its slot at the card's left, before the status glyph (2026-11-10).
     func faceFrame(ofRow row: Int) -> NSRect? {
         guard let card = cardFrame(ofRow: row) else { return nil }
@@ -535,6 +587,7 @@ final class TaskOutlineView: NSOutlineView {
         let lit = coordinator?.lit()
         self.lit = lit
         cards.show(storyShapes(lit: lit), animated: animated)
+        probeStories()
         // Each row's selection fills its card; unrelated rows fade with their cards.
         // A row's cells come from its row view: asking the outline for a row mid-move throws (T-372, a task moved by keys).
         enumerateAvailableRowViews { rowView, row in
@@ -910,6 +963,9 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
 
     /// A card's size: a story's big card, a top-level task's taller line (2026-12-01, T-864), a subtask's line.
     func size(of id: Int) -> TaskCell.Size { isBig(id) ? .big : plan.depth[id] == 0 ? .root : .line }
+
+    /// A story folded, or its filter on: its progress shows under its line (T-962).
+    func showsProgress(_ id: Int) -> Bool { isBig(id) && (!snapshot.expandable.contains(id) || model.storyFilter.contains(id)) }
 
     /// The padding left and right inside a task's card: one for every card; a top-level task with no tray of its own
     /// takes a story's tray too, so every story's glyph, title and end line up (2026-11-10).
@@ -1571,12 +1627,11 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         remeasure = true
     }
 
-    /// The task card's height under its gap: what TaskCell stacks in it (its first line, a big card's title, description
-    /// line and story, a Blocked reason), and its description when shown.
+    /// The task card's height under its gap: what TaskCell stacks in it (its first line, a Blocked reason, a folded
+    /// story's progress), and its description when shown.
     private func height(of id: Int) -> CGFloat {
-        let big = isBig(id)
         let shown = descriptionShown(id)
-        let line = TaskCell.stack(model, id, size: size(of: id), description: shown).height
+        let line = TaskCell.stack(model, id, size: size(of: id), description: shown, folded: showsProgress(id)).height
         guard shown else { return line }
         let task = model.task(id)
         let editing = model.editingDescription == id
@@ -1587,9 +1642,9 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         hasher.combine(width)
         let key = hasher.finalize()
         if let cached = heights[id], cached.key == key { return line + cached.height }
-        // The card's width, less its padding and, but on a big card, the glyph before the lines under the first.
+        // The card's width, less its padding and the face and glyph before the lines under the first.
         let edges = plan.card(of: id)
-        let available = width - edges.left - edges.right - 2 * padding(of: id) - (big ? 0 : TaskCell.titleX)
+        let available = width - edges.left - edges.right - 2 * padding(of: id) - TaskCell.titleX
         // Editing, the box grows with its text: never cached.
         if editing { return line + model.descriptionEditorBox + Space.xs + Space.md }
         let height = DescriptionBlock.measure(model: model, id: id, width: max(available, Metric.titleMinimum))
