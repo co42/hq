@@ -72,6 +72,11 @@ extension SelfTest {
               rows(.fix) == PRCards.shown && drawn(.fix).last?.rows.map(\.number) == [80, 81, 82, 83]
               && model.shown(yours, in: .fix).count == PRCards.shown && rows(.review) <= PRCards.shown,
               "\(drawn(.fix).map { $0.rows.map(\.number) }), \(model.shown(yours, in: .fix).count) of \(yours.count) rows walked")
+        // T-955: a search folds a group at five rows too; every match a search brought back cost each keystroke.
+        model.search = "image-sync"
+        let matches = model.cardRoutes(.fix).count
+        check("a search folds a PR group at its fifth row too, Show N More for the rest",
+              matches > PRCards.shown && rows(.fix) == PRCards.shown, "\(rows(.fix)) drawn of \(matches) matches")
         model.openStacks = openStacks
         model.search = search
         sectionOrderChecks(model)

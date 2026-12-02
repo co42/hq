@@ -411,10 +411,10 @@ extension AppModel {
     /// The PRs the inbox lists, the search aside: the section's count.
     var prListedCount: Int { Self.prListed(prInbox(searched: false), under: prFilter).count }
 
-    /// A filter narrows the card: it shows every row it leaves.
+    /// A filter narrows Files and Artifacts: they show every row it leaves. PR groups fold at five during a search too (T-955).
     func cardFiltered(_ card: RowCard) -> Bool {
         switch card {
-        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: !search.isEmpty
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: false
         case .files, .artifacts: filesFiltered
         }
     }
