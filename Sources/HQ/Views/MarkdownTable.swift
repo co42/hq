@@ -108,6 +108,8 @@ nonisolated final class MarkdownTableLayout: @unchecked Sendable {
 /// Wider than the text, it scrolls sideways.
 struct MarkdownTable: View {
     let layout: MarkdownTableLayout
+    /// Where it is in the note, for find (T-922).
+    var path: String?
     /// Opens it to the whole sheet (T-490).
     var expand: (() -> Void)?
     @Environment(AppModel.self) private var model
@@ -116,7 +118,7 @@ struct MarkdownTable: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            MarkdownTableHost(layout: layout, expand: expand)
+            MarkdownTableHost(layout: layout, path: path, expand: expand)
                 .frame(width: layout.width, height: layout.height)
                 .padding(.vertical, Space.xs)
         }
@@ -154,16 +156,25 @@ private struct CutEdges: Equatable {
 
 private struct MarkdownTableHost: NSViewRepresentable {
     let layout: MarkdownTableLayout
+    let path: String?
     let expand: (() -> Void)?
     @Environment(\.openURL) private var openURL
     @Environment(\.markdownSelectable) private var selectable
+    @Environment(\.markdownFind) private var find
 
     func makeNSView(context: Context) -> MarkdownTableView { MarkdownTableView() }
 
     func updateNSView(_ view: MarkdownTableView, context: Context) {
         view.open = { openURL($0) }
         view.expand = expand
-        view.show(layout, selectable: selectable)
+        // Its cells with find's matches marked, the table drawn again when they change.
+        if let find, let path, !find.marked.isEmpty {
+            view.show(layout, selectable: selectable, marks: "\(find.marked)\n\(String(describing: find.current))") { row, column, text in
+                find.mark(text, unit: "\(path).\(row).\(column)")
+            }
+        } else {
+            view.show(layout, selectable: selectable)
+        }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: MarkdownTableView, context: Context) -> CGSize? {
@@ -175,6 +186,9 @@ private struct MarkdownTableHost: NSViewRepresentable {
 final class MarkdownTableView: NSTableView, NSTableViewDataSource, NSTableViewDelegate {
     private(set) var layout: MarkdownTableLayout?
     private var selectable = true
+    /// What find marks in its cells, and the marks it draws.
+    private var marks = ""
+    private var mark: ((Int, Int, NSAttributedString) -> NSAttributedString)?
     var open: (URL) -> Void = { _ in }
     var expand: (() -> Void)?
 
@@ -230,10 +244,12 @@ final class MarkdownTableView: NSTableView, NSTableViewDataSource, NSTableViewDe
 
     @objc private func runChoice(_ item: NSMenuItem) { (item.representedObject as? DropChoice)?.run() }
 
-    func show(_ layout: MarkdownTableLayout, selectable: Bool) {
-        guard layout !== self.layout || selectable != self.selectable else { return }
+    func show(_ layout: MarkdownTableLayout, selectable: Bool, marks: String = "", mark: ((Int, Int, NSAttributedString) -> NSAttributedString)? = nil) {
+        self.mark = mark
+        guard layout !== self.layout || selectable != self.selectable || marks != self.marks else { return }
         self.layout = layout
         self.selectable = selectable
+        self.marks = marks
         while tableColumns.count > layout.widths.count { removeTableColumn(tableColumns[tableColumns.count - 1]) }
         while tableColumns.count < layout.widths.count { addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("\(tableColumns.count)"))) }
         for (index, column) in tableColumns.enumerated() {
@@ -269,7 +285,7 @@ final class MarkdownTableView: NSTableView, NSTableViewDataSource, NSTableViewDe
         let cell = makeView(withIdentifier: MarkdownCell.id, owner: nil) as? MarkdownCell ?? MarkdownCell()
         cell.identifier = MarkdownCell.id
         let text = layout.cells[row].indices.contains(column) ? layout.cells[row][column] : NSAttributedString()
-        cell.show(text, selectable: selectable, link: layout.style.link) { [weak self] in self?.open($0) }
+        cell.show(mark?(row, column, text) ?? text, selectable: selectable, link: layout.style.link) { [weak self] in self?.open($0) }
         return cell
     }
 }

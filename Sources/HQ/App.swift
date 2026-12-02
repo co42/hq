@@ -137,7 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         // A web page's find bar: ⌘G and ⇧⌘G, whatever state the menus were built in; Escape closes it, never the sheet,
         // the page or its field having the keyboard (T-876).
-        if let find = model.webFind, find.shown, let sheet = find.web?.window,
+        if let find = model.pageFind, find.shown, let sheet = find.window,
            event.window === sheet || event.window === sheet.sheetParent {
             if key == "g", flags == .command || flags == [.command, .shift] {
                 if flags.contains(.shift) { find.previous() } else { find.next() }

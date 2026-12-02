@@ -12,6 +12,8 @@ struct MarkdownView: View {
     var selectable = true
     /// A note's: a leading `# Title` is its title, in Title 1 (T-470).
     var title = false
+    /// The note's find: its matches marked (T-922).
+    var find: MarkdownFind?
     @Environment(AppModel.self) private var model
 
     init(_ text: String, selectable: Bool = true, title: Bool = false, toggle: ((Int) -> Void)? = nil) {
@@ -22,8 +24,9 @@ struct MarkdownView: View {
     }
 
     /// Blocks prepared before: a note's, off the main thread.
-    init(prepared blocks: [ViewerBlock], title: Bool = false, toggle: ((Int) -> Void)? = nil) {
+    init(prepared blocks: [ViewerBlock], title: Bool = false, find: MarkdownFind? = nil, toggle: ((Int) -> Void)? = nil) {
         self.blocks = blocks
+        self.find = find
         self.title = title
         self.toggle = toggle
     }
@@ -37,6 +40,7 @@ struct MarkdownView: View {
         selection(MarkdownBlocks(blocks: blocks, title: title))
             .environment(\.markdownSelectable, selectable)
             .environment(\.checkboxToggle, toggle.map(CheckboxToggle.init))
+            .environment(\.markdownFind, find)
             .environment(\.openURL, OpenURLAction { url in
                 model.openMarkdownLink(url) ? .handled : .systemAction
             })
@@ -164,6 +168,8 @@ private struct MarkdownBlocks: View {
     var title = false
     /// The heading these blocks sit under: an expanded table or diagram is named by it.
     var section: String?
+    /// Where these blocks are in the note, for find (`MarkdownFind.units`).
+    var path = ""
 
     var body: some View {
         var sections: [String?] = []
@@ -174,7 +180,7 @@ private struct MarkdownBlocks: View {
         }
         return VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
-                MarkdownBlockView(block: block, title: title && index == 0, section: sections[index])
+                MarkdownBlockView(block: block, title: title && index == 0, section: sections[index], path: MarkdownFind.path(path, index))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,24 +195,37 @@ private struct MarkdownBlockView: View {
     let block: ViewerBlock
     var title = false
     var section: String?
+    /// Where it is in the note, for find.
+    var path = ""
+    @Environment(\.markdownFind) private var find
     @Environment(\.checkboxToggle) private var toggle
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        shown.findTarget(path)
+    }
+
+    /// A text with its matches marked while the note's find shows (T-922).
+    private func marked(_ text: AttributedString) -> AttributedString {
+        find?.mark(text, unit: path) ?? text
+    }
+
+    @ViewBuilder
+    private var shown: some View {
         switch block {
         case .block(.heading(1, let text)) where title:
-            LinkText(text)
+            LinkText(marked(text))
                 .kitType(.pageTitle)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, Space.md)
         case .block(.heading(let level, let text)):
-            LinkText(text)
+            LinkText(marked(text))
                 .kitType(MarkdownStyle.headingType(level))
                 .foregroundStyle(level >= 5 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, level <= 2 ? Space.xs : 0)
         case .block(.paragraph(let text)):
-            LinkText(text)
+            LinkText(marked(text))
                 .kitType(.body)
                 .lineSpacing(Metric.markdownLine)
                 .fixedSize(horizontal: false, vertical: true)
@@ -216,7 +235,7 @@ private struct MarkdownBlockView: View {
                     HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                         marker(ordered: ordered, number: start + index, checked: item.checked, task: item.taskIndex, text: item.spoken)
                         // A done item steps back (T-368).
-                        MarkdownBlocks(blocks: item.blocks, spacing: Metric.markdownItem, section: section)
+                        MarkdownBlocks(blocks: item.blocks, spacing: Metric.markdownItem, section: section, path: MarkdownFind.path(path, index))
                             .foregroundStyle(item.checked == true ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                     }
                 }
@@ -224,14 +243,14 @@ private struct MarkdownBlockView: View {
         case .quote(let blocks):
             HStack(alignment: .top, spacing: Space.md) {
                 Rectangle().fill(Ink.quoteBar).frame(width: Metric.quoteBar)
-                MarkdownBlocks(blocks: blocks, section: section).foregroundStyle(.secondary)
+                MarkdownBlocks(blocks: blocks, section: section, path: path).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
         case .block(.code(let language, let text)):
             if language == "mermaid" {
                 MermaidDiagram(source: text) { model.expand(ExpandedBlock(heading: section, content: .diagram(text))) }
             } else {
-                CodeBlock(text: text, copies: true)
+                CodeBlock(text: text, marked: find.map { $0.mark(AttributedString(text), unit: path) }, copies: true)
             }
         case .image(let url, let alt):
             MarkdownImage(url: url, alt: alt) { image in model.expand(ExpandedBlock(heading: section, content: .image(image))) }
@@ -239,10 +258,10 @@ private struct MarkdownBlockView: View {
             NoteEmbed(name: name)
         case .callout(let kind, let title, let fold, let blocks):
             CalloutBox(kind: CalloutKind(kind), title: title.isEmpty ? kind.capitalized : title, foldable: !fold.isEmpty, folded: fold == "-") {
-                MarkdownBlocks(blocks: blocks, section: section)
+                MarkdownBlocks(blocks: blocks, section: section, path: path)
             }
         case .table(let layout):
-            MarkdownTable(layout: layout) { model.expand(ExpandedBlock(heading: section, content: .table(layout))) }
+            MarkdownTable(layout: layout, path: path) { model.expand(ExpandedBlock(heading: section, content: .table(layout))) }
         case .block(.rule):
             Divider()
         case .block:

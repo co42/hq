@@ -28,6 +28,8 @@ struct MarkdownSurface: View {
     var catchesDoubleClick = true
     /// For the UI checks: the rendered text (or its placeholder), the editor, the loading line.
     var anchors = MarkdownAnchors()
+    /// The note's find: its matches marked (T-922).
+    var find: MarkdownFind?
     @Environment(AppModel.self) private var model
     /// The editor's text height, and the rendered text's: the editor opens as tall as what it replaces, then grows.
     @State private var editorHeight: CGFloat = 0
@@ -66,7 +68,10 @@ struct MarkdownSurface: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: Space.md) {
             if title, let fallbackTitle, loading == nil, !hasTitle {
-                Text(fallbackTitle).kitType(.pageTitle).padding(.bottom, Space.md)
+                Text(find?.mark(AttributedString(fallbackTitle), unit: MarkdownFind.titleUnit) ?? AttributedString(fallbackTitle))
+                    .kitType(.pageTitle)
+                    .findTarget(MarkdownFind.titleUnit)
+                    .padding(.bottom, Space.md)
             }
             if let loading {
                 LoadingLine(title: loading).uiTestAnchor(anchors.loading ?? "markdown-loading")
@@ -85,12 +90,13 @@ struct MarkdownSurface: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.markdownFind, find)
     }
 
     @ViewBuilder
     private var viewer: some View {
         if let prepared {
-            MarkdownView(prepared: prepared, title: title, toggle: toggle)
+            MarkdownView(prepared: prepared, title: title, find: find, toggle: toggle)
         } else {
             MarkdownView(text, selectable: selectable, title: title, toggle: toggle)
         }

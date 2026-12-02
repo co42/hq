@@ -412,10 +412,12 @@ extension View {
 /// a Copy button sits in its top trailing corner.
 struct CodeBlock: View {
     let text: String
+    /// The text with find's matches marked (T-922).
+    var marked: AttributedString?
     var copies = false
 
     var body: some View {
-        Text(text)
+        Text(marked ?? AttributedString(text))
             .kitType(.code)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)

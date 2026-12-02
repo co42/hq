@@ -93,10 +93,10 @@ struct HQCommands: Commands {
                 .keyboardShortcut("f")
             Button("Find Next") { model.findInEditor(.nextMatch) }
                 .keyboardShortcut("g")
-                .disabled(!menu.editorFind && !menu.webFind)
+                .disabled(!menu.editorFind && !menu.pageFind)
             Button("Find Previous") { model.findInEditor(.previousMatch) }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
-                .disabled(!menu.editorFind && !menu.webFind)
+                .disabled(!menu.editorFind && !menu.pageFind)
             Button("Jump to Search Field") { model.focusToolbarSearch() }
                 .keyboardShortcut("f", modifiers: [.command, .option])
         }
@@ -436,10 +436,10 @@ extension AppModel {
         return nil
     }
 
-    /// Find Next and Previous (⌘G, ⇧⌘G) in an editor's find bar, else in the web page shown (T-876).
+    /// Find Next and Previous (⌘G, ⇧⌘G) in an editor's find bar, else in the page shown (T-876, T-922).
     func findInEditor(_ action: NSTextFinder.Action) {
         guard let editor = findEditor() else {
-            if action == .nextMatch { webFind?.next() } else { webFind?.previous() }
+            if action == .nextMatch { pageFind?.next() } else { pageFind?.previous() }
             return
         }
         let item = NSMenuItem()
@@ -447,7 +447,7 @@ extension AppModel {
         editor.performTextFinderAction(item)
     }
 
-    /// Find (⌘F): an editor's find bar while one has the keyboard, else the web page's while one shows (T-876), else the
+    /// Find (⌘F): an editor's find bar while one has the keyboard, else the page's while one shows (T-876, T-922), else the
     /// toolbar's search field.
     func focusSearch() {
         if let editor = findEditor() {
@@ -456,8 +456,8 @@ extension AppModel {
             editor.performTextFinderAction(item)
             return
         }
-        if let webFind, modal != nil {
-            webFind.show()
+        if let pageFind, modal != nil {
+            pageFind.show()
             return
         }
         focusToolbarSearch()

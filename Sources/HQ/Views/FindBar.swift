@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Find in the page, under the window's header (T-876): the words, "2 of 14", previous and next, Done. Return goes to the
-/// next match, Shift-Return to the one before, Escape closes it.
-struct WebFindBar: View {
-    @Bindable var find: WebFind
+/// Find in what the window shows (T-876, T-922): the words, "2 of 14", previous and next, Done. Return goes to the next
+/// match, Shift-Return to the one before, Escape closes it.
+struct FindBar: View {
+    @Bindable var find: PageFind
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -66,25 +66,27 @@ struct WebFindBar: View {
 }
 
 extension View {
-    /// A web page's find bar over it while it shows, the model's Find routed to it while the page shows (T-876).
-    func findsInPage(_ find: WebFind) -> some View {
+    /// What the window shows takes Find (⌘F, ⌘G): its find bar while it shows, the model's Find routed to it. The one place
+    /// the bar is placed (T-876, T-922).
+    func findsInPage(_ find: PageFind) -> some View {
         modifier(FindsInPage(find: find))
     }
 }
 
 private struct FindsInPage: ViewModifier {
-    let find: WebFind
+    let find: PageFind
     @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
-            if find.shown { WebFindBar(find: find) }
+            if find.shown { FindBar(find: find) }
             content
         }
+        .background(WindowAccessor { [weak find] in find?.window = $0 })
         .onAppear {
             find.onShown = { [weak model = model] in model?.syncMenu() }
-            model.webFind = find
+            model.pageFind = find
         }
-        .onDisappear { if model.webFind === find { model.webFind = nil } }
+        .onDisappear { if model.pageFind === find { model.pageFind = nil } }
     }
 }

@@ -203,7 +203,7 @@ final class AppModel {
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
     var githubFailing: [String: FailingChecks] = [:]
     /// The web page shown, for Find (⌘F, ⌘G; T-876).
-    @ObservationIgnored var webFind: WebFind? { didSet { syncMenu() } }
+    @ObservationIgnored var pageFind: PageFind? { didSet { syncMenu() } }
     /// The Slack messages links show, read once each (`slack.json`), by permalink.
     var slackMessages: [String: SlackMessage] = [:]
     /// Who the Slack token in Settings › Slack is for; nil without one, or when Slack refused it.
@@ -931,7 +931,7 @@ final class MenuState: ObservableObject {
     /// A markdown editor or its find bar has the keyboard.
     @Published private(set) var editorFind = false
     /// A web page's find bar shows: ⌘G and ⇧⌘G go to its matches (T-876).
-    @Published private(set) var webFind = false
+    @Published private(set) var pageFind = false
     /// A markdown editor itself has the keyboard: Format's items and their keys.
     @Published private(set) var editorFormat = false
     /// An expanded diagram shows: View › Zoom acts on it, Zoom to Fit is on.
@@ -1039,7 +1039,7 @@ final class MenuState: ObservableObject {
         set(\.allDone, !targets.isEmpty && targets.allSatisfy { model.task($0)?.status == .done })
         set(\.taskStatus, targets.count == 1 ? model.task(targets[0])?.status : nil)
         set(\.editorFind, model.findEditor() != nil)
-        set(\.webFind, model.webFind?.shown == true)
+        set(\.pageFind, model.pageFind?.shown == true)
         let editor = model.keyboardEditor() != nil, diagram = model.diagramShown
         set(\.editorFormat, editor)
         set(\.diagram, diagram)

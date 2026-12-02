@@ -1,34 +1,24 @@
 import AppKit
 import WebKit
 
-/// Find in a web page HQ shows (a PR, an issue, an artifact; T-876): every match marked, the one shown scrolled to, "2 of 14".
+/// Find in a web page HQ shows (a PR, an issue, an artifact; T-876): every match marked, the one shown scrolled to.
 /// Every frame is searched, the page's own and those it embeds (claude.ai draws an artifact in one), by a script in its own
 /// world, so the page's scripts never see it.
-@MainActor @Observable
-final class WebFind {
-    var shown = false { didSet { if shown != oldValue { onShown() } } }
-    /// The menus follow: ⌘G and ⇧⌘G go to its matches while it shows.
-    @ObservationIgnored var onShown: () -> Void = {}
-    var query = ""
-    /// The match shown, from 1; 0 with none.
-    private(set) var index = 0
-    private(set) var count = 0
-    /// Bumped to give the field the keyboard again (⌘F while it shows).
-    private(set) var focusAsked = 0
-    @ObservationIgnored weak var web: WKWebView?
-    @ObservationIgnored private var running: Task<Void, Never>?
+@MainActor
+final class WebFind: PageSearcher {
+    weak var web: WKWebView?
+    var changed: () -> Void = {}
     /// The page's frames that said hello, the page's own first; each document its own id.
-    @ObservationIgnored private var frames: [Frame] = []
+    private var frames: [Frame] = []
     /// Matches in each frame, in `frames`' order.
-    @ObservationIgnored private var counts: [Int] = []
+    private var counts: [Int] = []
+    /// The match shown, from 0 across the frames; -1 with none.
+    private var position = -1
 
     private struct Frame {
         let id: String
         let info: WKFrameInfo
     }
-
-    /// Matches past this aren't marked: a page's whole text in one word stays quick.
-    static let limit = 1000
 
     /// Puts the find script in every frame a web view will load; call before the view is made.
     func prepare(_ configuration: WKWebViewConfiguration) {
@@ -39,89 +29,61 @@ final class WebFind {
         content.add(Hello(find: self), contentWorld: Self.world, name: "hqFind")
     }
 
-    /// ⌘F: shows the bar, the field with the keyboard, the last words found again.
-    func show() {
-        shown = true
-        focusAsked += 1
-        search()
-    }
-
-    /// Escape or Done: the marks go, the page has the keyboard.
-    func close() {
-        shown = false
-        run(.clear)
+    func focusPage() {
         if let web { web.window?.makeFirstResponder(web) }
     }
 
-    /// The words changed: the first match from the top.
-    func search() { run(query.isEmpty ? .clear : .search) }
-
-    func next() { if shown, !query.isEmpty { run(.move(1)) } }
-
-    func previous() { if shown, !query.isEmpty { run(.move(-1)) } }
-
-    /// A new page, a frame that loaded, or the same page again: its matches are found again.
-    func pageChanged() { if shown, !query.isEmpty { run(.search) } }
-
-    private enum Op {
-        case search, clear
-        case move(Int)
-    }
-
-    private func run(_ op: Op) {
-        guard web != nil else { return }
-        running?.cancel()
-        running = Task { [weak self] in await self?.perform(op) }
-    }
-
-    private func perform(_ op: Op) async {
-        var position: Int
+    func run(_ op: FindOp, query: String) async -> (index: Int, count: Int) {
+        var shown: Int
+        let total = counts.reduce(0, +)
         switch op {
         case .clear:
-            for frame in frames { _ = await call(frame, "clear") }
-            guard !Task.isCancelled else { return }
-            (index, count) = (0, 0)
-            return
+            for frame in frames { _ = await call(frame, "clear", query: "") }
+            position = -1
+            return (0, 0)
         case .search:
+            let seen = frames
             var found: [Int] = []
-            for frame in frames { found.append(await call(frame, "find") ?? -1) }
-            guard !Task.isCancelled else { return }
-            keep(found)
-            position = counts.contains { $0 > 0 } ? 0 : -1
+            for frame in seen { found.append(await call(frame, "find", query: query) ?? -1) }
+            keep(found, of: seen)
+            shown = counts.contains { $0 > 0 } ? 0 : -1
         case .move(let step):
-            guard count > 0 else { return }
-            position = (index - 1 + step + count) % count
+            guard total > 0 else { return (0, 0) }
+            shown = (max(position, 0) + step + total) % total
         }
         // Each frame marks its matches; the one holding the match shown marks it apart and scrolls to it.
+        let seen = frames
         var found: [Int] = [], start = 0
-        for (frame, matches) in zip(frames, counts) {
-            let local = position >= start && position < start + matches ? position - start : -1
-            found.append(await call(frame, "show", current: local) ?? -1)
+        for (frame, matches) in zip(seen, counts) {
+            let local = shown >= start && shown < start + matches ? shown - start : -1
+            found.append(await call(frame, "show", query: query, current: local) ?? -1)
             start += matches
         }
-        guard !Task.isCancelled else { return }
-        keep(found)
-        count = counts.reduce(0, +)
-        index = count > 0 ? min(max(position, 0), count - 1) + 1 : 0
+        keep(found, of: seen)
+        let count = counts.reduce(0, +)
+        position = count > 0 ? min(max(shown, 0), count - 1) : -1
+        return (position + 1, count)
     }
 
-    /// The frames' counts; a frame gone (-1) is dropped.
-    private func keep(_ found: [Int]) {
+    /// The counts of the frames searched; a frame gone (-1) is dropped, one that said hello meanwhile kept for the next search.
+    private func keep(_ found: [Int], of seen: [Frame]) {
+        let ids = Set(seen.map(\.id))
         let alive = found.indices.filter { found[$0] >= 0 }
-        frames = alive.map { frames[$0] }
-        counts = alive.map { found[$0] }
+        let added = frames.filter { !ids.contains($0.id) }
+        frames = alive.map { seen[$0] } + added
+        counts = alive.map { found[$0] } + added.map { _ in 0 }
     }
 
     /// Runs `op` in a frame: its count of matches, nil when the frame went or holds another document.
-    private func call(_ frame: Frame, _ op: String, current: Int = -1) async -> Int? {
-        let arguments: [String: Any] = ["id": frame.id, "op": op, "query": query, "current": current, "limit": Self.limit,
+    private func call(_ frame: Frame, _ op: String, query: String, current: Int = -1) async -> Int? {
+        let arguments: [String: Any] = ["id": frame.id, "op": op, "query": query, "current": current, "limit": PageFind.limit,
                                         "all": Ink.findMatchCSS, "shown": Ink.findCurrentCSS]
         let script = "const S = window.__hqFind; return S && S.id === id ? S.run(op, query, current, limit, all, shown) : null"
         let answer = try? await web?.callAsyncJavaScript(script, arguments: arguments, in: frame.info, contentWorld: Self.world)
         return (answer as? NSNumber)?.intValue
     }
 
-    /// A frame's document loaded: it joins, the page's own first.
+    /// A frame's document loaded: it joins, the page's own first, and the bar searches again.
     fileprivate func hello(_ id: String, _ info: WKFrameInfo) {
         let frame = Frame(id: id, info: info)
         if info.isMainFrame {
@@ -131,10 +93,9 @@ final class WebFind {
             frames.append(frame)
             counts.append(0)
         }
-        pageChanged()
+        changed()
     }
 
-    /// How many matches the page marks, and how many are marked apart as the one shown: what the user sees highlighted.
     func marks() async -> (all: Int, current: Int) {
         let script = """
             const S = window.__hqFind;
@@ -149,13 +110,6 @@ final class WebFind {
             current += sizes.last ?? 0
         }
         return (all, current)
-    }
-
-    /// "2 of 14", "Not found", or nothing before a word is typed.
-    var status: String {
-        guard !query.isEmpty else { return "" }
-        guard count > 0 else { return "Not found" }
-        return "\(index) of \(count)\(count >= Self.limit ? "+" : "")"
     }
 
     private static let world = WKContentWorld.world(name: "hq-find")

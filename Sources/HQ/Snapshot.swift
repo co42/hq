@@ -395,6 +395,20 @@ enum Snapshot {
                 reset(model)
                 if let file = model.files.first { model.open(.file(file.id)); model.beginFileEdit(file.id) }
             },
+            // Find in a note (T-922): every match marked in its text, a table cell and code, the one shown apart.
+            Page(name: "modal-file-find", capture: .sheet) { model in
+                reset(model)
+                let body = "Each upload part gets at most 3 attempts, then the retry budget says no.\n\n"
+                    + "| Error | Retry |\n|---|---|\n| 503 | retry with jitter |\n| 404 | never |\n\n```\nlet retry = Budget(attempts: 3)\n```\n\n- Retry only idempotent calls\n"
+                guard let file = model.addFile(title: "Retry budget", body: body) else { return }
+                model.open(.file(file.id))
+                await ready()
+                model.pageFind?.query = "retry"
+                model.pageFind?.show()
+                try? await Task.sleep(for: .milliseconds(200))
+                model.pageFind?.next()
+                try? await Task.sleep(for: .milliseconds(300))
+            },
             Page(name: "modal-file-full", capture: .sheet) { model in reset(model); model.wideNotes = true; model.showBlockControls = true; if let file = model.files.first { model.open(.file(file.id)) } },
             // T-490: a wide table in place, cut and fading, Expand in its corner as under the pointer.
             Page(name: "modal-file-wide", capture: .sheet) { model in
@@ -438,11 +452,11 @@ enum Snapshot {
                 guard let artifact = model.artifacts.first else { return }
                 model.open(.artifact(artifact.id))
                 await ready()
-                for _ in 0..<50 where model.webFind?.web.map({ $0.isLoading || $0.url == nil }) ?? true { try? await Task.sleep(for: .milliseconds(50)) }
-                model.webFind?.query = "upload"
-                model.webFind?.show()
+                for _ in 0..<50 where model.pageFind?.web?.web.map({ $0.isLoading || $0.url == nil }) ?? true { try? await Task.sleep(for: .milliseconds(50)) }
+                model.pageFind?.query = "upload"
+                model.pageFind?.show()
                 try? await Task.sleep(for: .milliseconds(300))
-                model.webFind?.next()
+                model.pageFind?.next()
                 try? await Task.sleep(for: .milliseconds(300))
             },
             Page(name: "modal-review", capture: .sheet) { reset($0); $0.open(.github("https://github.com/acme/static-cdn/pull/512")) },
