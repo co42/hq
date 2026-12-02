@@ -90,14 +90,14 @@ extension UITest {
         let shown = model.projectRows.filter(\.shown).count
         await check("two more clicks hide two more projects, the popover still open", model.projectFilter == .hiding(Set(rows.prefix(3).map(\.key))) && open(),
                     "\(model.projectFilter)")
-        await check("the button's label follows", model.projectFilterLabel == "\(shown) of \(model.projectRows.count)", model.projectFilterLabel ?? "no label")
+        await check("the button's label follows", model.projectFilterLabel == .count(shown), String(describing: model.projectFilterLabel))
         await check("a hidden project's line has its check off", model.projectRows.first { $0.key == rows[1].key }?.shown == false)
         // Only sits on the highlighted line: the first project, where the keys left it.
         await check("Only shows on the line under the pointer or the keys, only there", ui.popoverWindow("project-only:\(rows[0].name)") != nil
                     && ui.popoverWindow("project-only:\(rows[1].name)") == nil)
         _ = await ui.clickInPopover("project-only:\(rows[0].name)")
         await check("Only shows that project alone, the popover stays", model.projectFilter == .only([rows[0].key]) && open()
-                    && model.projectFilterLabel == rows[0].name, "\(model.projectFilter)")
+                    && model.projectFilterLabel == .one(rows[0].name), "\(model.projectFilter)")
         _ = await ui.clickInPopover("projects-show-all")
         await check("Show All in the popover shows every project", model.projectFilter == .all && open(), "\(model.projectFilter)")
         await ui.key(.escape, inPopover: "projects-picker")
@@ -118,18 +118,20 @@ extension UITest {
         await ui.settle(0.3)
     }
 
-    /// The button stays in New and Reminders' glass in every state, at both widths; a long project name is cut (T-899).
+    /// New, Projects and Reminders each on a glass of their own, at both widths and in every state; the Projects glyph keeps
+    /// its size and place, the gaps between the three stay; a long project name is cut (T-927).
     private static func projectsGlass(_ model: AppModel, _ ui: Driver) async {
         let long = "A project with a name long enough to crowd the toolbar"
         let links = model.projectLinks
         model.projectLinks[AppModel.projectKey(long)] = StoredProject(name: long, links: ProjectLinks())
         defer { model.projectLinks = links }
-        // The toolbar's glass group an anchored item sits in (AppKit's platter view).
+        // The system's glass an anchored item sits in (AppKit's platter view), in window points.
         func platter(_ name: String) -> NSView? {
             var view = UITest.anchors[name]?.compactMap(\.view).last { $0.window === ui.window }
             while let current = view, !String(describing: type(of: current)).contains("ToolbarPlatter") { view = current.superview }
             return view
         }
+        func frame(_ view: NSView?) -> NSRect { view.map { $0.convert($0.bounds, to: nil) } ?? .zero }
         let hiding = model.projectFilterKeys.first ?? ProjectFilter.defaultKey
         let states: [(String, ProjectFilter)] = [("at rest", .all), ("one hidden", .hiding([hiding])), ("one shown", .only([AppModel.projectKey("HQ")])),
                                                  ("a long name shown", .only([AppModel.projectKey(long)]))]
@@ -138,20 +140,30 @@ extension UITest {
         let original = ui.window.frame
         for width in [1504, 756] as [CGFloat] {
             guard let screen = ui.window.screen?.visibleFrame, screen.width >= width else {
-                skip("the Projects button stays in the toolbar's glass at \(Int(width)) pt", because: "the screen is narrower")
+                skip("New, Projects and Reminders keep their own glass at \(Int(width)) pt", because: "the screen is narrower")
                 continue
             }
             ui.window.setFrame(NSRect(x: max(screen.minX, min(original.minX, screen.maxX - width)), y: original.minY, width: width, height: original.height), display: true)
             await ui.until(2) { abs(model.windowSize.width - width) < 1 }
+            var rest: (glyph: NSRect, gap: CGFloat)?
             for (name, filter) in states {
                 model.projectFilter = filter
                 await ui.settle(0.6)
-                let frame = UITest.anchors["projects"]?.compactMap(\.view).last { $0.window === ui.window }?.frame ?? .zero
-                // The button: its words, their padding and the menu's own inset, a toolbar item's height.
-                await check("at \(Int(width)) pt, \(name), the Projects button sits in New and Reminders' glass, a long name cut",
-                            platter("projects") != nil && platter("projects") === platter("reminders") && platter("reminders") === platter("new")
-                            && frame.width <= Metric.projectsLabel + 2 * Space.sm + Metric.sectionBarItem && frame.width < uncut,
-                            "\(model.projectFilterLabel ?? "no label"), \(Int(frame.width)) pt wide, platters \(String(describing: platter("reminders")?.frame)) \(String(describing: platter("projects")?.frame))")
+                let new = frame(platter("new")), reminders = frame(platter("reminders"))
+                let button = ui.anchorFrame("projects") ?? .zero, glyph = ui.anchorFrame("projects-glyph") ?? .zero
+                let gaps = (button.minX - new.maxX, reminders.minX - button.maxX)
+                if rest == nil { rest = (glyph, gaps.0) }
+                let detail = "\(String(describing: model.projectFilterLabel)): new \(new), button \(button), glyph \(glyph), reminders \(reminders)"
+                await check("at \(Int(width)) pt, \(name), New and Reminders each have their glass, Projects its own between them",
+                            platter("new") != nil && platter("reminders") != nil && platter("new") !== platter("reminders") && platter("projects") == nil
+                            && abs(button.height - Metric.toolbarGlass) < 0.5 && abs(button.midY - new.midY) < 0.5 && abs(new.height - Metric.toolbarGlass) < 0.5, detail)
+                await check("at \(Int(width)) pt, \(name), the Projects glyph keeps its size and place",
+                            glyph.width > 0 && rest.map { abs(glyph.minX - $0.glyph.minX) < 0.5 && abs(glyph.width - $0.glyph.width) < 0.5 && abs(glyph.midY - $0.glyph.midY) < 0.5 } == true,
+                            "\(glyph) at rest \(String(describing: rest?.glyph))")
+                await check("at \(Int(width)) pt, \(name), the gaps beside the Projects glass are the same, filtering or not",
+                            rest.map { abs(gaps.0 - $0.gap) < 0.5 && abs(gaps.1 - $0.gap) < 0.5 } == true && gaps.0 >= 0, "gaps \(gaps), \(detail)")
+                await check("at \(Int(width)) pt, \(name), a long name is cut",
+                            button.width <= Metric.toolbarGlass + Space.sm + Metric.projectsLabel + Space.md + 1 && button.width < uncut, detail)
             }
         }
         model.projectFilter = .all

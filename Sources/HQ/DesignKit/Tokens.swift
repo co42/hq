@@ -148,6 +148,8 @@ enum Ink {
     static func skyOpacity(_ scheme: ColorScheme) -> Double { scheme == .dark ? 0.3 : 0.24 }
     /// A card or a row under a dragged item.
     static let dropFill = Color.accentColor.opacity(0.14)
+    /// The Projects button's count of projects shown while it filters (T-927): a filter, not a notification.
+    static let filterFill = Color.accentColor.opacity(0.16)
     /// A selected outline row: a tint that keeps text colors, gray when the outline isn't focused.
     /// Text and marks in AppKit rows: primary, secondary, tertiary (decoration only), and the accent.
     static let textNS = NSColor.labelColor
@@ -244,6 +246,8 @@ nonisolated enum Metric {
     static var iconTileSmall: CGFloat { 11.5 * Zoom.factor }
     /// The native toolbar's and Settings' tabs: they don't zoom.
     static let iconToolbar: CGFloat = 18
+    /// A toolbar item's glass, as the system draws it around New and Reminders: Projects draws its own to match (T-927).
+    static let toolbarGlass: CGFloat = 36
     /// An empty state's icon (`ContentUnavailableView`, `AllClear`).
     static var iconLarge: CGFloat { 36 * Zoom.factor }
     /// Beside a large field or title: Quick Open's search, Setup's rows.

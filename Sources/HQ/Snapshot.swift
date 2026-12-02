@@ -102,12 +102,12 @@ enum Snapshot {
                 model.prFilter = .all
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
             },
-            // The Projects filter on (T-863): Registry and CDN hidden, "N of M" in New and Reminders' glass (T-899).
+            // The Projects filter on (T-863): Registry and CDN hidden, the count shown beside the glyph, on its own glass (T-927).
             Page(name: "cockpit-projects") { model in
                 reset(model)
                 model.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")])
             },
-            // One project shown: its name in the same glass (T-899).
+            // One project shown: its name beside the glyph (T-927).
             Page(name: "cockpit-project-one") { model in
                 reset(model)
                 model.projectFilter = .only([AppModel.projectKey("HQ")])

@@ -22,8 +22,8 @@ extension SelfTest {
         let all = model.shownSessions.count
         let openTasks = OutlineSnapshot.matches(model)
         model.toggleProject(registry)
-        check("a click hides a project", model.projectFilter == .hiding([registry]) && model.projectFilterLabel == "\(keys.count - 1) of \(keys.count)",
-              "\(model.projectFilter) \(model.projectFilterLabel ?? "-")")
+        check("a click hides a project", model.projectFilter == .hiding([registry]) && model.projectFilterLabel == .count(keys.count - 1),
+              "\(model.projectFilter) \(String(describing: model.projectFilterLabel))")
         let tops = OutlineSnapshot.matches(model)
         check("its tasks leave the outline, the others stay", !tops.contains { lookup.task($0) == registry }
               && tops.count < openTasks.count && !tops.isEmpty, "\(tops.count) of \(openTasks.count)")
@@ -54,7 +54,7 @@ extension SelfTest {
         }
         // ⌥-click: that project alone; the button says its name.
         model.showOnlyProject(AppModel.projectKey("HQ"))
-        check("Show Only shows one project, the button its name", model.projectFilterLabel == "HQ"
+        check("Show Only shows one project, the button its name", model.projectFilterLabel == .one("HQ")
               && OutlineSnapshot.matches(model).allSatisfy { lookup.task($0) == AppModel.projectKey("HQ") })
         createdInShownProject(model)
         model.showAllProjects()

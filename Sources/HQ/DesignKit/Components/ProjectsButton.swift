@@ -3,8 +3,9 @@ import HQKit
 import SwiftUI
 
 /// The toolbar's Projects button (DESIGN.md §3, T-863, T-910): a click opens the Projects popover, which stays open while
-/// projects are picked. In New and Reminders' glass in every state: at rest a plain glyph; while it filters, "3 of 7" or the
-/// one project's name in the accent color (T-899).
+/// projects are picked. On a glass capsule of its own, the system's size, its glyph at one size and place in every state
+/// (T-927): at rest the glyph alone; while it filters, the accent glyph and how many show in an accent capsule, or the one
+/// project's name.
 struct ProjectsButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
@@ -12,21 +13,42 @@ struct ProjectsButton: View {
     var body: some View {
         @Bindable var model = model
         let label = model.projectFilterLabel
+        // The glyph's inset is the round glass's, so it sits where it does at rest whatever follows it.
+        let inset = (Metric.toolbarGlass - Metric.iconToolbar) / 2
         Button { model.projectsOpen.toggle() } label: {
-            if let label {
-                Label(label, icon: .project, size: Metric.iconRow)
-                    .labelStyle(.titleAndIcon)
-                    .kitType(.titleStrong)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .foregroundStyle(Ink.accentText)
-                    .frame(maxWidth: Metric.projectsLabel)
-                    .padding(.horizontal, Space.sm)
-                    .frame(minHeight: Metric.sectionBarItem)
-            } else {
-                Label("Projects", icon: .project, size: Metric.iconToolbar)
+            HStack(spacing: Space.sm) {
+                KitIcon.project.image(Metric.iconToolbar)
+                    .foregroundStyle(label == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(Ink.accentText))
+                    .uiTestAnchor("projects-glyph")
+                switch label {
+                case .count(let shown):
+                    Text("\(shown)")
+                        .kitType(.titleStrong)
+                        .monospacedDigit()
+                        .foregroundStyle(Ink.accentText)
+                        .padding(.horizontal, Space.sm)
+                        .frame(minWidth: Metric.chipHeight, minHeight: Metric.chipHeight)
+                        .background(Capsule().fill(Ink.filterFill))
+                case .one(let name):
+                    Text(name)
+                        .kitType(.titleStrong)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .foregroundStyle(Ink.accentText)
+                        .frame(maxWidth: Metric.projectsLabel)
+                case nil:
+                    EmptyView()
+                }
             }
+            .padding(.leading, inset)
+            .padding(.trailing, label == nil ? inset : Space.md)
+            .wholeWidth()
+            .frame(height: Metric.toolbarGlass)
+            .contentShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
         }
+        .buttonStyle(.plain)
+        .fixedSize()
         .popover(isPresented: $model.projectsOpen, arrowEdge: .bottom) {
             ProjectsPicker(model: model) {
                 model.projectsOpen = false
@@ -35,8 +57,16 @@ struct ProjectsButton: View {
             }
         }
         .help(help(model.projectRows))
-        .accessibilityLabel(label.map { "Projects, \($0)" } ?? "Projects")
+        .accessibilityLabel(accessibility(label))
         .uiTestAnchor("projects")
+    }
+
+    private func accessibility(_ label: AppModel.ProjectsLabel?) -> String {
+        switch label {
+        case .count(let shown): "Projects, \(shown) of \(model.projectRows.count) shown"
+        case .one(let name): "Projects, \(name)"
+        case nil: "Projects"
+        }
     }
 
     private func help(_ rows: [AppModel.ProjectRow]) -> String {
@@ -44,6 +74,24 @@ struct ProjectsButton: View {
         guard shown.count < rows.count else { return "Projects: all shown. Click to hide some" }
         return "Showing \(ListFormatter.localizedString(byJoining: shown)). Click to change"
     }
+}
+
+/// Its content at the leading edge, its width rounded up to whole points: a toolbar item centers a fractional width, which
+/// moves the glyph by half a point (T-927).
+private struct WholeWidth: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+        return CGSize(width: size.width.rounded(.up), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let content = subviews.first else { return }
+        content.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(content.sizeThatFits(proposal)))
+    }
+}
+
+private extension View {
+    func wholeWidth() -> some View { WholeWidth { self } }
 }
 
 /// The Projects popover (T-910): Show All, a checkbox line per project, Default last, Projects…. A click on a line hides or
