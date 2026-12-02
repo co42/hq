@@ -728,6 +728,9 @@ extension UITest {
             let above = pixel(image, x: 4, y: foot - 4), below = pixel(image, x: 4, y: foot + 4)
             await check("at rest the toolbar's foot shows no edge over the sky", above.count == 3 && below.count == 3
                         && zip(above, below).allSatisfy { abs($0 - $1) <= 4 }, "above \(above), below \(below)")
+        } else if (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true {
+            // A locked screen hides every window from a capture.
+            UITest.skip("at rest the toolbar's foot shows no edge over the sky", because: "the screen is locked: no window captures")
         } else {
             await check("the window captures for the toolbar's foot", false, "no capture: \(Snapshot.whyNoCapture(ui.window))")
         }
