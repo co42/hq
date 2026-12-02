@@ -298,26 +298,19 @@ struct SectionTop: ViewModifier {
     }
 }
 
-/// The page's title: the day, big, and one quiet line on what's going on.
+/// The page's title: the day. What waits shows on the section bar (T-963).
 private struct PageTitle: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                Text(model.now.formatted(.dateTime.weekday(.wide)))
-                    .kitType(.largeTitle)
-                Text(model.now.formatted(.dateTime.day().month(.wide)))
-                    .kitType(.largeTitleLight)
-                    .foregroundStyle(.secondary)
-            }
-            .lineLimit(1)
-            Text(model.counts.day)
-                .kitType(.callout)
+        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+            Text(model.now.formatted(.dateTime.weekday(.wide)))
+                .kitType(.day)
+            Text(model.now.formatted(.dateTime.day().month(.wide)))
+                .kitType(.dayLight)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .contentTransition(.numericText())
         }
+        .lineLimit(1)
         .frame(height: Metric.pageTitle, alignment: .topLeading)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -344,6 +337,11 @@ private struct SectionBar: View {
                             Text(section.shortTitle)
                                 .kitType(current == section ? .titleStrong : .title)
                                 .foregroundStyle(current == section ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                            let waits = model.counts.waits(in: section)
+                            if waits > 0 {
+                                WaitCount(count: waits)
+                                    .uiTestAnchor("bar-count:\(section.rawValue)")
+                            }
                         }
                         .padding(.horizontal, Space.md)
                         .frame(height: Metric.sectionBarItem)
@@ -357,9 +355,9 @@ private struct SectionBar: View {
                         .contentShape(Capsule())
                     }
                     .buttonStyle(PlateButtonStyle(shape: .capsule))
-                    .help("Go to \(section.title)")
+                    .help(help(section))
                     .uiTestAnchor("bar:\(section.rawValue)")
-                    .accessibilityLabel(section.title)
+                    .accessibilityLabel(accessibility(section))
                     .accessibilityAddTraits(current == section ? .isSelected : [])
                 }
             }
@@ -369,6 +367,22 @@ private struct SectionBar: View {
             .animation(Motion.glide, value: current)
         }
         .fixedSize()
+    }
+
+    /// Where it goes, and what its count counts (T-963).
+    private func help(_ section: PageSection) -> String {
+        let waits = model.counts.waits(in: section)
+        guard waits > 0 else { return "Go to \(section.title)" }
+        return switch section {
+        case .sessions: "Go to Sessions: \(waits) wait\(waits == 1 ? "s" : "") on you, asking, failed or with a ping"
+        case .pullRequests: "Go to Pull Requests: \(waits) for you to review, fix or merge"
+        case .tasks, .files: "Go to \(section.title)"
+        }
+    }
+
+    private func accessibility(_ section: PageSection) -> String {
+        let waits = model.counts.waits(in: section)
+        return waits > 0 ? "\(section.title), \(waits) waiting on you" : section.title
     }
 }
 
@@ -439,22 +453,6 @@ struct CockpitToolbar: ToolbarContent {
 extension AppModel {
     /// The sky's mood: warm while something needs the user, calm otherwise.
     var skyMood: SkyMood { mood }
-
-    /// "4 sessions need you · 2 reviews wait · 3 working · 8 tasks open": one line under the day, what needs the user first
-    /// (2026-11-11).
-    var daySummary: String {
-        let needYou = shownSessions.filter(\.waitsOnUser).count
-        let working = shownSessions.filter { $0.isRunning && ($0.status.state == .working || $0.status.state == .compacting) }.count
-        let waiting = reviewRequests.filter(waitsForReview).count
-        let kept = OutlineSnapshot.projectKept(self)
-        let open = taskTree.top().filter { task($0)?.status.isOpen == true && kept?.contains($0) != false }.count
-        var parts: [String] = []
-        if needYou > 0 { parts.append("\(needYou) session\(needYou == 1 ? " needs" : "s need") you") }
-        if waiting > 0 { parts.append("\(waiting) review\(waiting == 1 ? " waits" : "s wait")") }
-        if working > 0 { parts.append("\(working) working") }
-        if open > 0 { parts.append("\(open) task\(open == 1 ? "" : "s") open") }
-        return parts.isEmpty ? "A quiet day: nothing running, nothing open." : parts.joined(separator: " · ")
-    }
 }
 
 

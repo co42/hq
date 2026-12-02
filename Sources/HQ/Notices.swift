@@ -30,7 +30,7 @@ nonisolated struct Notice: Codable, Hashable, Identifiable, Sendable {
     var project: String?
 }
 
-/// What the toolbar, the sky, the day's line and the menu bar count, as one value (`AppModel.counts`).
+/// What the toolbar, the section bar, the sky and the menu bar count, as one value (`AppModel.counts`).
 struct PageCounts: Equatable {
     /// Who waits (T-893).
     var needs = 0
@@ -41,7 +41,8 @@ struct PageCounts: Equatable {
     var blinks = false
     var summary = "No reminders"
     var waiting: [WaitingItem] = []
-    var day = ""
+    /// Pull Requests on the section bar: what the inbox has for the user to review, fix or merge (T-963).
+    var prs = 0
 
     init() {}
 
@@ -52,10 +53,20 @@ struct PageCounts: Equatable {
         breathes = model.waitsBreathe
         blinks = model.menuBarBlinks
         summary = model.remindersSummary
-        day = model.daySummary
+        prs = model.prToDo
     }
 
     var mood: SkyMood { needs > 0 ? .needsYou : .calm }
+
+    /// What waits on the user in a section, on the section bar (T-963): Sessions the faces in who waits, Pull Requests its
+    /// Review, Fix and Merge groups; nothing in Tasks or Files.
+    func waits(in section: PageSection) -> Int {
+        switch section {
+        case .sessions: needs
+        case .pullRequests: prs
+        case .tasks, .files: 0
+        }
+    }
 }
 
 /// One face in the toolbar's who waits (DESIGN.md §3): a session that waits or pinged.

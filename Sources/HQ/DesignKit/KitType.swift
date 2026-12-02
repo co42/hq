@@ -24,8 +24,10 @@ enum KitType {
     case section
     /// A section's title beside its tile: Title 2 17 bold.
     case sectionTitle
-    /// The page's title, the day: Large Title 26 bold, and its date beside it, regular.
-    case largeTitle, largeTitleLight
+    /// The page's title, the day: Title 1 22 bold, and its date beside it, regular (T-963).
+    case day, dayLight
+    /// A count of what waits on the user, on the section bar: Subheadline 11 bold with monospaced digits.
+    case count
     /// The modal's header title: Headline 13.
     case header
     /// Labels in the modal (On it, Subtasks): Subheadline 11 semibold.
@@ -60,8 +62,9 @@ enum KitType {
         case .callout: (.callout, .regular, .default)
         case .section, .heading2: (.title3, .semibold, .default)
         case .sectionTitle: (.title2, .bold, .default)
-        case .largeTitle: (.largeTitle, .bold, .default)
-        case .largeTitleLight: (.largeTitle, .regular, .default)
+        case .day: (.title1, .bold, .default)
+        case .dayLight: (.title1, .regular, .default)
+        case .count: (.subheadline, .bold, .default)
         case .groupLabel: (.subheadline, .semibold, .default)
         case .field: (.title2, .regular, .default)
         case .pageTitle: (.title1, .semibold, .default)
@@ -85,7 +88,7 @@ enum KitType {
         if let font = Self.swiftFonts[self] { return font }
         let parts = parts
         let plain = Font.system(size: Self.size(parts.style), weight: parts.weight, design: parts.design)
-        let font = self == .meta ? plain.monospacedDigit() : plain
+        let font = self == .meta || self == .count ? plain.monospacedDigit() : plain
         Self.swiftFonts[self] = font
         return font
     }
@@ -118,7 +121,7 @@ enum KitType {
         case .bold: .bold
         default: .regular
         }
-        if self == .meta { return .monospacedDigitSystemFont(ofSize: size, weight: weight) }
+        if self == .meta || self == .count { return .monospacedDigitSystemFont(ofSize: size, weight: weight) }
         return parts.design == .monospaced ? .monospacedSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
     }
 }

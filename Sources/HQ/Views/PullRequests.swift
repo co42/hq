@@ -404,6 +404,10 @@ extension AppModel {
         }
     }
 
+    /// The PRs to review, fix or merge, each once as the section counts them, the search aside: Pull Requests' count on the
+    /// section bar (T-963).
+    var prToDo: Int { Self.prListed(prInbox(searched: false), under: prFilter).filter { Self.prNeedsYou.contains($0.group) }.count }
+
     /// The PRs the inbox lists, the search aside: the section's count.
     var prListedCount: Int { Self.prListed(prInbox(searched: false), under: prFilter).count }
 

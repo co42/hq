@@ -301,7 +301,7 @@ nonisolated enum Metric {
     static var glowFall: CGFloat { 4 * Zoom.factor }
     /// The page's title, and the sky behind the top of the page.
     static var pageTitleTop: CGFloat { 8 * Zoom.factor }
-    static var pageTitle: CGFloat { 52 * Zoom.factor }
+    static var pageTitle: CGFloat { 28 * Zoom.factor }
     static var skyHeight: CGFloat { 420 * Zoom.factor }
     /// The sky's glow at the window's foot (Settings › Appearance).
     static var groundHeight: CGFloat { 360 * Zoom.factor }
@@ -321,6 +321,8 @@ nonisolated enum Metric {
     /// A window at least this wide has room for the section bar in the toolbar, between New and the search.
     static var sectionBarWindow: CGFloat { 960 * Zoom.factor }
     static var sectionBarItem: CGFloat { 28 * Zoom.factor }
+    /// A section bar item's count of what waits on the user (T-963).
+    static var waitCount: CGFloat { 16 * Zoom.factor }
     /// The widest the Projects button's words get while it filters: a long project name is cut (T-899).
     static var projectsLabel: CGFloat { 160 * Zoom.factor }
     /// The color dot in a project's or a tag's chip.

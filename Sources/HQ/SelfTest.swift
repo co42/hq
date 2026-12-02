@@ -200,6 +200,13 @@ enum SelfTest {
               !model.waitingItems.contains { $0.pings.contains { $0.id == reminder.id } } && model.dueReminders.contains { $0.id == reminder.id }
               && counted.needs == model.waitingItems.count && counted.due == model.dueReminders.count
               && model.ghosttyLog.contains { $0.hasPrefix("banner Reminder: Call noor") }, "\(counted.needs) waiting, \(counted.due) due")
+        // T-963: the section bar's counts, each from its one source.
+        // Pull Requests: each PR in Review, Fix or Merge once, a stacked one in its base's entry or alone in its own group.
+        let inbox = model.prInbox(searched: false)
+        let toDo = Set([PRGroupKind.review, .fix, .merge].flatMap { (inbox[$0] ?? []).joined().map(\.url) }).count
+        check("the section bar counts who waits on Sessions, Review, Fix and Merge on Pull Requests, nothing on Tasks and Files (T-963)",
+              counted.waits(in: .sessions) == model.waitingItems.count && counted.waits(in: .pullRequests) == toDo
+              && counted.waits(in: .tasks) == 0 && counted.waits(in: .files) == 0, "\(counted.waits(in: .sessions)) sessions, \(counted.prs) of \(toDo) PRs")
         model.syncMenuSoon()
         model.flushMenu()
         check("the menu bar mark counts who waits and the reminders due, the Dock who waits alone",
