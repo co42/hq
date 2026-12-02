@@ -552,7 +552,7 @@ extension AppModel {
 
     /// Both the user and someone else changed the same lines: the user's text was kept; Undo brings back the other.
     private func changedUnder(_ what: String, link: String) {
-        postBanner(id: UUID().uuidString, title: "\(what) changed while you edited it", body: "Yours is kept, and ⌘Z brings back the other.", opens: link)
+        postBanner(Banner(id: UUID().uuidString, title: "\(what) changed while you edited it", body: "Yours is kept, and ⌘Z brings back the other.", opens: link))
     }
 
     /// A checkbox ticked in a rendered description.
