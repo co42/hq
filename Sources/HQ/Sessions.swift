@@ -525,16 +525,25 @@ extension AppModel {
         sessions.removeAll { $0.id == id }
     }
 
-    /// Closed in the last 14 days, newest first; a closed parent still on the grid for its team isn't.
-    var closedSessions: [SessionItem] {
+    /// Closed in the last 14 days, newest first; a closed parent still on the grid for its team isn't, nor a conversation
+    /// before /clear (T-932).
+    var closedSessions: [SessionItem] { closedLists.closed.compactMap { session($0) } }
+
+    /// Conversations before /clear closed in the last 14 days, newest first: Closed Sessions shows them to a search only (T-932).
+    var clearedSessions: [SessionItem] { closedLists.cleared.compactMap { session($0) } }
+
+    private var closedLists: (closed: [SessionItem.ID], cleared: [SessionItem.ID]) {
         let recent = now.addingTimeInterval(-14 * 86_400)
-        let tree = sessionTree
         let versions = [sessionsStructure, tasksVersion]
-        if let closedCache, closedCache.versions == versions, closedCache.recent == recent { return closedCache.closed.compactMap { session($0) } }
-        let closed = sessions.filter { ($0.closedAt ?? .distantPast) >= recent && !tree.isShown($0.id) }
+        if let closedCache, closedCache.versions == versions, closedCache.recent == recent { return (closedCache.closed, closedCache.cleared) }
+        let tree = sessionTree
+        let latest = Dictionary(sessions.map { ($0.cardID, $0.started) }, uniquingKeysWith: max)
+        let ended = sessions.filter { ($0.closedAt ?? .distantPast) >= recent && !tree.isShown($0.id) }
             .sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
-        closedCache = (versions, recent, closed.map(\.id))
-        return closed
+        let continued = { (item: SessionItem) in (latest[item.cardID] ?? .distantPast) > item.started }
+        let lists = (closed: ended.filter { !continued($0) }.map(\.id), cleared: ended.filter(continued).map(\.id))
+        closedCache = (versions, recent, lists.closed, lists.cleared)
+        return lists
     }
 
     /// Tasks a session works on.

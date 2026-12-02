@@ -232,7 +232,7 @@ struct SessionMenu: View {
                 .help(model.promptBlocked(session) ?? "Quits its Claude and resumes it in the same tab, its conversation kept: it picks up a newly installed Claude Code")
             Button("Clear Conversation") { model.clearConversation(session.id) }
                 .disabled(model.promptBlocked(session) != nil)
-                .help(model.promptBlocked(session) ?? "Types /clear: it starts afresh on its card; the conversation before goes to Closed Sessions")
+                .help(model.promptBlocked(session) ?? "Types /clear: it starts afresh on its card; Closed Sessions finds the conversation before by its search")
         }
         if session.startTrouble == .didntStart {
             Button("Start Again") { model.startAgain(session.id) }

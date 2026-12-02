@@ -428,7 +428,7 @@ struct SessionsSection: View {
                     .uiTestAnchor("roles-button")
                 let closed = model.closedSessions.count
                 Button { model.open(.closedSessions) } label: { HeaderIcon(icon: .closedSessions, count: closed) }
-                    .disabled(closed == 0)
+                    .disabled(closed == 0 && model.clearedSessions.isEmpty)
                     .help("Closed Sessions: resume one closed in the last 14 days")
                     .accessibilityLabel("Closed Sessions, \(closed)")
                 Button { model.beginStart() } label: { HeaderIcon(icon: .new) }

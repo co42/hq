@@ -14,6 +14,8 @@ extension UITest {
         await sessionTeam(model, ui)
         await scenario(model, ui)
         await closedTeam(model, ui)
+        await scenario(model, ui)
+        await closedAfterClear(model, ui)
     }
 
     /// A Leader with two Workers, on top of the seed: two running sessions of the seed under a third.
@@ -339,6 +341,39 @@ extension UITest {
         await check("Resume on a team's session resumes that one", model.ghosttyLog.count > log
                     && model.ghosttyLog.last?.contains("--resume \(team.worker.id)") == true, model.ghosttyLog.last ?? "-")
         // Its card joins the grid: the page holds still before the next group looks at it.
+        model.closeModal()
+        await ui.until { ui.window.attachedSheet == nil }
+        await ui.settle(1)
+    }
+
+    /// T-932: the conversation before /clear stays out of Closed Sessions at rest, its team under the one continuing it; a
+    /// search finds it, with Resume.
+    private static func closedAfterClear(_ model: AppModel, _ ui: Driver) async {
+        guard let team = await makeTeam(model, ui) else { return await check("three running sessions to make a team of", false) }
+        if var item = model.session(team.worker.id) {
+            var live = item.live
+            live.end(.now)
+            item.live = live
+            item.pid = nil
+            item.closedAt = .now
+            model.put(item)
+        }
+        let pid: Int32 = 999_932
+        let new = clear(team.lead.id, pid: pid, model)
+        await ui.until { model.session(team.lead.id)?.closedAt != nil && model.session(team.worker.id)?.parent == new }
+        model.open(.closedSessions)
+        await ui.until { ui.anchorFrame("closed-fold:\(new)") != nil }
+        await check("the conversation before /clear isn't in Closed Sessions, its team's closed session is under the one continuing it",
+                    ui.anchorFrame("closed:\(team.lead.id)") == nil && ui.anchorFrame("closed:\(new)") != nil
+                    && ui.anchorFrame("closed-fold:\(new)") != nil,
+                    "old row \(ui.anchorFrame("closed:\(team.lead.id)") != nil), new row \(ui.anchorFrame("closed:\(new)") != nil), "
+                    + "fold \(ui.anchorFrame("closed-fold:\(new)") != nil)")
+        await ui.click(await ui.steadyAnchor("closed-search"), inSheet: true)
+        await typeInSheet(ui, team.lead.name)
+        await ui.until { ui.anchorFrame("closed:\(team.lead.id)") != nil }
+        await check("a search finds it, with Resume",
+                    ui.anchorFrame("closed:\(team.lead.id)") != nil && ui.anchorFrame("resume:\(team.lead.id)") != nil)
+        model.exitWatchers.removeValue(forKey: pid)?.cancel()
         model.closeModal()
         await ui.until { ui.window.attachedSheet == nil }
         await ui.settle(1)

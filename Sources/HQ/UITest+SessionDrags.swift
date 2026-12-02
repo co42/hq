@@ -289,7 +289,7 @@ extension UITest {
     }
 
     /// `id` runs /clear: it ends, and a new id continues its card, its team and its place. The new id.
-    private static func clear(_ id: String, pid: Int32, _ model: AppModel) -> String {
+    static func clear(_ id: String, pid: Int32, _ model: AppModel) -> String {
         let new = UUID().uuidString.lowercased()
         // Its Claude stands for a running one: the exit watch is on HQ's own process.
         let watch = DispatchSource.makeProcessSource(identifier: getpid(), eventMask: .exit, queue: .main)
