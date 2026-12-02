@@ -10,7 +10,30 @@ extension SelfTest {
         frontMatterChecks(model)
         unfetchedTitleChecks(model)
         failingCheckNames(model)
+        reviewStatusLeftOut(model)
         await mermaidChecks()
+    }
+
+    /// require-moon-landing-review, failing until someone reviews, stands for the review: not a failed check (T-944).
+    private static func reviewStatusLeftOut(_ model: AppModel) {
+        let answer = Data(#"""
+        {"data": {"viewer": {"login": "alex"}, "mine": {"nodes": [
+          {"__typename": "PullRequest", "url": "https://github.com/acme/moon-landing/pull/21450", "number": 21450,
+           "title": "Gate reviews", "isDraft": false, "state": "OPEN", "merged": false, "updatedAt": "2026-11-04T15:00:00Z",
+           "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/moon-landing"}, "reviewDecision": "REVIEW_REQUIRED",
+           "commits": {"nodes": [{"commit": {"oid": "c0ffee", "status": {"review1": {"state": "FAILURE"}},
+             "statusCheckRollup": {"state": "FAILURE", "contexts": {
+               "checkRunCountsByState": [{"state": "SUCCESS", "count": 2}], "statusContextCountsByState": [{"state": "FAILURE", "count": 1}],
+               "nodes": [{"__typename": "CheckRun", "name": "ci / test", "conclusion": "SUCCESS", "status": "COMPLETED"},
+                         {"__typename": "CheckRun", "name": "ci / lint", "conclusion": "SUCCESS", "status": "COMPLETED"},
+                         {"__typename": "StatusContext", "context": "require-moon-landing-review", "state": "FAILURE",
+                          "creator": {"login": "github-actions[bot]"}}]}}}}]}}]}}}
+        """#.utf8)
+        guard let item = (try? GitHubQuery.parse([answer], linked: []))?.items.first else { return check("the moon-landing PR parses", false) }
+        check("a PR whose only failing check is require-moon-landing-review: its checks passed, not in Fix, no ✗ on its chip",
+              item.checks == .passed && model.prGroup(item) != .fix && PRMark.mark(item, waits: false)?.icon != .checkFailed
+              && ChecksGlyph.help(item, failing: nil) == "Checks passed: 2",
+              "\(item.checks), \(model.prGroup(item)), \(ChecksGlyph.help(item, failing: nil))")
     }
 
     /// A failed PR's glyph names each failing check's CI and job, on the commit they failed on (T-870).
@@ -22,6 +45,11 @@ extension SelfTest {
         let help = ChecksGlyph.help(item, failing: model.failingChecks(item))
         check("a failed glyph's tooltip counts them and names each one's CI and job",
               help == "Checks failed: 3 of 12\nCI · test (ubuntu-latest)\nBenchmarks · bench / chunk-bridge\nVercel · deploy/preview", help)
+        // T-945: the chip's, the pill's and the checks glyph's tooltip: the checks, then the review.
+        check("a PR's details give its checks, each failing job, then its review", model.prDetails(item) == help + "\nReview required", model.prDetails(item))
+        if let issue = GitHubService.fixture()?.items.first(where: { $0.kind == .issue }) {
+            check("an issue's details, its state alone", model.prDetails(issue) == model.reviewText(issue), model.prDetails(issue))
+        }
         item.headOid = "a-newer-commit"
         check("a new commit's checks wait for their own names", model.failingChecks(item) == nil && ChecksGlyph.help(item, failing: nil) == "Checks failed: 3 of 12")
     }

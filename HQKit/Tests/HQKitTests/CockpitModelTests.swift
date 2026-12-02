@@ -155,17 +155,18 @@ private func fixture() throws -> GitHubSnapshot {
 
 /// A PR whose rollup GitHub answers with `runs` and `statuses` counted by state, its first 30 contexts as nodes, and
 /// the review status asked by name when it has one.
-private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String: Int] = [:], review: String? = nil) throws -> GitHubItem {
+private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String: Int] = [:], review: String? = nil,
+                       named name: String = "workloads-review") throws -> GitHubItem {
     func counts(_ states: [String: Int]) -> [[String: Any]] { states.map { ["state": $0.key, "count": $0.value] } }
     var nodes: [[String: Any]] = runs.flatMap { state, count in
         let done = ["SUCCESS", "SKIPPED", "FAILURE"].contains(state)
         return (0..<count).map { ["__typename": "CheckRun", "name": "ci / \(state.lowercased()) \($0)", "status": done ? "COMPLETED" : state,
                                   "conclusion": done ? state : NSNull()] as [String: Any] }
     }
-    if let review { nodes.append(["__typename": "StatusContext", "context": "workloads-review", "state": review]) }
+    if let review { nodes.append(["__typename": "StatusContext", "context": name, "state": review]) }
     var commit: [String: Any] = ["statusCheckRollup": ["state": rollup, "contexts": [
         "checkRunCountsByState": counts(runs), "statusContextCountsByState": counts(statuses), "nodes": Array(nodes.prefix(30))]]]
-    if let review { commit["status"] = ["review0": ["state": review]] }
+    if let review { commit["status"] = ["review\(GitHubQuery.reviewChecks.firstIndex(of: name) ?? GitHubQuery.reviewChecks.count)": ["state": review]] }
     let node: [String: Any] = ["__typename": "PullRequest", "url": "https://github.com/a/workloads/pull/1", "number": 1, "title": "T",
                                "author": ["login": "alex"], "repository": ["nameWithOwner": "a/workloads"],
                                "commits": ["nodes": [["commit": commit]]]]
@@ -178,10 +179,19 @@ private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String:
     #expect(waits.checks == .passed && waits.checkRuns.map(\.name) == ["ci / success 0"])
     #expect(waits.checkCount == .init(passed: 1))
     #expect(try checkedPR("PENDING", runs: ["SUCCESS": 1, "QUEUED": 1], statuses: ["PENDING": 1], review: "PENDING").checks == .running)
-    #expect(try checkedPR("FAILURE", runs: [:], statuses: ["FAILURE": 1], review: "FAILURE").checks == .failed)
+    #expect(try checkedPR("FAILURE", runs: [:], statuses: ["FAILURE": 1], review: "FAILURE").checks == GitHubItem.Checks.none)
     #expect(try checkedPR("PENDING", runs: [:], statuses: ["PENDING": 1], review: "PENDING").checks == GitHubItem.Checks.none)
     // No review check: GitHub's rollup stands.
     #expect(try checkedPR("PENDING", runs: ["SUCCESS": 1], statuses: ["PENDING": 1]).checks == .running)
+}
+
+@Test func githubMoonLandingReviewLeftOut() throws {
+    // Failing until someone reviews, it stands for the review as workloads-review does (T-944).
+    let waits = try checkedPR("FAILURE", runs: ["SUCCESS": 3], statuses: ["FAILURE": 1], review: "FAILURE", named: "require-moon-landing-review")
+    #expect(waits.checks == .passed && waits.checkCount == .init(passed: 3))
+    #expect(!waits.checkRuns.contains { $0.name == "require-moon-landing-review" })
+    #expect(try checkedPR("FAILURE", runs: ["SUCCESS": 2, "FAILURE": 1], statuses: ["FAILURE": 1], review: "FAILURE",
+                          named: "require-moon-landing-review").checks == .failed)
 }
 
 @Test func githubReviewCheckPastThirtyChecks() throws {
@@ -195,7 +205,8 @@ private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String:
 
 @Test func githubAsksReviewChecksByName() {
     let query = GitHubQuery.queries(linked: []).joined()
-    #expect(query.contains(#"review0: context(name: "workloads-review") { state }"#) && query.contains("checkRunCountsByState"))
+    #expect(query.contains(#"review0: context(name: "workloads-review") { state }"#)
+            && query.contains(#"review1: context(name: "require-moon-landing-review") { state }"#) && query.contains("checkRunCountsByState"))
 }
 
 @Test func githubErrorsAndQuery() {

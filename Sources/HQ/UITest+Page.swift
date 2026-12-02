@@ -192,6 +192,24 @@ extension UITest {
         let columns = ["inbox", "files", "artifacts"].map(column)
         await check("PR, file and artifact rows show their date in one column, the same place in their cards",
                     columns.allSatisfy { $0 != nil } && Set(columns).count == 1, "\(columns.map { $0 ?? "none" })")
+        // T-946: a review someone else approved says "Waiting for you" in the pill's column, never wider over the title.
+        let approved = (model.prInbox[.review] ?? []).joined().first { $0.review == .approved && model.waitsForReview($0) }
+        let widths = { model.prInbox.values.joined().joined().compactMap { ui.anchorFrame("pill:\($0.url)").map { Int($0.width.rounded()) } } }
+        await ui.until(3) { approved.flatMap { ui.anchorFrame("pill:\($0.url)") } != nil }
+        await check("every PR row's pill keeps its column, a review someone else approved too",
+                    approved.flatMap { ui.anchorFrame("pill:\($0.url)") } != nil && !widths().isEmpty
+                    && Set(widths()) == [Int(Metric.rowStatus.rounded())],
+                    "approved \(approved.map { "#\($0.number)" } ?? "none"), widths \(widths()), column \(Metric.rowStatus)")
+        // T-945: an open PR's pill starts with its review's seal, inside its column; a Replies row's has none.
+        let rows = model.prInbox.values.joined().joined().filter { ui.anchorFrame("pill:\($0.url)") != nil }
+        let sealed = rows.filter { $0.kind == .pullRequest && $0.state == .open && ($0.mine || $0.reviewRequested || $0.reviewedByMe) }
+        let wrong = rows.filter { item in
+            let seal = ui.anchorFrame("seal:\(item.url)"), pill = ui.anchorFrame("pill:\(item.url)")
+            guard sealed.contains(item) else { return seal != nil }
+            return seal.map { !(pill?.insetBy(dx: -0.5, dy: -0.5).contains($0) ?? false) } ?? true
+        }
+        await check("every open PR row's pill starts with its review's seal, inside its 176 pt column; a reply's has none",
+                    !sealed.isEmpty && wrong.isEmpty, "sealed \(sealed.map(\.number)), wrong \(wrong.map(\.number))")
     }
 
     /// Five rows per PR card at rest (T-767): the seed's six-PR stack in Yours is cut after its fourth, Show 4 More shows the rest.

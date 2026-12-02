@@ -279,19 +279,6 @@ struct GitHubStateIcon: View {
         }
     }
 
-    /// Its status as a symbol after its number on a task's card (2026-11-10): approved, changes requested or checks
-    /// failed, a draft. Merged and closed say it with their own icon; in review, nothing.
-    static func statusMark(_ item: GitHubItem) -> (icon: KitIcon, color: NSColor)? {
-        guard item.kind == .pullRequest else { return nil }
-        switch item.state {
-        case .merged, .closed: return nil
-        case .draft: return (.pending, Ink.secondaryTextNS)
-        case .open:
-            if item.checks == .failed || item.review == .changesRequested { return (.checkFailed, Ink.failedNS) }
-            return item.review == .approved ? (.checkPassed, Ink.doneNS) : nil
-        }
-    }
-
     static func label(_ url: String, _ item: GitHubItem?) -> String {
         let kind = isIssue(url, item) ? "Issue" : "Pull request"
         guard let item else { return kind }
@@ -488,16 +475,24 @@ struct StatePill: View {
 
     let text: String
     let tone: Tone
+    /// A PR's review seal before its words (T-945), and what names it in UI checks.
+    var seal: (icon: KitIcon, color: NSColor)? = nil
+    var sealAnchor = ""
 
     var body: some View {
-        Text(text)
-            .kitType(.secondary)
-            .fontWeight(tone == .quiet ? .regular : .semibold)
-            .foregroundStyle(foreground)
-            .lineLimit(1)
-            .padding(.horizontal, Space.sm)
-            .frame(height: Metric.chipHeight + 2)
-            .background(fill, in: Capsule())
+        HStack(spacing: Space.xs) {
+            if let seal {
+                seal.icon.image(Metric.iconMark).foregroundStyle(Color(nsColor: seal.color)).uiTestAnchor(sealAnchor)
+            }
+            Text(text)
+                .fontWeight(tone == .quiet ? .regular : .semibold)
+                .foregroundStyle(foreground)
+                .lineLimit(1)
+        }
+        .kitType(.secondary)
+        .padding(.horizontal, Space.sm)
+        .frame(height: Metric.chipHeight + 2)
+        .background(fill, in: Capsule())
     }
 
     private var foreground: AnyShapeStyle {

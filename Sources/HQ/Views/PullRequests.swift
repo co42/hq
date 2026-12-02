@@ -562,13 +562,13 @@ struct PRRow: View, Equatable {
                     PRByline(item: item, on: on)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // A pill longer than its column grows left, over the title's room: its whole text shows (T-941).
-                StatePill(text: model.reviewText(item), tone: tone(waits: waits))
-                    .frame(minWidth: Metric.rowStatus, alignment: .trailing)
-                    .layoutPriority(1)
+                StatePill(text: model.reviewText(item), tone: tone(waits: waits), seal: seal(waits: waits), sealAnchor: "seal:\(item.url)")
+                    .help(model.prDetails(item))
+                    .frame(width: Metric.rowStatus, alignment: .trailing)
+                    .uiTestAnchor("pill:\(item.url)")
                 NewCommentsMark(url: item.url, new: model.newActivity(item), now: model.now)
                     .frame(width: Metric.rowNew, alignment: .leading)
-                ChecksGlyph(item: item, failing: model.failingChecks(item))
+                ChecksGlyph(item: item, failing: model.failingChecks(item), help: model.prDetails(item))
                     .frame(width: Metric.rowChecks, alignment: .leading)
                 let date = model.prDate(item)
                 ItemDate(what: date.what, date: date.at)
@@ -605,8 +605,7 @@ struct PRRow: View, Equatable {
             }
         }
         if item.reviewRequested || item.reviewedByMe {
-            // Approved by someone else, it still asks for the user's review (T-941).
-            if waits { return item.review == .approved ? "\(by("Approved")) · waiting for you" : "Waiting for you" }
+            if waits { return "Waiting for you" }
             if item.myReview == .approved { return "Approved by you" }
             if item.review == .approved { return by("Approved") }
             if item.myReview == .changesRequested { return "You asked for changes" }
@@ -615,7 +614,7 @@ struct PRRow: View, Equatable {
         if item.state == .draft { return "Draft" }
         switch item.review {
         case .approved: return by("Approved")
-        case .changesRequested: return by("Changes requested")
+        case .changesRequested: return "Changes requested"
         case .required, .none: return "Review required"
         }
     }
@@ -625,6 +624,12 @@ struct PRRow: View, Equatable {
     static func date(_ item: GitHubItem) -> (what: String, at: Date) {
         if item.mine { return ("Updated", item.updatedAt) }
         return item.reviewRequestedAt.map { ("Review asked", $0) } ?? item.myReviewAt.map { ("Reviewed", $0) } ?? ("Updated", item.updatedAt)
+    }
+
+    /// The review's seal before the pill's words, as on the PR's chip (T-945): an open PR the user wrote or reviews.
+    private func seal(waits: Bool) -> (icon: KitIcon, color: NSColor)? {
+        guard item.kind == .pullRequest, item.state == .open, item.mine || item.reviewRequested || item.reviewedByMe else { return nil }
+        return PRMark.seal(item, waits: waits)
     }
 
     /// The pill's color: orange while it waits for the user; on theirs, red for changes requested, green once approved.
