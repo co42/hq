@@ -9,7 +9,7 @@
 - Tasks: an open story's card is one line, title first; its progress line shows only folded or filtered, in the status glyph's tooltip otherwise. Every story card has the same padding on its four sides. On a narrow window a card's tags, then its project, hide before its title is cut; its tooltip names them.
 - Quick Open: a Top Hit, then three per kind, whole words before scattered letters ("retry" no longer finds "registry" first); Show All under a kind's header or Tab; closed sessions in a group of their own, Resume on ⌘Return, which works from the field again.
 - Files and Artifacts each take their own height.
-- Fixes: rows that land off their place after a change are put back, and the log says what change it was; a dropped task's row view no longer stays below the list; search keystrokes got faster (a date formatter per row).
+- Fixes: rows that land off their place after a change are put back, and the log says what change it was; a dropped task's row view no longer stays below the list; search keystrokes got faster (a date formatter per row); Closed Sessions no longer re-sorts every session at each clock tick, which froze the page for seconds on a busy Mac; the outline no longer redraws its header while the window lays it out, which could crash HQ.
 
 ## v20.2 · 2026-12-02 · Days in doing, dates in a column (plugin 20.2)
 
