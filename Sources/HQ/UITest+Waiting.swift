@@ -53,8 +53,8 @@ extension UITest {
         await ui.until(2) { ui.anchor(key) != nil }
         await ui.click(ui.anchor(key))
         await ui.until(2) { ui.popoverWindow("reminders-popover") != nil }
-        await check("a click on a reminder opens the Reminders popover on it", model.remindersShown && model.reminderSelection == reminder.id
-                    && ui.popoverWindow("reminders-popover") != nil, "\(model.remindersShown), \(String(describing: model.reminderSelection))")
+        await check("a click on a reminder opens the Reminders popover on it", model.remindersShown && model.reminderShown == reminder.id
+                    && ui.popoverWindow("reminders-popover") != nil, "\(model.remindersShown), \(String(describing: model.reminderShown))")
         model.remindersShown = false
         await ui.settle(0.3)
         model.notices.removeAll { $0.id == reminder.id }

@@ -28,11 +28,11 @@ extension AppModel {
     }
 
     /// ⌘J, a reminder's mark, its face in who waits or its banner: the popover, on that reminder.
-    func showReminders(selecting id: UUID? = nil) {
+    func showReminders(on id: UUID? = nil) {
         showWindow()
         if !Store.background { NSApp.activate() }
         closeModal()
-        reminderSelection = id
+        reminderShown = id
         remindersShown = true
     }
 
@@ -59,7 +59,7 @@ extension AppModel {
         let what = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !what.isEmpty else { return }
         let row = remind(what, at: due, level: important ? .important : .update, project: shownProject)
-        reminderSelection = row.id
+        reminderShown = row.id
     }
 }
 

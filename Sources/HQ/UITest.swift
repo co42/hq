@@ -161,7 +161,7 @@ enum UITest {
         model.selectedItem = nil
         model.focusedTask = nil
         model.remindersShown = false
-        model.reminderSelection = nil
+        model.reminderShown = nil
         SlackClipboard.testText = nil
         SlackClipboard.testChange += 1
         model.undoManager?.removeAllActions()
