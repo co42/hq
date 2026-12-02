@@ -397,6 +397,11 @@ final class AppModel {
     var reasonFocus: Int?
     /// Rename… (T-905): the session whose window edits its name in place.
     var renamingSession: String?
+    /// The inline field that has the keyboard and whose Escape drops what's typed (a new project, a tag, a blocked reason):
+    /// HQ's key handling clears it before the field ends editing, which would keep it (T-912).
+    var escapeDrops: UUID?
+    /// New Project… in a project picker: the picker that shows its field (T-912).
+    var namingProject: UUID?
     /// Where the outline puts the keyboard after its next update.
     var outlineFocus: OutlineFocus?
     /// A PR opened from a notification at its review or comment: the PR's URL and the page to load (T-328).
