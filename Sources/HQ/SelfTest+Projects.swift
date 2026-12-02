@@ -222,10 +222,15 @@ extension SelfTest {
         _ = agent("project edit", ["project": "Edge", "rename": "CDN"])
         let task = cdn[0]
         model.setProject(task, "Scratch")
-        check("hq project delete without --yes says what would move", agent("project delete", ["project": "Scratch"])["wouldDelete"] as? String == "Scratch"
-              && model.task(task)?.project == "Scratch")
+        let scratch = model.remind("Scratch reminder", at: .now.addingTimeInterval(3600), level: .update, project: "Scratch").id
+        let would = agent("project delete", ["project": "Scratch"])
+        check("hq project delete without --yes says what would move, its reminders too", would["wouldDelete"] as? String == "Scratch"
+              && (would["text"] as? String)?.contains(" sessions and 1 reminder move to") == true
+              && model.task(task)?.project == "Scratch", would["text"] as? String ?? "\(would)")
         _ = agent("project delete", ["project": "Scratch", "into": "Home", "yes": "true"])
-        check("hq project delete --into --yes moves them", model.task(task)?.project == "Home")
+        check("hq project delete --into --yes moves them, its reminders too", model.task(task)?.project == "Home"
+              && model.notices.first { $0.id == scratch }?.project == "Home")
+        model.notices.removeAll { $0.id == scratch }
         model.setProject(task, "CDN")
     }
 }

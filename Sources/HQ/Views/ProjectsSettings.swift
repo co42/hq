@@ -216,10 +216,9 @@ private struct DeleteProjectSheet: View {
     @State private var target = ""
 
     var body: some View {
-        let use = model.projectUse(name)
         VStack(alignment: .leading, spacing: Space.md) {
             Text("Delete \(name)?").kitType(.titleStrong)
-            Text("Its \(use.tasks) open task\(use.tasks == 1 ? "" : "s"), \(use.files) file\(use.files == 1 ? "" : "s"), \(use.artifacts) artifact\(use.artifacts == 1 ? "" : "s") and \(use.sessions) session\(use.sessions == 1 ? "" : "s") move to the project below. Its folders and repositories go with it. Undo puts it all back.")
+            Text("Its \(model.projectUseText(name)) move to the project below. Its folders and repositories go with it. Undo puts it all back.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Picker("Move them to", selection: $target) {
