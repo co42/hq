@@ -244,7 +244,7 @@ enum SeedData {
         model.setup = SetupStatus(pluginInstalled: true, ghosttyAllowed: true, vaultPath: SetupStatus.defaultVault,
                                   ghPath: "/opt/homebrew/bin/gh", githubAccount: "alex")
         model.seen = [:]
-        // A ping, a due important reminder, two for later (T-893).
+        // A ping, a due important reminder (on the Reminders button: T-919), two for later (T-893).
         let pr418 = gh + "registry/pull/418", pr80 = gh + "image-sync/pull/80"
         model.noticeStore = NoticeStore(notices: [
             Notice(kind: .session, level: .important, source: s8, text: "Push progress works on a 10 GB image. Watch it run before I merge?",

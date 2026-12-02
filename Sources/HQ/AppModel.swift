@@ -855,9 +855,9 @@ final class AppModel {
         let fresh = PageCounts(self)
         if fresh != counts { counts = fresh }
         if fresh.mood != mood { mood = fresh.mood }
-        let count = fresh.needs
-        MenuBarIcon.shared.update(count: count, blinks: fresh.breathes)
-        let badge = count > 0 ? "\(count)" : nil
+        // The menu bar's one count: who waits and the reminders due; the Dock's, who waits alone (T-919).
+        MenuBarIcon.shared.update(needs: fresh.needs, due: fresh.due, blinks: fresh.breathes)
+        let badge = fresh.needs > 0 ? "\(fresh.needs)" : nil
         if NSApp?.dockTile.badgeLabel != badge { NSApp?.dockTile.badgeLabel = badge }
     }
 }
