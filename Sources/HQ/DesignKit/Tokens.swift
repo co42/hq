@@ -351,6 +351,8 @@ nonisolated enum Metric {
     static var rowChecks: CGFloat { 36 * Zoom.factor }
     /// A PR row's new comments: a bubble and how many (T-893).
     static var rowNew: CGFloat { 32 * Zoom.factor }
+    /// The rows' date column, before the key: "9m", "3h", "2d" (T-939).
+    static var rowDate: CGFloat { 32 * Zoom.factor }
     /// The toolbar's Reminders popover (T-893): its width, and how tall its list grows before it scrolls.
     static var remindersWidth: CGFloat { 360 * Zoom.factor }
     static var remindersHeight: CGFloat { 420 * Zoom.factor }

@@ -9,6 +9,8 @@ extension UITest {
     static func pageFixes(_ model: AppModel, _ ui: Driver) async {
         await stackPastFive(model, ui)
         await scenario(model, ui)
+        await dateColumns(model, ui)
+        await scenario(model, ui)
         await keysPastFive(model, ui)
         await scenario(model, ui)
         await capsAtTwenty(model, ui)
@@ -167,6 +169,29 @@ extension UITest {
     private static func typeInSheet(_ ui: Driver, _ text: String) async {
         (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         await ui.settle(0.2)
+    }
+
+    /// PR, file and artifact rows show their date in one column (T-939): the same distance from their card's right edge.
+    private static func dateColumns(_ model: AppModel, _ ui: Driver) async {
+        model.search = ""
+        if model.listedFiles.isEmpty { _ = model.addFile(title: "Dated note") }
+        if model.listedArtifacts.isEmpty { _ = model.importArtifact(URL(string: "https://claude.ai/artifact/uitest-dated")!, title: "Dated page") }
+        await ui.settle(0.5)
+        let pr = model.sectionRoutes(.pullRequests).first, file = model.listedFiles.first, artifact = model.listedArtifacts.first
+        guard let pr, let file, let artifact else {
+            return await check("a PR, a file and an artifact", false, "\(model.sectionRoutes(.pullRequests).count) PRs, \(model.listedFiles.count) files, \(model.listedArtifacts.count) artifacts")
+        }
+        let keys = ["inbox": pr.selectionKey, "files": ModalRoute.file(file.id).selectionKey, "artifacts": ModalRoute.artifact(artifact.id).selectionKey]
+        // How far each card's date column ends from the card's right edge.
+        // Where each card's date column starts and ends, from the card's right edge.
+        let column = { (card: String) -> String? in
+            guard let date = ui.anchorFrame("date:\(keys[card]!)"), let frame = ui.anchorFrame("card:\(card)") else { return nil }
+            return "\(Int((frame.maxX - date.minX).rounded()))–\(Int((frame.maxX - date.maxX).rounded()))"
+        }
+        await ui.until(3) { ["inbox", "files", "artifacts"].allSatisfy { column($0) != nil } }
+        let columns = ["inbox", "files", "artifacts"].map(column)
+        await check("PR, file and artifact rows show their date in one column, the same place in their cards",
+                    columns.allSatisfy { $0 != nil } && Set(columns).count == 1, "\(columns.map { $0 ?? "none" })")
     }
 
     /// Five rows per PR card at rest (T-767): the seed's six-PR stack in Yours is cut after its fourth, Show 4 More shows the rest.

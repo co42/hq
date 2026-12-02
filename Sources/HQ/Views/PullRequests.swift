@@ -137,10 +137,10 @@ struct PRInbox: View {
         .uiTestAnchor("card:inbox")
     }
 
-    /// "1 reply · 1 to review · 5 to fix · 1 to merge", and under All "· 3 waiting on others".
+    /// "1 reply · 1 to review · 5 to fix · 1 to merge", then under Active "· 2 waiting for review", under All "· 3 waiting on others".
     private func summary(_ count: (PRGroupKind) -> Int) -> String {
         [(PRGroupKind.replies, count(.replies) == 1 ? "reply" : "replies"), (.review, "to review"), (.fix, "to fix"), (.merge, "to merge"),
-         (.waiting, "waiting on others")].compactMap { kind, words in
+         (.waitingReview, "waiting for review"), (.waiting, "waiting on others")].compactMap { kind, words in
             count(kind) > 0 ? "\(count(kind)) \(words)" : nil
         }.joined(separator: " · ")
     }
@@ -261,7 +261,7 @@ private struct PRStack: View {
 /// The inbox's groups (DESIGN.md §6, T-868): what the user does next with each PR; Replies, a mention or a reply on
 /// something outside the others, while it's new (T-893).
 enum PRGroupKind: String, CaseIterable {
-    case replies, review, fix, merge, waiting, drafts
+    case replies, review, fix, merge, waitingReview, waiting, drafts
 
     var title: String {
         switch self {
@@ -269,6 +269,7 @@ enum PRGroupKind: String, CaseIterable {
         case .review: "Review"
         case .fix: "Fix"
         case .merge: "Merge"
+        case .waitingReview: "Waiting for review"
         case .waiting: "Waiting on others"
         case .drafts: "Drafts"
         }
@@ -280,7 +281,7 @@ enum PRGroupKind: String, CaseIterable {
         case .review: Ink.needsYou
         case .fix: Ink.failed
         case .merge: Ink.done
-        case .waiting, .drafts: Ink.quietMark
+        case .waitingReview, .waiting, .drafts: Ink.quietMark
         }
     }
 
@@ -299,12 +300,12 @@ enum PRCards {
 
 /// The page's cards and groups of rows, each opened past its first five on its own: the inbox's groups, files, artifacts.
 enum RowCard: String {
-    case replies, review, fix, merge, waiting, drafts, files, artifacts
+    case replies, review, fix, merge, waitingReview, waiting, drafts, files, artifacts
 
     /// What its rows are, for the tooltip of "Show N More".
     var rows: String {
         switch self {
-        case .replies, .review, .fix, .merge, .waiting, .drafts: "pull request"
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: "pull request"
         case .files: "file"
         case .artifacts: "artifact"
         }
@@ -345,34 +346,42 @@ extension AppModel {
 
     /// Which group of the inbox a PR goes in (T-868): one the user reviews, Review while it waits for them, else Waiting on
     /// others; one of theirs, Fix for changes requested or failed checks, Merge once approved with its checks done, else
-    /// Waiting on others; a draft, Drafts.
-    func prGroup(_ item: GitHubItem) -> PRGroupKind {
+    /// Waiting on others, under Active Waiting for review while it waits for one (T-936); a draft, Drafts.
+    func prGroup(_ item: GitHubItem, under filter: PRFilter? = nil) -> PRGroupKind {
         if item.state == .draft { return .drafts }
         if !item.mine || item.reviewRequested { return waitsForReview(item) && !dismissed(item) ? .review : .waiting }
         if item.review == .changesRequested || item.checks == .failed { return .fix }
         if item.review == .approved, item.checks != .running { return .merge }
-        return .waiting
+        return (filter ?? prFilter) == .active && item.review != .approved && !dismissed(item) ? .waitingReview : .waiting
     }
 
     /// The inbox: each group's stacks, a stack in its base's group, the latest asked or updated first; Waiting on others only
-    /// under All. Stacks are read among the PRs the user reviews, and among theirs, apart (T-570).
-    var prInbox: [PRGroupKind: [[GitHubItem]]] { inbox(searched(reviewRequests), searched(ownPullRequests), searched(prReplies)) }
+    /// under All, Waiting for review only under Active. Stacks are read among the PRs the user reviews, and among theirs, apart (T-570).
+    var prInbox: [PRGroupKind: [[GitHubItem]]] { prInbox(under: prFilter) }
 
     /// The PRs Waiting on others that Active leaves out, the search aside: the empty inbox's link to All (T-902).
     var prWaitingAside: Int {
         guard prFilter == .active else { return 0 }
-        return (GitHubItem.stacks(reviewRequests) + GitHubItem.stacks(ownPullRequests)).filter { prGroup($0[0]) == .waiting }.joined().count
+        return prListed(under: .all) - prListedCount
     }
 
     /// The PRs the inbox lists, the search aside: the section's count.
-    var prListedCount: Int { inbox(reviewRequests, ownPullRequests, prReplies).values.joined().joined().count }
+    var prListedCount: Int { prListed(under: prFilter) }
 
-    private func inbox(_ reviewed: [GitHubItem], _ own: [GitHubItem], _ replies: [GitHubItem]) -> [PRGroupKind: [[GitHubItem]]] {
+    private func prListed(under filter: PRFilter) -> Int { prInbox(under: filter, searched: false).values.joined().joined().count }
+
+    /// The inbox under a filter: what the page shows, and what `hq ls prs` lists without the search (T-941).
+    func prInbox(under filter: PRFilter, searched narrow: Bool = true) -> [PRGroupKind: [[GitHubItem]]] {
+        let pick = { (items: [GitHubItem]) in narrow ? self.searched(items) : items }
+        return inbox(pick(reviewRequests), pick(ownPullRequests(under: filter)), pick(prReplies), under: filter)
+    }
+
+    private func inbox(_ reviewed: [GitHubItem], _ own: [GitHubItem], _ replies: [GitHubItem], under filter: PRFilter) -> [PRGroupKind: [[GitHubItem]]] {
         let reviews = GitHubItem.stacks(reviewed), yours = GitHubItem.stacks(own)
         func date(_ stack: [GitHubItem]) -> Date { stack[0].mine && !stack[0].reviewRequested ? stack[0].updatedAt : stack[0].reviewAskedAt }
         var groups: [PRGroupKind: [(Int, [GitHubItem])]] = [:]
-        for (index, stack) in (reviews + yours).enumerated() { groups[prGroup(stack[0]), default: []].append((index, stack)) }
-        if prFilter == .active { groups[.waiting] = nil }
+        for (index, stack) in (reviews + yours).enumerated() { groups[prGroup(stack[0], under: filter), default: []].append((index, stack)) }
+        if filter == .active { groups[.waiting] = nil }
         return groups.mapValues { stacks in
             stacks.sorted { (date($0.1), -$0.0) > (date($1.1), -$1.0) }.map(\.1)
         }.merging(replies.isEmpty ? [:] : [.replies: replies.map { [$0] }]) { mine, _ in mine }
@@ -381,7 +390,7 @@ extension AppModel {
     /// A filter narrows the card: it shows every row it leaves.
     func cardFiltered(_ card: RowCard) -> Bool {
         switch card {
-        case .replies, .review, .fix, .merge, .waiting, .drafts: !search.isEmpty
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: !search.isEmpty
         case .files, .artifacts: filesFiltered
         }
     }
@@ -389,7 +398,7 @@ extension AppModel {
     /// Every row of a card, shown or not, top to bottom.
     func cardRoutes(_ card: RowCard) -> [ModalRoute] {
         switch card {
-        case .replies, .review, .fix, .merge, .waiting, .drafts: prStacks(card).joined().map { .github($0.url) }
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: prStacks(card).joined().map { .github($0.url) }
         case .files: listedFiles.map { .file($0.id) }
         case .artifacts: listedArtifacts.map { .artifact($0.id) }
         }
@@ -481,20 +490,28 @@ struct RowLead<Faces: View, Icon: View>: View {
     }
 }
 
-/// "registry #418 · julien · asked 2h ago". Its own view: the clock's tick redraws only this line.
+/// "registry #418 · julien", and "on #80" for a stacked PR; its date is in the row's date column (T-939).
 private struct PRByline: View {
     let item: GitHubItem
     /// The PR of its stack it's stacked on: "on #80".
     var on: Int?
-    @Environment(AppModel.self) private var model
 
     var body: some View {
-        let stacked = on.map { Text("on #\($0) · ").foregroundStyle(.primary) } ?? Text(verbatim: "")
-        Text("\(item.reference) · \(item.author) · \(stacked)\(model.replyLine(item) ?? PRRow.when(item, now: model.now))")
+        let stacked = on.map { Text(" · ") + Text("on #\($0)").foregroundStyle(.primary) } ?? Text(verbatim: "")
+        Text("\(item.reference) · \(item.author)\(stacked)")
             .kitType(.secondary)
             .foregroundStyle(.secondary)
             .lineLimit(1)
     }
+}
+
+/// A row's date column, read from the clock: its tick redraws only this.
+struct ItemDate: View {
+    let what: String
+    let date: Date
+    @Environment(AppModel.self) private var model
+
+    var body: some View { RowDate(what: what, date: date, now: model.now) }
 }
 
 /// A PR row: its title in the middle; its status and its task's key in fixed columns on the right.
@@ -545,12 +562,17 @@ struct PRRow: View, Equatable {
                     PRByline(item: item, on: on)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // A pill longer than its column grows left, over the title's room: its whole text shows (T-941).
                 StatePill(text: model.reviewText(item), tone: tone(waits: waits))
-                    .frame(width: Metric.rowStatus, alignment: .trailing)
+                    .frame(minWidth: Metric.rowStatus, alignment: .trailing)
+                    .layoutPriority(1)
                 NewCommentsMark(url: item.url, new: model.newActivity(item), now: model.now)
                     .frame(width: Metric.rowNew, alignment: .leading)
                 ChecksGlyph(item: item, failing: model.failingChecks(item))
                     .frame(width: Metric.rowChecks, alignment: .leading)
+                let date = model.prDate(item)
+                ItemDate(what: date.what, date: date.at)
+                    .uiTestAnchor("date:\(ModalRoute.github(item.url).selectionKey)")
                 ZStack(alignment: .trailing) {
                     Color.clear
                     if let task { KeyLabel(key: task.key) }
@@ -583,7 +605,8 @@ struct PRRow: View, Equatable {
             }
         }
         if item.reviewRequested || item.reviewedByMe {
-            if waits { return "Waiting for you" }
+            // Approved by someone else, it still asks for the user's review (T-941).
+            if waits { return item.review == .approved ? "\(by("Approved")) · waiting for you" : "Waiting for you" }
             if item.myReview == .approved { return "Approved by you" }
             if item.review == .approved { return by("Approved") }
             if item.myReview == .changesRequested { return "You asked for changes" }
@@ -597,11 +620,11 @@ struct PRRow: View, Equatable {
         }
     }
 
-    /// "asked 2h ago" in Reviews, "updated just now" in Yours.
-    static func when(_ item: GitHubItem, now: Date) -> String {
-        let (what, date): (String, Date) = item.mine ? ("updated", item.updatedAt)
-            : item.reviewRequestedAt.map { ("asked", $0) } ?? item.myReviewAt.map { ("reviewed", $0) } ?? ("updated", item.updatedAt)
-        return now.timeIntervalSince(date) < 60 ? "\(what) just now" : "\(what) \(Elapsed.short(from: date, to: now)) ago"
+    /// A PR's date (T-939): for one the user reviews, when their review was asked, else when they reviewed it; else its
+    /// last update.
+    static func date(_ item: GitHubItem) -> (what: String, at: Date) {
+        if item.mine { return ("Updated", item.updatedAt) }
+        return item.reviewRequestedAt.map { ("Review asked", $0) } ?? item.myReviewAt.map { ("Reviewed", $0) } ?? ("Updated", item.updatedAt)
     }
 
     /// The pill's color: orange while it waits for the user; on theirs, red for changes requested, green once approved.

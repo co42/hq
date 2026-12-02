@@ -155,7 +155,7 @@ extension AppModel {
     /// The rows a SwiftUI section shows, top to bottom, left card first: what its cards show.
     func sectionRoutes(_ section: PageSection) -> [ModalRoute] {
         let cards: [RowCard] = switch section {
-        case .pullRequests: [.replies, .review, .fix, .merge, .waiting, .drafts]
+        case .pullRequests: [.replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts]
         case .files: [.files, .artifacts]
         case .sessions, .tasks: []
         }
