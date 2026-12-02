@@ -102,7 +102,7 @@ enum Snapshot {
                 model.prFilter = .all
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
             },
-            // The Projects filter on (T-863): Registry and CDN hidden, "N of M" in the bell and New's glass (T-899).
+            // The Projects filter on (T-863): Registry and CDN hidden, "N of M" in New and Reminders' glass (T-899).
             Page(name: "cockpit-projects") { model in
                 reset(model)
                 model.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")])
@@ -117,6 +117,15 @@ enum Snapshot {
                 reset(model)
                 model.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")])
                 model.projectsOpen = true
+            },
+            // The Reminders popover past its height: the list scrolls, its bar at the popover's right edge (T-917).
+            Page(name: "cockpit-reminders-open", capture: .popover) { model in
+                reset(model)
+                for n in 1...8 {
+                    model.notices.append(Notice(kind: .reminder, level: .update, text: "Follow up on part \(n) of the rollout", links: n.isMultiple(of: 3) ? ["task:13"] : [],
+                                                at: seeded, dueAt: seeded.addingTimeInterval(Double(n) * 86_400)))
+                }
+                model.remindersShown = true
             },
             // Files open past twenty rows: they scroll inside the card, scrolled a little so both edges fade (T-527).
             Page(name: "cockpit-files-open") { model in
@@ -665,7 +674,7 @@ enum Snapshot {
                         case .sheet, .quickOpen, .popover: await captureRegion(of: main, to: path)
                         }
                         if page.capture == .quickOpen { AppDelegate.shared?.quickOpenPanel.dismiss() }
-                        if page.capture == .popover { model.projectsOpen = false }
+                        if page.capture == .popover { model.projectsOpen = false; model.remindersShown = false }
                         if page.capture == .sheet {
                             model.showSetup = false
                             model.closeModal()

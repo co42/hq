@@ -17,6 +17,12 @@ extension UITest {
         await ui.until(2) { ui.popoverWindow("reminder:\(later.id.uuidString)") != nil }
         await check("a click shows the popover, what's due and what comes later", ui.popoverWindow("reminders-popover") != nil
                     && ui.popoverWindow("reminder:\(due.id.uuidString)") != nil && ui.popoverWindow("reminder:\(later.id.uuidString)") != nil)
+        // T-917: the list scrolls edge to edge, its scroll bar at the popover's right edge.
+        func edge(_ name: String) -> CGFloat? {
+            UITest.anchors[name]?.compactMap(\.view).last { $0.window === ui.popoverWindow(name) }.map { $0.convert($0.bounds, to: nil).maxX }
+        }
+        await check("the list's scroll bar sits at the popover's right edge", edge("reminders-scroll").flatMap { scroll in
+            edge("reminders-popover").map { abs($0 - scroll) < 1 } } == true, "\(String(describing: edge("reminders-scroll"))) of \(String(describing: edge("reminders-popover")))")
         model.reminderSelection = due.id
         await ui.until(2) { ui.popoverWindow("reminder-done:\(due.id.uuidString)") != nil }
         await check("a selected row shows its actions", ui.popoverWindow("reminder-done:\(due.id.uuidString)") != nil)

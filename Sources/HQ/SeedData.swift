@@ -337,7 +337,17 @@ enum SeedData {
         """
     }
 
+    /// As claude.ai shows an artifact: its page in a sandboxed frame of another origin.
     static func artifactPage(_ artifact: ArtifactItem) -> String {
+        let page = artifactFrame(artifact).replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "\"", with: "&quot;")
+        return """
+            <!doctype html><meta charset="utf-8">
+            <style>html, body, iframe { margin: 0; width: 100%; height: 100%; border: 0; display: block; }</style>
+            <iframe sandbox="allow-scripts" srcdoc="\(page)"></iframe>
+            """
+    }
+
+    private static func artifactFrame(_ artifact: ArtifactItem) -> String {
         """
         <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
         <style>

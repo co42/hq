@@ -2,15 +2,15 @@ import AppKit
 import HQKit
 
 extension UITest {
-    /// The Projects filter (T-863): the toolbar's button after New; View › Projects ▸ with the same items, Default last, each
-    /// with its ⌥ Show Only; a project's item hides its cards, Show All brings them back.
+    /// The Projects filter (T-863): the toolbar's button between New and Reminders; View › Projects ▸ with the same items,
+    /// Default last, each with its ⌥ Show Only; a project's item hides its cards, Show All brings them back.
     static func projectsButton(_ model: AppModel, _ ui: Driver) async {
         model.closeModal()
         model.projectFilter = .all
         await ui.settle(0.5)
-        let projects = ui.anchor("projects")?.x ?? 0
-        await check("the Projects button sits after New, before who waits", projects > (ui.anchor("new")?.x ?? .infinity)
-                    && projects < (ui.anchor("waiting")?.x ?? .infinity))
+        let xs = ["new", "projects", "reminders"].map { ui.anchor($0)?.x ?? -1 } + [ui.anchor("waiting")?.x ?? .infinity]
+        await check("the toolbar reads New, Projects, Reminders, then who waits (T-920)",
+                    !xs.contains(-1) && xs == xs.sorted() && Set(xs).count == 4, "\(xs)")
         func menu() -> NSMenu? {
             let view = NSApp.mainMenu?.items.first { $0.title == "View" }?.submenu
             // As when the user opens it: SwiftUI brings its items up to date then.
@@ -118,7 +118,7 @@ extension UITest {
         await ui.settle(0.3)
     }
 
-    /// The button stays in the bell and New's glass in every state, at both widths; a long project name is cut (T-899).
+    /// The button stays in New and Reminders' glass in every state, at both widths; a long project name is cut (T-899).
     private static func projectsGlass(_ model: AppModel, _ ui: Driver) async {
         let long = "A project with a name long enough to crowd the toolbar"
         let links = model.projectLinks
@@ -148,7 +148,7 @@ extension UITest {
                 await ui.settle(0.6)
                 let frame = UITest.anchors["projects"]?.compactMap(\.view).last { $0.window === ui.window }?.frame ?? .zero
                 // The button: its words, their padding and the menu's own inset, a toolbar item's height.
-                await check("at \(Int(width)) pt, \(name), the Projects button sits in the bell and New's glass, a long name cut",
+                await check("at \(Int(width)) pt, \(name), the Projects button sits in New and Reminders' glass, a long name cut",
                             platter("projects") != nil && platter("projects") === platter("reminders") && platter("reminders") === platter("new")
                             && frame.width <= Metric.projectsLabel + 2 * Space.sm + Metric.sectionBarItem && frame.width < uncut,
                             "\(model.projectFilterLabel ?? "no label"), \(Int(frame.width)) pt wide, platters \(String(describing: platter("reminders")?.frame)) \(String(describing: platter("projects")?.frame))")
