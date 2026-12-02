@@ -97,6 +97,30 @@ extension SelfTest {
             check("a hook Claude Code kills (Esc, No, /exit) drops its prompt within a second (T-976)", dropped)
         }
 
+        // A plan: each Approve allows it and sets the session's mode as the terminal's choice does; feedback denies it with the text.
+        let plan = ##"{"plan":"# Plan\n\n1. Do it"}"##
+        let answers: [(PromptAnswer, String)] = [(.approve(.auto), "auto"), (.approve(.default), "default"), (.feedback("Smaller steps"), "")]
+        for (answer, mode) in answers {
+            _ = agent("hook", ["event": #"{"hook_event_name":"PreToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"ExitPlanMode","tool_input":\#(plan)}"#])
+            waiter = Waiter(request(id, "ExitPlanMode", plan))
+            let holding = await held(model, id)
+            let sent = holding.map { $0.kind == .plan && model.answer($0.id, with: answer) } ?? false
+            let done = await waiter.exit(within: 3)
+            let object = (try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any]
+            let decision = (object?["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any]
+            if mode.isEmpty {
+                check("a plan's feedback denies it with the user's text (T-976)",
+                      sent && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", done.printed)
+            } else {
+                let set = (decision?["updatedPermissions"] as? [[String: Any]])?.first
+                check("a plan's \(answer.line) allows it with its input and sets the session's mode to \(mode) (T-976)",
+                      sent && decision?["behavior"] as? String == "allow"
+                        && (decision?["updatedInput"] as? [String: Any])?["plan"] as? String == "# Plan\n\n1. Do it"
+                        && set?["type"] as? String == "setMode" && set?["mode"] as? String == mode && set?["destination"] as? String == "session",
+                      done.printed)
+            }
+        }
+
         // Another session's events go through while a prompt waits; a request HQ won't hold exits at once with nothing.
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))

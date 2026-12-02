@@ -250,3 +250,49 @@ struct QuestionForm: View {
         Binding { own[index] ?? "" } set: { own[index] = $0 }
     }
 }
+
+/// A plan HQ holds for its session (DESIGN.md §8, The answer form; T-976): the plan, what to change, and the terminal's two
+/// approvals as buttons. Return approves, or sends the feedback once there is some.
+struct PlanForm: View {
+    let prompt: PendingPrompt
+    @Environment(AppModel.self) private var model
+    @State private var feedback = ""
+
+    private var change: String { feedback.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            MarkdownSurface(text: prompt.plan ?? "")
+                .padding(Space.md)
+                .background(Ink.editor, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                .uiTestAnchor("answer-plan")
+            HStack(spacing: Space.sm) {
+                TextField("Tell Claude what to change", text: $feedback)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(sendBack)
+                    .uiTestAnchor("answer-feedback")
+                Button("Send Feedback", action: sendBack)
+                    .disabled(change.isEmpty)
+                    .help("Keep planning: Claude gets your text and revises the plan")
+                    .uiTestAnchor("answer-send-back")
+            }
+            HStack(spacing: Space.sm) {
+                Spacer(minLength: 0)
+                Button("Approve, Ask Before Edits") { model.answer(prompt.id, with: .approve(.default)) }
+                    .help("Claude starts, asking before each edit")
+                    .uiTestAnchor("answer-approve-ask")
+                Button("Approve") { model.answer(prompt.id, with: .approve(.auto)) }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(change.isEmpty ? .defaultAction : nil)
+                    .help("Claude starts in auto mode (Return)")
+                    .uiTestAnchor("answer-approve")
+            }
+        }
+        .uiTestAnchor("answer-form")
+    }
+
+    private func sendBack() {
+        guard !change.isEmpty else { return }
+        model.answer(prompt.id, with: .feedback(change))
+    }
+}

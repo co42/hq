@@ -98,7 +98,7 @@ extension PromptAnswer {
 
 extension AppModel {
     /// What HQ answers today; the others stay the terminal's.
-    static let answerable: Set<PendingPrompt.Kind> = [.question]
+    static let answerable: Set<PendingPrompt.Kind> = [.question, .plan]
 
     /// A PermissionRequest from `hq hook --answer`: HQ holds it when it can answer it. Its id, nil to let the terminal answer.
     func openPrompt(_ json: Data, for event: HookEvent) -> UUID? {

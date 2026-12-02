@@ -859,7 +859,9 @@ struct SessionModal: View {
                     }
                 }
             case .waiting(.plan):
-                if let path = session.planPath {
+                if let prompt = model.prompt(of: session.id), prompt.kind == .plan {
+                    PlanForm(prompt: prompt).id(prompt.id)
+                } else if let path = session.planPath {
                     Group {
                         if let plan = model.diskTexts[path]?.text {
                             MarkdownSurface(text: plan)

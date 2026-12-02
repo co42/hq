@@ -37,5 +37,36 @@ extension UITest {
         await check("the window says Sent with the answers", model.answerNotes[asks] == .sent("12 3 · S, L") && ui.anchor("answer-note-line") != nil)
         await check("the form's keys go with it", model.answerKeys == nil)
         model.closeModal()
+
+        // A plan: Return in its feedback field sends the feedback, never an approval; Approve sets auto mode.
+        let plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"
+        let event = ##"{"hook_event_name":"PermissionRequest","session_id":"\##(plans)","cwd":"/tmp","tool_name":"ExitPlanMode","tool_input":{"plan":"# Cache budget\n\n1. Measure"}}"##
+        var plan = SelfTest.Waiter(event)
+        await check("HQ holds the seed session's plan", model.prompt(of: plans)?.kind == .plan, within: 3)
+        model.open(.session(plans))
+        await check("its window shows the plan with Approve", ui.anchor("answer-plan") != nil && ui.anchor("answer-approve") != nil)
+        await ui.click(await ui.steadyAnchor("answer-feedback"), inSheet: true)
+        await ui.type("Smaller steps")
+        await ui.key(.return)
+        var sent = await plan.exit(within: 3)
+        var decision = Self.decision(sent.printed)
+        await check("Return in the feedback field sends the feedback, not an approval", sent.exited
+                    && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", sent.printed)
+        await check("the window says the feedback went", model.answerNotes[plans] == .sent("Sent back: Smaller steps") && ui.anchor("answer-approve") == nil)
+        plan = SelfTest.Waiter(event)
+        await check("a new plan replaces the Sent line with its form", ui.anchor("answer-approve") != nil, within: 3)
+        await ui.click(await ui.steadyAnchor("answer-approve"), inSheet: true)
+        sent = await plan.exit(within: 3)
+        decision = Self.decision(sent.printed)
+        await check("Approve allows the plan in auto mode", sent.exited && decision?["behavior"] as? String == "allow"
+                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto", sent.printed)
+        await check("the window says Approved", model.answerNotes[plans] == .sent("Approved, auto mode"))
+        model.closeModal()
+    }
+
+    /// The decision a waiting hook printed.
+    private static func decision(_ printed: String) -> [String: Any]? {
+        let object = (try? JSONSerialization.jsonObject(with: Data(printed.utf8))) as? [String: Any]
+        return (object?["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any]
     }
 }
