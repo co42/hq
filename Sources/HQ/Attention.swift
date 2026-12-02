@@ -61,6 +61,12 @@ extension AppModel {
         isDismissed(item) ? "Dismissed" : PRRow.reviewText(item, waits: waitsForReview(item))
     }
 
+    /// The review pill's tooltip: who approved a review that still waits for the user (T-946), else its words.
+    func reviewHelp(_ item: GitHubItem) -> String {
+        guard waitsForReview(item), item.review == .approved, !item.reviewers.isEmpty else { return reviewText(item) }
+        return "Approved by \(item.reviewers.joined(separator: ", ")); your review is still asked"
+    }
+
     func githubItem(_ url: String?) -> GitHubItem? {
         guard let url, let github else { return nil }
         if githubIndex == nil { githubIndex = Dictionary(github.items.enumerated().map { ($1.url, $0) }, uniquingKeysWith: { first, _ in first }) }

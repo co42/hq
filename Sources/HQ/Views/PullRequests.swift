@@ -562,10 +562,10 @@ struct PRRow: View, Equatable {
                     PRByline(item: item, on: on)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // A pill longer than its column grows left, over the title's room: its whole text shows (T-941).
                 StatePill(text: model.reviewText(item), tone: tone(waits: waits))
-                    .frame(minWidth: Metric.rowStatus, alignment: .trailing)
-                    .layoutPriority(1)
+                    .help(model.reviewHelp(item))
+                    .frame(width: Metric.rowStatus, alignment: .trailing)
+                    .uiTestAnchor("pill:\(item.url)")
                 NewCommentsMark(url: item.url, new: model.newActivity(item), now: model.now)
                     .frame(width: Metric.rowNew, alignment: .leading)
                 ChecksGlyph(item: item, failing: model.failingChecks(item))
@@ -605,8 +605,7 @@ struct PRRow: View, Equatable {
             }
         }
         if item.reviewRequested || item.reviewedByMe {
-            // Approved by someone else, it still asks for the user's review (T-941).
-            if waits { return item.review == .approved ? "\(by("Approved")) · waiting for you" : "Waiting for you" }
+            if waits { return "Waiting for you" }
             if item.myReview == .approved { return "Approved by you" }
             if item.review == .approved { return by("Approved") }
             if item.myReview == .changesRequested { return "You asked for changes" }

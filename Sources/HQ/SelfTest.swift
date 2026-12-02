@@ -1248,12 +1248,14 @@ enum SelfTest {
         model.prFilter = .all
         let all = model.reviewRequests
         let inbox = model.prInbox
-        // T-941: a review approved by someone else that still asks for the user's stays in Review under Active, its pill says both.
+        // T-941: a review approved by someone else that still asks for the user's stays in Review under Active; T-946: its pill
+        // says "Waiting for you", its tooltip who approved it.
         let approvedWaiting = (activeInbox[.review] ?? []).joined().filter { $0.review == .approved && model.waitsForReview($0) }
-        check("Active shows a review someone else approved that waits for the user, in Review, \"Approved by noor · waiting for you\"",
+        check("Active shows a review someone else approved that waits for the user, in Review, \"Waiting for you\", approved by noor in its tooltip",
               active.map(\.url) == all.map(\.url) && approvedWaiting.map(\.number) == [436]
-              && model.reviewText(approvedWaiting[0]) == "Approved by noor · waiting for you",
-              "\(active.count) of \(all.count), approved and waiting in Review: \(approvedWaiting.map { "#\($0.number) \(model.reviewText($0))" })")
+              && model.reviewText(approvedWaiting[0]) == "Waiting for you"
+              && model.reviewHelp(approvedWaiting[0]) == "Approved by noor; your review is still asked",
+              "\(active.count) of \(all.count), approved and waiting in Review: \(approvedWaiting.map { "#\($0.number) \(model.reviewText($0)) (\(model.reviewHelp($0)))" })")
         check("Active leaves out Waiting on others, All shows it", activeInbox[.waiting] == nil && inbox[.waiting]?.isEmpty == false
               && [PRGroupKind.review, .fix, .merge].allSatisfy { kind in
                   Set((activeInbox[kind] ?? []).joined().map(\.url)).isSubset(of: (inbox[kind] ?? []).joined().map(\.url)) },

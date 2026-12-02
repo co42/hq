@@ -192,6 +192,14 @@ extension UITest {
         let columns = ["inbox", "files", "artifacts"].map(column)
         await check("PR, file and artifact rows show their date in one column, the same place in their cards",
                     columns.allSatisfy { $0 != nil } && Set(columns).count == 1, "\(columns.map { $0 ?? "none" })")
+        // T-946: a review someone else approved says "Waiting for you" in the pill's column, never wider over the title.
+        let approved = (model.prInbox[.review] ?? []).joined().first { $0.review == .approved && model.waitsForReview($0) }
+        let widths = { model.prInbox.values.joined().joined().compactMap { ui.anchorFrame("pill:\($0.url)").map { Int($0.width.rounded()) } } }
+        await ui.until(3) { approved.flatMap { ui.anchorFrame("pill:\($0.url)") } != nil }
+        await check("every PR row's pill keeps its column, a review someone else approved too",
+                    approved.flatMap { ui.anchorFrame("pill:\($0.url)") } != nil && !widths().isEmpty
+                    && Set(widths()) == [Int(Metric.rowStatus.rounded())],
+                    "approved \(approved.map { "#\($0.number)" } ?? "none"), widths \(widths()), column \(Metric.rowStatus)")
     }
 
     /// Five rows per PR card at rest (T-767): the seed's six-PR stack in Yours is cut after its fourth, Show 4 More shows the rest.
