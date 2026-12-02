@@ -82,17 +82,17 @@ extension SelfTest {
         // Its search (T-744): every word, in a name, a task's key or title, a role or a folder; a match keeps the rows above it.
         groups = model.closedGroups
         func search(_ query: String) -> [String] {
-            model.closedGroups(groups, matching: query).groups.flatMap { [$0.head.id] + ($0.searched ? $0.rows.map(\.session.id) : []) }
+            model.closedGroups(matching: query).groups.flatMap { [$0.head.id] + ($0.searched ? $0.rows.map(\.session.id) : []) }
         }
         model.link(task: 45, session: helper)
-        let byTask = model.closedGroups(groups, matching: "t-45 forms")
+        let byTask = model.closedGroups(matching: "t-45 forms")
         check("Closed Sessions' search finds a session by its task's key, open under its team's top session, counting the match only",
               search("t-45 forms") == [lead, helper] && byTask.found == 1, "\(search("t-45 forms")) \(byTask.found)")
         model.unlink(task: 45, session: helper)
         check("by its role and its folder, every word; a top session found alone stays folded", search("leader forms-lead") == [lead]
-              && model.closedGroups(groups, matching: "worker forms").found == 2, "\(search("leader forms-lead")) \(search("worker forms"))")
+              && model.closedGroups(matching: "worker forms").found == 2, "\(search("leader forms-lead")) \(search("worker forms"))")
         check("and nothing for words no session has, every team folded when empty",
-              search("zzzz qqqq").isEmpty && search(" ") == groups.map(\.head.id) && model.closedGroups(groups, matching: " ").found == model.closedSessions.count)
+              search("zzzz qqqq").isEmpty && search(" ") == groups.map(\.head.id) && model.closedGroups(matching: " ").found == model.closedSessions.count)
 
         await undoStep(model)
         // Roles edited in place: a rename follows to the sessions that have it; Cancel writes nothing.

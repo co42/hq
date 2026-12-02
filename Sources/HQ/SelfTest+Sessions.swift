@@ -401,7 +401,11 @@ extension SelfTest {
         check("after /clear the session keeps its face, its name and its place on the grid",
               after?.face == before?.face && after?.name == "Push path" && after?.order == before?.order && after?.onGrid == true,
               "\(String(describing: after?.name)), order \(String(describing: after?.order)) vs \(String(describing: before?.order))")
-        check("the conversation before /clear goes to Closed Sessions", model.closedSessions.contains { $0.id == old })
+        // T-932: it doesn't show in Closed Sessions at rest, a search finds it.
+        check("the conversation before /clear is out of Closed Sessions at rest, a search finds it",
+              !model.closedSessions.contains { $0.id == old } && model.clearedSessions.contains { $0.id == old }
+              && model.closedGroups(matching: "push path").groups.contains { $0.head.id == old },
+              "closed \(model.closedSessions.contains { $0.id == old }), found \(model.closedGroups(matching: "push path").groups.map(\.head.name))")
         check("and its tasks not done come along", model.tasks(of: new).map(\.id).contains(45)
               && (done.map { !model.tasks(of: new).map(\.id).contains($0.id) } ?? true), "\(model.tasks(of: new).map(\.key))")
         // T-758: one entry per card on a task and a PR, never the conversation before /clear beside the one after it.

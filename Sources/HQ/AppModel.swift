@@ -585,7 +585,7 @@ final class AppModel {
     @ObservationIgnored var gridCache: (versions: [Int], grid: [SessionItem.ID])?
     @ObservationIgnored var sessionTreeCache: (versions: [Int], tree: SessionTree)?
     /// Closed Sessions, by the same versions and the clock.
-    @ObservationIgnored var closedCache: (versions: [Int], recent: Date, closed: [SessionItem.ID])?
+    @ObservationIgnored var closedCache: (versions: [Int], recent: Date, closed: [SessionItem.ID], cleared: [SessionItem.ID])?
     /// The tasks each session works on, by tasks' version.
     @ObservationIgnored var sessionTasksCache: (version: Int, tasks: [String: [Int]])?
     /// Each item's project (`projectLookup`): emptied when what it reads changes.
@@ -1033,7 +1033,7 @@ final class MenuState: ObservableObject {
         set(\.projectsFiltered, model.projectFilter.isFiltering)
         set(\.projectNames, model.allProjects)
         set(\.reviewDrafts, model.reviewDrafts)
-        set(\.hasClosed, !model.closedSessions.isEmpty)
+        set(\.hasClosed, !model.closedSessions.isEmpty || !model.clearedSessions.isEmpty)
         set(\.zoom, model.zoom)
         let file: Bool = if case .file = model.modal { model.editingFile == nil } else { false }
         set(\.canEditFile, file)

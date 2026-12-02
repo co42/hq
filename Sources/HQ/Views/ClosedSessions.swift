@@ -10,10 +10,9 @@ struct ClosedSessionsModal: View {
     @State private var toggled: Set<String> = []
 
     var body: some View {
-        let groups = model.closedGroups
-        let shown = model.closedGroups(groups, matching: model.closedQuery)
+        let shown = model.closedGroups(matching: model.closedQuery)
         ModalPage {
-            field(count: model.closedSessions.count, found: shown.found)
+            field(count: model.searchableClosed.count, found: shown.found)
             // Open when HQ quit, gone at launch: all of them back in one click (T-505).
             let gone = model.reopenable
             if !gone.isEmpty {
@@ -155,9 +154,16 @@ struct ClosedGroup: Identifiable {
 }
 
 extension AppModel {
-    /// Closed Sessions as teams: each under its top session, the team that closed last first.
-    var closedGroups: [ClosedGroup] {
-        let closed = closedSessions
+    /// Closed Sessions at rest as teams: each under its top session, the team that closed last first.
+    var closedGroups: [ClosedGroup] { closedGroups(of: closedSessions) }
+
+    /// What a search looks in: the closed sessions and the conversations before /clear (T-932).
+    var searchableClosed: [SessionItem] {
+        (closedSessions + clearedSessions).sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
+    }
+
+    /// These closed sessions as teams, each under its top session, the team that closed last first.
+    func closedGroups(of closed: [SessionItem]) -> [ClosedGroup] {
         let ids = Set(closed.map(\.id))
         let tree = sessionTree
         // When each session, or one under it, last closed.
@@ -192,10 +198,11 @@ extension AppModel {
 
     /// The teams with every word of the query in a session's name, tasks' keys and titles, role or folder: found in its rows,
     /// the team shows open with those, each with the rows above it; found in its top session alone, folded as it was. And how
-    /// many closed sessions matched.
-    func closedGroups(_ groups: [ClosedGroup], matching query: String) -> (groups: [ClosedGroup], found: Int) {
+    /// many closed sessions matched. A search finds the conversations before /clear too; none shows at rest (T-932).
+    func closedGroups(matching query: String) -> (groups: [ClosedGroup], found: Int) {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return (groups, closedSessions.count) }
+        guard !words.isEmpty else { return (closedGroups, closedSessions.count) }
+        let groups = closedGroups(of: searchableClosed)
         var taskText: [String: String] = [:]
         for task in tasks where !task.sessions.isEmpty {
             for id in task.sessions { taskText[id, default: ""] += " \(task.key) \(task.title)" }
