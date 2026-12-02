@@ -614,7 +614,7 @@ struct PRRow: View, Equatable {
         if item.state == .draft { return "Draft" }
         switch item.review {
         case .approved: return by("Approved")
-        case .changesRequested: return by("Changes requested")
+        case .changesRequested: return "Changes requested"
         case .required, .none: return "Review required"
         }
     }

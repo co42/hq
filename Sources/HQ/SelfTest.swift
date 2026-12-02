@@ -1256,6 +1256,17 @@ enum SelfTest {
               && model.reviewText(approvedWaiting[0]) == "Waiting for you"
               && model.reviewHelp(approvedWaiting[0]) == "Approved by noor; your review is still asked",
               "\(active.count) of \(all.count), approved and waiting in Review: \(approvedWaiting.map { "#\($0.number) \(model.reviewText($0)) (\(model.reviewHelp($0)))" })")
+        // T-945: every pill's words fit whole beside its seal in the 176 pt column, at any window width; who asked for
+        // changes is in the tooltip.
+        let font = NSFont.systemFont(ofSize: KitType.secondary.nsFont.pointSize, weight: .semibold)
+        let pills = (model.github?.items ?? []).map { model.reviewText($0) }
+            + ["Waiting for you", "You asked for changes", "Approved by you", "Changes requested", "Review required", "Dismissed"]
+        let room = Metric.rowStatus - 2 * Space.sm - Metric.iconMark - Space.xs
+        let wide = pills.filter { ($0 as NSString).size(withAttributes: [.font: font]).width > room }
+        let changes = (model.github?.items ?? []).first { $0.mine && $0.review == .changesRequested }
+        check("every PR pill's words fit beside its seal; changes requested names who in its tooltip",
+              wide.isEmpty && changes.map { model.reviewText($0) == "Changes requested" && model.reviewHelp($0) == "Changes requested by theo" } == true,
+              "too wide for \(room) pt: \(wide); \(changes.map { "\(model.reviewText($0)) / \(model.reviewHelp($0))" } ?? "no PR with changes requested")")
         check("Active leaves out Waiting on others, All shows it", activeInbox[.waiting] == nil && inbox[.waiting]?.isEmpty == false
               && [PRGroupKind.review, .fix, .merge].allSatisfy { kind in
                   Set((activeInbox[kind] ?? []).joined().map(\.url)).isSubset(of: (inbox[kind] ?? []).joined().map(\.url)) },

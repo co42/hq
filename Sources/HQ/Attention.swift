@@ -61,10 +61,13 @@ extension AppModel {
         isDismissed(item) ? "Dismissed" : PRRow.reviewText(item, waits: waitsForReview(item))
     }
 
-    /// The review pill's tooltip: who approved a review that still waits for the user (T-946), else its words.
+    /// The review's line in a PR's tooltip: who approved a review that still waits for the user (T-946), who asked for
+    /// changes on theirs (T-945), else the pill's words.
     func reviewHelp(_ item: GitHubItem) -> String {
-        guard waitsForReview(item), item.review == .approved, !item.reviewers.isEmpty else { return reviewText(item) }
-        return "Approved by \(item.reviewers.joined(separator: ", ")); your review is still asked"
+        let text = reviewText(item), names = item.reviewers.joined(separator: ", ")
+        guard !names.isEmpty else { return text }
+        if waitsForReview(item), item.review == .approved { return "Approved by \(names); your review is still asked" }
+        return text == "Changes requested" ? "Changes requested by \(names)" : text
     }
 
     func githubItem(_ url: String?) -> GitHubItem? {
