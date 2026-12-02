@@ -13,26 +13,31 @@ struct RemindersPopover: View {
         let due = model.dueReminders, later = model.upcomingReminders
         VStack(alignment: .leading, spacing: Space.sm) {
             ReminderAdder()
+                .padding(.horizontal, Space.md)
             if due.isEmpty && later.isEmpty {
                 Text("No reminders")
                     .kitType(.callout)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: Metric.boxRow)
+                    .padding([.horizontal, .bottom], Space.md)
                     .uiTestAnchor("reminders-empty")
             } else {
+                // Edge to edge, its margins inside: the scroll bar at the popover's right edge, as the page's (T-917).
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         if !due.isEmpty { group("Due", due, urgent: model.urgentReminders) }
                         if !later.isEmpty { group("Upcoming", later, urgent: false) }
                     }
                     .padding(.top, Space.sm)
+                    .padding([.horizontal, .bottom], Space.md)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: Metric.remindersHeight)
+                .frame(maxHeight: Metric.remindersHeight + Space.md)
                 .fixedSize(horizontal: false, vertical: true)
+                .uiTestAnchor("reminders-scroll")
             }
         }
-        .padding(Space.md)
+        .padding(.top, Space.md)
         .frame(width: Metric.remindersWidth)
         .uiTestAnchor("reminders-popover")
     }
