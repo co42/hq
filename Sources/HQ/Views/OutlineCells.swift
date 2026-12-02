@@ -393,6 +393,17 @@ class LabelStripView: NSView {
     var naturalWidth: CGFloat { labels.isEmpty ? 0 : labels.map(width).reduce(0, +) + CGFloat(labels.count - 1) * Space.xs }
     var firstWidth: CGFloat { labels.first.map(width) ?? 0 }
 
+    /// How many chips its width shows whole, as drawn.
+    var shownCount: Int {
+        var x: CGFloat = 0
+        for (index, label) in labels.enumerated() {
+            x += width(label)
+            if x > bounds.width + 0.5 { return index }
+            x += Space.xs
+        }
+        return labels.count
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         var x: CGFloat = 0
         for label in labels {
@@ -995,7 +1006,10 @@ final class TaskCell: NSTableCellView {
         let editing = title.currentEditor() != nil
         let text = title.stringValue.isEmpty ? (title.placeholderString ?? "") : title.stringValue
         let natural = ceil((text as NSString).size(withAttributes: [.font: title.font ?? KitType.title.nsFont]).width) + Space.sm
-        let roomForLabels = labelsWidth > 0 ? min(labelsWidth + Space.sm, max(available - minimumTitle, 0)) : 0
+        // At rest the title keeps its whole width first: the tags hide, then the project (T-968); selected, or edited, the
+        // chips keep their room down to the title's minimum, so their clicks stay reachable.
+        let chipsFirst = editing || isSelectedRow
+        let roomForLabels = chipsFirst && labelsWidth > 0 ? min(labelsWidth + Space.sm, max(available - minimumTitle, 0)) : 0
         let titleWidth = editing ? min(max(natural, available - roomForLabels), available) : min(natural, available - roomForLabels)
         let titleHeight = ceil(title.intrinsicContentSize.height)
         title.frame = NSRect(x: x, y: centered(titleHeight), width: max(titleWidth, 40), height: titleHeight)
@@ -1006,8 +1020,9 @@ final class TaskCell: NSTableCellView {
             project.frame = NSRect(x: x, y: chipY, width: projectWidth, height: Metric.chipHeight)
             tagsX = project.frame.maxX + Space.xs
         }
-        labels.isHidden = tagsWidth == 0 || right - tagsX < labels.firstWidth
+        labels.isHidden = tagsWidth == 0 || (projectWidth > 0 && project.isHidden) || right - tagsX < labels.firstWidth
         if !labels.isHidden { labels.frame = NSRect(x: tagsX, y: chipY, width: min(tagsWidth, right - tagsX), height: Metric.chipHeight) }
+        title.toolTip = hiddenChipsTip(tagsShown: labels.isHidden ? 0 : labels.shownCount)
         // Under the first line: a Blocked reason, a folded story's progress.
         var below = top + line
         let underX = Self.titleX
@@ -1032,6 +1047,13 @@ final class TaskCell: NSTableCellView {
         }
         plate.frame = bounds
         plate.spots = plateSpots()
+    }
+
+    /// The whole title and the project and tags its line has no room for; none when all show.
+    private func hiddenChipsTip(tagsShown: Int) -> String? {
+        var hidden = project.isHidden ? [project.project].compactMap(\.self) : []
+        hidden += labels.labels.dropFirst(tagsShown).map { "#" + $0.text }
+        return hidden.isEmpty ? nil : title.stringValue + "\n" + hidden.joined(separator: " · ")
     }
 
     /// A spot per control on the first line, in its own shape (DESIGN.md §12, Hover).
