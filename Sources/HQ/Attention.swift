@@ -123,13 +123,10 @@ extension AppModel {
 
     // MARK: Pull requests
 
-    /// Reviews, as its filter shows them, without those the user set a reminder on for later.
+    /// Reviews, without those the user set a reminder on for later; the filter picks their groups (`prGroup`, T-941).
     var reviewRequests: [GitHubItem] {
         let reminded = inLater
-        return inShownProjects(allReviewRequests) { $0.pullRequest($1) }.filter { item in
-            guard !reminded.contains(item.url) else { return false }
-            return prFilter == .all || !item.approved
-        }
+        return inShownProjects(allReviewRequests) { $0.pullRequest($1) }.filter { !reminded.contains($0.url) }
     }
 
     /// The PRs something in Later is about, a reminder, a notification or the review itself: out of the Reviews list
@@ -156,9 +153,11 @@ extension AppModel {
             .sorted { ($0.updatedAt, $0.number) > ($1.updatedAt, $1.number) }
     }
 
-    /// Yours, as its filter shows them: dismissed ones only under All (T-818).
-    var ownPullRequests: [GitHubItem] {
-        inShownProjects(prFilter == .all ? allOwnPullRequests : allOwnPullRequests.filter { !dismissed($0) }) { $0.pullRequest($1) }
+    /// Yours, as the filter shows them: dismissed ones only under All (T-818).
+    var ownPullRequests: [GitHubItem] { ownPullRequests(under: prFilter) }
+
+    func ownPullRequests(under filter: PRFilter) -> [GitHubItem] {
+        inShownProjects(filter == .all ? allOwnPullRequests : allOwnPullRequests.filter { !dismissed($0) }) { $0.pullRequest($1) }
     }
 
     /// PRs a session opened, or whose branch and repository are the session's.

@@ -357,23 +357,31 @@ extension AppModel {
 
     /// The inbox: each group's stacks, a stack in its base's group, the latest asked or updated first; Waiting on others only
     /// under All, Waiting for review only under Active. Stacks are read among the PRs the user reviews, and among theirs, apart (T-570).
-    var prInbox: [PRGroupKind: [[GitHubItem]]] { inbox(searched(reviewRequests), searched(ownPullRequests), searched(prReplies)) }
+    var prInbox: [PRGroupKind: [[GitHubItem]]] { prInbox(under: prFilter) }
 
     /// The PRs Waiting on others that Active leaves out, the search aside: the empty inbox's link to All (T-902).
     var prWaitingAside: Int {
         guard prFilter == .active else { return 0 }
-        return (GitHubItem.stacks(reviewRequests) + GitHubItem.stacks(ownPullRequests)).filter { prGroup($0[0]) == .waiting }.joined().count
+        return prListed(under: .all) - prListedCount
     }
 
     /// The PRs the inbox lists, the search aside: the section's count.
-    var prListedCount: Int { inbox(reviewRequests, ownPullRequests, prReplies).values.joined().joined().count }
+    var prListedCount: Int { prListed(under: prFilter) }
 
-    private func inbox(_ reviewed: [GitHubItem], _ own: [GitHubItem], _ replies: [GitHubItem]) -> [PRGroupKind: [[GitHubItem]]] {
+    private func prListed(under filter: PRFilter) -> Int { prInbox(under: filter, searched: false).values.joined().joined().count }
+
+    /// The inbox under a filter: what the page shows, and what `hq ls prs` lists without the search (T-941).
+    func prInbox(under filter: PRFilter, searched narrow: Bool = true) -> [PRGroupKind: [[GitHubItem]]] {
+        let pick = { (items: [GitHubItem]) in narrow ? self.searched(items) : items }
+        return inbox(pick(reviewRequests), pick(ownPullRequests(under: filter)), pick(prReplies), under: filter)
+    }
+
+    private func inbox(_ reviewed: [GitHubItem], _ own: [GitHubItem], _ replies: [GitHubItem], under filter: PRFilter) -> [PRGroupKind: [[GitHubItem]]] {
         let reviews = GitHubItem.stacks(reviewed), yours = GitHubItem.stacks(own)
         func date(_ stack: [GitHubItem]) -> Date { stack[0].mine && !stack[0].reviewRequested ? stack[0].updatedAt : stack[0].reviewAskedAt }
         var groups: [PRGroupKind: [(Int, [GitHubItem])]] = [:]
-        for (index, stack) in (reviews + yours).enumerated() { groups[prGroup(stack[0]), default: []].append((index, stack)) }
-        if prFilter == .active { groups[.waiting] = nil }
+        for (index, stack) in (reviews + yours).enumerated() { groups[prGroup(stack[0], under: filter), default: []].append((index, stack)) }
+        if filter == .active { groups[.waiting] = nil }
         return groups.mapValues { stacks in
             stacks.sorted { (date($0.1), -$0.0) > (date($1.1), -$1.0) }.map(\.1)
         }.merging(replies.isEmpty ? [:] : [.replies: replies.map { [$0] }]) { mine, _ in mine }
@@ -546,8 +554,10 @@ struct PRRow: View, Equatable {
                     PRByline(item: item, on: on)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // A pill longer than its column grows left, over the title's room: its whole text shows (T-941).
                 StatePill(text: model.reviewText(item), tone: tone(waits: waits))
-                    .frame(width: Metric.rowStatus, alignment: .trailing)
+                    .frame(minWidth: Metric.rowStatus, alignment: .trailing)
+                    .layoutPriority(1)
                 NewCommentsMark(url: item.url, new: model.newActivity(item), now: model.now)
                     .frame(width: Metric.rowNew, alignment: .leading)
                 ChecksGlyph(item: item, failing: model.failingChecks(item))
@@ -584,7 +594,8 @@ struct PRRow: View, Equatable {
             }
         }
         if item.reviewRequested || item.reviewedByMe {
-            if waits { return "Waiting for you" }
+            // Approved by someone else, it still asks for the user's review (T-941).
+            if waits { return item.review == .approved ? "\(by("Approved")) · waiting for you" : "Waiting for you" }
             if item.myReview == .approved { return "Approved by you" }
             if item.review == .approved { return by("Approved") }
             if item.myReview == .changesRequested { return "You asked for changes" }
