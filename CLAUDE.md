@@ -4,7 +4,6 @@ Native macOS app (SwiftUI, AppKit where needed) that runs the user's day with Cl
 
 ## Rules
 
-- **Never look at, copy or model anything on claude-run**: code, UI, data model, words, skills. hq is built from the user's workflow and these docs only.
 - hq never owns a terminal. Sessions run in Ghostty; hq focuses or opens them through AppleScript.
 - Tasks and files are notes in the Obsidian vault and stay the source of truth. hq writes only the front matter keys it owns.
 - The app is the only writer of its store. The CLI and hooks go through its socket.
