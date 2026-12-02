@@ -296,6 +296,7 @@ Clicks that land nowhere, rows that vanish and crashes at these seams came back 
 | Where | Do | Because |
 |---|---|---|
 | An AppKit view hosted in the page (the outline, the session grid) | its container sets its frame in `layout`; never edge constraints | constraints stopped following the container: rows past an opened fold took no clicks (T-207) |
+| An AppKit view hosted only to measure or reach the window (`ClipWidth`, `WindowAccessor`, `noInitialFocus`) | its `hitTest` returns nil | a click on the page's empty space hit it, not the page (T-535) |
 | A table or collection inside SwiftUI's scroll view | its `enclosingScrollView` is nil; no scroll view of its own | it laid itself out to the page's scroll view and put cards past the edge (T-255) |
 | A control that acts on the press | AppKit takes the mouseDown and its release | a SwiftUI ancestor saw the mouseUp and unselected the row (b75d851) |
 | A single click beside a double-click | `ClickTarget` or `SelectOpen`, never `onTapGesture(count: 2)` | SwiftUI holds the single click for the double-click interval |

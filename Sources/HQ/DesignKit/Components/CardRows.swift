@@ -57,6 +57,8 @@ private struct OverlayScroller: NSViewRepresentable {
     final class Probe: NSView {
         private var watch: NSObjectProtocol?
 
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             apply()

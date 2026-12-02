@@ -324,6 +324,8 @@ struct WindowAccessor: NSViewRepresentable {
     final class Probe: NSView {
         var found: ((NSWindow) -> Void)?
 
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let window { DispatchQueue.main.async { self.found?(window) } }

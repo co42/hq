@@ -122,12 +122,18 @@ extension UITest {
         await ui.settle(0.3)
         await check("a card selected unselects the PR", model.selectedSession == grid.ids[0] && model.selectedItem == nil && model.selectedSection == .sessions,
               model.selectedItem ?? "-")
-        // The Sessions header, between its title and its buttons: nothing there.
-        let gridFrame = collection.convert(collection.bounds, to: nil)
-        await ui.click(NSPoint(x: gridFrame.midX, y: gridFrame.maxY + Space.md + 12))
-        await ui.until { model.selectedSession == nil }
-        await tableCheck(ui, "a click on nothing unselects everything", model.selectedSession == nil && model.selectedItem == nil && model.selectedSection == nil
-                   && collection.selectionIndexPaths.isEmpty, "\(model.selectedSession ?? "-") \(String(describing: model.selectedSection))")
+        for (spot, point) in ui.emptySpots(collection) {
+            grid.collectionView(collection, didSelectItemsAt: [IndexPath(item: 0, section: 0)])
+            await ui.settle(0.3)
+            guard let at = point() else { await check("a spot with nothing on it: \(spot)", false); continue }
+            let off = ui.offThePage(at)
+            await check("a click on nothing lands on the page: \(spot)", off == nil, off ?? "")
+            await ui.click(at)
+            await ui.until { model.selectedSession == nil }
+            await tableCheck(ui, "a click on nothing unselects everything: \(spot)", model.selectedSession == nil && model.selectedItem == nil
+                       && model.selectedSection == nil && collection.selectionIndexPaths.isEmpty,
+                       "\(model.selectedSession ?? "-") \(String(describing: model.selectedSection))")
+        }
         model.selectSection(nil)
         await ui.settle(0.3)
         await check("with nothing selected, no card stays selected", model.selectedSession == nil && collection.selectionIndexPaths.isEmpty)
@@ -3091,6 +3097,50 @@ extension Driver {
         item.view.scrollToVisible(item.view.bounds)
         let frame = item.view.convert(item.view.bounds, to: nil)
         return NSPoint(x: frame.minX + frame.width * 0.4, y: frame.midY)
+    }
+
+    /// The page's spots with nothing on them, each scrolled clear of the toolbar when asked for, in window coordinates.
+    func emptySpots(_ collection: NSCollectionView) -> [(String, () -> NSPoint?)] {
+        func card(_ index: Int) -> NSRect? {
+            guard index < collection.numberOfItems(inSection: 0), let view = collection.item(at: IndexPath(item: index, section: 0))?.view else { return nil }
+            view.scrollToVisible(view.bounds.insetBy(dx: 0, dy: -Driver.overlayClearance))
+            window.layoutIfNeeded()
+            return view.convert(view.bounds, to: nil)
+        }
+        return [
+            ("Sessions' header, between its title and its buttons", {
+                guard let buttons = self.anchor("roles-button") else { return nil }
+                return NSPoint(x: buttons.x - Space.xxl - Metric.headerControl, y: buttons.y)
+            }),
+            ("the page's margin", {
+                guard let first = card(0), let column = self.anchorFrame("page-column"), column.minX >= Space.md else { return nil }
+                return NSPoint(x: column.minX / 2, y: first.midY)
+            }),
+            ("between two cards", {
+                guard let first = card(0), let next = card(1) else { return nil }
+                return next.minX > first.maxX ? NSPoint(x: (first.maxX + next.minX) / 2, y: first.midY) : NSPoint(x: first.midX, y: (first.minY + next.maxY) / 2)
+            }),
+            ("between Sessions and Pull Requests", {
+                guard card(collection.numberOfItems(inSection: 0) - 1) != nil else { return nil }
+                let grid = collection.convert(collection.bounds, to: nil)
+                return NSPoint(x: grid.midX, y: grid.minY - (Space.xxl + Space.xs) / 2)
+            }),
+        ]
+    }
+
+    /// What a click at a page point lands on when it isn't the page's: the toolbar over it, a control, a card or a row, or
+    /// one of HQ's own AppKit views, which takes the click from the page's tap (the grid's gaps unselect on their own).
+    func offThePage(_ point: NSPoint) -> String? {
+        guard let hit = hitView(point) else { return "nothing" }
+        guard let content = window.contentView, hit.isDescendant(of: content) else { return "\(Swift.type(of: hit)), over the page" }
+        if hit is SessionGrid.CardCollection { return nil }
+        if Bundle(for: Swift.type(of: hit)) == Bundle.main { return "\(Swift.type(of: hit)), HQ's own view" }
+        var view: NSView? = hit
+        while let next = view {
+            if next is NSControl || next is SessionGrid.CardView || next is NSTableRowView { return "\(Swift.type(of: next))" }
+            view = next.superview
+        }
+        return nil
     }
 
     func cardLocal(_ collection: NSCollectionView, _ index: Int) -> NSPoint {
