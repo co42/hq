@@ -324,7 +324,7 @@ private struct SectionBar: View {
     }
 }
 
-/// The toolbar (DESIGN.md §3), one row: New, Projects and Reminders, the section bar in the middle while it fits, the
+/// The toolbar (DESIGN.md §3), one row: New, Projects and Reminders each on its own glass, the section bar in the middle while it fits, the
 /// search on the trailing side.
 struct CockpitToolbar: ToolbarContent {
     let tops: SectionTops
@@ -359,11 +359,12 @@ struct CockpitToolbar: ToolbarContent {
             .uiTestAnchor("new")
             .help("New task (⌘N), file, session or reminder (⌃⌘R)")
         }
-        // The Projects filter (T-863): in New and Reminders' glass, filtering or not (T-899).
+        // The Projects filter (T-863): a glass of its own, so New and Reminders each take theirs (T-927).
         ToolbarItem(id: "projects", placement: .navigation) {
             ProjectsButton()
                 .id(zoom)
         }
+        .sharedBackgroundVisibility(.hidden)
         // The reminders, due ones counted, in a popover (T-893), last in the group (T-920).
         ToolbarItem(id: "reminders", placement: .navigation) {
             RemindersButton(due: model.counts.due) { model.remindersShown.toggle() }

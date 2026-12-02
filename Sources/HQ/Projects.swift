@@ -307,11 +307,17 @@ extension AppModel {
         }
     }
 
-    /// The Projects button's words while filtered: the one project's name, else "3 of 7"; nil while every one shows.
-    var projectFilterLabel: String? {
+    /// What the Projects button shows beside its glyph while filtered (T-927): how many show, or the one project's name.
+    enum ProjectsLabel: Equatable {
+        case count(Int)
+        case one(String)
+    }
+
+    /// The Projects button's label while filtered; nil while every project shows.
+    var projectFilterLabel: ProjectsLabel? {
         guard projectFilter.isFiltering else { return nil }
-        let rows = projectRows, shown = rows.filter(\.shown)
-        return shown.count == 1 ? shown[0].name : "\(shown.count) of \(rows.count)"
+        let shown = projectRows.filter(\.shown)
+        return shown.count == 1 ? .one(shown[0].name) : .count(shown.count)
     }
 
     /// A click on a project in the Projects menu: shown, it hides; hidden, it shows.

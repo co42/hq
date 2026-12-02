@@ -58,6 +58,7 @@ retired=(
   'hq-tasks' 'the hq skill: plugin 0.10.0 merged them'
   'under the task'"'"'s row' 'on the task'"'"'s card (v13)'
   'Exit code 4' 'nothing: hq opens HQ, sessions never met it'
+  'in New and Reminders'"'"' glass' 'each on its own glass (T-927)'
   'notification center' 'who waits, the Reminders popover, a PR'"'"'s new comments (T-893)'
   'Needs You' 'who waits (T-893)'
   'Go › Notifications' 'Go › Reminders (T-893)'
