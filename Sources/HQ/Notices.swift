@@ -58,20 +58,18 @@ struct PageCounts: Equatable {
     var mood: SkyMood { needs > 0 ? .needsYou : .calm }
 }
 
-/// One face in the toolbar's who waits (DESIGN.md §3): a session that waits or pinged, or a due important reminder.
+/// One face in the toolbar's who waits (DESIGN.md §3): a session that waits or pinged.
 struct WaitingItem: Identifiable, Equatable {
+    /// Nil for a ping whose session HQ doesn't know, which shows its tile.
     var session: SessionItem?
-    /// Its badge: the session's wait, a ping; nil for a reminder, which shows its tile.
-    var glyph: SessionGlyphKind?
+    /// Its badge: the session's wait, or a ping.
+    var glyph: SessionGlyphKind
     var at: Date
     var pings: [Notice] = []
 
     var id: String { session.map { "session:\($0.id)" } ?? pings.first.map { "notice:\($0.id.uuidString)" } ?? "" }
 
-    var name: String {
-        if let session { return session.name }
-        return glyph == nil ? "Reminder" : "Claude"
-    }
+    var name: String { session?.name ?? "Claude" }
 
     /// What it asks: the session's reason while it waits, else the latest ping's text.
     var what: String {
@@ -180,9 +178,9 @@ extension AppModel {
     }
 
     /// Who waits and the menu bar's mark breathe until the user looks after the latest of them: HQ comes to the front,
-    /// or a face is clicked.
+    /// or a face is clicked. Reminders stay out (T-919).
     var waitsBreathe: Bool {
-        let latest = (blockedSessions.map(\.status.since) + shownNotices.filter { $0.level == .important && unread($0) }.map(\.at)).max()
+        let latest = (blockedSessions.map(\.status.since) + shownNotices.filter { $0.kind == .session && $0.level == .important && unread($0) }.map(\.at)).max()
         return latest.map { $0 > noticeStore.waitsSeenAt } ?? false
     }
 
@@ -192,17 +190,17 @@ extension AppModel {
         noticeStore.waitsSeenAt = .now
     }
 
-    /// Who waits on the user, for the toolbar (DESIGN.md §3, T-655): the sessions that wait, the unread pings and the due
-    /// important reminders, newest first; one item per session, its wait over its pings. Reviews stay out.
+    /// Who waits on the user, for the toolbar (DESIGN.md §3, T-655): the sessions that wait and the unread pings, newest
+    /// first; one item per session, its wait over its pings. Reviews and reminders stay out: their own buttons count them (T-919).
     var waitingItems: [WaitingItem] {
         var items = blockedSessions.map { WaitingItem(session: $0, glyph: SessionGlyphKind($0.status), at: $0.status.since) }
-        for notice in shownNotices.filter({ $0.level == .important && unread($0) && $0.kind != .github }).sorted(by: { $0.at > $1.at }) {
+        for notice in shownNotices.filter({ $0.kind == .session && $0.level == .important && unread($0) }).sorted(by: { $0.at > $1.at }) {
             let session = notice.kind == .session ? self.session(notice.source) : nil
             if let session, let index = items.firstIndex(where: { $0.session?.id == session.id }) {
                 items[index].pings.append(notice)
                 items[index].at = max(items[index].at, notice.at)
             } else {
-                items.append(WaitingItem(session: session, glyph: notice.kind == .reminder ? nil : .ping, at: notice.at, pings: [notice]))
+                items.append(WaitingItem(session: session, glyph: .ping, at: notice.at, pings: [notice]))
             }
         }
         return items.sorted { $0.at > $1.at }
@@ -240,8 +238,6 @@ extension AppModel {
             open(session.id)
         } else if let session = item.session {
             open(.session(session.id))
-        } else {
-            showReminders(on: item.pings.first?.id)
         }
     }
 

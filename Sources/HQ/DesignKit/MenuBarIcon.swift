@@ -1,12 +1,13 @@
 import AppKit
 
 /// HQ's mark in the menu bar (DESIGN.md §3): the app icon's ring and dot, seen from any app. While something needs the
-/// user it turns orange with the count beside it, and blinks until they open the center. A click opens its menu.
+/// user it turns orange with the count beside it (who waits and the reminders due), and blinks until they look. A click
+/// opens its menu.
 @MainActor
 final class MenuBarIcon: NSObject {
     static let shared = MenuBarIcon()
     private var item: NSStatusItem?
-    private var shown: (count: Int, blinks: Bool)?
+    private var shown: (needs: Int, due: Int, blinks: Bool)?
 
     /// A click opens `menu` (T-325).
     func show(menu: NSMenu) {
@@ -16,17 +17,30 @@ final class MenuBarIcon: NSObject {
         item.button?.imagePosition = .imageLeading
         item.button?.wantsLayer = true
         self.item = item
-        update(count: 0, blinks: false)
+        let last = shown ?? (0, 0, false)
+        shown = nil
+        update(needs: last.needs, due: last.due, blinks: last.blinks)
     }
 
-    func update(count: Int, blinks: Bool) {
-        guard let button = item?.button, shown?.count != count || shown?.blinks != blinks else { return }
-        shown = (count, blinks)
+    /// One count beside the mark: who waits and the reminders due (T-919). Kept before the mark shows, drawn once it does.
+    func update(needs: Int, due: Int, blinks: Bool) {
+        guard shown.map({ $0 != (needs, due, blinks) }) ?? true else { return }
+        shown = (needs, due, blinks)
+        guard let button = item?.button else { return }
+        let count = needs + due
         button.image = Self.mark(color: count > 0 ? Ink.needsYouNS : nil)
         button.attributedTitle = Self.countTitle(count)
-        button.toolTip = count > 0 ? "\(count) need\(count == 1 ? "s" : "") you: open HQ's notifications" : "HQ: nothing needs you"
-        button.setAccessibilityLabel(count > 0 ? "HQ, \(count) need you" : "HQ")
+        let what = Self.summary(needs: needs, due: due)
+        button.toolTip = what.map { "\($0): open HQ" } ?? "HQ: nothing needs you"
+        button.setAccessibilityLabel(what.map { "HQ, \($0)" } ?? "HQ")
         if count > 0 && blinks { blink(button) } else { button.layer?.removeAnimation(forKey: "blink") }
+    }
+
+    /// "2 need you, 1 reminder due", nil when nothing does.
+    static func summary(needs: Int, due: Int) -> String? {
+        let parts = [needs > 0 ? "\(needs) need\(needs == 1 ? "s" : "") you" : nil, due > 0 ? "\(due) reminder\(due == 1 ? "" : "s") due" : nil]
+        let text = parts.compactMap(\.self).joined(separator: ", ")
+        return text.isEmpty ? nil : text
     }
 
     /// On the render server, as a card breathes: from bright to faint and back until the user opens the center.
@@ -51,6 +65,9 @@ final class MenuBarIcon: NSObject {
     }
 
     var blinking: Bool { item?.button?.layer?.animation(forKey: "blink") != nil }
+
+    /// The count beside the mark, nil before it shows.
+    var count: Int? { shown.map { $0.needs + $0.due } }
 
     /// The app icon's ring and dot (Icon/AppIcon.icon, a 1024 canvas whose shapes span 240 to 784), 16 pt in an 18 pt
     /// square: a template image that follows the menu bar, or drawn in `color`.

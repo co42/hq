@@ -69,11 +69,11 @@ struct WaitingFaces: View {
 
     static func menuImage(_ item: WaitingItem) -> NSImage {
         if let session = item.session { return FaceArt.image(session.face, size: Metric.faceMenu, ended: !session.isRunning) }
-        return (item.glyph == nil ? KitIcon.reminder : KitIcon.bellFill).nsImage ?? NSImage()
+        return KitIcon.bellFill.nsImage ?? NSImage()
     }
 }
 
-/// One face, its glyph as a badge; a reminder or a ping with no session shows its tile.
+/// One face, its glyph as a badge; a ping with no session shows its tile.
 private struct WaitingFace: View {
     let item: WaitingItem
 
@@ -81,7 +81,7 @@ private struct WaitingFace: View {
         if let session = item.session {
             SessionFace(waiting: session, glyph: item.glyph)
         } else {
-            KindTile(icon: item.glyph == nil ? .reminder : .bellFill, tint: Ink.needsYou, size: Metric.faceWaiting)
+            KindTile(icon: .bellFill, tint: Ink.needsYou, size: Metric.faceWaiting)
         }
     }
 }

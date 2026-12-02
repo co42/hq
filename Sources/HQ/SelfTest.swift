@@ -103,9 +103,9 @@ enum SelfTest {
     // MARK: Notifications
 
     private static func noticeChecks(_ model: AppModel) async {
-        check("who waits counts sessions that wait, pings and due important reminders, never a review (T-893)",
+        check("who waits counts sessions that wait and pings, never a review nor a reminder (T-893, T-919)",
               !model.waitingReviews.isEmpty && model.waitingCount == model.waitingItems.count
-                && model.waitingItems.contains { $0.session == nil && $0.pings.first?.text == "Call noor about the GPU quota" }
+                && !model.waitingItems.contains { $0.pings.contains { $0.kind == .reminder } } && !model.dueReminders.isEmpty
                 && !model.waitingItems.contains { item in model.waitingReviews.contains { item.id.contains($0.url) } },
               "\(model.waitingReviews.count) reviews, \(model.waitingCount) waiting")
         // T-319: a review request stays orange in the Review group until reviewed; Dismiss puts it away until it changes.
@@ -195,11 +195,21 @@ enum SelfTest {
         }
         let reminder = model.remind("Call noor", at: .now.addingTimeInterval(-1), level: .important, links: ["task:13"])
         model.fireDue()
-        check("a due important reminder waits on the user, with a banner", model.waitingItems.contains { $0.pings.first?.id == reminder.id }
-              && model.ghosttyLog.contains { $0.hasPrefix("banner Reminder: Call noor") })
+        // T-919: a due reminder counts on the Reminders button and the menu bar mark, not in who waits nor on the Dock.
+        let counted = PageCounts(model)
+        check("a due important reminder gives a banner and counts on Reminders, not in who waits (T-919)",
+              !model.waitingItems.contains { $0.pings.contains { $0.id == reminder.id } } && model.dueReminders.contains { $0.id == reminder.id }
+              && counted.needs == model.waitingItems.count && counted.due == model.dueReminders.count
+              && model.ghosttyLog.contains { $0.hasPrefix("banner Reminder: Call noor") }, "\(counted.needs) waiting, \(counted.due) due")
+        model.syncMenuSoon()
+        model.flushMenu()
+        check("the menu bar mark counts who waits and the reminders due, the Dock who waits alone",
+              MenuBarIcon.shared.count == counted.needs + counted.due && NSApp.dockTile.badgeLabel == (counted.needs > 0 ? "\(counted.needs)" : nil),
+              "mark \(String(describing: MenuBarIcon.shared.count)), Dock \(String(describing: NSApp.dockTile.badgeLabel))")
+        check("the menu bar mark's tooltip says both counts", MenuBarIcon.summary(needs: 2, due: 1) == "2 need you, 1 reminder due"
+              && MenuBarIcon.summary(needs: 0, due: 3) == "3 reminders due" && MenuBarIcon.summary(needs: 0, due: 0) == nil)
         model.setDone(reminder.id, true)
-        check("Done completes it: it leaves who waits and Due", !model.waitingItems.contains { $0.pings.first?.id == reminder.id }
-              && !model.dueReminders.contains { $0.id == reminder.id })
+        check("Done completes it: it leaves Due", !model.dueReminders.contains { $0.id == reminder.id })
         model.setDone(reminder.id, false)
         check("and undone, it's due again", model.dueReminders.contains { $0.id == reminder.id })
         model.snooze(reminder.id, until: .now.addingTimeInterval(3600))

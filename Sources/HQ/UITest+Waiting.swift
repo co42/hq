@@ -3,17 +3,17 @@ import HQKit
 
 extension UITest {
     /// The toolbar's who waits (T-655): the faces of what waits on the user, newest first, three then "+n", reviews out;
-    /// a click focuses the session's terminal and reads its pings, a reminder opens the Reminders popover on it (T-893); nothing when
-    /// nothing waits.
+    /// a click focuses the session's terminal and reads its pings; due reminders stay on the Reminders button (T-919); nothing
+    /// when nothing waits.
     static func waitingFaces(_ model: AppModel, _ ui: Driver) async {
         model.closeModal()
         await ui.settle(0.5)
         let items = model.waitingItems
-        await check("who waits holds every waiting session, ping and due important reminder, newest first, and no review",
+        await check("who waits holds every waiting session and unread ping, newest first, and no review",
                     items.count > Metric.waitingShown && !model.waitingReviews.isEmpty
                         && model.blockedSessions.allSatisfy { session in items.contains { $0.session?.id == session.id } }
                         && items.map(\.at) == items.map(\.at).sorted(by: >)
-                        && model.notices.filter { $0.level == .important && $0.readAt == nil && ($0.dueAt ?? .distantPast) <= .now }
+                        && model.notices.filter { $0.kind == .session && $0.level == .important && $0.readAt == nil }
                             .allSatisfy { notice in items.contains { $0.pings.contains { $0.id == notice.id } } },
                     "\(items.count) items, \(model.waitingReviews.count) reviews")
         await check("the toolbar shows the first three, left to right, then +n",
@@ -47,16 +47,14 @@ extension UITest {
             model.markRead(merged.id, by: "the UI test")
         }
 
-        // A due important reminder: its tile; a click opens the Reminders popover on it (T-893).
+        // A due reminder: on the Reminders button, never a face (T-919).
+        let due = model.counts.due
         let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1), level: .important)
-        let key = "waiting:notice:\(reminder.id.uuidString)"
-        await ui.until(2) { ui.anchor(key) != nil }
-        await ui.click(ui.anchor(key))
-        await ui.until(2) { ui.popoverWindow("reminders-popover") != nil }
-        await check("a click on a reminder opens the Reminders popover on it", model.remindersShown && model.reminderShown == reminder.id
-                    && ui.popoverWindow("reminders-popover") != nil, "\(model.remindersShown), \(String(describing: model.reminderShown))")
-        model.remindersShown = false
+        model.fireDue()
+        await ui.until(2) { model.counts.due > due }
         await ui.settle(0.3)
+        await check("a due reminder counts on Reminders and shows no face in who waits (T-919)", model.counts.due == due + 1
+                    && ui.anchor("waiting:notice:\(reminder.id.uuidString)") == nil && !model.waitingItems.contains { $0.pings.contains { $0.id == reminder.id } })
         model.notices.removeAll { $0.id == reminder.id }
 
         // Nothing waits: no group.
