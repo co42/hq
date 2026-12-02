@@ -310,8 +310,8 @@ private struct SectionBar: View {
     }
 }
 
-/// The toolbar (DESIGN.md §3), one row: the bell and New, the section bar in the middle while it fits, the search on the
-/// trailing side.
+/// The toolbar (DESIGN.md §3), one row: New, Projects and Reminders, the section bar in the middle while it fits, the
+/// search on the trailing side.
 struct CockpitToolbar: ToolbarContent {
     let tops: SectionTops
     let sections: Bool
@@ -331,17 +331,7 @@ struct CockpitToolbar: ToolbarContent {
             // Its own glass, with the section in view highlighted inside it.
             .sharedBackgroundVisibility(.hidden)
         }
-        // Where the bell was (T-893): the reminders, due ones counted, in a popover.
-        ToolbarItem(id: "reminders", placement: .navigation) {
-            RemindersButton(due: model.counts.due, urgent: model.counts.urgent) { model.remindersShown.toggle() }
-                .id(zoom)
-                .help("\(model.counts.summary). Show your reminders (⌘J)")
-                .popover(isPresented: Binding(get: { model.remindersShown }, set: { model.remindersShown = $0 }), arrowEdge: .bottom) {
-                    RemindersPopover().environment(model)
-                }
-                .uiTestAnchor("reminders")
-        }
-        // Right of Reminders at every width, the section bar there or not.
+        // First at every width, the section bar there or not (T-920).
         ToolbarItem(id: "new", placement: .navigation) {
             Menu {
                 Button("New Task…") { model.beginTask(.todo) }
@@ -355,12 +345,22 @@ struct CockpitToolbar: ToolbarContent {
             .uiTestAnchor("new")
             .help("New task (⌘N), file, session or reminder (⌃⌘R)")
         }
-        // The Projects filter (T-863): in Reminders and New's glass, filtering or not (T-899).
+        // The Projects filter (T-863): in New and Reminders' glass, filtering or not (T-899).
         ToolbarItem(id: "projects", placement: .navigation) {
             ProjectsButton()
                 .id(zoom)
         }
-        // Who waits (T-655): after New, on its own orange glass, only while something waits.
+        // The reminders, due ones counted, in a popover (T-893), last in the group (T-920).
+        ToolbarItem(id: "reminders", placement: .navigation) {
+            RemindersButton(due: model.counts.due, urgent: model.counts.urgent) { model.remindersShown.toggle() }
+                .id(zoom)
+                .help("\(model.counts.summary). Show your reminders (⌘J)")
+                .popover(isPresented: Binding(get: { model.remindersShown }, set: { model.remindersShown = $0 }), arrowEdge: .bottom) {
+                    RemindersPopover().environment(model)
+                }
+                .uiTestAnchor("reminders")
+        }
+        // Who waits (T-655): after the group, on its own orange glass, only while something waits.
         let waiting = model.counts.waiting
         if !waiting.isEmpty {
             ToolbarItem(id: "waiting", placement: .navigation) {

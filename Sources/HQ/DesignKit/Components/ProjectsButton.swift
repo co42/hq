@@ -3,7 +3,7 @@ import HQKit
 import SwiftUI
 
 /// The toolbar's Projects button (DESIGN.md §3, T-863, T-910): a click opens the Projects popover, which stays open while
-/// projects are picked. In the bell and New's glass in every state: at rest a plain glyph; while it filters, "3 of 7" or the
+/// projects are picked. In New and Reminders' glass in every state: at rest a plain glyph; while it filters, "3 of 7" or the
 /// one project's name in the accent color (T-899).
 struct ProjectsButton: View {
     @Environment(AppModel.self) private var model

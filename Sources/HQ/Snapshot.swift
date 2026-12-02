@@ -102,7 +102,7 @@ enum Snapshot {
                 model.prFilter = .all
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
             },
-            // The Projects filter on (T-863): Registry and CDN hidden, "N of M" in the bell and New's glass (T-899).
+            // The Projects filter on (T-863): Registry and CDN hidden, "N of M" in New and Reminders' glass (T-899).
             Page(name: "cockpit-projects") { model in
                 reset(model)
                 model.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")])
