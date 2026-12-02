@@ -149,11 +149,18 @@ final class MarkdownFind: PageSearcher {
     }
 }
 
+/// Scrolls the page to a rect of its content; the one a page makes stays the same for its views.
+struct PageReveal: Equatable {
+    let scroll: (CGRect) -> Void
+
+    static func == (_: PageReveal, _: PageReveal) -> Bool { true }
+}
+
 extension EnvironmentValues {
     /// The find in the note a markdown view draws, to mark its matches.
     @Entry var markdownFind: MarkdownFind?
-    /// Scrolls the page to a rect of its content (`ModalPage.space`) when it isn't in view.
-    @Entry var revealInPage: ((CGRect) -> Void)?
+    /// Scrolls the page to a rect of its content (`.modalPage`) when it isn't in view.
+    @Entry var revealInPage: PageReveal?
 }
 
 extension View {
@@ -189,7 +196,7 @@ private struct Reveal: View {
                 Task { @MainActor in
                     let line = MarkdownStyle.lineHeight(.body)
                     let y = frame.minY + match.fraction * frame.height
-                    reveal?(CGRect(x: frame.minX, y: y - line / 2, width: frame.width, height: line * 2))
+                    reveal?.scroll(CGRect(x: frame.minX, y: y - line / 2, width: frame.width, height: line * 2))
                 }
             }
             .uiTestAnchor("find-current")
@@ -198,5 +205,5 @@ private struct Reveal: View {
 
 extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
     /// A modal page's scrolled content, from its top.
-    static var modalPage: NamedCoordinateSpace { .named("modal-page") }
+    nonisolated static var modalPage: NamedCoordinateSpace { .named("modal-page") }
 }

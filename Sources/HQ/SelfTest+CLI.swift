@@ -203,7 +203,7 @@ extension SelfTest {
         let speaker = "cli-speaker-session"
         model.put(SessionItem(id: speaker, customName: "CLI speaker", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "cli", branch: "main",
                               started: .now, order: model.nextGridOrder))
-        func said(_ command: String, _ args: [String: String]) -> JSONObject {
+        @discardableResult func said(_ command: String, _ args: [String: String]) -> JSONObject {
             (try? JSONSerialization.jsonObject(with: AgentRouter.handle(JSON.data(["command": command, "args": args.merging(["_session": speaker]) { a, _ in a }])))) as? JSONObject ?? [:]
         }
         func prompt(_ text: String) -> HookEvent {
