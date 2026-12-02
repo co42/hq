@@ -589,8 +589,8 @@ final class AppModel {
     /// The grid's sessions and the teams, by the sessions' structure and the tasks' version: tasks keep a session on the grid (T-891).
     @ObservationIgnored var gridCache: (versions: [Int], grid: [SessionItem.ID])?
     @ObservationIgnored var sessionTreeCache: (versions: [Int], tree: SessionTree)?
-    /// Closed Sessions, by the same versions and the clock.
-    @ObservationIgnored var closedCache: (versions: [Int], recent: Date, closed: [SessionItem.ID], cleared: [SessionItem.ID])?
+    /// Every ended session not on the grid, newest first, by the same versions; the clock only cuts it (T-970).
+    @ObservationIgnored var closedCache: (versions: [Int], ended: [(id: SessionItem.ID, at: Date, continued: Bool)])?
     /// The tasks each session works on, by tasks' version.
     @ObservationIgnored var sessionTasksCache: (version: Int, tasks: [String: [Int]])?
     /// Each item's project (`projectLookup`): emptied when what it reads changes.
