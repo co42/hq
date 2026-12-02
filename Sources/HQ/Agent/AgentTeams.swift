@@ -27,14 +27,18 @@ extension AgentCommands {
         }
         let role = try args.string("role").map { try findRole($0, model).name }
         let history = try args.string("history").map { try findSession($0, model, for: "--history") }
-        let fallback = [history?.cwd, caller?.cwd].compactMap { $0 }.first { !$0.isEmpty } ?? args.string(cwdArg)
+        let review = pr.flatMap { model.githubItem($0) ?? .unfetched($0) }
+        let repoFolder = review.flatMap { item in
+            (model.project(ofRepo: item.repo).flatMap { model.links(of: $0).folder }.map { ($0 as NSString).expandingTildeInPath } ?? model.clone(of: item.repo))
+                .flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
+        }
+        let fallback = [history?.cwd, repoFolder, caller?.cwd].compactMap { $0 }.first { !$0.isEmpty } ?? args.string(cwdArg)
         guard let directory = args.string("cwd").map({ ($0 as NSString).expandingTildeInPath }) ?? fallback else {
             throw AgentError.usage("name a directory with --cwd")
         }
         guard FileManager.default.fileExists(atPath: (directory as NSString).expandingTildeInPath) else { throw AgentError.notFound("no directory \(directory)") }
         let name = try args.required("name").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw AgentError.usage("give the session a name") }
-        let review = pr.flatMap { model.githubItem($0) ?? .unfetched($0) }
         let message = args.string("message") ?? task.map { AppModel.taskPrompt($0) } ?? review.map(AppModel.reviewPrompt) ?? ""
         let window = model.windowTTY(forChildOf: parent?.id)
         let roleItem = model.role(named: role)
@@ -53,6 +57,9 @@ extension AgentCommands {
         if let picked = model.session(id)?.model { started += ", on \(ClaudeModel.family(picked))\(effort.map { " \(ClaudeModel.effortTitle($0).lowercased())" } ?? "")" }
         if let history { started += ", with the conversation of “\(history.name)”" }
         if let pr { started += ", linked to \(pr)" }
+        if let review, args.string("cwd") == nil, history == nil, repoFolder == nil {
+            started += ". HQ knows no clone of \(review.repo): it opened in \(directory), so the session may need to clone it (--cwd names a folder)"
+        }
         json["started"] = started
         return json
     }

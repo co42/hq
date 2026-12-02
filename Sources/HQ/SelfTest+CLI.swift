@@ -290,7 +290,7 @@ extension SelfTest {
         let review = agent("session new", ["name": "CLI review", "pr": pr + "/files?w=1", "_session": lead])
         let reviewID = review["id"] as? String ?? ""
         check("session new --pr starts it linked to the PR, as Start Review Session does", model.session(reviewID)?.links == [pr] && review["links"] as? [String] == [pr]
-              && model.session(reviewID)?.startRequest?.pullRequest == pr && (review["started"] as? String)?.hasSuffix(", linked to \(pr)") == true
+              && model.session(reviewID)?.startRequest?.pullRequest == pr && (review["started"] as? String)?.contains(", linked to \(pr)") == true
               && model.session(reviewID)?.startRequest?.message.hasPrefix("Review PR \(pr)") == true, "\(review)")
         let refusals = [("an issue", "https://github.com/acme/registry/issues/9"), ("another site", "https://gitlab.com/acme/registry/pull/9"), ("not an address", "T-12")]
             .map { ($0.0, failure(agent("session new", ["name": "CLI refused", "pr": $0.1, "_session": lead])), failure(agent("session link", ["url": $0.1, "_session": lead]))) }
@@ -318,7 +318,16 @@ extension SelfTest {
         check("unlinking one that isn't linked is refused, not silent", never?.code == "not_found" && never?.message.contains("isn't linked to \(pr)") == true, "\(String(describing: never))")
         _ = agent("session unlink", ["url": pr, "_session": lead])
         check("without --session it is this session's", model.session(lead)?.links.isEmpty == true)
-        model.sessions.removeAll { $0.id == reviewID }
+        check("with no clone of its repository known, --pr opens in the caller's folder and says so", model.session(reviewID)?.cwd == model.session(lead)?.cwd
+              && (review["started"] as? String)?.contains("HQ knows no clone of acme/registry") == true, "\(review)")
+        model.put({ var item = model.session(other)!; item.origin = "acme/registry"; return item }())
+        let cloned = agent("session new", ["name": "CLI cloned review", "pr": pr, "_session": lead])
+        let chosen = agent("session new", ["name": "CLI chosen review", "pr": pr, "cwd": NSTemporaryDirectory(), "_session": lead])
+        check("with a clone known, --pr opens there, as Start Review Session; --cwd still wins", model.session(cloned["id"] as? String)?.cwd == "/tmp"
+              && (cloned["started"] as? String)?.contains("knows no clone") == false
+              && model.session(chosen["id"] as? String)?.cwd == (NSTemporaryDirectory() as NSString).standardizingPath, "\(cloned) \(chosen)")
+        model.sessions.removeAll { [reviewID, cloned["id"] as? String, chosen["id"] as? String].contains($0.id) }
+        model.put({ var item = model.session(other)!; item.origin = nil; return item }())
     }
 
     /// Teams and roles through hq (T-407, T-414): session new under its caller, beside it, with a role and a history;
