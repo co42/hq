@@ -10,6 +10,8 @@ enum UITest {
     static var requested: Bool { CommandLine.arguments.contains("--uitest") }
     /// The group running, for what a test copy logs.
     static var group: String?
+    /// The groups that run with motion, as the user sees it: cards slide and rows fade only then.
+    static let moving: Set<String> = ["storyFlow", "rowsLand"]
     /// The views the test clicks.
     /// Every probe by name: a sheet on its way out may still hold one beside the live window's.
     static var anchors: [String: [WeakView]] = [:]
@@ -94,17 +96,17 @@ enum UITest {
                 ("reopenSessions", reopenSessions),
                 // Last in its copy but for hoverPlates' last shard: under load, the groups after it found rows outside their outline (T-807).
                 ("storyFlow", storyFlow),
+                ("rowsLand", rowsLand),
                 // Last in its copy: the drag session it starts through AppKit never ends in a test copy, and holds back alerts.
                 ("hoverPlates", hoverPlates),
                 ("pointerPlates", pointerPlates),
                 ("severalTasks", severalTasks),
                 ("textInView", textInView),
             ]
-            // One group runs with motion, as the user sees it: cards slide and rows fade only then.
             let still = Motion.still
             for (name, run) in groups where only?.contains(name) ?? !except.contains(name) {
                 let start = Date.now
-                Motion.still = still && name != "storyFlow"
+                Motion.still = still && !UITest.moving.contains(name)
                 group = name
                 await scenario(model, ui)
                 let logged = AppLog.written["outline.log", default: 0]
