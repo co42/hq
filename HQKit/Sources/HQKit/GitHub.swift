@@ -442,19 +442,17 @@ public enum GitHubQuery {
         guard let connection = rollup?["contexts"] as? [String: Any],
               connection["checkRunCountsByState"] != nil || connection["statusContextCountsByState"] != nil else { return item }
         var count = checkCount(connection)
-        // A check that waits for a review, not on the code, would read "running" until someone reviews (T-822).
+        // A status that stands for a review, pending or failing until someone reviews, leaves the PR's checks (T-822, T-944).
         let statuses = commit?["status"] as? [String: Any]
         let reviewStates = reviewChecks.indices.compactMap { (statuses?["review\($0)"] as? [String: Any]).map { checks($0["state"] as? String) } }
         for review in reviewStates { count.add(review, -1) }
         item.checkCount = count
-        if !reviewStates.isEmpty, item.checks == .running {
-            item.checks = count.state
-        }
+        if !reviewStates.isEmpty { item.checks = count.state }
         return item
     }
 
-    /// Commit statuses that stand for a review: left out of a PR's checks.
-    static let reviewChecks = ["workloads-review"]
+    /// Commit statuses that stand for a review, left out of a PR's checks: the review status already says it.
+    static let reviewChecks = ["workloads-review", "require-moon-landing-review"]
 
     /// Every check of a rollup by state, from GitHub's counts: its contexts' nodes stop at a page.
     static func checkCount(_ connection: [String: Any]) -> GitHubItem.CheckCount {
