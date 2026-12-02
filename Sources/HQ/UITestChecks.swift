@@ -2568,6 +2568,7 @@ extension UITest {
               && coordinator.gap(of: child) >= Metric.taskGap && coordinator.gap(of: child) < Metric.storyGap,
               "\(height(top[0])) \(height(top[1])) \(height(child))")
         await storyCards(model, ui, outline, coordinator)
+        await narrowChips(model, ui, outline, coordinator)
 
         // A description, hidden: the card's button says it has one; Show Description shows it.
         model.setDescription(child, "**Why**: the canary flaps.\n\nMore below.")
