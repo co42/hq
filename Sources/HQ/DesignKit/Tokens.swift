@@ -409,8 +409,12 @@ nonisolated enum Metric {
     static var quickOpenHeight: CGFloat { 432 * Zoom.factor }
     static var quickOpenRow: CGFloat { 36 * Zoom.factor }
     static var searchWidth: CGFloat { 200 * Zoom.factor }
-    /// A web page's find field, its "2 of 14" inside (T-876).
-    static var findField: CGFloat { 280 * Zoom.factor }
+    /// The find bar floating at a page's foot (T-923): its height, and its field's width.
+    static var findBar: CGFloat { 36 * Zoom.factor }
+    static var findField: CGFloat { 180 * Zoom.factor }
+    /// How far it floats above the page's foot, and how much of the page's foot it covers, which a match scrolls clear of.
+    static var findBarInset: CGFloat { 12 * Zoom.factor }
+    static var findBarClearance: CGFloat { findBar + 2 * findBarInset }
     /// A list's search field in its header.
     static var listSearch: CGFloat { 180 * Zoom.factor }
     /// The Archive's search field: Quick Open's size of field, on a card (T-471).

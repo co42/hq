@@ -77,8 +77,8 @@ final class WebFind: PageSearcher {
     /// Runs `op` in a frame: its count of matches, nil when the frame went or holds another document.
     private func call(_ frame: Frame, _ op: String, query: String, current: Int = -1) async -> Int? {
         let arguments: [String: Any] = ["id": frame.id, "op": op, "query": query, "current": current, "limit": PageFind.limit,
-                                        "all": Ink.findMatchCSS, "shown": Ink.findCurrentCSS]
-        let script = "const S = window.__hqFind; return S && S.id === id ? S.run(op, query, current, limit, all, shown) : null"
+                                        "all": Ink.findMatchCSS, "shown": Ink.findCurrentCSS, "foot": Double(Metric.findBarClearance)]
+        let script = "const S = window.__hqFind; return S && S.id === id ? S.run(op, query, current, limit, all, shown, foot) : null"
         let answer = try? await web?.callAsyncJavaScript(script, arguments: arguments, in: frame.info, contentWorld: Self.world)
         return (answer as? NSNumber)?.intValue
     }
@@ -161,7 +161,7 @@ final class WebFind: PageSearcher {
             S.ranges = ranges;
             S.query = query;
           };
-          S.run = (op, query, current, limit, all, shown) => {
+          S.run = (op, query, current, limit, all, shown, foot) => {
             unmark();
             if (op === "clear") { S.ranges = []; S.query = ""; return 0; }
             if (!S.sheet) {
@@ -182,7 +182,7 @@ final class WebFind: PageSearcher {
             }
             if (range) {
               const box = range.getBoundingClientRect();
-              if (box.top < 0 || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth) {
+              if (box.top < 0 || box.bottom > innerHeight - foot || box.left < 0 || box.right > innerWidth) {
                 const element = range.startContainer.parentElement;
                 if (element) element.scrollIntoView({ block: "center", inline: "nearest" });
               }

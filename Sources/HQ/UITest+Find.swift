@@ -12,6 +12,7 @@ extension UITest {
         await ui.until(2) { find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping }
         await check("⌘F opens the find bar over the page, the keyboard in its field", find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping,
                     "\(find.shown) \(ui.sheetResponder)")
+        await check("the bar floats centered at the foot of the page", floatsAtFoot(ui, page: nil), floatPlace(ui, page: nil))
         // The stand-in says "upload" twice, in a frame of its own as claude.ai shows an artifact: "Upload p99", "Retries per upload".
         await ui.type("upload")
         await ui.until(2) { find.count >= 2 && find.index == 1 }
@@ -74,6 +75,7 @@ extension UITest {
         await ui.until(2) { find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping }
         await check("⌘F in a file's window opens the find bar, the keyboard in its field", find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping,
                     "\(find.shown) \(ui.sheetResponder)")
+        await check("the bar floats centered at the foot, the page running on under it", floatsAtFoot(ui, page: "file-page"), floatPlace(ui, page: "file-page"))
         await ui.type("needle")
         await ui.until(2) { find.count == 5 && find.index == 1 }
         let marks = await find.searcher.marks()
@@ -110,5 +112,19 @@ extension UITest {
         func currentInView() -> Bool {
             UITest.anchors["find-current", default: []].compactMap(\.view).contains { $0.window != nil && !$0.visibleRect.isEmpty }
         }
+    }
+
+    /// The find bar floats centered over the window, `Metric.findBarInset` above its foot (T-923); with `page`, that page
+    /// runs on under it.
+    private static func floatsAtFoot(_ ui: Driver, page: String?) -> Bool {
+        guard let bar = ui.anchorFrame("find-bar"), let content = ui.window.attachedSheet?.contentView?.bounds else { return false }
+        let centered = abs(bar.midX - content.midX) < 2
+        let atFoot = abs(bar.minY - Metric.findBarInset) < 2
+        guard let page else { return centered && atFoot }
+        return centered && atFoot && (ui.anchorFrame(page).map { $0.minY < bar.minY } ?? false)
+    }
+
+    private static func floatPlace(_ ui: Driver, page: String?) -> String {
+        "bar \(String(describing: ui.anchorFrame("find-bar"))) in \(String(describing: ui.window.attachedSheet?.contentView?.bounds)), page \(page.map { String(describing: ui.anchorFrame($0)) } ?? "-")"
     }
 }

@@ -30,6 +30,7 @@ enum KitIcon: String, CaseIterable {
     case role = "mask-happy-fill"
     case disclosure = "caret-right"
     case disclosed = "caret-down"
+    case caretUp = "caret-up"
     /// A story's filter on (2026-11-12); off, it's `filter`.
     case storyFilterOn = "funnel-simple-fill"
     /// A task no session works on: the plain avatar in its face slot.
@@ -111,9 +112,9 @@ enum KitIcon: String, CaseIterable {
     /// A file's kind tile, a story's filter: the same icon as another case.
     static let fileTile = KitIcon.file
     static let storyFilter = KitIcon.filter
-    /// A web page's find bar: the match before and after (T-876).
-    static let findPrevious = KitIcon.back
-    static let findNext = KitIcon.disclosure
+    /// The find bar: the match above and below (T-876, T-923).
+    static let findPrevious = KitIcon.caretUp
+    static let findNext = KitIcon.disclosed
     /// Tasks' toggles (T-471): the backlog glyph's dashed ring, the done glyph's check.
     static let showBacklog = KitIcon.pending
     static let showDone = KitIcon.markRead

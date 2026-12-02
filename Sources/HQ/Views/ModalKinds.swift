@@ -42,7 +42,7 @@ struct ModalPage<Content: View>: View {
     /// Scrolls to a rect of the content, centered, unless it shows already, clear of the find bar at the foot.
     private func reveal(_ rect: CGRect) {
         guard let place = shown.place else { return }
-        let margin = Metric.headerControl * 2
+        let margin = Metric.findBarClearance
         guard rect.minY < place.offset || rect.maxY > place.offset + place.height - margin else { return }
         position.scrollTo(y: min(max(rect.midY - place.height / 2, 0), max(place.reach, 0)))
     }
