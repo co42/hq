@@ -345,14 +345,14 @@ extension AppModel {
     }
 
     /// Which group of the inbox a PR goes in (T-868): one the user reviews, Review while it waits for them, else Waiting on
-    /// others; one of theirs, Fix for changes requested or failed checks, Merge once approved with its checks done, else
-    /// Waiting on others, under Active Waiting for review while it waits for one (T-936); a draft, Drafts.
+    /// others; one of theirs, Fix for changes requested or failed checks, Merge once approved, its checks running
+    /// too (T-959), else Waiting on others, under Active Waiting for review while it waits for one (T-936); a draft, Drafts.
     func prGroup(_ item: GitHubItem, under filter: PRFilter? = nil) -> PRGroupKind {
         if item.state == .draft { return .drafts }
         if !item.mine || item.reviewRequested { return waitsForReview(item) && !dismissed(item) ? .review : .waiting }
         if item.review == .changesRequested || item.checks == .failed { return .fix }
-        if item.review == .approved, item.checks != .running { return .merge }
-        return (filter ?? prFilter) == .active && item.review != .approved && !dismissed(item) ? .waitingReview : .waiting
+        if item.review == .approved { return .merge }
+        return (filter ?? prFilter) == .active && !dismissed(item) ? .waitingReview : .waiting
     }
 
     /// The inbox: each group's stacks, a stack in its base's group, the latest asked or updated first; Waiting on others only

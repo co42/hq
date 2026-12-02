@@ -1271,15 +1271,19 @@ enum SelfTest {
               && [PRGroupKind.review, .fix, .merge].allSatisfy { kind in
                   Set((activeInbox[kind] ?? []).joined().map(\.url)).isSubset(of: (inbox[kind] ?? []).joined().map(\.url)) },
               PRGroupKind.allCases.map { "\($0): \(activeInbox[$0]?.count ?? 0)/\(inbox[$0]?.count ?? 0)" }.joined(separator: ", "))
-        // T-936: Active shows the user's PRs that wait for a reviewer, not the reviews they gave nor theirs waiting on checks.
+        // T-936: Active shows the user's PRs that wait for a reviewer, not the reviews they gave.
         let forReview = (activeInbox[.waitingReview] ?? []).joined()
-        let onChecks = (inbox[.waiting] ?? []).joined().filter { $0.mine && $0.review == .approved }
         check("Active shows the user's PRs waiting for a review in Waiting for review; All keeps them in Waiting on others",
-              !forReview.isEmpty && !onChecks.isEmpty && inbox[.waitingReview] == nil
+              !forReview.isEmpty && inbox[.waitingReview] == nil
               && forReview.allSatisfy { $0.mine && !$0.reviewRequested && $0.review != .approved && $0.state == .open
-                  && (inbox[.waiting] ?? []).joined().contains($0) }
-              && !onChecks.contains { forReview.contains($0) },
-              "for review \(forReview.map(\.number)), on checks \(onChecks.map(\.number)), All's \(inbox[.waitingReview]?.count ?? 0)")
+                  && (inbox[.waiting] ?? []).joined().contains($0) },
+              "for review \(forReview.map(\.number)), All's \(inbox[.waitingReview]?.count ?? 0)")
+        // T-959: one of the user's, approved, stays in Merge while its checks run, under Active and All.
+        let onChecks = (model.github?.items ?? []).filter { $0.mine && !$0.reviewRequested && $0.state == .open && $0.review == .approved && $0.checks == .running }
+        check("the user's approved PR stays in Merge while its checks run, under Active and All",
+              !onChecks.isEmpty && onChecks.allSatisfy { item in
+                  (activeInbox[.merge] ?? []).joined().contains(item) && (inbox[.merge] ?? []).joined().contains(item) },
+              onChecks.map { "#\($0.number): \(model.prGroup($0, under: .active)) / \(model.prGroup($0, under: .all))" }.joined(separator: ", "))
         let grouped = { (kind: PRGroupKind) in inbox[kind]?.map { $0[0] } ?? [] }
         check("the inbox groups by what to do: Review what waits, Fix changes requested or failed checks, Merge what's approved",
               !grouped(.review).isEmpty && grouped(.review).allSatisfy(model.waitsForReview)

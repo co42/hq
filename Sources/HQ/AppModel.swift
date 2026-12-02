@@ -70,7 +70,7 @@ enum PRFilter: String, CaseIterable, Identifiable {
     var help: String {
         switch self {
         case .active: "What needs you: reviews waiting for you, approved by others or not, your pull requests to fix or to merge, and yours waiting for a review"
-        case .all: "Waiting on others too: reviews you gave, your pull requests waiting for a review or their checks, approved and dismissed ones"
+        case .all: "Waiting on others too: reviews you gave, your pull requests waiting for a review, approved and dismissed ones"
         }
     }
 }
