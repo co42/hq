@@ -53,6 +53,8 @@ private struct WindowHook: NSViewRepresentable {
     final class Probe: NSView {
         private var reopened = false
 
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }

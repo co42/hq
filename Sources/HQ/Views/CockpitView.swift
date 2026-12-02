@@ -207,6 +207,8 @@ private struct ClipWidth: NSViewRepresentable {
         var changed: ((CGFloat) -> Void)?
         private var observer: Any?
 
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let observer { NotificationCenter.default.removeObserver(observer) }
