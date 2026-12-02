@@ -52,18 +52,18 @@ struct ModelPickers: View {
 }
 
 extension SessionItem {
-    /// "Opus VH · 442k" on a card: its model's family, its effort short, its context in k; nil before its first reply.
+    /// "Opus VH · 442k" on a card: its model's family, its effort short, its context in k; nil while its model is unknown, never the effort alone (T-930).
     var modelLine: String? {
-        let parts = [model.map(ClaudeModel.family), effort.map(ClaudeModel.shortEffort)].compactMap(\.self).joined(separator: " ")
-        let line = [parts.isEmpty ? nil : parts, contextTokens.map(ClaudeModel.shortTokens)].compactMap(\.self).joined(separator: " · ")
-        return line.isEmpty ? nil : line
+        guard let model else { return nil }
+        let run = [ClaudeModel.family(model), effort.map(ClaudeModel.shortEffort)].compactMap(\.self).joined(separator: " ")
+        return [run, contextTokens.map(ClaudeModel.shortTokens)].compactMap(\.self).joined(separator: " · ")
     }
 
     /// The same in full, for its tooltip: "claude-opus-5-5, effort Very High, 441,898 tokens in its context".
     var modelHelp: String? {
-        let parts = [model, effort.map { "effort \(ClaudeModel.effortTitle($0))" },
-                     contextTokens.map { "\($0.formatted()) tokens in its context" }].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+        guard let model else { return nil }
+        return [model, effort.map { "effort \(ClaudeModel.effortTitle($0))" },
+                contextTokens.map { "\($0.formatted()) tokens in its context" }].compactMap(\.self).joined(separator: ", ")
     }
 }
 
