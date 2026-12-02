@@ -364,7 +364,7 @@ struct CockpitToolbar: ToolbarContent {
         }
         // The reminders, due ones counted, in a popover (T-893), last in the group (T-920).
         ToolbarItem(id: "reminders", placement: .navigation) {
-            RemindersButton(due: model.counts.due, urgent: model.counts.urgent) { model.remindersShown.toggle() }
+            RemindersButton(due: model.counts.due) { model.remindersShown.toggle() }
                 .id(zoom)
                 .help("\(model.counts.summary). Show your reminders (⌘J)")
                 .popover(isPresented: Binding(get: { model.remindersShown }, set: { model.remindersShown = $0 }), arrowEdge: .bottom) {

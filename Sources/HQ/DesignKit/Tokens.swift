@@ -442,8 +442,8 @@ nonisolated enum Metric {
     /// The modal: this share of the window's content, at least `modalMin`.
     static let modalShare: CGFloat = 0.88
     static var modalMin: CGSize { zoomed(720, 520) }
-    /// New Reminder…: what, its links, when, important, then its buttons.
-    static var reminderSheet: CGSize { zoomed(560, 262) }
+    /// New Reminder…: what, its links, when, then its buttons.
+    static var reminderSheet: CGSize { zoomed(560, 240) }
     /// New Task…: the title, a description, the list, the project and the links, then its buttons.
     static var taskSheet: CGSize { zoomed(560, 368) }
     /// New File…: its title, then its buttons.

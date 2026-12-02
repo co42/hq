@@ -34,9 +34,8 @@ nonisolated struct Notice: Codable, Hashable, Identifiable, Sendable {
 struct PageCounts: Equatable {
     /// Who waits (T-893).
     var needs = 0
-    /// Reminders due, and whether an important one is: the Reminders button.
+    /// Reminders due: the Reminders button, orange while one is.
     var due = 0
-    var urgent = false
     var breathes = false
     var summary = "No reminders"
     var waiting: [WaitingItem] = []
@@ -47,9 +46,7 @@ struct PageCounts: Equatable {
     init(_ model: AppModel) {
         waiting = model.waitingItems
         needs = waiting.count
-        let dueReminders = model.dueReminders
-        due = dueReminders.count
-        urgent = dueReminders.contains { $0.level == .important }
+        due = model.dueReminders.count
         breathes = model.waitsBreathe
         summary = model.remindersSummary
         day = model.daySummary
@@ -350,10 +347,10 @@ extension AppModel {
         return row
     }
 
-    /// A reminder: away until `due`, then due, important ones in who waits with a banner.
+    /// A reminder: away until `due`, then due, with a banner. Every one alike (T-921): stored important, as a ping.
     @discardableResult
-    func remind(_ text: String, at due: Date, level: Notice.Level, source: String? = nil, links: [String] = [], project: String? = nil) -> Notice {
-        let row = Notice(kind: .reminder, level: level, source: source, text: text, links: links, at: .now, dueAt: due, project: project)
+    func remind(_ text: String, at due: Date, source: String? = nil, links: [String] = [], project: String? = nil) -> Notice {
+        let row = Notice(kind: .reminder, level: .important, source: source, text: text, links: links, at: .now, dueAt: due, project: project)
         notices.append(row)
         registerUndo("Add Reminder") { $0.notices.removeAll { $0.id == row.id } }
         scheduleDue()
@@ -408,12 +405,11 @@ extension AppModel {
         scheduleDue()
     }
 
-    /// A reminder's words, time and level. No time, or one that has passed: it's due now.
-    func editReminder(_ id: Notice.ID, text: String, due: Date?, level: Notice.Level) {
+    /// A reminder's words and time. No time, or one that has passed: it's due now.
+    func editReminder(_ id: Notice.ID, text: String, due: Date?) {
         guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
         let before = notices[index]
         notices[index].text = text
-        notices[index].level = level
         notices[index].readAt = nil
         if let due, due > .now {
             notices[index].dueAt = due
@@ -435,7 +431,7 @@ extension AppModel {
 
     // MARK: Due reminders
 
-    /// Reminders whose time came: due, a banner for the important ones. Then waits for the next.
+    /// Reminders whose time came: due, each with a banner (T-921). Then waits for the next.
     func fireDue() {
         let now = Date.now
         var next = notices
@@ -449,7 +445,7 @@ extension AppModel {
         }
         if !fired.isEmpty {
             notices = next
-            for row in fired where row.level == .important { banner(row) }
+            for row in fired where row.kind == .reminder || row.level == .important { banner(row) }
         }
         scheduleDue()
     }

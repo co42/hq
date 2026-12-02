@@ -184,7 +184,7 @@ extension SelfTest {
             model.addTask(status: .todo, title: "A long task title, as the user writes them sometimes, for step \(index) of the story", session: "7e1e0000-0000-4000-8000-0000000000b4")?.id
         }
         let reminders = keys.prefix(3).map { model.remind(String(repeating: "Look at the canary in eu-west again before merging. ", count: 3), at: .now.addingTimeInterval(-60),
-                                                           level: .update, links: [ModalRoute.task($0).selectionKey]) }
+                                                           links: [ModalRoute.task($0).selectionKey]) }
         let whole = model.startContext("7e1e0000-0000-4000-8000-0000000000b4")
         check("a text at the role editor's limit reaches whole beside HQ's longest lines", whole.hasSuffix(full) && whole.utf16.count < AppModel.hookTextLimit,
               "\(whole.utf16.count) characters")

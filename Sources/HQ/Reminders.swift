@@ -17,9 +17,6 @@ extension AppModel {
             .sorted { ($0.dueAt ?? $0.at) < ($1.dueAt ?? $1.at) }
     }
 
-    /// A due important one: the button is orange.
-    var urgentReminders: Bool { dueReminders.contains { $0.level == .important } }
-
     /// "2 due, 3 later": the button's tooltip.
     var remindersSummary: String {
         let due = dueReminders.count, later = upcomingReminders.count
@@ -55,10 +52,10 @@ extension AppModel {
     }
 
     /// Add Reminder in the popover's field: at its time, linking nothing, in the one project shown (T-916).
-    func addReminder(_ text: String, at due: Date, important: Bool) {
+    func addReminder(_ text: String, at due: Date) {
         let what = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !what.isEmpty else { return }
-        let row = remind(what, at: due, level: important ? .important : .update, project: shownProject)
+        let row = remind(what, at: due, project: shownProject)
         reminderShown = row.id
     }
 }

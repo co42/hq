@@ -49,7 +49,7 @@ extension UITest {
 
         // A due reminder: on the Reminders button, never a face (T-919).
         let due = model.counts.due
-        let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1), level: .important)
+        let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1))
         model.fireDue()
         await ui.until(2) { model.counts.due > due }
         await ui.settle(0.3)

@@ -697,7 +697,7 @@ extension UITest {
         picker()?.window?.close()
         await ui.settle(0.3)
         // A reminder that links the task: its mark before the title, the title after it (T-311).
-        let reminder = model.remind("Look at it again", at: .now.addingTimeInterval(3600), level: .important, links: [ModalRoute.task(plain.id).selectionKey])
+        let reminder = model.remind("Look at it again", at: .now.addingTimeInterval(3600), links: [ModalRoute.task(plain.id).selectionKey])
         await ui.until(3) {
             let index = outline.row(forItem: coordinator.node(.task(plain.id)))
             return index >= 0 && (outline.view(atColumn: 1, row: index, makeIfNecessary: false) as? TaskCell)?.reminderMark.isHidden == false

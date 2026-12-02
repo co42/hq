@@ -236,7 +236,7 @@ extension ModalRoute {
     }
 }
 
-/// New Reminder… (⌃⌘R, +, the menu bar and Dock menus): what, its links, when, important; the keyboard in the text. A
+/// New Reminder… (⌃⌘R, +, the menu bar and Dock menus): what, its links, when; the keyboard in the text. A
 /// Slack link copied before it, or pasted in its text, comes with it and names it (T-313). Remind Me… on an item opens it
 /// about that item: linked, its title the words until the user types (T-343).
 struct NewReminderForm: View {
@@ -245,7 +245,6 @@ struct NewReminderForm: View {
     let about: ModalRoute?
     @State private var text = ""
     @State private var due = ReminderTime.date(.tomorrow)
-    @State private var important = true
     @State private var picking = false
     @State private var links: [ModalRoute]
     @State private var words = DraftWords()
@@ -294,11 +293,6 @@ struct NewReminderForm: View {
                         }
                         .uiTestAnchor("new-reminder-when")
                 }
-                GridRow {
-                    FormLabel("Important")
-                    Toggle(isOn: $important) { Text("It needs you when it comes back, with a banner") }
-                        .uiTestAnchor("new-reminder-important")
-                }
             }
         } buttons: {
             FormButtons(title: "Add Reminder", ready: !reminder.isEmpty, anchor: "new-reminder-add", add: add)
@@ -313,7 +307,7 @@ struct NewReminderForm: View {
     private func add() {
         let reminder = reminder
         guard !reminder.isEmpty else { return }
-        model.remind(reminder, at: due, level: important ? .important : .update, links: links.map(\.selectionKey), project: model.shownProject)
+        model.remind(reminder, at: due, links: links.map(\.selectionKey), project: model.shownProject)
         model.back()
     }
 }

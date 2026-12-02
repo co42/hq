@@ -79,7 +79,7 @@ extension SelfTest {
             model.files = files
         }
         check("one project shown alone is the one things start in", model.shownProject == "HQ", model.shownProject ?? "none")
-        model.addReminder("Shown project reminder", at: .now.addingTimeInterval(3600), important: false)
+        model.addReminder("Shown project reminder", at: .now.addingTimeInterval(3600))
         let reminder = model.notices.last { $0.text == "Shown project reminder" }
         check("a reminder added while HQ shows alone is in HQ and stays listed", reminder?.project == "HQ"
               && model.shownNotices.contains { $0.id == reminder?.id }, "\(reminder?.project ?? "no project")")
@@ -171,7 +171,7 @@ extension SelfTest {
         model.setLinks("CDN", folders: ["~/code/cdn", "~/code/cdn-bench"], repos: ["acme/cdn"])
         model.setLabelColor(.teal, .project, "CDN")
         model.projectFilter = .hiding([AppModel.projectKey("CDN")])
-        let reminder = model.remind("CDN reminder", at: .now.addingTimeInterval(3600), level: .update, project: "CDN").id
+        let reminder = model.remind("CDN reminder", at: .now.addingTimeInterval(3600), project: "CDN").id
         defer { model.notices.removeAll { $0.id == reminder } }
         await undoStep(model)
         model.renameProject("CDN", to: "Edge")
@@ -222,7 +222,7 @@ extension SelfTest {
         _ = agent("project edit", ["project": "Edge", "rename": "CDN"])
         let task = cdn[0]
         model.setProject(task, "Scratch")
-        let scratch = model.remind("Scratch reminder", at: .now.addingTimeInterval(3600), level: .update, project: "Scratch").id
+        let scratch = model.remind("Scratch reminder", at: .now.addingTimeInterval(3600), project: "Scratch").id
         let would = agent("project delete", ["project": "Scratch"])
         check("hq project delete without --yes says what would move, its reminders too", would["wouldDelete"] as? String == "Scratch"
               && (would["text"] as? String)?.contains(" sessions and 1 reminder move to") == true

@@ -154,7 +154,7 @@ extension SelfTest {
         check("a ping's banner focuses its session's terminal and reads it", pinged == "focus \(tty)" && model.notices.first { $0.id == ping.id }?.readAt != nil,
               pinged ?? "none")
         check("notices.log says what read the ping (T-705)", !AppLog.expected.contains("ping read by a click on its banner: session Banner clicks"))
-        let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1), level: .important)
+        let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1))
         model.fireDue()
         _ = await click("Call the bank")
         check("a reminder's banner opens the Reminders popover on it (T-893)", model.remindersShown && model.reminderShown == reminder.id,
@@ -202,7 +202,7 @@ extension SelfTest {
         check("a ping's banner: the session's name over its words, its face", pinged?.title == name && pinged?.body == "Ship it?"
               && pinged?.picture == .face(face, ended: false), String(describing: pinged))
         model.notices.removeAll { $0.id == ping.id }
-        let reminder = model.remind("Water the plants", at: .now.addingTimeInterval(-1), level: .important)
+        let reminder = model.remind("Water the plants", at: .now.addingTimeInterval(-1))
         model.fireDue()
         let due = await posted("notice:\(reminder.id.uuidString)")
         check("a reminder's banner: Reminder over its words, the reminder tile, its Done and In 1 Hour", due?.title == "Reminder"
