@@ -1281,7 +1281,9 @@ extension AppModel {
         if let pullRequest { item.links.append(pullRequest) }
         item.parent = session(parent)?.id
         item.role = role
-        (item.model, item.effort) = (model, effort)
+        // Its card says what it starts on until its first reply: what it was asked for, else Claude Code's own (T-930).
+        if model == nil || effort == nil { readClaudeDefaults() }
+        (item.model, item.effort) = (model ?? claudeDefaults.model, effort ?? claudeDefaults.effort)
         item.startRequest = StartRequest(name: name, directory: directory, task: taskID, pullRequest: pullRequest, message: message, parent: parent,
                                          role: role, history: history, model: model, effort: effort)
         item.startedBySession = behind

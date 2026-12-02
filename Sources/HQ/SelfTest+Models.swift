@@ -20,6 +20,14 @@ extension SelfTest {
               && (worker["started"] as? String)?.contains("on Opus high") == true, model.ghosttyLog.last ?? "-")
         _ = agent("session new", ["name": "Model trivial", "role": "Worker", "model": "sonnet", "effort": "medium", "_session": lead])
         check("--model and --effort win over the role's", model.ghosttyLog.last?.contains("--model 'sonnet' --effort 'medium'") == true, model.ghosttyLog.last ?? "-")
+        // Before its first reply (T-930): what it starts on, else no chip; never the effort alone.
+        let effortOnly = agent("session new", ["name": "Model effort only", "effort": "medium", "_session": lead])
+        let started = model.session(effortOnly["id"] as? String)
+        check("a session started with an effort alone shows Claude Code's own model with it (T-930)", started?.modelLine == "Opus M", started?.modelLine ?? "-")
+        var unknown = SessionItem(id: UUID().uuidString, customName: "Model unknown", status: SessionStatus(state: .idle, since: .now), cwd: folder,
+                                  repo: "hq", branch: "main", started: .now, order: 0)
+        unknown.effort = "medium"
+        check("a session with an effort and no model yet shows no chip (T-930)", unknown.modelLine == nil && unknown.modelHelp == nil, unknown.modelLine ?? "-")
         let bad = agent("session new", ["name": "Model bad", "effort": "huge", "_session": lead])
         check("an effort Claude Code doesn't take is refused", bad["ok"] as? Bool == false && "\(bad["error"] ?? "")".contains("xhigh"), "\(bad)")
 
