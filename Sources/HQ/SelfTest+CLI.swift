@@ -279,6 +279,57 @@ extension SelfTest {
         for name in ["CLI dated plan", "CLI today plan"] { if let file = model.files.first(where: { $0.title == name }) { model.deleteFile(file.id) } }
     }
 
+    /// A session linked to a PR through hq (T-951): session new --pr, session link and unlink, a refused address, a session that isn't its own.
+    private static func cliSessionPRChecks(_ model: AppModel, lead: String, worker: String, other: String) async {
+        func failure(_ result: JSONObject) -> (code: String, message: String)? {
+            (result["error"] as? JSONObject).map { ($0["code"] as? String ?? "", $0["message"] as? String ?? "") }
+        }
+        let pr = "https://github.com/acme/registry/pull/418"
+        let started = model.sessions.count
+
+        let review = agent("session new", ["name": "CLI review", "pr": pr + "/files?w=1", "_session": lead])
+        let reviewID = review["id"] as? String ?? ""
+        check("session new --pr starts it linked to the PR, as Start Review Session does", model.session(reviewID)?.links == [pr] && review["links"] as? [String] == [pr]
+              && model.session(reviewID)?.startRequest?.pullRequest == pr && (review["started"] as? String)?.contains(", linked to \(pr)") == true
+              && model.session(reviewID)?.startRequest?.message.hasPrefix("Review PR \(pr)") == true, "\(review)")
+        let refusals = [("an issue", "https://github.com/acme/registry/issues/9"), ("another site", "https://gitlab.com/acme/registry/pull/9"), ("not an address", "T-12")]
+            .map { ($0.0, failure(agent("session new", ["name": "CLI refused", "pr": $0.1, "_session": lead])), failure(agent("session link", ["url": $0.1, "_session": lead]))) }
+        check("a URL that isn't a GitHub PR is refused, with why, by session new and session link",
+              refusals.allSatisfy { $0.1?.code == "invalid" && $0.2?.code == "invalid" && $0.1?.message.contains("A PR is https://github.com/") == true }
+              && refusals[0].1?.message.contains("an issue, not a pull request") == true && refusals[1].1?.message.contains("not a GitHub pull request address") == true
+              && model.sessions.count == started + 1 && model.session(lead)?.links.isEmpty == true, "\(refusals)")
+
+        let linked = agent("session link", ["url": pr, "_session": lead])
+        check("session link links this session", model.session(lead)?.links == [pr] && linked["links"] as? [String] == [pr], "\(linked)")
+        check("linking twice changes nothing and says so", (agent("session link", ["url": pr, "_session": lead])["note"] as? String)?.hasPrefix("Nothing changed") == true
+              && model.session(lead)?.links == [pr])
+
+        let own = agent("session link", ["url": pr, "session": String(worker.prefix(8)), "_session": lead])
+        check("--session links one it started", model.session(worker)?.links == [pr] && own["id"] as? String == worker, "\(own)")
+        let theirs = failure(agent("session link", ["url": pr, "session": other, "_session": lead]))
+        let alien = failure(agent("session unlink", ["url": pr, "session": other, "_session": lead]))
+        check("a session that isn't under this one is refused, naming where it is", theirs?.code == "not_mine" && alien?.code == "not_mine"
+              && theirs?.message.contains("isn't under this session") == true && model.session(other)?.links.isEmpty == true, "\(String(describing: theirs))")
+        check("outside a session, without --session, it says to run it from one", failure(agent("session link", ["url": pr]))?.code == "usage")
+
+        let unlinked = agent("session unlink", ["url": pr, "session": worker, "_session": lead])
+        check("session unlink takes it off", model.session(worker)?.links.isEmpty == true && unlinked["links"] == nil, "\(unlinked)")
+        let never = failure(agent("session unlink", ["url": pr, "session": worker, "_session": lead]))
+        check("unlinking one that isn't linked is refused, not silent", never?.code == "not_found" && never?.message.contains("isn't linked to \(pr)") == true, "\(String(describing: never))")
+        _ = agent("session unlink", ["url": pr, "_session": lead])
+        check("without --session it is this session's", model.session(lead)?.links.isEmpty == true)
+        check("with no clone of its repository known, --pr opens in the caller's folder and says so", model.session(reviewID)?.cwd == model.session(lead)?.cwd
+              && (review["started"] as? String)?.contains("HQ knows no clone of acme/registry") == true, "\(review)")
+        model.put({ var item = model.session(other)!; item.origin = "acme/registry"; return item }())
+        let cloned = agent("session new", ["name": "CLI cloned review", "pr": pr, "_session": lead])
+        let chosen = agent("session new", ["name": "CLI chosen review", "pr": pr, "cwd": NSTemporaryDirectory(), "_session": lead])
+        check("with a clone known, --pr opens there, as Start Review Session; --cwd still wins", model.session(cloned["id"] as? String)?.cwd == "/tmp"
+              && (cloned["started"] as? String)?.contains("knows no clone") == false
+              && model.session(chosen["id"] as? String)?.cwd == (NSTemporaryDirectory() as NSString).standardizingPath, "\(cloned) \(chosen)")
+        model.sessions.removeAll { [reviewID, cloned["id"] as? String, chosen["id"] as? String].contains($0.id) }
+        model.put({ var item = model.session(other)!; item.origin = nil; return item }())
+    }
+
     /// Teams and roles through hq (T-407, T-414): session new under its caller, beside it, with a role and a history;
     /// session edit --parent; ctx with the team; ls sessions --tree; ls roles; role show, new, edit, delete; each refusal.
     static func cliTeamChecks(_ model: AppModel) async {
@@ -392,6 +443,8 @@ extension SelfTest {
             _ = AppModel.applyTitles(.init(renamed: "CLI lead"), to: &item)
             model.put(item)
         }
+
+        await cliSessionPRChecks(model, lead: lead, worker: workerID, other: other)
 
         // ctx: the role, who started it, and its sessions with their role, state and task.
         let leadCtx = agent("ctx", ["_session": lead])

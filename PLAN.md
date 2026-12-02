@@ -224,9 +224,11 @@ hq file write <name> [--body - [--append]] [--section S --body - | --section S -
 hq file show <name>                            # its name, path or title
 hq file delete <name> [--yes]                  # to the Trash; without --yes: what it would delete; fails when the note won't go
 hq artifact add <url> --title t [--date d] [--task T-n]     # one HQ didn't capture; a ?sk= share key is dropped
-hq session new "Name" [--task T-n] [--role R] [--parent <session> | --parent none | --beside] [--history <session>] [--cwd dir] [--model m] [--effort e] [--message -]
+hq session new "Name" [--task T-n] [--role R] [--parent <session> | --parent none | --beside] [--history <session>] [--cwd dir] [--pr <url>] [--model m] [--effort e] [--message -]
                                                # from a session: under it, in its Ghostty window, its tab opened behind (Ghostty keeps the front, the window its tab); --beside: at its level (a handoff)
 hq session edit <session> [--name "…"] [--parent <session>|none]   # Rename… (running: /rename typed at its prompt; ended: in HQ; waiting or working: refused), Move Under, Make Root; never under its own team
+hq session link <pr-url> [--session <session>]       # (T-951) this session, or one under it, to a GitHub PR: its face on the PR's row, as Link to Session…; an issue or any other address is refused; session new --pr starts it linked, as Start Review Session (in its project's folder or the repository's clone, else the caller's, and the reply says so); Claude's changes stay out of Edit › Undo
+hq session unlink <pr-url> [--session <session>]     # takes it off; a PR shown from the session's branch has no link to take off
 hq session show <id>                           # its id or 6 characters of it; --parent and --history take a name too
 hq session close <session> [--force]           # one under this session (any depth), as Close Session: input emptied, /exit; refused while it waits on the user, and while its Claude runs background tasks unless --force; waits up to 8 s for Claude to quit, and fails when Claude asks about background work instead (HQ presses Esc)
 hq session clear <session>                     # one under this session at its prompt, as Clear Conversation: input emptied, /clear; it goes on under a new id on its card
