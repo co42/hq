@@ -249,6 +249,11 @@ final class AppModel {
     var folded: Set<PageSection> = Set(((Prefs.defaults.array(forKey: "page.folded") as? [String]) ?? []).compactMap(PageSection.init(rawValue:))) {
         didSet { remember(folded.map(\.rawValue).sorted(), as: "page.folded"); syncMenu() }
     }
+    /// The page's sections top to bottom (T-924, Settings › Appearance): the section bar, Tab and View's Show and Hide
+    /// follow it; remembered.
+    var sectionOrder: [PageSection] = PageSection.ordered(Prefs.defaults.array(forKey: "page.order") as? [String]) {
+        didSet { remember(sectionOrder.map(\.rawValue), as: "page.order"); syncMenu() }
+    }
     /// The notification center's Earlier, folded by default as the Backlog is; remembered.
     /// A note's card as wide as the sheet (T-523); remembered, off by default.
     var wideNotes = Prefs.defaults.bool(forKey: "notes.wide") {
@@ -878,6 +883,7 @@ final class MenuState: ObservableObject {
     @Published private(set) var showBacklog = false
     @Published private(set) var showDone = false
     @Published private(set) var folded: Set<PageSection> = []
+    @Published private(set) var sectionOrder = PageSection.allCases
     /// A task's modal is open: the Task menu acts on it, not on the outline behind it.
     @Published private(set) var inModal = false
     @Published private(set) var tasksToBacklog = true
@@ -1011,6 +1017,7 @@ final class MenuState: ObservableObject {
         set(\.showBacklog, model.showBacklog)
         set(\.showDone, model.showDone)
         set(\.folded, model.folded)
+        set(\.sectionOrder, model.sectionOrder)
         set(\.inModal, modalTask != nil)
         set(\.github, model.github != nil)
         set(\.prFilter, model.prFilter)

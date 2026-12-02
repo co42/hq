@@ -1,9 +1,16 @@
 import HQKit
 import SwiftUI
 
-/// The page's sections, in Tab order.
+/// The page's sections, in their default order: the user's is `AppModel.sectionOrder` (T-924).
 enum PageSection: String, CaseIterable {
     case sessions, pullRequests, tasks, files
+
+    /// A saved order, made whole: the sections it names in its order, then any it misses in the default order.
+    static func ordered(_ saved: [String]?) -> [PageSection] {
+        var order: [PageSection] = []
+        for section in (saved ?? []).compactMap(PageSection.init(rawValue:)) + allCases where !order.contains(section) { order.append(section) }
+        return order
+    }
 
     /// Its header's title.
     var title: String {
@@ -82,7 +89,7 @@ extension AppModel {
     /// section left keeps its selection aside, unselected, for when Tab comes back.
     @discardableResult
     func moveSection(from section: PageSection, by offset: Int) -> PageSection? {
-        let all = PageSection.allCases
+        let all = sectionOrder
         guard var index = all.firstIndex(of: section) else { return nil }
         for _ in all.indices {
             index = (index + offset + all.count) % all.count
@@ -100,6 +107,16 @@ extension AppModel {
     func selectSection(_ section: PageSection?) {
         for other in PageSection.allCases where other != section { park(other) }
         if selectedSection != section { selectedSection = section }
+    }
+
+    /// A section dragged onto another in Settings › Appearance › Sections (T-924): it takes that one's place.
+    @discardableResult
+    func dropSection(_ dragged: PageSection, onto target: PageSection) -> Bool {
+        guard dragged != target, let place = sectionOrder.firstIndex(of: target) else { return false }
+        var order = sectionOrder.filter { $0 != dragged }
+        order.insert(dragged, at: place)
+        sectionOrder = order
+        return true
     }
 
     private func park(_ section: PageSection) {

@@ -132,6 +132,16 @@ struct AppearanceSettings: View {
                 .foregroundStyle(.secondary)
         }
         Section {
+            ForEach(model.sectionOrder, id: \.self) { SectionOrderRow(section: $0) }
+            Button("Reset to Default") { model.sectionOrder = PageSection.allCases }
+                .disabled(model.sectionOrder == PageSection.allCases)
+        } header: {
+            Text("Sections")
+        } footer: {
+            Text("The page’s sections, top to bottom: drag one to move it. The section bar, Tab and View’s Show and Hide follow this order.")
+                .foregroundStyle(.secondary)
+        }
+        Section {
             Picker("Sky", selection: $look.sky) {
                 ForEach(Look.Sky.allCases) { Text($0.title).tag($0) }
             }
@@ -181,6 +191,30 @@ struct AppearanceSettings: View {
                 .frame(width: Metric.settingsValue, alignment: .trailing)
         }
         .disabled(!on)
+    }
+}
+
+/// A section in Settings › Appearance › Sections: dragged onto another, it takes that one's place (T-924).
+private struct SectionOrderRow: View {
+    let section: PageSection
+    @Environment(AppModel.self) private var model
+    @State private var targeted = false
+
+    var body: some View {
+        Label {
+            Text(section.title)
+        } icon: {
+            SectionTile(icon: section.icon, size: Metric.kindTile)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .background(targeted ? Ink.dropFill : .clear, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+        .draggable(section.rawValue)
+        .dropDestination(for: String.self) { names, _ in
+            names.first.flatMap(PageSection.init(rawValue:)).map { model.dropSection($0, onto: section) } ?? false
+        } isTargeted: { targeted = $0 }
+        .help("Drag to move \(section.title) on the page")
+        .uiTestAnchor("order-\(section.rawValue)")
     }
 }
 

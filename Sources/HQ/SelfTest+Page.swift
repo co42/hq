@@ -66,5 +66,26 @@ extension SelfTest {
               && model.shown(yours, in: .fix).count == PRCards.shown && drawn(.review).joined().count <= PRCards.shown,
               "\(drawn(.fix).map { $0.map(\.number) }), \(model.shown(yours, in: .fix).count) of \(yours.count) rows walked")
         model.search = search
+        sectionOrderChecks(model)
+    }
+
+    /// T-924: the page's section order, set in Settings: kept whole from what was saved, remembered, followed by Tab.
+    private static func sectionOrderChecks(_ model: AppModel) {
+        check("a saved order is made whole: unknown names dropped, a repeat once, a missing section at its default place",
+              PageSection.ordered(["tasks", "nope", "tasks", "sessions"]) == [.tasks, .sessions, .pullRequests, .files] && PageSection.ordered(nil) == PageSection.allCases)
+        let folded = model.folded
+        defer { model.sectionOrder = PageSection.allCases; model.folded = folded; model.selectSection(nil); model.sectionFocus = nil }
+        model.folded = []
+        model.dropSection(.files, onto: .sessions)
+        check("a section dragged first leads the order, and it's remembered", model.sectionOrder == [.files, .sessions, .pullRequests, .tasks]
+              && Prefs.defaults.array(forKey: "page.order") as? [String] == ["files", "sessions", "pullRequests", "tasks"], "\(model.sectionOrder)")
+        check("Tab follows the order, round the page", model.moveSection(from: .tasks, by: 1) == .files && model.moveSection(from: .files, by: -1) == .tasks,
+              "\(String(describing: model.moveSection(from: .tasks, by: 1)))")
+        model.sectionOrder = PageSection.allCases
+        model.dropSection(.sessions, onto: .tasks)
+        check("dropped onto a section further down, it takes that one's place", model.sectionOrder == [.pullRequests, .tasks, .sessions, .files], "\(model.sectionOrder)")
+        check("dropped onto itself, nothing moves", !model.dropSection(.tasks, onto: .tasks))
+        model.sectionOrder = PageSection.allCases
+        check("Reset to Default brings the default order back", Prefs.defaults.array(forKey: "page.order") as? [String] == PageSection.allCases.map(\.rawValue))
     }
 }
