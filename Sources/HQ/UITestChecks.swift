@@ -3055,6 +3055,8 @@ final class Stall {
             stall.last = CACurrentMediaTime()
             step()
             try? await Task.sleep(for: .seconds(gap))
+            // A stall past the gap may wake this before the timer: counted up to now.
+            stall.tick()
             results.append(Int(stall.worst * 1000))
         }
         timer.invalidate()
