@@ -54,11 +54,11 @@ extension AppModel {
         return true
     }
 
-    /// Add Reminder in the popover's field: at its time, linking nothing.
+    /// Add Reminder in the popover's field: at its time, linking nothing, in the one project shown (T-916).
     func addReminder(_ text: String, at due: Date, important: Bool) {
         let what = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !what.isEmpty else { return }
-        let row = remind(what, at: due, level: important ? .important : .update)
+        let row = remind(what, at: due, level: important ? .important : .update, project: shownProject)
         reminderSelection = row.id
     }
 }

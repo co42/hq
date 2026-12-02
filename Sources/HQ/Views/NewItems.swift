@@ -160,8 +160,9 @@ struct NewTaskForm: View {
     @State private var links: [ModalRoute] = []
     @State private var words = DraftWords()
 
-    init(status: TaskStatus) {
+    init(status: TaskStatus, project: String? = nil) {
         _status = State(initialValue: status)
+        _project = State(initialValue: project)
     }
 
     var body: some View {
@@ -312,7 +313,7 @@ struct NewReminderForm: View {
     private func add() {
         let reminder = reminder
         guard !reminder.isEmpty else { return }
-        model.remind(reminder, at: due, level: important ? .important : .update, links: links.map(\.selectionKey))
+        model.remind(reminder, at: due, level: important ? .important : .update, links: links.map(\.selectionKey), project: model.shownProject)
         model.back()
     }
 }

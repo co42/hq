@@ -45,7 +45,7 @@ struct ModalHost: View {
                     if let item = page ?? GitHubItem.unfetched(url) { GitHubModal(item: item, fetched: page != nil).id(url) } else { gone }
                 // A web page or a Slack link opens outside HQ, never here.
                 case .web, .slack: gone
-                case .newTask(let status): NewTaskForm(status: status)
+                case .newTask(let status): NewTaskForm(status: status, project: model.shownProject)
                 case .newReminder: NewReminderForm(about: model.reminderAbout)
                 case .newFile: NewFileForm()
                 case .importArtifact: ImportArtifactForm()

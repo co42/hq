@@ -212,8 +212,13 @@ final class ProjectLookup {
 
     func artifact(_ item: ArtifactItem) -> String { item.project.map(AppModel.projectKey) ?? task(item.tasks.first) }
 
-    /// A notification or a reminder: its session or PR, else the first thing it links.
+    /// A notification or a reminder: its session or PR, else the first thing it links, else a reminder's own project.
     func notice(_ notice: Notice) -> String {
+        let linked = linkedKey(notice)
+        return linked == ProjectFilter.defaultKey ? notice.project.map(AppModel.projectKey) ?? linked : linked
+    }
+
+    private func linkedKey(_ notice: Notice) -> String {
         if notice.kind == .session, let id = notice.source, let session = model.session(id) { return self.session(session) }
         if notice.kind == .github, let url = notice.source, let key = github(url) { return key }
         for link in notice.links {
@@ -316,6 +321,13 @@ extension AppModel {
 
     func showAllProjects() { projectFilter = .all }
 
+    /// The one project the filter shows, by name: what the user creates starts in it (T-916). Nil while several, all or Default show.
+    var shownProject: String? {
+        let shown = projectFilterKeys.filter(projectFilter.shows)
+        guard projectFilter.isFiltering, shown.count == 1, shown[0] != ProjectFilter.defaultKey else { return nil }
+        return allProjects.first { Self.projectKey($0) == shown[0] }
+    }
+
     /// A project's key from what a session typed: a project's name, any case, or Default.
     func projectKey(named name: String) -> String? {
         if name.caseInsensitiveCompare(defaultProjectName) == .orderedSame { return ProjectFilter.defaultKey }
@@ -381,6 +393,8 @@ extension AppModel {
         var after = sessions
         for index in after.indices where named(after[index].project) { after[index].project = new }
         if after != sessions { sessions = after }
+        let reminders = Set(notices.filter { named($0.project) }.map(\.id))
+        if !reminders.isEmpty { notices = Self.setProject(new, of: reminders, in: notices) }
         // Its folders and repositories join the project it becomes; deleted, they go.
         var links = projectLinks
         let moved = links.removeValue(forKey: oldKey)
@@ -400,12 +414,21 @@ extension AppModel {
         let change = moveArchived(oldKey, to: new)
         registerUndo(action) { model in
             model.sessions = before.sessions
+            if !reminders.isEmpty { model.notices = Self.setProject(old, of: reminders, in: model.notices) }
             model.projectLinks = before.links
             model.labelColors = before.colors
             model.projectFilter = before.filter
             model.restoreArchived(change, to: old)
         }
         undoManager?.setActionName(action)
+    }
+
+    private static func setProject(_ project: String?, of ids: Set<Notice.ID>, in notices: [Notice]) -> [Notice] {
+        notices.map { notice in
+            var notice = notice
+            if ids.contains(notice.id) { notice.project = project }
+            return notice
+        }
     }
 
     /// Archived tasks that name the project take its new name, on the note writer: the index says which.

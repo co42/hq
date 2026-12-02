@@ -46,6 +46,23 @@ extension UITest {
         await check("Show All brings them back", model.projectFilter == .all && hidden.allSatisfy { ui.anchor("card-face:\($0.id)") != nil })
         await projectsPopover(model, ui)
         await projectsGlass(model, ui)
+        await newTaskInShownProject(model, ui)
+    }
+
+    /// New Task… while HQ shows alone starts in HQ: the task stays on the page (T-916).
+    private static func newTaskInShownProject(_ model: AppModel, _ ui: Driver) async {
+        model.projectFilter = .only([AppModel.projectKey("HQ")])
+        model.open(.newTask(.todo))
+        await ui.until(2) { ui.anchor("new-task-title") != nil }
+        (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText("In the shown project", replacementRange: NSRange(location: NSNotFound, length: 0))
+        await ui.settle(0.3)
+        await ui.click(await ui.steadyAnchor("new-task-add"), inSheet: true)
+        await ui.until(2) { model.modal == nil }
+        let task = model.tasks.last { $0.title == "In the shown project" }
+        await check("New Task… while HQ shows alone adds it in HQ", task?.project == "HQ", task?.project ?? "no task or project")
+        if let task { model.deleteTasks([task.id]) }
+        model.projectFilter = .all
+        await ui.settle(0.3)
     }
 
     /// The button's popover stays open while projects are picked (T-910): a click or Space on a line toggles it, Only shows one

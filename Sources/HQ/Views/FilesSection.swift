@@ -227,7 +227,7 @@ extension AppModel {
     /// A new note by its title, opened in its modal to write in: over the item New File… was asked from, else from the page,
     /// its row selected there.
     func newFile(title: String) {
-        guard let file = addFile(title: title) else { return }
+        guard let file = addFile(title: title, project: shownProject) else { return }
         pinnedOnly = false
         filesSearch = ""
         if modal == nil { show(onPage: .file(file.id)) }
