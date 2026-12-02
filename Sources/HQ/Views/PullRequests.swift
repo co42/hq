@@ -102,7 +102,7 @@ struct PRInbox: View {
 
     var body: some View {
         @Bindable var model = model
-        let count = { (kind: PRGroupKind) in inbox[kind]?.joined().count ?? 0 }
+        let count = { (kind: PRGroupKind) in PRGroupKind.count(inbox[kind] ?? []) }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.sm) {
                 Text("To do").kitType(.titleStrong)
@@ -179,7 +179,7 @@ private struct PRGroupRows: View {
         // The last stack shown, cut at the fifth row: its rail runs on toward Show N More.
         let cut = shown.last.flatMap { last in stacks.first { $0[0].id == last[0].id }.map { $0.count > last.count } } ?? false
         VStack(spacing: 0) {
-            PRGroupLabel(kind: kind, count: stacks.joined().count)
+            PRGroupLabel(kind: kind, count: PRGroupKind.count(stacks))
             CardRows(count: shown.joined().count, limit: PRCards.scrollsPast, rowHeight: Metric.prRow, inset: PRCards.inset, name: card.rawValue) {
                 VStack(spacing: 0) {
                     ForEach(shown, id: \.[0].id) { stack in
@@ -286,6 +286,12 @@ enum PRGroupKind: String, CaseIterable {
     }
 
     var card: RowCard { RowCard(rawValue: rawValue) ?? .waiting }
+
+    /// The groups that wait on the user: the section bar counts them (T-963).
+    static let toDo: [PRGroupKind] = [.review, .fix, .merge]
+
+    /// A group's count, on its label and the section bar: its PRs, stacked ones too.
+    static func count(_ stacks: [[GitHubItem]]) -> Int { stacks.joined().count }
 }
 
 /// What every card of rows shares: PRs, files and artifacts.
@@ -363,6 +369,12 @@ extension AppModel {
     var prWaitingAside: Int {
         guard prFilter == .active else { return 0 }
         return prListed(under: .all) - prListedCount
+    }
+
+    /// What the inbox has for the user to review, fix or merge, the search aside: Pull Requests' count on the section bar (T-963).
+    var prToDo: Int {
+        let inbox = prInbox(under: prFilter, searched: false)
+        return PRGroupKind.toDo.reduce(0) { $0 + PRGroupKind.count(inbox[$1] ?? []) }
     }
 
     /// The PRs the inbox lists, the search aside: the section's count.

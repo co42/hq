@@ -83,6 +83,12 @@ struct KitGallery: View {
                     RemindersButton(due: 3) {}
                 }
             }
+            section("Waits on the section bar") {
+                HStack(spacing: Space.sm) {
+                    WaitCount(count: 3)
+                    WaitCount(count: 12)
+                }
+            }
             section("The When picker") {
                 WhenPicker(now: now) { _ in }.surface(radius: Radius.control)
             }
