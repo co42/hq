@@ -9,7 +9,13 @@ extension UITest {
     static func pageFixes(_ model: AppModel, _ ui: Driver) async {
         await stackPastFive(model, ui)
         await scenario(model, ui)
-        await dateColumns(model, ui)
+        await waitingFoldLine(model, ui)
+        await scenario(model, ui)
+        await narrowRows(model, ui)
+        await scenario(model, ui)
+        // The date column, as wide windows draw it: under 900 pt a PR's date is in its byline (T-961).
+        let wide = await ui.atLeast(width: Metric.narrowWindow + Space.section) { await dateColumns(model, ui) }
+        if !wide { await check("a screen wider than 900 pt", false, "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
         await scenario(model, ui)
         await keysPastFive(model, ui)
         await scenario(model, ui)
@@ -212,16 +218,23 @@ extension UITest {
                     !sealed.isEmpty && wrong.isEmpty, "sealed \(sealed.map(\.number)), wrong \(wrong.map(\.number))")
     }
 
-    /// Five rows per PR card at rest (T-767): the seed's six-PR stack in Yours is cut after its fourth, Show 4 More shows the rest.
+    /// A stack folds to its base's row (T-961): a click on "+5 stacked" opens it in place, cut at the group's fifth row
+    /// (T-767), Show 4 More shows the rest; a click again folds it; → and ← do the same on the selected base.
     private static func stackPastFive(_ model: AppModel, _ ui: Driver) async {
         model.search = ""
         model.expandedCards = []
-        await ui.until(3) { ui.anchorFrame("pr:83") != nil }
+        model.openStacks = []
+        await ui.until(3) { ui.anchorFrame("stack-toggle:80") != nil }
         let drawn = { (numbers: [Int]) in numbers.filter { ui.anchorFrame("pr:\($0)") != nil } }
-        let yours = model.prStacks(.fix).joined().map(\.number)
-        await check("Fix draws its first five rows, the stack cut after #83", drawn(yours).count == PRCards.shown
-                    && drawn([80, 81, 82, 83, 84, 85]) == [80, 81, 82, 83], "\(drawn(yours)) of \(yours)")
-        await check("Review draws five rows at most", drawn(model.prStacks(.review).joined().map(\.number)).count <= PRCards.shown)
+        let stack = Array(80...85)
+        await check("at rest the stack is its base's row, with its toggle", drawn(stack) == [80] && ui.anchorFrame("stack-toggle:80") != nil,
+                    "\(drawn(stack))")
+        await ui.click(await ui.steadyAnchor("stack-toggle:80"))
+        await ui.until(2) { ui.anchorFrame("pr:83") != nil }
+        let yours = model.drawnRows(model.prStacks(.fix)).map(\.number)
+        await check("a click on it opens it in place; Fix draws its first five rows, the stack cut after #83",
+                    model.openStacks.count == 1 && drawn(yours).count == PRCards.shown && drawn(stack) == [80, 81, 82, 83], "\(drawn(yours)) of \(yours)")
+        await check("Review draws five rows at most", drawn(model.drawnRows(model.prStacks(.review)).map(\.number)).count <= PRCards.shown)
         let rail = { ui.anchorFrame("stack-rail:80") }
         await check("the cut stack's rail runs on to the bottom of its last row shown", {
             guard let rail = rail(), let last = ui.anchorFrame("pr:83") else { return false }
@@ -239,6 +252,75 @@ extension UITest {
         await ui.click(await ui.steadyAnchor("show-more:fix"))
         await ui.until(2) { ui.anchorFrame("pr:84") == nil }
         await check("Show Fewer cuts it at the fifth row again", drawn(yours).count == PRCards.shown, "\(drawn(yours))")
+        await ui.click(await ui.steadyAnchor("stack-toggle:80"))
+        await ui.until(2) { ui.anchorFrame("pr:81") == nil }
+        await check("a click again folds it to its base's row, its rail gone", model.openStacks.isEmpty && drawn(stack) == [80] && rail() == nil,
+                    "\(drawn(stack))")
+        // The keys: → on the selected base opens it, ← from a PR in it folds it and selects the base.
+        await ui.click(await ui.steadyAnchor("pr:80"))
+        let base = ModalRoute.github("https://github.com/acme/image-sync/pull/80").selectionKey
+        await check("a click selects the base", model.selectedItem == base, model.selectedItem ?? "none")
+        await ui.key(.right)
+        await ui.until(2) { ui.anchorFrame("pr:81") != nil }
+        await check("→ opens its stack", !model.openStacks.isEmpty && drawn(stack).starts(with: [80, 81]), "\(drawn(stack))")
+        await ui.key(.down)
+        await ui.key(.left)
+        await ui.until(2) { ui.anchorFrame("pr:81") == nil }
+        await check("← from #81 folds it, the base selected", model.openStacks.isEmpty && model.selectedItem == base, model.selectedItem ?? "none")
+        model.openStacks = []
+    }
+
+    /// The inbox's foot line (T-961): no To do line nor filter on the card; what waits on others folds into the line, Show
+    /// and Hide, as drafts do.
+    private static func waitingFoldLine(_ model: AppModel, _ ui: Driver) async {
+        model.search = ""
+        model.prFilter = .active
+        await ui.until(3) { ui.anchorFrame("fold:waiting") != nil }
+        let waiting = (model.prInbox[.waiting] ?? []).joined().map(\.url)
+        let drawn = { waiting.filter { ui.anchorFrame("pill:\($0)") != nil } }
+        await check("Active folds Waiting on others into the card's foot line", !waiting.isEmpty && ui.anchorFrame("group:waiting") == nil && drawn().isEmpty,
+                    "\(waiting.count) waiting, \(drawn().count) drawn")
+        await ui.click(await ui.steadyAnchor("fold:waiting"))
+        await ui.until(2) { ui.anchorFrame("group:waiting") != nil }
+        let above = { () -> Bool in
+            guard let group = ui.anchorFrame("group:waiting"), let line = ui.anchorFrame("fold:waiting") else { return false }
+            return group.minY > line.maxY
+        }
+        await check("Show shows them as a group above the line, which says Hide", model.prFilter == .all && !drawn().isEmpty && above(),
+                    "\(model.prFilter), \(drawn().count) drawn")
+        await ui.click(await ui.steadyAnchor("fold:waiting"))
+        await ui.until(2) { ui.anchorFrame("group:waiting") == nil }
+        await check("Hide folds them back into the line", model.prFilter == .active && drawn().isEmpty)
+    }
+
+    /// Under 900 pt a PR row's date and task key end its byline, left of its pill (T-961); wider, the date has its column.
+    private static func narrowRows(_ model: AppModel, _ ui: Driver) async {
+        model.search = ""
+        let frame = ui.window.frame
+        // A row the card draws: a folded stack's PRs aren't.
+        let drawnRows = [RowCard.review, .fix, .merge].flatMap { model.drawnRows(model.prStacks($0)) }
+        let row = drawnRows.first { !model.tasks(linking: $0.url).isEmpty } ?? drawnRows.first
+        guard let row else { return await check("a PR row", false) }
+        let key = ModalRoute.github(row.url).selectionKey
+        model.scrollTarget = key
+        let placed = { () -> (date: NSRect, pill: NSRect)? in
+            guard let date = ui.anchorFrame("date:\(key)"), let pill = ui.anchorFrame("pill:\(row.url)") else { return nil }
+            return (date, pill)
+        }
+        ui.window.setContentSize(NSSize(width: 756, height: frame.height))
+        await ui.until(2) { model.narrowWindow }
+        await ui.until(2) { placed().map { $0.date.maxX < $0.pill.minX } == true }
+        await check("at 756 pt a PR row's date ends its byline, left of its pill", placed().map { $0.date.maxX < $0.pill.minX } == true,
+                    "\(String(describing: placed()))")
+        ui.window.setFrame(frame, display: true)
+        await ui.settle(0.3)
+        let ran = await ui.atLeast(width: Metric.narrowWindow + Space.section) {
+            model.scrollTarget = key
+            await ui.until(2) { placed().map { $0.date.minX > $0.pill.maxX } == true }
+            await check("wider than 900 pt its date is in its column, right of its pill", placed().map { $0.date.minX > $0.pill.maxX } == true,
+                        "\(String(describing: placed()))")
+        }
+        if !ran { await check("a screen wider than 900 pt", false, "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
     }
 
     /// Show N More: the arrows reach every row it shows, Return opens one past the fifth; a filter that shows every row

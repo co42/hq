@@ -371,12 +371,10 @@ nonisolated enum Metric {
     static var cardLine: CGFloat { 20 * Zoom.factor }
     /// A card's padding left and right of its content.
     static var cardPadding: CGFloat { 12 * Zoom.factor }
-    /// A top-level task's big card: its padding all around.
-    static var bigCardPadding: CGFloat { 14 * Zoom.factor }
+    /// A story's big card: its padding on all four sides, to its face, its end controls and a folded story's progress (T-962).
+    static var bigCardPadding: CGFloat { 12 * Zoom.factor }
     /// A top-level task's one-line card: its padding above and below its line (2026-12-01, T-864).
     static var rootCardPadding: CGFloat { 12 * Zoom.factor }
-    /// A big card's title line, under its first line.
-    static var bigTitleLine: CGFloat { 24 * Zoom.factor }
     /// A subtask's card, in from its parent's (but a story's own subtasks).
     static var subtaskIndent: CGFloat { 24 * Zoom.factor }
     /// A story's tray: its padding around the big card and its subtasks.
@@ -398,8 +396,10 @@ nonisolated enum Metric {
     static var taskGap: CGFloat { 8 * Zoom.factor }
     /// Around a story in the list: stories read apart (2026-12-01, T-864).
     static var storyGap: CGFloat { 16 * Zoom.factor }
-    /// A top-level task's progress line, under its title.
+    /// A story's progress line in its window, under its title.
     static var storyLine: CGFloat { 28 * Zoom.factor }
+    /// A folded story's progress row on its big card, as tall as its text (T-962).
+    static var storyProgress: CGFloat { 16 * Zoom.factor }
     /// A top-level task's progress bar, and its height.
     static var storyBar: CGFloat { 200 * Zoom.factor }
     static var storyBarHeight: CGFloat { 6 * Zoom.factor }

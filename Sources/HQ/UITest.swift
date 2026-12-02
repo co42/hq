@@ -158,6 +158,8 @@ enum UITest {
         model.sectionOrder = PageSection.allCases
         model.pinnedOnly = false
         model.expandedCards = []
+        model.openStacks = []
+        model.prFilter = .active
         model.shownDescriptions = []
         model.selectSection(nil)
         for folder in [model.vault?.tasksDirectory, model.vault?.filesDirectory].compactMap(\.self) {

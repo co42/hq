@@ -8,6 +8,8 @@ struct RowDate: View {
     let what: String
     let date: Date
     let now: Date
+    /// In a byline, not its column: a narrow PR row's (T-961).
+    var inline = false
 
     var body: some View {
         Text(Elapsed.short(from: date, to: now))
@@ -16,7 +18,7 @@ struct RowDate: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .fixedSize()
-            .frame(width: Metric.rowDate, alignment: .trailing)
+            .frame(width: inline ? nil : Metric.rowDate, alignment: .trailing)
             .help(Self.help(what, date, now: now))
             .accessibilityLabel("\(what) \(Elapsed.spoken(from: date, to: now)) ago")
     }

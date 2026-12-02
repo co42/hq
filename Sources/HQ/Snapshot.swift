@@ -76,9 +76,12 @@ enum Snapshot {
             model.archiveShown = nil
             model.archiveSelection = nil
             model.folded = []
+            model.fold = [:]
+            GridProbes.shared.remove(prefix: "story-")
             model.prFilter = .active
             model.pinnedOnly = false
             model.expandedCards = []
+            model.openStacks = []
             model.editingDescription = nil
             model.shownDescriptions = [44]
             (mainWindow?.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
@@ -96,10 +99,13 @@ enum Snapshot {
         let pr = "https://github.com/acme/registry/pull/418"
         return [
             Page(name: "cockpit") { reset($0) },
-            // A review dismissed, under All: "Dismissed" in Waiting on others, no orange (T-693), the title line's "waiting on others" (T-868).
+            // A review dismissed, under All: "Dismissed" in Waiting on others, no orange (T-693), its fold line saying Hide;
+            // the image-sync stack open and the drafts shown (T-961).
             Page(name: "cockpit-dismissed") { model in
                 reset(model)
                 model.prFilter = .all
+                model.openStacks = ["https://github.com/acme/image-sync/pull/80"]
+                model.expandedCards = [.drafts]
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
             },
             // The Projects filter on (T-863): Registry and CDN hidden, the count shown beside the glyph, on its own glass (T-927).
@@ -194,6 +200,15 @@ enum Snapshot {
                     _ = model.addSubtask(to: inner.id, title: "Refresh it before it expires")
                 }
                 _ = model.addSubtask(to: 51, title: "Retry while the identity isn't ready")
+                await ready()
+                if let root = mainWindow?.contentView, let outline = views(TaskOutlineView.self, in: root).first {
+                    scroll(toTopOf: outline, below: Metric.skyHeight / 4)
+                }
+            },
+            // Stories open on one line, one folded with its progress under its line; their paddings in the layout probe (T-962).
+            Page(name: "cockpit-stories") { model in
+                reset(model)
+                model.setFold(22, .hidden)
                 await ready()
                 if let root = mainWindow?.contentView, let outline = views(TaskOutlineView.self, in: root).first {
                     scroll(toTopOf: outline, below: Metric.skyHeight / 4)
