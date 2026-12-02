@@ -497,7 +497,7 @@ private struct PRByline: View {
     var on: Int?
 
     var body: some View {
-        let stacked = on.map { Text(" · ") + Text("on #\($0)").foregroundStyle(.primary) } ?? Text(verbatim: "")
+        let stacked = on.map { Text(" · \(Text("on #\($0)").foregroundStyle(.primary))") } ?? Text(verbatim: "")
         Text("\(item.reference) · \(item.author)\(stacked)")
             .kitType(.secondary)
             .foregroundStyle(.secondary)
