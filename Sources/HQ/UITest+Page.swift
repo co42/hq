@@ -116,12 +116,12 @@ extension UITest {
             }
             return off.filter { !$0.hasSuffix(" ") }
         }
-        // Scroll bars shown always, as with a mouse plugged in: the column fits the room they leave (T-436).
+        // Scroll bars shown always, as with a mouse plugged in: the page shows none, its column keeps the whole width (T-974).
         let page = probe("page-column")?.enclosingScrollView, style = page?.scrollerStyle
         page?.scrollerStyle = .legacy
         defer { if let style { page?.scrollerStyle = style } }
-        await check("with scroll bars shown always, the page's scroll bar takes room",
-                    page.map { $0.contentView.bounds.width < $0.bounds.width - 1 } == true && off().isEmpty, (off() + ["clip \(page?.contentView.bounds.width ?? 0) of \(page?.bounds.width ?? 0), document \(page?.documentView?.frame.width ?? 0), scroller \(page?.verticalScroller?.isHidden == false)"]).joined(separator: ", "))
+        await check("with scroll bars shown always, the page shows none and its column keeps the whole width",
+                    page.map { (!$0.hasVerticalScroller || $0.verticalScroller?.isHidden != false) && $0.contentView.bounds.width >= $0.bounds.width - 1 } == true && off().isEmpty, (off() + ["clip \(page?.contentView.bounds.width ?? 0) of \(page?.bounds.width ?? 0), document \(page?.documentView?.frame.width ?? 0), scroller \(page?.verticalScroller?.isHidden == false)"]).joined(separator: ", "))
         // Quick Open made at 100%, as the first ⌘K makes it.
         _ = AppDelegate.shared?.quickOpenPanel.frame
         for (title, zoom) in [("Zoom In", 1.15), ("Zoom In", 1.3), ("Zoom In", 1.5), ("Zoom Out", 1.3), ("Zoom Out", 1.15), ("Zoom Out", 1), ("Zoom Out", 0.85), ("Actual Size", 1)] as [(String, CGFloat)] {

@@ -76,7 +76,6 @@ private struct PageScroll: View {
         let column = CockpitView.column(visible)
         ScrollView {
             PageStack(spacing: Space.xxl + Space.xs) {
-                PageTitle()
                 let order = model.sectionOrder
                 ForEach(PageStack.drawn, id: \.self) { section in
                     let place = (order.firstIndex(of: section) ?? 0) + 1
@@ -101,7 +100,7 @@ private struct PageScroll: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { end.content = $0 }
             .onPreferenceChange(OpenTeamBottom.self) { end.openBottom = $0 }
             .padding(.leading, column.inset)
-            .padding(.top, Metric.pageTitleTop)
+            .padding(.top, Metric.pageTop)
             .padding(.bottom, Space.section + end.overflow)
             .frame(maxWidth: .infinity, alignment: .leading)
             // The clip view's width, from AppKit: a scroll bar shown always takes its room even when SwiftUI keeps the content wider.
@@ -113,6 +112,8 @@ private struct PageScroll: View {
             .id(zoom)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+        // No scroll bar at the page's edge, whatever the user's setting (T-974): the section bar says where the page is.
+        .scrollIndicators(.never, axes: .vertical)
         // The toolbar has no background of its own: its glass floats over the sky, and a pinned header's band (T-800).
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, top in pinTop = top }
@@ -296,26 +297,6 @@ struct SectionTop: ViewModifier {
                 tops.tops[section] = top
                 tops.update()
             }
-    }
-}
-
-/// The page's title: the day. What waits shows on the section bar (T-963).
-private struct PageTitle: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-            Text(model.now.formatted(.dateTime.weekday(.wide)))
-                .kitType(.day)
-            Text(model.now.formatted(.dateTime.day().month(.wide)))
-                .kitType(.dayLight)
-                .foregroundStyle(.secondary)
-        }
-        .lineLimit(1)
-        .frame(height: Metric.pageTitle, alignment: .topLeading)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .gridProbe("page-title", area: "page")
     }
 }
 

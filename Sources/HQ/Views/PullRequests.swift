@@ -169,11 +169,8 @@ private struct PRGroupRows: View {
                     }
                 }
             }
-            // Drafts open and fold from the foot line.
-            if card != .drafts {
-                ShowMoreButton(card: card, count: rows)
-                    .padding(.horizontal, PRCards.inset)
-            }
+            ShowMoreButton(card: card, count: rows)
+                .padding(.horizontal, PRCards.inset)
         }
         .uiTestAnchor("card:\(card.rawValue)")
     }
@@ -322,7 +319,7 @@ struct ShowMoreButton: View {
 
     var body: some View {
         let folded = PRCards.shown
-        if count > folded, !model.cardFiltered(card) {
+        if count > folded, model.foldsAtFive(card) {
             let open = model.expandedCards.contains(card)
             Button(open ? "Show Fewer" : "Show \(count - folded) More") { model.toggleExpanded(card) }
                 .buttonStyle(PlateButtonStyle(shape: .capsule, outset: CGSize(width: Space.sm, height: Metric.lineGap)))
@@ -467,7 +464,7 @@ extension AppModel {
     func shownStacks(_ stacks: [[GitHubItem]], in card: RowCard) -> [PRDrawnStack] {
         let entries = drawnEntries(stacks)
         if let folded = foldedShown(card) { return folded ? [] : entries }
-        guard !cardFiltered(card), !expandedCards.contains(card) else { return entries }
+        guard foldsAtFive(card), !expandedCards.contains(card) else { return entries }
         var left = PRCards.shown
         var shown: [PRDrawnStack] = []
         for entry in entries where left > 0 {
@@ -480,8 +477,11 @@ extension AppModel {
     /// The rows a card shows, which the keys walk too, in the order of `cardRoutes`.
     func shown<Row>(_ rows: [Row], in card: RowCard) -> [Row] {
         if let folded = foldedShown(card) { return folded ? [] : rows }
-        return cardFiltered(card) || expandedCards.contains(card) ? rows : Array(rows.prefix(PRCards.shown))
+        return foldsAtFive(card) && !expandedCards.contains(card) ? Array(rows.prefix(PRCards.shown)) : rows
     }
+
+    /// A card that shows five rows, then Show N More: not one a filter shows whole, nor a group that opens whole from the foot (T-972).
+    func foldsAtFive(_ card: RowCard) -> Bool { foldedShown(card) == nil && !cardFiltered(card) }
 
     /// A group that folds into the card's foot (T-961): true while folded, false once shown, nil for the others.
     private func foldedShown(_ card: RowCard) -> Bool? {

@@ -299,9 +299,8 @@ nonisolated enum Metric {
     static var glowRadius: CGFloat { 14 * Zoom.factor }
     /// How far below its card the glow falls while state light is on.
     static var glowFall: CGFloat { 4 * Zoom.factor }
-    /// The page's title, and the sky behind the top of the page.
-    static var pageTitleTop: CGFloat { 8 * Zoom.factor }
-    static var pageTitle: CGFloat { 28 * Zoom.factor }
+    /// The room over the page.s first section, and the sky behind the top of the page.
+    static var pageTop: CGFloat { 8 * Zoom.factor }
     static var skyHeight: CGFloat { 420 * Zoom.factor }
     /// The sky's glow at the window's foot (Settings › Appearance).
     static var groundHeight: CGFloat { 360 * Zoom.factor }

@@ -24,8 +24,6 @@ enum KitType {
     case section
     /// A section's title beside its tile: Title 2 17 bold.
     case sectionTitle
-    /// The page's title, the day: Title 1 22 bold, and its date beside it, regular (T-963).
-    case day, dayLight
     /// A count of what waits on the user, on the section bar: Subheadline 11 bold with monospaced digits.
     case count
     /// The modal's header title: Headline 13.
@@ -62,8 +60,6 @@ enum KitType {
         case .callout: (.callout, .regular, .default)
         case .section, .heading2: (.title3, .semibold, .default)
         case .sectionTitle: (.title2, .bold, .default)
-        case .day: (.title1, .bold, .default)
-        case .dayLight: (.title1, .regular, .default)
         case .count: (.subheadline, .bold, .default)
         case .groupLabel: (.subheadline, .semibold, .default)
         case .field: (.title2, .regular, .default)
