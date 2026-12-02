@@ -180,9 +180,9 @@ extension UITest {
         await ui.until(3) { !began.isEmpty }
         await check("AppKit starts a drag of two selected cards with both", began == [b, c], "began \(began)")
         // The session runs only on the system's own mouse events, never on posted ones, in front or not: the rows let go
-        // as AppKit would tell them. The v10 crash came while it drew the cards; code-lint holds its cause.
+        // as AppKit would tell them, and `severalRealDrag` runs one. The v10 crash came while it drew the cards; code-lint
+        // holds its cause.
         coordinator.dragEnded()
-        skip("a real drag of two cards runs and ends", because: "AppKit runs a drag session on the system's mouse events only")
         await ui.settle(0.5)
         // Dropped together between cards: they land there, in their order, still selected.
         let info = FakeDrag(tasks: [b, c], source: outline)
@@ -197,5 +197,38 @@ extension UITest {
         model.undoManager?.undo()
         await ui.settle(0.3)
         await check("one Undo puts both back", tops(model) == [a, b, c], "\(tops(model))")
+        await ui.withRealMouse("a real drag of two cards runs and ends") { mouse in
+            await severalRealDrag(model, ui, outline, coordinator, b, c, a, mouse)
+        }
+    }
+
+    /// The same two cards dragged by the system's mouse, AppKit's drag session start to end: onto the top of A's card,
+    /// above it.
+    private static func severalRealDrag(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator,
+                                        _ b: Int, _ c: Int, _ a: Int, _ mouse: RealMouse) async {
+        coordinator.select([b, c])
+        await ui.settle(0.3)
+        let rowB = outline.row(forItem: coordinator.node(.task(b)))
+        let rowA = outline.row(forItem: coordinator.node(.task(a)))
+        guard rowB >= 0, rowA >= 0, let from = outline.cardFrame(ofRow: rowB), let onto = outline.cardFrame(ofRow: rowA) else {
+            return await check("A's and B's cards for the real drag", false)
+        }
+        let start = outline.convert(NSPoint(x: from.minX + from.width * 0.75, y: from.midY), to: nil)
+        let end = outline.convert(NSPoint(x: onto.minX + onto.width * 0.75, y: onto.minY + min(Metric.dropEdge, onto.height / 4) / 2), to: nil)
+        var began: [Int] = []
+        OutlineCoordinator.dragStarted = { began = $0 }
+        defer { OutlineCoordinator.dragStarted = nil }
+        // Ended: AppKit told the rows, which let go of what they carried.
+        let ended = { !began.isEmpty && coordinator.dragged.isEmpty }
+        guard await mouse.drag(from: start, to: end, in: ui.window) else { return }
+        await ui.until(3) { ended() && tops(model) == [b, c, a] }
+        await ui.settle(0.5)
+        await endUndoGroup(model)
+        await check("a real drag of two cards starts with both, ends, and drops them above A, still selected",
+                    began == [b, c] && ended() && tops(model) == [b, c, a] && model.selectedTasks == [b, c],
+                    "began \(began), ended \(ended()), \(tops(model)) \(model.selectedTasks)")
+        model.undoManager?.undo()
+        await ui.settle(0.3)
+        await check("one Undo puts the real drag back", tops(model) == [a, b, c], "\(tops(model))")
     }
 }

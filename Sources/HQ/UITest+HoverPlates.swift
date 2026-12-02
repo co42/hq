@@ -89,30 +89,26 @@ extension UITest {
 
     /// The real pointer, moved by the window server over one control of each kind: each shows its plate and loses it as the
     /// pointer moves on; on the card outside its controls nothing changes. Moves the user's pointer: a foreground run only
-    /// (HQ_FOREGROUND=1), with the user away or saying yes.
+    /// (HQ_FOREGROUND=1), with the user away or saying yes, and the test copy allowed in Accessibility.
     static func pointerPlates(_ model: AppModel, _ ui: Driver) async {
-        guard !Store.background, NSApp.isActive else { return skip("the real pointer over each control") }
-        // Checked silently: posting pointer events untrusted makes macOS ask the user for Accessibility.
-        guard CGPreflightPostEventAccess() else {
-            return skip("the real pointer over each control", because: "HQ isn't allowed to post pointer events (Accessibility); judge the plates by eye")
+        await ui.withRealMouse("the real pointer over each control") { mouse in
+            let ran = await ui.atLeast(width: Metric.sectionBarWindow) { await pointerPlatesShown(model, ui, mouse) }
+            if !ran { await check("a screen with room for the section bar", false, "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
         }
-        let ran = await ui.atLeast(width: Metric.sectionBarWindow) { await pointerPlatesShown(model, ui) }
-        if !ran { await check("a screen with room for the section bar", false, "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
     }
 
-    private static func pointerPlatesShown(_ model: AppModel, _ ui: Driver) async {
+    private static func pointerPlatesShown(_ model: AppModel, _ ui: Driver, _ mouse: RealMouse) async {
         guard let page = await platePage(model, ui) else { return }
-        let home = NSEvent.mouseLocation
-        defer { movePointer(toScreen: home) }
+        defer { model.notices.removeAll { $0.id == page.reminder.id } }
         var faults: [String] = []
         for kind in page.kinds {
             guard let point = kind.point() else { faults.append("\(kind.name): not on the page"); continue }
             guard let plate = plateView(at: point, in: ui.window) else { faults.append("\(kind.name): no plate under it"); continue }
-            movePointer(to: point, in: ui.window)
+            guard await mouse.move(to: point, in: ui.window) else { return }
             await ui.until(1) { plate.shown != nil }
             let shown = plate.shown
             // Off the control, onto the window's title bar: the plate goes.
-            movePointer(to: NSPoint(x: ui.window.frame.width / 2, y: ui.window.frame.height - Space.sm), in: ui.window)
+            guard await mouse.move(to: NSPoint(x: ui.window.frame.width / 2, y: ui.window.frame.height - Space.sm), in: ui.window) else { return }
             await ui.until(1) { plate.shown == nil }
             if shown == nil { faults.append("\(kind.name): no plate under the pointer") }
             else if plate.shown != nil { faults.append("\(kind.name): the plate stays once the pointer leaves") }
@@ -121,13 +117,12 @@ extension UITest {
                     faults.joined(separator: "; "))
         if let bare = page.bare() {
             let before = image(of: page.row)
-            movePointer(to: bare, in: ui.window)
+            guard await mouse.move(to: bare, in: ui.window) else { return }
             await ui.until(1) { page.row.hovered }
             await ui.settle(0.2)
             await check("with the real pointer on a task card outside its controls, the card looks the same",
                         page.row.hovered && before != nil && image(of: page.row) == before, "hovered \(page.row.hovered)")
         }
-        model.notices.removeAll { $0.id == page.reminder.id }
     }
 
     /// A story with every control a card can have, on the page, and the kinds to point at.
@@ -209,18 +204,6 @@ extension UITest {
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
         view.cacheDisplay(in: view.bounds, to: rep)
         return rep.tiffRepresentation
-    }
-
-    /// Moves the real pointer through the window server, as a mouse does.
-    private static func movePointer(to point: NSPoint, in window: NSWindow) {
-        movePointer(toScreen: window.convertPoint(toScreen: point))
-    }
-
-    private static func movePointer(toScreen point: NSPoint) {
-        guard CGPreflightPostEventAccess() else { return }
-        let flipped = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.height ?? 0) - point.y)
-        CGWarpMouseCursorPosition(flipped)
-        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: flipped, mouseButton: .left)?.post(tap: .cghidEventTap) // lint: ok trust checked above, silently
     }
 
     /// The plate whose spot holds `point` (window coordinates), the smallest when spots nest.
