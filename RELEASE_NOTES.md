@@ -1,5 +1,13 @@
 # Release notes
 
+## v20.2 · 2026-12-02 · Days in doing, dates in a column (plugin 20.2)
+
+- A doing top-level task shows how long it has been doing, "3d" at the end of its card's line, "Doing since Mon 30 Nov" under the pointer; nothing on its first day. HQ keeps the date in the note's `doing:` key, set when the task moves to doing, in HQ or through `hq`.
+- Pull Requests under Active shows your PRs that wait for a review, in a gray Waiting for Review group after Merge; the reviews you gave stay under All. A review someone else approved that still asks for yours stays in Review, its pill saying both: "Approved by noor · waiting for you".
+- Dates leave the bylines: PR, file and artifact rows show "9m", "3h" or "2d" in one column, the same place in each card; the full date and what it is under the pointer ("Review asked Mon 30 Nov at 14:02").
+- The plugin has HQ's version, and `./build.sh` updates it when it differs; Settings › Claude says which version is installed when it isn't HQ's.
+- Fixes: an open team card at the grid's end takes its clicks whatever the sections' order; a new session's model chip never reads the effort alone ("M"); the conversation before a /clear no longer shows beside its session in Closed Sessions (its search still finds it); `hq ls prs` lists what the page does; the build has no warning, and the gate fails on one.
+
 ## v20.1 · 2026-12-02 · Reminders like pings (plugin 0.14.1)
 
 - Every reminder is equal: Important is gone. Each one that comes due gives a banner with Done and In 1 Hour, and turns the Reminders button orange with its count. Due reminders no longer show among who waits in the toolbar; HQ's mark in the menu bar counts both, its tooltip says which ("2 need you, 1 reminder due"), and it blinks only while a session asks you something, until you answer or look. `hq remind --important` is accepted and ignored (plugin 0.14.1).
