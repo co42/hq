@@ -2118,6 +2118,17 @@ extension UITest {
         await check("through Done, then back to Todo, the row still selected", model.task(new)?.status == .todo && model.selectedTasks == [new] && rows(), state())
         model.showDone = false
         model.setStatus(new, .todo)
+        // In its title too, the text kept (T-966: a field's ⌘Return never reached its insertNewline).
+        await ui.key(.return)
+        await ui.settle(0.3)
+        await ui.key(.return, .command)
+        await ui.settle(0.3)
+        await check("Command-Return in a title moves its task to the next status", model.task(new)?.status == .doing, state())
+        if ui.isTyping { await ui.key(.escape) }
+        await ui.settle(0.3)
+        model.setStatus(new, .todo)
+        coordinator.select(new)
+        await ui.settle(0.3)
         let shown = model.descriptionShownInOutline(new)
         await ui.key(.return, .shift)
         await ui.settle(0.4)

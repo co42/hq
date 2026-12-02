@@ -441,8 +441,15 @@ struct KeysSettings: View {
         ("Copy its text", "⌘C"),
         ("Delete", "⌫"),
     ]
+    static let quickOpenKeys: [(String, String)] = [
+        ("Next or previous", "↓  ↑"),
+        ("Open it in HQ", "Return, or click"),
+        ("Focus, Resume, or open it outside HQ", "⌘Return"),
+        ("Show all of its kind, or three again", "Tab"),
+        ("Close", "Escape"),
+    ]
     /// Every list, for the self-test that holds them to the menus.
-    static var all: [(String, String)] { keys + rowKeys + cardKeys + titleKeys + descriptionKeys + noticeKeys }
+    static var all: [(String, String)] { keys + rowKeys + cardKeys + titleKeys + descriptionKeys + noticeKeys + quickOpenKeys }
 
     var body: some View {
         Section("Everywhere") { rows(Self.keys) }
@@ -463,6 +470,7 @@ struct KeysSettings: View {
             Text("A note’s editor has the same keys; a double-click on a description or a note edits it where you clicked.").foregroundStyle(.secondary)
         }
         Section("In the notifications") { rows(Self.noticeKeys) }
+        Section("In Quick Open") { rows(Self.quickOpenKeys) }
     }
 
     private func rows(_ list: [(String, String)]) -> some View {

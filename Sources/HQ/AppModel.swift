@@ -505,6 +505,8 @@ final class AppModel {
     var pluginError: String?
     var quickOpenQuery = ""
     var quickOpenIndex = 0
+    /// The kind Quick Open shows all of, until the query changes.
+    var quickOpenExpanded: QuickOpenResult.Kind?
     /// The window's content size: the modal is sized from it. The page reads `wideWindow`, which changes far less often (T-891).
     var windowSize = CGSize.zero { didSet { updateWideWindow() } }
     /// The window has room for the section bar in its toolbar.

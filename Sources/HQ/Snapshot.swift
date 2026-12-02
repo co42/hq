@@ -564,6 +564,15 @@ enum Snapshot {
                 AppDelegate.shared?.toggleQuickOpen()
                 model.quickOpenQuery = "retry"
             },
+            // Closed sessions in their own group, one selected: Resume on ⌘Return (T-966).
+            Page(name: "quickopen-closed", capture: .quickOpen) { model in
+                reset(model)
+                AppDelegate.shared?.toggleQuickOpen()
+                model.quickOpenQuery = "cdn"
+                model.quickOpenIndex = QuickOpen.results(model, query: "cdn").indices.dropFirst().first {
+                    QuickOpen.results(model, query: "cdn")[$0].kind == .closed
+                } ?? 0
+            },
             Page(name: "setup", capture: .sheet) { reset($0); $0.showSetup = true },
         ]
     }

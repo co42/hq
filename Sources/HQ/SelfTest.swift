@@ -53,6 +53,7 @@ enum SelfTest {
             await noticeChecks(model)
             await faceChecks(model)
             projectChecks(model)
+            quickOpenChecks(model)
             projectCostChecks(model)
             pagePerfChecks(model)
             resizePerfChecks(model)
