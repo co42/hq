@@ -22,6 +22,7 @@ struct GitHubWebView: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = Self.store
         configuration.applicationNameForUserAgent = ArtifactWebView.safariName
+        find?.prepare(configuration)
         let web = WKWebView(frame: .zero, configuration: configuration)
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator

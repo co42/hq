@@ -12,7 +12,7 @@ extension UITest {
         await ui.until(2) { find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping }
         await check("⌘F opens the find bar over the page, the keyboard in its field", find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping,
                     "\(find.shown) \(ui.sheetResponder)")
-        // The stand-in says "upload" twice: "Upload p99", "Retries per upload".
+        // The stand-in says "upload" twice, in a frame of its own as claude.ai shows an artifact: "Upload p99", "Retries per upload".
         await ui.type("upload")
         await ui.until(2) { find.count >= 2 && find.index == 1 }
         let count = find.count

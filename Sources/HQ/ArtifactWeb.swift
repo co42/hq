@@ -23,6 +23,7 @@ struct ArtifactWebView: NSViewRepresentable {
         configuration.websiteDataStore = Self.store
         // As Safari: Google refuses sign-in in a web view it doesn't know.
         configuration.applicationNameForUserAgent = Self.safariName
+        find?.prepare(configuration)
         let web = WKWebView(frame: .zero, configuration: configuration)
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
