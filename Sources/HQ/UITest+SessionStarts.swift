@@ -26,7 +26,7 @@ extension UITest {
         await check("a session whose Claude never reports turns to Didn't start, drawn like Failed",
                     model.session(id)?.startTrouble == .didntStart && model.session(id)?.stateWords == "Didn't start", "\(String(describing: model.session(id)?.startTrouble))")
         await check("its menu has Start Again and Close Session", ["Start Again", "Close Session"].allSatisfy(menu(id).contains), menu(id).joined(separator: ", "))
-        await check("the user started it: a banner says it didn't start", banner(id)?.contains("didn't start") == true, banner(id) ?? "none")
+        await check("the user started it: a banner says it didn't start", banner(id)?.contains("Didn't start") == true, banner(id) ?? "none")
         await check("hq says so", (model.session(id)?.agentJSON(model)["state"] as? String) == "Didn't start")
         model.selectedSession = id
         func barMenu() -> [String] {

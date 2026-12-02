@@ -1,5 +1,7 @@
 import AppKit
 import HQKit
+import UniformTypeIdentifiers
+import UserNotifications
 
 /// Sessions under hook events and Close Session: the terminal the user watches, Ghostty's one queue, subagents, keys per
 /// state, cards that never started, /clear and replayed events.
@@ -8,6 +10,7 @@ extension SelfTest {
         await watchedStopChecks(model)
         await bannerChecks(model)
         await bannerClickChecks(model)
+        await bannerContentChecks(model)
         await ghosttyQueueChecks()
         subagentChecks(model)
         await closeKeysChecks(model)
@@ -74,7 +77,7 @@ extension SelfTest {
             event("UserPromptSubmit", id, #","prompt":"go""#)
             let before = model.ghosttyLog.count
             event("PreToolUse", id, #","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"\#(question)","options":[{"label":"Yes"}]}]}"#)
-            await expect("\(question): HQ decides about its banner", model.ghosttyLog.dropFirst(before).contains { $0.contains("banner \(name) needs you") }, within: 2)
+            await expect("\(question): HQ decides about its banner", model.ghosttyLog.dropFirst(before).contains { $0.contains("banner \(name):") }, within: 2)
             return model.ghosttyLog.dropFirst(before).last { $0.contains("banner \(name)") } ?? ""
         }
         let cases: [(name: String, front: Bool, focused: String?, banner: Bool)] = [
@@ -89,16 +92,16 @@ extension SelfTest {
             check("\(test.name): \(test.banner ? "a banner" : "no banner")", said.hasPrefix(test.banner ? "banner" : "no banner"), said)
         }
         Ghostty.fake.withLock { $0 = Ghostty.Fake(); $0.front = true; $0.focused = tty }
-        let skipped = "banner skipped: \(name) needs you → notice:", shown = "banner shown: \(name) needs you → notice:"
+        let skipped = "banner skipped: \(name) → notice:", shown = "banner shown: \(name) → notice:"
         AppLog.expected.append(skipped)
         let ping = model.ping("Merge it?", source: id)
-        await expect("a ping from a session whose terminal has the focus: no banner", model.ghosttyLog.contains("no banner \(name) needs you: its terminal has the focus"))
+        await expect("a ping from a session whose terminal has the focus: no banner", model.ghosttyLog.contains("no banner \(name): its terminal has the focus"))
         await expect("notices.log says the banner was skipped and why (T-705)", !AppLog.expected.contains(skipped), within: 1)
         model.notices.removeAll { $0.id == ping.id }
         Ghostty.fake.withLock { $0.front = false }
         AppLog.expected.append(shown)
         let other = model.ping("Merge it now?", source: id)
-        await expect("the same ping, Ghostty in the back: a banner", model.ghosttyLog.contains { $0.hasPrefix("banner \(name) needs you: Merge it now?") })
+        await expect("the same ping, Ghostty in the back: a banner", model.ghosttyLog.contains { $0.hasPrefix("banner \(name): Merge it now?") })
         await expect("notices.log says the banner was shown (T-705)", !AppLog.expected.contains(shown), within: 1)
         model.notices.removeAll { $0.id == other.id }
         // A review asked of the user: a banner, once; the ones waiting the first time are known, not new.
@@ -112,7 +115,7 @@ extension SelfTest {
         model.noticeStore.githubEvents = model.noticeStore.githubEvents.filter { !$0.key.hasPrefix("\(review.url)|review|") }
         model.bannerNewReviews()
         model.bannerNewReviews()
-        check("a review newly asked: one banner", model.ghosttyLog.dropFirst(logged).filter { $0.hasPrefix("banner \(review.reference) waits for your review") }.count == 1,
+        check("a review newly asked: one banner", model.ghosttyLog.dropFirst(logged).filter { $0.hasPrefix("banner ") && $0.contains(": \(review.reference) waits for your review") }.count == 1,
               model.ghosttyLog.dropFirst(logged).joined(separator: "; "))
     }
 
@@ -143,7 +146,7 @@ extension SelfTest {
         model.renameSession(id, to: "Banner clicks")
         event("UserPromptSubmit", id, #","prompt":"go""#)
         event("PermissionRequest", id, #","tool_name":"Bash","tool_input":{"command":"make deploy"}"#)
-        let waiting = await click("Banner clicks needs you: ")
+        let waiting = await click("Banner clicks: ")
         check("a waiting session's banner focuses its terminal, the center stays shut", waiting == "focus \(tty)" && model.modal == nil, waiting ?? "none")
         let ping = model.ping("Canary green: merge?", source: id)
         AppLog.expected.append("ping read by a click on its banner: session Banner clicks")
@@ -167,6 +170,60 @@ extension SelfTest {
             model.noticeStore.githubEvents = events
         } else {
             check("a review that waits", false)
+        }
+    }
+
+    /// T-911: a banner's title says who or what it's about, its picture on its right: a session's face for its wait or
+    /// ping, the reminder tile for a reminder, the PR's tile for a review asked.
+    private static func bannerContentChecks(_ model: AppModel) async {
+        let id = "5e550000-0000-4000-8000-0000000000b6", tty = "/dev/ttys0b6", name = "Banner faces"
+        let delay = AppModel.bannerDelay
+        AppModel.bannerDelay = 0.1
+        Ghostty.fake.withLock { $0 = Ghostty.Fake() }
+        defer {
+            AppModel.bannerDelay = delay
+            model.sessions.removeAll { $0.id == id }
+        }
+        event("SessionStart", id, #","source":"startup""#, tty: tty)
+        model.renameSession(id, to: name)
+        guard let face = model.session(id)?.face else { return check("a session for the banners", false) }
+        func posted(_ opens: String) async -> AppModel.Banner? {
+            await expect("a banner that opens \(opens)", AppModel.bannersPosted.contains { $0.opens == opens }, within: 2)
+            return AppModel.bannersPosted.last { $0.opens == opens }
+        }
+        AppModel.bannersPosted.removeAll()
+        event("UserPromptSubmit", id, #","prompt":"go""#)
+        event("PermissionRequest", id, #","tool_name":"Bash","tool_input":{"command":"make deploy"}"#)
+        let wait = await posted("session:\(id)")
+        check("a wait's banner: the session's name over what it waits for, its face", wait?.title == name && wait?.body.isEmpty == false
+              && wait?.picture == .face(face, ended: false), String(describing: wait))
+        let ping = model.ping("Ship it?", source: id)
+        let pinged = await posted("notice:\(ping.id.uuidString)")
+        check("a ping's banner: the session's name over its words, its face", pinged?.title == name && pinged?.body == "Ship it?"
+              && pinged?.picture == .face(face, ended: false), String(describing: pinged))
+        model.notices.removeAll { $0.id == ping.id }
+        let reminder = model.remind("Water the plants", at: .now.addingTimeInterval(-1), level: .important)
+        model.fireDue()
+        let due = await posted("notice:\(reminder.id.uuidString)")
+        check("a reminder's banner: Reminder over its words, the reminder tile, its Done and In 1 Hour", due?.title == "Reminder"
+              && due?.body == "Water the plants" && due?.picture == .reminder && due?.reminder == true, String(describing: due))
+        model.notices.removeAll { $0.id == reminder.id }
+        var pictures: [BannerPicture] = [.face(face, ended: false), .face(face, ended: true), .reminder]
+        if let review = model.waitingReviews.first {
+            let banner = model.reviewBanner(review)
+            check("a review's banner: the PR's title over its number, the PR's tile", banner.title == review.title
+                  && banner.body == "\(review.reference) waits for your review" && banner.picture == .review(review), String(describing: banner))
+            pictures.append(.review(review))
+        } else {
+            check("a review that waits", false)
+        }
+        for picture in pictures {
+            let png = picture.png()
+            let width = png.flatMap { NSBitmapImageRep(data: $0)?.pixelsWide }
+            check("the \(picture.name) picture draws as a 192 px PNG", width == 192, String(describing: width))
+            let attachment = if let png { await AppModel.attachment(png) } else { nil as UNNotificationAttachment? }
+            check("the \(picture.name) picture makes a banner's attachment", attachment?.type == UTType.png.identifier, String(describing: attachment?.type))
+            if let url = attachment?.url { try? FileManager.default.removeItem(at: url) }
         }
     }
 

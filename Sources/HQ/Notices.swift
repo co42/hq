@@ -1,5 +1,6 @@
 import AppKit
 import HQKit
+import UniformTypeIdentifiers
 import UserNotifications
 
 /// A session's ping or a reminder (DESIGN.md §5, §11; T-893): what waits on the user until they look, or comes back at its time.
@@ -576,23 +577,58 @@ extension AppModel {
         guard !projectFilter.isFiltering || projectFilter.shows(projectLookup.notice(row)) else {
             return AppLog.write("banner skipped: \(noticeLogName(row)): its project is hidden", to: "notices.log")
         }
-        let title: String = switch row.kind {
-        case .session: session(row.source).map { "\($0.name) needs you" } ?? "A session needs you"
-        case .github: githubItem(row.source).map(\.reference) ?? row.source.flatMap(GitHubThreads.reference) ?? "GitHub"
-        case .reminder: "Reminder"
-        }
-        let body = MarkdownLine.plain(row.text)
-        let opens = "notice:\(row.id.uuidString)"
+        let banner = noticeBanner(row)
         guard row.kind == .session, let tty = session(row.source)?.tty else {
-            return postBanner(id: row.id.uuidString, title: title, body: body, opens: opens, why: row.kind == .session ? "no terminal known" : nil,
-                              reminder: row.kind == .reminder)
+            return postBanner(banner, why: row.kind == .session ? "no terminal known" : nil)
         }
         Task { [weak self] in
             guard let self else { return }
-            if await self.looksAtTerminal(tty) { return self.noBanner(title, opens: opens) }
-            self.postBanner(id: row.id.uuidString, title: title, body: body, opens: opens, why: self.notLooking(tty))
+            if await self.looksAtTerminal(tty) { return self.noBanner(banner.title, opens: banner.opens) }
+            self.postBanner(banner, why: self.notLooking(tty))
         }
     }
+
+    /// What a macOS banner says and shows (T-911): its title who or what it's about, its picture on its right.
+    struct Banner: Equatable {
+        var id: String
+        var title: String
+        var body: String
+        /// What a click on it opens, "session:<id>", "review:<url>" or "notice:<id>" (T-690).
+        var opens: String
+        var picture: BannerPicture?
+        /// A reminder's: its Done and In 1 Hour.
+        var reminder = false
+    }
+
+    /// A ping's banner: its session's name and face; a reminder's: Reminder and its tile.
+    func noticeBanner(_ row: Notice) -> Banner {
+        let opens = "notice:\(row.id.uuidString)", body = MarkdownLine.plain(row.text)
+        switch row.kind {
+        case .session:
+            let item = session(row.source)
+            return Banner(id: row.id.uuidString, title: item?.name ?? "A session", body: body, opens: opens, picture: item.map(sessionPicture))
+        case .github:
+            let item = githubItem(row.source)
+            return Banner(id: row.id.uuidString, title: item?.title ?? row.source.flatMap(GitHubThreads.reference) ?? "GitHub", body: body,
+                          opens: opens, picture: item.map(BannerPicture.review))
+        case .reminder:
+            return Banner(id: row.id.uuidString, title: "Reminder", body: body, opens: opens,
+                          picture: .reminder, reminder: true)
+        }
+    }
+
+    /// A session's banner: its name over `body`, its face.
+    func sessionBanner(_ item: SessionItem, id: String, body: String) -> Banner {
+        Banner(id: id, title: item.name, body: body, opens: "session:\(item.id)", picture: sessionPicture(item))
+    }
+
+    /// A review newly asked of the user: the PR's title over "hq#12 waits for your review", its tile.
+    func reviewBanner(_ item: GitHubItem) -> Banner {
+        Banner(id: "review|\(item.url)", title: item.title, body: "\(item.reference) waits for your review", opens: "review:\(item.url)",
+               picture: .review(item))
+    }
+
+    private func sessionPicture(_ item: SessionItem) -> BannerPicture { .face(item.face, ended: !item.isRunning) }
 
     /// A notification as notices.log names it: its kind, source and first words.
     func noticeLogName(_ row: Notice) -> String {
@@ -607,10 +643,10 @@ extension AppModel {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.bannerDelay))
             guard let self, let item = self.session(id), item.status.needsYou, item.status.since == since else { return }
-            guard self.shows(item) else { return AppLog.write("banner skipped: \(item.name) needs you: its project is hidden", to: "notices.log") }
-            if await self.looksAtTerminal(item.tty) { return self.noBanner("\(item.name) needs you", opens: "session:\(id)") }
-            self.postBanner(id: "\(id)-\(since.timeIntervalSince1970)", title: "\(item.name) needs you", body: item.reason ?? item.status.title,
-                            opens: "session:\(id)", why: self.notLooking(item.tty))
+            let banner = self.sessionBanner(item, id: "\(id)-\(since.timeIntervalSince1970)", body: item.reason ?? item.status.title)
+            guard self.shows(item) else { return AppLog.write("banner skipped: \(item.name): its project is hidden", to: "notices.log") }
+            if await self.looksAtTerminal(item.tty) { return self.noBanner(banner.title, opens: banner.opens) }
+            self.postBanner(banner, why: self.notLooking(item.tty))
         }
     }
 
@@ -637,33 +673,52 @@ extension AppModel {
         return await Task.detached { try? Ghostty.focusedTTY() }.value == tty
     }
 
-    /// `opens`: what a click on it opens, "session:<id>", "review:<url>" or "notice:<id>" (T-690). `why`: why it shows, in notices.log.
-    func postBanner(id: String, title: String, body: String, opens: String, why: String? = nil, reminder: Bool = false) {
-        let line = "\(title) → \(opens)\(why.map { ": \($0)" } ?? "")"
+    /// The banners a test run posted, for the self-test.
+    static var bannersPosted: [Banner] = []
+
+    /// `why`: why it shows, in notices.log. Its picture goes as an attachment: macOS puts an app's icon on a banner's left,
+    /// and only a communication notification, which HQ's signing can't have, puts a sender's picture there (T-911).
+    func postBanner(_ banner: Banner, why: String? = nil) {
+        let line = "\(banner.title) → \(banner.opens)\(why.map { ": \($0)" } ?? "")"
         if Store.isOverridden {
+            Self.bannersPosted.append(banner)
             AppLog.write("banner shown: \(line)", to: "notices.log")
-            return ghosttyLog.append("banner \(title): \(body) → \(opens)")
+            return ghosttyLog.append("banner \(banner.title): \(banner.body) → \(banner.opens)")
         }
         let center = UNUserNotificationCenter.current()
+        let png = banner.picture?.png()
         Task {
             guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else {
                 return AppLog.write("banner skipped: \(line); HQ may not post notifications", to: "notices.log")
             }
             let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
+            content.title = banner.title
+            content.body = banner.body
             content.sound = .default
-            content.userInfo = ["opens": opens]
-            if reminder {
+            content.userInfo = ["opens": banner.opens]
+            if banner.reminder {
                 center.setNotificationCategories([AppModel.reminderCategory])
                 content.categoryIdentifier = AppModel.reminderCategory.identifier
             }
+            if let png, let attachment = await Self.attachment(png) { content.attachments = [attachment] }
             do {
-                try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+                try await center.add(UNNotificationRequest(identifier: banner.id, content: content, trigger: nil))
                 AppLog.write("banner shown: \(line)", to: "notices.log")
             } catch {
                 AppLog.write("banner skipped: \(line); macOS refused it: \(error.localizedDescription)", to: "notices.log")
             }
+        }
+    }
+
+    /// A banner's picture as an attachment: written to a file of its own off the main thread, which macOS then moves into its store.
+    static func attachment(_ png: Data) async -> UNNotificationAttachment? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("HQ-banner-\(UUID().uuidString).png")
+        do {
+            try await Task.detached(priority: .userInitiated) { try png.write(to: url) }.value
+            return try UNNotificationAttachment(identifier: "picture", url: url, options: [UNNotificationAttachmentOptionsTypeHintKey: UTType.png.identifier])
+        } catch {
+            AppLog.write("banner picture left out: \(error.localizedDescription)", to: "notices.log")
+            return nil
         }
     }
 }

@@ -1419,8 +1419,8 @@ extension AppModel {
         AppLog.write("\(id.prefix(8)) \(item.name): \(trouble.because), \(Int(Self.startDeadline)) s after its command was typed", to: "sessions.log")
         // Its card says it (red); a banner when the user started it (T-893: no row).
         guard !item.startedBySession else { return }
-        postBanner(id: "start-\(id)", title: "“\(item.name)” \(trouble.because)", body: trouble == .didntStart ? "Start Again from its card." : "Close it from its card.",
-                   opens: "session:\(id)")
+        let then = trouble == .didntStart ? "Start Again from its card." : "Close it from its card."
+        postBanner(sessionBanner(item, id: "start-\(id)", body: trouble.because.prefix(1).uppercased() + trouble.because.dropFirst() + ". " + then))
     }
 
     /// The shell's line emptied (Control-C), then `text` and Return.
