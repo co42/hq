@@ -89,6 +89,7 @@ enum UITest {
                 ("doingDays", doingDays),
                 ("archiveWindow", archiveWindow),
                 ("quickOpenFocus", quickOpenFocus),
+                ("answerButtons", answerButtons),
                 ("webFind", webFind), ("fileFind", fileFind),
                 ("sessionStarts", sessionStarts),
                 ("sectionOrder", sectionOrder),

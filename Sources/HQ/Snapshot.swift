@@ -411,6 +411,7 @@ enum Snapshot {
             Page(name: "modal-session-ping", capture: .sheet) { model in reset(model); if let pinged = model.sessions.first(where: { $0.ping != nil }) { model.open(.session(pinged.id)) } },
             Page(name: "modal-session-question", capture: .sheet) { reset($0); $0.open(.session("250a8563-5c74-4592-a463-b41398dc5b55")) },
             Page(name: "modal-session-plan", capture: .sheet) { reset($0); $0.open(.session("83b6ab7a-8155-40ac-b149-16e2b8313b81")) },
+            Page(name: "modal-session-permission", capture: .sheet) { reset($0); $0.open(.session("5eed0000-0000-4000-8000-00000000000b")) },
             Page(name: "modal-file", capture: .sheet) { model in reset(model); if let file = model.files.first { model.open(.file(file.id)) } },
             Page(name: "modal-file-edit", capture: .sheet) { model in
                 reset(model)
