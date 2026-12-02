@@ -60,6 +60,9 @@ struct SectionKeys: ViewModifier {
             }
             .onKeyPress(.upArrow) { model.moveSelection(in: section, by: -1) ? .handled : .ignored }
             .onKeyPress(.downArrow) { model.moveSelection(in: section, by: 1) ? .handled : .ignored }
+            // A PR stack's base: → opens the stack, ← folds it (T-961).
+            .onKeyPress(.rightArrow) { section == .pullRequests && model.foldSelectedStack(open: true) ? .handled : .ignored }
+            .onKeyPress(.leftArrow) { section == .pullRequests && model.foldSelectedStack(open: false) ? .handled : .ignored }
             .onKeyPress(.return) { model.openSelected(in: section) ? .handled : .ignored }
             .onKeyPress(.space) { model.openSelected(in: section) ? .handled : .ignored }
             // ⌘C, Edit › Copy: the selected PR's, file's or artifact's line (T-358). Test runs keep the user's clipboard.
@@ -152,14 +155,16 @@ extension AppModel {
         }
     }
 
-    /// The rows a SwiftUI section shows, top to bottom, left card first: what its cards show.
+    /// The rows a SwiftUI section shows, top to bottom, left card first: what its cards show, each once (a stacked PR can
+    /// show in its open stack and alone in its group, T-961).
     func sectionRoutes(_ section: PageSection) -> [ModalRoute] {
         let cards: [RowCard] = switch section {
         case .pullRequests: [.replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts]
         case .files: [.files, .artifacts]
         case .sessions, .tasks: []
         }
-        return cards.flatMap { shown(cardRoutes($0), in: $0) }
+        var seen = Set<String>()
+        return cards.flatMap { shown(cardRoutes($0), in: $0) }.filter { seen.insert($0.selectionKey).inserted }
     }
 
     /// The row selected when Tab last left the section, else the first. A row a click selected stays.

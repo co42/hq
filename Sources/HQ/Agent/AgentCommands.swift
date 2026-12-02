@@ -20,7 +20,7 @@ enum AgentCommands {
                      output: "{text, session, startedBy: session, team: [session with depth], tasks: [task], overview: [task], elsewhere, files: [file], artifacts: [artifact], sessions: [session]}",
                      readOnly: true) { args, model in try contextCommand(args, model) },
         AgentCommand(name: "ls", summary: "List sessions, tasks, prs, files, artifacts, projects, reminders or roles. A list that is cut says so on its last line.",
-                     params: [.init(name: "kind", positional: true, help: "sessions (default), tasks, prs (what the page lists under Active, group by group: Replies, Review, Fix, Merge, Waiting for review, Drafts; --all: what it lists under All), files, artifacts, projects, reminders (--all: done ones too) or roles"),
+                     params: [.init(name: "kind", positional: true, help: "sessions (default), tasks, prs (what the page lists under Active, group by group: Replies, Review, Fix, Merge, Waiting for review, Drafts, each PR once, a stacked one that needs you in its own group; --all: Waiting on others too), files, artifacts, projects, reminders (--all: done ones too) or roles"),
                               .init(name: "here", kind: .boolean, help: "sessions: only the ones in this repository (or this folder)"),
                               .init(name: "tree", kind: .boolean, help: "sessions: the top-level ones, each with the sessions it started under it, indented; with --all, closed ones in their teams"),
                               .init(name: "backlog", kind: .boolean, help: "tasks: backlog ones too, as the page's Backlog toggle shows them"),
@@ -1156,8 +1156,7 @@ extension AgentCommands {
         case "prs":
             // What the page lists under Active, the search aside (--all: under All), group by group in the page's order;
             // then the other linked ones.
-            let inbox = model.prInbox(under: all ? .all : .active, searched: false)
-            let grouped = PRGroupKind.allCases.flatMap { group in (inbox[group] ?? []).joined().map { (item: $0, group: group) } }
+            let grouped = AppModel.prListed(model.prInbox(searched: false), under: all ? .all : .active)
             let reminded = model.inLater
             let inboxed = Set((model.allReviewRequests.filter { !reminded.contains($0.url) } + model.allOwnPullRequests + model.prReplies).map(\.url))
             let others = (model.github?.items ?? []).filter { !inboxed.contains($0.url) && (all || $0.state == .open || $0.state == .draft) }

@@ -67,12 +67,6 @@ enum PRFilter: String, CaseIterable, Identifiable {
         case .all: "All"
         }
     }
-    var help: String {
-        switch self {
-        case .active: "What needs you: reviews waiting for you, approved by others or not, your pull requests to fix or to merge, and yours waiting for a review"
-        case .all: "Waiting on others too: reviews you gave, your pull requests waiting for a review, approved and dismissed ones"
-        }
-    }
 }
 
 
@@ -440,6 +434,8 @@ final class AppModel {
     var loadingPage: String?
     /// The cards of rows opened past their first five ("Show N More").
     var expandedCards: Set<RowCard> = []
+    /// The PR stacks shown whole, by their base's URL: folded, a stack is its base's row (T-961).
+    var openStacks: Set<String> = []
     /// The row selected inside the modal: its own, so the page's selection stays as it was.
     var modalSelection: String?
 
@@ -513,10 +509,14 @@ final class AppModel {
     var windowSize = CGSize.zero { didSet { updateWideWindow() } }
     /// The window has room for the section bar in its toolbar.
     private(set) var wideWindow = false
+    /// Under 900 pt: a PR row's date and task key fold into its byline (T-961).
+    private(set) var narrowWindow = false
 
     func updateWideWindow() {
         let wide = windowSize.width >= Metric.sectionBarWindow
         if wide != wideWindow { wideWindow = wide }
+        let narrow = windowSize.width < Metric.narrowWindow
+        if narrow != narrowWindow { narrowWindow = narrow }
     }
     /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
     var settingsTab: SettingsTab = SettingsTab(rawValue: Prefs.defaults.string(forKey: "settings.tab") ?? "") ?? .general {
