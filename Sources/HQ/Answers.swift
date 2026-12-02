@@ -1,0 +1,103 @@
+import Foundation
+import HQKit
+
+/// The connections `hq hook --answer` holds open, one per prompt, each waiting on its own socket thread for the user's
+/// answer (PLAN.md §6, Answers). The main actor only puts an answer or a cancel in; it never waits.
+nonisolated final class PromptWaits: @unchecked Sendable {
+    static let shared = PromptWaits()
+
+    private final class Box: @unchecked Sendable {
+        let done = DispatchSemaphore(value: 0)
+        var answer: Data?
+    }
+
+    private let lock = NSLock()
+    private var boxes: [UUID: Box] = [:]
+
+    func open(_ id: UUID) {
+        lock.withLock { boxes[id] = Box() }
+    }
+
+    /// Hands `answer` (nil: nothing to say) to the waiting hook. False when its connection is gone.
+    @discardableResult
+    func finish(_ id: UUID, with answer: Data?) -> Bool {
+        guard let box = lock.withLock({ boxes.removeValue(forKey: id) }) else { return false }
+        box.answer = answer
+        box.done.signal()
+        return true
+    }
+
+    var count: Int { lock.withLock { boxes.count } }
+
+    /// The prompt a reply to `hq hook --answer` makes the connection wait for.
+    static func waitID(in reply: Data) -> UUID? {
+        guard reply.count < 4_096, let object = try? JSONSerialization.jsonObject(with: reply) as? [String: Any],
+              let id = (object["result"] as? [String: Any])?["wait"] as? String else { return nil }
+        return UUID(uuidString: id)
+    }
+
+    /// On the request's own thread: until the answer or a cancel comes, or the hook hangs up (Claude Code killed it:
+    /// Esc, No, /exit, its timeout). Returns what to write, nil for nothing.
+    func wait(_ id: UUID, client: Int32, hungUp: @escaping @Sendable () -> Void) -> Data? {
+        guard let box = lock.withLock({ boxes[id] }) else { return nil }
+        while true {
+            if box.done.wait(timeout: .now() + 0.5) == .success { return box.answer }
+            var byte: UInt8 = 0
+            let peeked = recv(client, &byte, 1, MSG_PEEK | MSG_DONTWAIT)
+            if peeked == 0 || (peeked < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
+                guard lock.withLock({ boxes.removeValue(forKey: id) }) != nil else { return box.answer }
+                hungUp()
+                return nil
+            }
+        }
+    }
+}
+
+extension AppModel {
+    /// What HQ answers today; the others stay the terminal's.
+    static let answerable: Set<PendingPrompt.Kind> = [.question]
+
+    /// A PermissionRequest from `hq hook --answer`: HQ holds it when it can answer it. Its id, nil to let the terminal answer.
+    func openPrompt(_ json: Data, for event: HookEvent) -> UUID? {
+        guard let item = session(event.sessionID), item.isRunning, case .waiting = item.status.state,
+              let prompt = PendingPrompt(event: json, kinds: Self.answerable) else { return nil }
+        // A new request from the same thread: the one before it was answered or dropped.
+        for old in prompts where old.sessionID == prompt.sessionID && old.agentID == prompt.agentID { dropPrompt(old.id) }
+        PromptWaits.shared.open(prompt.id)
+        prompts.append(prompt)
+        AppLog.write("answers: \(item.name) waits on \(prompt.kind.rawValue) \(prompt.id.uuidString.prefix(8)) (\(prompt.toolName))", to: "sessions.log")
+        return prompt.id
+    }
+
+    /// The oldest prompt HQ holds for a session.
+    func prompt(of session: String) -> PendingPrompt? {
+        prompts.first { $0.sessionID == session }
+    }
+
+    /// Sends the user's answer to the prompt it was drawn for, only while that one still waits.
+    @discardableResult
+    func answer(_ id: UUID, with answer: PromptAnswer) -> Bool {
+        guard let prompt = prompts.first(where: { $0.id == id }), let output = prompt.output(answer) else { return false }
+        prompts.removeAll { $0.id == id }
+        let sent = PromptWaits.shared.finish(id, with: output)
+        AppLog.write("answers: \(sent ? "sent" : "too late for") \(prompt.kind.rawValue) \(id.uuidString.prefix(8))", to: "sessions.log")
+        return sent
+    }
+
+    /// Ends a wait without an answer: its hook exits with nothing and the terminal's dialog stays the way.
+    func dropPrompt(_ id: UUID) {
+        prompts.removeAll { $0.id == id }
+        PromptWaits.shared.finish(id, with: nil)
+    }
+
+    /// The session's own events say its wait ended: no longer waiting, or the tool ran (answered in the terminal).
+    func endPrompts(after event: HookEvent?, of item: SessionItem) {
+        guard prompts.contains(where: { $0.sessionID == item.id }) else { return }
+        let waiting = if case .waiting = item.status.state { true } else { false }
+        for prompt in prompts where prompt.sessionID == item.id {
+            let ran = ["PostToolUse", "PostToolUseFailure"].contains(event?.name ?? "")
+                && event?.toolName == prompt.toolName && event?.agentID == prompt.agentID
+            if !waiting || ran { dropPrompt(prompt.id) }
+        }
+    }
+}

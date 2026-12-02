@@ -448,7 +448,8 @@ enum AgentCommands {
                               .init(name: "pid", kind: .integer, help: "Claude's process, added by the CLI"),
                               .init(name: "tty", help: "Claude's terminal, added by the CLI"),
                               .init(name: "ghostty", kind: .boolean, help: "true when Claude runs in Ghostty, added by the CLI"),
-                              .init(name: "at", help: "when it happened (ISO 8601), for an event HQ replays after being off")],
+                              .init(name: "at", help: "when it happened (ISO 8601), for an event HQ replays after being off"),
+                              .init(name: "answer", kind: .boolean, help: "a PermissionRequest HQ may answer: the reply says which prompt the connection waits for, and it waits for the user's answer")],
                      example: "echo '{\"hook_event_name\":\"Stop\",\"session_id\":\"…\"}' | hq hook", output: "{received, context (SessionStart)}") { args, model in
             model.lastHookEvent = .now
             guard let json = args.string("event"),
@@ -460,6 +461,9 @@ enum AgentCommands {
             model.receive(event)
             // SessionStart's stdout reaches Claude: a short note on what it works on.
             if event.name == "SessionStart" { return ["received": true, "context": model.startContext(event.sessionID)] }
+            if try args.bool("answer") == true, event.at == nil, let id = model.openPrompt(Data(json.utf8), for: event) {
+                return ["received": true, "wait": id.uuidString]
+            }
             return ["received": true]
         },
     ]

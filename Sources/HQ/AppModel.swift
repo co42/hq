@@ -498,6 +498,8 @@ final class AppModel {
     private(set) var mood = SkyMood.calm
     var problem: Problem?
     var lastHookEvent: Date?
+    /// The questions, plans and permissions HQ holds while their hook waits for the user's answer (Answers.swift).
+    var prompts: [PendingPrompt] = []
     var setup = SetupStatus()
     var showSetup = false
     var pluginInstalling = false

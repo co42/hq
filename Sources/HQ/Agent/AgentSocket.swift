@@ -133,6 +133,13 @@ nonisolated enum AgentSocket {
         defer { done?() }
         let reply = DispatchQueue.main.sync { MainActor.assumeIsolated { handle(request) } }
         write(client, reply + Data("\n".utf8))
+        // `hq hook --answer`: this connection, on its own thread, holds until the user answers or the wait ends.
+        if let id = PromptWaits.waitID(in: reply) {
+            let answer = PromptWaits.shared.wait(id, client: client) {
+                DispatchQueue.main.async { MainActor.assumeIsolated { AgentRouter.model?.dropPrompt(id) } }
+            }
+            if let answer { write(client, answer + Data("\n".utf8)) }
+        }
         close(client)
     }
 
@@ -154,6 +161,49 @@ nonisolated enum AgentSocket {
     /// One try, no launch, short timeouts: for `hq hook`.
     static func sendOnce(_ request: Data, timeout seconds: Int) throws -> Data {
         try exchange(request, timeout: seconds)
+    }
+
+    /// `hq hook --answer`: the reply within `first` seconds, then, when it says to wait, the answer with no timeout.
+    /// Nil: nothing to print (HQ won't answer, ended the wait, quit or crashed).
+    static func waitForAnswer(_ request: Data, first seconds: Int) throws -> Data? {
+        let client = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard client >= 0 else { throw AgentError.unavailable("no socket") }
+        defer { close(client) }
+        var address = try address(path)
+        let connected = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(client, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        guard connected == 0 else { throw AgentError.unavailable(notRunning) }
+        var timeout = timeval(tv_sec: seconds, tv_usec: 0)
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        write(client, request + Data("\n".utf8))
+        var lines = LineReader(socket: client)
+        guard let first = lines.next(), PromptWaits.waitID(in: first) != nil else { return nil }
+        var forever = timeval(tv_sec: 0, tv_usec: 0)
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &forever, socklen_t(MemoryLayout<timeval>.size))
+        guard let answer = lines.next(), !answer.isEmpty else { return nil }
+        return answer
+    }
+
+    /// Lines from a socket, keeping what came after a line for the next.
+    private struct LineReader {
+        let socket: Int32
+        var pending = Data()
+
+        mutating func next() -> Data? {
+            var buffer = [UInt8](repeating: 0, count: 65_536)
+            while true {
+                if let end = pending.firstIndex(of: UInt8(ascii: "\n")) {
+                    let line = pending[pending.startIndex..<end]
+                    pending = Data(pending[(end + 1)...])
+                    return Data(line)
+                }
+                let count = read(socket, &buffer, buffer.count)
+                if count <= 0 { return nil }
+                pending.append(buffer, count: count)
+            }
+        }
     }
 
     private static func exchange(_ request: Data, timeout seconds: Int = 30, path: String = path) throws -> Data {

@@ -75,6 +75,7 @@ extension AppModel {
             put(item)
         }
         if let replaced { carryTasks(from: replaced.id, to: item.id) }
+        if !prompts.isEmpty { endPrompts(after: event, of: item) }
         if item.status.state == .ended, forgetIfEmpty(item.id) { return }
         watchTitle(of: item)
         TurnWatch.update(self)
@@ -233,6 +234,7 @@ extension AppModel {
     }
 
     func put(_ item: SessionItem) {
+        if !prompts.isEmpty { endPrompts(after: nil, of: item) }
         if let index = sessions.firstIndex(where: { $0.id == item.id }) {
             if sessions[index] != item {
                 keepsStructure = sessions[index].structure == item.structure
