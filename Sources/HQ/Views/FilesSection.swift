@@ -128,7 +128,7 @@ private struct ItemGroup: View {
 }
 
 /// A file or an artifact on one line, as a PR row without the kind tile (its card says the kind): its maker's face,
-/// title with its project and tags; its date and a pin in the right columns.
+/// title with its project and tags; its date in the PR rows' date column (T-939) and a pin in their key column.
 private struct ItemRow: View, Equatable {
     /// Where its text starts: the row's padding and the face.
     static var textInset: CGFloat { Space.sm + Metric.faceRow + Space.sm }
@@ -167,11 +167,8 @@ private struct ItemRow: View, Equatable {
                 .fixedSize()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(item.date.formatted(.relative(presentation: .named)))
-                .kitType(.secondary)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .frame(width: Metric.rowStatus, alignment: .trailing)
+            ItemDate(what: route.isFile ? "Changed" : "Published", date: item.date)
+                .uiTestAnchor("date:\(route.selectionKey)")
             Button(item.pinned ? "Unpin" : "Pin", icon: item.pinned ? .pinned : .pin) { model.setPinned(route, !item.pinned) }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
@@ -189,17 +186,13 @@ private struct ItemRow: View, Equatable {
         .onDrag { DragItem.provider(route, line: model.line(of: route)) }
         .onHover { hovering = $0 }
         .animation(Motion.hover, value: hovering)
-        .help("\(model.title(of: route))\n\(detail(item))")
+        .help(maker.map { "\(model.title(of: route))\n\($0.name)" } ?? model.title(of: route))
         .contextMenu { OutputMenu(route: route) }
         .menuPicks()
         .uiTestAnchor("item:\(route.selectionKey)")
     }
 
-    private func detail(_ item: AppModel.ListedItem) -> String {
-        let when = item.date.formatted(.relative(presentation: .named))
-        guard let maker else { return when }
-        return "\(maker.name) · \(when)"
-    }
+
 }
 
 extension ModalRoute {

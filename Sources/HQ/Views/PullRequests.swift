@@ -490,20 +490,28 @@ struct RowLead<Faces: View, Icon: View>: View {
     }
 }
 
-/// "registry #418 · julien · asked 2h ago". Its own view: the clock's tick redraws only this line.
+/// "registry #418 · julien", and "on #80" for a stacked PR; its date is in the row's date column (T-939).
 private struct PRByline: View {
     let item: GitHubItem
     /// The PR of its stack it's stacked on: "on #80".
     var on: Int?
-    @Environment(AppModel.self) private var model
 
     var body: some View {
-        let stacked = on.map { Text("on #\($0) · ").foregroundStyle(.primary) } ?? Text(verbatim: "")
-        Text("\(item.reference) · \(item.author) · \(stacked)\(model.replyLine(item) ?? PRRow.when(item, now: model.now))")
+        let stacked = on.map { Text(" · ") + Text("on #\($0)").foregroundStyle(.primary) } ?? Text(verbatim: "")
+        Text("\(item.reference) · \(item.author)\(stacked)")
             .kitType(.secondary)
             .foregroundStyle(.secondary)
             .lineLimit(1)
     }
+}
+
+/// A row's date column, read from the clock: its tick redraws only this.
+struct ItemDate: View {
+    let what: String
+    let date: Date
+    @Environment(AppModel.self) private var model
+
+    var body: some View { RowDate(what: what, date: date, now: model.now) }
 }
 
 /// A PR row: its title in the middle; its status and its task's key in fixed columns on the right.
@@ -562,6 +570,9 @@ struct PRRow: View, Equatable {
                     .frame(width: Metric.rowNew, alignment: .leading)
                 ChecksGlyph(item: item, failing: model.failingChecks(item))
                     .frame(width: Metric.rowChecks, alignment: .leading)
+                let date = model.prDate(item)
+                ItemDate(what: date.what, date: date.at)
+                    .uiTestAnchor("date:\(ModalRoute.github(item.url).selectionKey)")
                 ZStack(alignment: .trailing) {
                     Color.clear
                     if let task { KeyLabel(key: task.key) }
@@ -609,11 +620,11 @@ struct PRRow: View, Equatable {
         }
     }
 
-    /// "asked 2h ago" in Reviews, "updated just now" in Yours.
-    static func when(_ item: GitHubItem, now: Date) -> String {
-        let (what, date): (String, Date) = item.mine ? ("updated", item.updatedAt)
-            : item.reviewRequestedAt.map { ("asked", $0) } ?? item.myReviewAt.map { ("reviewed", $0) } ?? ("updated", item.updatedAt)
-        return now.timeIntervalSince(date) < 60 ? "\(what) just now" : "\(what) \(Elapsed.short(from: date, to: now)) ago"
+    /// A PR's date (T-939): for one the user reviews, when their review was asked, else when they reviewed it; else its
+    /// last update.
+    static func date(_ item: GitHubItem) -> (what: String, at: Date) {
+        if item.mine { return ("Updated", item.updatedAt) }
+        return item.reviewRequestedAt.map { ("Review asked", $0) } ?? item.myReviewAt.map { ("Reviewed", $0) } ?? ("Updated", item.updatedAt)
     }
 
     /// The pill's color: orange while it waits for the user; on theirs, red for changes requested, green once approved.

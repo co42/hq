@@ -334,7 +334,7 @@ enum SelfTest {
                                            latest: .init(kind: .commented, author: "noor", at: .now, text: "@alex can you look?"))
         model.noteThreads([mention])
         check("a mention outside the inbox shows in Replies while it's new", model.prInbox[.replies]?.joined().map(\.url) == [issue.url]
-              && model.reviewText(issue) == "Open" && model.replyLine(issue)?.hasPrefix("mentioned you") == true,
+              && model.reviewText(issue) == "Open" && model.prDate(issue).what == "Mentioned you",
               "\(model.prReplies.map(\.url)) \(model.reviewText(issue))")
         model.open(.github(issue.url))
         model.closeModal()
@@ -1293,6 +1293,18 @@ enum SelfTest {
               !groups.contains(.waiting) && groups.contains(.waitingReview)
               && everyGroup.contains(PRGroupKind.waiting.rawValue) && !everyGroup.contains(PRGroupKind.waitingReview.rawValue),
               "\(groups.map(\.rawValue).joined(separator: " ")); --all: \(everyGroup.joined(separator: " "))")
+        // T-939: a PR row's date column says what its date is.
+        let dated = PRGroupKind.allCases.flatMap { (inbox[$0] ?? []).joined() }
+        let wrong = dated.filter { item in
+            let date = model.prDate(item)
+            let expected: (String, Date) = item.mine ? ("Updated", item.updatedAt)
+                : item.reviewRequestedAt.map { ("Review asked", $0) } ?? item.myReviewAt.map { ("Reviewed", $0) } ?? ("Updated", item.updatedAt)
+            return date != expected
+        }
+        let help = RowDate.help("Review asked", .now.addingTimeInterval(-3600), now: .now)
+        check("each PR row's date says what it is, Review asked, Reviewed or Updated, its full date in the tooltip",
+              !dated.isEmpty && wrong.isEmpty && help.hasPrefix("Review asked ") && help.contains(" at "),
+              "\(wrong.map { "#\($0.number) \(model.prDate($0).what)" }) · \(help)")
         // T-941: hq ls prs lists what the page lists, group by group, under each filter.
         for (pageFilter, args) in [(PRFilter.active, ["kind": "prs"]), (.all, ["kind": "prs", "all": "true"])] {
             model.prFilter = pageFilter
