@@ -53,6 +53,29 @@ nonisolated final class PromptWaits: @unchecked Sendable {
     }
 }
 
+/// The line a session's window shows after the user answered from HQ.
+enum AnswerNote: Equatable {
+    case sent(String)
+    /// The terminal answered first: nothing was sent.
+    case late
+}
+
+extension PromptAnswer {
+    /// "Per upload · S, L", "Approved", "Denied: keep out/".
+    var line: String {
+        switch self {
+        case .answers(let answers): answers.values.map(\.text).filter { !$0.isEmpty }.sorted().joined(separator: " · ")
+        case .decline: "Declined"
+        case .approve(.auto): "Approved, auto mode"
+        case .approve(.default): "Approved, asking before edits"
+        case .feedback(let text): "Sent back: \(text)"
+        case .allow: "Allowed"
+        case .alwaysAllow: "Always allowed"
+        case .deny(let reason): reason.map { "Denied: \($0)" } ?? "Denied"
+        }
+    }
+}
+
 extension AppModel {
     /// What HQ answers today; the others stay the terminal's.
     static let answerable: Set<PendingPrompt.Kind> = [.question]
@@ -80,6 +103,7 @@ extension AppModel {
         guard let prompt = prompts.first(where: { $0.id == id }), let output = prompt.output(answer) else { return false }
         prompts.removeAll { $0.id == id }
         let sent = PromptWaits.shared.finish(id, with: output)
+        answerNotes[prompt.sessionID] = sent ? .sent(answer.line) : .late
         AppLog.write("answers: \(sent ? "sent" : "too late for") \(prompt.kind.rawValue) \(id.uuidString.prefix(8))", to: "sessions.log")
         return sent
     }
@@ -88,6 +112,13 @@ extension AppModel {
     func dropPrompt(_ id: UUID) {
         prompts.removeAll { $0.id == id }
         PromptWaits.shared.finish(id, with: nil)
+    }
+
+    /// The answer's line goes once its turn ends or it waits again.
+    func clearAnswerNote(after event: HookEvent) {
+        guard answerNotes[event.sessionID] != nil, ["Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "PermissionRequest"].contains(event.name)
+                || (event.name == "PreToolUse" && ["AskUserQuestion", "ExitPlanMode"].contains(event.toolName ?? "")) else { return }
+        answerNotes[event.sessionID] = nil
     }
 
     /// The session's own events say its wait ended: no longer waiting, or the tool ran (answered in the terminal).

@@ -4,7 +4,7 @@ import HQKit
 /// Answers through `hq hook --answer` (PLAN.md §6, Answers): real hook processes on the test copy's socket.
 extension SelfTest {
     /// A running `hq hook --answer` with the event on its stdin.
-    private final class Waiter {
+    final class Waiter {
         let process = Process()
         let output = Pipe()
         let started = Date.now
@@ -46,8 +46,8 @@ extension SelfTest {
     static func answerChecks(_ model: AppModel) async {
         let id = "a115e000-0000-4000-8000-000000000001"
         let question = #"{"questions":[{"question":"Which budget?","header":"Budget","multiSelect":false,"options":[{"label":"Per upload","description":"3 in all"},{"label":"Per part","description":"3 each"}]},{"question":"Which sizes?","header":"Size","multiSelect":true,"options":[{"label":"S","description":""},{"label":"L","description":""}]}]}"#
-        agent("hook", ["event": #"{"hook_event_name":"SessionStart","session_id":"\#(id)","cwd":"/tmp","source":"startup"}"#, "ghostty": "true"])
-        let ask = { agent("hook", ["event": #"{"hook_event_name":"PreToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"AskUserQuestion","tool_input":\#(question)}"#]) }
+        _ = agent("hook", ["event": #"{"hook_event_name":"SessionStart","session_id":"\#(id)","cwd":"/tmp","source":"startup"}"#, "ghostty": "true"])
+        let ask = { _ = agent("hook", ["event": #"{"hook_event_name":"PreToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"AskUserQuestion","tool_input":\#(question)}"#]) }
         ask()
 
         // An answer from HQ: the hook prints the decision with every answer, then exits.
@@ -75,7 +75,7 @@ extension SelfTest {
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
         if let late = await held(model, id) {
-            agent("hook", ["event": #"{"hook_event_name":"PostToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"AskUserQuestion","tool_use_id":"t1"}"#])
+            _ = agent("hook", ["event": #"{"hook_event_name":"PostToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"AskUserQuestion","tool_use_id":"t1"}"#])
             let done = await waiter.exit(within: 3)
             check("answered in the terminal: HQ ends the wait and its hook exits printing nothing (T-976)",
                   done.exited && done.printed.isEmpty && model.prompt(of: id) == nil, "\(done)")
@@ -105,9 +105,9 @@ extension SelfTest {
         let quick = await other.exit(within: 3)
         check("a request HQ doesn't hold (a session it doesn't know) exits at once, printing nothing, while another waits (T-976)",
               quick.exited && quick.printed.isEmpty && quick.after < 1, String(format: "%.2f s", quick.after))
-        agent("hook", ["event": #"{"hook_event_name":"Stop","session_id":"\#(id)","cwd":"/tmp"}"#])
+        _ = agent("hook", ["event": #"{"hook_event_name":"Stop","session_id":"\#(id)","cwd":"/tmp"}"#])
         let stopped = await waiter.exit(within: 3)
         check("Stop ends every wait of its session", stopped.exited && stopped.printed.isEmpty && model.prompts.isEmpty)
-        agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"\#(id)","cwd":"/tmp","reason":"other"}"#])
+        _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"\#(id)","cwd":"/tmp","reason":"other"}"#])
     }
 }

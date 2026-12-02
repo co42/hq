@@ -500,6 +500,10 @@ final class AppModel {
     var lastHookEvent: Date?
     /// The questions, plans and permissions HQ holds while their hook waits for the user's answer (Answers.swift).
     var prompts: [PendingPrompt] = []
+    /// What the user last answered from HQ, by session, until its turn ends: "Sent: …", or too late, answered in the terminal.
+    var answerNotes: [String: AnswerNote] = [:]
+    /// The answer form on screen takes 1–9, arrows, Space and Tab before the views, unless a field has the keyboard: true for a key it took.
+    @ObservationIgnored var answerKeys: ((NSEvent) -> Bool)?
     var setup = SetupStatus()
     var showSetup = false
     var pluginInstalling = false
