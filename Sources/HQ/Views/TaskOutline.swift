@@ -599,7 +599,7 @@ final class TaskOutlineView: NSOutlineView {
             guard row >= 0, row < numberOfRows, let id = (item(atRow: row) as? OutlineNode)?.task else { return }
             let rect = rect(ofRow: row)
             if abs(rowView.frame.minY - rect.minY) > 0.5 || abs(rowView.frame.height - rect.height) > 0.5 {
-                broken.append("T-\(id) row at y \(rowView.frame.minY) h \(rowView.frame.height), not \(rect.minY) h \(rect.height)")
+                broken.append(String(format: "T-%d at y %.1f h %.1f, not %.1f h %.1f", id, rowView.frame.minY, rowView.frame.height, rect.minY, rect.height))
             }
             if rowView.isHidden || rowView.alphaValue < Motion.dimmedOpacity - 0.01 { broken.append("T-\(id) row hidden or faded (\(rowView.alphaValue))") }
             guard let cell = rowView.view(atColumn: 1) as? TaskCell else { return broken.append("T-\(id) no card cell") }
@@ -1052,7 +1052,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         // (T-503). The rows take what changed meanwhile when they land.
         guard sliding == 0 else {
             refreshAfterSlide = true
-            return
+            return noteSlideChange("a change held")
         }
         // No rows before the outline has its width: they'd be laid out and measured at another.
         guard let outline, !refreshing, width > 0 else { return }
@@ -1408,7 +1408,10 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
             return
         }
         Motion.appKit(still: still) { applyRows(old: old, next: next, current: &current, wanted: wanted, effect: effect) }
-        if slideStarted { slide() }
+        if slideStarted {
+            noteSlideChange(Self.rowChange(added: incoming.subtracting(shown), gone: shown.subtracting(incoming)))
+            slide()
+        }
         // Folded tasks whose subtasks changed, and tasks that just got subtasks.
         for id in next.expandable where !outline.isItemExpanded(node(.task(id))) {
             if old.children[.task(id)] != next.children[.task(id)] { outline.reloadItem(node(.task(id)), reloadChildren: true) }
@@ -1612,8 +1615,13 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     /// A diagram finished drawing: description heights may have changed.
     func descriptionsChanged() {
         heights.removeAll()
-        // Mid-drag the gap's heights stay: the refresh after the drag notes the new ones.
+        // Mid-drag the gap's heights stay: the refresh after the drag notes the new ones. Mid-slide too: a second change
+        // over AppKit's slide leaves rows off their place (T-503, T-954).
         guard dragged.isEmpty else { return }
+        guard sliding == 0 else {
+            refreshAfterSlide = true
+            return noteSlideChange("a diagram")
+        }
         noteDescriptionHeights()
         refreshVisibleCells()
         reportHeight()
@@ -1736,6 +1744,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
 
     /// A task opened or folded: its tray comes or goes, the gaps around it change.
     private func replanRows() {
+        noteSlideChange("a fold")
         replan()
         guard remeasure, let outline else { return }
         remeasure = false
@@ -1751,6 +1760,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         guard let outline else { return false }
         let animated = slideStarted || (sliding == 0 && !landedAtOnce && onScreen)
         Motion.appKit(still: !animated) { outline.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<outline.numberOfRows)) }
+        noteSlideChange(animated ? "heights" : "heights at once")
         if animated { slide() }
         return animated
     }
@@ -2454,32 +2464,86 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         landingWatch = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Motion.rowsSeconds))
             var last: [NSRect] = []
+            var looked = Date.now
+            var stalled: TimeInterval = 0
             let deadline = Date.now.addingTimeInterval(2)
-            // Landed: every row view on its row, or holding still off it.
+            // Landed: every row view on its row, or holding still off it between two looks AppKit had its turn between:
+            // a stalled main thread or a window off screen holds its slide too (T-954).
             while let outline = self?.outline, Date.now < deadline, !outline.rowsInPlace {
                 let frames = outline.rowViewFrames
-                if frames == last { break }
+                let gap = Date.now.timeIntervalSince(looked)
+                if frames == last, gap < 0.1, self?.onScreen == true { break }
+                stalled = max(stalled, gap)
                 last = frames
+                looked = .now
                 try? await Task.sleep(for: .milliseconds(50))
             }
-            self?.landingWatch = nil
-            self?.slideLanded()
+            self?.slideLanded(stalled: stalled)
         }
     }
 
-    /// Once the rows land, the cards are placed again and each must be on its row: one that isn't is logged (T-503).
-    /// What changed meanwhile comes in now.
-    private func slideLanded() {
-        sliding = 0
+    /// Once the rows land, the cards are placed again and each must be on its row. Rows off it get another look before
+    /// anything changes them, then are put back; logged with what moved them (T-503, T-954).
+    private func slideLanded(stalled: TimeInterval) {
+        guard let outline else { return endSlide() }
         // Cells placed while their rows slid sit where those rows were then: they take their places again.
-        outline?.placeCards()
-        if let broken = outline?.brokenRows(), !broken.isEmpty {
-            AppLog.write("outline: rows off their place after a change: \(broken.prefix(3))", to: "outline.log")
+        outline.placeCards()
+        let broken = outline.brokenRows()
+        guard !broken.isEmpty else { return endSlide() }
+        let context = "after \(slideChanges.joined(separator: ", ")); stalled \(Int(stalled * 1000)) ms\(onScreen ? "" : ", off screen")"
+        landingWatch = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.5))
+            self?.relook(broken, context)
         }
+    }
+
+    /// Rows found off their place, looked at again: landed late, or put back.
+    private func relook(_ broken: [String], _ context: String) {
+        guard let outline else { return endSlide() }
+        var outcome = "landed late"
+        if !outline.brokenRows().isEmpty {
+            let selection = captureSelection()
+            Motion.appKit(still: true) { outline.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<outline.numberOfRows)) }
+            outline.placeCards()
+            outcome = "put back"
+            if !outline.brokenRows().isEmpty {
+                outline.reloadData()
+                expandAll()
+                if let selection { restore(selection) }
+                outline.placeCards()
+                outcome = outline.brokenRows().isEmpty ? "reloaded" : "still off"
+            }
+        }
+        AppLog.write("outline: rows off their place \(context): \(broken.prefix(2).joined(separator: "; ")); \(outcome)", to: "outline.log")
+        endSlide()
+    }
+
+    /// The rows hold still: what changed meanwhile comes in now.
+    private func endSlide() {
+        landingWatch = nil
+        sliding = 0
+        slideChanges = []
         if refreshAfterSlide {
             refreshAfterSlide = false
             refresh()
         }
+    }
+
+    /// What moved the rows since they last held still, for the log of a landing off their place.
+    private var slideChanges: [String] = []
+
+    /// Rows in and out by key, for that log: "rows +T-943 −T-12", "rows moved".
+    private static func rowChange(added: Set<OutlineNode.Kind>, gone: Set<OutlineNode.Kind>) -> String {
+        func keys(_ kinds: Set<OutlineNode.Kind>, _ sign: String) -> [String] {
+            kinds.compactMap { kind -> Int? in if case .task(let id) = kind { id } else { nil } }.sorted().prefix(3).map { "\(sign)T-\($0)" }
+        }
+        let keys = keys(added, "+") + keys(gone, "−")
+        return keys.isEmpty ? "rows moved" : "rows " + keys.joined(separator: " ")
+    }
+
+    private func noteSlideChange(_ change: String) {
+        guard slideChanges.last != change, slideChanges.count < 6 else { return }
+        slideChanges.append(change)
     }
 
     /// A drag whose end never comes (its source gone) holds the rows until the button has been up 3 s.
