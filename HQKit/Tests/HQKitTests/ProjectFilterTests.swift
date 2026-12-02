@@ -35,14 +35,14 @@ private let keys = ["hq", "registry", "jobs", ProjectFilter.defaultKey]
 
 @Test func foldersMatchTheLongestAndReposIgnoreCase() {
     let places = [
-        ProjectPlace(key: "endpoints", folders: ["/u/hf/workloads"], repos: []),
-        ProjectPlace(key: "workloads", folders: ["/u/hf/workloads"], repos: ["huggingface/workloads"]),
-        ProjectPlace(key: "jobs", folders: ["/u/hf/workloads/app"], repos: []),
+        ProjectPlace(key: "billing", folders: ["/u/work/shop"], repos: []),
+        ProjectPlace(key: "shop", folders: ["/u/work/shop"], repos: ["example/shop"]),
+        ProjectPlace(key: "jobs", folders: ["/u/work/shop/app"], repos: []),
     ]
-    #expect(ProjectPlace.project(holding: "/u/hf/workloads/app/src", in: places) == "jobs")
-    #expect(ProjectPlace.project(holding: "/u/hf/workloads", in: places) == "endpoints")
-    #expect(ProjectPlace.project(holding: "/u/hf/workloads-old", in: places) == nil)
-    #expect(ProjectPlace.project(ofRepo: "HuggingFace/Workloads", in: places) == "workloads")
+    #expect(ProjectPlace.project(holding: "/u/work/shop/app/src", in: places) == "jobs")
+    #expect(ProjectPlace.project(holding: "/u/work/shop", in: places) == "billing")
+    #expect(ProjectPlace.project(holding: "/u/work/shop-old", in: places) == nil)
+    #expect(ProjectPlace.project(ofRepo: "Example/Shop", in: places) == "shop")
     #expect(ProjectPlace.project(ofRepo: "", in: places) == nil)
 }
 
