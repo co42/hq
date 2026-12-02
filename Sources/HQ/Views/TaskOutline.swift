@@ -556,6 +556,7 @@ final class TaskOutlineView: NSOutlineView {
 
     override func tile() {
         super.tile()
+        dropUntrackedRows()
         (superview as? OutlineContainer)?.rowsLaidOut()
         placeCards()
     }
@@ -625,6 +626,13 @@ final class TaskOutlineView: NSOutlineView {
 
     /// The cards' layers, for the UI test.
     var cardsView: CardsView { cards }
+
+    /// Row views AppKit no longer tracks go once no change, fold, slide or drag holds them: a row moved half off the window's
+    /// edge, its height noted in the same update, leaves its old view behind (T-960).
+    func dropUntrackedRows() {
+        guard coordinator?.holdsRowViews == false, Date.now >= slidingUntil else { return }
+        for row in untrackedRowViews { row.removeFromSuperview() }
+    }
 
     /// Every row view AppKit shows sits on its row: no slide is moving them, none left them off (T-514).
     var rowsInPlace: Bool {
@@ -1138,6 +1146,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         } else if next != snapshot {
             apply(next)
         }
+        outline.dropUntrackedRows()
         refreshVisibleCells()
         if remeasure {
             remeasure = false
@@ -1463,7 +1472,9 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
             if let selection { restore(selection) }
             return
         }
+        changingRows = true
         Motion.appKit(still: still) { applyRows(old: old, next: next, current: &current, wanted: wanted, effect: effect) }
+        changingRows = false
         if slideStarted {
             noteSlideChange(Self.rowChange(added: incoming.subtracting(shown), gone: shown.subtracting(incoming)))
             slide()
@@ -2302,6 +2313,10 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     private var sliding = 0
     private var refreshAfterSlide = false
     private var landingWatch: Task<Void, Never>?
+    /// AppKit changes the rows now: a row view going out may still fade.
+    private var changingRows = false
+    /// A change, a slide or a drag holds the row views AppKit no longer tracks: they go once it ends.
+    var holdsRowViews: Bool { changingRows || sliding > 0 || landingWatch != nil || !dragged.isEmpty }
     /// The model's count of key moves this outline has laid out; this refresh's change landed at once (a drop, a key move).
     private var keyMovesSeen = 0
     private var landedAtOnce = false
@@ -2577,6 +2592,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     private func endSlide() {
         landingWatch = nil
         sliding = 0
+        outline?.dropUntrackedRows()
         slideChanges = []
         if refreshAfterSlide {
             refreshAfterSlide = false
@@ -2753,5 +2769,12 @@ extension AppModel {
         } else {
             shownDescriptions.insert(id)
         }
+    }
+}
+
+extension NSTableView {
+    /// Row views still shown that the table no longer has a row for: left where a removed row was (T-807, T-960).
+    var untrackedRowViews: [NSTableRowView] {
+        subviews.compactMap { $0 as? NSTableRowView }.filter { !$0.isHidden && $0.alphaValue > 0 && row(for: $0) < 0 }
     }
 }

@@ -54,5 +54,38 @@ extension UITest {
             }
         }
         await check("changes that come in while the rows slide, idle or busy, land every row on its place", off.isEmpty, off.joined(separator: "; "))
+        await untrackedRowsGo(model, ui, outline, below: below.id)
+    }
+
+    /// A row view the outline no longer tracks goes at its next layout, unless a slide or a drag still holds it: then once
+    /// that ends (T-960).
+    private static func untrackedRowsGo(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, below: Int) async {
+        guard let coordinator = outline.coordinator else { return await check("the outline's coordinator", false) }
+        func plant() -> NSTableRowView {
+            let row = NSTableRowView(frame: NSRect(x: 0, y: outline.bounds.maxY, width: outline.bounds.width, height: 44))
+            outline.addSubview(row)
+            return row
+        }
+        var left = plant()
+        outline.tile()
+        await check("a row view the outline doesn't track goes at its next layout", left.superview == nil)
+        coordinator.dragBegan([below])
+        left = plant()
+        outline.tile()
+        await check("while a drag holds the rows, it stays", left.superview === outline)
+        coordinator.dragEnded()
+        await ui.until(2) { left.superview == nil }
+        await check("and goes once the drag ends", left.superview == nil)
+        guard let gone = model.addSubtask(to: below, title: "A step that goes") else { return await check("a step to delete", false) }
+        await endUndoGroup(model)
+        await ui.settle(0.6)
+        model.deleteTasks([gone.id], tell: false)
+        await ui.until(1) { coordinator.holdsRowViews }
+        guard coordinator.holdsRowViews else { return skip("a slide holds a row view", because: "the rows changed at once: the window isn't on screen") }
+        left = plant()
+        outline.tile()
+        await check("while the rows slide, a row view they don't track stays", left.superview === outline)
+        await ui.until(3) { !coordinator.holdsRowViews }
+        await check("and goes once they land", left.superview == nil && outline.untrackedRowViews.isEmpty, "\(outline.untrackedRowViews.map(\.frame))")
     }
 }

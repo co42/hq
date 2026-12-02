@@ -1782,6 +1782,68 @@ extension UITest {
         model.taskTree.top().filter { model.task($0)?.status != .backlog }
     }
 
+    /// Scrolls the page so the outline's last `by` points run under the window's bottom edge.
+    static func sinkOutline(_ outline: NSView, by: CGFloat = 50) {
+        guard let page = outline.enclosingScrollView?.contentView, page.isFlipped else { return }
+        let frame = outline.convert(outline.bounds, to: page)
+        page.scroll(to: NSPoint(x: page.bounds.minX, y: page.bounds.minY + frame.maxY - by - page.bounds.maxY))
+        page.enclosingScrollView?.reflectScrolledClipView(page)
+    }
+
+    /// A row that goes takes its row view with it while the row under it runs off the window's bottom edge and moves up, its
+    /// height changing as the tray above it closes (T-960): an empty task dropped by Escape, Delete, Done hidden by its
+    /// toggle, Archive. `last` is the row after `parent`'s.
+    static func rowViewsGo(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, under parent: Int, before last: Int) async {
+        guard let coordinator = outline.coordinator else { return await check("the outline's coordinator", false) }
+        let showDone = model.showDone
+        for path in ["Escape", "Delete", "Done hidden", "Archive"] {
+            coordinator.select(parent)
+            await ui.key("n")
+            await ui.settle(0.5)
+            guard let gone = model.focusedTask else { await check("(\(path)) N adds a task", false); continue }
+            if path != "Escape" { await ui.type("Gone") }
+            if path == "Archive" {
+                // A story with a subtask: its tray closes as it goes.
+                await ui.key(.escape)
+                await ui.settle(0.4)
+                await ui.key("N", .shift, code: 45)
+                await ui.settle(0.5)
+                await ui.type("Under")
+            } else {
+                await ui.key(.right, .shift)
+                await ui.settle(0.6)
+            }
+            if path != "Escape" {
+                await ui.key(.escape)
+                await ui.settle(0.4)
+            }
+            let rect = outline.rect(ofRow: outline.row(forItem: coordinator.node(.task(last))))
+            sinkOutline(outline, by: outline.bounds.maxY - rect.minY - 16)
+            await ui.settle(0.3)
+            let edge = outline.convert(NSPoint.zero, from: nil).y
+            await check("(\(path)) the row under it runs off the window's bottom edge", rect.minY < edge && edge < rect.maxY, "row \(rect) edge \(edge)")
+            switch path {
+            case "Escape": await ui.key(.escape)
+            case "Delete":
+                coordinator.select(gone)
+                await ui.key(.delete)
+            case "Done hidden":
+                model.showDone = false
+                model.setStatus(gone, .done)
+            default: model.archive([gone])
+            }
+            let goes = { outline.row(forItem: coordinator.node(.task(gone))) < 0 && outline.untrackedRowViews.isEmpty }
+            await ui.until(2) { goes() }
+            await check("(\(path)) its row goes, and its row view with it", goes(),
+                        "row \(outline.row(forItem: coordinator.node(.task(gone)))), left \(outline.untrackedRowViews.map(\.frame))")
+            if path == "Done hidden" {
+                model.deleteTasks([gone])
+                model.showDone = showDone
+                await ui.settle(0.4)
+            }
+        }
+    }
+
     /// Tasks: A (A1, A2), B, C; then E, D in the backlog. The test vault's earlier notes go first, so a rescan can't bring them back.
     static func makeTree(_ model: AppModel) async -> [String: Int] {
         for task in model.tasks { if let path = task.path { try? FileManager.default.removeItem(atPath: path) } }
@@ -2083,6 +2145,9 @@ extension UITest {
         await ui.key(.escape)
         await ui.settle(0.5)
         await check("and Escape drops it, empty", blank.map { model.task($0) == nil } == true && tops(model) == [a, b, new, c])
+        await rowViewsGo(model, ui, outline, under: new, before: c)
+        if let page, let scrolled { page.scroll(to: scrolled) }
+        await ui.settle(0.3)
         // The same keys at once, no pause for the rows to settle: an empty task moved and left while its rows still move
         // (T-372, a crash placing the cards).
         for leave in [Driver.Key.escape, .down, .up] {
