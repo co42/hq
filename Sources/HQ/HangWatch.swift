@@ -12,6 +12,12 @@ final class HangWatch: @unchecked Sendable {
 
     private let lock = NSLock()
     nonisolated(unsafe) private var answered = CACurrentMediaTime()
+    /// A stall: when the main thread last answered, its sample and the sample(1) writing it.
+    typealias Stall = (since: Double, sample: URL?, sampler: Process?)
+    nonisolated(unsafe) private var stalled: Stall?
+
+    /// The stall going on, from the moment its sample(1) starts until the main thread answers again.
+    nonisolated var current: Stall? { lock.withLock { stalled } }
 
     func start() {
         let folder = Store.isOverridden ? Store.directory : URL.libraryDirectory.appending(path: "Logs/HQ", directoryHint: .isDirectory)
@@ -19,17 +25,16 @@ final class HangWatch: @unchecked Sendable {
     }
 
     nonisolated private func watch(samplesIn folder: URL) {
-        var stalled: (since: Double, sample: URL?, sampler: Process?)?
         while true {
             Thread.sleep(forTimeInterval: 0.25)
             DispatchQueue.main.async { [self] in lock.withLock { answered = CACurrentMediaTime() } }
             let last = lock.withLock { answered }
             let silent = CACurrentMediaTime() - last
-            if stalled == nil, silent >= Self.limit {
+            if current == nil, silent >= Self.limit {
                 let sample = Self.sample(in: folder)
-                stalled = (last, sample?.file, sample?.process)
-            } else if let stall = stalled, silent < Self.limit, last > stall.since {
-                stalled = nil
+                lock.withLock { stalled = (last, sample?.file, sample?.process) }
+            } else if let stall = current, silent < Self.limit, last > stall.since {
+                lock.withLock { stalled = nil }
                 let seconds = last - stall.since
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
