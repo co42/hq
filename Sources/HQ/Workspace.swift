@@ -249,6 +249,8 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     var reviewAt: Date?
     /// When it was done.
     var done: Date?
+    /// When it last moved to doing, while it is (T-934).
+    var doing: Date?
     var links: [URL] = []
     /// Tasks linked to it: they show under its row, not it under theirs.
     var related: [Int] = []
@@ -271,6 +273,13 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     var listKey: String?
 
     var key: String { "T-\(id)" }
+
+    /// Whole days it has been doing, counted at midnight: 0 on its first day; nil when it isn't doing or HQ didn't see it start.
+    func daysDoing(at now: Date, calendar: Calendar = .current) -> Int? {
+        guard status == .doing, let doing else { return nil }
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: doing), to: calendar.startOfDay(for: now)).day
+    }
+
     var searchText: String { "\(key) \(title) \(tags.map { "#\($0)" }.joined(separator: " ")) \(project ?? "")" }
 
     /// Everything hq writes back: all but the file's own dates.
@@ -284,7 +293,7 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     static var noteFields: [Field] {
         [Field("title", \.title), Field("status", \.status), Field("type", \.type), Field("project", \.project),
          Field("tags", \.tags), Field("parent", \.parent), Field("order", \.order),
-         Field("review", \.review), Field("reviewBy", \.reviewBy), Field("reviewAt", \.reviewAt), Field("done", \.done),
+         Field("review", \.review), Field("reviewBy", \.reviewBy), Field("reviewAt", \.reviewAt), Field("done", \.done), Field("doing", \.doing),
          Field("links", \.links), Field("related", \.related), Field("blocked", \.blocked), Field("blockedReason", \.blockedReason),
          Field("blockedBy", \.blockedBy), Field("after", \.after), Field("sessions", \.sessions), Field("body", \.body)]
     }
@@ -312,6 +321,7 @@ extension TaskItem {
         reviewBy = try c.decodeIfPresent(String.self, forKey: .reviewBy)
         reviewAt = try c.decodeIfPresent(Date.self, forKey: .reviewAt)
         done = try c.decodeIfPresent(Date.self, forKey: .done)
+        doing = try c.decodeIfPresent(Date.self, forKey: .doing)
         links = try c.decodeIfPresent([URL].self, forKey: .links) ?? []
         related = try c.decodeIfPresent([Int].self, forKey: .related) ?? []
         blocked = try c.decodeIfPresent(Bool.self, forKey: .blocked) ?? false

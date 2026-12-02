@@ -219,6 +219,7 @@ nonisolated struct Vault: Sendable {
                         review: note.string("status")?.trimmingCharacters(in: .whitespaces).lowercased() == "review" ? note.string("review") ?? "" : nil,
                         reviewBy: note.string("review_by"), reviewAt: note.string("review_at").flatMap(NoteDate.parse),
                         done: note.string("done").flatMap(NoteDate.parse),
+                        doing: note.string("doing").flatMap(NoteDate.parse),
                         links: note.list("links").compactMap(URL.init(string:)),
                         related: note.list("related").compactMap(TaskItem.key).filter { $0 != number },
                         blocked: note.string("blocked") == "true", blockedReason: note.string("blocked_reason").flatMap { $0.isEmpty ? nil : $0 },
@@ -289,6 +290,7 @@ nonisolated struct Vault: Sendable {
         optional(&note, "review_by", nil)
         optional(&note, "review_at", nil)
         optional(&note, "done", task.status == .done ? task.done.map(NoteDate.minute) : nil)
+        optional(&note, "doing", task.status == .doing ? task.doing.map(NoteDate.minute) : nil)
         if !task.links.isEmpty || note.has("links") { note.set("links", list: task.links.map(\.absoluteString)) }
         if !task.related.isEmpty || note.has("related") { note.set("related", list: task.related.map { "T-\($0)" }) }
         note.set("blocked", flag: task.blocked)

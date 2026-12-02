@@ -84,6 +84,7 @@ enum UITest {
                 ("teams", teams),
                 ("sessionDrags", sessionDrags),
                 ("taskLinks", taskLinks),
+                ("doingDays", doingDays),
                 ("archiveWindow", archiveWindow),
                 ("quickOpenFocus", quickOpenFocus),
                 ("webFind", webFind), ("fileFind", fileFind),
