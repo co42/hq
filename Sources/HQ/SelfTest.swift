@@ -1253,6 +1253,15 @@ enum SelfTest {
               && [PRGroupKind.review, .fix, .merge].allSatisfy { kind in
                   Set((activeInbox[kind] ?? []).joined().map(\.url)).isSubset(of: (inbox[kind] ?? []).joined().map(\.url)) },
               PRGroupKind.allCases.map { "\($0): \(activeInbox[$0]?.count ?? 0)/\(inbox[$0]?.count ?? 0)" }.joined(separator: ", "))
+        // T-936: Active shows the user's PRs that wait for a reviewer, not the reviews they gave nor theirs waiting on checks.
+        let forReview = (activeInbox[.waitingReview] ?? []).joined()
+        let onChecks = (inbox[.waiting] ?? []).joined().filter { $0.mine && $0.review == .approved }
+        check("Active shows the user's PRs waiting for a review in Waiting for review; All keeps them in Waiting on others",
+              !forReview.isEmpty && !onChecks.isEmpty && inbox[.waitingReview] == nil
+              && forReview.allSatisfy { $0.mine && !$0.reviewRequested && $0.review != .approved && $0.state == .open
+                  && (inbox[.waiting] ?? []).joined().contains($0) }
+              && !onChecks.contains { forReview.contains($0) },
+              "for review \(forReview.map(\.number)), on checks \(onChecks.map(\.number)), All's \(inbox[.waitingReview]?.count ?? 0)")
         let grouped = { (kind: PRGroupKind) in inbox[kind]?.map { $0[0] } ?? [] }
         check("the inbox groups by what to do: Review what waits, Fix changes requested or failed checks, Merge what's approved",
               !grouped(.review).isEmpty && grouped(.review).allSatisfy(model.waitsForReview)
@@ -1277,8 +1286,10 @@ enum SelfTest {
         check("hq ls prs lists by group, Review first, as on the page", !groups.isEmpty && order == order.sorted() && groups.first == .review
               && listed.first?["status"] as? String == "Waiting for you", groups.map(\.rawValue).joined(separator: " "))
         let everyGroup = ((agent("ls", ["kind": "prs", "all": "true"])["prs"] as? [JSONObject]) ?? []).compactMap { $0["group"] as? String }
-        check("hq ls prs leaves out Waiting on others as Active does; --all lists it", !groups.contains(.waiting) && everyGroup.contains(PRGroupKind.waiting.rawValue),
-              everyGroup.joined(separator: " "))
+        check("hq ls prs lists Waiting for review in place of Waiting on others as Active does; --all, Waiting on others",
+              !groups.contains(.waiting) && groups.contains(.waitingReview)
+              && everyGroup.contains(PRGroupKind.waiting.rawValue) && !everyGroup.contains(PRGroupKind.waitingReview.rawValue),
+              "\(groups.map(\.rawValue).joined(separator: " ")); --all: \(everyGroup.joined(separator: " "))")
         model.prFilter = filter
         model.github = github
         check("the PR section says when GitHub last answered", PullRequestsSection.updated(.now, now: .now) == "Updated just now"

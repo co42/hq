@@ -44,13 +44,13 @@ extension SelfTest {
         // Show N More: the rows the keys walk are the rows the card shows, past the fifth too.
         let search = model.search
         model.search = ""
-        let cards: [RowCard] = [.review, .fix, .merge, .waiting, .files, .artifacts]
+        let cards: [RowCard] = [.review, .fix, .merge, .waitingReview, .waiting, .files, .artifacts]
         let folded = cards.map { model.shown(model.cardRoutes($0), in: $0).count }
         model.expandedCards = Set(cards)
         let open = cards.map { model.shown(model.cardRoutes($0), in: $0).count }
         check("Show N More opens a card to all its rows, and the keys walk them",
               open == cards.map { model.cardRoutes($0).count } && folded == cards.map { min(PRCards.shown, model.cardRoutes($0).count) }
-              && model.sectionRoutes(.pullRequests).count == open[0..<4].reduce(0, +) && model.sectionRoutes(.files).count == open[4] + open[5],
+              && model.sectionRoutes(.pullRequests).count == open[0..<5].reduce(0, +) && model.sectionRoutes(.files).count == open[5] + open[6],
               "folded \(folded), open \(open)")
         model.expandedCards = []
 

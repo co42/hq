@@ -137,10 +137,10 @@ struct PRInbox: View {
         .uiTestAnchor("card:inbox")
     }
 
-    /// "1 reply · 1 to review · 5 to fix · 1 to merge", and under All "· 3 waiting on others".
+    /// "1 reply · 1 to review · 5 to fix · 1 to merge", then under Active "· 2 waiting for review", under All "· 3 waiting on others".
     private func summary(_ count: (PRGroupKind) -> Int) -> String {
         [(PRGroupKind.replies, count(.replies) == 1 ? "reply" : "replies"), (.review, "to review"), (.fix, "to fix"), (.merge, "to merge"),
-         (.waiting, "waiting on others")].compactMap { kind, words in
+         (.waitingReview, "waiting for review"), (.waiting, "waiting on others")].compactMap { kind, words in
             count(kind) > 0 ? "\(count(kind)) \(words)" : nil
         }.joined(separator: " · ")
     }
@@ -261,7 +261,7 @@ private struct PRStack: View {
 /// The inbox's groups (DESIGN.md §6, T-868): what the user does next with each PR; Replies, a mention or a reply on
 /// something outside the others, while it's new (T-893).
 enum PRGroupKind: String, CaseIterable {
-    case replies, review, fix, merge, waiting, drafts
+    case replies, review, fix, merge, waitingReview, waiting, drafts
 
     var title: String {
         switch self {
@@ -269,6 +269,7 @@ enum PRGroupKind: String, CaseIterable {
         case .review: "Review"
         case .fix: "Fix"
         case .merge: "Merge"
+        case .waitingReview: "Waiting for review"
         case .waiting: "Waiting on others"
         case .drafts: "Drafts"
         }
@@ -280,7 +281,7 @@ enum PRGroupKind: String, CaseIterable {
         case .review: Ink.needsYou
         case .fix: Ink.failed
         case .merge: Ink.done
-        case .waiting, .drafts: Ink.quietMark
+        case .waitingReview, .waiting, .drafts: Ink.quietMark
         }
     }
 
@@ -299,12 +300,12 @@ enum PRCards {
 
 /// The page's cards and groups of rows, each opened past its first five on its own: the inbox's groups, files, artifacts.
 enum RowCard: String {
-    case replies, review, fix, merge, waiting, drafts, files, artifacts
+    case replies, review, fix, merge, waitingReview, waiting, drafts, files, artifacts
 
     /// What its rows are, for the tooltip of "Show N More".
     var rows: String {
         switch self {
-        case .replies, .review, .fix, .merge, .waiting, .drafts: "pull request"
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: "pull request"
         case .files: "file"
         case .artifacts: "artifact"
         }
@@ -345,17 +346,17 @@ extension AppModel {
 
     /// Which group of the inbox a PR goes in (T-868): one the user reviews, Review while it waits for them, else Waiting on
     /// others; one of theirs, Fix for changes requested or failed checks, Merge once approved with its checks done, else
-    /// Waiting on others; a draft, Drafts.
-    func prGroup(_ item: GitHubItem) -> PRGroupKind {
+    /// Waiting on others, under Active Waiting for review while it waits for one (T-936); a draft, Drafts.
+    func prGroup(_ item: GitHubItem, under filter: PRFilter? = nil) -> PRGroupKind {
         if item.state == .draft { return .drafts }
         if !item.mine || item.reviewRequested { return waitsForReview(item) && !dismissed(item) ? .review : .waiting }
         if item.review == .changesRequested || item.checks == .failed { return .fix }
         if item.review == .approved, item.checks != .running { return .merge }
-        return .waiting
+        return (filter ?? prFilter) == .active && item.review != .approved && !dismissed(item) ? .waitingReview : .waiting
     }
 
     /// The inbox: each group's stacks, a stack in its base's group, the latest asked or updated first; Waiting on others only
-    /// under All. Stacks are read among the PRs the user reviews, and among theirs, apart (T-570).
+    /// under All, Waiting for review only under Active. Stacks are read among the PRs the user reviews, and among theirs, apart (T-570).
     var prInbox: [PRGroupKind: [[GitHubItem]]] { inbox(searched(reviewRequests), searched(ownPullRequests), searched(prReplies)) }
 
     /// The PRs Waiting on others that Active leaves out, the search aside: the empty inbox's link to All (T-902).
@@ -381,7 +382,7 @@ extension AppModel {
     /// A filter narrows the card: it shows every row it leaves.
     func cardFiltered(_ card: RowCard) -> Bool {
         switch card {
-        case .replies, .review, .fix, .merge, .waiting, .drafts: !search.isEmpty
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: !search.isEmpty
         case .files, .artifacts: filesFiltered
         }
     }
@@ -389,7 +390,7 @@ extension AppModel {
     /// Every row of a card, shown or not, top to bottom.
     func cardRoutes(_ card: RowCard) -> [ModalRoute] {
         switch card {
-        case .replies, .review, .fix, .merge, .waiting, .drafts: prStacks(card).joined().map { .github($0.url) }
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: prStacks(card).joined().map { .github($0.url) }
         case .files: listedFiles.map { .file($0.id) }
         case .artifacts: listedArtifacts.map { .artifact($0.id) }
         }
