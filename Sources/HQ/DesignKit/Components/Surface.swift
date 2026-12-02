@@ -53,7 +53,8 @@ private struct SurfaceBody: View {
             // The breath crossfades on the render server from the glow held to the glow at its peak.
             ZStack {
                 halo(base(glow, light), glow, Self.hold, light)
-                BreathingGlow(key: [shape.cornerSize.width, glow, light, lifted, tint, wash, solid, Look.shared.cardOpacity, Look.shared.lit] as [AnyHashable?],
+                BreathingGlow(key: [shape.cornerSize.width, glow, light, lifted, tint, wash, solid, Look.shared.cardOpacity, Look.shared.lit,
+                                    Look.shared.workingLight, Look.shared.workingStrength] as [AnyHashable?],
                               peak: AnyView(halo(base(glow, light), glow, Self.peak, light)))
             }
         } else if let glow {
@@ -142,6 +143,17 @@ struct BreathingGlow: NSViewRepresentable {
     }
 }
 
+/// What a hosted SwiftUI root is drawn from: its own key and the zoom every metric scales with.
+struct HostedKey: Hashable {
+    let key: AnyHashable
+    let zoom: CGFloat
+
+    init(_ key: AnyHashable) {
+        self.key = key
+        zoom = Zoom.factor
+    }
+}
+
 final class BreathingView: NSView {
     /// How far the glow reaches past the surface.
     static var spread: CGFloat { Metric.glowRadius * 4 }
@@ -164,10 +176,13 @@ final class BreathingView: NSView {
     /// Drawn, and breathing.
     var breathes: Bool { host.layer?.animation(forKey: "breathe") != nil }
 
-    private var shown: AnyHashable?
+    private var shown: HostedKey?
+    /// The zoom its peak was drawn at.
+    var drawnZoom: CGFloat? { shown?.zoom }
 
-    /// A root set again invalidates the window's constraints, mid-layout when SwiftUI updates: only when `key` changed.
+    /// A root set again invalidates the window's constraints, mid-layout when SwiftUI updates: only when `key` or the zoom changed.
     func show(_ key: AnyHashable, _ peak: () -> AnyView) {
+        let key = HostedKey(key)
         guard key != shown else { return }
         shown = key
         PerfCount.count("hosted root")

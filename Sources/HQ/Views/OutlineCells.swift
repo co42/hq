@@ -1452,10 +1452,11 @@ final class HostCell: NSTableCellView {
         if host.frame != bounds { host.frame = bounds }
     }
 
-    private var shown: AnyHashable?
+    private var shown: HostedKey?
 
-    /// A root set again invalidates the window's constraints, mid-layout when the outline refreshes: only when `key` changed.
+    /// A root set again invalidates the window's constraints, mid-layout when the outline refreshes: only when `key` or the zoom changed.
     func show(_ key: AnyHashable, _ view: () -> AnyView) {
+        let key = HostedKey(key)
         guard key != shown else { return }
         shown = key
         PerfCount.count("hosted root")
