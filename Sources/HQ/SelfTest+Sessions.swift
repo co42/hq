@@ -157,8 +157,8 @@ extension SelfTest {
         let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1), level: .important)
         model.fireDue()
         _ = await click("Call the bank")
-        check("a reminder's banner opens the Reminders popover on it (T-893)", model.remindersShown && model.reminderSelection == reminder.id,
-              "\(model.remindersShown), \(String(describing: model.reminderSelection))")
+        check("a reminder's banner opens the Reminders popover on it (T-893)", model.remindersShown && model.reminderShown == reminder.id,
+              "\(model.remindersShown), \(String(describing: model.reminderShown))")
         model.remindersShown = false
         model.notices.removeAll { $0.id == reminder.id }
         if let review = model.waitingReviews.first {

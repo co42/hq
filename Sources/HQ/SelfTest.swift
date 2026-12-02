@@ -217,12 +217,12 @@ enum SelfTest {
         check("Reminders lists it as due, orange since it's important", model.dueReminders.contains { $0.id == reminder.id } && model.urgentReminders
               && model.remindersSummary.contains("due"), model.remindersSummary)
         model.showReminder(model.notices.first { $0.id == reminder.id } ?? reminder)
-        check("its mark opens the Reminders popover on it", model.remindersShown && model.reminderSelection == reminder.id && model.modal == nil)
+        check("its mark opens the Reminders popover on it", model.remindersShown && model.reminderShown == reminder.id && model.modal == nil)
         model.remindersShown = false
         model.addReminder("Water the plants", at: .now.addingTimeInterval(7200), important: false)
         let added = model.notices.last { $0.text == "Water the plants" }
-        check("the popover's field adds one at its time, selected", added?.dueAt != nil && model.upcomingReminders.contains { $0.id == added?.id }
-              && model.reminderSelection == added?.id)
+        check("the popover's field adds one at its time, shown", added?.dueAt != nil && model.upcomingReminders.contains { $0.id == added?.id }
+              && model.reminderShown == added?.id)
         if let added { model.removeNotice(added.id) }
         check("In 1 Hour on its banner puts it off an hour", model.actOnBanner("hour", opens: "notice:\(reminder.id.uuidString)")
               && model.upcomingReminders.contains { $0.id == reminder.id })

@@ -2,12 +2,11 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// The toolbar's Reminders (DESIGN.md §11, T-893): a field that adds one, then Due and Upcoming. A click selects a row, a
-/// double-click opens what it links (edits one that links nothing); its actions float over its top right under the
-/// pointer and while selected: Done, When, Edit, More.
+/// The toolbar's Reminders (DESIGN.md §11, T-893): a field that adds one, then Due and Upcoming. No row is ever selected
+/// (T-918): a double-click edits one in its place, a click anywhere else ends the edit; its actions float over its top
+/// right under the pointer: Done, When, Edit, More.
 struct RemindersPopover: View {
     @Environment(AppModel.self) private var model
-    @State private var editing: UUID?
 
     var body: some View {
         let due = model.dueReminders, later = model.upcomingReminders
@@ -23,23 +22,37 @@ struct RemindersPopover: View {
                     .uiTestAnchor("reminders-empty")
             } else {
                 // Edge to edge, its margins inside: the scroll bar at the popover's right edge, as the page's (T-917).
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        if !due.isEmpty { group("Due", due, urgent: model.urgentReminders) }
-                        if !later.isEmpty { group("Upcoming", later, urgent: false) }
+                ScrollViewReader { scroller in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            if !due.isEmpty { group("Due", due, urgent: model.urgentReminders) }
+                            if !later.isEmpty { group("Upcoming", later, urgent: false) }
+                        }
+                        .padding(.top, Space.sm)
+                        .padding([.horizontal, .bottom], Space.md)
+                        .background { endsEdit }
                     }
-                    .padding(.top, Space.sm)
-                    .padding([.horizontal, .bottom], Space.md)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxHeight: Metric.remindersHeight + Space.md)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onAppear { if let shown = model.reminderShown { scroller.scrollTo(shown) } }
+                    .uiTestAnchor("reminders-scroll")
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: Metric.remindersHeight + Space.md)
-                .fixedSize(horizontal: false, vertical: true)
-                .uiTestAnchor("reminders-scroll")
             }
         }
         .padding(.top, Space.md)
         .frame(width: Metric.remindersWidth)
+        .background { endsEdit }
+        // Closed mid-edit, the edit row goes and saves.
+        .onDisappear { model.reminderEditing = nil }
         .uiTestAnchor("reminders-popover")
+    }
+
+    /// A click on the popover's empty space ends an edit, as on a task's title.
+    private var endsEdit: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture { model.reminderEditing = nil }
     }
 
     private func group(_ title: String, _ rows: [Notice], urgent: Bool) -> some View {
@@ -50,11 +63,14 @@ struct RemindersPopover: View {
             }
             .padding(.horizontal, Space.xs)
             ForEach(rows) { notice in
-                if editing == notice.id {
-                    ReminderEditRow(notice: notice) { editing = nil }
-                } else {
-                    ReminderRow(notice: notice, edit: { editing = notice.id })
+                Group {
+                    if model.reminderEditing == notice.id {
+                        ReminderEditRow(notice: notice)
+                    } else {
+                        ReminderRow(notice: notice)
+                    }
                 }
+                .id(notice.id)
             }
         }
     }
@@ -103,7 +119,7 @@ private struct ReminderAdder: View {
         .frame(height: Metric.boxRow)
         .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
         .help("Return adds it, ⌘Return adds it important")
-        .onAppear { typing = model.reminderSelection == nil }
+        .onAppear { typing = model.reminderShown == nil }
     }
 
     private func add(important: Bool) {
@@ -117,14 +133,12 @@ private struct ReminderAdder: View {
 /// One reminder: its tile, its words (two lines), what it links, when.
 private struct ReminderRow: View {
     let notice: Notice
-    let edit: () -> Void
     @Environment(AppModel.self) private var model
     @State private var hovering = false
     @State private var picking = false
 
     var body: some View {
         let routes = notice.links.compactMap(ModalRoute.init(noticeKey:))
-        let selected = model.reminderSelection == notice.id
         HStack(alignment: .top, spacing: Space.sm) {
             KindTile(icon: .reminder, tint: notice.level == .important ? Ink.needsYou : Ink.draftTile)
             VStack(alignment: .leading, spacing: Space.xs) {
@@ -138,34 +152,17 @@ private struct ReminderRow: View {
                         .foregroundStyle(due && notice.level == .important ? AnyShapeStyle(Ink.needsYouText) : AnyShapeStyle(.secondary))
                         .fixedSize()
                 }
-                if !routes.isEmpty {
-                    HStack(spacing: Space.xs) {
-                        ForEach(routes.prefix(2), id: \.self) { route in
-                            Button { open(route) } label: { OutputChip(route: route, plain: true, plated: true) }
-                                .buttonStyle(.plain)
-                                .help("Open \(model.title(of: route))")
-                        }
-                        if routes.count > 2 {
-                            Menu("+\(routes.count - 2)") {
-                                ForEach(routes.dropFirst(2), id: \.self) { route in Button(model.title(of: route)) { open(route) } }
-                            }
-                            .menuIndicator(.hidden)
-                            .fixedSize()
-                            .kitType(.meta)
-                        }
-                    }
-                }
+                ReminderChips(routes: routes)
             }
         }
         .padding(Space.sm)
-        .rowHighlight(selected: selected, hovering: hovering)
+        .rowHighlight(selected: false, hovering: hovering)
         .overlay(alignment: .topTrailing) {
-            if hovering || selected { actions }
+            if hovering { actions }
         }
         .contentShape(Rectangle())
-        .onTapGesture { // lint: ok click selects, the second click opens
-            model.reminderSelection = notice.id
-            if NSApp.currentEvent?.clickCount == 2 { if let first = routes.first { open(first) } else { edit() } }
+        .onTapGesture { // lint: ok a click selects nothing and ends another row's edit, the second click edits
+            if NSApp.currentEvent?.clickCount == 2 { edit() } else { model.reminderEditing = nil }
         }
         .onHover { hovering = $0 }
         .contextMenu { menu(routes) }
@@ -174,6 +171,8 @@ private struct ReminderRow: View {
     }
 
     private var due: Bool { (notice.dueAt ?? .distantPast) <= model.now }
+
+    private func edit() { model.reminderEditing = notice.id }
 
     /// "Tomorrow 9:00", or for one due "Today 9:00".
     private var time: String { ReminderTime.brief(notice.dueAt ?? notice.at, now: model.now) }
@@ -237,69 +236,104 @@ private struct ReminderRow: View {
     }
 }
 
-/// A reminder being changed in its row's place: its words, when, Important. Return saves, Escape cancels.
+/// What a reminder links, under its words: two chips, then "+1", a menu of the rest. A click opens it and closes the popover.
+private struct ReminderChips: View {
+    let routes: [ModalRoute]
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if !routes.isEmpty {
+            HStack(spacing: Space.xs) {
+                ForEach(routes.prefix(2), id: \.self) { route in
+                    Button { open(route) } label: { OutputChip(route: route, plain: true, plated: true) }
+                        .buttonStyle(.plain)
+                        .help("Open \(model.title(of: route))")
+                }
+                if routes.count > 2 {
+                    Menu("+\(routes.count - 2)") {
+                        ForEach(routes.dropFirst(2), id: \.self) { route in Button(model.title(of: route)) { open(route) } }
+                    }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .kitType(.meta)
+                }
+            }
+        }
+    }
+
+    private func open(_ route: ModalRoute) {
+        model.remindersShown = false
+        model.open(route)
+    }
+}
+
+/// A reminder being changed in its row's place, laid out as the row: its words in a field, its time a button that picks
+/// another (T-918). Return, or a click anywhere else, saves, as a task's title does; Escape cancels.
 private struct ReminderEditRow: View {
     let notice: Notice
-    let finish: () -> Void
     @Environment(AppModel.self) private var model
     @State private var text: String
     @State private var due: Date?
-    @State private var important: Bool
     @State private var picking = false
+    @State private var cancelled = false
     @FocusState private var typing: Bool
 
-    init(notice: Notice, finish: @escaping () -> Void) {
+    init(notice: Notice) {
         self.notice = notice
-        self.finish = finish
         _text = State(initialValue: notice.text)
         _due = State(initialValue: notice.dueAt)
-        _important = State(initialValue: notice.level == .important)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.sm) {
-            TextField("Remind me to…", text: $text)
-                .textFieldStyle(.plain)
-                .kitType(.title)
-                .focused($typing)
-                .onSubmit(save)
-                .onKeyPress(.escape) { finish(); return .handled }
-                .uiTestAnchor("reminder-edit-text")
-            HStack(spacing: Space.sm) {
-                Button { picking = true } label: {
-                    Label(due.map { ReminderTime.describe($0, now: model.now) } ?? "Now", icon: .later)
+        HStack(alignment: .top, spacing: Space.sm) {
+            KindTile(icon: .reminder, tint: notice.level == .important ? Ink.needsYou : Ink.draftTile)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                    TextField("Remind me to…", text: $text)
+                        .textFieldStyle(.plain)
+                        .kitType(.title)
+                        .focused($typing)
+                        .onSubmit(finish)
+                        .onKeyPress(.escape) { cancelled = true; finish(); return .handled }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .uiTestAnchor("reminder-edit-text")
+                    Button { picking = true } label: { Text(ReminderTime.brief(due ?? notice.at, now: model.now)) }
+                        .buttonStyle(.borderless)
+                        .kitType(.meta)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                        .hoverPlate(.chip)
+                        .help("Change when it comes back")
+                        .popover(isPresented: $picking, arrowEdge: .bottom) {
+                            WhenPicker(now: model.now, current: due) { date in
+                                due = date
+                                picking = false
+                            }
+                        }
+                        .uiTestAnchor("reminder-edit-when")
                 }
-                .buttonStyle(.bordered)
-                .fixedSize()
-                .popover(isPresented: $picking, arrowEdge: .bottom) {
-                    WhenPicker(now: model.now, current: due) { date in
-                        due = date
-                        picking = false
-                        typing = true
-                    }
-                }
-                Toggle(isOn: $important) { Label("Important", icon: important ? .importantOn : .important) }
-                    .toggleStyle(.button)
-                    .tint(Ink.needsYou)
-                    .fixedSize()
-                    .help(important ? "Important: orange when it's due, with a banner" : "Quiet when it's due")
-                Spacer(minLength: 0)
-                Button("Cancel", action: finish)
-                Button("Save", action: save)
-                    .buttonStyle(.glassProminent)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                ReminderChips(routes: notice.links.compactMap(ModalRoute.init(noticeKey:)))
             }
         }
         .padding(Space.sm)
-        .rowHighlight(selected: true)
+        .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+        .help("Return or a click elsewhere saves, Escape cancels")
         .onAppear { typing = true }
+        // The field let go (another field took the keys): the edit ends, unless the When picker has them.
+        .onChange(of: typing) { _, now in if !now && !picking { finish() } }
+        .onChange(of: picking) { _, now in if !now { typing = true } }
+        // However it ends (Return, a click elsewhere, the popover closing), it saves, unless Escape cancelled it.
+        .onDisappear { if !cancelled { save() } }
+    }
+
+    private func finish() {
+        if model.reminderEditing == notice.id { model.reminderEditing = nil }
     }
 
     private func save() {
         let what = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !what.isEmpty else { return }
-        model.editReminder(notice.id, text: what, due: due, level: important ? .important : .update)
-        finish()
+        guard !what.isEmpty, what != notice.text || due != notice.dueAt else { return }
+        model.editReminder(notice.id, text: what, due: due, level: notice.level)
     }
 }
 

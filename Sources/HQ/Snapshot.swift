@@ -127,6 +127,12 @@ enum Snapshot {
                 }
                 model.remindersShown = true
             },
+            // A reminder edited in its row's place: its words in a field, its time the one button (T-918).
+            Page(name: "cockpit-reminder-edit", capture: .popover) { model in
+                reset(model)
+                model.reminderEditing = model.upcomingReminders.first { !$0.links.isEmpty }?.id
+                model.remindersShown = true
+            },
             // Files open past twenty rows: they scroll inside the card, scrolled a little so both edges fade (T-527).
             Page(name: "cockpit-files-open") { model in
                 reset(model)

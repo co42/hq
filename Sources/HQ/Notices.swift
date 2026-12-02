@@ -241,7 +241,7 @@ extension AppModel {
         } else if let session = item.session {
             open(.session(session.id))
         } else {
-            showReminders(selecting: item.pings.first?.id)
+            showReminders(on: item.pings.first?.id)
         }
     }
 
@@ -269,7 +269,7 @@ extension AppModel {
 
     /// A reminder's mark clicked: the Reminders popover, on that reminder (T-893).
     func showReminder(_ notice: Notice) {
-        showReminders(selecting: notice.id)
+        showReminders(on: notice.id)
     }
 
     // MARK: Banner clicks
@@ -300,7 +300,7 @@ extension AppModel {
             what = "its PR"
             Self.bannerOpened.append("review \(url)")
         } else if let notice, notice.kind == .reminder {
-            showReminders(selecting: notice.id)
+            showReminders(on: notice.id)
             what = "the reminders"
             Self.bannerOpened.append("reminders \(notice.id.uuidString)")
         } else if let sessionID, session(sessionID) != nil {
@@ -390,7 +390,6 @@ extension AppModel {
         if done, before.level == .important, before.kind == .session {
             AppLog.write("ping read by \(by): \(noticeLogName(before))", to: "notices.log")
         }
-        handOnSelection(from: id)
         notices[index].readAt = done ? .now : nil
         // Dealt with before its time: it doesn't come back.
         if done { notices[index].dueAt = nil }
@@ -432,17 +431,8 @@ extension AppModel {
         scheduleDue()
     }
 
-    /// A selected reminder about to go hands the selection to the row after it, else the one before.
-    private func handOnSelection(from id: Notice.ID) {
-        guard reminderSelection == id else { return }
-        let rows = (dueReminders + upcomingReminders).map(\.id)
-        guard let index = rows.firstIndex(of: id) else { return }
-        reminderSelection = index + 1 < rows.count ? rows[index + 1] : index > 0 ? rows[index - 1] : nil
-    }
-
     func removeNotice(_ id: Notice.ID) {
         guard let row = notices.first(where: { $0.id == id }) else { return }
-        handOnSelection(from: id)
         notices.removeAll { $0.id == id }
         registerUndo("Remove") { $0.notices.append(row) }
     }
