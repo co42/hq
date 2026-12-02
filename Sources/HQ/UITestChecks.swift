@@ -2471,9 +2471,25 @@ extension UITest {
             await ui.settle(0.3)
         }
         guard let step = model.addSubtask(to: id, title: "Its first step") else { return await check("a first subtask", false) }
-        await check("its first subtask makes it a story's big card, its title under its first line",
-                    coordinator.isBig(id) && cardHeight() > Metric.outlineRow + Metric.bigTitleLine && !titleOnFirstLine()
-                    && shape()?.radius == Radius.row + 4, "height \(cardHeight())")
+        // A story's card: one line open, its progress under it folded, its padding the same on its four sides (T-962).
+        func padding() -> [CGFloat] {
+            guard row() >= 0, let card = outline.cardFrame(ofRow: row()), let content = outline.contentFrame(ofRow: row()) else { return [] }
+            return [content.minY - card.minY, content.minX - card.minX, card.maxX - content.maxX, card.maxY - content.maxY]
+        }
+        func even() -> Bool { let sides = padding(); return sides.count == 4 && sides.allSatisfy { abs($0 - Metric.bigCardPadding) < 0.5 } }
+        let openHeight = 2 * TaskCell.lineTop(.big) + Metric.cardLine
+        let foldedHeight = TaskCell.lineTop(.big) + Metric.cardLine + TaskCell.progressGap + Metric.storyProgress + Metric.bigCardPadding
+        await check("its first subtask makes it a story's big card, one line open: its title on the glyph's line, no progress, its padding even",
+                    coordinator.isBig(id) && abs(cardHeight() - openHeight) < 0.5 && titleOnFirstLine() && cell()?.storyHost == nil
+                    && cell()?.title.font == KitType.storyTitle.nsFont && even() && shape()?.radius == Radius.row + 4,
+                    "height \(cardHeight()) padding \(padding()) progress \(String(describing: cell()?.storyHost?.frame))")
+        await check("open, its glyph's tooltip says its progress", cell()?.glyph.toolTip?.hasSuffix("0 of 1 done") == true, "\(String(describing: cell()?.glyph.toolTip))")
+        coordinator.toggleFold(id)
+        await check("folded: its progress under its line, its padding even on its four sides, its card in its tray",
+                    coordinator.isBig(id) && cell()?.storyHost != nil && outline.cardsView.shapes.contains { $0.key == "tray:\(id)" } && abs(cardHeight() - foldedHeight) < 0.5 && even(),
+                    "height \(cardHeight()) padding \(padding())")
+        coordinator.toggleFold(id)
+        await check("open again: one line", abs(cardHeight() - openHeight) < 0.5 && cell()?.storyHost == nil && even(), "height \(cardHeight()) padding \(padding())")
         func stepHeight() -> CGFloat {
             let row = outline.row(forItem: coordinator.node(.task(step.id)))
             return row < 0 ? 0 : outline.rect(ofRow: row).height - coordinator.gap(of: step.id)
@@ -2522,7 +2538,7 @@ extension UITest {
         await check("a task with a link on the overview", linkedTask != nil)
         if let linkedTask, !model.descriptionShownInOutline(linkedTask) {
             // On the card's first line, at its end: no line of their own (2026-11-10).
-            let stack = TaskCell.stack(model, linkedTask, size: coordinator.size(of: linkedTask), description: false)
+            let stack = TaskCell.stack(model, linkedTask, size: coordinator.size(of: linkedTask), description: false, folded: coordinator.showsProgress(linkedTask))
             await check("a task's links take no line of their own", height(linkedTask) == coordinator.gap(of: linkedTask) + stack.height, "\(height(linkedTask))")
             let linkedRow = outline.row(forItem: coordinator.node(.task(linkedTask)))
             if let linkedCell = outline.view(atColumn: 1, row: linkedRow, makeIfNecessary: true) as? TaskCell {
@@ -3251,7 +3267,7 @@ extension UITest {
               placed(), "\(String(describing: storyCard(goal.id))) \(String(describing: storyCard(first.id))) \(String(describing: storyCard(part.id)))")
         await check("two trays and a raised card per task show behind the rows", outline.cardsView.shapes.filter { $0.kind == .tray }.count >= 2
               && outline.cardsView.shapes.contains { $0.kind == .card && abs($0.rect.minY - (storyCard(first.id)?.minY ?? -1)) < 0.5 })
-        await check("the goal's big card shows its progress line", cell(goal.id)?.storyHost != nil && cell(first.id)?.storyHost == nil)
+        await check("open, the goal's big card is one line: its subtasks show its progress (T-962)", cell(goal.id)?.storyHost == nil && cell(first.id)?.storyHost == nil)
         // A block in a block: each card and tray sits its tray's padding inside it, on the right as on the left (T-445).
         if let piece = model.addSubtask(to: part.id, title: "A piece of the part") {
             await endUndoGroup(model)

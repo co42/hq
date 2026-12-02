@@ -561,8 +561,8 @@ final class KeyCell: NSTextFieldCell {
 
 /// A task's card (2026-11-10, T-372): its first line (the face's slot, the outline's; status glyph, key, reminder, title,
 /// project and tags, then at its end the tasks blocking it, its links, its block's progress and its fold chevron), then a
-/// Blocked reason, and its description when shown. A story's big card has its title on a line of its own and its
-/// progress under it.
+/// Blocked reason, and its description when shown. A story's big card is one line, its title first; folded, or its filter on,
+/// its progress under it (T-962).
 final class TaskCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("task-cell")
     /// The face's slot at the line's start, every card's (2026-11-10).
@@ -578,7 +578,8 @@ final class TaskCell: NSTableCellView {
         switch size {
         case .line: (Metric.outlineRow - Metric.cardLine) / 2
         case .root: Metric.rootCardPadding
-        case .big: Metric.bigCardPadding
+        // Its padding to the face, which stands out of the line by a point above and below.
+        case .big: Metric.bigCardPadding + (Metric.faceRow - Metric.cardLine) / 2
         }
     }
 
@@ -587,30 +588,32 @@ final class TaskCell: NSTableCellView {
         var size = Size.line
         var reason = false
         var story = false
+        var description = false
 
         var big: Bool { size == .big }
 
         /// The card's height, its description left out.
-        var height: CGFloat {
-            var height = TaskCell.lineTop(size) * 2 + Metric.cardLine
-            if big { height += Space.xs + Metric.bigTitleLine }
-            if reason { height += Metric.reasonLine }
-            if story { height += Space.xs + Metric.storyLine }
-            return height
-        }
+        var height: CGFloat { descriptionTop + bottom }
 
         /// Where the description starts, under the rest.
-        var descriptionTop: CGFloat { height - TaskCell.lineTop(size) }
+        var descriptionTop: CGFloat {
+            var top = TaskCell.lineTop(size) + Metric.cardLine
+            if reason { top += Metric.reasonLine }
+            if story { top += TaskCell.progressGap + Metric.storyProgress }
+            return top
+        }
+
+        /// Under the rest: a big card's padding under what's under its line, else as much as above its line.
+        var bottom: CGFloat { big && (story || reason || description) ? Metric.bigCardPadding : TaskCell.lineTop(size) }
     }
 
-    static func stack(_ model: AppModel, _ id: Int, size: Size, description: Bool) -> Stack {
+    /// From the line to a folded story's progress: its padding, under the face that stands out of the line.
+    static var progressGap: CGFloat { lineTop(.big) }
+
+    /// `folded`: a story whose subtasks hide, or its filter on: its progress shows under its line (T-962).
+    static func stack(_ model: AppModel, _ id: Int, size: Size, description: Bool, folded: Bool) -> Stack {
         Stack(size: size, reason: reason(model, id) != nil,
-              story: size == .big && showsStory(model, id))
-    }
-
-    /// A top-level task with subtasks: its story's progress shows under its title.
-    static func showsStory(_ model: AppModel, _ id: Int) -> Bool {
-        model.taskTree.parent(of: id) == nil && !model.taskTree.children(of: id).isEmpty
+              story: size == .big && folded && !model.taskTree.children(of: id).isEmpty, description: description)
     }
 
     /// A Blocked task's reason, shown under its title; "Blocked" when no one said why.
@@ -753,7 +756,7 @@ final class TaskCell: NSTableCellView {
         reason.stringValue = because ?? ""
         reason.toolTip = because
         shownDescription = coordinator.descriptionShown(id)
-        stack = Self.stack(model, id, size: size, description: shownDescription)
+        stack = Self.stack(model, id, size: size, description: shownDescription, folded: coordinator.showsProgress(id))
         // Its hosted views observe the model themselves: made again only for another task (T-891).
         if stack.story {
             if let storyHost, storyHost.rootView.id == id {} else {
@@ -775,6 +778,8 @@ final class TaskCell: NSTableCellView {
         glyph.onNext = { [weak model] in model?.nextStatus([id]) }
         glyph.toolTip = (state == .blocked ? "Blocked, " : state == .blockedBy ? "Blocked by \(blockers.keys), " : "")
             + "\(task.status.title): click for the next status (⌘Return), ⌥-click to pick one"
+            // An open story's progress, which its card no longer shows (T-962).
+            + (big && !stack.story ? "\n" + flow.tally(of: id).summary : "")
         // The project on a big card; on a subtask only when it isn't its parent's: one mark per meaning.
         let parent = model.taskTree.parent(of: id)
         let own = task.project.flatMap { project in parent.map { model.project(ofTask: $0) != project } ?? true ? project : nil }
@@ -937,7 +942,6 @@ final class TaskCell: NSTableCellView {
         super.layout()
         PerfCount.count("row layout")
         let slot = Metric.glyphSlot
-        let big = stack.big
         let top = gap + Self.lineTop(stack.size)
         let line = Metric.cardLine
         func centered(_ height: CGFloat) -> CGFloat { top + (line - height) / 2 }
@@ -956,7 +960,7 @@ final class TaskCell: NSTableCellView {
         if !note.isHidden { note.frame = endSlot(filterable ? 3 : 2) }
         // The line's end, right to left; what doesn't fit hides, the title truncating first.
         var right = bounds.width - endReserve
-        let minimumTitle = big ? 0 : Metric.titleMinimum
+        let minimumTitle = Metric.titleMinimum
         func place(_ view: NSView, width: CGFloat, height: CGFloat) {
             let fits = width > 0 && right - width - x >= minimumTitle
             view.isHidden = !fits
@@ -986,41 +990,27 @@ final class TaskCell: NSTableCellView {
         let chipY = centered(Metric.chipHeight)
         let projectWidth = project.project == nil ? 0 : project.naturalWidth
         let tagsWidth = labels.naturalWidth
-        if big {
-            // The big card: its project and tags after the key, its title on the line under.
-            project.isHidden = projectWidth == 0 || right - x < projectWidth
-            if !project.isHidden {
-                project.frame = NSRect(x: x, y: chipY, width: projectWidth, height: Metric.chipHeight)
-                x = project.frame.maxX + Space.xs
-            }
-            labels.isHidden = tagsWidth == 0 || right - x < labels.firstWidth
-            if !labels.isHidden { labels.frame = NSRect(x: x, y: chipY, width: min(tagsWidth, right - x), height: Metric.chipHeight) }
-            let titleHeight = ceil(title.intrinsicContentSize.height)
-            let titleTop = top + line + Space.xs
-            title.frame = NSRect(x: 0, y: titleTop + (Metric.bigTitleLine - titleHeight) / 2, width: bounds.width, height: titleHeight)
-        } else {
-            let available = max(right - x, 40)
-            let labelsWidth = projectWidth + tagsWidth + (projectWidth > 0 && tagsWidth > 0 ? Space.xs : 0)
-            let editing = title.currentEditor() != nil
-            let text = title.stringValue.isEmpty ? (title.placeholderString ?? "") : title.stringValue
-            let natural = ceil((text as NSString).size(withAttributes: [.font: title.font ?? KitType.title.nsFont]).width) + Space.sm
-            let roomForLabels = labelsWidth > 0 ? min(labelsWidth + Space.sm, max(available - minimumTitle, 0)) : 0
-            let titleWidth = editing ? min(max(natural, available - roomForLabels), available) : min(natural, available - roomForLabels)
-            let titleHeight = ceil(title.intrinsicContentSize.height)
-            title.frame = NSRect(x: x, y: centered(titleHeight), width: max(titleWidth, 40), height: titleHeight)
-            x = title.frame.maxX + Space.sm
-            project.isHidden = projectWidth == 0 || right - x < projectWidth
-            var tagsX = x
-            if !project.isHidden {
-                project.frame = NSRect(x: x, y: chipY, width: projectWidth, height: Metric.chipHeight)
-                tagsX = project.frame.maxX + Space.xs
-            }
-            labels.isHidden = tagsWidth == 0 || right - tagsX < labels.firstWidth
-            if !labels.isHidden { labels.frame = NSRect(x: tagsX, y: chipY, width: min(tagsWidth, right - tagsX), height: Metric.chipHeight) }
+        let available = max(right - x, 40)
+        let labelsWidth = projectWidth + tagsWidth + (projectWidth > 0 && tagsWidth > 0 ? Space.xs : 0)
+        let editing = title.currentEditor() != nil
+        let text = title.stringValue.isEmpty ? (title.placeholderString ?? "") : title.stringValue
+        let natural = ceil((text as NSString).size(withAttributes: [.font: title.font ?? KitType.title.nsFont]).width) + Space.sm
+        let roomForLabels = labelsWidth > 0 ? min(labelsWidth + Space.sm, max(available - minimumTitle, 0)) : 0
+        let titleWidth = editing ? min(max(natural, available - roomForLabels), available) : min(natural, available - roomForLabels)
+        let titleHeight = ceil(title.intrinsicContentSize.height)
+        title.frame = NSRect(x: x, y: centered(titleHeight), width: max(titleWidth, 40), height: titleHeight)
+        x = title.frame.maxX + Space.sm
+        project.isHidden = projectWidth == 0 || right - x < projectWidth
+        var tagsX = x
+        if !project.isHidden {
+            project.frame = NSRect(x: x, y: chipY, width: projectWidth, height: Metric.chipHeight)
+            tagsX = project.frame.maxX + Space.xs
         }
-        // Under the first line (the big card's title): a Blocked reason, the story.
-        var below = top + line + (big ? Space.xs + Metric.bigTitleLine : 0)
-        let underX = big ? 0 : Self.titleX
+        labels.isHidden = tagsWidth == 0 || right - tagsX < labels.firstWidth
+        if !labels.isHidden { labels.frame = NSRect(x: tagsX, y: chipY, width: min(tagsWidth, right - tagsX), height: Metric.chipHeight) }
+        // Under the first line: a Blocked reason, a folded story's progress.
+        var below = top + line
+        let underX = Self.titleX
         reason.isHidden = !stack.reason
         reasonMark.isHidden = reason.isHidden
         if stack.reason {
@@ -1032,14 +1022,13 @@ final class TaskCell: NSTableCellView {
             below += Metric.reasonLine
         }
         if let storyHost {
-            below += Space.xs
-            storyHost.frame = NSRect(x: 0, y: below, width: bounds.width, height: Metric.storyLine)
-            below += Metric.storyLine
+            below += Self.progressGap
+            storyHost.frame = NSRect(x: underX, y: below, width: max(bounds.width - underX, 0), height: Metric.storyProgress)
         }
         if let descriptionHost {
             let start = gap + stack.descriptionTop
             descriptionHost.frame = NSRect(x: underX, y: start, width: max(bounds.width - underX, 0),
-                                           height: max(bounds.height - start - Self.lineTop(stack.size), 0))
+                                           height: max(bounds.height - start - stack.bottom, 0))
         }
         plate.frame = bounds
         plate.spots = plateSpots()
@@ -1366,6 +1355,9 @@ final class FacesCell: NSTableCellView {
         let face = noSession.isHidden ? faces : noSession
         plate.spots = face.isHidden ? [] : [HoverPlateView.Spot(rect: plate.convert(face.frame, from: self).insetBy(dx: -outset, dy: -outset), shape: .face(side))]
     }
+
+    /// The face shown, a session's or the plain avatar, in this cell.
+    var faceFrame: NSRect { (noSession.isHidden ? faces : noSession).frame }
 
     /// The face takes the hit; the rest of the cell drags the card.
     override func hitTest(_ point: NSPoint) -> NSView? {
