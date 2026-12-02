@@ -86,7 +86,7 @@ enum UITest {
                 ("taskLinks", taskLinks),
                 ("archiveWindow", archiveWindow),
                 ("quickOpenFocus", quickOpenFocus),
-                ("webFind", webFind),
+                ("webFind", webFind), ("fileFind", fileFind),
                 ("sessionStarts", sessionStarts),
                 ("sessionRestarts", sessionRestarts),
                 ("reopenSessions", reopenSessions),

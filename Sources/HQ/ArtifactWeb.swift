@@ -117,7 +117,7 @@ struct ArtifactWebView: NSViewRepresentable {
         }
 
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
-            parent.find?.pageChanged()
+            parent.find?.changed()
             // Through the identity provider's pages, the bar keeps saying what's going on.
             if let url = web.url, parent.standIn == nil, signingIn || ArtifactLoad.isSignIn(url, title: web.title) {
                 set(.signIn)

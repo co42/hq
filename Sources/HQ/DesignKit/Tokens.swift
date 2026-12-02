@@ -207,6 +207,13 @@ enum Ink {
     /// Find in a web page (T-876): every match, as Safari marks them, and the one shown.
     static let findMatchCSS = "background-color: rgba(255, 214, 10, 0.4); color: inherit"
     static let findCurrentCSS = "background-color: rgb(255, 214, 10); color: black"
+    /// The same marks in a note's text (T-922).
+    static let findMatchNS = NSColor(srgbRed: 1, green: 214 / 255, blue: 10 / 255, alpha: 0.4)
+    static let findCurrentNS = NSColor(srgbRed: 1, green: 214 / 255, blue: 10 / 255, alpha: 1)
+    static let findCurrentTextNS = NSColor.black
+    static let findMatch = Color(nsColor: findMatchNS)
+    static let findCurrent = Color(nsColor: findCurrentNS)
+    static let findCurrentText = Color(nsColor: findCurrentTextNS)
     /// The bar beside a markdown quote.
     static let quoteBar = Color(nsColor: .separatorColor)
 

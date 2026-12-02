@@ -10,6 +10,8 @@ struct ModalPage<Content: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modalRoute) private var route
     @State private var position = ScrollPosition(edge: .top)
+    /// What shows of the content, and how far it scrolls: kept aside, so scrolling draws nothing again.
+    @State private var shown = ScrollShown()
 
     var body: some View {
         ScrollView {
@@ -19,9 +21,12 @@ struct ModalPage<Content: View>: View {
                 .gridArea("modal-column", inset: Space.xxl, within: "modal")
                 .padding(.vertical, Space.xl)
                 .frame(maxWidth: .infinity)
+                .coordinateSpace(.modalPage)
+                .environment(\.revealInPage, { reveal($0) })
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: ScrollPlace.self) { ScrollPlace(offset: $0.contentOffset.y, reach: $0.contentSize.height - $0.containerSize.height) } action: { _, place in
+        .onScrollGeometryChange(for: ScrollPlace.self) { ScrollPlace(offset: $0.contentOffset.y, reach: $0.contentSize.height - $0.containerSize.height, height: $0.containerSize.height) } action: { _, place in
+            shown.place = place
             guard let route else { return }
             // Back to it: its first layout scrolls where it was, before anything new is kept.
             if model.restoreScroll == route {
@@ -33,12 +38,26 @@ struct ModalPage<Content: View>: View {
             model.pageOffsets[route] = place.offset
         }
     }
+
+    /// Scrolls to a rect of the content, centered, unless it shows already, clear of the find bar at the foot.
+    private func reveal(_ rect: CGRect) {
+        guard let place = shown.place else { return }
+        let margin = Metric.headerControl * 2
+        guard rect.minY < place.offset || rect.maxY > place.offset + place.height - margin else { return }
+        position.scrollTo(y: min(max(rect.midY - place.height / 2, 0), max(place.reach, 0)))
+    }
 }
 
-/// How far a page is scrolled, and how far it can be.
+/// How far a page is scrolled, how far it can be, and how tall it shows.
 private struct ScrollPlace: Equatable {
     let offset: CGFloat
     let reach: CGFloat
+    var height: CGFloat = 0
+}
+
+/// A page's last scroll place, kept outside SwiftUI's state: scrolling draws nothing again.
+private final class ScrollShown {
+    var place: ScrollPlace?
 }
 
 // MARK: Task
@@ -970,6 +989,7 @@ private struct TeamRows: View {
 struct FileModal: View {
     let file: FileItem
     @Environment(AppModel.self) private var model
+    @State private var find = PageFind(MarkdownFind())
 
     var body: some View {
         @Bindable var model = model
@@ -996,11 +1016,20 @@ struct FileModal: View {
                                                          model.beginFileEdit(file.id)
                                                      },
                                                      commit: { model.saveModalEdits() }, cancel: { model.saveModalEdits() }),
-                            anchors: MarkdownAnchors(text: "file-text", editor: "file-editor", loading: "file-loading"))
+                            anchors: MarkdownAnchors(text: "file-text", editor: "file-editor", loading: "file-loading"),
+                            find: find.markdown)
                 .uiTestAnchor("file-card")
         }
         .task(id: file.modified) { await model.loadFileBody(file.id) }
         .uiTestAnchor("file-page")
+        // Find in the note (T-922): its text as it shows, searched again when it changes; the editor has its own.
+        .findsInPage(find)
+        .onAppear {
+            find.markdown?.blocks = { [model, id = file.id] in model.fileMarkdown(id) ?? [] }
+            find.markdown?.title = { [model, id = file.id, title = file.title] in MarkdownView.hasTitle(model.fileMarkdown(id)) ? nil : title }
+        }
+        .onChange(of: "\(file.modified) \(model.fileMarkdown(file.id) == nil)") { find.pageChanged() }
+        .onChange(of: model.editingFile == file.id) { _, editing in if editing, find.shown { find.close() } }
     }
 
     private var byLine: String {
@@ -1017,7 +1046,7 @@ struct ArtifactReader: View {
     let artifact: ArtifactItem
     @Environment(AppModel.self) private var model
     @State private var load = ArtifactLoad.loading
-    @State private var find = WebFind()
+    @State private var find = PageFind(WebFind())
 
     var body: some View {
         page.findsInPage(find)
@@ -1041,7 +1070,7 @@ struct ArtifactReader: View {
             .padding(.horizontal, Space.lg)
             .frame(height: Metric.boxRow)
             Divider()
-            ArtifactWebView(url: artifact.id, standIn: Self.standIn(artifact), state: $load, reloads: model.artifactReloads, find: find,
+            ArtifactWebView(url: artifact.id, standIn: Self.standIn(artifact), state: $load, reloads: model.artifactReloads, find: find.web,
                             onTitle: { model.setArtifactTitle(artifact.id, $0) })
                 .overlay { overlay }
                 .reportsLoading(load, page: artifact.id.absoluteString)
@@ -1115,7 +1144,7 @@ struct GitHubModal: View {
     var fetched = true
     @Environment(AppModel.self) private var model
     @State private var load = ArtifactLoad.loading
-    @State private var find = WebFind()
+    @State private var find = PageFind(WebFind())
 
     var body: some View {
         page.findsInPage(find)
@@ -1151,7 +1180,7 @@ struct GitHubModal: View {
             Divider()
             // At the review or comment a notification told of, else the PR (T-328).
             if let url = URL(string: model.githubPage.flatMap { $0.pr == item.url ? $0.page : nil } ?? item.url) {
-                GitHubWebView(url: url, standIn: Self.standIn(item), state: $load, reloads: model.artifactReloads, find: find, onSubmit: { model.pollGitHubSoon() })
+                GitHubWebView(url: url, standIn: Self.standIn(item), state: $load, reloads: model.artifactReloads, find: find.web, onSubmit: { model.pollGitHubSoon() })
                     .overlay { overlay(url) }
                     .reportsLoading(load, page: item.url)
                     .uiTestAnchor("github-page")

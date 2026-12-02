@@ -110,7 +110,7 @@ struct GitHubWebView: NSViewRepresentable {
         }
 
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
-            parent.find?.pageChanged()
+            parent.find?.changed()
             if parent.standIn == nil, let url = web.url, GitHubWebView.isSignIn(url) {
                 set(.signIn)
             } else {
