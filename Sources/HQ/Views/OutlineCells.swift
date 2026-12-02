@@ -1510,30 +1510,6 @@ private struct TaskSearch: View {
     }
 }
 
-/// One filter: its icon and its value as a pop-up; accent while it's off its default.
-struct FilterPicker<Choices: View>: View {
-    let icon: KitIcon
-    let name: String
-    let value: String
-    let active: Bool
-    /// The tooltip; "Status: Open" without one.
-    var help: String?
-    @ViewBuilder let choices: Choices
-
-    var body: some View {
-        Menu { choices.pickerStyle(.inline).labelsHidden() } label: {
-            HStack(spacing: Space.xs) {
-                icon.image
-                Text(value).lineLimit(1)
-            }
-            .foregroundStyle(active ? AnyShapeStyle(Ink.accentText) : AnyShapeStyle(.secondary))
-        }
-        .fixedSize()
-        .help(help.map { "\(name): \(value). \($0)" } ?? "\(name): \(value)")
-        .accessibilityLabel("\(name), \(value)")
-    }
-}
-
 /// A task's description under its row: rendered (a double-click edits it), or the editor; then its outputs as chips.
 struct DescriptionBlock: View {
     let id: Int

@@ -26,7 +26,7 @@ extension UITest {
         let barWidth: CGFloat = 1200 // grid: ok a window the section bar fits in
         let counted = await ui.atLeast(width: barWidth) {
             let inbox = model.prInbox
-            let prs = [PRGroupKind.review, .fix, .merge].map { inbox[$0]?.joined().count ?? 0 }.reduce(0, +)
+            let prs = Set([PRGroupKind.review, .fix, .merge].flatMap { (inbox[$0] ?? []).joined().map(\.url) }).count
             await check("the section bar counts who waits on Sessions and what to review, fix or merge on Pull Requests (T-963)",
                         model.counts.waits(in: .sessions) == model.waitingItems.count && prs > 0 && model.counts.waits(in: .pullRequests) == prs
                             && ui.anchor("bar-count:sessions") != nil && ui.anchor("bar-count:pullRequests") != nil,

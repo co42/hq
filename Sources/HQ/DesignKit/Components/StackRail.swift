@@ -17,3 +17,32 @@ struct StackRail: View {
             .accessibilityHidden(true)
     }
 }
+
+/// A stack's toggle on its base's row (DESIGN.md §6, T-961): "+3 stacked" and a chevron on a quiet capsule; open, the
+/// chevron turns down. A click opens the stack in place or folds it.
+struct StackToggle: View {
+    let stacked: Int
+    let open: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: Space.xs / 2) {
+                Text("+\(stacked) stacked").monospacedDigit()
+                KitIcon.disclosure.image(Metric.iconMark)
+                    .rotationEffect(.degrees(open ? 90 : 0))
+            }
+            .kitType(.secondary)
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.leading, Space.sm - 1)
+            .padding(.trailing, Space.xs)
+            .frame(height: Metric.chipHeight)
+            .background(Ink.labelFill, in: Capsule())
+        }
+        .buttonStyle(PlateButtonStyle(shape: .capsule))
+        .help(open ? "Fold the stack into its base's row (←)" : "Show the \(stacked) pull request\(stacked == 1 ? "" : "s") stacked on it (→)")
+        .accessibilityLabel(open ? "Fold the stack" : "Show \(stacked) stacked")
+    }
+}

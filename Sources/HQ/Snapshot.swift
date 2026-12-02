@@ -81,6 +81,7 @@ enum Snapshot {
             model.prFilter = .active
             model.pinnedOnly = false
             model.expandedCards = []
+            model.openStacks = []
             model.editingDescription = nil
             model.shownDescriptions = [44]
             (mainWindow?.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
@@ -98,10 +99,13 @@ enum Snapshot {
         let pr = "https://github.com/acme/registry/pull/418"
         return [
             Page(name: "cockpit") { reset($0) },
-            // A review dismissed, under All: "Dismissed" in Waiting on others, no orange (T-693), the title line's "waiting on others" (T-868).
+            // A review dismissed, under All: "Dismissed" in Waiting on others, no orange (T-693), its fold line saying Hide;
+            // the image-sync stack open and the drafts shown (T-961).
             Page(name: "cockpit-dismissed") { model in
                 reset(model)
                 model.prFilter = .all
+                model.openStacks = ["https://github.com/acme/image-sync/pull/80"]
+                model.expandedCards = [.drafts]
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
             },
             // The Projects filter on (T-863): Registry and CDN hidden, the count shown beside the glyph, on its own glass (T-927).
