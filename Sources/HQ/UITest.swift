@@ -140,6 +140,14 @@ enum UITest {
         model.search = ""
         model.taskSearch = ""
         model.filesSearch = ""
+        // A modal's search and an edit in progress stay in the model after the modal closes.
+        model.closedQuery = ""
+        model.archiveQuery = ""
+        model.quickOpenQuery = ""
+        model.renamingSession = nil
+        model.roleEdit = nil
+        model.escapeDrops = nil
+        model.reopenOffer = nil
         model.problem = nil
         model.zoom = 1
         model.showBacklog = false

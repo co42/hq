@@ -1927,6 +1927,33 @@ extension UITest {
         await ui.until { rows() && model.selectedTasks == [new] }
         await check("Shift-Tab round the page comes back to the tasks, the row still selected", model.selectedTasks == [new] && rows()
               && model.selectedSession == nil && model.selectedItem == nil, state())
+        // Tab into Tasks with no row selected there, from each section put just before it, Sessions not first: the outline
+        // takes the keyboard and selects a row. The page's scroll comes back after, for the checks below.
+        let page = outline.enclosingScrollView?.contentView
+        let scrolled = page?.bounds.origin
+        for before in sections where before != .tasks {
+            let others = [PageSection.files, .pullRequests, .sessions].filter { $0 != before }
+            for order in [others + [before, .tasks], [others[0], before, .tasks, others[1]]] {
+                model.sectionOrder = order
+                outline.deselectAll(nil)
+                model.selectSection(nil)
+                model.focusedTask = nil
+                await ui.settle(0.3)
+                model.selectSection(before)
+                model.sectionFocus = before
+                await ui.until { reached(before) }
+                await check("the keyboard in \(before), no task selected, sections \(order.map(\.rawValue))", reached(before) && model.selectedTasks.isEmpty, state())
+                await ui.key(.tab)
+                await ui.until { rows() && model.selectedTasks.count == 1 }
+                await check("Tab from \(before) into Tasks with no task selected gives the outline the keyboard and a row, sections \(order.map(\.rawValue))",
+                      rows() && model.selectedTasks.count == 1 && model.selectedSection == .tasks, state())
+            }
+        }
+        model.sectionOrder = PageSection.allCases
+        coordinator.select(new)
+        await ui.settle(0.3)
+        if let page, let scrolled { page.scroll(to: scrolled) }
+        await ui.settle(0.3)
         await ui.key(.right, .shift)
         await ui.settle(0.5)
         await check("Shift-Right indents the row under the task above; it keeps the selection and the keyboard",

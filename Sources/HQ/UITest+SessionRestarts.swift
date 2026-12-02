@@ -64,9 +64,15 @@ extension UITest {
                     model.ghosttyLog.dropFirst(renaming) == ["clear the input, then type /rename Restart renamed in /dev/ttys901"]
                     && model.session(idle)?.name == "Restart renamed" && model.renamingSession == nil,
                     "\(model.ghosttyLog.dropFirst(renaming)) \(model.session(idle)?.name ?? "-")")
-        // Escape drops the name typed, through the app as a real key; the window stays (T-535).
+        // Escape drops the name typed, through the app as a real key; the window stays (T-535). The first field gone and the
+        // new one holding the keyboard before anything is typed.
+        await ui.until(2) { ui.anchorFrame("session-name-field") == nil }
         model.renamingSession = idle
-        await ui.until(3) { (ui.window.attachedSheet?.firstResponder as? NSTextView)?.string == "Restart renamed" }
+        await ui.until(3) { ui.anchorFrame("session-name-field") != nil && (ui.window.attachedSheet?.firstResponder as? NSTextView)?.string == "Restart renamed" }
+        await ui.settle(0.3)
+        await check("Rename… again in its open window edits the name, the keyboard in it", model.renamingSession == idle
+                    && (ui.window.attachedSheet?.firstResponder as? NSTextView)?.string == "Restart renamed",
+                    "\(String(describing: model.renamingSession)) \(ui.window.attachedSheet.map { String(describing: $0.firstResponder) } ?? "no sheet")")
         (ui.window.attachedSheet?.firstResponder as? NSTextView).map { $0.selectAll(nil); $0.insertText("Dropped", replacementRange: NSRange(location: NSNotFound, length: 0)) }
         await ui.key(.escape)
         await ui.settle(0.3)
