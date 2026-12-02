@@ -61,7 +61,8 @@ struct SessionGlyph: View {
             case .ping: Disc(fill: fill(Ink.needsYou), mark: .bell)
             case .unread:
                 Circle().fill(fill(Ink.accent)).frame(width: Metric.unreadDot, height: Metric.unreadDot)
-            case .working: KitIcon.workingRing.image(Metric.glyphBox).foregroundStyle(fill(Ink.accentText))
+            // Turns as running checks do (T-978), on Core Animation: no redraw of the capsule.
+            case .working: SpinningIcon(icon: .workingRing, box: Metric.glyphBox, color: onSelection ? Ink.onAccentNS : Ink.accentNS)
             case .compacting: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(fill(Ink.accentText))
             case .idle: KitIcon.ring.image(Metric.glyphBox).foregroundStyle(onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(Ink.quiet))
             case .ended: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(Ink.quieter))

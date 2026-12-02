@@ -441,7 +441,7 @@ Phosphor icons drawn at a box (`Metric.glyphBox`) that makes their ring 14 pt in
 | plan, ping | orange drawn disc with three lines, with a bell |
 | failed | red `x-circle` (fill) |
 | done, unread | accent dot |
-| working | accent `circle-notch`, static |
+| working | accent `circle-notch`, turning as running checks do (2026-12-02, T-978, Co: as GitHub Actions; Core Animation, no redraw) |
 | compacting | accent `circle-dashed` |
 | idle | secondary `circle` |
 | ended | tertiary `circle-dashed` |

@@ -12,7 +12,8 @@ enum Ink {
     static let accent = Color.accentColor
     static let accentText = Color.accentColor
     /// Text and symbols on an accent fill.
-    static let onAccent = Color(nsColor: .alternateSelectedControlTextColor)
+    static let onAccent = Color(nsColor: onAccentNS)
+    static let onAccentNS = NSColor.alternateSelectedControlTextColor
 
     /// Waiting on the user: a session that asks, a task in Review, a PR waiting for review.
     static let needsYou = Color(nsColor: .systemOrange)
