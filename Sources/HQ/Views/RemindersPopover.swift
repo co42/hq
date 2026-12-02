@@ -31,6 +31,7 @@ struct RemindersPopover: View {
                         .padding(.top, Space.sm)
                         .padding([.horizontal, .bottom], Space.md)
                         .background { endsEdit }
+                        .uiTestAnchors()
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(maxHeight: Metric.remindersHeight + Space.md)

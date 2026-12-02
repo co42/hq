@@ -1452,7 +1452,7 @@ final class HostCell: NSTableCellView {
         if host.frame != bounds { host.frame = bounds }
     }
 
-    func show(_ view: AnyView) { host.rootView = view }
+    func show(_ view: AnyView) { host.rootView = AnyView(view.uiTestAnchors()) }
 }
 
 /// "Tasks · 14 open" with its search and toggles, over the outline's first row.

@@ -121,6 +121,7 @@ struct MarkdownTable: View {
             MarkdownTableHost(layout: layout, path: path, expand: expand)
                 .frame(width: layout.width, height: layout.height)
                 .padding(.vertical, Space.xs)
+                .uiTestAnchors()
         }
         .scrollIndicators(.automatic)
         // Cut sideways, its cut edges fade into the card: more this way (T-490).

@@ -25,6 +25,7 @@ struct CardRows<Content: View>: View {
                 content
                     .padding(.horizontal, inset)
                     .background(OverlayScroller())
+                    .uiTestAnchors()
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: CGFloat(limit) * rowHeight)

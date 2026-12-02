@@ -64,6 +64,7 @@ struct HoldPicker: View {
                                 .kitType(.callout).foregroundStyle(.secondary).padding(Space.xs)
                         }
                     }
+                    .uiTestAnchors()
                 }
                 .frame(height: Metric.linkPicker)
                 Text(kind == .after ? "Nothing moves: the arrow shows when one of the two is selected." : "It lets go on its own once that task is done.")
@@ -128,7 +129,7 @@ struct HostedRow: View {
     let id: Int
     let view: AnyView
 
-    var body: some View { view }
+    var body: some View { view.uiTestAnchors() }
 }
 
 struct StorySummary: View {

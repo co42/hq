@@ -61,6 +61,7 @@ struct ModalHost: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(width: min(size.width, room.width), height: min(size.height, room.height))
+        .uiTestAnchors()
         .background(alignment: .top) {
             // The item's own sky: warm while it needs the user.
             CanvasView(mood: model.mood(of: route), sky: 0.7)

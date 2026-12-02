@@ -3005,6 +3005,11 @@ extension UITest {
         // Every description shown, scrolled, hidden, back to the top: no row keeps a description it no longer shows.
         let described = model.tasks.filter { !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.map(\.id)
         let descriptions = await Stall.measure([{ model.shownDescriptions = Set(described) }], gap: 1)
+        // Test copies draw what the user's HQ draws: an anchor records a frame, never a view of its own (T-967).
+        if let page = scroll.documentView {
+            let own = UITest.ownProbes(in: page)
+            await check("no anchor on the page makes an AppKit view of its own, descriptions shown", own.isEmpty, "\(own.count): \(own.prefix(8))")
+        }
         scrollPage(to: 3000)
         await ui.settle(0.5)
         model.shownDescriptions = []

@@ -297,6 +297,7 @@ struct QuickOpenView: View {
                         }
                         .padding(.horizontal, Space.sm)
                         .padding(.bottom, Space.sm)
+                        .uiTestAnchors()
                     }
                     .onChange(of: index) {
                         guard results.indices.contains(index) else { return }
