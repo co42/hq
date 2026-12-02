@@ -182,17 +182,29 @@ extension UITest {
         await check("a click outside the open card folds it", model.openTeam == nil, model.openTeam ?? "none")
         await tableCheck(ui, "and the card clicked is selected in the same click", model.selectedSession == first, model.selectedSession ?? "-")
 
-        // At the grid's end, it floats over the next section.
+        // At the grid's end, it floats over the next section, whatever the sections' order (T-929).
         model.moveSession(lead, to: model.gridRoots.count)
-        model.toggleTeam(lead)
-        await ui.settle(0.4)
-        guard let last = await openCard(ui) else { return }
-        last.scrollToVisible(last.bounds)
-        ui.window.layoutIfNeeded()
-        let lastFrame = last.convert(last.bounds, to: nil), bottom = collection.convert(collection.bounds, to: nil).minY
-        let past = NSPoint(x: lastFrame.midX, y: (lastFrame.minY + bottom) / 2)
-        await check("at the grid's end, the open card floats over the next section and takes its clicks",
-                    lastFrame.minY < bottom - Space.lg && ui.hitView(past) === last, "card bottom \(Int(lastFrame.minY)), grid bottom \(Int(bottom))")
+        let orders: [([PageSection], String)] = [(PageSection.allCases, ""), ([.files, .sessions, .pullRequests, .tasks], ", Sessions second")]
+        for (order, name) in orders {
+            model.sectionOrder = order
+            guard let index = order.firstIndex(of: .sessions), order.indices.contains(index + 1) else { continue }
+            let next = order[index + 1]
+            await ui.settle(0.3)
+            // Its grid in view: the next header pinned would fold it.
+            collection.scrollToVisible(collection.bounds)
+            model.toggleTeam(lead)
+            await ui.settle(0.4)
+            guard let last = await openCard(ui) else { return await check("the open card at the grid's end\(name)", false) }
+            last.scrollToVisible(last.bounds)
+            ui.window.layoutIfNeeded()
+            let lastFrame = last.convert(last.bounds, to: nil), bottom = collection.convert(collection.bounds, to: nil).minY
+            let past = NSPoint(x: lastFrame.midX, y: (lastFrame.minY + bottom) / 2)
+            await check("at the grid's end, the open card floats over the next section and takes its clicks\(name)",
+                        lastFrame.minY < bottom - Space.lg && ui.anchorFrame("page-section:\(next.rawValue)")?.contains(past) == true && ui.hitView(past) === last,
+                        "card bottom \(Int(lastFrame.minY)), grid bottom \(Int(bottom)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
+            model.toggleTeam(lead)
+        }
+        model.sectionOrder = PageSection.allCases
     }
 
     /// With the sections below folded, the page makes room past its end for the open card: its last row scrolls into view.
