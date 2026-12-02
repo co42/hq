@@ -1013,8 +1013,7 @@ extension AgentCommands {
             }
             return target
         }
-        let use = model.projectUse(name)
-        let text = "\(use.tasks) open tasks, \(use.files) files, \(use.artifacts) artifacts and \(use.sessions) sessions move to \(into ?? model.defaultProjectName)"
+        let text = "\(model.projectUseText(name)) move to \(into ?? model.defaultProjectName)"
         guard args.confirmed else { return ["wouldDelete": name, "text": "Would delete \(name): \(text). Again with --yes to delete."] }
         model.deleteProject(name, into: into)
         return projectsJSON(model)

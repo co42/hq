@@ -373,12 +373,22 @@ extension AppModel {
         moveProject(name, to: target, action: "Delete Project")
     }
 
-    /// How many things name a project now, for Settings and the Delete sheet: open tasks, sessions, files, artifacts.
-    func projectUse(_ name: String) -> (tasks: Int, sessions: Int, files: Int, artifacts: Int) {
+    /// How many things name a project now, for the Delete sheet and `hq project delete`: open tasks, sessions, files,
+    /// artifacts, reminders to come.
+    func projectUse(_ name: String) -> (tasks: Int, sessions: Int, files: Int, artifacts: Int, reminders: Int) {
         let key = Self.projectKey(name)
         return (tasks.count { $0.status != .done && $0.project.map(Self.projectKey) == key },
                 sessions.count { $0.closedAt == nil && $0.project.map(Self.projectKey) == key },
-                files.count { $0.project.map(Self.projectKey) == key }, artifacts.count { $0.project.map(Self.projectKey) == key })
+                files.count { $0.project.map(Self.projectKey) == key }, artifacts.count { $0.project.map(Self.projectKey) == key },
+                notices.count { $0.kind == .reminder && $0.readAt == nil && $0.project.map(Self.projectKey) == key })
+    }
+
+    /// "3 open tasks, 1 file, 2 artifacts, 4 sessions and 1 reminder": what moves when the project goes.
+    func projectUseText(_ name: String) -> String {
+        let use = projectUse(name)
+        let parts = [(use.tasks, "open task"), (use.files, "file"), (use.artifacts, "artifact"), (use.sessions, "session"), (use.reminders, "reminder")]
+            .map { count, word in "\(count) \(word)\(count == 1 ? "" : "s")" }
+        return parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
     }
 
     private func moveProject(_ old: String, to new: String?, action: String) {
