@@ -124,6 +124,12 @@ installed=$(jq -r '.plugins["hq@hq"][0].version // empty' ~/.claude/plugins/inst
 if [[ $installed != "$bundled" ]]; then
   echo "hq plugin ${installed:-none} installed, $bundled bundled: updating it"
   "$app/Contents/Resources/Plugin/install.sh" "$app/Contents/Resources/Plugin" >/dev/null || echo "the plugin update failed: run tools/install-plugin.sh"
+elif ! diff -rq "$app/Contents/Resources/Plugin/plugin" ~/.claude/plugins/cache/hq/hq/$installed >/dev/null 2>&1; then
+  # The same version with other files (more work went into it): an update sees nothing new, a reinstall takes them.
+  echo "hq plugin $bundled changed since it was installed: reinstalling it"
+  claude=$(command -v claude || echo "$HOME/.local/bin/claude")
+  { "$claude" plugin uninstall hq@hq && "$app/Contents/Resources/Plugin/install.sh" "$app/Contents/Resources/Plugin"; } >/dev/null \
+    || echo "the plugin reinstall failed: run tools/install-plugin.sh"
 fi
 
 if [[ " $* " == *" --open "* ]]; then
