@@ -289,6 +289,8 @@ extension AppModel {
 
     /// How many trees were built, for the self-test.
     static var sessionTreeBuilds = 0
+    /// How many Closed Sessions lists were built, for the self-test.
+    static var closedBuilds = 0
 
     /// The grid's cards: the top-level sessions, and a closed one while a session of its team is open, faded.
     var gridRoots: [SessionItem] {
@@ -533,17 +535,22 @@ extension AppModel {
     var clearedSessions: [SessionItem] { closedLists.cleared.compactMap { session($0) } }
 
     private var closedLists: (closed: [SessionItem.ID], cleared: [SessionItem.ID]) {
-        let recent = now.addingTimeInterval(-14 * 86_400)
         let versions = [sessionsStructure, tasksVersion]
-        if let closedCache, closedCache.versions == versions, closedCache.recent == recent { return (closedCache.closed, closedCache.cleared) }
-        let tree = sessionTree
-        let latest = Dictionary(sessions.map { ($0.cardID, $0.started) }, uniquingKeysWith: max)
-        let ended = sessions.filter { ($0.closedAt ?? .distantPast) >= recent && !tree.isShown($0.id) }
-            .sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
-        let continued = { (item: SessionItem) in (latest[item.cardID] ?? .distantPast) > item.started }
-        let lists = (closed: ended.filter { !continued($0) }.map(\.id), cleared: ended.filter(continued).map(\.id))
-        closedCache = (versions, recent, lists.closed, lists.cleared)
-        return lists
+        if closedCache?.versions != versions {
+            let tree = sessionTree
+            let latest = Dictionary(sessions.map { ($0.cardID, $0.started) }, uniquingKeysWith: max)
+            var ended: [(id: SessionItem.ID, at: Date, continued: Bool)] = []
+            for item in sessions {
+                guard let at = item.closedAt, !tree.isShown(item.id) else { continue }
+                ended.append((item.id, at, (latest[item.cardID] ?? .distantPast) > item.started))
+            }
+            ended.sort { $0.at > $1.at }
+            closedCache = (versions, ended)
+            Self.closedBuilds += 1
+        }
+        let recent = now.addingTimeInterval(-14 * 86_400)
+        let shown = (closedCache?.ended ?? []).prefix { $0.at >= recent }
+        return (shown.filter { !$0.continued }.map(\.id), shown.filter(\.continued).map(\.id))
     }
 
     /// Tasks a session works on.

@@ -23,6 +23,15 @@ extension SelfTest {
         }
         check("20 tool calls build no team, and the grid shows the last one", AppModel.sessionTreeBuilds == still
               && model.gridSessions.first { $0.id == session.id }?.toolInput == "perf check 19", "\(AppModel.sessionTreeBuilds - still) built")
+        // T-970: the clock ticks every 30 s; Closed Sessions only cuts its list at 14 days then, sorted once per change.
+        let clock = model.now, closed = model.closedSessions.map(\.id), built = AppModel.closedBuilds
+        for tick in 1...20 { model.now = clock.addingTimeInterval(Double(tick) * 30); _ = model.closedSessions.count }
+        let ticked = model.closedSessions.map(\.id)
+        model.now = clock.addingTimeInterval(15 * 86_400)
+        let aged = model.closedSessions.count
+        model.now = clock
+        check("20 clock ticks sort Closed Sessions none, and it still drops what's past 14 days", AppModel.closedBuilds == built
+              && ticked == closed && aged == 0, "\(AppModel.closedBuilds - built) built, \(aged) left after 15 days")
         // Cached, they still follow the change: a view that read them is redrawn and reads the new one.
         let redrawn = PerfFlag()
         withObservationTracking { _ = (model.gridSessions.count, model.sessionTree.roots.count) } onChange: { redrawn.on = true }
