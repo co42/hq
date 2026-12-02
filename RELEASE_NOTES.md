@@ -3,9 +3,12 @@
 ## v20.2 · 2026-12-02 · Days in doing, dates in a column (plugin 20.2)
 
 - A doing top-level task shows how long it has been doing, "3d" at the end of its card's line, "Doing since Mon 30 Nov" under the pointer; nothing on its first day. HQ keeps the date in the note's `doing:` key, set when the task moves to doing, in HQ or through `hq`.
-- Pull Requests under Active shows your PRs that wait for a review, in a gray Waiting for Review group after Merge; the reviews you gave stay under All. A review someone else approved that still asks for yours stays in Review, its pill saying both: "Approved by noor · waiting for you".
+- Pull Requests under Active shows your PRs that wait for a review, in a gray Waiting for Review group after Merge; the reviews you gave stay under All. A review someone else approved that still asks for yours stays in Review, "Waiting for you"; who approved it is in its tooltip.
+- A PR's state is one mark wherever it shows: on a task's PR chip, its checks while they run or failed, else its review as a seal (gray waiting, orange waiting for you, green approved, red changes requested); the same seal starts each pill in Pull Requests. Hovering either gives the checks and the review in words. A pill with changes requested says just "Changes requested".
+- `require-moon-landing-review` is left out of a PR's checks, as `workloads-review` is: it stands for the review.
+- Sessions link themselves to a PR: `hq session new … --pr <url>` (in the PR repo's clone, as Start Review Session), `hq session link <url>` and `hq session unlink <url>`.
 - Dates leave the bylines: PR, file and artifact rows show "9m", "3h" or "2d" in one column, the same place in each card; the full date and what it is under the pointer ("Review asked Mon 30 Nov at 14:02").
-- The plugin has HQ's version, and `./build.sh` updates it when it differs; Settings › Claude says which version is installed when it isn't HQ's.
+- The plugin has HQ's version, and `./build.sh` updates it when it differs, or reinstalls it when its files changed under the same version; Settings › Claude says which version is installed when it isn't HQ's.
 - Fixes: an open team card at the grid's end takes its clicks whatever the sections' order; a new session's model chip never reads the effort alone ("M"); the conversation before a /clear no longer shows beside its session in Closed Sessions (its search still finds it); `hq ls prs` lists what the page does; the build has no warning, and the gate fails on one.
 
 ## v20.1 · 2026-12-02 · Reminders like pings (plugin 0.14.1)
