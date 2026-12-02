@@ -1,5 +1,16 @@
 # Release notes
 
+## v20.3 · 2026-12-02 · Answer from HQ, stacks fold, one-line stories (plugin 20.3)
+
+- A session's window answers what it waits on: a single question's options, a plan's Approve, a permission's Allow and Deny are buttons that press the one key Claude Code's dialog takes, only while the session still waits on that prompt; each tooltip says what it types. Anything else stays in its terminal.
+- A session card's state and time are one capsule, "Asks · 11m", as its window draws it; the time goes first when the name needs the room, and stays in the tooltip.
+- The page's top: the day's summary line is gone and the date is smaller; the section bar counts what waits on you in orange, Sessions for who waits, Pull Requests for what to review, fix or merge.
+- Pull Requests: a stack folds to its base's row, "+3 stacked" (a click or → opens it); a stacked PR that needs you also shows in its own group, "on #80". The To do line and the filter pop-up are gone: "4 waiting on others · Show" at the card's foot, as drafts. Your approved PRs stay in Merge while their checks run. Under 900 pt a row's date and task key move into its byline. A search shows each group's first five matches, then Show N More, as at rest.
+- Tasks: an open story's card is one line, title first; its progress line shows only folded or filtered, in the status glyph's tooltip otherwise. Every story card has the same padding on its four sides. On a narrow window a card's tags, then its project, hide before its title is cut; its tooltip names them.
+- Quick Open: a Top Hit, then three per kind, whole words before scattered letters ("retry" no longer finds "registry" first); Show All under a kind's header or Tab; closed sessions in a group of their own, Resume on ⌘Return, which works from the field again.
+- Files and Artifacts each take their own height.
+- Fixes: rows that land off their place after a change are put back, and the log says what change it was; a dropped task's row view no longer stays below the list; search keystrokes got faster (a date formatter per row).
+
 ## v20.2 · 2026-12-02 · Days in doing, dates in a column (plugin 20.2)
 
 - A doing top-level task shows how long it has been doing, "3d" at the end of its card's line, "Doing since Mon 30 Nov" under the pointer; nothing on its first day. HQ keeps the date in the note's `doing:` key, set when the task moves to doing, in HQ or through `hq`.
