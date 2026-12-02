@@ -744,13 +744,14 @@ extension AppModel {
 
     /// A note named by its date and title, linked to the session that wrote it and to a task.
     @discardableResult
-    func addFile(title: String, body: String = "", session: String? = nil, task: Int? = nil, date: Date = .now) -> FileItem? {
+    func addFile(title: String, body: String = "", session: String? = nil, task: Int? = nil, project: String? = nil,
+                 date: Date = .now) -> FileItem? {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return nil }
         var item = FileItem(id: "\(Vault.dayString(date)) - \(title).md", title: title, date: date, modified: .now,
                             sessions: session.map { [$0] } ?? [], tasks: task.map { [$0] } ?? [])
         // A note for a task is in the task's project.
-        item.project = project(ofTask: task)
+        item.project = self.project(ofTask: task) ?? project
         if let vault {
             do {
                 item = try vault.create(item, body: body)

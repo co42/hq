@@ -25,6 +25,8 @@ nonisolated struct Notice: Codable, Hashable, Identifiable, Sendable {
     var dueAt: Date?
     /// The texts this ping had before newer ones of its session replaced them, newest first (T-511).
     var replaced: [String]?
+    /// A reminder's own project, when what it links has none: the one the Projects filter showed alone as it was made (T-916).
+    var project: String?
 }
 
 /// What the toolbar, the sky, the day's line and the menu bar count, as one value (`AppModel.counts`).
@@ -353,8 +355,8 @@ extension AppModel {
 
     /// A reminder: away until `due`, then due, important ones in who waits with a banner.
     @discardableResult
-    func remind(_ text: String, at due: Date, level: Notice.Level, source: String? = nil, links: [String] = []) -> Notice {
-        let row = Notice(kind: .reminder, level: level, source: source, text: text, links: links, at: .now, dueAt: due)
+    func remind(_ text: String, at due: Date, level: Notice.Level, source: String? = nil, links: [String] = [], project: String? = nil) -> Notice {
+        let row = Notice(kind: .reminder, level: level, source: source, text: text, links: links, at: .now, dueAt: due, project: project)
         notices.append(row)
         registerUndo("Add Reminder") { $0.notices.removeAll { $0.id == row.id } }
         scheduleDue()

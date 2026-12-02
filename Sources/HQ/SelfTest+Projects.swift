@@ -56,6 +56,7 @@ extension SelfTest {
         model.showOnlyProject(AppModel.projectKey("HQ"))
         check("Show Only shows one project, the button its name", model.projectFilterLabel == "HQ"
               && OutlineSnapshot.matches(model).allSatisfy { lookup.task($0) == AppModel.projectKey("HQ") })
+        createdInShownProject(model)
         model.showAllProjects()
         check("Show All shows every project again", model.projectFilter == .all && model.shownSessions.count == all
               && OutlineSnapshot.matches(model) == openTasks)
@@ -68,6 +69,37 @@ extension SelfTest {
         check("hq project only shows one", model.projectFilter == .only([AppModel.projectKey("HQ")]))
         _ = agent("project show", ["all": "true"])
         check("hq project show --all shows every one", model.projectFilter == .all)
+    }
+
+    /// With HQ shown alone, what the user creates starts in HQ and stays on the page; several or Default shown, no project (T-916).
+    private static func createdInShownProject(_ model: AppModel) {
+        let notices = model.notices, files = model.files
+        defer {
+            model.notices = notices
+            model.files = files
+        }
+        check("one project shown alone is the one things start in", model.shownProject == "HQ", model.shownProject ?? "none")
+        model.addReminder("Shown project reminder", at: .now.addingTimeInterval(3600), important: false)
+        let reminder = model.notices.last { $0.text == "Shown project reminder" }
+        check("a reminder added while HQ shows alone is in HQ and stays listed", reminder?.project == "HQ"
+              && model.shownNotices.contains { $0.id == reminder?.id }, "\(reminder?.project ?? "no project")")
+        let file = model.addFile(title: "Shown project note", project: model.shownProject)
+        check("a file made while HQ shows alone is in HQ", file?.project == "HQ", file?.project ?? "no project")
+        if let file { model.files.removeAll { $0.id == file.id } }
+        model.beginStart()
+        check("a session started on nothing is in HQ", model.startDraft?.project == "HQ", model.startDraft?.project ?? "no project")
+        model.closeModal()
+        if let task = model.tasks.first(where: { $0.project == "Registry" }) {
+            model.beginStart(task: task.id)
+            check("a session started on a task keeps the task's project", model.startDraft?.project == nil)
+            model.closeModal()
+        }
+        let only = model.projectFilter
+        model.projectFilter = .only([AppModel.projectKey("HQ"), AppModel.projectKey("Registry")])
+        check("two projects shown: nothing starts in one", model.shownProject == nil)
+        model.projectFilter = .only([ProjectFilter.defaultKey])
+        check("Default shown alone: nothing gets a project", model.shownProject == nil)
+        model.projectFilter = only
     }
 }
 
@@ -139,15 +171,19 @@ extension SelfTest {
         model.setLinks("CDN", folders: ["~/code/cdn", "~/code/cdn-bench"], repos: ["acme/cdn"])
         model.setLabelColor(.teal, .project, "CDN")
         model.projectFilter = .hiding([AppModel.projectKey("CDN")])
+        let reminder = model.remind("CDN reminder", at: .now.addingTimeInterval(3600), level: .update, project: "CDN").id
+        defer { model.notices.removeAll { $0.id == reminder } }
         await undoStep(model)
         model.renameProject("CDN", to: "Edge")
         check("Rename gives every task the new name", cdn.allSatisfy { model.task($0)?.project == "Edge" } && !model.allProjects.contains("CDN"))
+        check("a reminder's own project follows the rename", model.notices.first { $0.id == reminder }?.project == "Edge")
         check("its folders, repositories, color and place in the filter follow", model.links(of: "Edge").folders == ["~/code/cdn", "~/code/cdn-bench"]
               && model.links(of: "Edge").repos == ["acme/cdn"] && model.labelColor(.project, "Edge") == .teal
               && model.projectFilter == .hiding([AppModel.projectKey("Edge")]), "\(model.projectFilter)")
         undo.undo()
         check("one Undo puts the name back everywhere", cdn.allSatisfy { model.task($0)?.project == "CDN" } && model.links(of: "CDN").folders.count == 2
-              && model.labelColor(.project, "CDN") == .teal && model.projectFilter == .hiding([AppModel.projectKey("CDN")]))
+              && model.labelColor(.project, "CDN") == .teal && model.projectFilter == .hiding([AppModel.projectKey("CDN")])
+              && model.notices.first { $0.id == reminder }?.project == "CDN")
         await undoStep(model)
         model.renameProject("CDN", to: "registry")
         check("a name in use merges into that project, its folders joining", cdn.allSatisfy { model.task($0)?.project == "Registry" }

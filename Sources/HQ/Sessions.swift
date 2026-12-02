@@ -1272,9 +1272,11 @@ extension AppModel {
     @discardableResult
     func startSession(named name: String, in directory: String, task taskID: Int? = nil, pullRequest: String? = nil, message: String = "",
                       parent: SessionItem.ID? = nil, role: String? = nil, history: SessionItem.ID? = nil, model: String? = nil,
-                      effort: String? = nil, behind: Bool = false, done: @escaping (Bool) -> Void = { _ in }) -> SessionItem.ID {
+                      effort: String? = nil, project: String? = nil, behind: Bool = false,
+                      done: @escaping (Bool) -> Void = { _ in }) -> SessionItem.ID {
         let id = UUID().uuidString.lowercased()
         var item = newSession(id, named: name, in: directory)
+        item.project = project
         // A review session shows on its PR from the start.
         if let pullRequest { item.links.append(pullRequest) }
         item.parent = session(parent)?.id

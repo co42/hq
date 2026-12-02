@@ -52,6 +52,8 @@ struct StartDraft: Hashable {
     var model: String?
     var effort: String?
     var modelChosen = false
+    /// Its own project: the one the Projects filter shows, for a session that starts on nothing (T-916).
+    var project: String?
 }
 
 /// The Backlog's filter bar.
@@ -781,13 +783,16 @@ final class AppModel {
         var name = item.map { "\($0.key) \($0.title)" } ?? pullRequest.map { "Review \($0.reference)" } ?? ""
         if let source { name = "\(source.name) ⑂" }
         // The project's folder: the task's (or a parent's) project, or the one the PR's repository belongs to.
-        let project = task.flatMap(project(ofTask:)) ?? pullRequest.flatMap { project(ofRepo: $0.repo) }
+        // A session on nothing starts in the one project the filter shows, else it may land in a hidden one.
+        let alone = task == nil && pullRequest == nil && parent == nil && history == nil ? shownProject : nil
+        let project = alone ?? task.flatMap(project(ofTask:)) ?? pullRequest.flatMap { project(ofRepo: $0.repo) }
         let folder = source?.cwd ?? session(parent)?.cwd ?? project.flatMap { links(of: $0).folder } ?? pullRequest.flatMap { clone(of: $0.repo) }
             ?? recentDirectories(for: task).first ?? NSHomeDirectory()
         let message = item.map(Self.taskPrompt) ?? pullRequest.map(Self.reviewPrompt) ?? ""
         var draft = StartDraft(name: name, folder: folder, message: message + (message.isEmpty ? "" : "\n\n"), task: task,
                                pullRequest: pullRequest?.url, parent: under, role: source.map { $0.role } ?? siblingsRole(under: under),
                                history: source?.id)
+        draft.project = alone
         followRole(&draft)
         startDraft = draft
         open(.start, push: push)
@@ -808,7 +813,8 @@ final class AppModel {
         guard let draft = startDraft, !draft.name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         startSession(named: draft.name.trimmingCharacters(in: .whitespaces), in: (draft.folder as NSString).expandingTildeInPath,
                      task: draft.task, pullRequest: draft.pullRequest, message: draft.message,
-                     parent: draft.parent, role: draft.role, history: draft.history, model: draft.model, effort: draft.effort) { [weak self] started in
+                     parent: draft.parent, role: draft.role, history: draft.history, model: draft.model, effort: draft.effort,
+                     project: draft.project) { [weak self] started in
             guard let self, started else { return }
             if self.modal == .start { self.closeModal() }
         }
