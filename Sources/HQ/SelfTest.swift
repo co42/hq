@@ -80,6 +80,7 @@ enum SelfTest {
             await pageFixChecks(model)
             await stabilityChecks(model)
             storageChecks()
+            pluginVersionChecks()
             await modelChecks(model)
             await undoStepChecks(model)
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
