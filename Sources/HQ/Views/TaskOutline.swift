@@ -1103,9 +1103,9 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
             parked = []
             parkedFocus = nil
             if !back.isEmpty {
-                DispatchQueue.main.async { [weak self] in self?.select(back, focus: kept) }
+                DispatchQueue.main.async { [weak self] in self?.select(back, focus: kept); self?.tookKeyboard() }
             } else if let id = model.focusedTask.flatMap({ row(of: $0) >= 0 ? $0 : nil }) ?? first {
-                DispatchQueue.main.async { [weak self] in self?.select(id) }
+                DispatchQueue.main.async { [weak self] in self?.select(id); self?.tookKeyboard() }
             }
         }
         if let edit = pendingEdit {
@@ -1254,6 +1254,12 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     private var outlineHasResponder: Bool {
         guard let outline, let responder = outline.window?.firstResponder as? NSView else { return false }
         return responder.isDescendant(of: outline)
+    }
+
+    /// Tab brought the keyboard to Tasks: a responder that kept it is a defect, logged.
+    private func tookKeyboard() {
+        guard let outline, !outlineHasResponder else { return }
+        AppLog.write("outline: Tab into Tasks left the keyboard on \(outline.window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nothing")", to: "outline.log")
     }
 
     private func captureSelection() -> Selection? {
