@@ -151,6 +151,9 @@ enum Problem: String, CaseIterable {
 /// The things HQ needs (DESIGN.md §15).
 struct SetupStatus: Hashable {
     var pluginInstalled = false
+    /// The installed plugin's version, and whether it is the one bundled in this HQ.
+    var pluginVersion: String?
+    var pluginCurrent = false
     var ghosttyAllowed = false
     var vaultPath: String?
     /// GitHub: `gh` found, and the account it's signed in to.

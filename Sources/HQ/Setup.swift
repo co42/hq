@@ -13,8 +13,10 @@ extension AppModel {
         }
     }
 
-    private func applySetup(plugin: Bool, ghostty access: Ghostty.Access) {
-        setup.pluginInstalled = plugin
+    private func applySetup(plugin: (installed: Bool, version: String?, current: Bool), ghostty access: Ghostty.Access) {
+        setup.pluginInstalled = plugin.installed
+        setup.pluginVersion = plugin.version
+        setup.pluginCurrent = plugin.current
         switch access {
         case .allowed: setup.ghosttyAllowed = true
         case .denied, .notAsked: setup.ghosttyAllowed = false
@@ -31,14 +33,32 @@ extension AppModel {
         }
     }
 
-    /// True when Claude Code has hq@hq installed and not disabled.
-    nonisolated static func pluginInstalled() -> Bool {
+    /// Whether Claude Code has hq@hq installed and not disabled, its version, and whether that is this HQ's.
+    nonisolated static func pluginInstalled() -> (installed: Bool, version: String?, current: Bool) {
         let claude = URL.homeDirectory.appending(path: ".claude")
         func json(_ path: String) -> [String: Any]? {
             (try? Data(contentsOf: claude.appending(path: path))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         }
-        guard let plugins = json("plugins/installed_plugins.json")?["plugins"] as? [String: Any], plugins["hq@hq"] != nil else { return false }
-        return (json("settings.json")?["enabledPlugins"] as? [String: Any])?["hq@hq"] as? Bool != false
+        guard let plugins = json("plugins/installed_plugins.json")?["plugins"] as? [String: Any], let entry = plugins["hq@hq"] else { return (false, nil, false) }
+        let version = ((entry as? [[String: Any]])?.first)?["version"] as? String
+        let enabled = (json("settings.json")?["enabledPlugins"] as? [String: Any])?["hq@hq"] as? Bool != false
+        return (enabled, version, pluginCurrent(installed: version, bundled: bundledPluginVersion()))
+    }
+
+    /// The plugin's version is the app's, plus its build while unreleased (build.sh stamps the bundled plugin.json the same way).
+    nonisolated static func pluginVersion(app: String, build: String) -> String {
+        app.hasSuffix("-unreleased") ? "\(app).\(build)" : app
+    }
+
+    /// The version in the plugin bundled in HQ.app.
+    nonisolated static func bundledPluginVersion() -> String? {
+        guard let url = Bundle.main.resourceURL?.appending(path: "Plugin/plugin/.claude-plugin/plugin.json"),
+              let json = (try? Data(contentsOf: url)).flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) else { return nil }
+        return json["version"] as? String
+    }
+
+    nonisolated static func pluginCurrent(installed: String?, bundled: String?) -> Bool {
+        installed != nil && installed == bundled
     }
 
     /// Setup › Install and the banner's Install Plugin: runs the installer bundled in HQ.app.

@@ -86,7 +86,8 @@ fi
 # A test copy has its own bundle id: a launch by id (a banner click, a reopen) never picks it for the user's HQ.
 bundle_id=io.github.co42.hq
 (( dev )) && bundle_id+=.dev
-sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" -e "s/__VERSION__/$version/" -e "s/__BUNDLE_ID__/$bundle_id/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+build=$(date +%Y%m%d%H%M)
+sed -e "s/__BUILD__/$build/" -e "s/__VERSION__/$version/" -e "s/__BUNDLE_ID__/$bundle_id/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
 # The icon and the accent: Icon/ -> Resources/Assets.car + AppIcon.icns, rebuilt when Icon/ changed.
 if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   car="$here/Resources/Assets.car"
@@ -101,14 +102,11 @@ cp -R "$here/Vendor/mermaid" "$app/Contents/Resources/Mermaid"
 mkdir -p "$app/Contents/Resources/Plugin"
 cp -R "$here/.claude-plugin" "$here/plugin" "$app/Contents/Resources/Plugin/"
 cp "$here/tools/install-plugin.sh" "$app/Contents/Resources/Plugin/install.sh"
-# Claude Code runs the plugin from a copy per version: a change here reaches sessions after a version bump and an update.
-installed=$(jq -r '.plugins["hq@hq"][0].version // empty' ~/.claude/plugins/installed_plugins.json 2>/dev/null)
-bundled=$(jq -r .version "$here/plugin/.claude-plugin/plugin.json")
-if [[ -n $installed && $installed != "$bundled" ]]; then
-  echo "hq plugin $bundled is bundled but $installed is installed: run tools/install-plugin.sh"
-elif [[ -n $installed ]] && ! diff -rq "$here/plugin" ~/.claude/plugins/cache/hq/hq/$installed >/dev/null 2>&1; then
-  echo "plugin/ changed since $installed was installed: bump its version in plugin/.claude-plugin/plugin.json, then run tools/install-plugin.sh"
-fi
+# The plugin has the app's version (an unreleased install adds its build: Claude Code caches a plugin per version).
+plugin_json="$app/Contents/Resources/Plugin/plugin/.claude-plugin/plugin.json"
+bundled=$version
+[[ $version == *-unreleased ]] && bundled+=".$build"
+jq --arg v "$bundled" '.version = $v' "$plugin_json" > "$plugin_json.tmp" && mv "$plugin_json.tmp" "$plugin_json"
 xattr -cr "$app"
 codesign --force --sign "$identity" "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "installed $app (signed: ${identity})"
@@ -120,6 +118,13 @@ mdimport "$app" >/dev/null 2>&1 || true
 # The CLI: the app binary under a short name on PATH (bama agent-cli skill).
 mkdir -p "$HOME/.local/bin"
 ln -sf "$app/Contents/MacOS/$name" "$HOME/.local/bin/hq"
+
+# Claude Code runs the plugin from a copy per version: new sessions get this one once it is installed.
+installed=$(jq -r '.plugins["hq@hq"][0].version // empty' ~/.claude/plugins/installed_plugins.json 2>/dev/null || true)
+if [[ $installed != "$bundled" ]]; then
+  echo "hq plugin ${installed:-none} installed, $bundled bundled: updating it"
+  "$app/Contents/Resources/Plugin/install.sh" "$app/Contents/Resources/Plugin" >/dev/null || echo "the plugin update failed: run tools/install-plugin.sh"
+fi
 
 if [[ " $* " == *" --open "* ]]; then
   osascript -e "quit app \"$name\"" 2>/dev/null || true

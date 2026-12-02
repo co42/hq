@@ -225,7 +225,8 @@ struct ClaudeSettings: View {
         Section {
             LabeledContent("Plugin") {
                 HStack(spacing: Space.sm) {
-                    StatusText(ok: model.setup.pluginInstalled, yes: "Installed", no: "Not installed")
+                    StatusText(ok: model.setup.pluginInstalled && model.setup.pluginCurrent, yes: "Installed",
+                               no: model.setup.pluginInstalled ? "Version \(model.setup.pluginVersion ?? "unknown") installed" : "Not installed")
                     Button(model.pluginInstalling ? "Installing…" : model.setup.pluginInstalled ? "Update" : "Install") { model.installPlugin() }
                         .disabled(model.pluginInstalling)
                         .help("Install the hq plugin for every Claude session, or update it to this version of HQ")

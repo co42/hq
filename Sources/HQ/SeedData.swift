@@ -241,7 +241,7 @@ enum SeedData {
         model.github = GitHubService.fixture(now: now)
         model.githubFailing = GitHubQuery.parseFailing(GitHubFixture.failing, urls: GitHubFixture.failingLinked)
         model.slackMessages = SlackService.fixtures
-        model.setup = SetupStatus(pluginInstalled: true, ghosttyAllowed: true, vaultPath: SetupStatus.defaultVault,
+        model.setup = SetupStatus(pluginInstalled: true, pluginCurrent: true, ghosttyAllowed: true, vaultPath: SetupStatus.defaultVault,
                                   ghPath: "/opt/homebrew/bin/gh", githubAccount: "alex")
         model.seen = [:]
         // A ping, a due important reminder (on the Reminders button: T-919), two for later (T-893).

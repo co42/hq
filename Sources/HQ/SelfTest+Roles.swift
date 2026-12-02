@@ -200,6 +200,6 @@ extension SelfTest {
               let data = try? Data(contentsOf: url),
               let json = try? JSONSerialization.jsonObject(with: data) as? JSONObject,
               let starts = (json["hooks"] as? JSONObject)?["SessionStart"] as? [JSONObject] else { return false }
-        return starts.contains { ($0["matcher"] as? String ?? "").isEmpty && ($0["hooks"] as? [JSONObject])?.contains { ($0["command"] as? String)?.hasSuffix("hq hook") == true } == true }
+        return starts.contains { ($0["matcher"] as? String ?? "").isEmpty && ($0["hooks"] as? [JSONObject])?.contains { ($0["command"] as? String)?.hasSuffix("/bin/hq\" hook") == true } == true }
     }
 }
