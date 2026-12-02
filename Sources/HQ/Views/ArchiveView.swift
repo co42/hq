@@ -117,6 +117,7 @@ struct ArchiveView: View {
                 case .up: move(-1, in: visibleNow)
                 case .down: move(1, in: visibleNow)
                 case .open, .show: openSelected()
+                case .tab: break
                 case .cancel: if model.archiveQuery.isEmpty { model.closeModal() } else { model.archiveQuery = "" }
                 }
             }
