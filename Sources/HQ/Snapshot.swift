@@ -220,6 +220,17 @@ enum Snapshot {
                 await ready()
                 if let root = mainWindow?.contentView, let grid = views(SessionGrid.GridView.self, in: root).first { scroll(toTopOf: grid, below: -Metric.card / 2) }
             },
+            // Pull Requests' header just pinned: Sessions' header, pushed above the line, shows nowhere under the toolbar (T-980).
+            Page(name: "cockpit-pinned-prs") { model in
+                reset(model)
+                await ready()
+                if let root = mainWindow?.contentView, let grid = views(SessionGrid.GridView.self, in: root).first {
+                    // Its cards, not the room it keeps for an open team.
+                    let cards = grid.subviews.map { grid.isFlipped ? $0.frame.maxY : grid.bounds.height - $0.frame.minY }.max() ?? 0
+                    scroll(toTopOf: grid, below: -(cards + Space.xxl + Space.xs + Space.sm))
+                }
+                await ready()
+            },
             // Files' header pinned: the seed's biggest team, open before the scroll, folded (T-542).
             Page(name: "cockpit-pinned-files") { model in
                 reset(model)
@@ -578,6 +589,15 @@ enum Snapshot {
     }
 
     /// The page's scroll view, scrolled to a share of its height.
+    /// The page scrolled `points` further down (up when negative).
+    private static func scroll(by points: CGFloat) {
+        guard let root = mainWindow?.contentView,
+              let scroll = views(NSScrollView.self, in: root).max(by: { $0.documentView?.frame.height ?? 0 < $1.documentView?.frame.height ?? 0 }) else { return }
+        let origin = scroll.contentView.bounds.origin
+        scroll.contentView.scroll(to: NSPoint(x: origin.x, y: origin.y + points))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
     private static func scroll(to share: CGFloat) {
         guard let root = mainWindow?.contentView,
               let scroll = views(NSScrollView.self, in: root).max(by: { $0.documentView?.frame.height ?? 0 < $1.documentView?.frame.height ?? 0 }),
