@@ -127,7 +127,7 @@ extension SelfTest {
             return check("the seed has a review that waits, with no reminder on it", false)
         }
         let other = model.reviewRequests.first { $0.url != review.url }
-        let row = model.remind("Review this after lunch", at: .now.addingTimeInterval(3600), level: .important,
+        let row = model.remind("Review this after lunch", at: .now.addingTimeInterval(3600),
                                links: [ModalRoute.github(review.url).selectionKey])
         defer { model.notices.removeAll { $0.id == row.id } }
         check("a review with a reminder still to come leaves Reviews (T-392)", !model.reviewRequests.contains { $0.url == review.url }
@@ -135,7 +135,7 @@ extension SelfTest {
         if let index = model.notices.firstIndex(where: { $0.id == row.id }) { model.notices[index].dueAt = .now.addingTimeInterval(-1) }
         model.fireDue()
         check("it comes back to Reviews once the reminder is due", model.reviewRequests.contains { $0.url == review.url })
-        let done = model.remind("Look again", at: .now.addingTimeInterval(3600), level: .update, links: [ModalRoute.github(review.url).selectionKey])
+        let done = model.remind("Look again", at: .now.addingTimeInterval(3600), links: [ModalRoute.github(review.url).selectionKey])
         defer { model.notices.removeAll { $0.id == done.id } }
         model.setDone(done.id, true)
         check("a reminder marked done before its time doesn't hide the review", model.reviewRequests.contains { $0.url == review.url })

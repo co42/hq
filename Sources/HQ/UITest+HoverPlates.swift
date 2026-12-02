@@ -146,7 +146,7 @@ extension UITest {
         model.addLink(story.id, .blockedBy, blocker.id)
         let pr = model.ownPullRequests.first
         if let pr, let url = URL(string: pr.url) { model.link(task: story.id, url: url) }
-        let reminder = model.remind("Plates reminder", at: .now.addingTimeInterval(3600), level: .update, links: [ModalRoute.task(story.id).selectionKey])
+        let reminder = model.remind("Plates reminder", at: .now.addingTimeInterval(3600), links: [ModalRoute.task(story.id).selectionKey])
         if let session = model.gridSessions.first { model.link(task: story.id, session: session.id) }
         await endUndoGroup(model)
         await ui.settle(0.5)

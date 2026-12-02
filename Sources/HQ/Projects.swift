@@ -288,14 +288,15 @@ extension AppModel {
         var waiting: Int
     }
 
-    /// Every project by name, then Default; a hidden one counts the sessions, reviews and pings that wait on the user there.
+    /// Every project by name, then Default; a hidden one counts the sessions, reviews, pings and due reminders that wait on
+    /// the user there.
     var projectRows: [ProjectRow] {
         var waits: [String: Int] = [:]
         if projectFilter.isFiltering {
             let lookup = projectLookup
             for session in gridSessions where session.waitsOnUser { waits[lookup.session(session), default: 0] += 1 }
             for item in allReviewRequests where waitsForReview(item) && !dismissed(item) { waits[lookup.pullRequest(item), default: 0] += 1 }
-            for notice in notices where notice.level == .important && notice.readAt == nil && (notice.dueAt.map { $0 <= now } ?? true) {
+            for notice in notices where (notice.kind == .reminder || notice.level == .important) && notice.readAt == nil && (notice.dueAt.map { $0 <= now } ?? true) {
                 waits[lookup.notice(notice), default: 0] += 1
             }
         }

@@ -317,19 +317,18 @@ enum AgentCommands {
             }
             return try ping(args, model)
         },
-        AgentCommand(name: "remind", summary: "Set a reminder in HQ's Reminders: it waits with what comes later, then is due at its time, and marks what it links.",
+        AgentCommand(name: "remind", summary: "Set a reminder in HQ's Reminders: it waits with what comes later, then is due at its time, with a banner, and marks what it links.",
                      params: [.init(name: "text", required: true, positional: true, help: "what to remember, one line"),
                               .init(name: "at", required: true, help: "when: 16:00, in 2h, tomorrow at 15:00, friday 3pm, next week, 2026-11-09T09:00; a word it doesn't read is refused"),
-                              .init(name: "important", kind: .boolean, help: "in who waits, with a banner, when it's due: the user asked to be reminded"),
+                              .init(name: "important", kind: .boolean, help: "accepted and ignored for one release: every due reminder gives a banner"),
                               .init(name: "link", list: true, help: "what to open, comma-separated: T-12, a URL, a file, an artifact"),
                               .init(name: "task", list: true, help: "T-12: the task it is about, the same as --link T-12")],
-                     example: "hq remind \"Check the canary\" --at \"in 2h\" --important --task T-12", output: noticeOutput) { args, model in
+                     example: "hq remind \"Check the canary\" --at \"in 2h\" --task T-12", output: noticeOutput) { args, model in
             let text = try args.required("text").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { throw AgentError.usage("say what to remember") }
             let due = try remindTime(args.required("at"))
             let links = try linked(args, model) ?? []
-            let level: Notice.Level = try args.bool("important") == true ? .important : .update
-            let row = model.remind(text, at: due, level: level, source: model.session(args.string(sessionArg))?.id, links: links)
+            let row = model.remind(text, at: due, source: model.session(args.string(sessionArg))?.id, links: links)
             return model.noticeJSON(row)
         },
         AgentCommand(name: "reminder done", summary: "Mark a reminder this session set done: it no longer needs the user. A ping that no longer holds ends with hq ping --clear.",

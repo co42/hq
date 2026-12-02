@@ -7,12 +7,12 @@ extension UITest {
     static func reminders(_ model: AppModel, _ ui: Driver) async {
         model.closeModal()
         await ui.settle(0.5)
-        let due = model.remind("Call noor about the quota", at: .now.addingTimeInterval(-60), level: .important, links: ["task:13"])
-        let later = model.remind("Write the Q1 plan", at: .now.addingTimeInterval(3 * 86_400), level: .update)
+        let due = model.remind("Call noor about the quota", at: .now.addingTimeInterval(-60), links: ["task:13"])
+        let later = model.remind("Write the Q1 plan", at: .now.addingTimeInterval(3 * 86_400))
         model.fireDue()
-        await ui.until(2) { model.urgentReminders }
-        await check("the button counts what's due, orange while an important one is", ui.anchor("reminders") != nil
-                    && model.dueReminders.contains { $0.id == due.id } && model.urgentReminders, model.remindersSummary)
+        await ui.until(2) { model.counts.due > 0 }
+        await check("the button counts what's due, orange while one is", ui.anchor("reminders") != nil
+                    && model.dueReminders.contains { $0.id == due.id } && model.counts.due == model.dueReminders.count, model.remindersSummary)
         await ui.click(ui.anchor("reminders"))
         await ui.until(2) { ui.popoverWindow("reminder:\(later.id.uuidString)") != nil }
         await check("a click shows the popover, what's due and what comes later", ui.popoverWindow("reminders-popover") != nil

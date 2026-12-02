@@ -88,7 +88,7 @@ extension SelfTest {
 
         // task show: names, not paths; its reminders; several at once; deep, brief, body.
         agent("task link", ["task": key(story), "item": "2026-11-08 - CLI dated plan"])
-        let reminder = model.remind("Look at the CLI story again", at: .now.addingTimeInterval(3600), level: .update, links: [ModalRoute.task(id(story)).selectionKey])
+        let reminder = model.remind("Look at the CLI story again", at: .now.addingTimeInterval(3600), links: [ModalRoute.task(id(story)).selectionKey])
         let text = AgentCLI.human(agent("task show", ["task": key(story)]))
         check("task show prints a note by the name file show takes, and no vault path", text.contains("file: 2026-11-08 - CLI dated plan")
               && !text.contains("hq/tasks/") && !text.contains("hq/files/"), text)
@@ -188,7 +188,9 @@ extension SelfTest {
         let set = agent("remind", ["text": "CLI story again", "at": "in 2h", "task": key(story)])
         check("ping and remind take --task", (told["links"] as? [JSONObject])?.first?["id"] as? String == key(story)
               && (set["links"] as? [JSONObject])?.first?["id"] as? String == key(story), "\(told) \(set)")
-        for row in [told, set] { if let rowID = (row["id"] as? String).flatMap({ UUID(uuidString: $0) }) { model.removeNotice(rowID) } }
+        let flagged = agent("remind", ["text": "CLI story flagged", "at": "in 2h", "important": "true"])
+        check("hq remind --important is accepted and ignored for one release (T-921)", flagged["id"] != nil, "\(flagged)")
+        for row in [told, set, flagged] { if let rowID = (row["id"] as? String).flatMap({ UUID(uuidString: $0) }) { model.removeNotice(rowID) } }
         // A deleted task's key isn't given to the next new one, though nothing names it any more (T-516).
         if let gone = model.addTask(status: .todo, title: "Key that goes") {
             model.deleteTasks([gone.id])
@@ -241,7 +243,7 @@ extension SelfTest {
         check("hq ctx lists what is doing in this session's project, and counts the rest", ctx.contains("CLI ctx sibling") && !ctx.contains("CLI ctx away")
               && ctx.contains("doing in other projects (hq ctx --all)"), ctx)
         check("hq ctx --all lists every project's", (agent("ctx", ["_session": session, "all": "true"])["text"] as? String)?.contains("CLI ctx away") == true)
-        let due = model.remind("CLI due one", at: .now.addingTimeInterval(-60), level: .update, links: [ModalRoute.task(id(mine)).selectionKey])
+        let due = model.remind("CLI due one", at: .now.addingTimeInterval(-60), links: [ModalRoute.task(id(mine)).selectionKey])
         let start = model.startContext(session)
         check("the start text names the hq skill and a reminder due on its task", start.contains("Load the hq skill") && !start.contains("hq-tasks")
               && start.contains("A reminder is due on it: CLI due one"), start)

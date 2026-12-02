@@ -25,7 +25,7 @@ struct RemindersPopover: View {
                 ScrollViewReader { scroller in
                     ScrollView {
                         VStack(alignment: .leading, spacing: Space.xs) {
-                            if !due.isEmpty { group("Due", due, urgent: model.urgentReminders) }
+                            if !due.isEmpty { group("Due", due, urgent: true) }
                             if !later.isEmpty { group("Upcoming", later, urgent: false) }
                         }
                         .padding(.top, Space.sm)
@@ -76,7 +76,7 @@ struct RemindersPopover: View {
     }
 }
 
-/// "Remind me to…": Return adds it at its time (Tomorrow 9:00 unless picked), ⌘Return adds it important.
+/// "Remind me to…": Return adds it at its time (Tomorrow 9:00 unless picked).
 private struct ReminderAdder: View {
     @Environment(AppModel.self) private var model
     @State private var text = ""
@@ -92,12 +92,7 @@ private struct ReminderAdder: View {
                 .textFieldStyle(.plain)
                 .kitType(.title)
                 .focused($typing)
-                .onSubmit { add(important: false) }
-                .onKeyPress(.return, phases: .down) { press in
-                    guard press.modifiers.contains(.command) else { return .ignored }
-                    add(important: true)
-                    return .handled
-                }
+                .onSubmit(add)
                 .uiTestAnchor("reminders-field")
             Button { picking = true } label: { Label(ReminderTime.brief(when, now: model.now), icon: .later).labelStyle(.titleAndIcon) }
                 .buttonStyle(.borderless)
@@ -118,13 +113,13 @@ private struct ReminderAdder: View {
         .padding(.horizontal, Space.sm)
         .frame(height: Metric.boxRow)
         .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-        .help("Return adds it, ⌘Return adds it important")
+        .help("Return adds it")
         .onAppear { typing = model.reminderShown == nil }
     }
 
-    private func add(important: Bool) {
+    private func add() {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        model.addReminder(text, at: due ?? ReminderTime.date(.tomorrow, now: model.now), important: important)
+        model.addReminder(text, at: due ?? ReminderTime.date(.tomorrow, now: model.now))
         text = ""
         due = nil
     }
@@ -140,7 +135,7 @@ private struct ReminderRow: View {
     var body: some View {
         let routes = notice.links.compactMap(ModalRoute.init(noticeKey:))
         HStack(alignment: .top, spacing: Space.sm) {
-            KindTile(icon: .reminder, tint: notice.level == .important ? Ink.needsYou : Ink.draftTile)
+            KindTile(icon: .reminder, tint: due ? Ink.needsYou : Ink.draftTile)
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     MarkdownLine.text(notice.text)
@@ -149,7 +144,7 @@ private struct ReminderRow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(time)
                         .kitType(.meta)
-                        .foregroundStyle(due && notice.level == .important ? AnyShapeStyle(Ink.needsYouText) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(due ? AnyShapeStyle(Ink.needsYouText) : AnyShapeStyle(.secondary))
                         .fixedSize()
                 }
                 ReminderChips(routes: routes)
@@ -286,7 +281,7 @@ private struct ReminderEditRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Space.sm) {
-            KindTile(icon: .reminder, tint: notice.level == .important ? Ink.needsYou : Ink.draftTile)
+            KindTile(icon: .reminder, tint: (notice.dueAt ?? .distantPast) <= model.now ? Ink.needsYou : Ink.draftTile)
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     TextField("Remind me to…", text: $text)
@@ -333,11 +328,11 @@ private struct ReminderEditRow: View {
     private func save() {
         let what = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !what.isEmpty, what != notice.text || due != notice.dueAt else { return }
-        model.editReminder(notice.id, text: what, due: due, level: notice.level)
+        model.editReminder(notice.id, text: what, due: due)
     }
 }
 
-/// A reminder that links this row's item (T-311): an alarm before its title, orange once due when important, quiet while
+/// A reminder that links this row's item (T-311): an alarm before its title, orange once due, quiet while
 /// it waits; a click shows it in the Reminders popover. The task rows draw the same in AppKit (`TaskCell`).
 struct ReminderMark: View {
     let route: ModalRoute
@@ -348,7 +343,7 @@ struct ReminderMark: View {
             let mark = model.reminderMark(notice)
             Button { model.showReminder(notice) } label: {
                 KitIcon.reminder.image(Metric.iconRow)
-                    .foregroundStyle(mark.due && notice.level == .important ? AnyShapeStyle(Ink.needsYou) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(mark.due ? AnyShapeStyle(Ink.needsYou) : AnyShapeStyle(.secondary))
             }
             .buttonStyle(PlateButtonStyle(shape: .chip, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset)))
             .help(mark.help)

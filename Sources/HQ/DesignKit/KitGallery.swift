@@ -78,9 +78,9 @@ struct KitGallery: View {
             }
             section("Reminders") {
                 HStack(spacing: Space.sm) {
-                    RemindersButton(due: 0, urgent: false) {}
-                    RemindersButton(due: 2, urgent: false) {}
-                    RemindersButton(due: 3, urgent: true) {}
+                    RemindersButton(due: 0) {}
+                    RemindersButton(due: 2) {}
+                    RemindersButton(due: 3) {}
                 }
             }
             section("The When picker") {

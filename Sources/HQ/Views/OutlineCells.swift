@@ -781,7 +781,7 @@ final class TaskCell: NSTableCellView {
         reminderNotice = model.reminder(for: .task(id))
         if let notice = reminderNotice {
             let mark = model.reminderMark(notice)
-            reminderMark.contentTintColor = mark.due && notice.level == .important ? Ink.needsYouNS : Ink.secondaryTextNS
+            reminderMark.contentTintColor = mark.due ? Ink.needsYouNS : Ink.secondaryTextNS
             reminderMark.toolTip = mark.help
             reminderMark.setAccessibilityLabel(mark.help)
         }

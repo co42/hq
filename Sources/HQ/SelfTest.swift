@@ -193,11 +193,11 @@ enum SelfTest {
             model.setDone(id, false)
             check("and unread, it's back", model.session(pinger)?.ping?.id == id)
         }
-        let reminder = model.remind("Call noor", at: .now.addingTimeInterval(-1), level: .important, links: ["task:13"])
+        let reminder = model.remind("Call noor", at: .now.addingTimeInterval(-1), links: ["task:13"])
         model.fireDue()
         // T-919: a due reminder counts on the Reminders button and the menu bar mark, not in who waits nor on the Dock.
         let counted = PageCounts(model)
-        check("a due important reminder gives a banner and counts on Reminders, not in who waits (T-919)",
+        check("a due reminder gives a banner and counts on Reminders, not in who waits (T-919, T-921)",
               !model.waitingItems.contains { $0.pings.contains { $0.id == reminder.id } } && model.dueReminders.contains { $0.id == reminder.id }
               && counted.needs == model.waitingItems.count && counted.due == model.dueReminders.count
               && model.ghosttyLog.contains { $0.hasPrefix("banner Reminder: Call noor") }, "\(counted.needs) waiting, \(counted.due) due")
@@ -208,6 +208,13 @@ enum SelfTest {
               "mark \(String(describing: MenuBarIcon.shared.count)), Dock \(String(describing: NSApp.dockTile.badgeLabel))")
         check("the menu bar mark's tooltip says both counts", MenuBarIcon.summary(needs: 2, due: 1) == "2 need you, 1 reminder due"
               && MenuBarIcon.summary(needs: 0, due: 3) == "3 reminders due" && MenuBarIcon.summary(needs: 0, due: 0) == nil)
+        // T-921: no Important: one stored quiet before v20.1 gives its banner too.
+        let quiet = Notice(kind: .reminder, level: .update, text: "Water the ficus", at: .now, dueAt: .now.addingTimeInterval(-1))
+        model.notices.append(quiet)
+        model.fireDue()
+        check("every due reminder gives a banner, one stored quiet too (T-921)", model.ghosttyLog.contains { $0.hasPrefix("banner Reminder: Water the ficus") }
+              && model.dueReminders.contains { $0.id == quiet.id })
+        model.notices.removeAll { $0.id == quiet.id }
         model.setDone(reminder.id, true)
         check("Done completes it: it leaves Due", !model.dueReminders.contains { $0.id == reminder.id })
         model.setDone(reminder.id, false)
@@ -217,19 +224,19 @@ enum SelfTest {
         if let index = model.notices.firstIndex(where: { $0.id == reminder.id }) { model.notices[index].dueAt = .now.addingTimeInterval(-1) }
         model.fireDue()
         check("it comes back when it's due", model.dueReminders.contains { $0.id == reminder.id })
-        model.editReminder(reminder.id, text: "Call noor at 4", due: .now.addingTimeInterval(7200), level: .update)
+        model.editReminder(reminder.id, text: "Call noor at 4", due: .now.addingTimeInterval(7200))
         let edited = model.notices.first { $0.id == reminder.id }
-        check("an edited reminder takes its words, time and level", edited?.text == "Call noor at 4" && edited?.level == .update
+        check("an edited reminder takes its words and time", edited?.text == "Call noor at 4"
               && model.upcomingReminders.contains { $0.id == reminder.id })
-        model.editReminder(reminder.id, text: "Call noor now", due: nil, level: .important)
+        model.editReminder(reminder.id, text: "Call noor now", due: nil)
         check("with no time, it's due now", model.dueReminders.contains { $0.id == reminder.id })
         // T-893: the toolbar's Reminders: due ones first, then later ones; a mark, a face or a banner open it on the reminder.
-        check("Reminders lists it as due, orange since it's important", model.dueReminders.contains { $0.id == reminder.id } && model.urgentReminders
+        check("Reminders lists it as due", model.dueReminders.contains { $0.id == reminder.id }
               && model.remindersSummary.contains("due"), model.remindersSummary)
         model.showReminder(model.notices.first { $0.id == reminder.id } ?? reminder)
         check("its mark opens the Reminders popover on it", model.remindersShown && model.reminderShown == reminder.id && model.modal == nil)
         model.remindersShown = false
-        model.addReminder("Water the plants", at: .now.addingTimeInterval(7200), important: false)
+        model.addReminder("Water the plants", at: .now.addingTimeInterval(7200))
         let added = model.notices.last { $0.text == "Water the plants" }
         check("the popover's field adds one at its time, shown", added?.dueAt != nil && model.upcomingReminders.contains { $0.id == added?.id }
               && model.reminderShown == added?.id)
@@ -240,7 +247,7 @@ enum SelfTest {
               model.actOnBanner("done", opens: "notice:\(reminder.id.uuidString)") && model.notices.first { $0.id == reminder.id }?.readAt != nil
               && !model.actOnBanner("com.apple.UNNotificationDefaultActionIdentifier", opens: "notice:\(reminder.id.uuidString)"))
         model.setDone(reminder.id, false)
-        model.editReminder(reminder.id, text: "Call noor now", due: nil, level: .important)
+        model.editReminder(reminder.id, text: "Call noor now", due: nil)
         for row in model.notices where row.readAt == nil && row.kind != .reminder { model.markRead(row.id, by: "the self-test") }
         for row in model.notices where row.kind == .reminder && row.dueAt == nil { model.setDone(row.id, true) }
         // T-893: what people wrote on a PR since the user last looked shows on its row; GitHub adds no notification.
@@ -777,7 +784,7 @@ enum SelfTest {
         model.outlineDraft?.text = "Typed just before Quit."
         let noticesFile = Store.directory.appending(path: AppModel.noticesFile)
         try? FileManager.default.removeItem(at: noticesFile)
-        _ = model.remind("The second before Quit", at: .now.addingTimeInterval(3600), level: .update)
+        _ = model.remind("The second before Quit", at: .now.addingTimeInterval(3600))
         model.saveForQuit()
         check("Quit saves an open editor and the reminders of the last second", model.task(other.id)?.body == "Typed just before Quit."
               && model.editingDescription == nil && FileManager.default.fileExists(atPath: noticesFile.path), model.task(other.id)?.body ?? "-")
@@ -1510,8 +1517,8 @@ enum SelfTest {
         check("hq remind sets a reminder for later", reminded["state"] as? String == "later" && reminded["due"] != nil, "\(reminded)")
         // T-311: a reminder that links a task marks the task's row until it's done; the one due first wins.
         if let id = TaskItem.key(key) {
-            let later = model.remind("Look at T-12 later", at: .now.addingTimeInterval(7200), level: .update, links: [ModalRoute.task(id).selectionKey])
-            let due = model.remind("Look at T-12 now", at: .now.addingTimeInterval(-60), level: .important, links: [ModalRoute.task(id).selectionKey])
+            let later = model.remind("Look at T-12 later", at: .now.addingTimeInterval(7200), links: [ModalRoute.task(id).selectionKey])
+            let due = model.remind("Look at T-12 now", at: .now.addingTimeInterval(-60), links: [ModalRoute.task(id).selectionKey])
             let shown = model.reminder(for: .task(id))
             check("a task linked by a reminder shows it, the one due first, orange", shown?.id == due.id && model.reminderMark(due).due
                   && !model.reminderMark(later).due, "\(shown?.text ?? "none")")
