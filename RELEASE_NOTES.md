@@ -1,5 +1,15 @@
 # Release notes
 
+## v20.1 · 2026-12-02 · Reminders like pings (plugin 0.14.1)
+
+- Every reminder is equal: Important is gone. Each one that comes due gives a banner with Done and In 1 Hour, and turns the Reminders button orange with its count. Due reminders no longer show among who waits in the toolbar; HQ's mark in the menu bar counts both, its tooltip says which ("2 need you, 1 reminder due"), and it blinks only while a session asks you something, until you answer or look. `hq remind --important` is accepted and ignored (plugin 0.14.1).
+- Editing a reminder in the popover is lighter: the row itself turns into a one-line field with its time; Return or a click anywhere else saves, Escape cancels. A click selects nothing, a double-click edits. The popover's scroll bar sits at its right edge.
+- Banners say who and what: a session's name for its wait or ping, "Reminder", or the PR's title for a review asked, with the session's face, the reminder tile or the PR's state tile on the right.
+- The toolbar reads New, Projects, Reminders, each on its own glass. The Projects button keeps its glyph in place: "3" in a small accent capsule while several projects show, the project's name while one does. While one project shows alone, the tasks, reminders, files and sessions you create start in it.
+- Settings › Appearance › Sections: drag the page's sections into the order you like, Reset to Default. The section bar, Tab and View's Show and Hide follow it.
+- ⌘F finds text in artifacts too (claude.ai draws them in a frame of their own) and in a file's window, and its bar now floats as a glass capsule at the foot of the page.
+- Fixes: Escape in New Project…, a tag being added or a Blocked reason drops what you typed instead of saving it; the Delete Project sheet counts reminders; a click on an empty part of the page reaches the page.
+
 ## v20 · 2026-12-02 · Less noise, your projects (plugin 0.14.0)
 
 - No more notification center: each thing goes to what it's about. Reminders take the bell's place in the toolbar, a popover with Due, Upcoming and a field to add one (⌘J); a due important one joins who waits, with a banner. Sessions that wait on you show in who waits and the Dock and menu bar counts, which count only them; a newly asked review keeps its banner. Mentions and replies on your PRs show in a Replies group at the top of Pull Requests until read, and reading them on github.com clears them. Sessions ping you with `hq ping`; plain `hq notify` is refused, `hq notify --important` stays one more release (plugin 0.14.0).
