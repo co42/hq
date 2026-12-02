@@ -53,7 +53,8 @@ private struct SurfaceBody: View {
             // The breath crossfades on the render server from the glow held to the glow at its peak.
             ZStack {
                 halo(base(glow, light), glow, Self.hold, light)
-                BreathingGlow(peak: AnyView(halo(base(glow, light), glow, Self.peak, light)))
+                BreathingGlow(key: [shape.cornerSize.width, glow, light, lifted, tint, wash, solid, Look.shared.cardOpacity, Look.shared.lit] as [AnyHashable?],
+                              peak: AnyView(halo(base(glow, light), glow, Self.peak, light)))
             }
         } else if let glow {
             halo(base(glow, light), glow, Self.hold, light)
@@ -127,6 +128,8 @@ private struct SurfaceBody: View {
 
 /// The surface at its peak glow, drawn by SwiftUI in its own view, whose opacity Core Animation moves over the surface below.
 struct BreathingGlow: NSViewRepresentable {
+    /// Everything `peak` is drawn from: the glow is made again only when it changes.
+    let key: AnyHashable
     let peak: AnyView
 
     func makeNSView(context: Context) -> BreathingView { BreathingView() }
@@ -134,7 +137,8 @@ struct BreathingGlow: NSViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: BreathingView, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
 
     func updateNSView(_ view: BreathingView, context: Context) {
-        view.show(AnyView(peak.environment(\.colorScheme, context.environment.colorScheme)))
+        let scheme = context.environment.colorScheme
+        view.show([key, scheme] as [AnyHashable]) { AnyView(peak.environment(\.colorScheme, scheme)) }
     }
 }
 
@@ -160,8 +164,14 @@ final class BreathingView: NSView {
     /// Drawn, and breathing.
     var breathes: Bool { host.layer?.animation(forKey: "breathe") != nil }
 
-    func show(_ peak: AnyView) {
-        host.rootView = AnyView(peak.padding(Self.spread))
+    private var shown: AnyHashable?
+
+    /// A root set again invalidates the window's constraints, mid-layout when SwiftUI updates: only when `key` changed.
+    func show(_ key: AnyHashable, _ peak: () -> AnyView) {
+        guard key != shown else { return }
+        shown = key
+        PerfCount.count("hosted root")
+        host.rootView = AnyView(peak().padding(Self.spread))
     }
 
     override func layout() {

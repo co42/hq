@@ -16,7 +16,7 @@ struct WaitingFaces: View {
                     WaitingFace(item: item)
                         .background {
                             if index == 0, breathing {
-                                BreathingGlow(peak: AnyView(RoundedRectangle(cornerRadius: Metric.faceWaiting * FaceArt.corner, style: .continuous)
+                                BreathingGlow(key: "waiting", peak: AnyView(RoundedRectangle(cornerRadius: Metric.faceWaiting * FaceArt.corner, style: .continuous)
                                     .fill(Ink.needsYou.opacity(0.3))
                                     .shadow(color: Ink.needsYou.opacity(0.7), radius: Metric.glowRadius / 2)))
                                     .allowsHitTesting(false)

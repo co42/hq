@@ -2987,6 +2987,7 @@ extension UITest {
             scrollPage(to: outline.convert(outline.bounds, to: page).minY)
             await ui.settle(0.5)
             let hosts = PerfCount.counts["row host"] ?? 0, layouts = PerfCount.counts["row layout"] ?? 0, dresses = PerfCount.counts["row dress"] ?? 0
+            let roots = PerfCount.counts["hosted root"] ?? 0
             for round in 0..<20 {
                 item.tool = "Bash"
                 item.toolInput = "ui check \(round)"
@@ -3000,6 +3001,23 @@ extension UITest {
             let dressed = (PerfCount.counts["row dress"] ?? 0) - dresses
             await check("20 tool calls dress the rows in view but lay out none again and make no story bar again", dressed > 0 && made == 0 && laid == 0,
                         "\(made) made, \(laid) laid out, \(dressed) dressed")
+            // Each root set again would invalidate the window's constraints, mid-layout when SwiftUI updates the outline (T-971).
+            let rooted = (PerfCount.counts["hosted root"] ?? 0) - roots
+            await check("20 tool calls set no hosted view's root again: the header row's nor a glow's", rooted == 0, "\(rooted) roots set")
+        }
+
+        // SwiftUI's updates past a few in one turn, a layout feeding itself: the outline refreshes once more in the next
+        // turn, logged, never in a loop AppKit ends by throwing (T-971).
+        if let coordinator = outline.coordinator {
+            let limit = OutlineCoordinator.updatesPerTurn
+            AppLog.expected.append("outline: \(limit) updates in one turn, the next one waits")
+            let before = PerfCount.counts["outline refresh"] ?? 0
+            for _ in 0..<(limit * 3) { coordinator.update() }
+            let inTurn = (PerfCount.counts["outline refresh"] ?? 0) - before
+            await ui.settle(0.2)
+            let after = (PerfCount.counts["outline refresh"] ?? 0) - before - inTurn
+            await check("\(limit * 3) updates in one turn refresh the outline \(limit) times then once in the next turn", inTurn == limit && after >= 1,
+                        "\(inTurn) in the turn, \(after) after")
         }
 
         // Every description shown, scrolled, hidden, back to the top: no row keeps a description it no longer shows.
