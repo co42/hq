@@ -1452,7 +1452,16 @@ final class HostCell: NSTableCellView {
         if host.frame != bounds { host.frame = bounds }
     }
 
-    func show(_ view: AnyView) { host.rootView = AnyView(view.uiTestAnchors()) }
+    private var shown: HostedKey?
+
+    /// A root set again invalidates the window's constraints, mid-layout when the outline refreshes: only when `key` or the zoom changed.
+    func show(_ key: AnyHashable, _ view: () -> AnyView) {
+        let key = HostedKey(key)
+        guard key != shown else { return }
+        shown = key
+        PerfCount.count("hosted root")
+        host.rootView = AnyView(view().uiTestAnchors())
+    }
 }
 
 /// "Tasks · 14 open" with its search and toggles, over the outline's first row.

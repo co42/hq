@@ -59,7 +59,7 @@ private struct OutlineHost: NSViewRepresentable {
              model.sectionFocus, model.selectedSection, model.notices.count, // notices: reminders' marks on rows (T-311)
              model.slackMessages, model.vaultLoading)
         context.coordinator.width = width
-        context.coordinator.refresh()
+        context.coordinator.update()
     }
 
     /// The width proposed: a task's window measures it to set `width`, which answered alone would never shrink (T-779).
@@ -1108,6 +1108,21 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     /// The model changed: structure as a diff with animations, content in place.
     func refresh() { PerfCount.time("outline refresh") { refreshNow() } }
 
+    /// SwiftUI's updates in this turn of the main loop, during the window's layout: past a few, the layout feeds itself, and
+    /// AppKit throws once it passes the window's view count (T-971).
+    private var updates = 0
+    static let updatesPerTurn = 12
+
+    /// SwiftUI's update: a refresh now, or past `updatesPerTurn` in one turn one refresh in the next, logged.
+    func update() {
+        updates += 1
+        if updates == 1 { DispatchQueue.main.async { [weak self] in self?.updates = 0 } }
+        if updates <= Self.updatesPerTurn { return refresh() }
+        guard updates == Self.updatesPerTurn + 1 else { return }
+        AppLog.write("outline: \(Self.updatesPerTurn) updates in one turn, the next one waits", to: "outline.log")
+        DispatchQueue.main.async { [weak self] in self?.refresh() }
+    }
+
     private func refreshNow() {
         // Rows hold still until AppKit ends the drag: it closes the drop gap on the rows it had, after the drop elsewhere
         // and after a refused drag's image slides back, with the button already up (T-353).
@@ -1579,7 +1594,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         if let cell = outline.view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell, let id = node.task {
             dress(cell, id)
         } else if let cell = outline.view(atColumn: node.spans ? 0 : 1, row: row, makeIfNecessary: false) as? HostCell {
-            cell.show(hosted(node))
+            show(node, in: cell)
         }
         if let faces = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? FacesCell, let id = node.task {
             dress(faces, id)
@@ -1740,7 +1755,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         if node.spans {
             let cell = hostCells[node.kind] ?? HostCell()
             hostCells[node.kind] = cell
-            cell.show(hosted(node))
+            show(node, in: cell)
             return cell
         }
         switch (tableColumn?.identifier, node.kind) {
@@ -1757,14 +1772,18 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         }
     }
 
-    private func hosted(_ node: OutlineNode) -> AnyView {
+    private func show(_ node: OutlineNode, in cell: HostCell) {
         switch node.kind {
-        case .header: AnyView(Color.clear) // The section draws its header over this row.
-        case .loading: AnyView(LoadingLine(title: model.loadingTitle("tasks"))
-            .uiTestAnchor("tasks-loading")
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.leading, Metric.bigCardPadding + TaskCell.titleX))
-        default: AnyView(EmptyView())
+        case .header: cell.show("header") { AnyView(Color.clear) } // The section draws its header over this row.
+        case .loading:
+            let title = model.loadingTitle("tasks")
+            cell.show(title) {
+                AnyView(LoadingLine(title: title)
+                    .uiTestAnchor("tasks-loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .padding(.leading, Metric.bigCardPadding + TaskCell.titleX))
+            }
+        case .task: break
         }
     }
 

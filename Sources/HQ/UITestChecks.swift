@@ -2904,6 +2904,27 @@ extension UITest {
         func breathing() -> [BreathingView] { ui.findAll(BreathingView.self) }
         await check("a card that needs the user breathes on the render server", !breathing().isEmpty && breathing().allSatisfy(\.breathes),
               "\(breathing().count) breathing, \(breathing().filter { !$0.breathes }.count) without their animation")
+        // A zoom step draws every glow again at its size, the toolbar's waiting face's too; a root shown again with the same
+        // key at another zoom is drawn again, whatever remakes the view around it (T-971).
+        func glows() -> [BreathingView] {
+            func search(_ view: NSView) -> [BreathingView] { ((view as? BreathingView).map { [$0] } ?? []) + view.subviews.flatMap(search) }
+            return ui.window.contentView?.superview.map(search) ?? []
+        }
+        let inToolbar = { glows().contains { glow in ui.window.contentView.map { !glow.isDescendant(of: $0) } ?? false } }
+        model.zoom = 1.15
+        await check("after a zoom step every glow, the waiting face's among them, is drawn at the new zoom",
+                    inToolbar() && glows().allSatisfy { $0.drawnZoom == 1.15 }, "\(glows().map { $0.drawnZoom ?? 0 }), toolbar \(inToolbar())")
+        let glow = BreathingView()
+        let roots = PerfCount.counts["hosted root"] ?? 0
+        Zoom.factor = 1
+        glow.show("same") { AnyView(Color.clear) }
+        glow.show("same") { AnyView(Color.clear) }
+        Zoom.factor = 1.15
+        glow.show("same") { AnyView(Color.clear) }
+        let drawn = (PerfCount.counts["hosted root"] ?? 0) - roots
+        await check("a glow shown again with the same key is drawn again only at another zoom", drawn == 2, "\(drawn) drawn")
+        model.zoom = 1
+        await ui.settle(0.5)
         // Running checks' rings and Refresh while it asks turn on the render server, and hold still in a test copy (T-870).
         func rings() -> [SpinningIconView] { ui.findAll(SpinningIconView.self) }
         await check("a running checks ring holds still in a test copy", !rings().isEmpty && !rings().contains(where: \.spins), "\(rings().count) rings")
@@ -2987,6 +3008,7 @@ extension UITest {
             scrollPage(to: outline.convert(outline.bounds, to: page).minY)
             await ui.settle(0.5)
             let hosts = PerfCount.counts["row host"] ?? 0, layouts = PerfCount.counts["row layout"] ?? 0, dresses = PerfCount.counts["row dress"] ?? 0
+            let roots = PerfCount.counts["hosted root"] ?? 0
             for round in 0..<20 {
                 item.tool = "Bash"
                 item.toolInput = "ui check \(round)"
@@ -3000,6 +3022,23 @@ extension UITest {
             let dressed = (PerfCount.counts["row dress"] ?? 0) - dresses
             await check("20 tool calls dress the rows in view but lay out none again and make no story bar again", dressed > 0 && made == 0 && laid == 0,
                         "\(made) made, \(laid) laid out, \(dressed) dressed")
+            // Each root set again would invalidate the window's constraints, mid-layout when SwiftUI updates the outline (T-971).
+            let rooted = (PerfCount.counts["hosted root"] ?? 0) - roots
+            await check("20 tool calls set no hosted view's root again: the header row's nor a glow's", rooted == 0, "\(rooted) roots set")
+        }
+
+        // SwiftUI's updates past a few in one turn, a layout feeding itself: the outline refreshes once more in the next
+        // turn, logged, never in a loop AppKit ends by throwing (T-971).
+        if let coordinator = outline.coordinator {
+            let limit = OutlineCoordinator.updatesPerTurn
+            AppLog.expected.append("outline: \(limit) updates in one turn, the next one waits")
+            let before = PerfCount.counts["outline refresh"] ?? 0
+            for _ in 0..<(limit * 3) { coordinator.update() }
+            let inTurn = (PerfCount.counts["outline refresh"] ?? 0) - before
+            await ui.settle(0.2)
+            let after = (PerfCount.counts["outline refresh"] ?? 0) - before - inTurn
+            await check("\(limit * 3) updates in one turn refresh the outline \(limit) times then once in the next turn", inTurn == limit && after >= 1,
+                        "\(inTurn) in the turn, \(after) after")
         }
 
         // Every description shown, scrolled, hidden, back to the top: no row keeps a description it no longer shows.
