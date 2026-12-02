@@ -13,6 +13,9 @@ struct QuestionForm: View {
     @State private var own: [Int: String] = [:]
     @State private var notes: [Int: String] = [:]
     @State private var focus = 0
+    @FocusState private var typing: Field?
+
+    private enum Field { case own, note }
 
     private var questions: [PendingPrompt.Question] { prompt.questions }
     private var several: Bool { questions.count > 1 }
@@ -42,6 +45,7 @@ struct QuestionForm: View {
                 }
                 TextField("Note for Claude (optional)", text: noteText(tab))
                     .textFieldStyle(.roundedBorder)
+                    .focused($typing, equals: .note)
                     .uiTestAnchor("answer-note")
             } else {
                 summary
@@ -59,8 +63,8 @@ struct QuestionForm: View {
                     .uiTestAnchor("answer-send")
             }
         }
-        .onAppear { model.answerKeys = { take($0) } }
-        .onDisappear { model.answerKeys = nil }
+        .onAppear { model.answerKeys = AnswerKeys(prompt: prompt.id, session: prompt.sessionID) { take($0) } }
+        .onDisappear { if model.answerKeys?.prompt == prompt.id { model.answerKeys = nil } }
         .uiTestAnchor("answer-form")
     }
 
@@ -110,6 +114,7 @@ struct QuestionForm: View {
                 TextField("Type something…", text: ownText(tab))
                     .textFieldStyle(.plain)
                     .kitType(.title)
+                    .focused($typing, equals: .own)
                     .onChange(of: own[tab] ?? "") { _, text in
                         if !question.multiSelect, !text.isEmpty { picks[tab] = [] }
                     }
@@ -202,7 +207,11 @@ struct QuestionForm: View {
     private func pick(_ index: Int) {
         guard let question = current else { return }
         focus = index
-        guard index < question.options.count else { return }
+        guard index < question.options.count else {
+            typing = .own
+            return
+        }
+        typing = nil
         var set = picks[tab] ?? []
         if question.multiSelect {
             if set.contains(index) { set.remove(index) } else { set.insert(index) }
@@ -218,6 +227,7 @@ struct QuestionForm: View {
     private func go(_ index: Int) {
         tab = min(max(index, 0), several ? questions.count : 0)
         focus = 0
+        typing = nil
     }
 
     private func next() {

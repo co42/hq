@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import HQKit
 
 /// The connections `hq hook --answer` holds open, one per prompt, each waiting on its own socket thread for the user's
@@ -50,6 +50,26 @@ nonisolated final class PromptWaits: @unchecked Sendable {
                 return nil
             }
         }
+    }
+}
+
+/// The keys of the answer form on screen: 1–9, ↑ ↓, Space and Tab, as the terminal's dialog takes them.
+struct AnswerKeys {
+    let prompt: UUID
+    let session: String
+    /// True for a key it took.
+    let take: (NSEvent) -> Bool
+}
+
+extension AnswerKeys {
+    /// Only in the session's own window while it is the modal on top: no field with the keyboard, no alert over it.
+    /// Anywhere else (the page, Quick Open, a popover, a menu, another sheet) the key goes on untouched.
+    func takes(_ event: NSEvent, modal: ModalRoute?) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard flags.subtracting(.shift).isEmpty, modal == .session(session), let window = event.window,
+              let sheet = window.attachedSheet ?? (window.sheetParent != nil ? window : nil), sheet.attachedSheet == nil,
+              !(sheet.firstResponder is NSText) else { return false }
+        return take(event)
     }
 }
 

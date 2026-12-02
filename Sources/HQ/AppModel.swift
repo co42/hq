@@ -502,8 +502,8 @@ final class AppModel {
     var prompts: [PendingPrompt] = []
     /// What the user last answered from HQ, by session, until its turn ends: "Sent: …", or too late, answered in the terminal.
     var answerNotes: [String: AnswerNote] = [:]
-    /// The answer form on screen takes 1–9, arrows, Space and Tab before the views, unless a field has the keyboard: true for a key it took.
-    @ObservationIgnored var answerKeys: ((NSEvent) -> Bool)?
+    /// The answer form on screen: its keys, taken before the views (App.swift, handleKey).
+    @ObservationIgnored var answerKeys: AnswerKeys?
     var setup = SetupStatus()
     var showSetup = false
     var pluginInstalling = false
