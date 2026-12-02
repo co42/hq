@@ -106,7 +106,7 @@ struct HQCommands: Commands {
                 .keyboardShortcut("b", modifiers: [.command, .control])
             Button(menu.showDone ? "Hide Done" : "Show Done") { model.showDone.toggle() }
             Divider()
-            ForEach(PageSection.allCases, id: \.self) { section in
+            ForEach(menu.sectionOrder, id: \.self) { section in
                 Button(menu.folded.contains(section) ? "Show \(section.title)" : "Hide \(section.title)") {
                     model.folded.formSymmetricDifference([section])
                 }

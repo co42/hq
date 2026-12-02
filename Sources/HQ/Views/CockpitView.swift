@@ -2,8 +2,8 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// The one page (DESIGN.md §4): the day's title, then pull requests, sessions, files and artifacts, tasks and the
-/// Backlog, top to bottom, on a canvas with the sky at its top; the section bar sits in the toolbar.
+/// The one page (DESIGN.md §4): the day's title, then its sections in the user's order, on a canvas with the sky at its
+/// top; the section bar sits in the toolbar.
 struct CockpitView: View {
     @Environment(AppModel.self) private var model
     /// The SwiftUI section with the keyboard.
@@ -77,24 +77,18 @@ private struct PageScroll: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xxl + Space.xs) {
                 PageTitle()
-                SessionsSection(width: column.width)
-                    .pinsItsHeader()
-                    .modifier(SectionTop(section: .sessions, tops: tops))
-                    // An open team's card floats over the next sections.
-                    .zIndex(1)
-                PullRequestsSection()
-                    .sectionKeys(.pullRequests, focus: keyboard)
-                    .pinsItsHeader()
-                    .modifier(SectionTop(section: .pullRequests, tops: tops))
-                    // Its header pinned, the team cards are gone under the toolbar: an open one folds, never over the header.
-                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -0.5 } action: { if $0 { model.foldTeam() } }
-                TasksSection(width: column.width)
-                    .pinsItsHeader()
-                    .modifier(SectionTop(section: .tasks, tops: tops))
-                FilesSection(width: column.width)
-                    .sectionKeys(.files, focus: keyboard)
-                    .pinsItsHeader()
-                    .modifier(SectionTop(section: .files, tops: tops))
+                let order = model.sectionOrder
+                ForEach(order, id: \.self) { section in
+                    let afterSessions = order.firstIndex(of: section) == order.firstIndex(of: .sessions).map { $0 + 1 }
+                    pageSection(section, width: column.width)
+                        .uiTestAnchor("page-section:\(section.rawValue)")
+                        .pinsItsHeader()
+                        .modifier(SectionTop(section: section, tops: tops))
+                        // An open team's card floats over the next sections.
+                        .zIndex(section == .sessions ? 1 : 0)
+                        // The next one's header pinned, the team cards are gone under the toolbar: an open one folds, never over the header.
+                        .onGeometryChange(for: Bool.self) { afterSessions && $0.frame(in: .scrollView).minY < -0.5 } action: { if $0 { model.foldTeam() } }
+                }
             }
             .environment(\.pinLine, PinLine(bar: pinTop, inset: column.inset, width: visible, gap: Space.xxl + Space.xs, mood: model.skyMood))
             .frame(width: column.width, alignment: .leading)
@@ -141,6 +135,21 @@ private struct PageScroll: View {
                     .id(zoom)
             }
         }
+        .onChange(of: model.sectionOrder, initial: true) { _, order in
+            tops.order = order
+            tops.update()
+        }
+    }
+
+    /// One section of the page; Pull Requests and Files take the keyboard here, Sessions and Tasks in their own views.
+    @ViewBuilder
+    private func pageSection(_ section: PageSection, width: CGFloat) -> some View {
+        switch section {
+        case .sessions: SessionsSection(width: width)
+        case .pullRequests: PullRequestsSection().sectionKeys(.pullRequests, focus: keyboard)
+        case .tasks: TasksSection(width: width)
+        case .files: FilesSection(width: width).sectionKeys(.files, focus: keyboard)
+        }
     }
 }
 
@@ -164,6 +173,8 @@ private struct PageScroll: View {
     @ObservationIgnored var tops: [PageSection: CGFloat] = [:]
     /// The page scrolls and shows its end: the last section can't reach the line.
     @ObservationIgnored var atBottom = false
+    /// The sections top to bottom, as the page lays them out.
+    @ObservationIgnored var order = PageSection.allCases
     /// A click on the bar holds its section while the page scrolls there.
     @ObservationIgnored private var heldUntil = Date.distantPast
     var current: PageSection = PageSection.allCases[0]
@@ -172,7 +183,7 @@ private struct PageScroll: View {
     func update() {
         guard Date.now >= heldUntil else { return }
         let line = Metric.skyHeight / 3
-        let all = PageSection.allCases
+        let all = order
         let now = atBottom ? all[all.count - 1] : all.last { (tops[$0] ?? .infinity) <= line } ?? all[0]
         if now != current { current = now }
     }
@@ -275,7 +286,7 @@ private struct SectionBar: View {
         let current = tops.current
         GlassEffectContainer {
             HStack(spacing: Metric.lineGap) {
-                ForEach(PageSection.allCases, id: \.self) { section in
+                ForEach(model.sectionOrder, id: \.self) { section in
                     Button { go(section) } label: {
                         HStack(spacing: Space.xs + 2) {
                             section.icon.image(Metric.iconRow)
@@ -297,6 +308,7 @@ private struct SectionBar: View {
                     }
                     .buttonStyle(PlateButtonStyle(shape: .capsule))
                     .help("Go to \(section.title)")
+                    .uiTestAnchor("bar:\(section.rawValue)")
                     .accessibilityLabel(section.title)
                     .accessibilityAddTraits(current == section ? .isSelected : [])
                 }

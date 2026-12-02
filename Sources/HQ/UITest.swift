@@ -88,6 +88,7 @@ enum UITest {
                 ("quickOpenFocus", quickOpenFocus),
                 ("webFind", webFind), ("fileFind", fileFind),
                 ("sessionStarts", sessionStarts),
+                ("sectionOrder", sectionOrder),
                 ("sessionRestarts", sessionRestarts),
                 ("reopenSessions", reopenSessions),
                 // Last in its copy but for hoverPlates' last shard: under load, the groups after it found rows outside their outline (T-807).
@@ -143,6 +144,7 @@ enum UITest {
         model.showBacklog = false
         model.showDone = false
         model.folded = []
+        model.sectionOrder = PageSection.allCases
         model.pinnedOnly = false
         model.expandedCards = []
         model.shownDescriptions = []
