@@ -95,6 +95,7 @@ extension AppModel {
             vaultWrites = vaultWrites.filter { $0.value >= started }
             vaultScanning = false
             migrateReviews()
+            fillDoingFromLog()
             repairContinuedSessions()
             // A session whose tasks are still in iCloud isn't empty.
             if !vaultLoading { forgetEmptySessions() }
@@ -232,7 +233,8 @@ extension AppModel {
         var changes: [(old: TaskItem, fields: [TaskItem.Field])] = []
         var next = tasks
         for index in next.indices {
-            guard let edited = byID[next[index].id], let old = before[next[index].id] else { continue }
+            guard var edited = byID[next[index].id], let old = before[next[index].id] else { continue }
+            Self.stampDoing(&edited, was: old)
             var fields = TaskItem.noteFields.filter { $0.differs(old, edited) }
             guard !fields.isEmpty else { continue }
             // Parent and order are one place: Undo puts both.
@@ -255,6 +257,15 @@ extension AppModel {
                     tasks[change.old.id] = task
                 }
             }
+        }
+    }
+
+    /// A task moving to doing takes the time, unless the edit sets it (Undo); one leaving doing drops it (T-934).
+    nonisolated static func stampDoing(_ task: inout TaskItem, was old: TaskItem?) {
+        if task.status != .doing {
+            task.doing = nil
+        } else if old?.status != .doing, task.doing == old?.doing {
+            task.doing = .now
         }
     }
 
@@ -305,6 +316,7 @@ extension AppModel {
                             sessions: session.map { [$0] } ?? [], created: .now, modified: .now, body: body)
         item.links = links
         apply(split.tags, to: &item)
+        Self.stampDoing(&item, was: nil)
         if let vault {
             do {
                 item = try vault.create(item)

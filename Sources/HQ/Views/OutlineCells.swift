@@ -638,6 +638,8 @@ final class TaskCell: NSTableCellView {
     let filter = PlateButton()
     private var reminderNotice: Notice?
     let key = KeyField(labelWithString: "")
+    /// How many days a top-level task has been doing, before its end controls: hides first (T-934).
+    let age = NSTextField(labelWithString: "")
     /// The tasks it's blocked by, still open: "T-268, T-269", first at the line's end.
     let blockers = BlockersView()
     /// A Blocked task's reason, under its title.
@@ -709,6 +711,8 @@ final class TaskCell: NSTableCellView {
         key.font = KitType.key.nsFont
         key.textColor = Ink.secondaryTextNS
         key.setAccessibilityLabel("Copy the task's line")
+        age.font = KitType.meta.nsFont
+        age.textColor = Ink.secondaryTextNS
         reason.font = KitType.secondary.nsFont
         reason.textColor = Ink.blockedTextNS
         reason.lineBreakMode = .byTruncatingTail
@@ -716,7 +720,7 @@ final class TaskCell: NSTableCellView {
         reasonMark.contentTintColor = Ink.blockedTextNS
         reasonMark.imageScaling = .scaleProportionallyDown
         addSubview(plate)
-        for view in [glyph, key, reminderMark, fold, note, filter, title, project, labels, blockers, links, progress, reasonMark, reason] as [NSView] {
+        for view in [glyph, key, reminderMark, fold, note, filter, title, project, labels, blockers, links, progress, age, reasonMark, reason] as [NSView] {
             addSubview(view)
         }
     }
@@ -812,6 +816,10 @@ final class TaskCell: NSTableCellView {
         links.show(LinkTokensView.tokens(model.outputs(ofTask: id).filter { $0.taskID == nil }, model: model))
         // A block's progress, or a folded task's: every level under it.
         progress.show(!big && !model.taskTree.children(of: id).isEmpty ? flow.tally(of: id) : TaskFlow.Tally())
+        let days = parent == nil ? task.daysDoing(at: model.now) ?? 0 : 0
+        age.stringValue = days > 0 ? "\(days)d" : ""
+        age.toolTip = days > 0 ? task.doing.map { "Doing since " + $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } : nil
+        age.setAccessibilityLabel(age.toolTip)
         key.stringValue = task.key
         key.copied = model.line(of: .task(id))
         if shownDescription {
@@ -831,7 +839,7 @@ final class TaskCell: NSTableCellView {
         }
         // Laid out again only when what the line places changed: most updates change nothing a row shows.
         let placed = Placed(title: task.title, stack: stack, reminder: reminderNotice == nil, expandable: expandable, filterable: filterable,
-                            note: note.isHidden, tally: progress.tally, links: links.tokens, blockers: open, project: project.labels,
+                            note: note.isHidden, age: age.stringValue, tally: progress.tally, links: links.tokens, blockers: open, project: project.labels,
                             tags: labels.labels, key: task.key, keyWidth: keyWidth)
         if placed != self.placed {
             self.placed = placed
@@ -847,6 +855,7 @@ final class TaskCell: NSTableCellView {
         var expandable: Bool
         var filterable: Bool
         var note: Bool
+        var age: String
         var tally: TaskFlow.Tally
         var links: [LinkTokensView.Token]
         var blockers: [Int]
@@ -955,6 +964,15 @@ final class TaskCell: NSTableCellView {
             right -= width
             view.frame = NSRect(x: right, y: centered(height), width: width, height: height)
             right -= Space.md
+        }
+        // The days in doing sit next to the end controls and hide first: they keep their room only while all else fits whole.
+        let ageWidth = age.stringValue.isEmpty ? 0 : ceil(age.intrinsicContentSize.width)
+        let others = [progress.started ? progress.naturalWidth : 0, links.tokens.isEmpty ? 0 : links.width(compact: false), blockers.naturalWidth]
+            .filter { $0 > 0 }.reduce(0) { $0 + $1 + Space.md }
+        if ageWidth > 0, right - ageWidth - Space.md - others - x >= minimumTitle {
+            place(age, width: ageWidth, height: ceil(age.intrinsicContentSize.height))
+        } else {
+            age.isHidden = true
         }
         place(progress, width: progress.started ? progress.naturalWidth : 0, height: line)
         links.compact = right - links.width(compact: false) - x < minimumTitle
