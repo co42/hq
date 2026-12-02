@@ -150,27 +150,3 @@ private struct Walk {
     live.apply(HookFixture.event(HookFixture.prompt, at: after), now: after)
     #expect(live.status.state == .working && live.status.lastActivity == after)
 }
-
-@Test func aWaitsAnswersAreTheKeysItsDialogTakes() {
-    func answers(_ jsons: String...) -> [WaitAnswer] {
-        var walk = Walk()
-        walk.send(HookFixture.prompt)
-        for json in jsons { walk.send(json) }
-        return walk.live.answers
-    }
-    #expect(answers(HookFixture.question) == [.option(1), .option(2)])
-    #expect(answers(HookFixture.question, HookFixture.permission()) == [.option(1), .option(2)], "its own permission request")
-    #expect(answers(HookFixture.plan) == [.approve])
-    #expect(answers(HookFixture.permission()) == [.allow, .deny])
-    #expect([WaitAnswer.option(2), .approve, .allow, .deny].map(\.keyName) == ["2", "1", "1", "Escape"])
-    // What HQ can't tell: no answers.
-    let two = #"{\#(HookFixture.common("PreToolUse")),"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"A?","options":[{"label":"x"},{"label":"y"}]},{"question":"B?","options":[{"label":"z"},{"label":"w"}]}]}}"#
-    let many = #"{\#(HookFixture.common("PreToolUse")),"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"A?","multiSelect":true,"options":[{"label":"x"},{"label":"y"}]}]}}"#
-    let preview = #"{\#(HookFixture.common("PreToolUse")),"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"A?","options":[{"label":"x","preview":"<b>x</b>"},{"label":"y"}]}]}}"#
-    for json in [two, many, preview] { #expect(answers(json).isEmpty, "\(json.suffix(90))") }
-    #expect(answers(HookFixture.elicitation).isEmpty)
-    #expect(answers(HookFixture.permissionPrompt).isEmpty)
-    #expect(answers(HookFixture.permission(), HookFixture.permission(agent: HookFixture.agent)).isEmpty, "two requests: which one shows")
-    #expect(answers(HookFixture.question, HookFixture.questionAnswered).isEmpty, "answered")
-    #expect(answers(HookFixture.permission(), HookFixture.stop).isEmpty)
-}

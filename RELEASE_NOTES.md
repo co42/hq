@@ -1,8 +1,7 @@
 # Release notes
 
-## v20.3 · 2026-12-02 · Answer from HQ, stacks fold, one-line stories (plugin 20.3)
+## v20.3 · 2026-12-02 · Stacks fold, one-line stories, counts on the bar (plugin 20.3)
 
-- A session's window answers what it waits on: a single question's options, a plan's Approve, a permission's Allow and Deny are buttons that press the one key Claude Code's dialog takes, only while the session still waits on that prompt; each tooltip says what it types. Anything else stays in its terminal.
 - A session card's state and time are one capsule, "Asks · 11m", as its window draws it; the time goes first when the name needs the room, and stays in the tooltip.
 - The page's top: the day's summary line is gone and the date is smaller; the section bar counts what waits on you in orange, Sessions for who waits, Pull Requests for what to review, fix or merge.
 - Pull Requests: a stack folds to its base's row, "+3 stacked" (a click or → opens it); a stacked PR that needs you also shows in its own group, "on #80". The To do line and the filter pop-up are gone: "4 waiting on others · Show" at the card's foot, as drafts. Your approved PRs stay in Merge while their checks run. Under 900 pt a row's date and task key move into its byline. A search shows each group's first five matches, then Show N More, as at rest.

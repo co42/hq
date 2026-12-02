@@ -15,8 +15,6 @@ public struct HookEvent: Sendable, Hashable {
     public var toolSummary: String?
     public var question: String?
     public var options: [String] = []
-    /// One single-select question without previews: Claude Code takes an option's digit and submits it (T-965).
-    public var singleChoice = false
     public var planPath: String?
     public var notificationType: String?
     public var lastMessage: String?
@@ -58,10 +56,6 @@ public struct HookEvent: Sendable, Hashable {
         if let first = (input?["questions"] as? [[String: Any]])?.first {
             question = first["question"] as? String
             options = (first["options"] as? [[String: Any]])?.compactMap { $0["label"] as? String } ?? []
-            let questions = input?["questions"] as? [[String: Any]] ?? []
-            let raw = first["options"] as? [[String: Any]] ?? []
-            singleChoice = questions.count == 1 && first["multiSelect"] as? Bool != true && (1...9).contains(raw.count)
-                && raw.count == options.count && raw.allSatisfy { $0["preview"] == nil }
         }
         planPath = input?["planFilePath"] as? String
         notificationType = object["notification_type"] as? String
@@ -222,8 +216,6 @@ public struct SessionLive: Sendable, Hashable {
     public var planPath: String?
     public var error: String?
     public var lastMessage: String?
-    /// The wait's dialog is one HQ knows the keys of (T-965): not stored, so after a relaunch it answers nothing.
-    public var answerable = false
     /// The subagent whose question, plan or permission the session waits on; nil: the main thread's.
     public var waiter: String?
 
@@ -247,10 +239,10 @@ public struct SessionLive: Sendable, Hashable {
             case "AskUserQuestion":
                 question = event.question
                 options = event.options
-                wait(.question, for: event, now, answerable: event.singleChoice)
+                wait(.question, for: event, now)
             case "ExitPlanMode":
                 planPath = event.planPath
-                wait(.plan, for: event, now, answerable: true)
+                wait(.plan, for: event, now)
             default:
                 if !elsewhere(event) { set(.working, now) }
             }
@@ -259,15 +251,13 @@ public struct SessionLive: Sendable, Hashable {
         case "PermissionRequest", "Elicitation":
             // AskUserQuestion and ExitPlanMode raise one too: they stay a question or a plan.
             guard !state.waitsOnQuestionOrPlan else { break }
-            // A second request while one waits: which one the dialog shows is unknown.
-            let answerable = event.name == "PermissionRequest" && event.toolName != nil && state != .waiting(.permission)
             tool = event.toolName ?? (event.name == "Elicitation" ? "an MCP tool" : nil)
             toolInput = event.toolSummary
-            wait(.permission, for: event, now, answerable: answerable)
+            wait(.permission, for: event, now)
         case "Notification":
             guard event.notificationType == "permission_prompt", !state.waitsOnQuestionOrPlan,
                   state != .waiting(.permission) else { break }
-            wait(.permission, for: event, now, answerable: false)
+            wait(.permission, for: event, now)
         case "Stop":
             lastMessage = event.lastMessage ?? lastMessage
             status.unread = true
@@ -295,20 +285,9 @@ public struct SessionLive: Sendable, Hashable {
         status.needsYou ? event.agentID != waiter : status.state == .compacting && event.agentID != nil
     }
 
-    private mutating func wait(_ reason: WaitReason, for event: HookEvent, _ now: Date, answerable: Bool) {
+    private mutating func wait(_ reason: WaitReason, for event: HookEvent, _ now: Date) {
         set(.waiting(reason), now)
         waiter = event.agentID
-        self.answerable = answerable
-    }
-
-    /// What HQ can type at the wait's dialog, nothing when it can't tell (T-965).
-    public var answers: [WaitAnswer] {
-        guard answerable, case .waiting(let reason) = status.state else { return [] }
-        switch reason {
-        case .question: return options.indices.map { .option($0 + 1) }
-        case .plan: return [.approve]
-        case .permission: return [.allow, .deny]
-        }
     }
 
     /// The process exited without a SessionEnd.

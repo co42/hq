@@ -89,23 +89,3 @@ public enum Elapsed {
         return formatter
     }()
 }
-
-/// An answer HQ types at a waiting session's dialog (T-965). The keys are Claude Code's, verified on 2.1.334: a single,
-/// single-select question takes an option's digit and submits it; a plan's 1 is its first Yes; a permission's 1 is Yes and
-/// Escape is No. One key, never Return: the digit submits, and a Return would send what the user left in the input.
-public enum WaitAnswer: Sendable, Hashable {
-    case option(Int)
-    case approve, allow, deny
-
-    /// The digit it types; nil: Escape.
-    public var digit: Int? {
-        switch self {
-        case .option(let number): number
-        case .approve, .allow: 1
-        case .deny: nil
-        }
-    }
-
-    /// What its button's tooltip and the log say it types.
-    public var keyName: String { digit.map(String.init) ?? "Escape" }
-}

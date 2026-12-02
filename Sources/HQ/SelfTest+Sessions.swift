@@ -15,7 +15,6 @@ extension SelfTest {
         subagentChecks(model)
         await closeKeysChecks(model)
         await backgroundTaskChecks(model)
-        await answerChecks(model)
         neverStartedChecks(model)
         await reopenChecks(model)
         clearChecks(model)
@@ -26,7 +25,7 @@ extension SelfTest {
     }
 
     /// A hook event as `hq hook` sends it, with the fields every real one carries.
-    static func event(_ name: String, _ id: String, _ extra: String = "", pid: Int32? = nil, tty: String? = nil, at: Date? = nil) {
+    private static func event(_ name: String, _ id: String, _ extra: String = "", pid: Int32? = nil, tty: String? = nil, at: Date? = nil) {
         var args = ["event": "{\"hook_event_name\":\"\(name)\",\"session_id\":\"\(id)\",\"cwd\":\"\(NSTemporaryDirectory())\","
             + "\"transcript_path\":\"/tmp/HQ-selftest-\(id).jsonl\",\"permission_mode\":\"default\"\(extra)}"]
         if let pid { args["pid"] = "\(pid)" }

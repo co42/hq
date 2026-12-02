@@ -76,10 +76,9 @@ enum SeedData {
                     last: "The plan is written. Before I write the Terraform, one choice is yours.") {
                 $0.question = "Per-identity credentials or one shared machine identity for the CDN workers?"
                 $0.options = ["One identity per worker pool (Recommended)", "One shared identity"]
-                $0.answerable = true
             },
             session(s3, "chunk cache eviction", .waiting(.plan), minutes: 1, repo: "storage-core", branch: "chunk-cache-eviction", order: 2,
-                    last: "Plan ready. Approve it in the session and I start with the cache budget.") { $0.planPath = plan; $0.answerable = true },
+                    last: "Plan ready. Approve it in the session and I start with the cache budget.") { $0.planPath = plan },
             session(s1, "registry: retry budget", .idle, minutes: 15, repo: "registry", branch: "retry-budget", order: 3,
                     last: "PR #418 is open and the canary is green. I moved T-13 to Review."),
             session(s8, "image-sync push progress", .working, minutes: 4, repo: "image-sync", branch: "push-progress", order: 4,
@@ -102,7 +101,6 @@ enum SeedData {
                                 .waiting(.permission), minutes: 6, repo: "registry", branch: "s3-multipart-complete-retries-under-load", order: 7.5) {
             $0.tool = "Bash"
             $0.toolInput = "kubectl rollout restart deploy/registry-api -n registry-staging"
-            $0.answerable = true
         })
         // Teams: a leader with three Workers, one asking, one with a session of its own; a closed leader whose Worker runs.
         // Children's orders follow their parent's, so the flat list reads as the grid.

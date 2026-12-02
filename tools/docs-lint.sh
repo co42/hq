@@ -38,6 +38,7 @@ retired=(
   'second accent ring' 'nothing: the focus has the hover fill (T-708)'
   '--reason' 'hq ping'
   'Open in Ghostty' 'Focus'
+  'Answered from HQ' 'nothing: answers go in the terminal (T-975)'
   'Folder and GitHub…' 'Edit Project…'
   'Not Dismissed' 'Active (the inbox)'
   'Show Drafts in Reviews' 'Show Drafts'

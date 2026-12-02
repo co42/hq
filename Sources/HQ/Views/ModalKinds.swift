@@ -842,7 +842,6 @@ struct SessionModal: View {
     @ViewBuilder
     private func needsYouBox(_ session: SessionItem) -> some View {
         let failed = session.status.state == .failed
-        let answers = session.live.answers
         VStack(alignment: .leading, spacing: Space.sm) {
             Text(session.reason ?? session.status.title)
                 .kitType(.titleStrong)
@@ -850,15 +849,9 @@ struct SessionModal: View {
             switch session.status.state {
             case .waiting(.question):
                 ForEach(Array(session.options.enumerated()), id: \.offset) { index, option in
-                    let line = HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                         Text("\(index + 1)").kitType(.meta).foregroundStyle(.secondary)
                         Text(option).kitType(.body)
-                    }
-                    if answers.contains(.option(index + 1)) {
-                        answerButton(session, .option(index + 1), what: "“\(option)”") { line }
-                            .buttonStyle(ChoiceButtonStyle())
-                    } else {
-                        line
                     }
                 }
             case .waiting(.plan):
@@ -883,42 +876,11 @@ struct SessionModal: View {
             default:
                 EmptyView()
             }
-            if answers.contains(.approve) || answers.contains(.allow) {
-                HStack(spacing: Space.sm) {
-                    if answers.contains(.approve) {
-                        answerButton(session, .approve, what: "the plan") { Text("Approve") }
-                            .buttonStyle(ModalButtonStyle(prominent: true))
-                    }
-                    if answers.contains(.allow) {
-                        answerButton(session, .allow, what: "it, once") { Text("Allow") }
-                            .buttonStyle(ModalButtonStyle(prominent: true))
-                        answerButton(session, .deny, what: "it") { Text("Deny") }
-                            .buttonStyle(ModalButtonStyle())
-                    }
-                }
-            }
-            Text(answers.isEmpty ? "Answer in its terminal: Focus." : "Anything else in its terminal: Focus.")
-                .kitType(.secondary)
-                .foregroundStyle(.secondary)
+            Text("Answer in its terminal: Focus.").kitType(.secondary).foregroundStyle(.secondary)
         }
         .padding(Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .surface(glow: failed ? Ink.failed : Ink.needsYou)
-    }
-
-    /// A button that types an answer at the session's dialog (T-965), its tooltip saying the key.
-    private func answerButton<Label: View>(_ session: SessionItem, _ answer: WaitAnswer, what: String,
-                                           @ViewBuilder label: () -> Label) -> some View {
-        let since = session.status.since
-        let verb = switch answer {
-        case .option: "Answer"
-        case .approve: "Approve"
-        case .allow: "Allow"
-        case .deny: "Deny"
-        }
-        return Button { model.answer(session.id, answer, since: since) } label: { label() }
-            .help("\(verb) \(what): types \(answer.keyName) in its terminal\(answer == .approve ? ", Claude Code's first choice, as Return there does" : "")")
-            .uiTestAnchor("answer-\(verb == "Answer" ? answer.keyName : verb.lowercased())")
     }
 
     /// Its ping, while it waits on the user (T-893): when, its words in full, what it links; Done once it no longer holds.
