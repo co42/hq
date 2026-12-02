@@ -375,7 +375,7 @@ extension UITest {
               "not shown: \(unshown), at \(model.selectedItem ?? "none"), \(model.listedFiles.count) listed of \(pinned.count) pinned, \(model.files.filter(\.pinned).count) pinned now, walk \(walk), pinned \(pinned.map { String($0.suffix(10)) }), listed now \(listed().map { String($0.suffix(10)) })")
     }
 
-    /// Show N More past twenty rows (T-527): the card stops at twenty and scrolls inside, the card beside it as tall;
+    /// Show N More past twenty rows (T-527): the card stops at twenty and scrolls inside, the card beside it keeps its own height (T-958);
     /// ↓ brings a row past the twentieth into view; a search with more matches scrolls too; Show Fewer folds it where it was.
     private static func capsAtTwenty(_ model: AppModel, _ ui: Driver) async {
         let made = (1...24).compactMap { model.addFile(title: "Long list \($0)") }
@@ -390,9 +390,11 @@ extension UITest {
                     model.expandedCards.contains(.files) && abs((ui.anchorFrame("card-scroll:files")?.height ?? 0) - tall) < 1
                     && (ui.anchorFrame("card:files")?.height ?? .infinity) <= most + 1,
                     "scroll \(String(describing: ui.anchorFrame("card-scroll:files"))), card \(String(describing: ui.anchorFrame("card:files")))")
-        await check("the card beside it grows to the same height, no more", {
+        await check("the card beside it takes its own height: no taller than its title, rows and foot, top-aligned (T-958)", {
             guard let files = ui.anchorFrame("card:files"), let artifacts = ui.anchorFrame("card:artifacts") else { return false }
-            return abs(files.maxY - artifacts.maxY) >= 1 || abs(files.height - artifacts.height) < 1
+            let content = Metric.boxRow + Space.xs + CGFloat(min(model.listedArtifacts.count, PRCards.scrollsPast)) * Metric.itemRow + Metric.boxRow + Space.sm
+            let beside = abs(files.minX - artifacts.minX) > 1
+            return artifacts.height <= content + 1 && (!beside || (artifacts.height < files.height - 1 && abs(files.maxY - artifacts.maxY) < 1))
         }(), "files \(String(describing: ui.anchorFrame("card:files"))), artifacts \(String(describing: ui.anchorFrame("card:artifacts")))")
 
         await ui.click(await ui.steadyAnchor("item:\(rows[0])"))
