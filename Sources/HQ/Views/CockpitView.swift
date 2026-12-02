@@ -75,19 +75,22 @@ private struct PageScroll: View {
         let _ = PerfCount.count("page body")
         let column = CockpitView.column(visible)
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.xxl + Space.xs) {
+            PageStack(spacing: Space.xxl + Space.xs) {
                 PageTitle()
                 let order = model.sectionOrder
-                ForEach(order, id: \.self) { section in
+                ForEach(PageStack.drawn, id: \.self) { section in
+                    let place = (order.firstIndex(of: section) ?? 0) + 1
                     let afterSessions = order.firstIndex(of: section) == order.firstIndex(of: .sessions).map { $0 + 1 }
                     pageSection(section, width: column.width)
                         .uiTestAnchor("page-section:\(section.rawValue)")
                         .pinsItsHeader()
                         .modifier(SectionTop(section: section, tops: tops))
-                        // An open team's card floats over the next sections.
-                        .zIndex(section == .sessions ? 1 : 0)
                         // The next one's header pinned, the team cards are gone under the toolbar: an open one folds, never over the header.
                         .onGeometryChange(for: Bool.self) { afterSessions && $0.frame(in: .scrollView).minY < -0.5 } action: { if $0 { model.foldTeam() } }
+                        // VoiceOver reads them in the user's order, after the title.
+                        .accessibilitySortPriority(Double(-place))
+                        // Last: a modifier after it hides it from the stack.
+                        .layoutValue(key: PageStack.Place.self, value: place)
                 }
             }
             .environment(\.pinLine, PinLine(bar: pinTop, inset: column.inset, width: visible, gap: Space.xxl + Space.xs, mood: model.skyMood))
@@ -150,6 +153,51 @@ private struct PageScroll: View {
         case .tasks: TasksSection(width: width)
         case .files: FilesSection(width: width).sectionKeys(.files, focus: keyboard)
         }
+    }
+}
+
+/// The page's column: its parts top to bottom by their place, at its leading edge, drawn in the order they come, which is
+/// also the AppKit order that takes the clicks (T-929).
+private struct PageStack: Layout {
+    let spacing: CGFloat
+
+    /// Where a part sits, top to bottom; the title is 0.
+    struct Place: LayoutValueKey {
+        static let defaultValue = 0
+    }
+
+    /// The sections in the order they're drawn, whatever the user's: Sessions last, so an open team's card floats over the
+    /// sections after it. It never changes: a section moved in a ForEach goes over the others in AppKit.
+    static let drawn = PageSection.allCases.filter { $0 != .sessions } + [.sessions]
+
+    /// Each part's size at the width it was measured for, list order: placing reuses what sizing measured.
+    struct Cache {
+        var width: CGFloat?
+        var sizes: [CGSize] = []
+    }
+
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let sizes = Self.sizes(proposal.width, subviews, &cache)
+        let height = sizes.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, sizes.count - 1))
+        return CGSize(width: sizes.map(\.width).max() ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let sizes = Self.sizes(proposal.width, subviews, &cache)
+        var y = bounds.minY
+        for index in subviews.indices.sorted(by: { subviews[$0][Place.self] < subviews[$1][Place.self] }) {
+            subviews[index].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: proposal.width, height: sizes[index].height))
+            y += sizes[index].height + spacing
+        }
+    }
+
+    private static func sizes(_ width: CGFloat?, _ subviews: Subviews, _ cache: inout Cache) -> [CGSize] {
+        if cache.width != width || cache.sizes.count != subviews.count {
+            cache = Cache(width: width, sizes: subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) })
+        }
+        return cache.sizes
     }
 }
 
