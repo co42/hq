@@ -562,7 +562,7 @@ struct PRRow: View, Equatable {
                     PRByline(item: item, on: on)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                StatePill(text: model.reviewText(item), tone: tone(waits: waits))
+                StatePill(text: model.reviewText(item), tone: tone(waits: waits), seal: seal(waits: waits), sealAnchor: "seal:\(item.url)")
                     .help(model.prDetails(item))
                     .frame(width: Metric.rowStatus, alignment: .trailing)
                     .uiTestAnchor("pill:\(item.url)")
@@ -624,6 +624,12 @@ struct PRRow: View, Equatable {
     static func date(_ item: GitHubItem) -> (what: String, at: Date) {
         if item.mine { return ("Updated", item.updatedAt) }
         return item.reviewRequestedAt.map { ("Review asked", $0) } ?? item.myReviewAt.map { ("Reviewed", $0) } ?? ("Updated", item.updatedAt)
+    }
+
+    /// The review's seal before the pill's words, as on the PR's chip (T-945): an open PR the user wrote or reviews.
+    private func seal(waits: Bool) -> (icon: KitIcon, color: NSColor)? {
+        guard item.kind == .pullRequest, item.state == .open, item.mine || item.reviewRequested || item.reviewedByMe else { return nil }
+        return PRMark.seal(item, waits: waits)
     }
 
     /// The pill's color: orange while it waits for the user; on theirs, red for changes requested, green once approved.

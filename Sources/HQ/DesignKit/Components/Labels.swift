@@ -475,16 +475,24 @@ struct StatePill: View {
 
     let text: String
     let tone: Tone
+    /// A PR's review seal before its words (T-945), and what names it in UI checks.
+    var seal: (icon: KitIcon, color: NSColor)? = nil
+    var sealAnchor = ""
 
     var body: some View {
-        Text(text)
-            .kitType(.secondary)
-            .fontWeight(tone == .quiet ? .regular : .semibold)
-            .foregroundStyle(foreground)
-            .lineLimit(1)
-            .padding(.horizontal, Space.sm)
-            .frame(height: Metric.chipHeight + 2)
-            .background(fill, in: Capsule())
+        HStack(spacing: Space.xs) {
+            if let seal {
+                seal.icon.image(Metric.iconMark).foregroundStyle(Color(nsColor: seal.color)).uiTestAnchor(sealAnchor)
+            }
+            Text(text)
+                .fontWeight(tone == .quiet ? .regular : .semibold)
+                .foregroundStyle(foreground)
+                .lineLimit(1)
+        }
+        .kitType(.secondary)
+        .padding(.horizontal, Space.sm)
+        .frame(height: Metric.chipHeight + 2)
+        .background(fill, in: Capsule())
     }
 
     private var foreground: AnyShapeStyle {
