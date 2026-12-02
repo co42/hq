@@ -494,12 +494,7 @@ struct Driver {
 
     /// A click on an anchor in a popover's own window, as that window gets it. False when no popover shows it.
     func clickInPopover(_ name: String) async -> Bool {
-        guard let view = UITest.anchors[name, default: []].compactMap(\.view)
-            .last(where: { $0.window != nil && $0.window !== window && $0.window !== window.attachedSheet }),
-            let popover = view.window else { return false }
-        popover.layoutIfNeeded()
-        let frame = view.convert(view.bounds, to: nil)
-        let point = NSPoint(x: frame.midX, y: frame.midY)
+        guard let (popover, point) = popoverPoint(name) else { return false }
         func event(_ type: NSEvent.EventType) -> NSEvent? {
             NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                windowNumber: popover.windowNumber, context: nil, eventNumber: 0, clickCount: 1,

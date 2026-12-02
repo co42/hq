@@ -27,14 +27,42 @@ extension UITest {
         await ui.settle(0.3)
         await check("the reminder it opens on isn't selected: no actions without the pointer (T-918)",
                     ui.popoverWindow("reminder-done:\(due.id.uuidString)") == nil)
-        // Clicks posted into the toolbar's popover don't reach it from a test copy, in front or not (the When picker's do):
-        // the self-test acts on its rows through the model, and the edit below starts and ends as a click does.
-        skip("a click on a reminder selects nothing, a double-click edits it, Done completes it", because: "posted clicks don't reach the toolbar's popover")
+        // Clicks posted into the toolbar's popover never reach it, in front or not (the When picker's do): its rows take the
+        // system's own; in the background the edit below starts and ends as a click does.
+        await ui.withRealMouse("a click on a reminder selects nothing, a double-click edits it, Done completes it") { mouse in
+            await clicks(due, model, ui, mouse)
+        }
         await editing(later, model, ui)
         model.remindersShown = false
         await ui.until(2) { ui.popoverWindow("reminders-popover") == nil }
         await check("and the popover closes", ui.popoverWindow("reminders-popover") == nil)
         model.notices.removeAll { $0.id == due.id || $0.id == later.id }
+    }
+
+    /// T-918 with the system's mouse: a click on a row edits nothing and shows its actions under the pointer, a double-click
+    /// edits it, Done completes it.
+    private static func clicks(_ reminder: Notice, _ model: AppModel, _ ui: Driver, _ mouse: RealMouse) async {
+        let row = "reminder:\(reminder.id.uuidString)"
+        let done = "reminder-done:\(reminder.id.uuidString)"
+        guard let at = ui.popoverPoint(row) else { return await check("the reminder's row in the popover", false) }
+        guard await mouse.click(at: at.point, in: at.window) else { return }
+        await ui.until(1) { ui.popoverWindow(done) != nil }
+        await check("a click on a reminder edits nothing, the popover stays, its actions show under the pointer",
+                    model.reminderEditing == nil && ui.popoverWindow("reminders-popover") != nil && ui.popoverWindow(done) != nil,
+                    "editing \(String(describing: model.reminderEditing))")
+        guard await mouse.click(at: at.point, in: at.window, count: 2) else { return }
+        await ui.until(2) { (ui.popoverWindow("reminder-edit-text")?.firstResponder as? NSTextView) != nil }
+        await check("a double-click edits it, the keys in its words", model.reminderEditing == reminder.id
+                    && (ui.popoverWindow("reminder-edit-text")?.firstResponder as? NSTextView) != nil, "editing \(String(describing: model.reminderEditing))")
+        await ui.key(.escape, inPopover: "reminder-edit-text")
+        await ui.until(2) { ui.popoverWindow(row) != nil }
+        // The row came back under a still pointer: a move shows its actions again.
+        guard let again = ui.popoverPoint(row), await mouse.move(to: NSPoint(x: again.point.x + 2, y: again.point.y), in: again.window) else { return }
+        await ui.until(1) { ui.popoverWindow(done) != nil }
+        guard let button = ui.popoverPoint(done) else { return await check("Done shows under the pointer", false) }
+        guard await mouse.click(at: button.point, in: button.window) else { return }
+        await ui.until(2) { model.notices.first { $0.id == reminder.id }?.readAt != nil }
+        await check("Done completes it", model.notices.first { $0.id == reminder.id }?.readAt != nil && !model.dueReminders.contains { $0.id == reminder.id })
     }
 
     /// T-918: the row turns into its editor; Return, a click elsewhere and the popover closing save, Escape cancels.
