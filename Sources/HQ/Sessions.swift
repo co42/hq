@@ -1030,6 +1030,25 @@ extension AppModel {
         press(stop ? .text("1") : .escape, tty: tty)
     }
 
+    /// An answer from the session's window (T-965): its key pressed only while it still waits on the dialog the button was
+    /// drawn for (`since`); the press reads its wait as a look at its terminal. Logged with its Claude Code version, since
+    /// the keys are that version's.
+    func answer(_ id: SessionItem.ID, _ answer: WaitAnswer, since: Date) {
+        guard var item = session(id) else { return }
+        let wait = item.status.state.key
+        guard item.status.since == since, item.live.answers.contains(answer), item.isRunning, item.inGhostty,
+              backgroundHandles[id] == nil, let tty = item.tty else {
+            return AppLog.write("\(id.prefix(8)) \(item.name): no answer typed, it no longer waits on that \(wait)", to: "sessions.log")
+        }
+        AppLog.write("\(id.prefix(8)) \(item.name): answers its \(wait) with \(answer.keyName) on \(tty), Claude Code \(item.claudeVersion ?? "?")", to: "sessions.log")
+        // Once: a second click would land in its input.
+        item.answerable = false
+        put(item)
+        acknowledge(id)
+        readPings(of: id, by: "an answer from its window")
+        press(answer.digit.map { .text(String($0)) } ?? .escape, tty: tty)
+    }
+
     /// A key in a session's terminal, without Return.
     private func press(_ key: Ghostty.Key, tty: String) {
         let name = switch key { case .text(let text): text; case .escape: "escape" }

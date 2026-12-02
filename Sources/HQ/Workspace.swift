@@ -48,6 +48,8 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     var faceID: String?
     /// The subagent whose wait it shows; nil: the main thread's.
     var waiter: String?
+    /// Its wait's dialog is one HQ knows the keys of (T-965); not stored.
+    var answerable = false
     /// The session that started it, by hq or from the page: its card sits in that one's team.
     var parent: String?
     /// The name of the role it started with: a note in hq/roles/.
@@ -129,6 +131,7 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
             live.error = error
             live.lastMessage = lastMessage
             live.waiter = waiter
+            live.answerable = answerable
             return live
         }
         set {
@@ -141,6 +144,7 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
             error = newValue.error
             lastMessage = newValue.lastMessage
             waiter = newValue.waiter
+            answerable = newValue.answerable
         }
     }
 

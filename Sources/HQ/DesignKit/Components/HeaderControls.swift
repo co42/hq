@@ -81,6 +81,36 @@ private struct ModalControl<Label: View>: View {
     }
 }
 
+/// One choice of several stacked, as a modal's buttons: the box's whole width, its label leading and wrapping (a question's
+/// options in a session's needs-you box, T-965).
+struct ChoiceButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ChoiceControl(pressed: configuration.isPressed) { configuration.label }
+    }
+}
+
+private struct ChoiceControl<Label: View>: View {
+    let pressed: Bool
+    @ViewBuilder let label: Label
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.control)
+        label
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Space.sm + 2)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity, minHeight: Metric.modalButton, alignment: .leading)
+            .contentShape(shape)
+            .hoverPlate(.rounded(Radius.control), pressed: pressed)
+            .glassEffect(.regular.interactive(), in: shape)
+            .scaleEffect(pressed ? 0.99 : 1)
+            .opacity(enabled ? 1 : 0.45)
+            .animation(Motion.hover, value: pressed)
+    }
+}
+
 /// A section's own search, as tall as its buttons: Escape clears it.
 struct HeaderSearch: View {
     let prompt: String
