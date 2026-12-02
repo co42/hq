@@ -121,7 +121,7 @@ private struct ItemGroup: View {
                 .padding(.bottom, Space.sm)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .surface()
         .uiTestAnchor("card:\(card.rawValue)")
     }
