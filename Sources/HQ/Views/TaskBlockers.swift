@@ -9,6 +9,7 @@ struct TaskBlockers: View {
     @Environment(AppModel.self) private var model
     @State private var reason = ""
     @State private var picking: HoldPicker.Kind?
+    @State private var field = UUID()
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -43,7 +44,7 @@ struct TaskBlockers: View {
                 .lineLimit(1...4)
                 .focused($typing)
                 .onSubmit { save() }
-                .onExitCommand {
+                .escapeDrops(field, while: typing) {
                     reason = task.blockedReason ?? ""
                     typing = false
                 }

@@ -148,8 +148,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 return nil
             }
         }
-        // A role's name or line, a session's name: Escape drops the edit before its field ends editing, which would keep it (T-535).
+        // A role's name or line, a session's name, an inline field's (a new project, a tag, a blocked reason): Escape drops the
+        // edit before its field ends editing, which would keep it (T-535, T-912).
         if event.keyCode == 53, flags.isEmpty {
+            if model.escapeDrops != nil {
+                model.escapeDrops = nil
+                return nil
+            }
             if model.modal == .roles, let edit = model.roleEdit, edit.field != .text {
                 model.escapeRoleEdit()
                 return nil

@@ -39,9 +39,12 @@ struct ProjectPicker: View {
     var iconOnly = false
     let set: (String?) -> Void
     @Environment(AppModel.self) private var model
-    @State private var naming = false
     @State private var draft = ""
+    @State private var id = UUID()
     @FocusState private var focused: Bool
+
+    /// New Project… shows its field: Return or leaving it sets the name, Escape drops it.
+    private var naming: Bool { model.namingProject == id }
 
     var body: some View {
         if naming {
@@ -52,9 +55,11 @@ struct ProjectPicker: View {
                 .frame(width: Metric.searchWidth)
                 .focused($focused)
                 .onSubmit { finish() }
-                .onExitCommand { naming = false }
+                .escapeDrops(id, while: focused) { draft = ""; finish() }
                 .preference(key: OwnsEscape.self, value: focused)
                 .onChange(of: focused) { if !focused { finish() } }
+                .onAppear { draft = "" }
+                .onDisappear { if naming { model.namingProject = nil } }
                 .onInWindow { focused = true }
         } else {
             Menu {
@@ -63,7 +68,7 @@ struct ProjectPicker: View {
                     Button(name) { set(name) }.disabled(name == project)
                 }
                 Divider()
-                Button("New Project…") { draft = ""; naming = true }
+                Button("New Project…") { model.namingProject = id }
             } label: {
                 if let project {
                     LabelChip(text: project, color: model.labelColor(.project, project), icon: .project)
@@ -85,13 +90,40 @@ struct ProjectPicker: View {
             .help(project.map { "\($0): click to change the project, right-click to change its color" } ?? "Pick a project")
             .accessibilityLabel("Project")
             .accessibilityValue(project ?? "None")
+            .uiTestAnchor("project-picker:\(id.uuidString)")
         }
     }
 
+    /// Return or leaving the field: the typed name becomes the project.
     private func finish() {
+        guard naming else { return }
+        model.namingProject = nil
         let name = draft.trimmingCharacters(in: .whitespaces)
-        naming = false
         if !name.isEmpty { set(name) }
+    }
+}
+
+extension View {
+    /// A field that keeps what's typed when it ends editing: while it has the keyboard, HQ's key handling takes Escape first
+    /// and `drop` puts back what was there, before the field ends editing (T-912).
+    func escapeDrops(_ id: UUID, while active: Bool, drop: @escaping () -> Void) -> some View {
+        modifier(EscapeDrops(id: id, active: active, drop: drop))
+    }
+}
+
+private struct EscapeDrops: ViewModifier {
+    let id: UUID
+    let active: Bool
+    let drop: () -> Void
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: active, initial: true) {
+                if active { model.escapeDrops = id } else if model.escapeDrops == id { model.escapeDrops = nil }
+            }
+            .onChange(of: model.escapeDrops) { old, new in if old == id, new == nil, active { drop() } }
+            .onDisappear { if model.escapeDrops == id { model.escapeDrops = nil } }
     }
 }
 
@@ -147,6 +179,7 @@ struct TagAdder: View {
     @Environment(AppModel.self) private var model
     @State private var adding = false
     @State private var draft = ""
+    @State private var id = UUID()
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -163,7 +196,7 @@ struct TagAdder: View {
                     }
                 }
                 .onSubmit { commit(again: true) }
-                .onExitCommand { draft = ""; adding = false }
+                .escapeDrops(id, while: focused) { draft = ""; adding = false }
                 .preference(key: OwnsEscape.self, value: focused)
                 .onChange(of: focused) { if !focused { commit(again: false) } }
                 .onInWindow { focused = true }

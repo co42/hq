@@ -26,8 +26,30 @@ extension UITest {
         await check("Escape in the tag field drops the tag and keeps the window", model.modal == .task(task.id) && model.task(task.id)?.tags == ["kept"]
                     && ui.anchor("tag-adder-field") == nil, "\(model.task(task.id)?.tags ?? []) \(state())")
 
-        // The new project's field opens from the project menu, which SwiftUI builds only as it opens.
-        skip("Escape in the new project's field leaves it and keeps the window", because: "a test copy can't open a SwiftUI menu without tracking it")
+        // The new project's field, from the project menu's New Project…: Escape drops the name, through HQ's key handling (T-912).
+        await open()
+        // New Project… as its menu item does: a test copy can't open a SwiftUI menu without tracking it.
+        let picker = UITest.anchors.first { $0.key.hasPrefix("project-picker:") && $0.value.contains { $0.view?.window === ui.window.attachedSheet } }
+        if let picker, let id = UUID(uuidString: String(picker.key.dropFirst("project-picker:".count))) {
+            model.namingProject = id
+            await ui.until(2) { ui.sheetIsTyping && model.escapeDrops != nil }
+            (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText("Dropped Project", replacementRange: NSRange(location: 0, length: 0))
+            await ui.key(.escape)
+            await ui.settle(0.3)
+            await check("Escape in the new project's field drops the name and keeps the window", model.modal == .task(task.id)
+                        && model.task(task.id)?.project == nil && !model.allProjects.contains("Dropped Project") && model.escapeDrops == nil && model.namingProject == nil,
+                        "project \(model.task(task.id)?.project ?? "none") \(state())")
+            model.namingProject = id
+            await ui.until(2) { ui.sheetIsTyping }
+            (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText("Kept Project", replacementRange: NSRange(location: 0, length: 0))
+            await ui.key(.return)
+            await ui.settle(0.3)
+            await check("Return in the new project's field sets it", model.task(task.id)?.project == "Kept Project" && model.escapeDrops == nil && model.namingProject == nil,
+                        "project \(model.task(task.id)?.project ?? "none") \(state())")
+            model.setProject(task.id, nil)
+        } else {
+            await check("the task window has a project picker", false)
+        }
 
         // The description's editor: Escape saves it and ends the edit.
         await open()
