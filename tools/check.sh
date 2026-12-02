@@ -85,7 +85,9 @@ done
 # Every run, build included, takes 2 minutes at most: a slower one fails, and the step times above say which grew.
 budget=120
 (( SECONDS - started > budget )) && { print "FAIL  time: $(( SECONDS - started ))s, over the ${budget}s budget"; failed=1 }
-grep -q "warning:" $logs/build.log && print "WARN  build has warnings: $logs/build.log"
+# The build's compiler warnings fail the run, listed by name (the icon's own warning stays a message of build.sh).
+warnings=$(grep "warning:" $logs/build.log | grep -v "the icon did not compile" | sed $'s/\e\\[[0-9;]*m//g' | sort -u)
+[[ -n $warnings ]] && { print "FAIL  warnings: $(print -r -- $warnings | wc -l | tr -d ' ') in the build ($logs/build.log):"; print -r -- $warnings | head -8 | sed 's/^/        /'; failed=1 }
 [[ -n $repairs ]] && { print "FAIL  the outline found $(print -r -- $repairs | awk '{n+=$1} END {print n}') defects at run time (outline.log):"; print -r -- $repairs | head -8 | sed 's/^/        /'; failed=1 }
 for log in uitest selftest snap; do grep -h -E "^(UITEST|SELFTEST|SNAPSHOT) (PASS|FAIL|[0-9]+ images)" $logs/$log.log 2>/dev/null | tail -1; done
 # Every failed check by name, and what a test copy that crashed left.
