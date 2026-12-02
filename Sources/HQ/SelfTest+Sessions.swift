@@ -187,24 +187,24 @@ extension SelfTest {
         event("SessionStart", id, #","source":"startup""#, tty: tty)
         model.renameSession(id, to: name)
         guard let face = model.session(id)?.face else { return check("a session for the banners", false) }
-        func posted(_ opens: String) async -> AppModel.Banner? {
-            await expect("a banner that opens \(opens)", AppModel.bannersPosted.contains { $0.opens == opens }, within: 2)
+        func posted(_ opens: String, _ what: String) async -> AppModel.Banner? {
+            await expect("a banner that opens \(what)", AppModel.bannersPosted.contains { $0.opens == opens }, within: 2)
             return AppModel.bannersPosted.last { $0.opens == opens }
         }
         AppModel.bannersPosted.removeAll()
         event("UserPromptSubmit", id, #","prompt":"go""#)
         event("PermissionRequest", id, #","tool_name":"Bash","tool_input":{"command":"make deploy"}"#)
-        let wait = await posted("session:\(id)")
+        let wait = await posted("session:\(id)", "its session")
         check("a wait's banner: the session's name over what it waits for, its face", wait?.title == name && wait?.body.isEmpty == false
               && wait?.picture == .face(face, ended: false), String(describing: wait))
         let ping = model.ping("Ship it?", source: id)
-        let pinged = await posted("notice:\(ping.id.uuidString)")
+        let pinged = await posted("notice:\(ping.id.uuidString)", "its ping")
         check("a ping's banner: the session's name over its words, its face", pinged?.title == name && pinged?.body == "Ship it?"
               && pinged?.picture == .face(face, ended: false), String(describing: pinged))
         model.notices.removeAll { $0.id == ping.id }
         let reminder = model.remind("Water the plants", at: .now.addingTimeInterval(-1))
         model.fireDue()
-        let due = await posted("notice:\(reminder.id.uuidString)")
+        let due = await posted("notice:\(reminder.id.uuidString)", "its reminder")
         check("a reminder's banner: Reminder over its words, the reminder tile, its Done and In 1 Hour", due?.title == "Reminder"
               && due?.body == "Water the plants" && due?.picture == .reminder && due?.reminder == true, String(describing: due))
         model.notices.removeAll { $0.id == reminder.id }
