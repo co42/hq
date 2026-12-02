@@ -162,6 +162,12 @@ extension UITest {
                             "\(glyph) at rest \(String(describing: rest?.glyph))")
                 await check("at \(Int(width)) pt, \(name), the gaps beside the Projects glass are the same, filtering or not",
                             rest.map { abs(gaps.0 - $0.gap) < 0.5 && abs(gaps.1 - $0.gap) < 0.5 } == true && gaps.0 >= 0, "gaps \(gaps), \(detail)")
+                if let waiting = ui.anchorFrame("waiting") {
+                    let faces = model.counts.waiting.prefix(Metric.waitingShown).compactMap { ui.anchorFrame("waiting:\($0.id)") }
+                    await check("at \(Int(width)) pt, \(name), who waits' glass is as tall as New's, its faces centered in it",
+                                abs(waiting.height - new.height) < 0.5 && abs(waiting.midY - new.midY) < 0.5 && !faces.isEmpty
+                                && faces.allSatisfy { abs($0.midY - waiting.midY) < 0.5 }, "who waits \(waiting), new \(new), faces \(faces)")
+                }
                 await check("at \(Int(width)) pt, \(name), a long name is cut",
                             button.width <= Metric.toolbarGlass + Space.sm + Metric.projectsLabel + Space.md + 1 && button.width < uncut, detail)
             }
