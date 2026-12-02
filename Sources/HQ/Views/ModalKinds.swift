@@ -915,7 +915,7 @@ struct SessionModal: View {
         case .deny: "Deny"
         }
         return Button { model.answer(session.id, answer, since: since) } label: { label() }
-            .help("\(verb) \(what): types \(answer.keyName) in its terminal")
+            .help("\(verb) \(what): types \(answer.keyName) in its terminal\(answer == .approve ? ", Claude Code's first choice, as Return there does" : "")")
             .uiTestAnchor("answer-\(verb == "Answer" ? answer.keyName : verb.lowercased())")
     }
 
