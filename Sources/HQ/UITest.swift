@@ -457,6 +457,20 @@ struct Driver {
         return anchor(name)
     }
 
+    /// What `find` gives once it gives something, at most `seconds`: under load a control still being laid out (a card's
+    /// line that switched for its width) shows a moment later (T-993).
+    func found<T>(within seconds: Double = 2, _ find: () -> T?) async -> T? {
+        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
+        while Date.now < deadline {
+            Driver.polling = true
+            let value = find()
+            Driver.polling = false
+            if let value { return value }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return find()
+    }
+
     /// True while a wait asks for an anchor that may not be there yet.
     static var polling = false
 

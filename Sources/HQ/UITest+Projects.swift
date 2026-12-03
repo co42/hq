@@ -8,9 +8,9 @@ extension UITest {
         model.closeModal()
         model.projectFilter = .all
         await ui.settle(0.5)
-        let xs = ["new", "projects", "reminders"].map { ui.anchor($0)?.x ?? -1 } + [ui.anchor("waiting")?.x ?? .infinity]
+        func xs() -> [CGFloat] { ["new", "projects", "reminders"].map { ui.anchor($0)?.x ?? -1 } + [ui.anchor("waiting")?.x ?? .infinity] }
         await check("the toolbar reads New, Projects, Reminders, then who waits (T-920)",
-                    !xs.contains(-1) && xs == xs.sorted() && Set(xs).count == 4, "\(xs)")
+                    !xs().contains(-1) && xs() == xs().sorted() && Set(xs()).count == 4, "\(xs())")
         func menu() -> NSMenu? {
             let view = NSApp.mainMenu?.items.first { $0.title == "View" }?.submenu
             // As when the user opens it: SwiftUI brings its items up to date then.
@@ -149,27 +149,32 @@ extension UITest {
             for (name, filter) in states {
                 model.projectFilter = filter
                 await ui.settle(0.6)
-                let new = frame(platter("new")), reminders = frame(platter("reminders"))
-                let button = ui.anchorFrame("projects") ?? .zero, glyph = ui.anchorFrame("projects-glyph") ?? .zero
-                let gaps = (button.minX - new.maxX, reminders.minX - button.maxX)
-                if rest == nil { rest = (glyph, gaps.0) }
-                let detail = "\(String(describing: model.projectFilterLabel)): new \(new), button \(button), glyph \(glyph), reminders \(reminders)"
+                // Read again by each check as it waits: under load the toolbar may still be laying out.
+                func new() -> NSRect { frame(platter("new")) }
+                func reminders() -> NSRect { frame(platter("reminders")) }
+                func button() -> NSRect { ui.anchorFrame("projects") ?? .zero }
+                func glyph() -> NSRect { ui.anchorFrame("projects-glyph") ?? .zero }
+                func gaps() -> (CGFloat, CGFloat) { (button().minX - new().maxX, reminders().minX - button().maxX) }
+                func detail() -> String { "\(String(describing: model.projectFilterLabel)): new \(new()), button \(button()), glyph \(glyph()), reminders \(reminders())" }
                 await check("at \(Int(width)) pt, \(name), New and Reminders each have their glass, Projects its own between them",
                             platter("new") != nil && platter("reminders") != nil && platter("new") !== platter("reminders") && platter("projects") == nil
-                            && abs(button.height - Metric.toolbarGlass) < 0.5 && abs(button.midY - new.midY) < 0.5 && abs(new.height - Metric.toolbarGlass) < 0.5, detail)
+                            && abs(button().height - Metric.toolbarGlass) < 0.5 && abs(button().midY - new().midY) < 0.5 && abs(new().height - Metric.toolbarGlass) < 0.5, detail())
+                // The first filter's places, once its glass is laid out, are what the others keep.
+                if rest == nil { rest = (glyph(), gaps().0) }
                 await check("at \(Int(width)) pt, \(name), the Projects glyph keeps its size and place",
-                            glyph.width > 0 && rest.map { abs(glyph.minX - $0.glyph.minX) < 0.5 && abs(glyph.width - $0.glyph.width) < 0.5 && abs(glyph.midY - $0.glyph.midY) < 0.5 } == true,
-                            "\(glyph) at rest \(String(describing: rest?.glyph))")
+                            glyph().width > 0 && rest.map { abs(glyph().minX - $0.glyph.minX) < 0.5 && abs(glyph().width - $0.glyph.width) < 0.5 && abs(glyph().midY - $0.glyph.midY) < 0.5 } == true,
+                            "\(glyph()) at rest \(String(describing: rest?.glyph))")
                 await check("at \(Int(width)) pt, \(name), the gaps beside the Projects glass are the same, filtering or not",
-                            rest.map { abs(gaps.0 - $0.gap) < 0.5 && abs(gaps.1 - $0.gap) < 0.5 } == true && gaps.0 >= 0, "gaps \(gaps), \(detail)")
-                if let waiting = ui.anchorFrame("waiting") {
-                    let faces = model.counts.waiting.prefix(Metric.waitingShown).compactMap { ui.anchorFrame("waiting:\($0.id)") }
+                            rest.map { abs(gaps().0 - $0.gap) < 0.5 && abs(gaps().1 - $0.gap) < 0.5 } == true && gaps().0 >= 0, "gaps \(gaps()), \(detail())")
+                if ui.anchorFrame("waiting") != nil {
+                    func waiting() -> NSRect { ui.anchorFrame("waiting") ?? .zero }
+                    func faces() -> [NSRect] { model.counts.waiting.prefix(Metric.waitingShown).compactMap { ui.anchorFrame("waiting:\($0.id)") } }
                     await check("at \(Int(width)) pt, \(name), who waits' glass is as tall as New's, its faces centered in it",
-                                abs(waiting.height - new.height) < 0.5 && abs(waiting.midY - new.midY) < 0.5 && !faces.isEmpty
-                                && faces.allSatisfy { abs($0.midY - waiting.midY) < 0.5 }, "who waits \(waiting), new \(new), faces \(faces)")
+                                abs(waiting().height - new().height) < 0.5 && abs(waiting().midY - new().midY) < 0.5 && !faces().isEmpty
+                                && faces().allSatisfy { abs($0.midY - waiting().midY) < 0.5 }, "who waits \(waiting()), new \(new()), faces \(faces())")
                 }
                 await check("at \(Int(width)) pt, \(name), a long name is cut",
-                            button.width <= Metric.toolbarGlass + Space.sm + Metric.projectsLabel + Space.md + 1 && button.width < uncut, detail)
+                            button().width <= Metric.toolbarGlass + Space.sm + Metric.projectsLabel + Space.md + 1 && button().width < uncut, detail())
             }
         }
         model.projectFilter = .all
