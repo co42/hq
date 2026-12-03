@@ -57,19 +57,22 @@ nonisolated final class PromptWaits: @unchecked Sendable {
 struct AnswerKeys {
     let prompt: UUID
     let session: String
-    /// True for a key it took.
-    let take: (NSEvent) -> Bool
+    /// True for a key it took, no field having the keyboard; Escape it doesn't take closes the modal.
+    var take: (NSEvent) -> Bool = { _ in false }
 }
 
 extension AnswerKeys {
-    /// Only in the session's own window while it is the modal on top: no field with the keyboard, no alert over it.
-    /// Anywhere else (the page, Quick Open, a popover, a menu, another sheet) the key goes on untouched.
+    /// Only in the session's own window while it is the modal on top, no alert over it: a field's Escape leaves the field,
+    /// the keys going back to the form; else the form's keys. Anywhere else (the page, Quick Open, a popover, a menu,
+    /// another sheet) the key goes on untouched.
     func takes(_ event: NSEvent, modal: ModalRoute?) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         guard flags.subtracting(.shift).isEmpty, modal == .session(session), let window = event.window,
-              let sheet = window.attachedSheet ?? (window.sheetParent != nil ? window : nil), sheet.attachedSheet == nil,
-              !(sheet.firstResponder is NSText) else { return false }
-        return take(event)
+              let sheet = window.attachedSheet ?? (window.sheetParent != nil ? window : nil), sheet.attachedSheet == nil else { return false }
+        guard sheet.firstResponder is NSText else { return take(event) }
+        guard event.keyCode == 53, flags.isEmpty else { return false }
+        sheet.makeFirstResponder(nil)
+        return true
     }
 }
 

@@ -79,6 +79,66 @@ extension UITest {
         await check("the window says Always allowed", model.answerNotes[runs] == .sent("Always allowed"))
     }
 
+    /// Escape steps back one layer at a time: out of a field, back a question, then the modal closes, the prompt still held;
+    /// a held form says nothing of the terminal (2026-12-03, Co).
+    static func answerEscape(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81", runs = "5eed0000-0000-4000-8000-00000000000b"
+        func question(_ text: String, _ labels: [String]) -> [String: Any] {
+            ["question": text, "header": text, "multiSelect": false, "options": labels.map { ["label": $0, "description": ""] }]
+        }
+        var typing: Bool { ui.window.attachedSheet?.firstResponder is NSText }
+        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", ["questions": [question("Budget", ["Per upload", "Per part"]),
+                                                                                    question("Size", ["Small", "Large"])]]))
+        await check("HQ holds the two questions", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await check("a held question says nothing of the terminal", ui.anchor("answer-question-0") != nil && ui.anchor("answer-unheld") == nil, within: 3)
+
+        await ui.click(await ui.steadyAnchor("answer-note"), inSheet: true)
+        await ui.type("why")
+        await check("the note field has the keyboard", typing)
+        await ui.key(.escape)
+        await check("Escape in the note leaves the field, the window open", model.modal == .session(asks) && !typing)
+        await ui.key("1", code: 18)
+        await check("then 1 picks again, moving to the second question", ui.anchor("answer-question-1") != nil)
+
+        await ui.click(await ui.steadyAnchor("answer-own"), inSheet: true)
+        await ui.type("Medium")
+        await ui.key(.escape)
+        await check("Escape in Type something leaves the field, the window open",
+                    model.modal == .session(asks) && !typing && ui.anchor("answer-question-1") != nil)
+        await ui.key(.up)
+        await ui.key(.space)
+        await check("then ↑ and Space choose Large, moving to Review", ui.anchor("answer-summary") != nil)
+
+        await ui.key(.escape)
+        await check("Escape on Review goes back to the second question", ui.anchor("answer-question-1") != nil && model.modal == .session(asks))
+        await ui.key(.escape)
+        await check("Escape on the second question's options goes back to the first", ui.anchor("answer-question-0") != nil && model.modal == .session(asks))
+        await ui.key(.escape)
+        await check("Escape on the first question closes the window, the question still held", model.modal == nil && model.prompt(of: asks) != nil)
+        if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
+        _ = await asking.exit(within: 3)
+
+        // A plan's feedback field, then a permission's reason: Escape leaves the field, a second closes the window.
+        for (session, tool, input, field) in [(plans, "ExitPlanMode", ["plan": "# Cache budget"] as [String: Any], "answer-feedback"),
+                                              (runs, "Bash", ["command": "make release"], "answer-reason")] {
+            let waiting = SelfTest.Waiter(request(session, tool, input))
+            await check("HQ holds the \(tool)", model.prompt(of: session) != nil, within: 3)
+            model.open(.session(session))
+            await check("a held \(tool) says nothing of the terminal", ui.anchor(field) != nil && ui.anchor("answer-unheld") == nil, within: 3)
+            await ui.click(await ui.steadyAnchor(field), inSheet: true)
+            await ui.type("later")
+            await ui.key(.escape)
+            await check("Escape in the \(tool)'s field leaves it, the window open", model.modal == .session(session) && !typing)
+            await ui.key(.escape)
+            await check("a second Escape closes the \(tool)'s window, still held", model.modal == nil && model.prompt(of: session) != nil)
+            if let prompt = model.prompt(of: session) { model.dropPrompt(prompt.id) }
+            _ = await waiting.exit(within: 3)
+        }
+        model.open(.session(runs))
+        await check("one HQ doesn't hold shows its why line", ui.anchor("answer-unheld") != nil, "\(model.session(runs)?.status.state as Any)", within: 3)
+    }
+
     /// A long question and a long plan: their bodies scroll in the form, the buttons stay in the window.
     static func answerScroll(_ model: AppModel, _ ui: Driver) async {
         let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"

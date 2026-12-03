@@ -893,12 +893,11 @@ struct SessionModal: View {
             default:
                 EmptyView()
             }
-            if model.prompt(of: session.id) != nil {
-                Text("Or answer in its terminal: Focus.").kitType(.secondary).foregroundStyle(.secondary)
-            } else if failed {
+            if failed {
                 Text("Answer in its terminal: Focus.").kitType(.secondary).foregroundStyle(.secondary)
-            } else {
-                // HQ doesn't hold it: why, and the way to the terminal that does (T-985).
+            } else if model.prompt(of: session.id) == nil {
+                // HQ doesn't hold it: why, and the way to the terminal that does (T-985). A held form says nothing of the
+                // terminal: the header's Focus reaches it.
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     Text(model.unheld[session.id]?.line ?? "Answer it in its terminal.")
                         .kitType(.secondary).foregroundStyle(.secondary)
