@@ -19,7 +19,8 @@ extension UITest {
     /// T-1030: the user points at HQ from Ghostty without clicking it; its tooltips show there, on the page and in a
     /// PR's window, as a failed PR's names its failing checks. A test copy is never the active app.
     private static func tipsWhileBehind(_ model: AppModel, _ ui: Driver) async {
-        await check("HQ is behind another app", !NSApp.isActive)
+        // A front run's copy is the active app: only a background run is behind another.
+        if Store.background { await check("HQ is behind another app", !NSApp.isActive) } else { skip("HQ is behind another app", because: "a front run's copy is the active app") }
         await check("the page's tooltips show while HQ is behind", ui.window.allowsToolTipsWhenApplicationIsInactive)
         guard let pr = model.github?.items.first(where: { $0.checks == .failed && model.failingChecks($0)?.isEmpty == false }) else {
             return await check("a PR whose failing checks were read", false)
