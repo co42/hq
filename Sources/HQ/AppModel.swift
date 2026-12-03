@@ -796,9 +796,6 @@ final class AppModel {
     func editDescription(_ id: Int) {
         if modal == .task(id) {
             beginModalDescription(id)
-        } else if let outline = OutlineCoordinator.owner(of: id) {
-            // The outline that shows its row opens the box at its text's height (T-1045).
-            outline.editDescription(id)
         } else {
             shownDescriptions.insert(id)
             editingDescription = id

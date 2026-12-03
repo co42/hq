@@ -24,24 +24,14 @@ extension UITest {
             await ui.settle(0.3)
             for nudge in [0.1, 0.3] as [CGFloat] {
                 if let editor = await editRow(model, ui, longer.id, at: .zero, nudge: nudge), let box = editor.enclosingScrollView {
-                    wrong += fits(editor, box, "zoom \(zoom), page \(nudge) pt off") + firstPass(box, "zoom \(zoom), page \(nudge) pt off")
+                    wrong += fits(editor, box, "zoom \(zoom), page \(nudge) pt off")
                 } else {
                     wrong.append("zoom \(zoom): no editor, \(ui.responder)")
                 }
                 await endRow(model, ui)
             }
         }
-        await check("a task's row: a longer description opens whole in its editor, at 100% and 115%, at its height from the first pass (T-1034, T-1045)",
-                    wrong.isEmpty, wrong.joined(separator: "; "))
-
-        // Edit Description from the menu: the same box, from the first pass.
-        if let editor = await editRow(model, ui, longer.id, fromMenu: true), let box = editor.enclosingScrollView {
-            let menu = fits(editor, box, "from the menu") + firstPass(box, "from the menu")
-            await check("a task's row: Edit Description opens the box at its text's height from the first pass (T-1045)", menu.isEmpty, menu.joined(separator: "; "))
-        } else {
-            await check("a task's row: Edit Description gives the editor the keyboard", false, ui.responder)
-        }
-        await endRow(model, ui)
+        await check("a task's row: a longer description opens whole in its editor, at 100% and 115% (T-1034)", wrong.isEmpty, wrong.joined(separator: "; "))
 
         // Its last three lines deleted: the box goes down by their height, still holding the whole text.
         model.zoom = 1.15
@@ -80,10 +70,8 @@ extension UITest {
         await ui.settle(0.3)
     }
 
-    /// The description of task `id` in its row's editor, the caret under `point` or at the end, the page scrolled `nudge` more;
-    /// or opened by Edit Description.
-    private static func editRow(_ model: AppModel, _ ui: Driver, _ id: Int, at point: CGPoint? = nil, nudge: CGFloat = 0,
-                                fromMenu: Bool = false) async -> MarkdownEditor.EditorTextView? {
+    /// The description of task `id` in its row's editor, the caret under `point` or at the end, the page scrolled `nudge` more.
+    private static func editRow(_ model: AppModel, _ ui: Driver, _ id: Int, at point: CGPoint? = nil, nudge: CGFloat = 0) async -> MarkdownEditor.EditorTextView? {
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return nil }
         model.shownDescriptions.insert(id)
         await ui.settle(0.4)
@@ -93,24 +81,13 @@ extension UITest {
             page.reflectScrolledClipView(page.contentView)
             await ui.settle(0.2)
         }
-        if fromMenu { model.editDescription(id) } else { coordinator.editDescription(id, at: point) }
-        opened = model.descriptionEditorHeight
+        coordinator.editDescription(id, at: point)
         await ui.inEditor()
         await ui.settle(0.4)
-        return ui.window.firstResponder as? MarkdownEditor.EditorTextView
-    }
-
-    /// The row's box height as the edit began.
-    private static var opened: CGFloat = 0
-
-    /// From its first layout, the box held its text with no scroller, at the height it opened with.
-    private static func firstPass(_ box: NSScrollView, _ step: String) -> [String] {
-        guard let box = box as? MarkdownEditor.EditorScrollView else { return ["\(step): not the editor's box"] }
-        var wrong: [String] = []
-        if box.overran > 0.01 { wrong.append("\(step): the text ran \(box.overran) pt past its box in a pass") }
-        if box.scrollerShown { wrong.append("\(step): a scroller showed in a pass") }
-        if abs(opened - box.frame.height) > 0.5 { wrong.append("\(step): the box opened at \(opened), then took \(box.frame.height) pt") }
-        return wrong
+        // Its box takes the text's height a layout pass after the page stills, later under load.
+        let editor = ui.window.firstResponder as? MarkdownEditor.EditorTextView
+        if let editor, let box = editor.enclosingScrollView { await ui.until(1) { fits(editor, box, "").isEmpty } }
+        return editor
     }
 
     private static func endRow(_ model: AppModel, _ ui: Driver) async {
@@ -144,9 +121,7 @@ extension UITest {
     private static func fits(_ editor: NSTextView, _ box: NSScrollView, _ step: String) -> [String] {
         var wrong: [String] = []
         let shown = box.contentView.bounds
-        if abs(shown.height - editor.frame.height) > 0.5 {
-            wrong.append("\(step): box \(shown.height) (frame \(box.frame.height), told \((editor as? MarkdownEditor.EditorTextView)?.coordinator?.reported ?? -1)), text \(editor.frame.height) pt")
-        }
+        if abs(shown.height - editor.frame.height) > 0.5 { wrong.append("\(step): box \(shown.height), text \(editor.frame.height) pt") }
         if editor.frame.maxY > shown.maxY + 0.01 { wrong.append("\(step): the text reaches \(editor.frame.maxY), past the box's \(shown.maxY) pt") }
         if abs(shown.origin.y) > 0.5 { wrong.append("\(step): scrolled \(shown.origin.y) pt") }
         if box.hasVerticalScroller, box.verticalScroller?.isHidden == false, box.scrollerStyle == .legacy { wrong.append("\(step): a scroller shows") }

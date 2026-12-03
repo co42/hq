@@ -1559,15 +1559,8 @@ struct DescriptionBlock: View {
         }
         .padding(.top, Space.xs)
         .padding(.bottom, Space.md)
-        .padding(.trailing, Self.trailing)
+        .padding(.trailing, Space.md)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    private static let trailing = Space.md
-
-    /// The editor's box for `text` in a block `width` wide, before the editor measures its own (T-1045).
-    @MainActor static func editorHeight(_ text: String, width: CGFloat) -> CGFloat {
-        MarkdownEditor.height(of: text, width: width - trailing)
     }
 
     /// The block's height at a width, for the row.
