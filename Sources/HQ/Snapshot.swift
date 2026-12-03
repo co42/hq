@@ -96,6 +96,7 @@ enum Snapshot {
             model.openTeam = nil
             model.prompts = []
             model.answerNotes = [:]
+            model.unheld = [:]
             scroll(to: 0)
         }
         /// A prompt HQ holds for a seed session, as `hq hook --answer` makes one (T-976).
@@ -449,6 +450,17 @@ enum Snapshot {
                 reset(model)
                 hold(model, "83b6ab7a-8155-40ac-b149-16e2b8313b81", "ExitPlanMode", ["plan":
                     "# Chunk cache eviction\n\nEvict by size, oldest first, once the cache passes its budget.\n\n\(flow)\n\n## Steps\n\n1. Measure the cache's size on each write.\n2. Evict the oldest chunks past **2 GB**.\n3. Log each eviction with its chunk and age.\n\n| Step | Files | Risk |\n|:--|:--|:--|\n| Measure | `cache.rs` | low |\n| Evict | `cache.rs`, `lru.rs` | medium |"])
+            },
+            // A permission HQ doesn't hold (T-985): its description, why, and Focus.
+            Page(name: "modal-unheld-permission", capture: .sheet) { model in
+                reset(model)
+                let id = "5eed0000-0000-4000-8000-00000000000b"
+                if var item = model.session(id) {
+                    item.toolDetail = "Restart the staging API to pick up the new retry budget"
+                    model.put(item)
+                }
+                model.unheld[id] = .oldHook
+                model.open(.session(id))
             },
             Page(name: "modal-answer-permission", capture: .sheet) { model in
                 reset(model)

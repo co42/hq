@@ -502,6 +502,8 @@ final class AppModel {
     var prompts: [PendingPrompt] = []
     /// What the user last answered from HQ, by session, until its turn ends: "Sent: …", or too late, answered in the terminal.
     var answerNotes: [String: AnswerNote] = [:]
+    /// Why HQ lets a session's prompt go to its terminal, while it waits on it.
+    var unheld: [String: UnheldWhy] = [:]
     /// The answer form on screen: its keys, taken before the views (App.swift, handleKey).
     @ObservationIgnored var answerKeys: AnswerKeys?
     var setup = SetupStatus()

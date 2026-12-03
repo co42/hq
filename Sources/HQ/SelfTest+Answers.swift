@@ -195,5 +195,38 @@ extension SelfTest {
         let stopped = await waiter.exit(within: 3)
         check("Stop ends every wait of its session", stopped.exited && stopped.printed.isEmpty && model.prompts.isEmpty)
         _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"\#(id)","cwd":"/tmp","reason":"other"}"#])
+        await unheldChecks(model)
+    }
+
+    /// A prompt HQ doesn't hold: its window says why, its title says only what it asks, and the tool's description shows (T-985).
+    private static func unheldChecks(_ model: AppModel) async {
+        let id = "a115e000-0000-4000-8000-000000000002"
+        let bash = #""tool_name":"Bash","tool_input":{"command":"kubectl delete pod check-xid -n gpu","description":"Delete check pod and uncordon the node"}"#
+        func hook(_ name: String, _ extra: String = "", _ args: [String: String] = [:]) {
+            _ = agent("hook", args.merging(["event": "{\"hook_event_name\":\"\(name)\",\"session_id\":\"\(id)\",\"cwd\":\"/tmp\"\(extra)}"]) { $1 })
+        }
+        hook("SessionStart", #","source":"startup""#, ["ghostty": "true"])
+        hook("PreToolUse", "," + bash)
+        // An old hook: plain `hq hook` on PermissionRequest.
+        hook("PermissionRequest", "," + bash)
+        let item = model.session(id)
+        check("a permission HQ doesn't hold keeps its description, its title only what it asks, and says why (T-985)",
+              item?.status.state == .waiting(.permission) && item?.toolDetail == "Delete check pod and uncordon the node"
+                && item?.toolInput == "kubectl delete pod check-xid -n gpu" && item?.askTitle == "Wants to run Bash"
+                && model.prompt(of: id) == nil && model.unheld[id] == .oldHook,
+              "\(String(describing: item?.askTitle)), \(String(describing: item?.toolDetail)), \(String(describing: model.unheld[id]))")
+        hook("PermissionRequest", "," + bash, ["at": ISO8601DateFormatter().string(from: .now)])
+        check("one asked while HQ wasn't running says so", model.unheld[id] == .wasOff, "\(String(describing: model.unheld[id]))")
+        hook("PostToolUse", #","tool_name":"Bash""#)
+        check("the reason goes once the session no longer waits", model.unheld[id] == nil)
+
+        // Only a Notification: the tool and its description come from its PreToolUse.
+        hook("PreToolUse", "," + bash)
+        hook("Notification", #","notification_type":"permission_prompt","message":"Claude needs your permission to use Bash""#)
+        let notified = model.session(id)
+        check("a permission seen only as a Notification shows its tool and description from its PreToolUse (T-985)",
+              notified?.status.state == .waiting(.permission) && notified?.tool == "Bash" && notified?.toolDetail == "Delete check pod and uncordon the node",
+              "\(String(describing: notified?.tool)), \(String(describing: notified?.toolDetail))")
+        hook("SessionEnd", #","reason":"other""#)
     }
 }

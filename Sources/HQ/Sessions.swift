@@ -77,6 +77,7 @@ extension AppModel {
         if let replaced { carryTasks(from: replaced.id, to: item.id) }
         if !prompts.isEmpty { endPrompts(after: event, of: item) }
         if !answerNotes.isEmpty { clearAnswerNote(after: event) }
+        if unheld[item.id] != nil, !item.status.needsYou { unheld[item.id] = nil }
         if item.status.state == .ended, forgetIfEmpty(item.id) { return }
         watchTitle(of: item)
         TurnWatch.update(self)

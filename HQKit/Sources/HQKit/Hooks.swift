@@ -13,6 +13,8 @@ public struct HookEvent: Sendable, Hashable {
     public var toolName: String?
     /// The tool input in one line: a command, a path, a URL.
     public var toolSummary: String?
+    /// What the tool says it does, as the terminal shows it over a permission (`description`), when it isn't the summary.
+    public var toolDetail: String?
     public var question: String?
     public var options: [String] = []
     public var planPath: String?
@@ -53,6 +55,7 @@ public struct HookEvent: Sendable, Hashable {
         toolName = object["tool_name"] as? String
         let input = object["tool_input"] as? [String: Any]
         toolSummary = Self.summary(input) ?? (object["message"] as? String).flatMap { name == "Elicitation" ? $0 : nil }
+        toolDetail = (input?["description"] as? String).flatMap { $0.isEmpty || $0 == toolSummary ? nil : $0 }
         if let first = (input?["questions"] as? [[String: Any]])?.first {
             question = first["question"] as? String
             options = (first["options"] as? [[String: Any]])?.compactMap { $0["label"] as? String } ?? []
@@ -211,6 +214,7 @@ public struct SessionLive: Sendable, Hashable {
     public var beforeCompact: SessionState?
     public var tool: String?
     public var toolInput: String?
+    public var toolDetail: String?
     public var question: String?
     public var options: [String] = []
     public var planPath: String?
@@ -244,15 +248,18 @@ public struct SessionLive: Sendable, Hashable {
                 planPath = event.planPath
                 wait(.plan, for: event, now)
             default:
-                if !elsewhere(event) { set(.working, now) }
+                guard !elsewhere(event) else { break }
+                // A permission prompt that comes only as a Notification is for this tool.
+                take(event)
+                set(.working, now)
             }
         case "PostToolUse", "PostToolUseFailure":
             if !elsewhere(event) { set(.working, now) }
         case "PermissionRequest", "Elicitation":
             // AskUserQuestion and ExitPlanMode raise one too: they stay a question or a plan.
             guard !state.waitsOnQuestionOrPlan else { break }
-            tool = event.toolName ?? (event.name == "Elicitation" ? "an MCP tool" : nil)
-            toolInput = event.toolSummary
+            take(event)
+            if event.name == "Elicitation" { tool = event.toolName ?? "an MCP tool" }
             wait(.permission, for: event, now)
         case "Notification":
             guard event.notificationType == "permission_prompt", !state.waitsOnQuestionOrPlan,
@@ -285,6 +292,13 @@ public struct SessionLive: Sendable, Hashable {
         status.needsYou ? event.agentID != waiter : status.state == .compacting && event.agentID != nil
     }
 
+    /// The tool an event runs, as a permission names it.
+    private mutating func take(_ event: HookEvent) {
+        tool = event.toolName
+        toolInput = event.toolSummary
+        toolDetail = event.toolDetail
+    }
+
     private mutating func wait(_ reason: WaitReason, for event: HookEvent, _ now: Date) {
         set(.waiting(reason), now)
         waiter = event.agentID
@@ -303,6 +317,7 @@ public struct SessionLive: Sendable, Hashable {
         case .working, .waiting:
             tool = nil
             toolInput = nil
+            toolDetail = nil
             question = nil
             options = []
             set(.idle, now)
@@ -319,6 +334,7 @@ public struct SessionLive: Sendable, Hashable {
         guard status.state == .working, now.timeIntervalSince(status.since) >= grace, now.timeIntervalSince(idle) >= grace else { return false }
         tool = nil
         toolInput = nil
+        toolDetail = nil
         set(.idle, now)
         return true
     }

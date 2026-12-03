@@ -73,6 +73,24 @@ extension AnswerKeys {
     }
 }
 
+/// Why HQ doesn't hold the prompt a session waits on: its window says so, and the terminal answers it.
+enum UnheldWhy: Equatable {
+    /// Its hook is from before HQ answered prompts: a session started before the install.
+    case oldHook
+    /// Asked while HQ wasn't running: the event came back from the spool.
+    case wasOff
+    /// A prompt HQ doesn't answer, or one it couldn't read.
+    case cantAnswer
+
+    var line: String {
+        switch self {
+        case .oldHook: "Started before HQ could answer it: answer in its terminal."
+        case .wasOff: "Asked while HQ wasn't running: answer in its terminal."
+        case .cantAnswer: "HQ can't answer this one: answer in its terminal."
+        }
+    }
+}
+
 /// The line a session's window shows after the user answered from HQ.
 enum AnswerNote: Equatable {
     case sent(String)
