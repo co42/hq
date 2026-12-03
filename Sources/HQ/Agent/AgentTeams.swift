@@ -82,6 +82,10 @@ extension AgentCommands {
         }
         var notes: [String] = []
         if let name {
+            if session.isRunning, model.promptBlocked(session) == nil, name.trimmingCharacters(in: .whitespaces) != session.name,
+               let refused = model.terminalRefusal(session, action: "rename it") {
+                throw AgentError.invalid(refused)
+            }
             if let refused = model.rename(session: session.id, to: name) {
                 throw AgentError.invalid("“\(session.name)” (\(session.id.prefix(8))) can't be renamed now: \(refused)")
             }

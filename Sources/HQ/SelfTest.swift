@@ -587,9 +587,9 @@ enum SelfTest {
     /// A command through the socket's router, as `hq` sends it.
     @discardableResult
     static func agent(_ command: String, _ args: [String: String]) -> JSONObject {
-        // As the socket does: what the call reads of the Archive first, then the call (T-471).
+        // As the socket does: what the call reads from disk first, then the call (T-471).
         let request = JSON.data(["command": command, "args": args])
-        let done = AgentArchive.prepare(request)
+        let done = AgentPrepare.run(request)
         defer { done?() }
         let reply = AgentRouter.handle(request)
         let object = (try? JSONSerialization.jsonObject(with: reply)) as? JSONObject

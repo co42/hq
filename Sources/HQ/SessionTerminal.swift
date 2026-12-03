@@ -1,5 +1,6 @@
 import AppKit
 import HQKit
+import Synchronization
 
 /// Keys HQ types into a session's terminal reach that session's Claude only (T-979): Claude's own record of the card's
 /// pid names the card's session or, with no record, no other open card claims that terminal or pid. Otherwise HQ types
@@ -74,8 +75,54 @@ extension AppModel {
         }
     }
 
+    /// Why `hq` types nothing into the session's terminal, or nil when its Claude runs it: the same rule, from the records
+    /// `ClaudeRecords.prepare` read on the socket's thread. `action`: what the caller can do there itself, "close it".
+    func terminalRefusal(_ item: SessionItem, action: String) -> String? {
+        guard let terminal = terminal(of: item) else { return nil }
+        let runs = terminal.pid.flatMap { Store.isOverridden ? Self.claudeSessionsInTest[$0] : ClaudeRecords.session(of: $0) }
+        guard !terminal.isTheirs(runs) else { return nil }
+        let runner = (runs ?? terminal.claimedBy).flatMap { session($0)?.name }.map { "“\($0)”" } ?? "another session"
+        let tty = terminal.tty.hasPrefix("/dev/") ? String(terminal.tty.dropFirst(5)) : terminal.tty
+        return "“\(item.name)” doesn't run in its terminal: \(tty) runs \(runner); HQ typed nothing. Focus it to \(action) yourself."
+    }
+
     /// A hook event whose pid another open session runs: it takes neither the pid nor the terminal (T-979).
     func pidHolder(_ pid: Int32, besides id: SessionItem.ID, continuing replaced: SessionItem?) -> SessionItem? {
         sessions.first { $0.id != id && $0.id != replaced?.id && $0.pid == pid && $0.isRunning && $0.closedAt == nil }
     }
+}
+
+/// `hq` and the terminal check (T-979): Claude's records, read on the socket's thread before a command that types into a
+/// session runs on the main actor, which then reads them from memory only.
+nonisolated enum ClaudeRecords {
+    /// The records, kept while a command that read them runs.
+    private static let read = Mutex<(holds: Int, records: [Int32: String])>((0, [:]))
+
+    /// The session each running Claude says it runs, for the commands that type into one. Returns what lets them go.
+    static func prepare(_ request: Data) -> (@Sendable () -> Void)? {
+        guard (ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty,
+              let object = try? JSONSerialization.jsonObject(with: request) as? [String: Any],
+              let name = object["command"] as? String else { return nil }
+        let args = object["args"] as? [String: String] ?? [:]
+        guard ["session close", "session clear"].contains(name) || (name == "session edit" && args["name"] != nil) else { return nil }
+        let directory = URL.homeDirectory.appending(path: ".claude/sessions", directoryHint: .isDirectory)
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        let records = files.compactMap { file -> (Int32, String)? in
+            guard file.hasSuffix(".json"), let pid = Int32(file.dropLast(5)),
+                  let id = ClaudeSessionFile.sessionID(directory.appending(path: file).path) else { return nil }
+            return (pid, id)
+        }
+        read.withLock {
+            $0.holds += 1
+            $0.records.merge(records, uniquingKeysWith: { _, new in new })
+        }
+        return {
+            read.withLock {
+                $0.holds -= 1
+                if $0.holds == 0 { $0.records = [:] }
+            }
+        }
+    }
+
+    static func session(of pid: Int32) -> String? { read.withLock { $0.records[pid] } }
 }

@@ -363,7 +363,7 @@ enum AgentCommands {
             try newSessionCommand(args, model)
         },
         AgentCommand(name: "session edit", summary: "Rename a session, or move it under another, as Rename… and Move Under do in HQ (--parent none: the top level; never under its own team). "
-                        + "A running session gets /rename typed at its prompt, so Claude's title and HQ's stay one: one that works or waits on the user is refused; an ended one is renamed in HQ.",
+                        + "A running session gets /rename typed at its prompt, so Claude's title and HQ's stay one: one that works or waits on the user is refused; an ended one is renamed in HQ. One whose terminal runs another session's Claude is refused: HQ types nothing there.",
                      params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name"),
                               .init(name: "name", help: "its new name"),
                               .init(name: "parent", help: "the session it goes under: its id or name; none: the top level")],
@@ -397,7 +397,7 @@ enum AgentCommands {
         AgentCommand(name: "session close", summary: "Close a session you started, or one of theirs, as Close Session does in HQ: its input emptied, /exit typed in its "
                         + "terminal, the terminal closed once Claude quits. Its conversation stays for session resume. One that waits on the user is refused, "
                         + "and one whose Claude runs background tasks (shells, agents, monitors it started in the background) too, unless --force: "
-                        + "quitting stops them. Without --force, it waits a few seconds for Claude to quit and fails if Claude asks about background work instead.",
+                        + "quitting stops them. Without --force, it waits a few seconds for Claude to quit and fails if Claude asks about background work instead. One whose terminal runs another session's Claude fails at once: HQ types nothing there.",
                      params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name: a session under this one"),
                               .init(name: "force", kind: .boolean, help: "close it even with background tasks running: HQ answers Claude's question with Exit and stop tasks")],
                      example: "hq session close 41ccc6", output: sessionOutput + "; note, quitting") { args, model in
@@ -405,7 +405,7 @@ enum AgentCommands {
         },
         AgentCommand(name: "session clear", summary: "Clear the conversation of a session you started, or one of theirs, as Clear Conversation does in HQ: "
                         + "its input emptied and /clear typed at its prompt. It goes on under a new id on the same card, with its name, role, team and "
-                        + "tasks not done; the conversation before stays out of Closed Sessions, where a search finds it. Only at its prompt: one that works or waits on the user is refused.",
+                        + "tasks not done; the conversation before stays out of Closed Sessions, where a search finds it. Only at its prompt: one that works or waits on the user is refused. One whose terminal runs another session's Claude too: HQ types nothing there.",
                      params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name: a session under this one")],
                      example: "hq session clear 41ccc6", output: sessionOutput + "; note") { args, model in
             try clearSessionCommand(args, model)
