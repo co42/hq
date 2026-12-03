@@ -57,8 +57,13 @@ extension AppModel {
 
     /// One with background tasks running asks first, since quitting stops them; `force` restarts it anyway (T-830).
     func restartSession(_ id: String, force: Bool = false) {
-        guard var item = session(id), canChangeRun(item), let pid = item.pid, let tty = item.tty else { return }
+        guard let item = session(id), canChangeRun(item), item.pid != nil else { return }
         if !force, let running = runningBackgroundTasks(id) { return askToStopBackground(item, running: running, restart: true) }
+        whenTheirs(item) { [weak self] in self?.typeRestart(id, force: force) }
+    }
+
+    private func typeRestart(_ id: String, force: Bool) {
+        guard var item = session(id), canChangeRun(item), let pid = item.pid, let tty = item.tty else { return }
         sessionRestarts[pid] = (id, tty)
         item.restarting = true
         put(item)
@@ -85,6 +90,11 @@ extension AppModel {
 
     /// Clear Conversation (T-757): /clear typed at its prompt, its input emptied first. The /clear hooks keep its card.
     func clearConversation(_ id: String) {
+        guard let checked = session(id), canChangeRun(checked) else { return }
+        whenTheirs(checked) { [weak self] in self?.typeClear(id) }
+    }
+
+    private func typeClear(_ id: String) {
         guard let item = session(id), canChangeRun(item), let tty = item.tty else { return }
         AppLog.write("\(id.prefix(8)) \(item.name): clearing its conversation on \(tty)", to: "sessions.log")
         if Store.isOverridden { return ghosttyLog.append("clear the input, then type /clear in \(tty)") }
@@ -109,23 +119,25 @@ extension AppModel {
             return nil
         }
         if let blocked = promptBlocked(item) { return blocked }
-        guard let tty = item.tty, name != item.name else { return nil }
+        guard item.tty != nil, name != item.name else { return nil }
+        whenTheirs(item) { [weak self] in self?.typeRename(id, to: name) }
+        return nil
+    }
+
+    private func typeRename(_ id: String, to name: String) {
+        guard let item = session(id), let tty = item.tty else { return }
         // Shown at once; the transcript's /rename confirms it. No Undo: its Claude keeps the name it was typed.
         var named = item
         named.customName = name
         put(named)
         AppLog.write("\(id.prefix(8)) \(item.name): renaming to \(name) on \(tty)", to: "sessions.log")
-        if Store.isOverridden {
-            ghosttyLog.append("clear the input, then type /rename \(name) in \(tty)")
-            return nil
-        }
+        if Store.isOverridden { return ghosttyLog.append("clear the input, then type /rename \(name) in \(tty)") }
         Task {
             let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
                 do throws(Ghostty.Failure) { return .success(try Ghostty.type("/rename \(name)", tty: tty, clearing: true)) } catch { return .failure(error) }
             }.value
             ghostty { if case .failure(let failure) = typed { throw failure } }
         }
-        return nil
     }
 
     /// Why Rename… is off for a session, or nil: a running one only at its prompt.
