@@ -53,7 +53,12 @@ if [[ " $* " == *" --dev "* && $config == release ]]; then
   build+=(--build-system native -Xswiftc -no-whole-module-optimization -Xswiftc -incremental)
 fi
 build+=(--scratch-path "$scratch")
-$build 2>&1 | grep -E "error|warning|Build complete" | grep -v -e "^\[" -e "--build-system native. has been deprecated" -e "ignoring -incremental" || true
+set +e
+$build 2>&1 | grep -E "error|warning|Build complete" | grep -v -e "^\[" -e "--build-system native. has been deprecated" -e "ignoring -incremental"
+codes=($pipestatus)
+set -e
+# A failed build fails, though an older binary is still there (a cloned build folder).
+(( codes[1] == 0 )) || { echo "build failed: swift build exited ${codes[1]}"; exit 1; }
 bin="$scratch/$config/$name"
 [[ -x "$bin" ]] || { echo "build failed"; exit 1; }
 # swift build can report success while an edited file failed to compile: a second build shows its errors. With none,
