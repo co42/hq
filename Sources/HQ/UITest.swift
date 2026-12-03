@@ -100,7 +100,7 @@ enum UITest {
                 ("quickOpenFocus", quickOpenFocus),
                 ("answerForm", answerForm),
                 ("answerScroll", answerScroll), ("answerFace", answerFace), ("answerQuit", answerQuit), ("answerEscape", answerEscape), ("answerNext", answerNext), ("answerOwn", answerOwn),
-                ("webFind", webFind), ("fileFind", fileFind),
+                ("webFind", webFind), ("fileFind", fileFind), ("webProcessEnds", webProcessEnds),
                 ("sessionStarts", sessionStarts),
                 ("sectionOrder", sectionOrder),
                 ("sessionRestarts", sessionRestarts),
