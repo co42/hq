@@ -1,4 +1,5 @@
 import AppKit
+import WebKit
 
 /// Find in a web page (T-876): ⌘F opens the bar with the keyboard in it, typing marks every match and counts them, ⌘G and
 /// ⇧⌘G move, Return moves on, Escape closes the bar and keeps the window. A PR's page has it too.
@@ -47,6 +48,7 @@ extension UITest {
         await ui.until(2) { !find.shown }
         await check("Escape with the page's keyboard closes the bar too, the window stays", !find.shown && model.modal == .artifact(artifact.id),
                     "\(find.shown) \(String(describing: model.modal))")
+        await revealsMatches(ui, find, page: tallFramePage, kind: "an artifact in a frame as tall as its content", underHeader: false)
 
         guard let pr = (model.github?.items ?? []).first(where: { $0.kind == .pullRequest }) else { return await check("a PR to open", false) }
         model.open(.github(pr.url))
@@ -54,6 +56,9 @@ extension UITest {
         await ui.key("f", .command, code: 3)
         await ui.until(2) { model.pageFind?.shown == true }
         await check("a PR's page has the same find bar", model.pageFind !== find && model.pageFind?.shown == true && ui.anchor("find-bar") != nil)
+        if let prFind = model.pageFind {
+            await revealsMatches(ui, prFind, page: gitHubLikePage, kind: "a PR's page, its blocks drawn as they near", underHeader: true)
+        }
         await ui.key(.escape)
         await ui.until(2) { model.pageFind?.shown == false }
         model.closeModal()
@@ -100,6 +105,12 @@ extension UITest {
         await ui.key(.return)
         await ui.until(2) { find.index == 1 && currentInView() }
         await check("Return goes on, around to the first, back up the page", find.index == 1 && currentInView(), "\(find.status) at \(model.pageOffsets[.file(file.id)] ?? -1)")
+        find.query = ""
+        await ui.type("near the end")
+        await ui.until(2) { find.status == "1 of 1" && (model.pageOffsets[.file(file.id)] ?? 0) > top + 100 && currentInView() }
+        await check("words found only far down: typing them scrolls the page there (T-994)",
+                    find.status == "1 of 1" && (model.pageOffsets[.file(file.id)] ?? 0) > top + 100 && currentInView(),
+                    "\(find.status) at \(model.pageOffsets[.file(file.id)] ?? -1)")
         await ui.key(.escape)
         await ui.until(2) { !find.shown }
         let left = await find.searcher.marks()
@@ -113,6 +124,66 @@ extension UITest {
             UITest.anchors["find-current", default: []].compactMap(\.view).contains { $0.window != nil && !$0.visibleRect.isEmpty }
         }
     }
+
+    /// A long page in the window's web view, three needles in it: the first shows where it is; Return brings the second, far
+    /// below the fold, to the middle of the view, clear of the find bar; ⇧Return the first again, with `underHeader` from
+    /// under the page's sticky header (T-994).
+    private static func revealsMatches(_ ui: Driver, _ find: PageFind, page: String, kind: String, underHeader: Bool) async {
+        guard let searcher = find.web, let web = searcher.web else { return await check("\(kind): a web page", false) }
+        web.loadHTMLString(page, baseURL: nil)
+        await ui.until(5) { !web.isLoading }
+        await ui.settle(0.5)
+        if !find.shown {
+            await ui.key("f", .command, code: 3)
+            await ui.until(2) { find.shown && ui.sheetIsTyping }
+        }
+        find.query = ""
+        await ui.type("needle")
+        func shows() -> Bool {
+            guard let (box, view) = searcher.revealed else { return false }
+            return box.height > 0 && box.minY >= 0 && box.maxY <= view.height - Metric.findBarClearance && box.minX >= 0 && box.maxX <= view.width
+        }
+        func place() -> String { "\(find.status), match at \(String(describing: searcher.revealed))" }
+        await ui.until(3) { find.index == 1 && find.count == 3 && shows() }
+        let top = await scrolled(web)
+        await check("\(kind): typing shows the first match where it is", find.index == 1 && find.count == 3 && shows() && top == 0, "\(place()), scrolled \(top)")
+        await ui.key(.return)
+        await ui.until(3) { find.index == 2 && shows() }
+        let far = await scrolled(web)
+        let middle = searcher.revealed.map { abs($0.box.midY - ($0.view.height - Metric.findBarClearance) / 2) < 40 } ?? false
+        await check("\(kind): Return scrolls to the match far below, in the middle of the page, clear of the find bar",
+                    find.index == 2 && shows() && far > 1000 && middle, "\(place()), scrolled \(far)")
+        if underHeader {
+            _ = try? await web.callAsyncJavaScript("document.getElementById('first').scrollIntoView({ block: 'start', behavior: 'instant' })", arguments: [:], in: nil, contentWorld: .page)
+        }
+        await ui.key(.return, .shift)
+        await ui.until(3) { find.index == 1 && shows() && (searcher.revealed?.box.minY ?? 0) >= 60 }
+        await check("\(kind): ⇧Return brings the first back into view\(underHeader ? ", out from under the page's sticky header" : "")",
+                    find.index == 1 && shows() && (searcher.revealed?.box.minY ?? 0) >= 60, place())
+    }
+
+    /// How far the page has scrolled: the window's, or its farthest scroller's.
+    private static func scrolled(_ web: WKWebView) async -> Double {
+        let script = "return Math.max(scrollY, ...[...document.querySelectorAll('*')].map(e => e.scrollTop))"
+        return ((try? await web.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)) as? NSNumber)?.doubleValue ?? -1
+    }
+
+    /// As GitHub's pages: a sticky header, then blocks drawn only as they near the view (content-visibility), a needle in one.
+    private static let gitHubLikePage: String = {
+        var blocks = ""
+        for block in 1...40 {
+            blocks += "<div class='lazy'>" + (1...15).map { line in block == 30 && line == 8 ? "<p>a needle in a block not drawn yet</p>" : "<p>block \(block), line \(line)</p>" }.joined() + "</div>"
+        }
+        return "<!doctype html><meta charset='utf-8'><style>body { margin: 0; font: 14px sans-serif } header { position: sticky; top: 0; height: 60px;"
+            + " background: #888; z-index: 1 } .lazy { content-visibility: auto; contain-intrinsic-height: auto 1200px } .lazy p { margin: 0; height: 20px }</style>"
+            + "<header>Header</header><p id='first' style='margin: 200px 0 0'>the first needle</p>\(blocks)<p>the last needle</p>"
+    }()
+
+    /// As claude.ai shows an artifact: a frame of another origin, as tall as its content, in a scroller of the page's.
+    private static let tallFramePage = "<!doctype html><meta charset='utf-8'><style>html, body { margin: 0; height: 100% } #scroller { height: 100%; overflow: auto }"
+        + " iframe { display: block; width: 100%; height: 4000px; border: 0 }</style><div id='scroller'><iframe sandbox='allow-scripts' srcdoc=\""
+        + "<body style='margin: 0; font: 15px sans-serif'><p id='first' style='margin: 100px 0 0'>the first needle</p><div style='height: 2600px'></div>"
+        + "<p>a needle far down</p><p>the last needle</p></body>\"></iframe></div>"
 
     /// The find bar floats centered over the window, `Metric.findBarInset` above its foot (T-923); with `page`, that page
     /// runs on under it.
