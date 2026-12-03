@@ -157,6 +157,12 @@ extension UITest {
         }
         model.open(.session(runs))
         await check("one HQ doesn't hold shows its why line", ui.anchor("answer-unheld") != nil, "\(model.session(runs)?.status.state as Any)", within: 3)
+        // Just launched, a prompt the last HQ held may come back: no line sends it to the terminal until then (T-990).
+        model.awaitsHandOver = true
+        await ui.settle()
+        await check("just launched, a waiting session HQ doesn't hold yet shows no terminal line", ui.anchor("answer-unheld") == nil)
+        model.awaitsHandOver = false
+        await check("then its why line shows", ui.anchor("answer-unheld") != nil, within: 3)
     }
 
     /// The next prompt of a session answered from its window replaces the Sent line at once, window open or not, with the
@@ -337,7 +343,7 @@ extension UITest {
         _ = await asking.exit(within: 3)
     }
 
-    /// HQ quits at once with an answered form open and another prompt waiting; the waiting hook exits with nothing.
+    /// HQ quits at once with an answered form open and another prompt waiting, handed to the next HQ.
     static func answerQuit(_ model: AppModel, _ ui: Driver) async {
         let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"
         let question: [String: Any] = ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": false,

@@ -896,9 +896,9 @@ struct SessionModal: View {
             }
             if failed {
                 Text("Answer in its terminal: Focus.").kitType(.secondary).foregroundStyle(.secondary)
-            } else if model.prompt(of: session.id) == nil {
+            } else if model.prompt(of: session.id) == nil, !model.awaitsHandOver {
                 // HQ doesn't hold it: why, and the way to the terminal that does (T-985). A held form says nothing of the
-                // terminal: the header's Focus reaches it.
+                // terminal: the header's Focus reaches it. Just launched, nothing yet: its hook may bring it back (T-990).
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     Text(model.unheld[session.id]?.line ?? "Answer it in its terminal.")
                         .kitType(.secondary).foregroundStyle(.secondary)

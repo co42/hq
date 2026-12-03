@@ -35,8 +35,8 @@ extension SelfTest {
         #"{"hook_event_name":"PermissionRequest","session_id":"\#(session)","cwd":"/tmp","tool_name":"\#(tool)","tool_input":\#(input)}"#
     }
 
-    private static func held(_ model: AppModel, _ session: String) async -> PendingPrompt? {
-        for _ in 0..<100 {
+    private static func held(_ model: AppModel, _ session: String, within seconds: Double = 2) async -> PendingPrompt? {
+        for _ in 0..<Int(seconds * 50) {
             if let prompt = model.prompt(of: session) { return prompt }
             try? await Task.sleep(for: .milliseconds(20))
         }
@@ -171,14 +171,37 @@ extension SelfTest {
             check("a permission's \(answer.line) gives Claude Code its decision (T-976)", shown && sent && right, "shown \(shown), sent \(sent), \(done)")
         }
 
-        // Quit lets every held prompt go: its hook exits with nothing and the terminal answers.
+        // Quit hands every held prompt to the next HQ: its hook waits, asks again, and the new HQ holds it with the
+        // session as it was; this run plays the next HQ (T-990).
+        ask()
+        waiter = Waiter(request(id, "AskUserQuestion", question))
+        if let before = await held(model, id) {
+            let since = model.session(id)?.status.since
+            model.saveForQuit()
+            let handed = model.prompts.isEmpty && PromptWaits.shared.count == 0
+            let quitting = await waiter.exit(within: 0.5)
+            PromptWaits.shared.resume()
+            check("Quit hands every held prompt over: HQ lets it go, its hook keeps waiting for the next HQ (T-990)",
+                  handed && !quitting.exited, "\(quitting)")
+            let again = await held(model, id, within: 4)
+            check("the hook asks the next HQ again: held again, the session as it was (T-990)",
+                  again != nil && again?.id != before.id && model.session(id)?.status.since == since, "\(String(describing: again?.id))")
+            let sent = again.map { model.answer($0.id, with: .answers(["Which budget?": .init(labels: ["Per part"])])) } ?? false
+            let done = await waiter.exit(within: 3)
+            check("an answer from the next HQ reaches the hook that waited across the restart (T-990)",
+                  sent && done.exited && done.printed.contains("Per part"), "\(done)")
+        }
+
+        // A hook whose prompt HQ held came back after its session stopped waiting: not held, it exits with nothing.
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
         if await held(model, id) != nil {
             model.saveForQuit()
-            let quit = await waiter.exit(within: 2)
-            check("Quit lets every held prompt go: its hook exits at once, printing nothing (T-981)",
-                  quit.exited && quit.printed.isEmpty && model.prompts.isEmpty && PromptWaits.shared.count == 0, "\(quit)")
+            PromptWaits.shared.resume()
+            _ = agent("hook", ["event": #"{"hook_event_name":"PostToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"AskUserQuestion","tool_input":\#(question)}"#])
+            let late = await waiter.exit(within: 4)
+            check("a prompt that came back after its session stopped waiting isn't held: its hook exits with nothing (T-990)",
+                  late.exited && late.printed.isEmpty && model.prompt(of: id) == nil, "\(late)")
         }
 
         // Another session's events go through while a prompt waits; a request HQ won't hold exits at once with nothing.

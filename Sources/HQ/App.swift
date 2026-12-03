@@ -82,11 +82,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return NSApp.terminate(nil)
         }
         HangWatch.shared.start()
-        // What sessions did while HQ was off; again a moment later for a hook that just missed the socket.
+        // What sessions did while HQ was off; again a moment later for a hook that just missed the socket, by when the
+        // prompts the last HQ held are back.
         model.replayPendingHooks()
         Task { [weak model] in
             try? await Task.sleep(for: .seconds(3))
             model?.replayPendingHooks()
+            model?.awaitsHandOver = false
         }
         // The plugin, Ghostty access and the vault: the setup sheet until all three are ready.
         if !Store.isOverridden {

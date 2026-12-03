@@ -67,6 +67,7 @@ enum AgentCLI {
 
     /// `hq hook --answer`, on PermissionRequest: forwards the event as `hook` does, then waits for the user's answer from
     /// HQ and prints it. HQ off, or no reply within 1 s, or HQ won't answer: nothing printed, the terminal's dialog answers.
+    /// HQ quit with it held: it waits for the next HQ and asks again, up to `reconnectFor`.
     private static func hookAnswer() {
         let input = FileHandle.standardInput.readDataToEndOfFile() // io: ok the hq command, not the app
         var args = ["event": String(decoding: input, as: UTF8.self), "answer": "true"]
@@ -76,12 +77,38 @@ enum AgentCLI {
             args["ghostty"] = claude.inGhostty ? "true" : "false"
         }
         do {
-            guard let answer = try AgentSocket.waitForAnswer(JSON.data(["command": "hook", "args": args]), first: 1) else { return }
-            FileHandle.standardOutput.write(answer)
+            var waited = try AgentSocket.waitForAnswer(JSON.data(["command": "hook", "args": args]), first: 1)
+            if case .handedOver = waited { waited = reconnect(args) }
+            if case .answer(let answer) = waited { FileHandle.standardOutput.write(answer) }
         } catch let error as AgentError where error.message == AgentSocket.notRunning {
             args["answer"] = nil
             spool(args)
         } catch {}
+    }
+
+    /// How long a hook whose HQ quit waits for the next one: a restart, or a quit, an install and a reopen.
+    static let reconnectFor: TimeInterval = 600
+
+    /// HQ quit with the prompt held: every second, the request again (`again`) to the next HQ, never launching it. Its
+    /// reply holds it again, or not (the terminal answered meanwhile); no HQ in time, nothing.
+    private static func reconnect(_ args: [String: String]) -> AgentSocket.Waited {
+        var args = args
+        args["again"] = "true"
+        let request = JSON.data(["command": "hook", "args": args])
+        let end = Date.now.addingTimeInterval(reconnectFor)
+        while Date.now < end {
+            Thread.sleep(forTimeInterval: 1)
+            // Its Claude, or whoever ran it, is gone: nothing left to answer.
+            if getppid() == 1 || args["pid"].flatMap(Int32.init).map({ kill($0, 0) != 0 }) == true { return .nothing }
+            guard let waited = try? AgentSocket.waitForAnswer(request, first: 5) else { continue }
+            if case .handedOver = waited { continue }
+            return waited
+        }
+        if !Store.isOverridden {
+            AppLog.record("answers: HQ never came back in \(Int(reconnectFor / 60)) minutes, a prompt it held is the terminal's", at: .now,
+                          in: URL.libraryDirectory.appending(path: "Logs/HQ/sessions.log"))
+        }
+        return .nothing
     }
 
     /// HQ is off: the event waits in `pending-hooks.jsonl` for its next launch, under a size cap.

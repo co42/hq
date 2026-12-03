@@ -145,6 +145,7 @@ nonisolated enum AgentSocket {
                 DispatchQueue.main.async { MainActor.assumeIsolated { AgentRouter.model?.dropPrompt(claimed.id, why: "its hook hung up") } }
             }
             if let answer { write(client, answer + Data("\n".utf8)) }
+            claimed.written.signal()
         }
         close(client)
     }
@@ -169,9 +170,18 @@ nonisolated enum AgentSocket {
         try exchange(request, timeout: seconds)
     }
 
+    /// What a hook waiting on HQ got.
+    enum Waited {
+        /// The decision to print for Claude Code.
+        case answer(Data)
+        /// Nothing to print: HQ won't answer, ended the wait or crashed.
+        case nothing
+        /// HQ quit with the prompt held, an empty line: the next HQ takes it back.
+        case handedOver
+    }
+
     /// `hq hook --answer`: the reply within `first` seconds, then, when it says to wait, the answer with no timeout.
-    /// Nil: nothing to print (HQ won't answer, ended the wait, quit or crashed).
-    static func waitForAnswer(_ request: Data, first seconds: Int) throws -> Data? {
+    static func waitForAnswer(_ request: Data, first seconds: Int) throws -> Waited {
         let client = socket(AF_UNIX, SOCK_STREAM, 0)
         guard client >= 0 else { throw AgentError.unavailable("no socket") }
         defer { close(client) }
@@ -185,11 +195,11 @@ nonisolated enum AgentSocket {
         setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         write(client, request + Data("\n".utf8))
         var lines = LineReader(socket: client)
-        guard let first = lines.next(), PromptWaits.waitID(in: first) != nil else { return nil }
+        guard let first = lines.next(), PromptWaits.waitID(in: first) != nil else { return .nothing }
         var forever = timeval(tv_sec: 0, tv_usec: 0)
         setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &forever, socklen_t(MemoryLayout<timeval>.size))
-        guard let answer = lines.next(), !answer.isEmpty else { return nil }
-        return answer
+        guard let answer = lines.next() else { return .nothing }
+        return answer.isEmpty ? .handedOver : .answer(answer)
     }
 
     /// Lines from a socket, keeping what came after a line for the next.
