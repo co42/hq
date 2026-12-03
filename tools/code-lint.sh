@@ -19,7 +19,7 @@ src=${0:A:h:h}/Sources/HQ
 find $src -name '*.swift' -print0 | xargs -0 perl -ne '
   BEGIN { $count = 0 }
   my $kit = $ARGV =~ m{/DesignKit/};
-  my $tests = $ARGV =~ m{/(UITest|SelfTest|Snapshot|SeedData)\.swift$};
+  my $tests = $ARGV =~ m{/(?:UITest|SelfTest|Snapshot|SeedData)(?:\+[^/]*)?\.swift$};
   my $markdown = $ARGV =~ m{/Views/Markdown(?:Surface|View|Editor)\.swift$|/(?:UITest|SelfTest)[^/]*\.swift$};
   my $textLink = $ARGV =~ m{/(?:LinkText|MarkdownTable)\.swift$};
   if (!/lint: ok/ && !/^\s*\/\//) {
