@@ -81,6 +81,8 @@ failures=$HOME/Library/Developer/HQ/gate-failures.tsv
 cd $here
 build=(./build.sh --dev)
 [[ $mode == fast ]] && build+=(--debug)
+# The tree as built and checked: the stamp is for it, not for an edit made during the run.
+tools/stamp.sh hash >| $logs/hash
 step build $build
 step unit nice -n 10 swift test --package-path HQKit --scratch-path ~/Library/Developer/HQ/kit-build
 step grid-lint tools/grid-lint.sh
@@ -191,7 +193,7 @@ fi
 print "TOTAL $(( SECONDS - started ))s ($mode), $(printf '%.1f' $used) cores$( (( waited )) && print -n ", after ${waited}s waiting for the test lock")"
 
 if (( ! failed )) && [[ $mode == release ]]; then
-  tools/stamp.sh write
+  tools/stamp.sh write $(<$logs/hash)
   print "STAMP the release gate passed: ./build.sh may install this tree"
 fi
 exit $failed
