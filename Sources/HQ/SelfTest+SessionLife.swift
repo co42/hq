@@ -164,6 +164,34 @@ extension SelfTest {
         AppModel.claudeRunsInTest = false
         model.sessions.removeAll { $0.id == id }
 
+        // A resume (T-1000): its watch waits on the tab it opened, never on the tty its previous tab had, which another
+        // session may run on now; and it types nothing into a tty an open card claims.
+        let resumed = "c2a00001-0000-4000-8000-000000000002", holder = "c2a00001-0000-4000-8000-000000000003"
+        let old = "/dev/ttys094", fresh = "/dev/ttys095"
+        model.put(SessionItem(id: resumed, customName: "Resumed", status: SessionStatus(state: .ended, since: .now), cwd: "/tmp", repo: "",
+                              branch: "", started: .now, tty: old, order: model.nextGridOrder, closedAt: .now))
+        model.put(SessionItem(id: holder, customName: "On its old tty", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "",
+                              branch: "", started: .now, tty: old, order: model.nextGridOrder))
+        AppModel.newTabTTYInTest = fresh
+        defer { AppModel.newTabTTYInTest = nil }
+        let into = { (tty: String) in model.ghosttyLog.filter { $0 == "type again cd '/tmp' && claude --resume \(resumed) in \(tty)" }.count }
+        model.resume(resumed)
+        await expect("a resume's card takes its new tab's tty, and at the deadline its command is typed again there", into(fresh) == 1
+                     && model.session(resumed)?.tty == fresh, "\(model.session(resumed)?.tty ?? "-") \(model.ghosttyLog.suffix(2))")
+        await expect("never into the tty its previous tab had", model.session(resumed)?.startTrouble == .didntStart && into(old) == 0,
+                     "\(model.ghosttyLog.suffix(3))")
+        model.put(SessionItem(id: holder, customName: "On its new tty", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "",
+                              branch: "", started: .now, tty: fresh, order: model.nextGridOrder))
+        if var item = model.session(resumed) {
+            item.status = SessionStatus(state: .ended, since: .now)
+            item.startTrouble = nil
+            model.put(item)
+        }
+        model.resume(resumed)
+        await expect("a tab whose tty an open card claims gets nothing typed again: Didn't start", model.session(resumed)?.startTrouble == .didntStart
+                     && into(fresh) == 1, "\(model.ghosttyLog.suffix(3))")
+        model.sessions.removeAll { [resumed, holder].contains($0.id) }
+
         // A second HQ asks the socket before it binds (T-715): this one answers on its own; nothing does on a dead path.
         let socket = AgentSocket.path
         let answered = await Task.detached { AgentSocket.answer(on: socket) }.value
