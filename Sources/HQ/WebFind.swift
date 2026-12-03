@@ -16,6 +16,9 @@ final class WebFind: PageSearcher {
     private var position = -1
     /// Where the last match shown ended, in the page's view, and that view's size: for the UI test.
     private(set) var revealed: (box: CGRect, view: CGSize)?
+    /// Whether a match is being brought into view, and how many came there: for the UI test.
+    private(set) var revealing = false
+    private(set) var reveals = 0
 
     private struct Frame {
         let id: String
@@ -64,7 +67,7 @@ final class WebFind: PageSearcher {
             start += matches
         }
         keep(found, of: seen)
-        if let holder { await reveal(holder.local, in: holder.frame) }
+        if let holder, !Task.isCancelled { await reveal(holder.local, in: holder.frame) }
         let count = counts.reduce(0, +)
         position = count > 0 ? min(max(shown, 0), count - 1) : -1
         return (position + 1, count)
@@ -94,16 +97,19 @@ final class WebFind: PageSearcher {
         let foot = Double(Metric.findBarClearance)
         var holder = frame
         revealed = nil
+        revealing = true
         var box = await reply(holder, "return window.__hqFind?.id === id ? window.__hqFind.reveal(current, foot) : null",
                               ["current": match, "foot": foot])
         defer {
+            revealing = false
             if holder.info.isMainFrame, let box, box.count == 6 {
                 revealed = (CGRect(x: box[2], y: box[0], width: box[3] - box[2], height: box[1] - box[0]), CGSize(width: box[4], height: box[5]))
+                reveals += 1
             }
         }
         // A frame's size finds it in the one that holds it; a few levels at most.
         for _ in 0..<4 {
-            guard let shown = box, shown.count == 6, !holder.info.isMainFrame else { return }
+            guard let shown = box, shown.count == 6, !holder.info.isMainFrame, !Task.isCancelled else { return }
             var outer: (Frame, [Double])?
             for other in frames where other.id != holder.id {
                 let script = "return window.__hqFind?.id === id ? window.__hqFind.host(box, width, height, foot) : null"
@@ -114,6 +120,13 @@ final class WebFind: PageSearcher {
             }
             guard let outer else { return }
             (holder, box) = outer
+        }
+    }
+
+    /// Every frame stops bringing its match into view, at once: a reveal still running waits on no answer.
+    func supersede() {
+        for frame in frames {
+            web?.evaluateJavaScript("window.__hqFind?.supersede()", in: frame.info, in: Self.world, completionHandler: nil)
         }
     }
 
@@ -173,8 +186,25 @@ final class WebFind: PageSearcher {
     /// CSS Custom Highlight API, the one shown selected when the frame can't mark.
     private static let frameScript = """
         (() => {
-          const S = window.__hqFind = { id: Math.random().toString(36).slice(2) + Date.now().toString(36), ranges: [], query: "" };
+          // `gen` counts the ops: a reveal stops when a newer one comes.
+          const S = window.__hqFind = { id: Math.random().toString(36).slice(2) + Date.now().toString(36), ranges: [], query: "", gen: 0, flashes: 0 };
+          S.supersede = () => { S.gen++; };
           const unmark = () => { try { CSS.highlights.delete("hq-find"); CSS.highlights.delete("hq-find-current"); } catch (e) {} };
+          // Repaints the whole view: WebKit leaves the edges of a removed mark painted where text sits between pixels. The
+          // page's background, nudged by an alpha no eye sees, for a frame.
+          const repaint = () => {
+            const root = document.documentElement, own = getComputedStyle(root);
+            const html = own.backgroundColor !== "rgba(0, 0, 0, 0)" || own.backgroundImage !== "none" || !document.body;
+            const color = html ? own.backgroundColor : getComputedStyle(document.body).backgroundColor;
+            if (!/^rgba?\\(/.test(color)) return;
+            const [r, g, b, a = 1] = color.match(/[\\d.]+/g).map(Number);
+            try {
+              if (!S.flash) { S.flash = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, S.flash]; }
+              const flash = ++S.flashes;
+              S.flash.replaceSync(`${html ? "html" : "body"} { background-color: rgba(${r}, ${g}, ${b}, ${a > 0.5 ? a - 0.002 : a + 0.002}) !important }`);
+              later().then(() => { if (S.flashes === flash) S.flash.replaceSync(""); });
+            } catch (e) {}
+          };
           const find = (query, limit) => {
             const shown = new Map();
             const visible = el => {
@@ -205,8 +235,11 @@ final class WebFind: PageSearcher {
             S.query = query;
           };
           S.run = (op, query, current, limit, all, shown) => {
+            S.gen++;
+            const marked = S.marked;
             unmark();
-            if (op === "clear") { S.ranges = []; S.query = ""; return 0; }
+            S.marked = false;
+            if (op === "clear") { S.ranges = []; S.query = ""; if (marked) repaint(); return 0; }
             if (!S.sheet) {
               try {
                 S.sheet = new CSSStyleSheet();
@@ -215,14 +248,17 @@ final class WebFind: PageSearcher {
               } catch (e) {}
             }
             if (op === "find" || query !== S.query || S.ranges.some(r => !r.startContainer.isConnected)) find(query, limit);
-            if (!S.ranges.length) return 0;
             const range = S.ranges[current];
-            try {
-              CSS.highlights.set("hq-find", new Highlight(...S.ranges));
-              if (range) CSS.highlights.set("hq-find-current", new Highlight(range));
-            } catch (e) {
-              if (range) { const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); }
+            if (S.ranges.length) {
+              try {
+                CSS.highlights.set("hq-find", new Highlight(...S.ranges));
+                if (range) CSS.highlights.set("hq-find-current", new Highlight(range));
+                S.marked = true;
+              } catch (e) {
+                if (range) { const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); }
+              }
             }
+            if (marked) repaint();
             return S.ranges.length;
           };
           // After the page draws again, or 100 ms in a window that doesn't draw.
@@ -275,10 +311,12 @@ final class WebFind: PageSearcher {
           S.reveal = async (current, foot) => {
             const range = S.ranges[current], element = range?.startContainer.parentElement;
             if (!element) return null;
+            const gen = S.gen;
             for (let round = 0; round < 6 && !shows(range.getBoundingClientRect(), element, foot); round++) {
               const laid = range.getBoundingClientRect();
               if (!center(element, () => measure(range), foot) && (laid.width || laid.height)) break;
               await later();
+              if (S.gen !== gen) return null;
             }
             return answer(measure(range));
           };
@@ -293,9 +331,11 @@ final class WebFind: PageSearcher {
               const x = outer.left + frame.clientLeft + parseFloat(style.paddingLeft), y = outer.top + frame.clientTop + parseFloat(style.paddingTop);
               return new DOMRect(x + box[2], y + box[0], box[3] - box[2], box[1] - box[0]);
             };
+            const gen = S.gen;
             for (let round = 0; round < 3 && !shows(place(), frame, foot); round++) {
               if (!center(frame, place, foot)) break;
               await later();
+              if (S.gen !== gen) return null;
             }
             return answer(place());
           };

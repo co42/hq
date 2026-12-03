@@ -57,10 +57,11 @@ final class PageFind {
     /// A new page, a frame that loaded, a note changed: its matches are found again.
     func pageChanged() { if shown, !query.isEmpty { run(.search) } }
 
-    /// One run at a time: a run the next one replaced is skipped, or ends before the next starts.
+    /// One run at a time: a run the next one replaced is skipped, or ends before the next starts, its match left where it is.
     private func run(_ op: FindOp) {
         let before = running
         before?.cancel()
+        searcher.supersede()
         let query = query
         running = Task { [weak self, searcher] in
             await before?.value
@@ -71,6 +72,9 @@ final class PageFind {
             moves += 1
         }
     }
+
+    /// Waits for the last op to end, its match brought into view: for the UI test.
+    func finished() async { await running?.value }
 
     /// "2 of 14", "Not found", or nothing before a word is typed.
     var status: String {
@@ -100,6 +104,12 @@ protocol PageSearcher: AnyObject {
     func focusPage()
     /// How many matches are marked, and how many apart as the one shown: what the user sees highlighted.
     func marks() async -> (all: Int, current: Int)
+    /// A newer op is coming: a match still being brought into view stays where it is.
+    func supersede()
+}
+
+extension PageSearcher {
+    func supersede() {}
 }
 
 /// Where `query` is in `text`, without case, one after the other: the same matches counted and marked (T-922).
