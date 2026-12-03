@@ -94,8 +94,19 @@ enum Snapshot {
                 for team in views(TeamCardView.self, in: root) { team.draggingExited(nil) }
             }
             model.openTeam = nil
+            model.prompts = []
+            model.answerNotes = [:]
             scroll(to: 0)
         }
+        /// A prompt HQ holds for a seed session, as `hq hook --answer` makes one (T-976).
+        func hold(_ model: AppModel, _ session: String, _ tool: String, _ input: [String: Any], suggestions: [[String: Any]]? = nil) {
+            var event: [String: Any] = ["hook_event_name": "PermissionRequest", "session_id": session, "cwd": "/tmp", "tool_name": tool, "tool_input": input]
+            if let suggestions { event["permission_suggestions"] = suggestions }
+            guard let data = try? JSONSerialization.data(withJSONObject: event), let prompt = PendingPrompt(event: data) else { return }
+            model.prompts = [prompt]
+            model.open(.session(session))
+        }
+        let flow = "```mermaid\ngraph LR\n  part[Upload part] -->|503| budget{Budget left?}\n  budget -->|yes| part\n  budget -->|no| fail[Return the error]\n```"
         let pr = "https://github.com/acme/registry/pull/418"
         return [
             Page(name: "cockpit") { reset($0) },
@@ -411,6 +422,40 @@ enum Snapshot {
             Page(name: "modal-session-ping", capture: .sheet) { model in reset(model); if let pinged = model.sessions.first(where: { $0.ping != nil }) { model.open(.session(pinged.id)) } },
             Page(name: "modal-session-question", capture: .sheet) { reset($0); $0.open(.session("250a8563-5c74-4592-a463-b41398dc5b55")) },
             Page(name: "modal-session-plan", capture: .sheet) { reset($0); $0.open(.session("83b6ab7a-8155-40ac-b149-16e2b8313b81")) },
+            // The answer forms (T-976): a question with tabs, a diagram and previews; a multi-select one; a plan; a permission.
+            Page(name: "modal-answer-question", capture: .sheet) { model in
+                reset(model)
+                hold(model, "250a8563-5c74-4592-a463-b41398dc5b55", "AskUserQuestion", ["questions": [
+                    ["question": "Which **retry budget** should uploads share?\n\n\(flow)", "header": "Budget", "multiSelect": false, "options": [
+                        ["label": "Per upload (Recommended)", "description": "One budget of 3 for every part of an upload: a slow part can't starve the others.",
+                         "preview": "```swift\nlet budget = RetryBudget(attempts: 3)\nfor part in upload.parts {\n    try await part.send(within: budget)\n}\n```"],
+                        ["label": "Per part", "description": "3 attempts for each part, as today.",
+                         "preview": "```swift\nfor part in upload.parts {\n    try await part.send(attempts: 3)\n}\n```"],
+                        ["label": "None", "description": "Fail the upload on the first `503`."]]],
+                    ["question": "Which sizes get the budget?", "header": "Sizes", "multiSelect": true, "options": [
+                        ["label": "Small", "description": "Under 8 MB"], ["label": "Large", "description": "8 MB and up"]]]]])
+            },
+            Page(name: "modal-answer-multi", capture: .sheet) { model in
+                reset(model)
+                hold(model, "250a8563-5c74-4592-a463-b41398dc5b55", "AskUserQuestion", ["questions": [
+                    ["question": "Which checks should run before a release?", "header": "Checks", "multiSelect": true, "options": [
+                        ["label": "Unit tests", "description": "HQKit's, in seconds."],
+                        ["label": "UI test", "description": "Real clicks into a test copy, about a minute."],
+                        ["label": "Perf budgets", "description": "Launch and scroll times on a copy of the store."]]],
+                    ["question": "Who reviews?", "header": "Review", "multiSelect": false, "options": [
+                        ["label": "Me", "description": ""], ["label": "Nobody", "description": ""]]]]])
+            },
+            Page(name: "modal-answer-plan", capture: .sheet) { model in
+                reset(model)
+                hold(model, "83b6ab7a-8155-40ac-b149-16e2b8313b81", "ExitPlanMode", ["plan":
+                    "# Chunk cache eviction\n\nEvict by size, oldest first, once the cache passes its budget.\n\n\(flow)\n\n## Steps\n\n1. Measure the cache's size on each write.\n2. Evict the oldest chunks past **2 GB**.\n3. Log each eviction with its chunk and age.\n\n| Step | Files | Risk |\n|:--|:--|:--|\n| Measure | `cache.rs` | low |\n| Evict | `cache.rs`, `lru.rs` | medium |"])
+            },
+            Page(name: "modal-answer-permission", capture: .sheet) { model in
+                reset(model)
+                hold(model, "5eed0000-0000-4000-8000-00000000000b", "Bash",
+                     ["command": "kubectl rollout restart deploy/registry-api -n registry-staging", "description": "Restart the staging API to pick up the new retry budget"],
+                     suggestions: [["type": "addRules", "rules": [["toolName": "Bash", "ruleContent": "kubectl rollout restart:*"]], "behavior": "allow", "destination": "localSettings"]])
+            },
             Page(name: "modal-file", capture: .sheet) { model in reset(model); if let file = model.files.first { model.open(.file(file.id)) } },
             Page(name: "modal-file-edit", capture: .sheet) { model in
                 reset(model)

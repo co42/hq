@@ -80,6 +80,17 @@ enum AnswerNote: Equatable {
     case late
 }
 
+extension PendingPrompt {
+    /// The needs-you box's title over its form: what it asks, never the text the form shows below it.
+    var title: String {
+        switch kind {
+        case .question: questions.count > 1 ? "Asks \(questions.count) questions" : "Asks"
+        case .plan: "Plan ready for review"
+        case .permission: "Wants to run \(toolName)"
+        }
+    }
+}
+
 extension PromptAnswer {
     /// "Per upload · S, L", "Approved", "Denied: keep out/".
     var line: String {

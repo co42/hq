@@ -843,7 +843,7 @@ struct SessionModal: View {
     private func needsYouBox(_ session: SessionItem) -> some View {
         let failed = session.status.state == .failed
         VStack(alignment: .leading, spacing: Space.sm) {
-            Text(session.reason ?? session.status.title)
+            Text(model.prompt(of: session.id)?.title ?? session.reason ?? session.status.title)
                 .kitType(.titleStrong)
                 .foregroundStyle(failed ? Ink.failedText : Ink.needsYouText)
             switch session.status.state {
