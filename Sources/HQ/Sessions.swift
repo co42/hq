@@ -99,7 +99,7 @@ extension AppModel {
         }
         // Done on the terminal the user looks at: read, once Ghostty says which it is, off the main thread.
         if event.name == "Stop", item.status.unread, item.tty != nil, setup.ghosttyAllowed, Ghostty.inFront { checkFocusedTerminal() }
-        if let published = event.artifact { capture(published, from: item) }
+        if let published = event.artifact { capture(published, from: item, at: event.at ?? .now) }
         if !event.pullRequests.isEmpty { pollGitHubSoon() }
         // After put: a process that already exited ends the stored session.
         if let pid = event.pid, event.name != "SessionEnd" { watch(pid) }
@@ -110,7 +110,7 @@ extension AppModel {
         var item = stored
         for url in event.pullRequests where !item.links.contains(url) { item.links.append(url) }
         put(item)
-        if let published = event.artifact { capture(published, from: item) }
+        if let published = event.artifact { capture(published, from: item, at: event.at ?? .now) }
         if !event.pullRequests.isEmpty { pollGitHubSoon() }
     }
 
@@ -204,8 +204,8 @@ extension AppModel {
 
     var nextGridOrder: Double { (sessions.map(\.order).max() ?? 0) + 1 }
 
-    /// A page the session published: linked to the session, and to its task when it works on exactly one.
-    func capture(_ published: PublishedArtifact, from session: SessionItem) {
+    /// A page the session published: linked to the session, and to its task when it works on exactly one; published again, dated again.
+    func capture(_ published: PublishedArtifact, from session: SessionItem, at date: Date) {
         guard let url = URL(string: published.url) else { return }
         let file = published.file.map { $0.hasPrefix("/") || $0.hasPrefix("~") ? $0 : (session.cwd as NSString).appendingPathComponent($0) }
         // The page's own title, read off the main thread, wins over the one Claude gave.
@@ -218,12 +218,15 @@ extension AppModel {
         }
         let title = published.title
         if let index = artifacts.firstIndex(where: { $0.id == url }) {
-            if file == nil, let title, artifacts[index].title != title { artifacts[index].title = title }
+            var known = artifacts[index]
+            if file == nil, let title { known.title = title }
+            known.published = max(known.published, date)
+            if known != artifacts[index] { artifacts[index] = known }
             return
         }
         let name = title ?? file.map { (($0 as NSString).lastPathComponent as NSString).deletingPathExtension } ?? url.lastPathComponent
         let worksOn = tasks(of: session.id)
-        var artifact = ArtifactItem(id: url, title: name, session: session.id, published: .now, tasks: worksOn.count == 1 ? [worksOn[0].id] : [])
+        var artifact = ArtifactItem(id: url, title: name, session: session.id, published: date, tasks: worksOn.count == 1 ? [worksOn[0].id] : [])
         // A page for a task is in the task's project.
         artifact.project = project(ofTask: artifact.tasks.first)
         artifacts.append(artifact)

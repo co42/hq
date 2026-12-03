@@ -43,7 +43,7 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
 | Transcripts ✅ | `~/.claude/projects/<cwd with non-alphanumerics → '-'>/<session_id>.jsonl`, with `custom-title` and `ai-title` entries. The format is internal: best effort |
 | Vault ✅ | Bases and the tag pane are on. Claude-written notes already live in `work/claude/` as `YYYY-MM-DD - Title.md` with front matter `title, date, tags, status`, Mermaid in the body. hq follows that convention |
 | bama ✅ | Template: Swift package (app, Kit, tests), `build.sh` → signed `.app`, snapshot mode (PNG per page, light and dark), `--selftest`, `Space` 4 pt grid with a lint and layout probes. `agent-cli` adds the socket CLI linked to `~/.local/bin` |
-| Artifact tool ✅ | Named `Artifact`; its PostToolUse response holds the page's `https://claude.ai/artifact/<id>` URL |
+| Artifact tool ✅ | Named `Artifact`; its PostToolUse response holds the page's `https://claude.ai/artifact/<id>` URL. Since 2026-12-02 sessions publish through the artifacts connector instead (`mcp__claude-artifacts__publish_files`, `publish_version`, `edit_version`, `create_from_type`): its response is content blocks, the first one's text JSON with `url` and `title` |
 | Test runs ✅ | Beside a running HQ, SwiftUI doesn't open a second copy's `Window` at launch: test runs open it through Window › HQ, with `-ApplePersistenceIgnoreState YES`. macOS hands synthetic clicks to an `NSTableView` only in the active app, so a background UI test reports those checks as SKIP. An inactive app has no key window, so AppKit offers a key to the menu bar before the window's views, and SwiftUI leaves a background app's menu items with the keys they had: a background copy's key monitor hands each key to the window's views first, after the keys HQ takes itself, as an active app does (2026-12-01, T-866; one monitor: macOS runs local monitors in no set order, T-889) |
 | AppKit in a SwiftUI page ✅ | An `NSTableView` with no scroll view of its own, inside SwiftUI's `ScrollView`, draws only the rows on screen and takes the click that activates the window. SwiftUI's `List` refused that click. Rows it keeps outside the visible rect must be refreshed too, or they show stale content when scrolled back |
 | GitHub ✅ | `gh auth token` works; the real query returns review requests, the user's PRs and linked items. The API rejects a query with an unused fragment |
@@ -136,7 +136,7 @@ You lead a story: the task you were given and everything under it. …
 
 ### File and artifact
 
-Files are notes under `<vault>/hq/files/` with `sessions:` and `tasks:` in their front matter. Artifacts (`ArtifactRecord`) hold the URL, title, session and `tasks`. A file written or an artifact published by a session is linked to the session, and to its task when it works on exactly one.
+Files are notes under `<vault>/hq/files/` with `sessions:` and `tasks:` in their front matter. Artifacts (`ArtifactRecord`) hold the URL, title, session and `tasks`. A file written or an artifact published by a session is linked to the session, and to its task when it works on exactly one. HQ learns of an artifact from the PostToolUse of a publish: the Artifact tool's, or one of the artifacts connector's publishing tools (`PublishedArtifact`, HQKit); the connector's reads, lists, deletes, assets and database never make one. A publish of a known artifact dates it again and takes its new title. `hq task link` of a claude.ai artifact HQ doesn't know records it, linked to that task (titled by its id until its page is shown).
 
 ### Projects
 
@@ -217,7 +217,7 @@ hq task unarchive T-n                         # an archived story back, first in
 hq task edit T-n [--title …] [--body - [--force]] [--section S --body - | --section S --clear] [--clear] [--replace old --with new] [--project p] [--add-tag t] [--remove-tag t] [--parent T-m|none]
 hq task tick T-n "start of the item" [--untick]   # one checklist item; prints "2 of 4 ticked"
 hq task show T-n [T-m …] [--deep|--brief|--body]  # parents, reminders, description, subtasks (--deep: their descriptions), links; no paths
-hq task link T-n <url | T-m | session id | note name>
+hq task link T-n <url | T-m | session id | note name>   # a claude.ai artifact HQ doesn't know is recorded as one
 hq task unlink T-n <the same item>
 hq task delete T-n [--yes]                     # with its subtasks, to the Trash; without --yes: what it would delete; a note that won't go fails it, nothing deleted
 hq task history T-n                            # what sessions changed in it through hq, the last 7 days

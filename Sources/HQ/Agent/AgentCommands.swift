@@ -171,6 +171,7 @@ enum AgentCommands {
             return ["reverted": keys, "text": "Undid \(what):\n" + lines.joined(separator: "\n")]
         },
         AgentCommand(name: "task link", summary: "Link a task to a PR or issue URL, any web page, another task, a session, a file or an artifact: it shows on the task's card. "
+                        + "A claude.ai artifact HQ doesn't know yet is recorded as one. "
                         + "--blocked-by T-34: it can't go on until T-34 is done. --after T-34: it comes after T-34, the order you mean; nothing moves.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"),
                               .init(name: "item", positional: true, help: "a URL, T-34, a session id, or a file name"),
@@ -614,6 +615,11 @@ enum AgentCommands {
 
     /// A URL, a session id or a file, linked to a task.
     private static func linkItem(_ ref: String, to id: Int, _ model: AppModel) throws {
+        // A claude.ai artifact HQ didn't capture is recorded as one, in the task's project.
+        if let url = AppModel.artifactURL(ref), !model.artifacts.contains(where: { $0.id == url }) {
+            model.importArtifact(url, title: "", task: id)
+            return
+        }
         let route = try item(ref, model)
         guard route != .task(id) else { throw AgentError.usage("a task can't link to itself") }
         model.link(route, to: id)
