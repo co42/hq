@@ -4,7 +4,9 @@
 
 - A permission waiting while HQ quits or restarts is answered from the HQ that comes back: its hook waits for it, up to 10 minutes, and the terminal keeps its dialog. From the second restart after this install (hooks already waiting run the old code).
 - A permission offers what the terminal offers: Always Allow whenever Claude Code suggests one, folders included, with a line saying what it allows; Allow, Switch to Auto Mode, unless the session is in auto mode already.
+- Tasks: a story is one card, its own row bare at its top and its subtasks' cards indented inside, as a subtask's subtasks are; folded, a single card.
 - An open team floats over the sections below again; Sessions' cards no longer show under a pinned header.
+- `hq task tick|edit|link|block --not-mine` says when the session still isn't on the task, and how to take it.
 
 ## v21 · 2026-12-03 · Answers from HQ (plugin 21)
 
