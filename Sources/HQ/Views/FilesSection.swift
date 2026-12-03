@@ -265,7 +265,7 @@ extension AppModel {
                                     published: published ?? .now, tasks: task.map { [$0] } ?? [])
         artifact.project = project(ofTask: task)
         artifacts.append(artifact)
-        adoptArtifactLinks(only: [url], archived: true)
+        adoptArtifactLinks(only: [url])
         return artifacts.first { $0.id == url } ?? artifact
     }
 

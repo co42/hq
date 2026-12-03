@@ -230,7 +230,7 @@ extension AppModel {
         // A page for a task is in the task's project.
         artifact.project = project(ofTask: artifact.tasks.first)
         artifacts.append(artifact)
-        adoptArtifactLinks(only: [url], archived: true)
+        adoptArtifactLinks(only: [url])
     }
 
     /// The artifact's own title, read from its page: what HQ lists it by.

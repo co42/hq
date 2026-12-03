@@ -96,8 +96,8 @@ extension AppModel {
             vaultScanning = false
             migrateReviews()
             migrateLabelColors()
-            adoptArtifactLinks(archived: !archivedArtifactLinksAdopted)
-            archivedArtifactLinksAdopted = true
+            adoptArtifactLinks()
+            adoptArchivedArtifactLinks()
             fillDoingFromLog()
             repairContinuedSessions()
             // A session whose tasks are still in iCloud isn't empty.
@@ -690,7 +690,13 @@ extension AppModel {
         case .github(let url):
             if let address = URL(string: url) { link(task: id, url: address) }
             if GitHubLinks.isItem(url) && githubItem(url) == nil { pollGitHubSoon() }
-        case .web(let url): if let address = URL(string: url) { link(task: id, url: address) }
+        case .web(let url):
+            // A claude.ai artifact is linked as one, recorded when HQ doesn't know it (T-1029).
+            if let artifact = Self.artifactURL(url) {
+                if artifacts.contains(where: { $0.id == artifact }) { link(.artifact(artifact), to: id) } else { importArtifact(artifact, title: "", task: id) }
+            } else if let address = URL(string: url) {
+                link(task: id, url: address)
+            }
         case .slack(let url):
             if let address = URL(string: url) { link(task: id, url: address) }
             resolveSlack(url)
