@@ -49,7 +49,7 @@ extension UITest {
         await ui.settle(0.3)
         await check("Undo unlinks them", !model.isLinked(.task(carried.id), to: target.id))
         // Onto a session's card it links to that session.
-        if let session = model.gridSessions.first {
+        if let session = model.gridRoots.first {
             await check("a task carried onto a card proposes a link onto it", validate(cards, collection, drag, item: 0, operation: .before).0 == .link)
             _ = cards.collectionView(collection, acceptDrop: drag, indexPath: IndexPath(item: 0, section: 0), dropOperation: .on)
             cards.dragEnded()
@@ -67,13 +67,13 @@ extension UITest {
         if let press = NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: ui.window.windowNumber,
                                           context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { cell.key.mouseDown(with: press) }
         await check("a click on the key copies the same line", Pasteboard.copied == line, Pasteboard.copied ?? "nothing")
-        if let session = model.gridSessions.first {
+        if let session = model.gridRoots.first {
             model.selectedSession = session.id
             collection.copy(nil)
             await check("⌘C on a card copies its session's line", Pasteboard.copied == "Session \(session.id): \(session.name)", Pasteboard.copied ?? "nothing")
         }
         var routes: [ModalRoute] = [.task(target.id)]
-        routes += model.gridSessions.prefix(1).map { .session($0.id) }
+        routes += model.gridRoots.prefix(1).map { .session($0.id) }
         routes += model.files.prefix(1).map { .file($0.id) }
         routes += model.artifacts.prefix(1).map { .artifact($0.id) }
         routes += (model.github?.items ?? []).filter { $0.kind == .pullRequest }.prefix(1).map { .github($0.url) }

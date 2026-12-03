@@ -85,7 +85,7 @@ extension SelfTest {
               && model.shownNotices.contains { $0.id == reminder?.id }, "\(reminder?.project ?? "no project")")
         let file = model.addFile(title: "Shown project note", project: model.shownProject)
         check("a file made while HQ shows alone is in HQ", file?.project == "HQ", file?.project ?? "no project")
-        if let file { model.files.removeAll { $0.id == file.id } }
+        if let file { _ = model.deleteFile(file.id, tell: false) }
         model.beginStart()
         check("a session started on nothing is in HQ", model.startDraft?.project == "HQ", model.startDraft?.project ?? "no project")
         model.closeModal()

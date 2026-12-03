@@ -599,13 +599,16 @@ enum SelfTest {
     /// A command through the socket's router, as `hq` sends it.
     @discardableResult
     static func agent(_ command: String, _ args: [String: String]) -> JSONObject {
-        // As the socket does: what the call reads from disk first, then the call (T-471).
+        let object = agentReply(command, args)
+        return object["result"] as? JSONObject ?? object
+    }
+
+    /// The whole reply, warnings included, as the socket makes it: what the call reads from disk first, then the call (T-471).
+    static func agentReply(_ command: String, _ args: [String: String]) -> JSONObject {
         let request = JSON.data(["command": command, "args": args])
         let done = AgentPrepare.run(request)
         defer { done?() }
-        let reply = AgentRouter.handle(request)
-        let object = (try? JSONSerialization.jsonObject(with: reply)) as? JSONObject
-        return object?["result"] as? JSONObject ?? object ?? [:]
+        return (try? JSONSerialization.jsonObject(with: AgentRouter.handle(request))) as? JSONObject ?? [:]
     }
 
     private static func hook(_ name: String, _ id: String, _ extra: String = "", pid: Int32? = nil, ghostty: Bool? = nil) {
@@ -1636,8 +1639,7 @@ enum SelfTest {
                       && model.task(mine)?.sessions.contains(other) == false)
                 // Changed once, not taken: the note says so and how to take it, as the refusal does (T-992).
                 let take = "`hq task move T-\(mine) doing --not-mine` takes it"
-                let once = (try? JSONSerialization.jsonObject(with: AgentRouter.handle(JSON.data(["command": "task edit", "args":
-                    ["task": "T-\(mine)", "add-tag": "named", "not-mine": "true", "_session": other]])))) as? JSONObject ?? [:]
+                let once = agentReply("task edit", ["task": "T-\(mine)", "add-tag": "named", "not-mine": "true", "_session": other])
                 let note = (once["warnings"] as? [String])?.first ?? ""
                 check("a --not-mine change says the session still isn't on the task, and how to take it (T-992)",
                       note.contains("still isn't on T-\(mine)") && note.contains(take) && (refused["message"] as? String ?? "").contains(take), note)
@@ -1815,6 +1817,12 @@ enum SelfTest {
     /// Waits for the reads of sessions' files a hook started off the main thread (T-683).
     static func settleReads(_ model: AppModel) async {
         for _ in 0..<200 where model.sessionReads > 0 { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    /// What a check needs: a lookup that found nothing records one FAIL naming it.
+    static func require<T>(_ what: String, _ value: T?) -> T? {
+        if value == nil { check("the self-test finds \(what)", false, "not found") }
+        return value
     }
 
     static func check(_ name: String, _ ok: Bool, _ detail: String = "") {

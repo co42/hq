@@ -204,7 +204,7 @@ extension SelfTest {
         model.put(SessionItem(id: speaker, customName: "CLI speaker", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "cli", branch: "main",
                               started: .now, order: model.nextGridOrder))
         @discardableResult func said(_ command: String, _ args: [String: String]) -> JSONObject {
-            (try? JSONSerialization.jsonObject(with: AgentRouter.handle(JSON.data(["command": command, "args": args.merging(["_session": speaker]) { a, _ in a }])))) as? JSONObject ?? [:]
+            agentReply(command, args.merging(["_session": speaker]) { a, _ in a })
         }
         func prompt(_ text: String) -> HookEvent {
             var event = HookEvent(name: "UserPromptSubmit", sessionID: speaker)
@@ -264,8 +264,7 @@ extension SelfTest {
         model.changeTask(id(mine), "Edit Task") { $0.body = "Another edit." }
         agent("task edit", ["task": key(mine), "body": "Forced.", "force": "true", "_session": session])
         check("--force writes over it", body(key(mine)) == "Forced.")
-        let needless = (try? JSONSerialization.jsonObject(with: AgentRouter.handle(JSON.data(["command": "task edit", "args":
-            ["task": key(mine), "add-tag": "cli", "not-mine": "true", "_session": session]])))) as? JSONObject ?? [:]
+        let needless = agentReply("task edit", ["task": key(mine), "add-tag": "cli", "not-mine": "true", "_session": session])
         check("a needless --not-mine is said as done, not as a failure (T-510), and the command runs", (needless["warnings"] as? [String])?.first == "done: \(key(mine)) is yours already, so --not-mine wasn't needed"
               && model.task(id(mine))?.tags.contains("cli") == true, "\(needless["warnings"] ?? "none")")
         check("every reply names the build that runs", needless["app"] as? String == AgentVersion.atLaunch)

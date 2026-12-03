@@ -8,6 +8,8 @@ extension SelfTest {
         let process = Process()
         let output = Pipe()
         let started = Date.now
+        /// hq launched: a hook that never ran never counts as exited.
+        private(set) var launched = false
 
         init(_ event: String) {
             process.executableURL = AgentBinary.url
@@ -16,7 +18,7 @@ extension SelfTest {
             process.standardInput = input
             process.standardOutput = output
             process.standardError = FileHandle.nullDevice
-            try? process.run()
+            launched = (try? process.run()) != nil
             TestReset.hooks.append(process)
             input.fileHandleForWriting.write(Data(event.utf8))
             try? input.fileHandleForWriting.close()
@@ -26,7 +28,7 @@ extension SelfTest {
         func exit(within seconds: Double) async -> (exited: Bool, printed: String, after: Double) {
             let deadline = Date.now.addingTimeInterval(seconds)
             while process.isRunning, Date.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-            guard !process.isRunning else { return (false, "", Date.now.timeIntervalSince(started)) }
+            guard launched, !process.isRunning else { return (false, "", Date.now.timeIntervalSince(started)) }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             return (true, String(decoding: data, as: UTF8.self), Date.now.timeIntervalSince(started))
         }
@@ -80,7 +82,7 @@ extension SelfTest {
         // open its window on the form (T-996).
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
-        if await held(model, id) != nil {
+        if require("a held question to open by its face", await held(model, id)) != nil {
             model.closeModal()
             var logged = model.ghosttyLog.count
             model.openFace(id)
@@ -108,7 +110,7 @@ extension SelfTest {
         // Answered in the terminal: the tool runs, HQ ends the wait, the hook prints nothing, a late answer reaches nothing.
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
-        if let late = await held(model, id) {
+        if let late = require("the question to answer in the terminal", await held(model, id)) {
             _ = agent("hook", ["event": #"{"hook_event_name":"PostToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"AskUserQuestion","tool_use_id":"t1"}"#])
             let done = await waiter.exit(within: 3)
             check("answered in the terminal: HQ ends the wait and its hook exits printing nothing (T-976)",
@@ -121,7 +123,7 @@ extension SelfTest {
         // Esc in the terminal kills the hook: HQ drops the prompt.
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
-        if await held(model, id) != nil {
+        if require("a held question to open by its face", await held(model, id)) != nil {
             waiter.process.terminate()
             var dropped = false
             for _ in 0..<100 where !dropped {
@@ -207,7 +209,7 @@ extension SelfTest {
         // session as it was; this run plays the next HQ (T-990).
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
-        if let before = await held(model, id) {
+        if let before = require("the question held before the quit", await held(model, id)) {
             let since = model.session(id)?.status.since
             model.saveForQuit()
             let handed = model.prompts.isEmpty && PromptWaits.shared.count == 0
@@ -227,7 +229,7 @@ extension SelfTest {
         // A hook whose prompt HQ held came back after its session stopped waiting: not held, it exits with nothing.
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
-        if await held(model, id) != nil {
+        if require("a held question to open by its face", await held(model, id)) != nil {
             model.saveForQuit()
             PromptWaits.shared.resume()
             _ = agent("hook", ["event": #"{"hook_event_name":"PostToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"AskUserQuestion","tool_input":\#(question)}"#])
