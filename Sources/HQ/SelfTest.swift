@@ -118,11 +118,12 @@ enum SelfTest {
             model.dismissReview(review.url)
             let listed = { (filter: PRFilter) in AppModel.prListed(model.prInbox, under: filter).contains { $0.item.url == review.url } }
             let inActive = listed(.active)
-            let inAll = listed(.all) && model.prInbox[.waiting]?.joined().contains { $0.url == review.url } == true
+            let inAll = listed(.all) && model.prInbox[.dismissed]?.joined().contains { $0.url == review.url } == true
             check("Dismiss takes it out of the Review group, no longer orange, \"Dismissed\" (T-693, T-868)",
                   !model.waitingReviews.contains { $0.url == review.url } && !model.waitsForReview(review)
-                    && model.prGroup(review) == .waiting && model.reviewText(review) == "Dismissed", model.reviewText(review))
-            check("a dismissed review shows in Waiting on others under All, not under Active", !inActive && inAll,
+                    && model.prGroup(review) == .dismissed && model.reviewText(review) == "Dismissed", model.reviewText(review))
+            check("a dismissed review is in Dismissed, not Waiting on others (T-1039), listed under All, not under Active", !inActive && inAll
+                  && model.prInbox[.waiting]?.joined().contains { $0.url == review.url } != true,
                   "active \(inActive), all \(inAll), approved \(review.approved), later \(model.inLater.contains(review.url))")
             model.undoManager?.undo()
             check("and Undo brings it back", model.waitingReviews.contains { $0.url == review.url })
@@ -173,6 +174,14 @@ enum SelfTest {
             model.github = saved
             model.undoManager?.undo()
             check("and Undo brings it back", model.ownPullRequests.contains { $0.url == own.url })
+            // T-1039: a dismissed draft goes to Dismissed, not Drafts.
+            if let draft = model.allOwnPullRequests.first(where: { $0.state == .draft }) {
+                await undoStep(model)
+                model.dismissReview(draft.url)
+                let inDrafts = model.prInbox[.drafts]?.joined().contains { $0.url == draft.url } == true
+                check("a dismissed draft is in Dismissed, not Drafts (T-1039)", model.prGroup(draft) == .dismissed && !inDrafts, "in drafts \(inDrafts)")
+                model.undoManager?.undo()
+            }
             model.prFilter = filter
         } else {
             check("the seed has a PR of the user's", false)
@@ -1321,16 +1330,16 @@ enum SelfTest {
         let listedGroups = { (listed: [(item: GitHubItem, group: PRGroupKind)]) in Set(listed.map(\.group)) }
         check("Active leaves out Waiting on others, All lists it; the other groups are the same under both",
               !listedGroups(activeListed).contains(.waiting) && listedGroups(allListed).contains(.waiting)
-              && activeListed.map(\.item.url) == allListed.filter { $0.group != .waiting }.map(\.item.url),
+              && activeListed.map(\.item.url) == allListed.filter { !AppModel.prOnlyUnderAll.contains($0.group) }.map(\.item.url),
               PRGroupKind.allCases.map { kind in "\(kind): \(activeListed.filter { $0.group == kind }.count)/\(allListed.filter { $0.group == kind }.count)" }.joined(separator: ", "))
         // T-936: the user's PRs that wait for a reviewer are Waiting for review, under Active and All (T-961); Waiting on
-        // others holds what Active folds: the reviews they gave and what they dismissed.
+        // others holds the reviews they gave; what they dismissed is Dismissed (T-1039).
         let forReview = (inbox[.waitingReview] ?? []).joined()
         let others = (inbox[.waiting] ?? []).joined()
-        check("the user's PRs waiting for a review are Waiting for review under both filters; Waiting on others is the reviews given and the dismissed",
+        check("the user's PRs waiting for a review are Waiting for review under both filters; Waiting on others is the reviews given (T-1039)",
               !forReview.isEmpty && !others.isEmpty
               && forReview.allSatisfy { $0.mine && !$0.reviewRequested && $0.review != .approved && $0.state == .open }
-              && others.allSatisfy { model.dismissed($0) || !$0.mine || $0.reviewRequested },
+              && others.allSatisfy { !model.dismissed($0) && (!$0.mine || $0.reviewRequested) },
               "for review \(forReview.map(\.number)), waiting on others \(others.map(\.number))")
         // T-959: one of the user's, approved, stays in Merge while its checks run.
         let onChecks = (model.github?.items ?? []).filter { $0.mine && !$0.reviewRequested && $0.state == .open && $0.review == .approved && $0.checks == .running }
@@ -1362,7 +1371,7 @@ enum SelfTest {
               && (listed.first?["status"] as? String)?.lowercased().hasSuffix("waiting for you") == true, groups.map(\.rawValue).joined(separator: " "))
         let everyGroup = ((agent("ls", ["kind": "prs", "all": "true"])["prs"] as? [JSONObject]) ?? []).compactMap { $0["group"] as? String }
         check("hq ls prs lists Waiting for review and not Waiting on others, as Active does; --all, both",
-              !groups.contains(.waiting) && groups.contains(.waitingReview)
+              !groups.contains(.waiting) && !groups.contains(.dismissed) && groups.contains(.waitingReview)
               && everyGroup.contains(PRGroupKind.waiting.rawValue) && everyGroup.contains(PRGroupKind.waitingReview.rawValue),
               "\(groups.map(\.rawValue).joined(separator: " ")); --all: \(everyGroup.joined(separator: " "))")
         // T-939: a PR row's date column says what its date is.

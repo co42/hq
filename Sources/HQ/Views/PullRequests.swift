@@ -11,7 +11,8 @@ struct PullRequestsSection: View {
         let inbox = model.prInbox
         let shown = AppModel.prListed(inbox, under: model.prFilter).count
         let total = model.search.isEmpty ? shown : model.prListedCount
-        let note = model.github != nil && shown == 0 ? emptyNote(waiting: inbox[.waiting]?.joined().count ?? 0) : nil
+        // A dismissed PR keeps the card, for its foot line's Show (T-1039).
+        let note = model.github != nil && shown == 0 && inbox[.dismissed] == nil ? emptyNote(waiting: inbox[.waiting]?.joined().count ?? 0) : nil
         VStack(alignment: .leading, spacing: Space.md) {
             SectionHeader(title: PageSection.pullRequests.title, count: model.search.isEmpty ? "\(total)" : "\(shown) of \(total)",
                           open: model.sectionOpen(.pullRequests), tile: PageSection.pullRequests.icon, note: note) {
@@ -95,7 +96,7 @@ struct PullRequestsSection: View {
 }
 
 /// The inbox's card: its groups, Replies, Review, Fix, Merge and Waiting for review, each five rows before "Show N More";
-/// drafts and what waits on others fold into its foot line (T-961).
+/// drafts, what waits on others and what the user dismissed fold into its foot line (T-961, T-1039).
 struct PRInbox: View {
     let inbox: [PRGroupKind: [[GitHubItem]]]
     @Environment(AppModel.self) private var model
@@ -104,16 +105,14 @@ struct PRInbox: View {
         let count = { (kind: PRGroupKind) in inbox[kind]?.joined().count ?? 0 }
         let narrow = model.narrowWindow
         // Shown only with rows: an empty inbox is its header's line (T-902).
-        // Drafts and Waiting on others only once their fold line shows them.
-        let groups = PRGroupKind.allCases.filter { kind in
-            count(kind) > 0 && (kind != .drafts || model.expandedCards.contains(.drafts)) && (kind != .waiting || model.prFilter == .all)
-        }
+        // Drafts, Waiting on others and Dismissed only once their fold line shows them.
+        let groups = PRGroupKind.allCases.filter { count($0) > 0 && model.foldedShown($0.card) != true }
         VStack(alignment: .leading, spacing: 0) {
             ForEach(groups, id: \.self) { kind in
                 PRGroupRows(kind: kind, stacks: inbox[kind] ?? [], narrow: narrow)
             }
-            if count(.drafts) > 0 || count(.waiting) > 0 {
-                PRFoldLine(drafts: count(.drafts), waiting: count(.waiting), rule: !groups.isEmpty)
+            if count(.drafts) > 0 || count(.waiting) > 0 || count(.dismissed) > 0 {
+                PRFoldLine(drafts: count(.drafts), waiting: count(.waiting), dismissed: count(.dismissed), rule: !groups.isEmpty)
             }
         }
         .padding(.vertical, Space.xs)
@@ -176,10 +175,12 @@ private struct PRGroupRows: View {
     }
 }
 
-/// The card's foot (T-961): "1 draft · Show" and "4 waiting on others · Show", each a group above it once shown, then Hide.
+/// The card's foot (T-961): "1 draft · Show", "4 waiting on others · Show" and "2 dismissed · Show" (T-1039), each a
+/// group above it once shown, then Hide.
 private struct PRFoldLine: View {
     let drafts: Int
     let waiting: Int
+    let dismissed: Int
     /// A hairline above it, under the groups.
     let rule: Bool
     @Environment(AppModel.self) private var model
@@ -196,9 +197,15 @@ private struct PRFoldLine: View {
                 }
                 if waiting > 0 {
                     fold("\(waiting) waiting on others", open: model.prFilter == .all, name: "waiting",
-                         help: "Show the reviews you gave and the pull requests you dismissed (View › Pull Requests › All)",
+                         help: "Show the reviews you gave (View › Pull Requests › All)",
                          hide: "Fold what waits on others into this line (View › Pull Requests › Active)") {
                         model.prFilter = model.prFilter == .all ? .active : .all
+                    }
+                }
+                if dismissed > 0 {
+                    fold("\(dismissed) dismissed", open: model.expandedCards.contains(.dismissed), name: "dismissed",
+                         help: "Show the pull requests you dismissed until they change", hide: "Fold the dismissed into this line") {
+                        model.toggleExpanded(.dismissed)
                     }
                 }
                 Spacer(minLength: 0)
@@ -272,7 +279,7 @@ private struct PRStackRow: View {
 /// The inbox's groups (DESIGN.md §6, T-868): what the user does next with each PR; Replies, a mention or a reply on
 /// something outside the others, while it's new (T-893).
 enum PRGroupKind: String, CaseIterable {
-    case replies, review, fix, merge, waitingReview, waiting, drafts
+    case replies, review, fix, merge, waitingReview, waiting, drafts, dismissed
 
     var title: String {
         switch self {
@@ -283,6 +290,7 @@ enum PRGroupKind: String, CaseIterable {
         case .waitingReview: "Waiting for review"
         case .waiting: "Waiting on others"
         case .drafts: "Drafts"
+        case .dismissed: "Dismissed"
         }
     }
 
@@ -292,7 +300,7 @@ enum PRGroupKind: String, CaseIterable {
         case .review: Ink.needsYou
         case .fix: Ink.failed
         case .merge: Ink.done
-        case .waitingReview, .waiting, .drafts: Ink.quietMark
+        case .waitingReview, .waiting, .drafts, .dismissed: Ink.quietMark
         }
     }
 
@@ -311,12 +319,12 @@ enum PRCards {
 
 /// The page's cards and groups of rows, each opened past its first five on its own: the inbox's groups, files, artifacts.
 enum RowCard: String {
-    case replies, review, fix, merge, waitingReview, waiting, drafts, files, artifacts
+    case replies, review, fix, merge, waitingReview, waiting, drafts, dismissed, files, artifacts
 
     /// What its rows are, for the tooltip of "Show N More".
     var rows: String {
         switch self {
-        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: "pull request"
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: "pull request"
         case .files: "file"
         case .artifacts: "artifact"
         }
@@ -363,12 +371,12 @@ extension AppModel {
         return items.filter { "\($0.title) \($0.reference) \($0.author)".localizedStandardContains(search) }
     }
 
-    /// Which group of the inbox a PR goes in (T-868): a draft, Drafts; one dismissed, Waiting on others; one the user
-    /// reviews, Review while it waits for them, else Waiting on others; one of theirs, Fix for changes requested or failed
-    /// checks, Merge once approved, its checks running too (T-959), else Waiting for review (T-936).
+    /// Which group of the inbox a PR goes in (T-868): one dismissed, Dismissed, a draft too (T-1039); a draft, Drafts; one
+    /// the user reviews, Review while it waits for them, else Waiting on others; one of theirs, Fix for changes requested or
+    /// failed checks, Merge once approved, its checks running too (T-959), else Waiting for review (T-936).
     func prGroup(_ item: GitHubItem) -> PRGroupKind {
+        if dismissed(item) { return .dismissed }
         if item.state == .draft { return .drafts }
-        if dismissed(item) { return .waiting }
         if !item.mine || item.reviewRequested { return waitsForReview(item) ? .review : .waiting }
         if item.review == .changesRequested || item.checks == .failed { return .fix }
         return item.review == .approved ? .merge : .waitingReview
@@ -405,12 +413,15 @@ extension AppModel {
     /// The groups that need the user: a stacked PR in one shows there on its own too (T-961).
     static let prNeedsYou: Set<PRGroupKind> = [.review, .fix, .merge]
 
+    /// The groups Active leaves out: what waits on others, and what the user dismissed (T-1039).
+    static let prOnlyUnderAll: Set<PRGroupKind> = [.waiting, .dismissed]
+
     /// What a filter lists, group by group, each PR once: a stacked PR alone in its own group is listed there, not in its
-    /// stack; Waiting on others only under All. The section counts it; `hq ls prs` lists it, the search aside (T-941).
+    /// stack; Waiting on others and Dismissed only under All. The section counts it; `hq ls prs` lists it, the search aside (T-941).
     static func prListed(_ inbox: [PRGroupKind: [[GitHubItem]]], under filter: PRFilter) -> [(item: GitHubItem, group: PRGroupKind)] {
         let stacked = Set(inbox.values.joined().filter { $0.count > 1 }.flatMap { $0.dropFirst().map(\.url) })
         let alone = Set(inbox.values.joined().filter { $0.count == 1 && stacked.contains($0[0].url) }.map { $0[0].url })
-        return PRGroupKind.allCases.filter { filter == .all || $0 != .waiting }.flatMap { group in
+        return PRGroupKind.allCases.filter { filter == .all || !Self.prOnlyUnderAll.contains($0) }.flatMap { group in
             (inbox[group] ?? []).flatMap { entry in
                 entry.filter { entry.count == 1 || !alone.contains($0.url) }.map { (item: $0, group: group) }
             }
@@ -427,7 +438,7 @@ extension AppModel {
     /// A filter narrows Files and Artifacts: they show every row it leaves. PR groups fold at five during a search too (T-955).
     func cardFiltered(_ card: RowCard) -> Bool {
         switch card {
-        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: false
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: false
         case .files, .artifacts: filesFiltered
         }
     }
@@ -435,7 +446,7 @@ extension AppModel {
     /// Every row of a card, shown or not, top to bottom.
     func cardRoutes(_ card: RowCard) -> [ModalRoute] {
         switch card {
-        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts: drawnRows(prStacks(card)).map { .github($0.url) }
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: drawnRows(prStacks(card)).map { .github($0.url) }
         case .files: listedFiles.map { .file($0.id) }
         case .artifacts: listedArtifacts.map { .artifact($0.id) }
         }
@@ -500,9 +511,9 @@ extension AppModel {
     func foldsAtFive(_ card: RowCard) -> Bool { foldedShown(card) == nil && !cardFiltered(card) }
 
     /// A group that folds into the card's foot (T-961): true while folded, false once shown, nil for the others.
-    private func foldedShown(_ card: RowCard) -> Bool? {
+    func foldedShown(_ card: RowCard) -> Bool? {
         switch card {
-        case .drafts: !expandedCards.contains(.drafts)
+        case .drafts, .dismissed: !expandedCards.contains(card)
         case .waiting: prFilter != .all
         default: nil
         }
@@ -515,7 +526,7 @@ extension AppModel {
             return
         }
         let rows = cardRoutes(card)
-        let folded = card == .drafts ? 0 : PRCards.shown
+        let folded = foldedShown(card) == nil ? PRCards.shown : 0
         if let index = rows.firstIndex(where: { $0.selectionKey == selectedItem }), index >= folded {
             selectedItem = folded > 0 ? rows[folded - 1].selectionKey : nil
         }

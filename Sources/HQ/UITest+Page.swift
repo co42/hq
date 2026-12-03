@@ -362,6 +362,23 @@ extension UITest {
         await ui.click(await ui.steadyAnchor("fold:waiting"))
         await ui.until(2) { ui.anchorFrame("group:waiting") == nil }
         await check("Hide folds them back into the line", model.prFilter == .active && drawn().isEmpty)
+        // T-1039: a dismissed PR folds into a line of its own, apart from what waits on others.
+        guard let review = model.reviewRequests.first(where: model.waitsForReview) else {
+            await check("a review waits in the seed", false)
+            return
+        }
+        model.dismissReview(review.url)
+        await ui.until(3) { ui.anchorFrame("fold:dismissed") != nil }
+        await check("a dismissed review folds into its own line, not into Waiting on others", ui.anchorFrame("pill:\(review.url)") == nil
+                    && ui.anchorFrame("group:dismissed") == nil && !(model.prInbox[.waiting] ?? []).joined().contains { $0.url == review.url })
+        await ui.click(await ui.steadyAnchor("fold:dismissed"))
+        await ui.until(2) { ui.anchorFrame("group:dismissed") != nil }
+        await check("its Show shows it as Dismissed above the line", ui.anchorFrame("pill:\(review.url)") != nil
+                    && (ui.anchorFrame("group:dismissed")?.minY ?? 0) > (ui.anchorFrame("fold:dismissed")?.maxY ?? .infinity))
+        await ui.click(await ui.steadyAnchor("fold:dismissed"))
+        await ui.until(2) { ui.anchorFrame("group:dismissed") == nil }
+        await check("Hide folds it back", ui.anchorFrame("pill:\(review.url)") == nil)
+        model.bringBackReview(review.url)
     }
 
     /// Under 900 pt a PR row's date and task key end its byline, left of its pill (T-961); wider, the date has its column.
