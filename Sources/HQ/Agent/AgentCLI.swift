@@ -170,6 +170,9 @@ enum AgentCLI {
             if command.name == "session close", let closing = result as? JSONObject, closing["quitting"] as? Bool == true {
                 result = try awaitQuit(closing, values)
             }
+            if command.name == "session clear", let clearing = result as? JSONObject, clearing["clearing"] as? Bool == true {
+                result = awaitClear(clearing) { showSession($0, values) }
+            }
             if quiet, let keys = keys(result) {
                 print(keys)
             } else {
@@ -187,13 +190,9 @@ enum AgentCLI {
     /// didn't show; HQ pressed Esc, and the command fails saying how to close it anyway (T-830).
     private static func awaitQuit(_ closing: JSONObject, _ values: [String: String]) throws -> JSONObject {
         guard let id = closing["id"] as? String else { return closing }
-        var args = ["session": id]
-        args[AgentCommands.sessionArg] = values[AgentCommands.sessionArg]
-        let request = JSON.data(["command": "session show", "args": args])
         for _ in 0..<16 {
             Thread.sleep(forTimeInterval: 0.5)
-            guard let reply = try? AgentSocket.sendOnce(request, timeout: 5),
-                  let shown = ((try? JSONSerialization.jsonObject(with: reply)) as? JSONObject)?["result"] as? JSONObject else { continue }
+            guard let shown = showSession(id, values) else { continue }
             if shown["closed"] as? Bool == true { return shown.merging(["note": closing["note"] ?? ""]) { $1 } }
             if shown["keptRunning"] as? Bool == true {
                 let short = id.prefix(8)
@@ -202,6 +201,30 @@ enum AgentCLI {
             }
         }
         return closing
+    }
+
+    /// `session clear`: the id the session goes on under comes with its Claude's next start, a second or two after /clear (T-1044).
+    static func awaitClear(_ clearing: JSONObject, pause: TimeInterval = 0.5, show: (String) -> JSONObject?) -> JSONObject {
+        guard let id = clearing["id"] as? String else { return clearing }
+        let name = clearing["name"] as? String ?? String(id.prefix(8))
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: pause)
+            guard let new = show(id)?["continuedAs"] as? String, var live = show(new) else { continue }
+            live["note"] = "Cleared “\(name)”: it goes on as \(new.prefix(8)) on the same card, with its name, role, team and tasks not done. "
+                + "Message it by its name as before, and give it its next task"
+            return live
+        }
+        var waited = clearing
+        waited["note"] = "/clear typed in “\(name)”, but its Claude hasn't started again in 10 s: hq session show \(id.prefix(8)) names its new id once it does"
+        return waited
+    }
+
+    /// A session as `session show` gives it, nil when the app doesn't answer.
+    private static func showSession(_ id: String, _ values: [String: String]) -> JSONObject? {
+        var args = ["session": id]
+        args[AgentCommands.sessionArg] = values[AgentCommands.sessionArg]
+        guard let reply = try? AgentSocket.sendOnce(JSON.data(["command": "session show", "args": args]), timeout: 5) else { return nil }
+        return ((try? JSONSerialization.jsonObject(with: reply)) as? JSONObject)?["result"] as? JSONObject
     }
 
     /// --name value, --name=value, --flag, and positional values, checked against the params.

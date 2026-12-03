@@ -494,6 +494,13 @@ extension SelfTest {
         } else {
             check("a loose session to move", false)
         }
+        // T-1044: the old id names the session going on after /clear, as hq session clear's recipe uses it.
+        let shown = agent("session show", ["session": old])
+        check("hq session show names the id a cleared session goes on as", shown["continuedAs"] as? String == new, "\(shown)")
+        let renamed = agent("session edit", ["session": old, "name": "Push path, next"])
+        check("hq session edit given the old id of a cleared session renames the one going on, not the closed one",
+              renamed["error"] == nil && model.session(new)?.name == "Push path, next" && model.session(old)?.name == "Push path",
+              "new \(String(describing: model.session(new)?.name)), old \(String(describing: model.session(old)?.name)), \(renamed)")
         model.unlink(task: 45, session: old)
         model.unlink(task: 45, session: new)
         if let done { model.unlink(task: done.id, session: old) }

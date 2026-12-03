@@ -50,12 +50,15 @@ extension AgentCommands {
         model.clearConversation(session.id)
         var json = session.agentJSON(model)
         json["note"] = "Clearing “\(session.name)”: its input emptied and /clear typed. It goes on under a new id on the same card, with its name, "
-            + "role, team and tasks not done: message it by its name as before, and give it its next task"
+            + "role, team and tasks not done: message it by its name as before, and give it its next task. Its old id still names it"
+        // The command waits for the new id, which comes with its next SessionStart (T-1044).
+        json["clearing"] = true
         return json
     }
 
     static func resumeSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
-        let session = try sessionUnderCaller(args, model, "resume")
+        // A conversation /clear ended resumes as itself.
+        let session = try sessionUnderCaller(args, model, "resume", followingClear: false)
         let short = session.id.prefix(8)
         guard !session.isRunning else {
             throw AgentError.invalid("“\(session.name)” (\(short)) is running: nothing to resume. Message it with SendMessage, to “\(session.name)”")
@@ -73,8 +76,9 @@ extension AgentCommands {
 
     /// The <session> close and resume act on: one the calling session started, or one of theirs, at any depth. Anything
     /// else is refused, naming it.
-    static func sessionUnderCaller(_ args: Args, _ model: AppModel, _ verb: String, allowingSelf: Bool = false) throws -> SessionItem {
-        let session = try findSession(args.required("session"), model, for: "<session>")
+    static func sessionUnderCaller(_ args: Args, _ model: AppModel, _ verb: String, allowingSelf: Bool = false,
+                                  followingClear: Bool = true) throws -> SessionItem {
+        let session = try findSession(args.required("session"), model, for: "<session>", followingClear: followingClear)
         guard let caller = model.session(args.string(sessionArg)) else {
             throw AgentError.usage("hq session \(verb) acts on the sessions a session started: run it from that Claude session")
         }
