@@ -152,6 +152,18 @@ enum UITest {
         SeedData.fill(model, now: .now)
         model.tasks = []
         model.files = []
+        // Links to the seed's tasks and notes go with them: no group lands on This Item Is Gone.
+        model.fileDrafts = [:]
+        model.notices = model.notices.map { notice in
+            var kept = notice
+            kept.links.removeAll { $0.hasPrefix("task:") || $0.hasPrefix("file:") }
+            return kept
+        }
+        model.artifacts = model.artifacts.map { artifact in
+            var kept = artifact
+            kept.tasks = []
+            return kept
+        }
         // The seed filled the model again: its page state goes too.
         TestReset.page(model, ui.window)
         if let outline = ui.find(TaskOutlineView.self) { outline.deselectAll(nil) }
