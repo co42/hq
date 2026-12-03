@@ -121,7 +121,7 @@ enum QuickOpen {
         case .session(let id):
             guard let session = model.session(id) else { break }
             if result.kind == .closed, let closed = session.closedAt {
-                result.detail = "Closed " + closed.formatted(.relative(presentation: .named))
+                result.detail = "Closed " + model.ago(closed)
             } else {
                 result.detail = session.waitsOnUser ? "Needs you" : session.repo
             }

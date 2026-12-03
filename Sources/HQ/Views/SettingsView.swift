@@ -236,7 +236,7 @@ struct ClaudeSettings: View {
                 Text(error).kitType(.callout).foregroundStyle(Ink.failedText)
             }
             LabeledContent("Last hook event") {
-                Text(model.lastHookEvent.map { $0.formatted(.relative(presentation: .named)) } ?? "None since HQ started")
+                Text(model.lastHookEvent.map { model.ago($0) } ?? "None since HQ started")
                     .foregroundStyle(.secondary)
             }
         } footer: {
@@ -286,7 +286,7 @@ struct GitHubSettings: View {
                 }
             }
             LabeledContent("Last update") {
-                Text(model.githubUpdated.map { $0.formatted(.relative(presentation: .named)) } ?? "Not yet")
+                Text(model.githubUpdated.map { model.ago($0) } ?? "Not yet")
                     .foregroundStyle(.secondary)
             }
         } footer: {

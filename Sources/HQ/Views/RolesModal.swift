@@ -253,7 +253,7 @@ private struct RoleDetail: View {
         var parts = ["hq/roles/\(role.name).md"]
         if role.builtin { parts.append("Ships with HQ") }
         if role.modified > .distantPast, !role.builtin || model.isChangedDefault(role) {
-            parts.append("Edited " + role.modified.formatted(.relative(presentation: .named)))
+            parts.append("Edited " + model.ago(role.modified))
         }
         return parts.joined(separator: " · ")
     }

@@ -455,8 +455,8 @@ struct OutputRows: View {
 
     private func detail(_ route: ModalRoute) -> String {
         switch route {
-        case .file(let id): "File · " + (model.file(id)?.modified.formatted(.relative(presentation: .named)) ?? "")
-        case .artifact(let url): "Artifact · " + (model.artifacts.first { $0.id == url }?.published.formatted(.relative(presentation: .named)) ?? "")
+        case .file(let id): "File · " + (model.file(id).map { model.ago($0.modified) } ?? "")
+        case .artifact(let url): "Artifact · " + (model.artifacts.first { $0.id == url }.map { model.ago($0.published) } ?? "")
         // A PR says where it stands, as on the task's card: "PR · Approved · 2 hours ago" (T-393).
         case .github(let url): githubDetail(url, model.githubItem(url))
         case .web: "Link · opens in the browser"
@@ -468,7 +468,7 @@ struct OutputRows: View {
     /// Its kind, then its status and time once GitHub brought it.
     private func githubDetail(_ url: String, _ item: GitHubItem?) -> String {
         [GitHubStateIcon.isIssue(url, item) ? "Issue" : "PR", item.flatMap(GitHubStateIcon.status)?.word,
-         item?.updatedAt.formatted(.relative(presentation: .named))].compactMap(\.self).joined(separator: " · ")
+         item.map { model.ago($0.updatedAt) }].compactMap(\.self).joined(separator: " · ")
     }
 }
 

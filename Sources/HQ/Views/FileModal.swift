@@ -50,7 +50,7 @@ struct FileModal: View {
     }
 
     private var byLine: String {
-        let when = file.modified.formatted(.relative(presentation: .named))
+        let when = model.ago(file.modified)
         guard let maker = model.session(file.sessions.last) else { return "Edited \(when)" }
         return "Written by \(maker.name) · \(when)"
     }
