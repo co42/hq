@@ -10,7 +10,7 @@ struct HeaderButtonStyle: ButtonStyle {
     }
 }
 
-/// A toggle as a header button: accent while on.
+/// A toggle as a header button: a solid gray capsule while on (T-1005).
 struct HeaderToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: { configuration.label }
@@ -38,8 +38,9 @@ private struct HeaderControl<Label: View>: View {
             .frame(minWidth: height, minHeight: height, maxHeight: height)
             .contentShape(Capsule())
             .hoverPlate(.capsule, pressed: pressed)
-            // Glass: the section's controls float like a toolbar's; a toggle that is on is tinted gray (T-1005).
-            .glassEffect(on ? .regular.tint(Ink.on).interactive() : .regular.interactive(), in: Capsule())
+            // Glass, over a solid gray capsule while on: its white text reads in a background window too (T-1005).
+            .background { if on { Capsule().fill(Ink.on).contrastProbe("header-toggle-on") } }
+            .glassEffect(.regular.interactive(), in: Capsule())
             .scaleEffect(pressed ? 0.96 : 1)
             .opacity(enabled ? 1 : 0.45)
             .onHover { hovering = $0 }

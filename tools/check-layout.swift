@@ -16,9 +16,13 @@
 //   6. Probes in one area never overlap.
 //   7. An area marked within another (a window's column in its window) never reaches past its sides,
 //      at any zoom (a zoomed file is checked for this rule only).
+//   8. Text on a fill marked with .contrastProbe reads at 4.5:1 at least on the PNG beside the file: its most
+//      common color against the pixel farthest from it in luminance, inside the shape's rounded ends.
 // Prints PASS or FAIL per file and exits with 1 on any failure.
 
+import CoreGraphics
 import Foundation
+import ImageIO
 
 struct Probe: Decodable {
     var kind: String
@@ -36,8 +40,59 @@ struct Probe: Decodable {
 }
 
 struct LayoutFile: Decodable {
+    var window: [String: Double]?
     var zoom: Double?
     var probes: [Probe]
+}
+
+/// A snapshot's pixels in sRGB, for rule 8.
+struct Pixels {
+    let width: Int
+    let height: Int
+    let bytes: [UInt8]
+
+    init?(_ path: String) {
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                                          bytesPerRow: image.width * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return true
+        }
+        guard drawn else { return nil }
+        (width, height, self.bytes) = (image.width, image.height, bytes)
+    }
+
+    /// The contrast of the rect's most common color, its fill, with the pixel farthest from it, its text.
+    func textContrast(in rect: CGRect) -> Double? {
+        let rect = rect.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        guard !rect.isEmpty else { return nil }
+        var counts: [UInt32: Int] = [:]
+        var lums: [UInt32: Double] = [:]
+        for row in Int(rect.minY)..<Int(rect.maxY) {
+            for col in Int(rect.minX)..<Int(rect.maxX) {
+                let i = (row * width + col) * 4
+                let key = UInt32(bytes[i]) << 16 | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2])
+                counts[key, default: 0] += 1
+                if lums[key] == nil { lums[key] = Self.luminance(bytes[i], bytes[i + 1], bytes[i + 2]) }
+            }
+        }
+        guard let fill = counts.max(by: { $0.value < $1.value }).flatMap({ lums[$0.key] }),
+              let text = lums.values.max(by: { abs($0 - fill) < abs($1 - fill) }) else { return nil }
+        return (max(fill, text) + 0.05) / (min(fill, text) + 0.05)
+    }
+
+    static func luminance(_ r: UInt8, _ g: UInt8, _ b: UInt8) -> Double {
+        func linear(_ c: UInt8) -> Double {
+            let s = Double(c) / 255
+            return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    }
 }
 
 let tolerance = 0.26
@@ -132,6 +187,21 @@ for path in paths {
                 if overlapX > tolerance && overlapY > tolerance {
                     problems.append("\(first.name) and \(second.name) overlap in \(area)")
                 }
+            }
+        }
+    }
+
+    let contrasts = file.probes.filter { $0.kind == "contrast" }
+    if !contrasts.isEmpty, let width = file.window?["width"], let height = file.window?["height"],
+       let pixels = Pixels(path.replacingOccurrences(of: "-layout.json", with: ".png")) {
+        let scale = Double(pixels.width) / width
+        for probe in contrasts where probe.x >= 0 && probe.y >= 0 && probe.maxX <= width && probe.maxY <= height {
+            let end = probe.height / 2
+            let inner = CGRect(x: (probe.x + end) * scale, y: (probe.y + probe.height / 4) * scale,
+                               width: (probe.width - 2 * end) * scale, height: probe.height / 2 * scale).integral
+            guard let ratio = pixels.textContrast(in: inner) else { continue }
+            if ratio < 4.5 {
+                problems.append("\(probe.name): its text reads at \(String(format: "%.2f", ratio)):1 on its fill, under 4.5:1")
             }
         }
     }
