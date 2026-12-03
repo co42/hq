@@ -577,6 +577,8 @@ final class AppModel {
     @ObservationIgnored var vaultCache = Vault.Cache()
     @ObservationIgnored var vaultScanning = false
     @ObservationIgnored var vaultRescanAgain = false
+    /// The Archive's migration to artifact links started this launch (`adoptArchivedArtifactLinks`).
+    @ObservationIgnored var archivedArtifactLinksAdopted = false
     /// Task notes the last scan couldn't read, logged once.
     @ObservationIgnored var vaultUnreadable: Set<String> = []
     /// Whether a scan of the vault has finished since it was opened.

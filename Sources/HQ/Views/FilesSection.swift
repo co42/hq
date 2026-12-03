@@ -244,7 +244,7 @@ extension AppModel {
     }
 
     /// A claude.ai artifact's link, without its share key and fragment; nil for anything else.
-    static func artifactURL(_ raw: String) -> URL? {
+    nonisolated static func artifactURL(_ raw: String) -> URL? {
         guard var parts = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)), parts.scheme == "https",
               parts.host == "claude.ai", parts.path.contains("/artifact/") else { return nil }
         parts.query = nil
@@ -265,7 +265,8 @@ extension AppModel {
                                     published: published ?? .now, tasks: task.map { [$0] } ?? [])
         artifact.project = project(ofTask: task)
         artifacts.append(artifact)
-        return artifact
+        adoptArtifactLinks(only: [url])
+        return artifacts.first { $0.id == url } ?? artifact
     }
 
     /// What a file's or an artifact's row shows.

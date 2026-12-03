@@ -96,6 +96,8 @@ extension AppModel {
             vaultScanning = false
             migrateReviews()
             migrateLabelColors()
+            adoptArtifactLinks()
+            adoptArchivedArtifactLinks()
             fillDoingFromLog()
             repairContinuedSessions()
             // A session whose tasks are still in iCloud isn't empty.
@@ -688,7 +690,13 @@ extension AppModel {
         case .github(let url):
             if let address = URL(string: url) { link(task: id, url: address) }
             if GitHubLinks.isItem(url) && githubItem(url) == nil { pollGitHubSoon() }
-        case .web(let url): if let address = URL(string: url) { link(task: id, url: address) }
+        case .web(let url):
+            // A claude.ai artifact is linked as one, recorded when HQ doesn't know it (T-1029).
+            if let artifact = Self.artifactURL(url) {
+                if artifacts.contains(where: { $0.id == artifact }) { link(.artifact(artifact), to: id) } else { importArtifact(artifact, title: "", task: id) }
+            } else if let address = URL(string: url) {
+                link(task: id, url: address)
+            }
         case .slack(let url):
             if let address = URL(string: url) { link(task: id, url: address) }
             resolveSlack(url)
@@ -706,7 +714,12 @@ extension AppModel {
     func unlink(_ route: ModalRoute, from id: Int) {
         switch route {
         case .file(let name): changeFile(name, "Unlink") { $0.tasks.removeAll { $0 == id } }
-        case .artifact(let url): changeArtifact(url, "Unlink") { $0.tasks.removeAll { $0 == id } }
+        case .artifact(let url):
+            changeArtifact(url, "Unlink") { $0.tasks.removeAll { $0 == id } }
+            // A web link to the same page, from before HQ knew it, goes too.
+            if task(id)?.links.contains(where: { Self.artifactURL($0.absoluteString) == url }) == true {
+                changeTask(id, "Unlink") { $0.links.removeAll { Self.artifactURL($0.absoluteString) == url } }
+            }
         case .github(let url), .web(let url), .slack(let url): if let address = URL(string: url) { unlink(task: id, url: address) }
         case .task(let other): unrelate(id, from: other)
         case .session(let session): unlink(task: id, session: session)
@@ -719,6 +732,7 @@ extension AppModel {
         switch route {
         case .file(let name): file(name)?.tasks.contains(id) ?? false
         case .artifact(let url): artifacts.first { $0.id == url }?.tasks.contains(id) ?? false
+            || task(id)?.links.contains { Self.artifactURL($0.absoluteString) == url } ?? false
         case .github(let url), .web(let url), .slack(let url): task(id)?.links.contains { $0.absoluteString == url } ?? false
         case .task(let other): task(id)?.related.contains(other) == true
         case .session(let session): task(id)?.sessions.contains(session) ?? false

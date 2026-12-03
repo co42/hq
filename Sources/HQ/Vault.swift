@@ -461,6 +461,23 @@ nonisolated struct Vault: Sendable {
         }
     }
 
+    /// Archived notes' links to these artifacts, share key aside, leave their `links:`: which task had which (T-1029).
+    func adoptArchivedArtifactLinks(_ artifacts: Set<URL>) -> [URL: [Int]] {
+        var adopted: [URL: [Int]] = [:]
+        for url in Self.notes(in: archiveDirectory, recursive: false) {
+            guard let id = Self.taskNumber(url), !Self.isEvicted(url),
+                  let text = try? String(contentsOf: url, encoding: .utf8), text.contains("claude.ai/") else { continue }
+            var note = FrontMatter(text)
+            let links = note.list("links")
+            let moved = links.compactMap { link in AppModel.artifactURL(link).flatMap { artifacts.contains($0) ? (link, $0) : nil } }
+            guard !moved.isEmpty else { continue }
+            note.set("links", list: links.filter { link in !moved.contains { $0.0 == link } })
+            guard (try? write(note, to: url)) != nil else { continue }
+            for (_, artifact) in moved { adopted[artifact, default: []].append(id) }
+        }
+        return adopted
+    }
+
     /// Moves an archived note back to the list's folder; the story's top note drops its `archived:` key.
     func unarchive(_ id: Int, top: Bool) throws {
         let from = archivedURL(id), to = liveURL(id)

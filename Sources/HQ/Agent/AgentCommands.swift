@@ -615,11 +615,6 @@ enum AgentCommands {
 
     /// A URL, a session id or a file, linked to a task.
     private static func linkItem(_ ref: String, to id: Int, _ model: AppModel) throws {
-        // A claude.ai artifact HQ didn't capture is recorded as one, in the task's project.
-        if let url = AppModel.artifactURL(ref), !model.artifacts.contains(where: { $0.id == url }) {
-            model.importArtifact(url, title: "", task: id)
-            return
-        }
         let route = try item(ref, model)
         guard route != .task(id) else { throw AgentError.usage("a task can't link to itself") }
         model.link(route, to: id)
