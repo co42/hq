@@ -217,14 +217,20 @@ extension UITest {
                     "\(model.ghosttyLog.suffix(1))")
 
         // A hook event on one session draws its own card again, none other.
-        let renders = SessionGrid.CardItem.renders, minute = model.now
-        if var item = model.session(team[3]) {
-            item.status = SessionStatus(state: .working, since: .now)
-            model.put(item)
+        // The clock ticks every 30 s and redraws every card: a round it crosses goes again, in the other state.
+        var drawn = 0, ticked = false
+        for state in [SessionState.working, .idle] {
+            let renders = SessionGrid.CardItem.renders, minute = model.now
+            if var item = require("the team's fourth session", model.session(team[3])) {
+                item.status = SessionStatus(state: state, since: .now)
+                model.put(item)
+            }
+            await ui.settle(0.4)
+            drawn = SessionGrid.CardItem.renders - renders
+            ticked = model.now != minute
+            if !ticked { break }
         }
-        await ui.settle(0.4)
-        await check("a session's new state redraws its team's card only", SessionGrid.CardItem.renders - renders == 1 || model.now != minute,
-                    "\(SessionGrid.CardItem.renders - renders) cards")
+        await check("a session's new state redraws its team's card only", !ticked && drawn == 1, "\(drawn) cards\(ticked ? ", the clock ticked in both rounds" : "")")
 
         // The toggle opens the card itself, over the cards below: nothing on the page moves.
         let gridFrame = collection.convert(collection.bounds, to: nil)

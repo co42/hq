@@ -42,7 +42,7 @@ extension UITest {
         await ui.key("f", .command, code: 3)
         await ui.until(2) { find.shown && ui.sheetIsTyping }
         await check("⌘F again brings it back with the words typed", find.shown && find.query == "zqx" && ui.sheetIsTyping, find.query)
-        if let web = find.web?.web { web.window?.makeFirstResponder(web) }
+        if let web = require("the find bar's web view", find.web?.web) { web.window?.makeFirstResponder(web) }
         await ui.settle(0.2)
         await ui.key(.escape)
         await ui.until(2) { !find.shown }
@@ -56,7 +56,7 @@ extension UITest {
         await ui.key("f", .command, code: 3)
         await ui.until(2) { model.pageFind?.shown == true }
         await check("a PR's page has the same find bar", model.pageFind !== find && model.pageFind?.shown == true && ui.anchor("find-bar") != nil)
-        if let prFind = model.pageFind {
+        if let prFind = require("the PR page's find bar", model.pageFind) {
             await revealsMatches(ui, prFind, page: gitHubLikePage, kind: "a PR's page, its blocks drawn as they near", underHeader: true)
             await supersedesReveal(ui, prFind)
             await leavesNoOldMarks(ui, prFind)

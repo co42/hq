@@ -25,7 +25,7 @@ struct GitHubModal: View {
                 }
                 if model.waitsForReview(item) {
                     HStack(spacing: Space.md) {
-                        Text("\(item.author) asked for your review \(item.reviewAskedAt.formatted(.relative(presentation: .named)))")
+                        Text("\(item.author) asked for your review \(model.ago(item.reviewAskedAt))")
                             .kitType(.titleStrong).foregroundStyle(Ink.needsYouText).lineLimit(1)
                         Spacer(minLength: Space.sm)
                         Button("Start Review Session…") { model.beginStart(pullRequest: item, push: true) }

@@ -33,7 +33,7 @@ extension UITest {
         let name = model.projectName(ofKey: registry)
         let hidden = model.gridRoots.filter { lookup.session($0) == registry }
         let kept = model.gridRoots.filter { lookup.session($0) != registry }
-        if let menu = menu(), let index = menu.items.firstIndex(where: { $0.title == name && !$0.isAlternate }) {
+        if let menu = require("the Projects menu", menu()), let index = require("the project's item", menu.items.firstIndex(where: { $0.title == name && !$0.isAlternate })) {
             menu.performActionForItem(at: index)
         }
         await ui.until(2) { model.projectFilter.isFiltering && hidden.allSatisfy { ui.anchor("card-face:\($0.id)") == nil } }
@@ -41,7 +41,7 @@ extension UITest {
                     && hidden.allSatisfy { ui.anchor("card-face:\($0.id)") == nil } && kept.allSatisfy { ui.anchor("card-face:\($0.id)") != nil },
                     "\(name): \(model.projectFilter), \(hidden.count) hidden, \(kept.count) kept")
         await check("the menu unchecks it", menu()?.items.first { $0.title == name && !$0.isAlternate }?.state == .off)
-        if let menu = menu(), let index = menu.items.firstIndex(where: { $0.title == "Show All" }) { menu.performActionForItem(at: index) }
+        if let menu = require("the Projects menu", menu()), let index = require("its Show All item", menu.items.firstIndex(where: { $0.title == "Show All" })) { menu.performActionForItem(at: index) }
         await ui.until(2) { hidden.allSatisfy { ui.anchor("card-face:\($0.id)") != nil } }
         await check("Show All brings them back", model.projectFilter == .all && hidden.allSatisfy { ui.anchor("card-face:\($0.id)") != nil })
         await projectsPopover(model, ui)

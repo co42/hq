@@ -499,6 +499,11 @@ final class AppModel {
         if day != today { today = day }
     }
 
+    /// "4 minutes ago", against the model's clock, which snapshots hold on the seed's.
+    func ago(_ date: Date) -> String {
+        date.formatted(Date.AnchoredRelativeFormatStyle(anchor: now, presentation: .named))
+    }
+
     /// No App Nap while a session works or compacts, idle system sleep still allowed; let go once none does (T-1033).
     func holdAwakeWhileWorking() {
         let working = sessions.contains { $0.status.state == .working || $0.status.state == .compacting }

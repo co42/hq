@@ -134,8 +134,24 @@ extension SelfTest {
         // Gone before the reply: the main thread, this one, answers only once it yields.
         close(client)
         try? await Task.sleep(for: .milliseconds(500))
-        check("HQ lives on after replying to an hq command that left before its answer (T-686)", connected == 0 && sent == request.count,
-              "connect \(connected), sent \(sent)")
+        // Lives on: a second command, sent off the main thread, gets its answer.
+        let path = AgentSocket.path
+        let answered = await Task.detached { () -> Bool in
+            let second = socket(AF_UNIX, SOCK_STREAM, 0)
+            guard second >= 0, var address = try? AgentSocket.address(path) else { return false }
+            defer { close(second) }
+            let reached = withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(second, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+            }
+            guard reached == 0 else { return false }
+            var timeout = timeval(tv_sec: 3, tv_usec: 0)
+            setsockopt(second, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+            _ = request.withUnsafeBytes { Darwin.write(second, $0.baseAddress!, $0.count) }
+            var reply = [UInt8](repeating: 0, count: 64)
+            return read(second, &reply, reply.count) > 0
+        }.value
+        check("HQ lives on after replying to an hq command that left before its answer (T-686)", connected == 0 && sent == request.count && answered,
+              "connect \(connected), sent \(sent), the next command answered \(answered)")
     }
 
     /// T-380: Open HQ and every menu bar item that shows the window bring it from another Space. Spaces can't be driven

@@ -13,7 +13,7 @@ extension SelfTest {
         func body(_ ref: String) -> String { model.task(TaskItem.key(ref))?.body ?? "" }
 
         // Parsing, as models write flags.
-        if let add = command("task add"), let ping = command("ping"), let link = command("task link") {
+        if let add = require("the task add command", command("task add")), let ping = require("the ping command", command("ping")), let link = require("the task link command", command("task link")) {
             let inline = try? AgentCLI.parse(["Title", "--project=HQ", "--status=doing"], for: add)
             check("--name=value is parsed", inline?["project"] == "HQ" && inline?["status"] == "doing" && inline?["title"] == "Title",
                   "\(String(describing: inline))")
@@ -43,7 +43,7 @@ extension SelfTest {
               && footer.components(separatedBy: "\n").last?.hasPrefix("1 of \(cut["total"] as? Int ?? 0): --limit") == true, footer)
         check("--tag on sessions is refused", failure(agent("ls", ["kind": "sessions", "tag": "hq"]))?.code == "usage")
         check("so is --here on tasks", failure(agent("ls", ["kind": "tasks", "here": "true"]))?.code == "usage")
-        if let session = model.gridSessions.first(where: { !$0.cwd.isEmpty }) {
+        if let session = require("a session with a folder", model.gridSessions.first(where: { !$0.cwd.isEmpty })) {
             let here = agent("ls", ["kind": "sessions", "here": "true", "_cwd": session.cwd, "_session": session.id])["sessions"] as? [JSONObject] ?? []
             let root = AgentCommands.repository(of: session.cwd)
             check("ls sessions --here lists the sessions in this repository, this one marked", here.contains { $0["id"] as? String == session.id && $0["thisSession"] as? Bool == true }
@@ -182,7 +182,7 @@ extension SelfTest {
               && (set["links"] as? [JSONObject])?.first?["id"] as? String == key(story), "\(told) \(set)")
         for row in [told, set] { if let rowID = (row["id"] as? String).flatMap({ UUID(uuidString: $0) }) { model.removeNotice(rowID) } }
         // A deleted task's key isn't given to the next new one, though nothing names it any more (T-516).
-        if let gone = model.addTask(status: .todo, title: "Key that goes") {
+        if let gone = require("a task titled Key that goes", model.addTask(status: .todo, title: "Key that goes")) {
             model.deleteTasks([gone.id])
             let next = model.addTask(status: .todo, title: "Key after it")
             check("a deleted task's key isn't given again", (next?.id ?? 0) > gone.id, "T-\(gone.id) then T-\(next?.id ?? 0)")

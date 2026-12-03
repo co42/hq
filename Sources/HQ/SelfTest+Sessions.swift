@@ -368,7 +368,7 @@ extension SelfTest {
         check("a resume whose tab fails leaves the card in Closed Sessions", closed != nil && model.session(id)?.closedAt == closed
               && !model.gridSessions.contains { $0.id == id })
         // Ended but still on the grid (a resume that never reported): Close Session closes it.
-        if var item = model.session(id) {
+        if var item = require("the resumed session", model.session(id)) {
             item.closedAt = nil
             model.put(item)
         }

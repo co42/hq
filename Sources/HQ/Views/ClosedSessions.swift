@@ -107,7 +107,7 @@ struct ClosedSessionsModal: View {
 
     /// A session: its face, name and role; when it closed, or its state while it runs; Resume, or Focus while it runs.
     private func row(_ session: SessionItem, depth: Int) -> some View {
-        let state = session.closedAt.map { "Closed " + $0.formatted(.relative(presentation: .named)) } ?? session.stateWords
+        let state = session.closedAt.map { "Closed " + model.ago($0) } ?? session.stateWords
         return HStack(spacing: Space.sm) {
             SessionFace(session, size: Metric.faceRow + Space.xs)
             Button { model.open(.session(session.id), push: true) } label: {
