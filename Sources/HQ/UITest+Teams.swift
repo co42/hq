@@ -64,21 +64,31 @@ extension UITest {
         guard bottom - card.minY > Space.lg, ui.anchorFrame("page-section:\(next.rawValue)")?.contains(past) == true else {
             return await check(name, false, "card bottom \(Int(card.minY)), grid bottom \(Int(bottom)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
         }
-        let over = drawnOver(open)
+        // Its part past the grid: Sessions' pinned header draws over its top, as over every card (§4).
+        let over = drawnOver(open, in: NSRect(x: card.minX, y: card.minY, width: card.width, height: bottom - card.minY))
         await check("\(name) draws over that section and takes its clicks", over.isEmpty && ui.hitView(past) === open,
                     "drawn over it: \(over.prefix(4)), hit \(ui.hitView(past).map { "\(type(of: $0))" } ?? "nothing")")
         model.toggleTeam(lead)
     }
 
-    /// The layers drawn after a view's, in its window, that cross it: what shows over it, a window capture or not.
-    static func drawnOver(_ view: NSView) -> [String] {
-        guard let mine = view.layer, let root = view.window?.contentView?.layer else { return ["no layer"] }
-        let frame = mine.convert(mine.bounds, to: root).insetBy(dx: 1, dy: 1)
+    /// The layers drawn after a view's, in its window, that draw over a rect of it (window coordinates): what shows over
+    /// it there, a window capture or not. Layers that draw nothing (SwiftUI's key-view proxies) don't count.
+    static func drawnOver(_ view: NSView, in rect: NSRect) -> [String] {
+        guard let mine = view.layer, let content = view.window?.contentView, let root = content.layer else { return ["no layer"] }
+        let frame = content.convert(rect, from: nil).intersection(mine.convert(mine.bounds, to: root)).insetBy(dx: 1, dy: 1)
+        guard !frame.isEmpty else { return ["nothing of it in \(rect)"] }
+        func draws(_ layer: CALayer) -> Bool {
+            guard !layer.isHidden, layer.opacity > 0, layer.convert(layer.bounds, to: root).intersects(frame) else { return false }
+            return layer.contents != nil || layer.backgroundColor.map { $0.alpha > 0 } == true || layer.borderWidth > 0 || layer.shadowOpacity > 0
+                || (layer.sublayers ?? []).contains(where: draws)
+        }
         var over: [String] = [], layer = mine
         while let parent = layer.superlayer, layer !== root {
             let later = (parent.sublayers ?? []).drop { $0 !== layer }.dropFirst()
-            over += later.filter { !$0.isHidden && $0.opacity > 0 && $0.convert($0.bounds, to: root).intersects(frame) }
-                .map { "\(type(of: $0)) \(Int($0.convert($0.bounds, to: root).minY))+\(Int($0.bounds.height))" }
+            over += later.filter(draws).map { layer in
+                let view = (layer.delegate as? NSView).map { "\(type(of: $0)) " } ?? ""
+                return "\(view)\(type(of: layer)) \(Int(layer.convert(layer.bounds, to: root).minY))+\(Int(layer.bounds.height))"
+            }
             layer = parent
         }
         return over
@@ -282,9 +292,11 @@ extension UITest {
             guard let last = await openCard(ui) else { return await check("the open card at the grid's end\(name)", false) }
             last.scrollToVisible(last.bounds)
             ui.window.layoutIfNeeded()
+            await ui.settle(0.3)
             let lastFrame = last.convert(last.bounds, to: nil), bottom = collection.convert(collection.bounds, to: nil).minY
             let past = NSPoint(x: lastFrame.midX, y: (lastFrame.minY + bottom) / 2)
-            let over = drawnOver(last)
+            // Its part past the grid: Sessions' pinned header draws over its top, as over every card (§4).
+            let over = drawnOver(last, in: NSRect(x: lastFrame.minX, y: lastFrame.minY, width: lastFrame.width, height: bottom - lastFrame.minY))
             await check("at the grid's end, the open card floats over the next section and takes its clicks\(name)",
                         lastFrame.minY < bottom - Space.lg && ui.anchorFrame("page-section:\(next.rawValue)")?.contains(past) == true && ui.hitView(past) === last
                             && over.isEmpty,
