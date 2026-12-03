@@ -480,7 +480,9 @@ extension UITest {
                     "scroll \(String(describing: ui.anchorFrame("card-scroll:files"))), card \(String(describing: ui.anchorFrame("card:files")))")
         await check("the card beside it takes its own height: no taller than its title, rows and foot, top-aligned (T-958)", {
             guard let files = ui.anchorFrame("card:files"), let artifacts = ui.anchorFrame("card:artifacts") else { return false }
-            let content = Metric.boxRow + Space.xs + CGFloat(min(model.listedArtifacts.count, PRCards.scrollsPast)) * Metric.itemRow + Metric.boxRow + Space.sm
+            // Its foot line too, with archived ones (T-1040): its hairline, a box row and its insets.
+            let foot = model.artifactLists.away.isEmpty ? 0 : 1 + Metric.boxRow + 2 * Space.xs
+            let content = Metric.boxRow + Space.xs + CGFloat(min(model.listedArtifacts.count, PRCards.scrollsPast)) * Metric.itemRow + Metric.boxRow + Space.sm + foot
             let beside = abs(files.minX - artifacts.minX) > 1
             return artifacts.height <= content + 1 && (!beside || (artifacts.height < files.height - 1 && abs(files.maxY - artifacts.maxY) < 1))
         }(), "files \(String(describing: ui.anchorFrame("card:files"))), artifacts \(String(describing: ui.anchorFrame("card:artifacts")))")
@@ -497,15 +499,18 @@ extension UITest {
         func scrolled() -> String { page.map { "offset \($0.contentView.bounds.minY) of \(($0.documentView?.frame.height ?? 0) - $0.contentView.bounds.height)" } ?? "no page" }
         let before = scrolled()
         let offset = page?.contentView.bounds.minY ?? 0
+        // What the page lacks of its end: a card under this one (Artifacts, stacked, with its foot) leaves some.
+        let short = page.map { ($0.documentView?.frame.height ?? 0) - $0.contentView.bounds.height - offset } ?? 0
         let button = ui.anchorFrame("show-more:files")
         await ui.click(fewer)
-        // Files is the page's last section (T-873): at the page's end the page keeps its end, Show More under the pointer.
+        // Files is the page's last section (T-873): at the page's end the page keeps its end, Show More under the pointer,
+        // moved by what the page lacked of its end.
         let atEnd = (page?.contentView.bounds.minY ?? 0) < offset - 1
         await check("Show Fewer folds the long card back to five, its top where it was, or at the page's end Show More where Show Fewer was",
                     !model.expandedCards.contains(.files) && ui.anchorFrame("card-scroll:files") == nil
-                    && (atEnd ? abs((ui.anchorFrame("show-more:files")?.midY ?? 0) - (button?.midY ?? .infinity)) < 1
+                    && (atEnd ? abs((ui.anchorFrame("show-more:files")?.midY ?? 0) - (button?.midY ?? .infinity) - short) < 1
                               : abs((ui.anchorFrame("card:files")?.maxY ?? 0) - top) < 1),
-                    "top \(top), now \(String(describing: ui.anchorFrame("card:files"))), button \(String(describing: button)) now \(String(describing: ui.anchorFrame("show-more:files"))); page before \(before), after \(scrolled())")
+                    "top \(top), now \(String(describing: ui.anchorFrame("card:files"))), button \(String(describing: button)) now \(String(describing: ui.anchorFrame("show-more:files"))); page before \(before), after \(scrolled()), \(short) short of its end")
 
         model.search = "Long list"
         await ui.settle(0.4)

@@ -122,27 +122,6 @@ struct PRInbox: View {
     }
 }
 
-/// A group's label line: its color, its name and count, a hairline to the card's edge.
-private struct PRGroupLabel: View {
-    let kind: PRGroupKind
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: Space.sm) {
-            Circle().fill(kind.color).frame(width: Metric.labelDot, height: Metric.labelDot)
-            Text(kind.title.uppercased()).kitType(.groupLabel).foregroundStyle(.secondary)
-            Text("\(count)").kitType(.meta).foregroundStyle(.secondary)
-            Ink.rowRule.frame(height: 1)
-        }
-        .frame(height: Metric.prGroupLabel)
-        .padding(.horizontal, Space.md)
-        .padding(.top, Space.sm)
-        .padding(.bottom, Space.xs)
-        .accessibilityElement(children: .combine)
-        .uiTestAnchor("group:\(kind.rawValue)")
-    }
-}
-
 /// One group: its label, then its rows, five before "Show N More" (every one while the search narrows them); a folded
 /// stack is one row (T-961).
 private struct PRGroupRows: View {
@@ -159,7 +138,7 @@ private struct PRGroupRows: View {
         // The last stack shown, cut at the fifth row: its rail runs on toward Show N More.
         let cut = shown.last.map { last in (drawn.first { $0.stack[0].id == last.stack[0].id }?.rows.count ?? 0) > last.rows.count } ?? false
         VStack(spacing: 0) {
-            PRGroupLabel(kind: kind, count: drawn.count)
+            GroupLabel(title: kind.title, count: drawn.count, color: kind.color, name: kind.rawValue)
             CardRows(count: shown.reduce(0) { $0 + $1.rows.count }, limit: PRCards.scrollsPast, rowHeight: Metric.prRow, inset: PRCards.inset, name: card.rawValue) {
                 VStack(spacing: 0) {
                     // One list of rows, each by its PR: a row the search moves to another stack keeps its view (T-955).
@@ -186,45 +165,27 @@ private struct PRFoldLine: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(spacing: 0) {
-            if rule { Ink.rowRule.frame(height: 1).padding(.horizontal, Space.md).padding(.top, Space.xs) }
-            HStack(spacing: Space.lg) {
-                if drafts > 0 {
-                    fold(drafts == 1 ? "1 draft" : "\(drafts) drafts", open: model.expandedCards.contains(.drafts), name: "drafts",
+        FootLine(rule: rule) {
+            if drafts > 0 {
+                FootFold(words: drafts == 1 ? "1 draft" : "\(drafts) drafts", open: model.expandedCards.contains(.drafts), name: "drafts",
                          help: "Show your drafts, and those you review with View › Show Drafts", hide: "Fold the drafts into this line") {
-                        model.toggleExpanded(.drafts)
-                    }
+                    model.toggleExpanded(.drafts)
                 }
-                if waiting > 0 {
-                    fold("\(waiting) waiting on others", open: model.prFilter == .all, name: "waiting",
+            }
+            if waiting > 0 {
+                FootFold(words: "\(waiting) waiting on others", open: model.prFilter == .all, name: "waiting",
                          help: "Show the reviews you gave (View › Pull Requests › All)",
                          hide: "Fold what waits on others into this line (View › Pull Requests › Active)") {
-                        model.prFilter = model.prFilter == .all ? .active : .all
-                    }
+                    model.prFilter = model.prFilter == .all ? .active : .all
                 }
-                if dismissed > 0 {
-                    fold("\(dismissed) dismissed", open: model.expandedCards.contains(.dismissed), name: "dismissed",
-                         help: "Show the pull requests you dismissed until they change", hide: "Fold the dismissed into this line") {
-                        model.toggleExpanded(.dismissed)
-                    }
-                }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, Space.md)
-            .frame(minHeight: Metric.boxRow)
+            if dismissed > 0 {
+                FootFold(words: "\(dismissed) dismissed", open: model.expandedCards.contains(.dismissed), name: "dismissed",
+                         help: "Show the pull requests you dismissed until they change", hide: "Fold the dismissed into this line") {
+                    model.toggleExpanded(.dismissed)
+                }
+            }
         }
-    }
-
-    private func fold(_ words: String, open: Bool, name: String, help: String, hide: String, toggle: @escaping () -> Void) -> some View {
-        HStack(spacing: Space.sm) {
-            Text(words).kitType(.callout).foregroundStyle(.secondary).lineLimit(1)
-            Button(open ? "Hide" : "Show", action: toggle)
-                .buttonStyle(PlateButtonStyle(shape: .capsule, outset: CGSize(width: Space.sm, height: Metric.lineGap)))
-                .kitType(.callout)
-                .help(open ? hide : help)
-                .uiTestAnchor("fold:\(name)")
-        }
-        .uiTestAnchor("card:\(name)-line")
     }
 }
 
@@ -319,14 +280,14 @@ enum PRCards {
 
 /// The page's cards and groups of rows, each opened past its first five on its own: the inbox's groups, files, artifacts.
 enum RowCard: String {
-    case replies, review, fix, merge, waitingReview, waiting, drafts, dismissed, files, artifacts
+    case replies, review, fix, merge, waitingReview, waiting, drafts, dismissed, files, artifacts, archivedFiles, archivedArtifacts
 
     /// What its rows are, for the tooltip of "Show N More".
     var rows: String {
         switch self {
         case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: "pull request"
-        case .files: "file"
-        case .artifacts: "artifact"
+        case .files, .archivedFiles: "file"
+        case .artifacts, .archivedArtifacts: "artifact"
         }
     }
 
@@ -439,7 +400,7 @@ extension AppModel {
     func cardFiltered(_ card: RowCard) -> Bool {
         switch card {
         case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: false
-        case .files, .artifacts: filesFiltered
+        case .files, .artifacts, .archivedFiles, .archivedArtifacts: filesFiltered
         }
     }
 
@@ -448,7 +409,9 @@ extension AppModel {
         switch card {
         case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: drawnRows(prStacks(card)).map { .github($0.url) }
         case .files: listedFiles.map { .file($0.id) }
+        case .archivedFiles: fileLists.away.map { .file($0.id) }
         case .artifacts: listedArtifacts.map { .artifact($0.id) }
+        case .archivedArtifacts: artifactLists.away.map { .artifact($0.id) }
         }
     }
 
@@ -513,7 +476,7 @@ extension AppModel {
     /// A group that folds into the card's foot (T-961): true while folded, false once shown, nil for the others.
     func foldedShown(_ card: RowCard) -> Bool? {
         switch card {
-        case .drafts, .dismissed: !expandedCards.contains(card)
+        case .drafts, .dismissed, .archivedFiles, .archivedArtifacts: !expandedCards.contains(card)
         case .waiting: prFilter != .all
         default: nil
         }

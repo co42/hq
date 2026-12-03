@@ -160,7 +160,7 @@ extension AppModel {
     func sectionRoutes(_ section: PageSection) -> [ModalRoute] {
         let cards: [RowCard] = switch section {
         case .pullRequests: [.replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed]
-        case .files: [.files, .artifacts]
+        case .files: [.files, .archivedFiles, .artifacts, .archivedArtifacts]
         case .sessions, .tasks: []
         }
         var seen = Set<String>()

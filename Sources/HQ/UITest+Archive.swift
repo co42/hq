@@ -22,6 +22,15 @@ extension UITest {
         model.flushNoteWrites()
         await ui.until(2) { row() == nil }
         await check("its story archived, the file leaves the Files card", row() == nil)
+        // T-1040: it folds into the card's foot, "1 archived · Show"; Show lists it above the line, Hide folds it back.
+        await ui.until(2) { ui.anchorFrame("fold:archivedFiles") != nil }
+        await ui.click(await ui.steadyAnchor("fold:archivedFiles"))
+        await ui.until(2) { row() != nil }
+        await check("the Files card's foot shows it under Archived, above the line", row() != nil
+                    && (ui.anchorFrame("group:archivedFiles")?.minY ?? 0) > (ui.anchorFrame("fold:archivedFiles")?.maxY ?? .infinity))
+        await ui.click(await ui.steadyAnchor("fold:archivedFiles"))
+        await ui.until(2) { row() == nil }
+        await check("Hide folds it back into the line", row() == nil && ui.anchorFrame("group:archivedFiles") == nil)
 
         model.openArchive()
         await ui.until(3) { model.archiveShown != nil && ui.anchor("archived:\(story.id)") != nil }

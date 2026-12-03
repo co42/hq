@@ -9,13 +9,15 @@ struct FilesSection: View {
 
     var body: some View {
         @Bindable var model = model
-        let files = model.listedFiles
-        let artifacts = model.listedArtifacts
-        // At rest the cards count what they show, the put away left out (T-776); a filter counts against them all.
+        let fileLists = model.fileLists, artifactLists = model.artifactLists
+        let files = fileLists.kept
+        let artifacts = artifactLists.kept
+        // At rest the cards count what they list, the put away left out for their foot (T-776, T-1040); a filter counts
+        // against them all.
         let total = model.inShownProjects(model.files) { $0.file($1) }.count + model.inShownProjects(model.artifacts) { $0.artifact($1) }.count
         let filtered = model.filesFiltered
-        // Both cards with nothing in them: the header's line alone (T-902).
-        let empty = files.isEmpty && artifacts.isEmpty && !model.vaultLoading
+        // Both cards with nothing in them, put away or not: the header's line alone (T-902).
+        let empty = files.isEmpty && artifacts.isEmpty && fileLists.away.isEmpty && artifactLists.away.isEmpty && !model.vaultLoading
         VStack(alignment: .leading, spacing: Space.md) {
             SectionHeader(title: PageSection.files.title, count: filtered ? "\(files.count + artifacts.count) of \(total)" : "\(files.count + artifacts.count)",
                           open: model.sectionOpen(.files), tile: PageSection.files.icon, note: empty ? emptyNote(total: total) : nil) {
@@ -40,11 +42,12 @@ struct FilesSection: View {
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Metric.cardGap))
                 layout {
                     ItemGroup(title: "Files", card: .files, routes: files.map { .file($0.id) }, total: filtered ? model.files.count : files.count,
-                              filtered: filtered,
-                              empty: emptyText(kind: "files"))
+                              filtered: filtered, empty: emptyText(kind: "files"),
+                              archivedCard: .archivedFiles, archived: fileLists.away.map { .file($0.id) })
                     ItemGroup(title: "Artifacts", card: .artifacts, routes: artifacts.map { .artifact($0.id) },
                               total: filtered ? model.artifacts.count : artifacts.count,
-                              filtered: filtered, empty: emptyText(kind: "artifacts"))
+                              filtered: filtered, empty: emptyText(kind: "artifacts"),
+                              archivedCard: .archivedArtifacts, archived: artifactLists.away.map { .artifact($0.id) })
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -58,8 +61,6 @@ struct FilesSection: View {
         let words = [model.search, model.filesSearch].filter { !$0.isEmpty }.joined(separator: " ")
         if !words.isEmpty { return SectionNote(text: "No match for “\(words)”") }
         if model.pinnedOnly { return SectionNote(text: "Nothing pinned", link: "Show All") { model.pinnedOnly = false } }
-        let away = model.putAwayCount
-        if away.files + away.artifacts > 0 { return SectionNote(text: "Their tasks are archived: a search finds them") }
         return SectionNote(text: "None yet", link: "New File…") { model.beginNewFile() }
     }
 
@@ -67,12 +68,12 @@ struct FilesSection: View {
         let words = [model.search, model.filesSearch].filter { !$0.isEmpty }.joined(separator: " ")
         if !words.isEmpty { return "No match for “\(words)”." }
         if model.pinnedOnly { return "No pinned \(kind)." }
-        let away = kind == "files" ? model.putAwayCount.files : model.putAwayCount.artifacts
-        return away > 0 ? "Their tasks are archived: a search finds them." : "No \(kind) yet."
+        return "No \(kind) yet."
     }
 }
 
-/// One of the two cards: its title and count, then its rows, five before "Show N More" (every one while a filter narrows them).
+/// One of the two cards: its title and count, then its rows, five before "Show N More" (every one while a filter narrows
+/// them); those whose tasks are all archived fold into its foot, "22 archived · Show", a group above it once shown (T-1040).
 private struct ItemGroup: View {
     let title: String
     let card: RowCard
@@ -80,6 +81,9 @@ private struct ItemGroup: View {
     let total: Int
     let filtered: Bool
     let empty: String
+    /// The foot's group: the put away (T-776).
+    let archivedCard: RowCard
+    let archived: [ModalRoute]
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -96,34 +100,55 @@ private struct ItemGroup: View {
                     .padding(.horizontal, Space.md)
                     .frame(height: Metric.boxRow, alignment: .top)
             } else if routes.isEmpty {
-                Text(empty)
-                    .kitType(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Space.md)
-                    .frame(height: Metric.boxRow, alignment: .top)
+                // Every one put away: the foot line says how many.
+                if archived.isEmpty {
+                    Text(empty)
+                        .kitType(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, Space.md)
+                        .frame(height: Metric.boxRow, alignment: .top)
+                }
             } else {
-                let rows = model.shown(routes, in: card)
                 VStack(spacing: 0) {
-                    CardRows(count: rows.count, limit: PRCards.scrollsPast, rowHeight: Metric.itemRow, inset: PRCards.inset, name: card.rawValue) {
-                        VStack(spacing: 0) {
-                            ForEach(rows, id: \.self) { route in
-                                // Its maker given: a session's change redraws only the rows it made (T-891).
-                                ItemRow(route: route, maker: model.maker(of: route))
-                                    .equatable()
-                                    .id(route.selectionKey)
-                                    .overlay(alignment: .bottom) { if route != rows.last { RowRule(inset: ItemRow.textInset) } }
-                            }
-                        }
-                    }
+                    rows(model.shown(routes, in: card), name: card.rawValue)
                     ShowMoreButton(card: card, count: routes.count)
                         .padding(.horizontal, PRCards.inset)
                 }
-                .padding(.bottom, Space.sm)
+                // The foot line's hairline, or the Archived label, follows as in the PR card.
+                .padding(.bottom, archived.isEmpty ? Space.sm : 0)
+            }
+            if !archived.isEmpty {
+                let open = model.expandedCards.contains(archivedCard)
+                if open {
+                    GroupLabel(title: "Archived", count: archived.count, color: Ink.quietMark, name: archivedCard.rawValue)
+                    rows(archived, name: archivedCard.rawValue)
+                }
+                FootLine(rule: !routes.isEmpty || open) {
+                    FootFold(words: "\(archived.count) archived", open: open, name: archivedCard.rawValue,
+                             help: "Show the \(archivedCard.rows)s whose tasks are all archived", hide: "Fold them into this line") {
+                        model.toggleExpanded(archivedCard)
+                    }
+                }
+                .padding(.bottom, Space.xs)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .surface()
         .uiTestAnchor("card:\(card.rawValue)")
+    }
+
+    private func rows(_ rows: [ModalRoute], name: String) -> some View {
+        CardRows(count: rows.count, limit: PRCards.scrollsPast, rowHeight: Metric.itemRow, inset: PRCards.inset, name: name) {
+            VStack(spacing: 0) {
+                ForEach(rows, id: \.self) { route in
+                    // Its maker given: a session's change redraws only the rows it made (T-891).
+                    ItemRow(route: route, maker: model.maker(of: route))
+                        .equatable()
+                        .id(route.selectionKey)
+                        .overlay(alignment: .bottom) { if route != rows.last { RowRule(inset: ItemRow.textInset) } }
+                }
+            }
+        }
     }
 }
 
@@ -291,32 +316,34 @@ extension AppModel {
     }
 
     /// Files for the section: pinned first, then the newest; the searches and Pinned Only apply, and the put away leave.
-    var listedFiles: [FileItem] {
+    var listedFiles: [FileItem] { fileLists.kept }
+
+    var listedArtifacts: [ArtifactItem] { artifactLists.kept }
+
+    /// A card's files, the searches and Pinned Only applied: those it lists, and those put away, which its foot shows (T-1040).
+    var fileLists: (kept: [FileItem], away: [FileItem]) {
         let away = putAway
-        return inShownProjects(files) { $0.file($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
-            && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) && !away($0.tasks, $0.pinned) }
+        let items = inShownProjects(files) { $0.file($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
+            && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) }
             .sorted { ($0.pinned ? 1 : 0, $0.modified) > ($1.pinned ? 1 : 0, $1.modified) }
+        return (items.filter { !away($0.tasks, $0.pinned) }, items.filter { away($0.tasks, $0.pinned) })
     }
 
-    var listedArtifacts: [ArtifactItem] {
+    var artifactLists: (kept: [ArtifactItem], away: [ArtifactItem]) {
         let away = putAway
-        return inShownProjects(artifacts) { $0.artifact($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
-            && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) && !away($0.tasks, $0.pinned) }
+        let items = inShownProjects(artifacts) { $0.artifact($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
+            && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) }
             .sorted { ($0.pinned ? 1 : 0, $0.published) > ($1.pinned ? 1 : 0, $1.published) }
+        return (items.filter { !away($0.tasks, $0.pinned) }, items.filter { away($0.tasks, $0.pinned) })
     }
 
-    /// Put away (T-776): a file or an artifact whose tasks have all left the list, archived or deleted, leaves the cards.
-    /// Pinned ones and ones with no task stay; a search finds every one; nothing leaves before the vault's first read.
+    /// Put away (T-776): a file or an artifact whose tasks have all left the list, archived or deleted, leaves the card's
+    /// rows for its foot, "22 archived · Show" (T-1040). Pinned ones and ones with no task stay; a search finds every one;
+    /// nothing leaves before the vault's first read.
     var putAway: (_ tasks: [Int], _ pinned: Bool) -> Bool {
         guard search.isEmpty, filesSearch.isEmpty, !vaultLoading else { return { _, _ in false } }
         let listed = Set(tasks.map(\.id))
         return { ids, pinned in !pinned && !ids.isEmpty && !ids.contains(where: listed.contains) }
-    }
-
-    /// How many of a kind are put away, for the cards' empty lines.
-    var putAwayCount: (files: Int, artifacts: Int) {
-        let away = putAway
-        return (files.count { away($0.tasks, $0.pinned) }, artifacts.count { away($0.tasks, $0.pinned) })
     }
 
     func setProject(of route: ModalRoute, _ project: String?) {
