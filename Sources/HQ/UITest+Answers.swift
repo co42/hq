@@ -79,6 +79,124 @@ extension UITest {
         await check("the window says Always allowed", model.answerNotes[runs] == .sent("Always allowed"))
     }
 
+    /// Escape steps back one layer at a time: out of a field, back a question, then the modal closes, the prompt still held;
+    /// a held form says nothing of the terminal (2026-12-03, Co).
+    static func answerEscape(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81", runs = "5eed0000-0000-4000-8000-00000000000b"
+        func question(_ text: String, _ labels: [String]) -> [String: Any] {
+            ["question": text, "header": text, "multiSelect": false, "options": labels.map { ["label": $0, "description": ""] }]
+        }
+        var typing: Bool { ui.window.attachedSheet?.firstResponder is NSText }
+        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", ["questions": [question("Budget", ["Per upload", "Per part"]),
+                                                                                    question("Size", ["Small", "Large"])]]))
+        await check("HQ holds the two questions", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await check("a held question says nothing of the terminal", ui.anchor("answer-question-0") != nil && ui.anchor("answer-unheld") == nil, within: 3)
+
+        await ui.click(await ui.steadyAnchor("answer-note"), inSheet: true)
+        await ui.type("why")
+        await check("the note field has the keyboard", typing)
+        await ui.key(.escape)
+        await check("Escape in the note leaves the field, the window open", model.modal == .session(asks) && !typing)
+        await ui.key("1", code: 18)
+        await check("then 1 picks again, moving to the second question", ui.anchor("answer-question-1") != nil)
+
+        await ui.click(await ui.steadyAnchor("answer-own"), inSheet: true)
+        await ui.type("Medium")
+        await ui.key(.escape)
+        await check("Escape in Type something leaves the field, the window open",
+                    model.modal == .session(asks) && !typing && ui.anchor("answer-question-1") != nil)
+        await ui.key(.up)
+        await ui.key(.space)
+        await check("then ↑ and Space choose Large, moving to Review", ui.anchor("answer-summary") != nil)
+
+        await ui.key(.escape)
+        await check("Escape on Review goes back to the second question", ui.anchor("answer-question-1") != nil && model.modal == .session(asks))
+        await ui.key(.escape)
+        await check("Escape on the second question's options goes back to the first", ui.anchor("answer-question-0") != nil && model.modal == .session(asks))
+        await ui.key(.escape)
+        await check("Escape on the first question closes the window, the question still held", model.modal == nil && model.prompt(of: asks) != nil)
+        if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
+        _ = await asking.exit(within: 3)
+
+        // A plan's feedback field, then a permission's reason: Escape leaves the field, a second closes the window.
+        for (session, tool, input, field) in [(plans, "ExitPlanMode", ["plan": "# Cache budget"] as [String: Any], "answer-feedback"),
+                                              (runs, "Bash", ["command": "make release"], "answer-reason")] {
+            let waiting = SelfTest.Waiter(request(session, tool, input))
+            await check("HQ holds the \(tool)", model.prompt(of: session) != nil, within: 3)
+            model.open(.session(session))
+            await check("a held \(tool) says nothing of the terminal", ui.anchor(field) != nil && ui.anchor("answer-unheld") == nil, within: 3)
+            await ui.click(await ui.steadyAnchor(field), inSheet: true)
+            await ui.type("later")
+            await ui.key(.escape)
+            await check("Escape in the \(tool)'s field leaves it, the window open", model.modal == .session(session) && !typing)
+            await ui.key(.escape)
+            await check("a second Escape closes the \(tool)'s window, still held", model.modal == nil && model.prompt(of: session) != nil)
+            if let prompt = model.prompt(of: session) { model.dropPrompt(prompt.id) }
+            _ = await waiting.exit(within: 3)
+        }
+        model.open(.session(runs))
+        await check("one HQ doesn't hold shows its why line", ui.anchor("answer-unheld") != nil, "\(model.session(runs)?.status.state as Any)", within: 3)
+    }
+
+    /// The next prompt of a session answered from its window replaces the Sent line at once, window open or not, with the
+    /// events Claude Code sends: PreToolUse, the held PermissionRequest, PostToolUse once answered.
+    static func answerNext(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55"
+        let question: [String: Any] = ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": false,
+                                                       "options": [["label": "Per upload", "description": ""], ["label": "Per part", "description": ""]]]]]
+        let plan: [String: Any] = ["plan": "# Cache budget\n\n1. Measure"]
+        func hook(_ name: String, _ tool: String, _ input: [String: Any]) {
+            let event: [String: Any] = ["hook_event_name": name, "session_id": asks, "cwd": "/tmp", "tool_name": tool, "tool_input": input]
+            let json = (try? JSONSerialization.data(withJSONObject: event)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+            SelfTest.agent("hook", ["event": json])
+        }
+        func ask(_ tool: String, _ input: [String: Any]) -> SelfTest.Waiter {
+            hook("PreToolUse", tool, input)
+            return SelfTest.Waiter(request(asks, tool, input))
+        }
+        func answer() async {
+            await ui.click(await ui.steadyAnchor("answer-option-1"), inSheet: true)
+            await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        }
+        var waiting = ask("AskUserQuestion", question)
+        await check("HQ holds the first question", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await answer()
+        _ = await waiting.exit(within: 3)
+        hook("PostToolUse", "AskUserQuestion", question)
+        await check("the open window says Sent", ui.anchor("answer-note-line") != nil && model.modal == .session(asks))
+
+        waiting = ask("AskUserQuestion", question)
+        await check("the next question replaces Sent in the open window at once", ui.anchor("answer-question-0") != nil && ui.anchor("answer-note-line") == nil,
+                    "\(String(describing: model.answerNotes[asks])), \(String(describing: model.session(asks)?.status.state)), held \(model.prompt(of: asks)?.kind as Any)", within: 2)
+        await check("its card waits on the user", model.session(asks)?.status.needsYou == true)
+        model.answerNotes[asks] = .sent("Per upload")
+        await check("a held prompt shows over a Sent line left behind", ui.anchor("answer-question-0") != nil && ui.anchor("answer-note-line") == nil)
+        model.answerNotes[asks] = nil
+        await answer()
+        _ = await waiting.exit(within: 3)
+        hook("PostToolUse", "AskUserQuestion", question)
+
+        waiting = ask("ExitPlanMode", plan)
+        await check("a plan after a question replaces Sent at once", ui.anchor("answer-approve") != nil && ui.anchor("answer-note-line") == nil,
+                    "\(String(describing: model.answerNotes[asks])), \(String(describing: model.session(asks)?.status.state)), held \(model.prompt(of: asks)?.kind as Any)", within: 2)
+        await check("its card waits on the plan", model.session(asks)?.status.state == .waiting(.plan))
+        await ui.click(await ui.steadyAnchor("answer-approve"), inSheet: true)
+        _ = await waiting.exit(within: 3)
+        hook("PostToolUse", "ExitPlanMode", plan)
+
+        // Window closed: the next one is held, its card waits, and its face opens the window on it.
+        model.closeModal()
+        waiting = ask("AskUserQuestion", question)
+        await check("the next question, window closed, is held and its card waits",
+                    model.prompt(of: asks) != nil && model.session(asks)?.status.needsYou == true, within: 3)
+        _ = model.openAnswer(asks)
+        await check("its window opens on the new form, not Sent", ui.anchor("answer-question-0") != nil && ui.anchor("answer-note-line") == nil, within: 2)
+        if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
+        _ = await waiting.exit(within: 3)
+    }
+
     /// A long question and a long plan: their bodies scroll in the form, the buttons stay in the window.
     static func answerScroll(_ model: AppModel, _ ui: Driver) async {
         let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"

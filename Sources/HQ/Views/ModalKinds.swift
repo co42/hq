@@ -753,7 +753,8 @@ struct SessionModal: View {
                         }
                     }
                 }
-                if let note = model.answerNotes[id] { answerNoteBox(note) } else if session.status.needsYou { needsYouBox(session) }
+                // A prompt HQ holds always shows: the line of the one answered before never hides it.
+                if model.prompt(of: id) == nil, let note = model.answerNotes[id] { answerNoteBox(note) } else if session.status.needsYou { needsYouBox(session) }
                 if let ping = session.ping { pingBox(session, ping) }
                 if session.isRunning, model.backgroundHandles[id] != nil {
                     Text("Running in the background (claude --bg), in no terminal of its own: Focus brings forward a Ghostty tab that shows it, when one does. Close Session stops it.")
@@ -851,11 +852,17 @@ struct SessionModal: View {
                 if let prompt = model.prompt(of: session.id), prompt.kind == .question {
                     QuestionForm(prompt: prompt).id(prompt.id)
                 } else {
+                    if let question = session.question { MarkdownSurface(text: question).kitType(.title) }
                     ForEach(Array(session.options.enumerated()), id: \.offset) { index, option in
                         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                             Text("\(index + 1)").kitType(.meta).foregroundStyle(.secondary)
                             Text(option).kitType(.body)
                         }
+                    }
+                    if session.questionCount > 1 {
+                        let more = session.questionCount - 1
+                        Text(more == 1 ? "And 1 more question." : "And \(more) more questions.")
+                            .kitType(.secondary).foregroundStyle(.secondary)
                     }
                 }
             case .waiting(.plan):
@@ -887,12 +894,11 @@ struct SessionModal: View {
             default:
                 EmptyView()
             }
-            if model.prompt(of: session.id) != nil {
-                Text("Or answer in its terminal: Focus.").kitType(.secondary).foregroundStyle(.secondary)
-            } else if failed {
+            if failed {
                 Text("Answer in its terminal: Focus.").kitType(.secondary).foregroundStyle(.secondary)
-            } else {
-                // HQ doesn't hold it: why, and the way to the terminal that does (T-985).
+            } else if model.prompt(of: session.id) == nil {
+                // HQ doesn't hold it: why, and the way to the terminal that does (T-985). A held form says nothing of the
+                // terminal: the header's Focus reaches it.
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     Text(model.unheld[session.id]?.line ?? "Answer it in its terminal.")
                         .kitType(.secondary).foregroundStyle(.secondary)

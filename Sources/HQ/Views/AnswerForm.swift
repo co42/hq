@@ -67,8 +67,7 @@ struct QuestionForm: View {
                     .uiTestAnchor("answer-send")
             }
         }
-        .onAppear { model.answerKeys = AnswerKeys(prompt: prompt.id, session: prompt.sessionID) { take($0) } }
-        .onDisappear { if model.answerKeys?.prompt == prompt.id { model.answerKeys = nil } }
+        .answerKeys(prompt, model) { take($0) }
         .uiTestAnchor("answer-form")
     }
 
@@ -119,6 +118,8 @@ struct QuestionForm: View {
                     .textFieldStyle(.plain)
                     .kitType(.title)
                     .focused($typing, equals: .own)
+                    // Clicked into, its row takes the ring: Escape leaves the keys there.
+                    .onChange(of: typing) { _, field in if field == .own { focus = question.options.count } }
                     .onChange(of: own[tab] ?? "") { _, text in
                         if !question.multiSelect, !text.isEmpty { picks[tab] = [] }
                     }
@@ -154,7 +155,7 @@ struct QuestionForm: View {
     private func preview(_ question: PendingPrompt.Question) -> some View {
         let shown = question.options.indices.contains(focus) ? focus : (picks[tab]?.min() ?? 0)
         if let text = question.options.indices.contains(shown) ? question.options[shown].preview : nil {
-            MarkdownSurface(text: text, look: .compact)
+            MarkdownSurface(text: text)
                 .id("\(tab)-\(shown)")
                 .uiTestAnchor("answer-preview")
         } else {
@@ -179,9 +180,13 @@ struct QuestionForm: View {
         .uiTestAnchor("answer-summary")
     }
 
-    /// 1–9 pick, ↑ ↓ move, Space picks, Tab and ⇧Tab move between questions: true for a key it took.
+    /// 1–9 pick, ↑ ↓ move, Space picks, Tab and ⇧Tab move between questions, Escape goes back one (none: the modal
+    /// closes): true for a key it took.
     private func take(_ event: NSEvent) -> Bool {
         switch event.keyCode {
+        case 53:
+            guard several, tab > 0 else { return false }
+            go(tab - 1)
         case 125: focus = (focus + 1) % max(rowCount, 1)
         case 126: focus = (focus + rowCount - 1) % max(rowCount, 1)
         case 49: pick(focus)
@@ -295,6 +300,7 @@ struct PlanForm: View {
                     .uiTestAnchor("answer-approve")
             }
         }
+        .answerKeys(prompt, model)
         .uiTestAnchor("answer-form")
     }
 
@@ -341,6 +347,7 @@ struct PermissionForm: View {
                     .uiTestAnchor("answer-allow")
             }
         }
+        .answerKeys(prompt, model)
         .uiTestAnchor("answer-form")
     }
 
@@ -373,5 +380,13 @@ struct AnswerScroll<Content: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(height: min(height, room))
         .uiTestAnchor("answer-body")
+    }
+}
+
+extension View {
+    /// A held form's keys while it shows: its own (`take`), and Escape in its fields (AnswerKeys).
+    func answerKeys(_ prompt: PendingPrompt, _ model: AppModel, take: @escaping (NSEvent) -> Bool = { _ in false }) -> some View {
+        onAppear { model.answerKeys = AnswerKeys(prompt: prompt.id, session: prompt.sessionID, take: take) }
+            .onDisappear { if model.answerKeys?.prompt == prompt.id { model.answerKeys = nil } }
     }
 }

@@ -82,7 +82,7 @@ extension AppModel {
     func saveForQuit() {
         window?.makeFirstResponder(nil)
         editingDescription = nil
-        for prompt in prompts { dropPrompt(prompt.id) }
+        for prompt in prompts { dropPrompt(prompt.id, why: "HQ quits") }
         closeModal()
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         saveNoticesNow()
