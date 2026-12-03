@@ -104,7 +104,7 @@ extension UITest {
         await ui.type("_")
         await check("with nothing selected, a mark is just typed", editor.string.contains("More._\n"), editor.string)
         // `T-` and `[[` complete: the list's rows, and what a pick puts in (T-368 item 6).
-        if let coordinator = editor.delegate as? MarkdownEditor.Coordinator {
+        if let coordinator = require("the description editor's coordinator", editor.delegate as? MarkdownEditor.Coordinator) {
             func rows() -> [String] { coordinator.textView(editor, completions: [], forPartialWordRange: editor.rangeForUserCompletion, indexOfSelectedItem: nil) }
             editor.setSelectedRange(NSRange(location: at("Last line.") + 10, length: 0))
             editor.insertText(" T-", replacementRange: editor.selectedRange())
@@ -138,7 +138,7 @@ extension UITest {
             let glyphs = layout.glyphRange(forCharacterRange: NSRange(location: at("[ ] two"), length: 3), actualCharacterRange: nil)
             let rect = layout.boundingRect(forGlyphRange: glyphs, in: container)
             let point = editor.convert(NSPoint(x: rect.midX + editor.textContainerOrigin.x, y: rect.midY + editor.textContainerOrigin.y), to: nil)
-            if let click = ui.mouseDown(point, clicks: 1) {
+            if let click = require("a click event on the checkbox", ui.mouseDown(point, clicks: 1)) {
                 editor.mouseDown(with: click)
                 await check("a click on a checkbox in the editor ticks it", editor.string.contains("- [x] two"), editor.string)
                 editor.mouseDown(with: click)
@@ -175,11 +175,11 @@ extension UITest {
         model.setDescription(task.id, lines)
         await ui.settle(0.6)
         ui.show(row: row(), in: outline)
-        if let host = (outline.view(atColumn: 1, row: row(), makeIfNecessary: true) as? TaskCell)?.descriptionHost {
+        if let host = require("the row's description host", (outline.view(atColumn: 1, row: row(), makeIfNecessary: true) as? TaskCell)?.descriptionHost) {
             host.scrollToVisible(host.bounds)
             let height = host.bounds.height - Space.xs - Space.md
             let point = host.convert(NSPoint(x: Space.xl, y: host.isFlipped ? Space.xs + height * 3.5 / 6 : host.bounds.height - Space.xs - height * 3.5 / 6), to: nil)
-            if let double = ui.mouseDown(point, clicks: 2) {
+            if let double = require("a double-click event on the description", ui.mouseDown(point, clicks: 2)) {
                 let swallowed = coordinator.descriptionClick(double) == nil
                 await ui.settle(0.8)
                 await check("a double-click on a description edits it at the spot (T-368)", swallowed && model.editingDescription == task.id && onFour(ui.window.firstResponder),

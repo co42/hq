@@ -593,7 +593,7 @@ extension UITest {
               "\(model.selectedItem ?? "none"), modal \(String(describing: model.modal)), fields \(fields.map { "\($0.placeholderString ?? "-")=\($0.stringValue)" })")
 
         // Over a task's window: Cancel (Escape) goes back to it.
-        guard let task = model.addTask(status: .todo, title: "Under the sheet") else { return }
+        guard let task = require("a task under the sheet", model.addTask(status: .todo, title: "Under the sheet")) else { return }
         await endUndoGroup(model)
         model.open(.task(task.id))
         await ui.until(2) { ui.window.attachedSheet != nil }
@@ -750,7 +750,7 @@ extension UITest {
 
     /// Escape in a form over a modal goes back to what's under it; in the center's reminder editor it ends the edit.
     private static func escapeInForms(_ model: AppModel, _ ui: Driver) async {
-        guard let task = model.addTask(status: .todo, title: "Remind me of this") else { return }
+        guard let task = require("a task to remind", model.addTask(status: .todo, title: "Remind me of this")) else { return }
         await endUndoGroup(model)
         model.open(.task(task.id))
         await ui.until(2) { ui.window.attachedSheet != nil }

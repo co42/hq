@@ -123,6 +123,9 @@ enum UITest {
                 await scenario(model, ui)
                 let logged = AppLog.written["outline.log", default: 0]
                 await run(model, ui)
+                // What the group left for the next reset to clear.
+                let left = TestReset.leaks(model, ui.window)
+                if !left.isEmpty { print("LEFT \(name): \(left.joined(separator: ", "))") }
                 hitSweep(ui, after: name)
                 // A line in outline.log is a defect found at run time.
                 await check("after \(name), the outline logged no defect", AppLog.written["outline.log", default: 0] == logged,
@@ -142,61 +145,22 @@ enum UITest {
     /// Each group starts on the same small seed whatever ran before it, so groups pass in any order, alone or in shards:
     /// no sheet, editor, search or selection; the seed's sessions, notifications and pull requests; no task or file notes.
     static func scenario(_ model: AppModel, _ ui: Driver) async {
-        for window in [ui.window.attachedSheet, ui.window].compactMap(\.self) {
-            (window.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
-        }
-        ui.window.makeFirstResponder(nil)
-        AppDelegate.shared?.quickOpenPanel.dismiss()
-        NSApp.windows.filter { $0 !== ui.window && $0.isVisible && $0.className.contains("Popover") }.forEach { $0.close() }
-        model.closeModal()
-        model.editingDescription = nil
-        model.showSetup = false
-        model.search = ""
-        model.taskSearch = ""
-        model.filesSearch = ""
-        // A modal's search and an edit in progress stay in the model after the modal closes.
-        model.closedQuery = ""
-        model.archiveQuery = ""
-        model.quickOpenQuery = ""
-        model.renamingSession = nil
-        model.roleEdit = nil
-        model.escapeDrops = nil
-        model.reopenOffer = nil
-        model.problem = nil
-        model.zoom = 1
-        model.showBacklog = false
-        model.showDone = false
-        model.folded = []
-        model.sectionOrder = PageSection.allCases
-        model.pinnedOnly = false
-        model.expandedCards = []
-        model.openStacks = []
-        model.prFilter = .active
-        model.shownDescriptions = []
-        model.selectSection(nil)
+        TestReset.page(model, ui.window)
         for folder in [model.vault?.tasksDirectory, model.vault?.filesDirectory].compactMap(\.self) {
             (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil))?.forEach { try? FileManager.default.removeItem(at: $0) }
         }
         SeedData.fill(model, now: .now)
         model.tasks = []
-        // The seed's tasks go: so do their folds and filters.
-        model.fold = [:]
-        model.storyFilter = []
         model.files = []
-        model.selectedTasks = []
-        model.selectedSession = nil
-        model.selectedItem = nil
-        model.focusedTask = nil
-        model.remindersShown = false
-        model.reminderShown = nil
-        SlackClipboard.testText = nil
-        SlackClipboard.testChange += 1
-        model.undoManager?.removeAllActions()
+        // The seed filled the model again: its page state goes too.
+        TestReset.page(model, ui.window)
         if let outline = ui.find(TaskOutlineView.self) { outline.deselectAll(nil) }
         if let scroll = ui.find(TaskOutlineView.self)?.enclosingScrollView ?? ui.window.contentView.flatMap({ ui.find(NSScrollView.self, in: $0) }) {
             scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
         }
         await ui.settle(1)
+        let left = TestReset.leaks(model, ui.window)
+        await check("before \(group ?? "a group"), the reset left nothing behind", left.isEmpty, left.joined(separator: ", "), within: 0)
     }
 
     // MARK: Checks
@@ -211,6 +175,23 @@ enum UITest {
             passed = ok()
         }
         record(name, passed, passed ? "" : detail())
+    }
+
+    /// What a check needs, found within `seconds`: a lookup that finds nothing records one FAIL naming it.
+    static func require<T>(_ what: String, within seconds: Double, _ find: () -> T?) async -> T? {
+        var found = find()
+        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
+        while found == nil && Date.now < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+            found = find()
+        }
+        return require(what, found)
+    }
+
+    /// What a check needs, already looked up: nil records one FAIL naming it.
+    static func require<T>(_ what: String, _ value: T?) -> T? {
+        if value == nil { record("\(group ?? "a group") finds \(what)", false, "not found") }
+        return value
     }
 
     static func record(_ name: String, _ ok: Bool, _ detail: String = "") {

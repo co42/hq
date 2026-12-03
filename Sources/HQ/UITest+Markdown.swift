@@ -106,7 +106,7 @@ extension UITest {
         await check("Escape goes back to the note from the diagram too", model.modal == .file(file.id), "\(String(describing: model.modal))")
         // In the note, a diagram drawn at its size offers no Expand; a double-click on it expands it, where one on text edits.
         await ui.until(5) { diagramView(ui) != nil }
-        if let shown = diagramView(ui) {
+        if let shown = require("the diagram's view", diagramView(ui)) {
             shown.scrollToVisible(shown.bounds)
             model.showBlockControls = true
             await ui.settle(0.4)
@@ -134,7 +134,7 @@ extension UITest {
         model.showBlockControls = false
         model.closeModal()
         await ui.settle(0.6)
-        if let wide = model.addFile(title: "Errors by region", body: "One row per region, bucket and day.\n\n" + Snapshot.wideTable) {
+        if let wide = require("a note with a wide table", model.addFile(title: "Errors by region", body: "One row per region, bucket and day.\n\n" + Snapshot.wideTable)) {
             model.open(.file(wide.id))
             await ui.until(3) { tableView(ui) != nil }
             await ui.settle(0.6)
@@ -145,15 +145,15 @@ extension UITest {
         }
 
         // A link in rendered markdown: the hand over it as the window gives it, the arrow beside (T-536).
-        if let task = model.addTask(status: .todo, title: "Read the plan", body: "Words before [the plan](https://example.com/plan) and after.") {
+        if let task = require("a task with a link", model.addTask(status: .todo, title: "Read the plan", body: "Words before [the plan](https://example.com/plan) and after.")) {
             await endUndoGroup(model)
             model.shownDescriptions.insert(task.id)
             await ui.settle(0.6)
-            if let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator {
+            if let outline = require("the outline", ui.find(TaskOutlineView.self)), let coordinator = require("the outline's coordinator", outline.coordinator) {
                 ui.show(row: outline.row(forItem: coordinator.node(.task(task.id))), in: outline)
             }
             await ui.until(5) { ui.find(LinkHandView.self)?.handParts.isEmpty == false }
-            if let hands = ui.find(LinkHandView.self), let part = hands.handParts.first {
+            if let hands = require("the link's hand view", ui.find(LinkHandView.self)), let part = require("a link part under the hand", hands.handParts.first) {
                 let over = hands.convert(NSPoint(x: part.midX, y: part.midY), to: nil)
                 let beside = hands.convert(NSPoint(x: max(part.minX - Space.md, 1), y: part.midY), to: nil)
                 await check("the hand over a link in a description, as the window gives it, the arrow beside",
@@ -170,11 +170,11 @@ extension UITest {
             await endUndoGroup(model)
             model.shownDescriptions.insert(task.id)
             await ui.settle(0.6)
-            if let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator {
+            if let outline = require("the outline", ui.find(TaskOutlineView.self)), let coordinator = require("the outline's coordinator", outline.coordinator) {
                 ui.show(row: outline.row(forItem: coordinator.node(.task(task.id))), in: outline)
             }
             await ui.until(5) { ui.find(DiagramImageView.self) != nil }
-            if let shown = ui.find(DiagramImageView.self) {
+            if let shown = require("the drawn diagram", ui.find(DiagramImageView.self)) {
                 shown.scrollToVisible(shown.bounds)
                 await ui.settle(0.4)
                 // A background run hands a click in the outline to the table itself: the two steps a real double-click takes.
@@ -203,12 +203,12 @@ extension UITest {
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
             let png = picture.representation(using: .png, properties: [:]) {
             try? png.write(to: vault.appending(path: "uitest-picture.png"))
-            if let note = model.addFile(title: "With a picture", body: "Above.\n\n![[uitest-picture.png]]\n\nBelow.") {
+            if let note = require("a note with a picture", model.addFile(title: "With a picture", body: "Above.\n\n![[uitest-picture.png]]\n\nBelow.")) {
                 model.open(.file(note.id))
                 await ui.until(5) { diagramView(ui) != nil }
                 await check("a picture from the vault shows in the note, at its size", diagramView(ui).map { abs($0.frame.width - 200) < 1 } == true,
                             "\(diagramView(ui)?.frame ?? .zero)")
-                if let shown = diagramView(ui) {
+                if let shown = require("the picture's view", diagramView(ui)) {
                     let frame = shown.convert(shown.bounds, to: nil)
                     await ui.click(NSPoint(x: frame.midX, y: frame.midY), count: 2, inSheet: true)
                     let named: Bool = if case .block(let block) = model.modal { block.title == "Image" } else { false }

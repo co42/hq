@@ -139,7 +139,7 @@ extension UITest {
 
         // The open card's own bottom edge: first under its session.
         model.openTeam = lead
-        guard let again = await openCard(ui) else { return }
+        guard let again = require("the open team card, again", await openCard(ui)) else { return }
         let under = FakeDrag(session: loose, source: collection, at: center(NSRect(x: again.bounds.midX, y: Metric.card - 2, width: 0, height: 0), in: again))
         _ = again.dropOperation(under)
         let firstUnder: Bool = if case .place(let place, _)? = again.drop { place.parent == lead && place.before == rows[0] } else { false }
@@ -212,7 +212,7 @@ extension UITest {
 
         // Cancel leaves everything as it was.
         picks.choice = "Cancel"
-        guard let again = await openCard(ui), let second = again.rowFrame(rows[2]) else { return }
+        guard let again = require("the open team card, again", await openCard(ui)), let second = require("its third row", again.rowFrame(rows[2])) else { return }
         let cancelled = FakeDrag(session: rows[3], source: again, at: center(second, in: again))
         _ = again.dropOperation(cancelled)
         _ = again.performDragOperation(cancelled)

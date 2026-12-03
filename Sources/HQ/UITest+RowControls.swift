@@ -113,16 +113,16 @@ extension UITest {
         // A title being edited takes the row's width at once, also when the keyboard goes straight from another title (T-351).
         coordinator.beginEditing(noted.id)
         await ui.settle(0.3)
-        if let target = await row(plain.id) {
+        if let target = require("the plain task's row", await row(plain.id)) {
             ui.window.makeFirstResponder(target.cell.title)
             await ui.settle(0.3)
-            if let edited = await row(plain.id) {
+            if let edited = require("the plain task's row, its title edited", await row(plain.id)) {
                 let room = edited.cell.bounds.width - TaskCell.titleX
                 await check("a title edited straight after another takes the row's width", edited.cell.title.currentEditor() != nil
                       && edited.cell.title.frame.width > room / 2, "\(edited.cell.title.frame.width) of \(room)")
             }
             // ⌥Return in a title being edited: no line break (T-780).
-            if let editor = (await row(plain.id))?.cell.title.currentEditor() as? NSTextView {
+            if let editor = require("the plain task's title editor", (await row(plain.id))?.cell.title.currentEditor() as? NSTextView) {
                 editor.doCommand(by: #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)))
                 await ui.settle(0.2)
                 await check("⌥Return in a title being edited puts no line break (T-780)", !editor.string.contains(where: \.isNewline), editor.string)

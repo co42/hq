@@ -9,7 +9,7 @@ extension UITest {
         await ui.settle(0.5)
         guard let collection = ui.find(SessionGrid.CardCollection.self),
               let coordinator = collection.delegate as? SessionGrid.Coordinator else { return await check("the session grid is on the page", false) }
-        let first = model.gridSessions[0]
+        guard let first = await require("a card on the grid", within: 2, { model.gridRoots.first }) else { return }
         // A card's name line is whole or cut (a ViewThatFits), its state capsule anchored on both: the capsule stays
         // anchored however often the line switches, back to a place it held before (T-993).
         if var renamed = model.session(first.id) {
@@ -43,7 +43,7 @@ extension UITest {
         await ui.settle(0.5)
         await tableCheck(ui, "a click on a card selects it and opens nothing", model.modal == nil && model.selectedSession == first.id,
                    "\(String(describing: model.modal))")
-        let running = model.gridSessions.first { $0.tty != nil && $0.isRunning }!
+        guard let running = await require("a running card with a terminal", within: 2, { model.gridRoots.first { $0.tty != nil && $0.isRunning } }) else { return }
         let before = model.ghosttyLog.count
         await ui.click(ui.cardPoint(running.id), count: 2)
         await ui.settle(0.6)
@@ -53,6 +53,7 @@ extension UITest {
 
         // Reorder: the card dropped before the first one goes first, the others keep their order.
         let order = model.gridRoots.map(\.id)
+        guard order.count > 3 else { return record("the grid has four cards to reorder", false, "\(order.count) cards") }
         let moving = order[3]
         let info = FakeDrag(session: moving, source: collection, at: cardEdge(0, after: false, collection, coordinator))
         let accepted = validate(coordinator, collection, info, item: 0, operation: .before)

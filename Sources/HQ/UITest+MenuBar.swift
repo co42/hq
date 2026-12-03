@@ -29,7 +29,7 @@ extension UITest {
             await check("File has Close ⌘W", false, titles("File").joined(separator: ", "))
         }
         // Several backlog rows: Move Out of the Backlog, and it takes them out.
-        if let a = model.addTask(status: .backlog, title: "Back one"), let b = model.addTask(status: .backlog, title: "Back two") {
+        if let a = require("a new backlog task", model.addTask(status: .backlog, title: "Back one")), let b = require("a second backlog task", model.addTask(status: .backlog, title: "Back two")) {
             await endUndoGroup(model)
             model.selectedTasks = [a.id, b.id]
             model.syncMenu()
@@ -41,7 +41,7 @@ extension UITest {
             await endUndoGroup(model)
         }
         // A review dismissed from its menu comes back from the same menu, with one Undo (T-710).
-        if let review = model.waitingReviews.first {
+        if let review = require("a review waiting in the seed", model.waitingReviews.first) {
             let back = { model.waitingReviews.contains { $0.url == review.url } && model.waitsForReview(review) }
             let dismissed = UITest.perform(UITest.menu(PullRequestMenu(item: review), model), "Dismiss")
             await endUndoGroup(model)
@@ -58,7 +58,7 @@ extension UITest {
             await check("the seed has a review that waits", false)
         }
         // A PR selected on the page: the menu bar's Open on GitHub and Copy Link act on it.
-        if let pr = model.reviewRequests.first ?? model.ownPullRequests.first {
+        if let pr = require("a pull request in the seed", model.reviewRequests.first ?? model.ownPullRequests.first) {
             model.selectedItem = ModalRoute.github(pr.url).selectionKey
             await check("a PR selected on the page gives the menu bar Open on GitHub", MenuState.shared.outside == "Open on GitHub" && MenuState.shared.link == pr.url,
                   MenuState.shared.outside ?? "none")
@@ -81,21 +81,22 @@ extension UITest {
             model.closeModal()
             await ui.settle(0.5)
             // Every header's controls one height, ⋯ included (T-569).
-            if let task = model.tasks.first {
+            if let task = require("a task to open", model.tasks.first) {
                 model.open(.task(task.id))
                 await headerHeights(ui, "a task's", ["modal-close", "item-remind-me", "copy-item", "task-main-action", "task-more"])
                 await headerCopies(ui, "a task's", model.line(of: .task(task.id)))
             }
-            if let session = model.gridRoots.first {
+            if let session = require("a session card in the seed", model.gridRoots.first) {
                 model.open(.session(session.id))
                 await headerHeights(ui, "a session's", ["modal-close", "randomize-face", "copy-item", "session-main-action", "session-more"])
             }
-            if let file = model.files.first {
+            // The scenario leaves no file note: one to open.
+            if let file = require("a file note to open", model.files.first ?? model.addFile(title: "Header heights", body: "# Header heights\n")) {
                 model.open(.file(file.id))
                 await headerHeights(ui, "a file's", ["modal-close", "item-remind-me", "copy-item", "file-edit", "file-more"])
                 await headerCopies(ui, "a file's", model.line(of: .file(file.id)))
             }
-            if let artifact = model.artifacts.first {
+            if let artifact = require("an artifact in the seed", model.artifacts.first) {
                 model.open(.artifact(artifact.id))
                 await headerHeights(ui, "an artifact's", ["modal-close", "reload", "item-remind-me", "copy-item", "artifact-main-action", "artifact-more"])
                 await headerCopies(ui, "an artifact's", artifact.id.absoluteString)

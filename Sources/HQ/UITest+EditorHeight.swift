@@ -40,6 +40,7 @@ extension UITest {
            let container = editor.textContainer {
             let text = editor.string as NSString
             let lastThree = text.range(of: "\n```\n\n>", options: .backwards)
+            guard lastThree.location != NSNotFound else { return record("a task's row: the longer description ends in a fence and a quote", false, "not in its editor") }
             layout.ensureLayout(for: container)
             let kept = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: lastThree.location - 1), effectiveRange: nil).maxY
             let lines = layout.usedRect(for: container).maxY - kept
