@@ -111,10 +111,16 @@ enum AgentRouter {
         if !warnings.contains(line) { warnings.append(line) }
     }
 
+    /// Checks run once the command did its work: a note that depends on what it changed.
+    private static var checks: [() -> Void] = []
+
+    static func afterward(_ check: @escaping () -> Void) { checks.append(check) }
+
     /// A request is {"command": "task add", "args": {"title": "Dedup"}}.
     static func handle(_ request: Data) -> Data {
         var reply: JSONObject
         warnings = []
+        checks = []
         do {
             guard let object = try JSONSerialization.jsonObject(with: request) as? JSONObject,
                   let name = object["command"] as? String else { throw AgentError.usage("bad request") }
@@ -135,6 +141,7 @@ enum AgentRouter {
             }
             let before = command.readOnly || name == "hook" ? nil : model.tasks
             reply = ["ok": true, "result": try command.run(args, model)]
+            for check in checks { check() }
             if let before {
                 TaskEditLog.shared.record(command: name, session: args.string(AgentCommands.sessionArg), before: before, after: model.tasks)
             }

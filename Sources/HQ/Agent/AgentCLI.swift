@@ -410,9 +410,16 @@ enum AgentCLI {
 
     private static func groupHelp(_ commands: [AgentCommand]) -> String {
         let width = (commands.map(\.name.count).max() ?? 0) + 2
-        return (commands.map { "  hq " + $0.name.padding(toLength: width, withPad: " ", startingAt: 0) + $0.summary }
+        let note = commands[0].name.split(separator: " ").first.flatMap { groupNotes[String($0)] }.map { ["", $0] } ?? []
+        return (commands.map { "  hq " + $0.name.padding(toLength: width, withPad: " ", startingAt: 0) + $0.summary } + note
                 + ["", "Options and an example: hq help \(commands[0].name)"]).joined(separator: "\n")
     }
+
+    /// What holds for every command of a group, said once under its list.
+    private static let groupNotes = [
+        "task": "A task this session isn't on is refused; --not-mine changes one the user named, once. Only "
+            + "`hq task move T-12 doing --not-mine` puts the session on it, and on everything under it.",
+    ]
 
     static func usage(_ command: AgentCommand) -> String {
         var lines = ["\(command.summary)", "", "  hq \(command.name)" + command.params.map { param in

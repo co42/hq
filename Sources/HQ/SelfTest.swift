@@ -1588,6 +1588,13 @@ enum SelfTest {
                 agent("task edit", ["task": "T-\(mine)", "project": "Registry", "not-mine": "true", "_session": other])
                 check("--not-mine lets it through, without linking the session", model.task(mine)?.project == "Registry"
                       && model.task(mine)?.sessions.contains(other) == false)
+                // Changed once, not taken: the note says so and how to take it, as the refusal does (T-992).
+                let take = "`hq task move T-\(mine) doing --not-mine` takes it"
+                let once = (try? JSONSerialization.jsonObject(with: AgentRouter.handle(JSON.data(["command": "task edit", "args":
+                    ["task": "T-\(mine)", "add-tag": "named", "not-mine": "true", "_session": other]])))) as? JSONObject ?? [:]
+                let note = (once["warnings"] as? [String])?.first ?? ""
+                check("a --not-mine change says the session still isn't on the task, and how to take it (T-992)",
+                      note.contains("still isn't on T-\(mine)") && note.contains(take) && (refused["message"] as? String ?? "").contains(take), note)
                 agent("task move", ["task": "T-\(mine)", "status": "doing", "not-mine": "true", "_session": other])
                 check("starting the task links the session", model.task(mine)?.sessions.contains(other) == true)
                 agent("task edit", ["task": "T-\(mine)", "add-tag": "owned", "_session": other])

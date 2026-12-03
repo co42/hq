@@ -22,7 +22,7 @@ Everything goes through `hq`. `hq help <command>` gives its options, an example 
 When the user hands you one ("do T-12 and its subtasks"):
 
 1. Read it: `hq task show T-12 --deep` prints the tasks it's part of, its reminders, its description, each open subtask's description under its line, and what's linked. The subtasks are your queue.
-2. Take it: `hq task move T-12 doing --not-mine`. This session is then on it and on everything under it: `--not-mine` belongs on this first command for a task the user named, and nowhere after (HQ says so when it isn't needed).
+2. Take it: `hq task move T-12 doing --not-mine`. This session is then on it and on everything under it: `--not-mine` belongs on this first command for a task the user named, and nowhere after (HQ says so when it isn't needed). Only the move takes it: `--not-mine` on a tick, an edit or a link changes it once, and HQ says the session still isn't on it.
 3. Move each subtask to doing as you start it; `hq task move` on the parent lists the ones still todo.
 4. The user edits the task and adds subtasks while you work: `hq task show T-12 --brief` between pieces and before you finish, and take the new ones in.
 
