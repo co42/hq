@@ -53,6 +53,15 @@ if [[ " $* " == *" --dev "* && $config == release ]]; then
   build+=(--build-system native -Xswiftc -no-whole-module-optimization -Xswiftc -incremental)
 fi
 build+=(--scratch-path "$scratch")
+# A cloned build folder: its module cache names the folder it was built in (Foundation's module records it), which the
+# compiler refuses. It goes.
+for cache in "$scratch"/*/{release,debug}/ModuleCache(N/); do
+  pcm=("$cache"/*/Foundation-*.pcm(N[1]))
+  if (( ${#pcm} )) && ! grep -qF "$cache/" "$pcm[1]"; then
+    echo "the module cache was built in another folder: clearing it"
+    rm -rf "$cache"
+  fi
+done
 set +e
 $build 2>&1 | grep -E "error|warning|Build complete" | grep -v -e "^\[" -e "--build-system native. has been deprecated" -e "ignoring -incremental"
 codes=($pipestatus)
