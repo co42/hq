@@ -650,7 +650,7 @@ struct PRRow: View, Equatable {
         HStack(spacing: Space.sm) {
                 RowLead {
                     // As a task's faces: a click shows the first session's menu, or starts one.
-                    FaceStack(sessions: Array(sessions.prefix(1)), size: Metric.faceRow, limit: 1)
+                    FaceSlot(session: sessions.first, size: Metric.faceRow)
                         .facePlate(Metric.faceRow)
                         .overlay {
                             ClickTarget { view in

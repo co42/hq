@@ -1589,7 +1589,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         cell.expandable = snapshot.foldable.contains(id)
         cell.open = snapshot.expandable.contains(id)
         cell.filterable = root == nil && snapshot.stories.contains(id)
-        cell.show(model: model, id: id, coordinator: self, hovered: false)
+        cell.show(model: model, id: id, coordinator: self)
     }
 
     /// A task's face, on its card's first line.

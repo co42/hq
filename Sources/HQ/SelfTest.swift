@@ -1695,8 +1695,8 @@ enum SelfTest {
         check("a session can't delete a reminder it didn't set", (others["error"] as? JSONObject)?["code"] as? String == "not_mine", "\(others)")
         let completed = agent("reminder done", ["id": mineID, "_session": session])
         check("hq reminder done completes a reminder this session set", completed["read"] != nil, "\(completed)")
-        agent("notification delete", ["id": mineID, "_session": session])
-        check("hq notification delete, its old name, removes it", !model.notices.contains { $0.text == "Look at the canary again" })
+        agent("reminder delete", ["id": mineID, "_session": session])
+        check("hq reminder delete removes one this session set", !model.notices.contains { $0.text == "Look at the canary again" })
         let rows = (agent("ls", ["kind": "reminders"])["reminders"] as? [JSONObject]) ?? []
         check("hq ls reminders lists them, later ones as later", rows.contains { $0["text"] as? String == "Check the canary" && $0["state"] as? String == "later" })
         check("hq ls notifications is gone", agent("ls", ["kind": "notifications"])["error"] != nil)

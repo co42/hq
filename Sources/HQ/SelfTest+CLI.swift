@@ -27,10 +27,7 @@ extension SelfTest {
             check("an empty argument is reported as empty, not as a missing flag", message.hasPrefix("<task> is empty"), message)
             let routed = failure(agent("task link", ["task": " ", "item": "https://example.com/a"]))
             check("so is one the app gets", routed?.message.hasPrefix("<task> is empty") == true, "\(String(describing: routed))")
-            check("a retired flag is dropped, with its value, so the command runs",
-                  AgentCLI.retired(["A title", "--type", "bug", "--now", "--project", "HQ"], for: add) == ["A title", "--project", "HQ"])
-            check("hq link <item> <task> runs task link <task> <item>",
-                  (try? AgentCLI.retired(["link", "https://example.com/a", "T-12"])) == ["task", "link", "T-12", "https://example.com/a"])
+            check("a retired flag is refused", (try? AgentCLI.parse(["A title", "--now"], for: add)) == nil)
         }
         let silent = AgentCommands.all.filter { $0.output.isEmpty }.map(\.name)
         check("every command's help ends with the shape of its JSON", silent.isEmpty && command("ls").map { AgentCLI.usage($0).contains("\nJSON: {") } == true,
@@ -179,18 +176,11 @@ extension SelfTest {
         let step = agent("task add", ["title": "CLI later step", "parent": key(later)])
         check("task move backlog works on a subtask", agent("task move", ["task": key(step), "status": "backlog"])["status"] as? String == "backlog")
         check("an unknown status names the four", failure(agent("task move", ["task": key(later), "status": "inbox"]))?.message.contains("backlog, todo, doing, done") == true)
-        if let move = command("task move"), let add = command("task add") {
-            check("--list backlog still runs, as task move T-n backlog", AgentCLI.retired(["T-9", "todo", "--list", "backlog"], for: move) == ["T-9", "backlog"])
-            check("--list tasks is dropped", AgentCLI.retired(["T-9", "todo", "--list=tasks"], for: move) == ["T-9", "todo"])
-            check("task add --backlog still runs, as --status backlog", AgentCLI.retired(["Later", "--backlog"], for: add) == ["Later", "--status", "backlog"])
-        }
         let told = agent("ping", ["text": "CLI story ready", "task": key(story)])
         let set = agent("remind", ["text": "CLI story again", "at": "in 2h", "task": key(story)])
         check("ping and remind take --task", (told["links"] as? [JSONObject])?.first?["id"] as? String == key(story)
               && (set["links"] as? [JSONObject])?.first?["id"] as? String == key(story), "\(told) \(set)")
-        let flagged = agent("remind", ["text": "CLI story flagged", "at": "in 2h", "important": "true"])
-        check("hq remind --important is accepted and ignored for one release (T-921)", flagged["id"] != nil, "\(flagged)")
-        for row in [told, set, flagged] { if let rowID = (row["id"] as? String).flatMap({ UUID(uuidString: $0) }) { model.removeNotice(rowID) } }
+        for row in [told, set] { if let rowID = (row["id"] as? String).flatMap({ UUID(uuidString: $0) }) { model.removeNotice(rowID) } }
         // A deleted task's key isn't given to the next new one, though nothing names it any more (T-516).
         if let gone = model.addTask(status: .todo, title: "Key that goes") {
             model.deleteTasks([gone.id])
@@ -199,7 +189,7 @@ extension SelfTest {
             if let next { model.deleteTasks([next.id]) }
         }
         // A ping is the session's state (T-893): its card says Pinged until the user looks or answers; a second one replaces it,
-        // and says so; hq notify --important is its old name, plain hq notify is refused.
+        // and says so.
         let speaker = "cli-speaker-session"
         model.put(SessionItem(id: speaker, customName: "CLI speaker", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "cli", branch: "main",
                               started: .now, order: model.nextGridOrder))
@@ -215,14 +205,12 @@ extension SelfTest {
         check("a ping is on its session: Pinged on its card, its words in its tooltip", model.session(speaker)?.stateWords == "Pinged"
               && model.session(speaker)?.waitReason == "Pinged: Retry budget ready to check" && model.session(speaker)?.waitsOnUser == true,
               "\(String(describing: model.session(speaker)?.stateWords))")
-        let second = said("notify", ["text": "Retry budget merged: restart HQ", "important": "true"])
-        check("hq notify --important pings too, and a second ping says it replaced the first; the first doesn't",
+        let second = said("ping", ["text": "Retry budget merged: restart HQ"])
+        check("a second ping says it replaced the first; the first doesn't",
               (first["warnings"] as? [String] ?? []).isEmpty && model.session(speaker)?.ping?.text == "Retry budget merged: restart HQ"
               && (second["warnings"] as? [String])?.first?.hasPrefix("replaced your unread ping “Retry budget ready to check”") == true,
               "\(second["warnings"] ?? "none")")
-        let news = said("notify", ["text": "Step 2 done"])
-        check("plain hq notify is refused, pointing to the task's Status and hq ping", (news["error"] as? JSONObject)?["code"] as? String == "usage"
-              && ((news["error"] as? JSONObject)?["message"] as? String)?.contains("hq ping") == true, "\(news)")
+        check("hq notify is gone", said("notify", ["text": "Step 2 done"])["error"] != nil)
         model.receive(prompt("<cross-session-message from=\"x\">Done</cross-session-message>"))
         check("another session's message leaves the ping", model.session(speaker)?.ping != nil)
         model.receive(prompt("Merged, thanks"))

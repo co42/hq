@@ -122,7 +122,6 @@ extension UITest {
         taskMenu.performActionForItem(at: remindItem)
         await ui.until(2) { model.modal == .newReminder }
         await ui.settle(0.6)
-        row.setHovered(false)
         await check("it opens New Reminder with the task linked", model.modal == .newReminder && ui.anchor("new-reminder-link:task:\(target.id)") != nil)
         let before = model.notices.count
         await ui.click(await ui.steadyAnchor("new-reminder-add"), inSheet: true)

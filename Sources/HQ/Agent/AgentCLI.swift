@@ -123,8 +123,7 @@ enum AgentCLI {
         _ = line.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
     }
 
-    private static func run(_ typed: [String], json: Bool, quiet: Bool) throws -> Int32 {
-        let words = try retired(typed)
+    private static func run(_ words: [String], json: Bool, quiet: Bool) throws -> Int32 {
         // The longest command name that matches the first words: "task add".
         guard let command = AgentCommands.all
             .filter({ words.starts(with: $0.name.split(separator: " ").map(String.init)) })
@@ -144,7 +143,7 @@ enum AgentCLI {
         }
         let launch = !rest.contains("--no-launch")
         rest.removeAll { $0 == "--no-launch" }
-        var values = try parse(retired(rest, for: command), for: command)
+        var values = try parse(rest, for: command)
         // "-" reads a text from stdin: `hq task add "Title" --body - < notes.md`.
         for name in ["body", "message"] where values[name] == "-" {
             values[name] = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self) // io: ok the hq command, not the app
@@ -294,86 +293,6 @@ enum AgentCLI {
         let name = body.prefix { $0 != "=" }
         guard !name.isEmpty, name.allSatisfy({ $0.isLetter || $0 == "-" }) else { return nil }
         return (String(name), name.count < body.count ? String(body.dropFirst(name.count + 1)) : nil)
-    }
-
-    // MARK: Retired names
-
-    /// Commands that are gone or never were, for a session on older skills: one line on stderr, then the command it meant,
-    /// or an error that names what replaced it.
-    static func retired(_ words: [String]) throws -> [String] {
-        let first = words.first ?? "", second = words.count > 1 ? words[1] : ""
-        switch (first, second) {
-        case ("link", _) where words.count >= 3 && !second.hasPrefix("-") && !words[2].hasPrefix("-"):
-            note("hq link is gone: this ran hq task link \(words[2]) \(second)")
-            return ["task", "link", words[2], second] + words.dropFirst(3)
-        case ("task", "ls"), ("task", "list"):
-            note("hq task \(second) is hq ls tasks")
-            return ["ls", "tasks"] + words.dropFirst(2)
-        case ("show", _) where second.uppercased().hasPrefix("T-"):
-            note("hq show is hq task show")
-            return ["task"] + words
-        case ("ls", "folders"):
-            note("hq ls folders is gone: a project has the folder, hq ls projects")
-            return ["ls", "projects"] + words.dropFirst(2)
-        case ("tag", _):
-            throw AgentError.usage("hq tag is gone: tags are on tasks only, hq task edit T-12 --add-tag perf")
-        case ("task", "note"):
-            throw AgentError.usage("hq task note is gone: change one part of the description with hq task edit T-12 --section Status --body -, "
-                                   + "or tick an item with hq task tick T-12 \"its text\"")
-        default:
-            return words
-        }
-    }
-
-    /// Flags that are gone: each answers one line on stderr and is dropped, with its value, so the command runs.
-    private static let retiredFlags: [(flag: String, commands: Set<String>, value: Bool, note: String)] = [
-        ("type", ["task add", "task edit", "ls"], true, "--type is gone: tasks have no type; ignored"),
-        ("now", ["task add"], false, "--now is gone: a new task goes to the end of Tasks anyway; ignored"),
-        ("reason", ["task move"], true, "--reason is gone: tell the user what to check with hq ping; ignored"),
-        ("overview", ["ls"], false, "--overview is gone: one list, and hq ls tasks lists its todo and doing tasks; ignored"),
-    ]
-
-    static func retired(_ words: [String], for command: AgentCommand) -> [String] {
-        var kept: [String] = []
-        let words = oneList(words, for: command)
-        var index = 0
-        while index < words.count {
-            let word = words[index]
-            if word == "--" { kept += words[index...]; break }
-            if let flag = retiredFlags.first(where: { $0.commands.contains(command.name) && (word == "--" + $0.flag || word.hasPrefix("--\($0.flag)=")) }) {
-                note(flag.note)
-                let takesNext = flag.value && word == "--" + flag.flag && index + 1 < words.count && !words[index + 1].hasPrefix("--")
-                index += takesNext ? 2 : 1
-                continue
-            }
-            kept.append(word)
-            index += 1
-        }
-        return kept
-    }
-
-    /// The Backlog is a status since one list (v16, T-471): `task add --backlog` runs as `--status backlog`, and
-    /// `task move T-12 todo --list backlog` as `task move T-12 backlog`; `--list tasks` is dropped. One line on stderr.
-    private static func oneList(_ words: [String], for command: AgentCommand) -> [String] {
-        var words = words
-        if command.name == "task add", let index = words.firstIndex(of: "--backlog") {
-            note("--backlog is gone: the backlog is a status; this ran --status backlog")
-            words.replaceSubrange(index...index, with: ["--status", "backlog"])
-        }
-        if command.name == "task move", let index = words.firstIndex(where: { $0 == "--list" || $0.hasPrefix("--list=") }) {
-            let inline = words[index].hasPrefix("--list=")
-            let value = inline ? String(words[index].dropFirst(7)) : (index + 1 < words.count ? words[index + 1] : "")
-            words.removeSubrange(index...(inline ? index : min(index + 1, words.count - 1)))
-            if value.lowercased() == "backlog" {
-                // The status is the second word that isn't a flag: the task's key comes first.
-                let positional = words.indices.filter { !words[$0].hasPrefix("-") }
-                if positional.count >= 2 { words[positional[1]] = "backlog" }
-                note("--list is gone: the backlog is a status; this ran hq task move \(positional.first.map { words[$0] } ?? "T-n") backlog")
-            } else {
-                note("--list is gone: one list; the status alone says where it stands")
-            }
-        }
-        return words
     }
 
     // MARK: The running build

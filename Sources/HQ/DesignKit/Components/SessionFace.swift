@@ -200,35 +200,24 @@ private struct FaceActions: ViewModifier {
     }
 }
 
-/// Faces overlapping (3 at most, then "+n"), or a dashed square when nobody is on it.
-struct FaceStack: View {
-    let sessions: [SessionItem]
+/// One session's face, or a dashed square when nobody is on it.
+struct FaceSlot: View {
+    let session: SessionItem?
     var size: CGFloat = Metric.faceRow
-    var limit = 3
 
     var body: some View {
-        HStack(spacing: -size * 0.3) {
-            if sessions.isEmpty {
-                RoundedRectangle(cornerRadius: size * FaceArt.corner, style: .continuous)
-                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-                    .foregroundStyle(.tertiary)
-                    .frame(width: size, height: size)
-                    .help("No session on it")
-                    .accessibilityElement()
-                    .accessibilityLabel("No session")
-            } else {
-                ForEach(sessions.prefix(limit)) { session in
-                    SessionFace(session, size: size, plated: false)
-                        .padding(1)
-                        .background(Ink.content, in: RoundedRectangle(cornerRadius: (size + 2) * FaceArt.corner, style: .continuous))
-                }
-                if sessions.count > limit {
-                    Text("+\(sessions.count - limit)")
-                        .kitType(.meta)
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, size * 0.3 + 2)
-                }
-            }
+        if let session {
+            SessionFace(session, size: size, plated: false)
+                .padding(1)
+                .background(Ink.content, in: RoundedRectangle(cornerRadius: (size + 2) * FaceArt.corner, style: .continuous))
+        } else {
+            RoundedRectangle(cornerRadius: size * FaceArt.corner, style: .continuous)
+                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                .foregroundStyle(.tertiary)
+                .frame(width: size, height: size)
+                .help("No session on it")
+                .accessibilityElement()
+                .accessibilityLabel("No session")
         }
     }
 }

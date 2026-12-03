@@ -270,7 +270,7 @@ struct SessionModal: View {
             if !routes.isEmpty {
                 HStack(spacing: Space.xs) {
                     ForEach(routes.prefix(4), id: \.self) { route in
-                        Button { model.open(route, push: true) } label: { OutputChip(route: route, plain: true, plated: true) }
+                        Button { model.open(route, push: true) } label: { OutputChip(route: route, plated: true) }
                             .buttonStyle(.plain)
                             .help("Open \(model.title(of: route))")
                     }

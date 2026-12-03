@@ -111,12 +111,10 @@ struct KitGallery: View {
                     Image(nsImage: MenuBarIcon.mark(color: Ink.needsYouNS)).resizable().frame(width: Metric.faceCard, height: Metric.faceCard)
                 }
             }
-            section("Face stacks") {
+            section("Face slots") {
                 HStack(spacing: Space.xl) {
-                    FaceStack(sessions: [])
-                    FaceStack(sessions: Array(sessions.prefix(1)))
-                    FaceStack(sessions: Array(sessions.prefix(3)))
-                    FaceStack(sessions: Array(sessions.prefix(5)))
+                    FaceSlot(session: nil)
+                    FaceSlot(session: sessions.first)
                 }
             }
             section("Pull request rows") {
@@ -132,11 +130,6 @@ struct KitGallery: View {
             section("Outline rows: statuses, types, faces, tags, review, new, project, progress, a description") {
                 if !model.tasks.isEmpty {
                     TaskOutline(width: 1200).frame(width: 1200)
-                }
-            }
-            section("Output chips") {
-                if let task = model.tasks.first(where: { !model.outputs(ofTask: $0.id).isEmpty }) {
-                    FlowChips(routes: model.outputs(ofTask: task.id)).frame(width: 600, alignment: .leading)
                 }
             }
             section("Banner, empty section") {

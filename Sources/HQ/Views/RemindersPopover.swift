@@ -241,7 +241,7 @@ private struct ReminderChips: View {
         if !routes.isEmpty {
             HStack(spacing: Space.xs) {
                 ForEach(routes.prefix(2), id: \.self) { route in
-                    Button { open(route) } label: { OutputChip(route: route, plain: true, plated: true) }
+                    Button { open(route) } label: { OutputChip(route: route, plated: true) }
                         .buttonStyle(.plain)
                         .help("Open \(model.title(of: route))")
                 }
