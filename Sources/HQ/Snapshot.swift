@@ -215,11 +215,13 @@ enum Snapshot {
             },
             Page(name: "cockpit-description-edit") { model in
                 reset(model)
-                // Drawn on screen first, as a double-click edits it: the editor opens at its height, not from none.
+                // Drawn on screen first, then edited from its first line as a double-click there does: the editor opens at the
+                // text's height, and its caret never scrolls the text while the box grows to its own.
                 model.shownDescriptions.insert(13)
                 await ready()
                 scroll(to: 0.45)
                 await ready()
+                model.editorCaret = .zero
                 model.editDescription(13)
                 await ready()
                 scroll(to: 0.45)
