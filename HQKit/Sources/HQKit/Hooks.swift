@@ -26,7 +26,7 @@ public struct HookEvent: Sendable, Hashable {
     /// Claude's session title (`-n`, or its own).
     public var title: String?
     public var prompt: String?
-    /// A page the Artifact tool published (PostToolUse).
+    /// A page a session published (PostToolUse): the Artifact tool or a publishing tool of the artifacts connector.
     public var artifact: PublishedArtifact?
     /// Pull requests the session opened (`gh pr create` in a PostToolUse of Bash).
     public var pullRequests: [String] = []
@@ -71,8 +71,8 @@ public struct HookEvent: Sendable, Hashable {
         title = (object["session_title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         prompt = object["prompt"] as? String
         agentID = (object["agent_id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        if name == "PostToolUse", toolName == "Artifact" {
-            artifact = PublishedArtifact(input: input ?? [:], response: object["tool_response"])
+        if name == "PostToolUse", let toolName {
+            artifact = PublishedArtifact(tool: toolName, input: input ?? [:], response: object["tool_response"])
         }
         if name == "PostToolUse", toolName == "Bash", (input?["command"] as? String)?.contains("gh pr create") == true {
             pullRequests = GitHubLinks.urls(in: Self.text(object["tool_response"])).filter { $0.contains("/pull/") }
@@ -107,7 +107,7 @@ public struct HookEvent: Sendable, Hashable {
     }
 }
 
-/// What the Artifact tool published, read best effort: its tool's input and response are not a contract.
+/// What a session published, read best effort: the publishing tools' input and response are not a contract.
 public struct PublishedArtifact: Sendable, Hashable {
     public var url: String
     public var title: String?
@@ -120,8 +120,53 @@ public struct PublishedArtifact: Sendable, Hashable {
         self.file = file
     }
 
-    /// Nil for anything but publishing a page: reads, lists, asset uploads, deletes.
-    public init?(input: [String: Any], response: Any?) {
+    /// Nil for any tool but one that publishes a page.
+    public init?(tool: String, input: [String: Any], response: Any?) {
+        if tool == "Artifact" {
+            self.init(input: input, response: response)
+        } else if Self.isConnectorPublish(tool) {
+            self.init(connector: response, input: input)
+        } else {
+            return nil
+        }
+    }
+
+    /// The artifacts connector's tools that make or update a page; its reads, lists, deletes, assets and database never do.
+    static let connectorTools: Set<String> = ["publish_files", "publish_version", "edit_version", "create_from_type"]
+
+    /// `mcp__claude-artifacts__publish_files`, under whatever prefix a plugin gives the server.
+    static func isConnectorPublish(_ tool: String) -> Bool {
+        let parts = tool.components(separatedBy: "__")
+        return parts.count == 3 && parts[0] == "mcp" && parts[1].hasSuffix("artifacts") && connectorTools.contains(parts[2])
+    }
+
+    /// The connector's answer: a JSON object with the page's `url` and `title`, as the text of a content block or alone.
+    init?(connector response: Any?, input: [String: Any]) {
+        guard let answer = Self.objects(in: response).first(where: { $0["url"] is String }),
+              let url = (answer["url"] as? String).flatMap(Self.firstURL) else { return nil }
+        let title = [answer["title"], input["title"]].lazy.compactMap { $0 as? String }.first { !$0.isEmpty }
+        self.init(url: url, title: title)
+    }
+
+    /// The JSON objects a response holds: itself, JSON text, or content blocks whose text is JSON.
+    static func objects(in value: Any?) -> [[String: Any]] {
+        switch value {
+        case let object as [String: Any]:
+            if let text = object["text"] as? String { return objects(in: text) }
+            if let content = object["content"] as? [Any] { return objects(in: content) }
+            return [object]
+        case let blocks as [Any]:
+            return blocks.flatMap { objects(in: $0) }
+        case let text as String:
+            guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return [] }
+            return [object]
+        default:
+            return []
+        }
+    }
+
+    /// The Artifact tool's publish; nil for its reads, lists, asset uploads and deletes.
+    init?(input: [String: Any], response: Any?) {
         let action = input["action"] as? String ?? "publish"
         guard action == "publish", input["asset"] as? Bool != true else { return nil }
         let text = response.flatMap { value -> String? in

@@ -634,6 +634,24 @@ enum SelfTest {
         check("a permission request needs the user, with the command", model.session(id)?.reason == "Wants to run Bash · kubectl rollout restart deploy/api")
         hook("PostToolUse", id, #","tool_name":"Bash","tool_input":{"command":"gh pr create --fill"},"tool_response":{"stdout":"https://github.com/acme/registry/pull/999\n"}"#)
         check("a PR the session opens links to it", model.session(id)?.links == ["https://github.com/acme/registry/pull/999"])
+        // The artifacts connector's publishes land as the Artifact tool's did; a republish dates and renames it; a read adds nothing (T-1029).
+        func connector(_ tool: String, _ url: String, _ title: String) {
+            let answer = #"[{"type":"text","text":"{\"slug\":\"0000\",\"title\":\"\#(title)\",\"url\":\"\#(url)\"}"},{"type":"text","text":"Watching."}]"#
+            hook("PostToolUse", id, #","tool_name":"mcp__claude-artifacts__\#(tool)","tool_input":{},"tool_response":\#(answer)"#)
+        }
+        let made = URL(string: "https://claude.ai/artifact/selftest-connector")!
+        connector("publish_files", made.absoluteString, "Push retries")
+        let captured = model.artifacts.first { $0.id == made }
+        check("a publish through the artifacts connector lands with its title and session",
+              captured?.title == "Push retries" && captured?.session == id, "\(String(describing: captured))")
+        if let index = model.artifacts.firstIndex(where: { $0.id == made }) { model.artifacts[index].published = .distantPast }
+        connector("edit_version", made.absoluteString, "Push retries v2")
+        let republished = model.artifacts.first { $0.id == made }
+        check("a republish through the connector dates and renames it", republished?.title == "Push retries v2"
+              && (republished?.published ?? .distantPast) > .now.addingTimeInterval(-60), "\(String(describing: republished))")
+        connector("get_artifact", "https://claude.ai/artifact/selftest-read", "Read only")
+        check("reading an artifact through the connector adds nothing", !model.artifacts.contains { $0.id.lastPathComponent == "selftest-read" })
+        model.artifacts.removeAll { $0.id == made }
         hook("Stop", id, #","last_assistant_message":"Done.""#)
         check("Stop leaves the session done and unread, not orange", model.session(id)?.status.isNew == true && model.session(id)?.status.needsYou == false)
         // A /rename writes the transcript only: HQ sees it without waiting for the next prompt.
@@ -976,6 +994,12 @@ enum SelfTest {
                 check("task link with an artifact's URL links the artifact", model.outputs(ofTask: id).contains(.artifact(artifact.id))
                       && model.task(id)?.links.isEmpty == true)
             }
+            let unknown = URL(string: "https://claude.ai/artifact/selftest-unknown")!
+            agent("task link", ["task": key, "item": unknown.absoluteString + "?sk=share"])
+            check("task link with an artifact HQ doesn't know records it as an artifact (T-1029)",
+                  model.artifacts.contains { $0.id == unknown && $0.tasks == [id] } && model.outputs(ofTask: id).contains(.artifact(unknown))
+                  && model.task(id)?.links.isEmpty == true, "\(model.task(id)?.links ?? [])")
+            model.artifacts.removeAll { $0.id == unknown }
             let doing = agent("task add", ["title": "Start now #doing"])
             check("#doing in a new task's title makes it doing; a task has no list", doing["list"] == nil && doing["status"] as? String == "doing", "\(doing)")
             // A subtask turning doing takes its backlog story to todo (T-471).

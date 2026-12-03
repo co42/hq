@@ -72,10 +72,48 @@ private func event(_ name: String, _ extra: String = "") -> HookEvent {
     #expect(copied.artifact?.url == "https://claude.ai/artifact/MADE2")
     let noSentence = event("PostToolUse", #","tool_name":"Artifact","tool_input":{"from_url":"https://claude.ai/artifact/SOURCE1","file_path":"p.html"},"tool_response":"https://claude.ai/artifact/SOURCE1 https://claude.ai/artifact/MADE3""#)
     #expect(noSentence.artifact?.url == "https://claude.ai/artifact/MADE3")
+    #expect(event("PostToolUse", #","tool_name":"Read","tool_response":"https://claude.ai/artifact/abc""#).artifact == nil)
     let page = FileManager.default.temporaryDirectory.appending(path: "hq-page-\(UUID().uuidString).html")
     try "<html><head><title>\n  Push plan </title></head></html>".write(to: page, atomically: true, encoding: .utf8)
     defer { try? FileManager.default.removeItem(at: page) }
     #expect(PublishedArtifact.title(ofPage: page.path) == "Push plan")
+}
+
+/// A PostToolUse of the artifacts connector, its response as Claude Code 2.1 records it: content blocks, the first one's text JSON.
+private func connector(_ tool: String, input: String = "{}", answer: String, server: String = "claude-artifacts") -> HookEvent {
+    let blocks: [[String: String]] = [["type": "text", "text": answer],
+                                      ["type": "text", "text": "Once this session's watch on this artifact connects, a comment sent to Claude wakes it."]]
+    let response = String(decoding: try! JSONSerialization.data(withJSONObject: blocks), as: UTF8.self)
+    return event("PostToolUse", #","tool_name":"mcp__\#(server)__\#(tool)","tool_input":\#(input),"tool_response":\#(response)"#)
+}
+
+@Test func connectorPublishParsing() throws {
+    let answer = #"{"contract":"0.0.0","favicon":"","history":["1796246992-1b96"],"icon":"Chat","read":"owner","seq":1,"slug":"ab022f4a-0000-4c45-ba21-8a9973cc5b29","title":"Answers Mockup","updated_at":"2026-12-02T21:29:52Z","url":"https://claude.ai/artifact/MADE1","version":"1796246992-1b96","wake":{"reason":"no_address","state":"not_armed"}}"#
+    let made = connector("publish_files", input: #"{"files":[{"as":"index.html","path":"/tmp/mockup.html"}],"title":"Answers Mockup","icon":"chat"}"#, answer: answer)
+    #expect(made.artifact == PublishedArtifact(url: "https://claude.ai/artifact/MADE1", title: "Answers Mockup"))
+    // A republish names the artifact by slug and leaves the title out: the answer carries the current one.
+    let republished = connector("publish_files", input: #"{"slug":"ab022f4a-0000-4c45-ba21-8a9973cc5b29","base_version":"1","files":[]}"#, answer: answer)
+    #expect(republished.artifact?.url == "https://claude.ai/artifact/MADE1")
+    #expect(republished.artifact?.title == "Answers Mockup")
+    #expect(connector("edit_version", input: #"{"slug":"x","base_version":"1","title":"Renamed"}"#,
+                      answer: #"{"title":"Renamed","url":"https://claude.ai/artifact/MADE1"}"#).artifact?.title == "Renamed")
+    #expect(connector("publish_version", answer: answer).artifact?.url == "https://claude.ai/artifact/MADE1")
+    // A new artifact from a type: the type's slug is in the input, the new page's link in the answer.
+    #expect(connector("create_from_type", input: #"{"slug":"type-slides","title":"Deck"}"#,
+                      answer: #"{"slug":"new","url":"https://claude.ai/artifact/MADE2"}"#).artifact == PublishedArtifact(url: "https://claude.ai/artifact/MADE2", title: "Deck"))
+    #expect(connector("publish_files", answer: answer, server: "plugin_kit_claude-artifacts").artifact?.url == "https://claude.ai/artifact/MADE1")
+    // The answer as one JSON string, or as the object itself.
+    let string = event("PostToolUse", #","tool_name":"mcp__claude-artifacts__publish_version","tool_response":"{\"title\":\"T\",\"url\":\"https://claude.ai/artifact/MADE3\"}""#)
+    #expect(string.artifact?.url == "https://claude.ai/artifact/MADE3")
+    let object = event("PostToolUse", #","tool_name":"mcp__claude-artifacts__publish_version","tool_response":{"content":[{"type":"text","text":"{\"url\":\"https://claude.ai/artifact/MADE4\"}"}]}"#)
+    #expect(object.artifact?.url == "https://claude.ai/artifact/MADE4")
+    // Reads answer with the same url and title; they, and every other tool of the connector, publish nothing.
+    for tool in ["get_artifact", "read_artifact", "list_artifacts", "list_files", "read_file", "copy_file", "upload_asset", "delete_artifact", "db_write"] {
+        #expect(connector(tool, answer: answer).artifact == nil, "\(tool)")
+    }
+    #expect(connector("publish_files", answer: "Conflict: version 2 is live, not 1. Read https://claude.ai/artifact/MADE1 again.").artifact == nil)
+    #expect(connector("publish_files", answer: answer, server: "github").artifact == nil)
+    #expect(event("PreToolUse", #","tool_name":"mcp__claude-artifacts__publish_files","tool_input":{"title":"T"}"#).artifact == nil)
 }
 
 @Test func sessionStateMachine() {
