@@ -4,6 +4,7 @@
 #        APP_SNAPSHOT_PAGES=sessions,settings tools/snap.sh
 #        SNAP_PASSES=1 tools/snap.sh   one process for all, one pass after another
 #        SNAP_PARTS=3 tools/snap.sh    each width and mode in three passes side by side (two by default)
+#        SNAP_ORDER=1 tools/snap.sh    also 1504 light in one pass, each page after the page before it: one drawn otherwise fails
 # Runs the binary directly: a foreground run (HQ_FOREGROUND=1) captures with screencapture, under your terminal's Screen Recording permission.
 # It runs beside your own HQ: a test run opens its window through Window › HQ. Exit code 1 when a page failed.
 set -u
@@ -20,11 +21,11 @@ rm -rf $shots && mkdir -p $shots
 
 # One pass: its own store (seed data only fills an empty store), its widths and modes, and which of its pages.
 pass() {
-  local name=$1 widths=$2 modes=$3 settings=$4 part=${5:-1/1}
+  local name=$1 widths=$2 modes=$3 settings=$4 part=${5:-1/1} dir=${6:-$shots}
   local store=$shots-$name.store
   rm -f $store $store-shm $store-wal
   # Saved window state is ignored, never deleted: it belongs to your own HQ too.
-  APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots APP_SNAPSHOT_WIDTHS=$widths APP_SNAPSHOT_MODES=$modes APP_SNAPSHOT_SETTINGS=$settings APP_SNAPSHOT_PART=$part \
+  APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$dir APP_SNAPSHOT_WIDTHS=$widths APP_SNAPSHOT_MODES=$modes APP_SNAPSHOT_SETTINGS=$settings APP_SNAPSHOT_PART=$part \
     $tools/watchdog.sh $shots-$name.log $store 45 $app -ApplePersistenceIgnoreState YES >| $shots-$name.log 2>&1
 }
 
@@ -44,6 +45,11 @@ else
       done
     done
   done
+  # SNAP_ORDER=1: the first width and mode again, all in one pass, into a folder of its own.
+  if [[ ${SNAP_ORDER:-} == 1 ]]; then
+    rm -rf $shots-order && mkdir -p $shots-order
+    pass order ${${APP_SNAPSHOT_WIDTHS:-1504}%%,*} ${${APP_SNAPSHOT_MODES:-light}%%,*} 0 1/1 $shots-order & pids+=($!); names+=(order)
+  fi
 fi
 failed=0
 for i in {1..${#pids}}; do
@@ -53,6 +59,7 @@ for i in {1..${#pids}}; do
 done
 echo "SNAPSHOT $(command ls $shots/*.png 2>/dev/null | wc -l | tr -d ' ') images in $shots"
 # The screen locked: WebKit draws nothing, so those pages show their web page blank, which is no bug.
-blank=(${(f)"$(for name in $names; do grep -h "^SNAPSHOT BLANK " $shots-$name.log; done 2>/dev/null | sed -E 's|^SNAPSHOT BLANK .*/([^/]+)\.png:.*|\1|' | sort)"})
+blank=(${(f)"$(for name in $names; do grep -h "^SNAPSHOT BLANK " $shots-$name.log; done 2>/dev/null | sed -E 's|^SNAPSHOT BLANK .*/([^/]+)\.png:.*|\1|' | sort -u)"})
 (( ${#blank} )) && echo "WARN  locked: the screen was locked, so ${#blank} snapshots show their web page blank, as WebKit drew it: ${(j:, :)blank}"
+(( ${names[(Ie)order]} )) && { swift -O $tools/snap-order.swift $shots-order $shots || failed=1 }
 exit $failed

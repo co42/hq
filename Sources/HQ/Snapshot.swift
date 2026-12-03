@@ -13,6 +13,8 @@ import WebKit
 /// APP_SNAPSHOT_PAGES=sessions,tasks limits the pages; add "settings" for Settings.
 /// APP_KIT_GALLERY=1 captures gallery-<mode>.png instead.
 enum Snapshot {
+    /// Pages are being captured: the clock stays on the seed's.
+    static private(set) var running = false
     /// The two half-screen sizes HQ is designed for (DESIGN.md §3).
     static let sizes: [CGSize] = [CGSize(width: 1504, height: 1662), CGSize(width: 756, height: 950)] // grid: ok real half-screen sizes
         .filter { size in widths.map { $0.contains(Int(size.width)) } ?? true } + (widths ?? []).filter { $0 != 1504 && $0 != 756 }.map { CGSize(width: $0, height: 950) } // grid: ok the 756 snapshot's height
@@ -58,6 +60,8 @@ enum Snapshot {
             model.showBlockControls = false
             // Each page on the same seed: a page that empties Needs You leaves it full for the next ones.
             SeedData.fill(model, now: seeded)
+            // Its times read against the seed's clock, however long the pass has run.
+            model.tick(seeded)
             model.installedClaude = nil
             model.reopenOffer = nil
             if SeedData.large { SeedData.fillLarge(model, now: seeded) }
@@ -93,6 +97,9 @@ enum Snapshot {
                 views(SessionGrid.CardCollection.self, in: root).first?.draggingExited(nil)
                 for team in views(TeamCardView.self, in: root) { team.draggingExited(nil) }
             }
+            // A selected session keeps its team open, and the toolbar marks the selected section: nothing selected, as a click on nothing.
+            model.selectSection(nil)
+            model.parkedItems = [:]
             model.openTeam = nil
             model.prompts = []
             model.answerNotes = [:]
@@ -208,6 +215,13 @@ enum Snapshot {
             },
             Page(name: "cockpit-description-edit") { model in
                 reset(model)
+                // Drawn on screen first, then edited from its first line as a double-click there does: the editor opens at the
+                // text's height, and its caret never scrolls the text while the box grows to its own.
+                model.shownDescriptions.insert(13)
+                await ready()
+                scroll(to: 0.45)
+                await ready()
+                model.editorCaret = .zero
                 model.editDescription(13)
                 await ready()
                 scroll(to: 0.45)
@@ -669,6 +683,8 @@ enum Snapshot {
                 reset(model)
                 AppDelegate.shared?.toggleQuickOpen()
                 model.quickOpenQuery = "cdn"
+                // A new query puts the selection back on the first row once it shows.
+                await ready()
                 model.quickOpenIndex = QuickOpen.results(model, query: "cdn").indices.dropFirst().first {
                     QuickOpen.results(model, query: "cdn")[$0].kind == .closed
                 } ?? 0
@@ -780,6 +796,7 @@ enum Snapshot {
         // APP_SNAPSHOT_PART=2/3: every third page from the second, for passes side by side.
         let part: [Int] = (env["APP_SNAPSHOT_PART"] ?? "1/1").split(separator: "/").compactMap { Int($0) }
         let (first, every) = part.count == 2 && part[1] > 0 ? (part[0] - 1, part[1]) : (0, 1)
+        running = true
         Task {
             // A sleeping display gives a capture nothing.
             var activity: IOPMAssertionID = 0
@@ -802,6 +819,7 @@ enum Snapshot {
                 for mode in ["light", "dark"] {
                     appearance(mode)
                     await ready()
+                    await holdRepeating()
                     await capture(main, to: "\(dir)/\(name)-\(mode).png")
                 }
                 await finish(dir)
@@ -816,6 +834,8 @@ enum Snapshot {
                     for (index, page) in pages(model).enumerated() where index % every == first && only?.contains(page.name) ?? true {
                         // A page that showed the sidebar in a narrow window grew it: back to this size.
                         if main.frame.width != size.width { resize(main, to: size) }
+                        // A page that zoomed made the page and its search field again: back to 1, settled before the next page's state.
+                        if model.zoom != 1 { model.zoom = 1; await ready() }
                         let gone = goneShown
                         let path = "\(dir)/\(page.name)-\(Int(size.width))-\(mode).png"
                         making = path
@@ -823,6 +843,7 @@ enum Snapshot {
                         making = nil
                         if page.capture == .sheet { await until { main.attachedSheet != nil } }
                         await ready()
+                        await holdRepeating()
                         if page.capture == .sheet, main.attachedSheet == nil { fail("\(path): its sheet never opened") }
                         if goneShown != gone { fail("\(path): its sheet shows This Item Is Gone") }
                         // WebKit draws nothing while the screen is locked: snap.sh ends with one WARN naming these.
@@ -903,6 +924,23 @@ enum Snapshot {
     /// Waits until a page is ready to capture: no diagram drawing, no web view loading, and every window held still.
     private static func ready() async {
         await until(4) { MermaidRenderer.shared.drawing == 0 && !NSApp.windows.contains { $0.isVisible && webLoading($0.contentView) } }
+        await Driver.holdStill(2, drawn: true)
+    }
+
+    /// Animations that repeat for ever (a card's breath at its peak, a face's sway, a spinner) held at one point, then drawn:
+    /// a page draws the same every run.
+    private static func holdRepeating() async {
+        func hold(_ layer: CALayer) {
+            for key in layer.animationKeys() ?? [] {
+                guard let animation = layer.animation(forKey: key), animation.repeatCount == .infinity else { continue }
+                layer.speed = 0
+                layer.timeOffset = animation.beginTime + animation.duration
+            }
+            layer.sublayers?.forEach(hold)
+        }
+        for window in NSApp.windows where window.isVisible {
+            if let layer = window.contentView?.superview?.layer ?? window.contentView?.layer { hold(layer) }
+        }
         await Driver.holdStill(2, drawn: true)
     }
 
