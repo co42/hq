@@ -35,12 +35,18 @@ struct CardContent: Equatable {
 struct SessionCard: View {
     let content: CardContent
     let now: Date
-    /// Where its tray sits in the card: the card's AppKit view takes the clicks on its faces and its toggle.
-    var tray: (CGRect) -> Void = { _ in }
+    /// Where its tray and its state capsules sit in the card: the card's AppKit view takes their clicks.
+    var placed: (Part, CGRect) -> Void = { _, _ in }
     @Environment(\.forcedPartState) private var forced
     @State private var hovering = false
 
-    /// The card's coordinate space, for where its tray sits.
+    /// A part of the card its AppKit view takes clicks on: the team's tray, a session's state capsule.
+    nonisolated enum Part: Hashable {
+        case tray
+        case state(String)
+    }
+
+    /// The card's coordinate space, for where its parts sit.
     nonisolated static let space = "session-card"
     /// Drawn alone, as it drags: no glow.
     private var alone = false
@@ -63,10 +69,10 @@ struct SessionCard: View {
             .surface(radius: Radius.row)
     }
 
-    init(_ content: CardContent, now: Date, tray: @escaping (CGRect) -> Void = { _ in }) {
+    init(_ content: CardContent, now: Date, placed: @escaping (Part, CGRect) -> Void = { _, _ in }) {
         self.content = content
         self.now = now
-        self.tray = tray
+        self.placed = placed
     }
 
     /// In a tray at `frame` (the card's coordinates): each face shown and the toggle, where they sit.
@@ -208,7 +214,9 @@ struct SessionCard: View {
                 .fixedSize(horizontal: whole, vertical: false)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .uiTestAnchor("card-name:\(session.id)")
-            SessionStatePill(session: session, now: now, timed: whole)
+            SessionStatePill(session: session, now: now, timed: whole, opens: !alone)
+                .uiTestAnchor("card-state:\(session.id)")
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { placed(.state(session.id), $0) }
         }
     }
 
@@ -267,7 +275,7 @@ struct SessionCard: View {
             }
             TeamToggle(id: session.id, open: content.open, count: content.team.count)
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { tray($0) }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { placed(.tray, $0) }
     }
 
     /// The faces that fit, in their order; one that needs the user is never behind "+N".
@@ -293,7 +301,9 @@ struct SessionCard: View {
     private var rows: some View {
         VStack(spacing: 0) {
             ForEach(content.team) { member in
-                TeamRow(member: member, now: now, selected: content.selected == member.id, dropTarget: content.dropTarget == member.id)
+                TeamRow(member: member, now: now, selected: content.selected == member.id, dropTarget: content.dropTarget == member.id) {
+                    placed(.state(member.id), $0)
+                }
             }
         }
         .padding(.top, Self.rowsTop)
@@ -354,6 +364,8 @@ private struct TeamRow: View {
     let now: Date
     let selected: Bool
     let dropTarget: Bool
+    /// Where its state capsule sits in the card.
+    var placed: (CGRect) -> Void = { _ in }
     @State private var hovering = false
 
     private var session: SessionItem { member.session }
@@ -403,7 +415,8 @@ private struct TeamRow: View {
                 if model { ModelChip(session: session).fixedSize() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            SessionStatePill(session: session, now: now, timed: timed)
+            SessionStatePill(session: session, now: now, timed: timed, opens: true)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SessionCard.space)) } action: { placed($0) }
         }
     }
 }
@@ -437,6 +450,8 @@ struct SessionStatePill: View {
     var tall = false
     /// With how long it has lasted: false where the name would be cut, the time then in its tooltip only.
     var timed = true
+    /// On a card or a team's row: a click opens its session's window, so it shows a plate under the pointer.
+    var opens = false
 
     private var needsYou: Bool { (session.isRunning && session.waitsOnUser) || session.startTrouble != nil }
     private var failed: Bool { session.status.state == .failed || session.startTrouble != nil }
@@ -474,8 +489,9 @@ struct SessionStatePill: View {
         .padding(.trailing, Space.sm + 2)
         .frame(height: tall ? Metric.statePill + Space.xs : Metric.statePill)
         .background(tone.fill, in: Capsule())
+        .hoverPlate(.capsule, over: true, shown: opens)
         .fixedSize()
-        .help(Self.help(session, now: now))
+        .help(Self.help(session, now: now) + (opens ? "\nClick to open its window" : ""))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(session.stateWords), \(Elapsed.spoken(from: session.stateSince, to: now))")
     }

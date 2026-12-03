@@ -388,7 +388,8 @@ struct SessionGrid: NSViewRepresentable {
             model.openFace(ids[path.item])
         }
 
-        /// A team's toggle shows or hides its rows; one of its faces focuses that session's terminal. Both act on the press.
+        /// A team's toggle shows or hides its rows; one of its faces focuses that session's terminal; the state capsule opens
+        /// the session's window, on its answer form when HQ holds its prompt. All act on the press.
         func spotClicked(at path: IndexPath, _ spot: CardView.Spot) {
             guard ids.indices.contains(path.item) else { return }
             AppLog.write("\(spot) on card \(path.item)", to: "clicks.log")
@@ -397,6 +398,7 @@ struct SessionGrid: NSViewRepresentable {
                 model.toggleTeam(ids[path.item])
                 takeKeys()
             case .face(let id): model.openFace(id)
+            case .state(let id): model.openState(id)
             }
         }
 
@@ -766,7 +768,7 @@ struct SessionGrid: NSViewRepresentable {
         var onMenu: ((NSPoint) -> NSMenu?)?
         var onDoubleClick: ((IndexPath) -> Void)?
         var onFaceClick: ((IndexPath) -> Void)?
-        /// A team's toggle or one of its faces, pressed.
+        /// A team's toggle, one of its faces or the state capsule, pressed.
         var onSpot: ((IndexPath, CardView.Spot) -> Void)?
         var onEmptyClick: (() -> Void)?
         /// The cards took or gave up the keyboard.
@@ -832,7 +834,8 @@ struct SessionGrid: NSViewRepresentable {
                 onEmptyClick?()
                 return super.mouseDown(with: event)
             }
-            // A team's toggle and faces act on the press, and select nothing; the toggle on every click, a face on the first.
+            // A team's toggle, its faces and the state capsule act on the press, and select nothing; the toggle on every
+            // click, a face and the capsule on the first.
             if let card = item(at: path)?.view as? CardView, let spot = card.spot(at: card.convert(event.locationInWindow, from: nil)) {
                 if spot == .toggle || event.clickCount == 1 { onSpot?(path, spot) }
                 return
@@ -911,7 +914,7 @@ struct SessionGrid: NSViewRepresentable {
             var resting = content
             resting.open = false
             host.isHidden = content.open
-            host.rootView = AnyView(SessionCard(resting, now: now) { [weak card] in card?.tray = $0 }
+            host.rootView = AnyView(SessionCard(resting, now: now) { [weak card] in card?.parts[$0] = $1 }
                 .accessibilityHidden(true)
                 .uiTestAnchor("card:\(id)")
                 .uiTestAnchors())
@@ -949,15 +952,17 @@ struct SessionGrid: NSViewRepresentable {
 
     /// The card's root: clicks go to the collection view.
     final class CardView: NSView {
-        /// What a press on a team's tray reaches.
+        /// What a press on the card's own controls reaches: its team's tray, its state capsule.
         enum Spot: Equatable, CustomStringConvertible {
             case toggle
             case face(String)
+            case state(String)
 
             var description: String {
                 switch self {
                 case .toggle: "team toggle"
                 case .face(let id): "team face \(id.prefix(8))"
+                case .state(let id): "state capsule \(id.prefix(8))"
                 }
             }
         }
@@ -966,8 +971,12 @@ struct SessionGrid: NSViewRepresentable {
         var actions: [(name: String, run: () -> Void)] = []
         var selected = false
         var content: CardContent?
-        /// Where the team's tray sits in the card, as SwiftUI laid it out.
-        var tray: CGRect = .zero
+        /// Where its tray and state capsule sit in the card, as SwiftUI laid them out.
+        var parts: [SessionCard.Part: CGRect] = [:]
+        var tray: CGRect { parts[.tray] ?? .zero }
+
+        /// Its session's state capsule, as SwiftUI laid it out.
+        var stateCapsule: CGRect? { content.flatMap { parts[.state($0.session.id)] } }
 
         override func isAccessibilityElement() -> Bool { true }
         override func accessibilityRole() -> NSAccessibility.Role? { .button }
@@ -982,8 +991,9 @@ struct SessionGrid: NSViewRepresentable {
         /// The face, at the card's top left inside its padding.
         static var face: NSRect { NSRect(x: Space.md, y: Space.md, width: Metric.faceCard, height: Metric.faceCard) }
 
-        /// The team's toggle or one of its faces under a point of the card.
+        /// The state capsule, the team's toggle or one of its faces under a point of the card.
         func spot(at point: NSPoint) -> Spot? {
+            if let content, stateCapsule?.contains(point) == true { return .state(content.session.id) }
             guard let content, !content.team.isEmpty, tray.insetBy(dx: -Metric.lineGap, dy: -Metric.lineGap).contains(point) else { return nil }
             let spots = SessionCard.traySpots(content, in: tray)
             if spots.toggle.insetBy(dx: -Metric.lineGap, dy: -Metric.lineGap).contains(point) { return .toggle }
@@ -1024,8 +1034,9 @@ final class TeamCardView: NSView, NSDraggingSource {
     private weak var model: AppModel?
     private(set) var content: CardContent?
     private var now = Date.distantPast
-    /// Where its tray sits, as SwiftUI laid it out.
-    private var tray: CGRect = .zero
+    /// Where its tray and its sessions' state capsules sit, as SwiftUI laid them out.
+    private var parts: [SessionCard.Part: CGRect] = [:]
+    private var tray: CGRect { parts[.tray] ?? .zero }
     /// The session a dragged item hovers.
     private(set) var dropOn: String? { didSet { if dropOn != oldValue { redraw() } } }
     /// What a dragged session would do where it is over the card: its ring, or its line.
@@ -1067,7 +1078,7 @@ final class TeamCardView: NSView, NSDraggingSource {
     private func redraw() {
         guard var content else { return }
         if let dropOn { content.dropTarget = dropOn }
-        host.rootView = AnyView(SessionCard(content, now: now) { [weak self] in self?.tray = $0 }
+        host.rootView = AnyView(SessionCard(content, now: now) { [weak self] in self?.parts[$0] = $1 }
             .uiTestAnchor("team:\(content.session.id)")
             .uiTestAnchors())
     }
@@ -1102,6 +1113,17 @@ final class TeamCardView: NSView, NSDraggingSource {
     /// The toggle, as SwiftUI laid it out.
     var toggle: NSRect? { content.map { SessionCard.traySpots($0, in: tray).toggle } }
 
+    /// A session's state capsule, on the card's row or its own, as SwiftUI laid it out.
+    func stateCapsule(_ id: String) -> NSRect? {
+        guard content?.everyone.contains(where: { $0.id == id }) == true else { return nil }
+        return parts[.state(id)]
+    }
+
+    /// The session whose state capsule is under a point.
+    private func stateSpot(at point: NSPoint) -> String? {
+        content?.everyone.first { parts[.state($0.id)]?.contains(point) == true }?.id
+    }
+
     // MARK: Clicks
 
     override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
@@ -1116,6 +1138,14 @@ final class TeamCardView: NSView, NSDraggingSource {
         // The toggle takes every click: the second of a double-click hides what the first showed.
         if let toggle, toggle.insetBy(dx: -Metric.lineGap, dy: -Metric.lineGap).contains(point) {
             model.foldTeam()
+            return
+        }
+        // A state capsule opens its session's window on the press, the first click only; it selects nothing.
+        if let id = stateSpot(at: point) {
+            if event.clickCount == 1 {
+                AppLog.write("state capsule click on an open team's row: \(id.prefix(8))", to: "clicks.log")
+                model.openState(id)
+            }
             return
         }
         guard let (id, face) = spot(at: point) else { return }

@@ -39,7 +39,7 @@ extension UITest {
             if let fault = await plate(at: point, in: ui.window, kind.shape, ui) { wrong.append("\(kind.name): \(fault)") }
         }
         await check("every control on the page shows its plate under the pointer, in its shape, and leaves it (\(page.kinds.count) kinds)",
-                    missing.isEmpty && wrong.isEmpty && page.kinds.count == 17, (missing + wrong).joined(separator: "; "))
+                    missing.isEmpty && wrong.isEmpty && page.kinds.count == 18, (missing + wrong).joined(separator: "; "))
 
         // Pressed: deeper.
         let cell = page.cell
@@ -181,6 +181,7 @@ extension UITest {
         }
         if let card = model.gridSessions.first(where: { !model.team(of: $0.id).isEmpty }) ?? model.gridSessions.first {
             kinds.append(PlateKind(name: "a session card's face", point: { ui.anchor("card-face:\(card.id)") }, shape: .face(Metric.faceCard)))
+            kinds.append(PlateKind(name: "a session card's state capsule", point: { ui.anchor("card-state:\(card.id)") }, shape: .capsule))
             if let member = model.team(of: card.id).first {
                 kinds.append(PlateKind(name: "a team's face in its tray", point: { ui.anchor("tray-face:\(member.session.id)") }, shape: .face(Metric.faceTeam)))
                 kinds.append(PlateKind(name: "a team's toggle", point: { ui.anchor("team-toggle:\(card.id)") }, shape: .circle))

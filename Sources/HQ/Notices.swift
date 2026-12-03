@@ -255,7 +255,7 @@ extension AppModel {
         lookedAtWaits()
         if let session = item.session, session.isRunning {
             for ping in item.pings { markRead(ping.id, by: "a click on its face") }
-            if !openAnswer(session.id) { open(session.id) }
+            open(session.id)
         } else if let session = item.session {
             open(.session(session.id))
         }
