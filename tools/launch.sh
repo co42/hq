@@ -9,9 +9,10 @@ source "${0:A:h}/lock.zsh"
 test_lock shared "tools/launch.sh${*:+ $*}"
 seconds=${1:-15}
 app="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}"
-store=/tmp/HQ-perf.store
-vault=/tmp/HQ-perf-vault
-log=/tmp/HQ-perf.log
+# Its own store, vault and log, never perf.sh's: the two may run side by side.
+store=/tmp/HQ-launch.store
+vault=/tmp/HQ-launch-vault
+log=/tmp/HQ-launch.log
 notes="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Notes"
 rm -f $store $store-shm $store-wal $store.sock $log
 rm -rf $vault && mkdir -p $vault
@@ -30,9 +31,13 @@ pid=""
 # Ended or interrupted: the test copy goes with the run (T-715).
 trap '[[ -n $pid ]] && kill $pid 2>/dev/null' EXIT
 trap 'exit 130' INT TERM HUP
-while [[ -z $pid ]]; do
+# The copy's pid, polled for 10 s at most.
+for _ in {1..100}; do
   for p in ${(f)"$(pgrep -f "$app/Contents/MacOS/HQ")"}; do (( ${before[(Ie)$p]} )) || pid=$p; done
+  [[ -n $pid ]] && break
+  sleep 0.1
 done
+[[ -n $pid ]] || { print "FAIL launch: no test copy started in 10 s ($log)"; exit 1 }
 for _ in {1..$(( seconds * 2 ))}; do
   printf '%5.1f s  %s  graphics %s\n' $(( EPOCHREALTIME - start )) \
     "$(footprint $pid 2>/dev/null | grep -oE 'Footprint: [0-9.]+ [KMG]B')" \

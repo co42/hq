@@ -81,6 +81,8 @@ failures=$HOME/Library/Developer/HQ/gate-failures.tsv
 cd $here
 build=(./build.sh --dev)
 [[ $mode == fast ]] && build+=(--debug)
+# The tree as built and checked: the stamp is for it, not for an edit made during the run.
+tools/stamp.sh hash >| $logs/hash
 step build $build
 step unit nice -n 10 swift test --package-path HQKit --scratch-path ~/Library/Developer/HQ/kit-build
 step grid-lint tools/grid-lint.sh
@@ -101,7 +103,9 @@ step snap env SNAP_ORDER=1 tools/snap.sh
 # The perf budgets measure the CPU of a test copy at rest: its own, so the runs beside it change it little.
 [[ $mode == release ]] && step perf tools/perf.sh --check
 collect
-verdict snap && step layout zsh -c 'swift tools/check-layout.swift /tmp/HQ-shots/*-layout.json'
+# The layout of this run's snapshots, in SNAP_DIR: skipped with them, never judged on an older run's.
+[[ $skip == *",snap,"* ]] && skip+="layout,"
+verdict snap && step layout zsh -c 'swift tools/check-layout.swift ${SNAP_DIR:-/tmp/HQ-shots}/*-layout.json'
 collect
 
 # A line in outline.log is a defect found at run time, from any test copy: it fails the run. A check that makes one on purpose
@@ -191,7 +195,7 @@ fi
 print "TOTAL $(( SECONDS - started ))s ($mode), $(printf '%.1f' $used) cores$( (( waited )) && print -n ", after ${waited}s waiting for the test lock")"
 
 if (( ! failed )) && [[ $mode == release ]]; then
-  tools/stamp.sh write
+  tools/stamp.sh write $(<$logs/hash)
   print "STAMP the release gate passed: ./build.sh may install this tree"
 fi
 exit $failed

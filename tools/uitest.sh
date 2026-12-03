@@ -90,9 +90,12 @@ apart=(severalTasks:last storyFlow:last storyFlow:severalTasks markdownEditing:s
 times=$HOME/Library/Developer/HQ/uitest-times
 count=${UITEST_SHARDS:-6}
 last=(hoverPlates pointerPlates textInView)
-if [[ -s $times ]] && (( count > 1 )); then
-  typeset -A cost
-  while read -r name secs; do cost[$name]=$secs; done < $times
+typeset -A cost
+# Without the last run's times, the groups above at one second each, packed into UITEST_SHARDS when it asks another count.
+if [[ -s $times ]]; then while read -r name secs; do cost[$name]=$secs; done < $times
+elif (( count != ${#shards} + 1 )); then for name in ${(s:,:)${(j:,:)shards}}; do cost[$name]=1; done; fi
+(( count == 1 )) && shards=()
+if (( ${#cost} )) && (( count > 1 )); then
   # Whether group $1 may join shard $2.
   fits() {
     local pair other
@@ -122,7 +125,7 @@ fi
 # UITEST_RUN=name: the copies' stores, vaults and logs are /tmp/HQ-<name>-<n>.*, to run beside another run.
 prefix=${UITEST_RUN:-ui}
 typeset -a runs pids
-for i in {1..${#shards}}; do
+for (( i = 1; i <= ${#shards}; i++ )); do
   one $prefix-$i ${shards[$i]} "" 1.5 & pids+=($!); runs+=($prefix-$i)
 done
 one $prefix-$(( ${#shards} + 1 )) "" ${(j:,:)shards} 1.5 & pids+=($!); runs+=($prefix-$(( ${#shards} + 1 )))

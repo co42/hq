@@ -85,7 +85,7 @@ retired=(
   'adds it important' 'Return adds it (T-921)'
   'an important one is due' 'one is due (T-921)'
   'due when important' 'once due (T-921)'
-  'Descriptions in Tasks''Show Description on a task or its selected rows (⇧Return) (T-538)'
+  'Descriptions in Tasks' 'Show Description on a task or its selected rows (⇧Return) (T-538)'
   'On the overview' 'nothing: one list, the glyph says the status (T-471)'
   'In the Backlog' 'the backlog status (T-471)'
   'top of the Backlog' 'first in the list, the backlog a status (T-471, T-772)'
@@ -98,13 +98,12 @@ retired=(
   'Mark Reviewed' 'Dismiss (T-540)'
   'Copy Text' 'Copy (T-540)'
   'Show Details' 'Open (T-540)'
-  'Mark as Unread' 'Unread (T-540)'
   'clickable()' 'nothing: the arrow over controls, the hand over text links only (T-601)'
   'handCursors()' 'nothing: the arrow over controls, the hand over text links only (T-601)'
   'trackHandCursor' 'nothing: the arrow over controls, the hand over text links only (T-601)'
   'HandTrackingView' 'nothing: the arrow over controls, the hand over text links only (T-601)'
   'PullRequestArt' 'git-pull-request, a Phosphor icon (T-869)'
-  'SF Symbol' 'a Phosphor icon (T-869)'
+  'an SF Symbol' 'a Phosphor icon (T-869)'
   'Tasks indigo' 'one quiet gray tile for every section (T-906)'
   'No Sessions Shown' 'the header line, Their projects are hidden · Show All (T-902)'
   'Nothing open. Add a task' 'the header line, Nothing open · Show the backlog (T-902)'
@@ -162,6 +161,7 @@ lint='
     print "PASS docs-lint\n";
   }
 '
+(( ${#retired} % 2 == 0 )) || { print "FAIL docs-lint: the retired list has ${#retired} names, not pairs"; exit 1; }
 export SCHEMA=$schema RETIRED=${(pj:\t:)retired} SKILLS=${(j: :)skills}
 # The user's global HQ section: told, never failed on.
 global=~/.claude/CLAUDE.md
