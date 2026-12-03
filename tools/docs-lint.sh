@@ -72,6 +72,7 @@ retired=(
   'Go › Notifications' 'Go › Reminders (T-893)'
   'hq ls notifications' 'hq ls reminders (T-893)'
   'hq notify "' 'hq ping (T-893)'
+  'In the notifications' 'nothing: Settings › Keys lists no notification keys (T-1067)'
   'hq notify --important' 'hq ping (T-1073)'
   'hq notification done' 'hq reminder done (T-1073)'
   'hq notification delete' 'hq reminder delete (T-1073)'

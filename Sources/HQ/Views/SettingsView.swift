@@ -433,14 +433,6 @@ struct KeysSettings: View {
         ("Link words to a copied address", "⌘V over them"),
         ("Tick a checkbox", "Click it"),
     ]
-    static let noticeKeys: [(String, String)] = [
-        ("Next or previous", "↓  ↑"),
-        ("Open what it links, edit a reminder", "Return, or double-click"),
-        ("Read or unread, done or not", "E"),
-        ("Later", "L"),
-        ("Copy its text", "⌘C"),
-        ("Delete", "⌫"),
-    ]
     static let quickOpenKeys: [(String, String)] = [
         ("Next or previous", "↓  ↑"),
         ("Open it in HQ", "Return, or click"),
@@ -449,7 +441,7 @@ struct KeysSettings: View {
         ("Close", "Escape"),
     ]
     /// Every list, for the self-test that holds them to the menus.
-    static var all: [(String, String)] { keys + rowKeys + cardKeys + titleKeys + descriptionKeys + noticeKeys + quickOpenKeys }
+    static var all: [(String, String)] { keys + rowKeys + cardKeys + titleKeys + descriptionKeys + quickOpenKeys }
 
     var body: some View {
         Section("Everywhere") { rows(Self.keys) }
@@ -469,7 +461,6 @@ struct KeysSettings: View {
         } footer: {
             Text("A note’s editor has the same keys; a double-click on a description or a note edits it where you clicked.").foregroundStyle(.secondary)
         }
-        Section("In the notifications") { rows(Self.noticeKeys) }
         Section("In Quick Open") { rows(Self.quickOpenKeys) }
     }
 

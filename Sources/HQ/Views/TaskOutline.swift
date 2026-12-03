@@ -909,8 +909,6 @@ final class TaskOutlineView: NSOutlineView {
 final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate {
     static let facesColumn = NSUserInterfaceItemIdentifier("faces")
     static let mainColumn = NSUserInterfaceItemIdentifier("main")
-    /// One face per row (2026-11-05).
-    static let faces = 1
 
     var model: AppModel
     /// In a task's window: that task, whose subtasks it shows. Nil: the page's Tasks and Backlog.

@@ -34,10 +34,10 @@ struct SessionFace: View {
         self.plated = plated
         spec = session.face
         self.size = size
-        badge = badged && session.waitsOnUser ? (session.isRunning && session.status.state == .failed ? .failed : .needsYou) : nil
+        badge = badged ? session.faceBadge : nil
         ended = !session.isRunning
         working = session.isWorking
-        label = "\(session.name), \(session.status.title.lowercased())" + (session.status.isNew ? ", new" : "")
+        label = session.faceLabel
         self.session = session.id
     }
 
@@ -49,7 +49,7 @@ struct SessionFace: View {
         var status: String
         var running: Bool
         var working: Bool
-        var needsYou: Bool
+        var badge: FaceArt.Badge?
         var new: Bool
 
         init(_ session: SessionItem) {
@@ -58,7 +58,7 @@ struct SessionFace: View {
             status = session.status.title
             running = session.isRunning
             working = session.isWorking
-            needsYou = session.status.needsYou
+            badge = session.faceBadge
             new = session.status.isNew
         }
     }
@@ -245,16 +245,12 @@ final class FaceStackView: NSView {
             updateTiles()
         }
     }
-    /// The faces shown, each on its tile, the later ones over the earlier.
+    /// The first face, on its tile.
     private var tiles: [FaceTile] = []
     var faceLayers: [FaceLayer] { tiles.map(\.face) }
     var size = Metric.faceRow
-    var limit = 3
-    /// "+n" after the faces past the limit; off where the column holds `limit` faces only.
-    var showsMore = true
     /// A click acts on the faces: it goes on to the superview, the window activated or not.
     var clickable = false
-    var dimmed = false
     /// VoiceOver's press, as a click: a face's menu, or a new session where there's none.
     var press: (() -> Void)?
     /// VoiceOver's other actions: each face's menu, Start Session….
@@ -301,7 +297,7 @@ final class FaceStackView: NSView {
     /// One tile per face shown, placed and colored for the view's appearance.
     private func updateTiles() {
         guard let layer else { return }
-        let shown = Array(faces.prefix(limit))
+        let shown = Array(faces.prefix(1))
         while tiles.count > shown.count { tiles.removeLast().removeFromSuperlayer() }
         while tiles.count < shown.count {
             let tile = FaceTile()
@@ -318,34 +314,20 @@ final class FaceStackView: NSView {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         let y = (bounds.height - size) / 2
         for (index, face) in shown.enumerated() {
-            tiles[index].show(face, at: CGPoint(x: CGFloat(index) * size * 0.7, y: y), size: size, ringed: index > 0, content: ring,
+            tiles[index].show(face, at: CGPoint(x: 0, y: y), size: size, ringed: false, content: ring,
                               badge: face.badge.flatMap { colors[$0] }, scale: scale)
         }
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { clickable }
 
-    /// The session whose face is under `point` (this view's coordinates); the one drawn on top wins.
+    /// The session whose face is under `point` (this view's coordinates).
     func session(at point: NSPoint) -> String? {
-        let step = size * 0.7
-        let y = (bounds.height - size) / 2
-        for (index, face) in faces.prefix(limit).enumerated().reversed()
-        where NSRect(x: CGFloat(index) * step, y: y, width: size, height: size).contains(point) {
-            return face.session
-        }
-        return nil
+        NSRect(x: 0, y: (bounds.height - size) / 2, width: size, height: size).contains(point) ? faces.first?.session : nil
     }
 
-    /// The width the faces and their "+n" take.
-    var contentWidth: CGFloat { Self.width(faces.count, size: size, limit: limit, more: showsMore) }
-
-    /// The width of `count` faces, overlapping, and their "+n"; one face's when there are none.
-    static func width(_ count: Int, size: CGFloat = Metric.faceRow, limit: Int = 3, more: Bool = true) -> CGFloat {
-        guard count > 1 else { return size }
-        let shown = CGFloat(min(count, limit) - 1) * size * 0.7 + size
-        guard count > limit, more else { return shown }
-        return shown + 2 + ceil(NSAttributedString(string: "+\(count - limit)", attributes: [.font: KitType.meta.nsFont]).size().width)
-    }
+    /// The width the face takes.
+    var contentWidth: CGFloat { size }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
@@ -358,16 +340,6 @@ final class FaceStackView: NSView {
             ctx.setLineWidth(1)
             ctx.setLineDash(phase: 0, lengths: [2, 2])
             ctx.strokePath()
-            return
-        }
-        // The faces are layers (`FaceTile`); what's left is the "+n".
-        let step = size * 0.7
-        if faces.count > limit, showsMore {
-            let text = NSAttributedString(string: "+\(faces.count - limit)", attributes: [
-                .font: KitType.meta.nsFont, .foregroundColor: NSColor.secondaryLabelColor,
-            ])
-            let x = CGFloat(limit - 1) * step + size + 2
-            text.draw(at: CGPoint(x: x, y: (bounds.height - text.size().height) / 2))
         }
     }
 }
@@ -386,4 +358,11 @@ final class NoSessionFace: NSView {
         image.tinted(Ink.quietMarkNS).draw(in: NSRect(x: tile.midX - size.width / 2, y: tile.midY - size.height / 2, width: size.width, height: size.height),
                                            from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
+}
+
+extension SessionItem {
+    /// Its face's badge, on every face that shows one: failed, or waiting on the user (it asks, or pinged them).
+    var faceBadge: FaceArt.Badge? { waitsOnUser ? (isRunning && status.state == .failed ? .failed : .needsYou) : nil }
+    /// Its face's VoiceOver label: "registry: retry budget, asks", "…, ended", with ", new" while unread.
+    var faceLabel: String { "\(name), \(isRunning ? status.title.lowercased() : "ended")" + (status.isNew ? ", new" : "") }
 }
