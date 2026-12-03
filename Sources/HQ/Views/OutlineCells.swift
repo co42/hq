@@ -832,7 +832,7 @@ final class TaskCell: NSTableCellView {
         links.show(LinkTokensView.tokens(model.outputs(ofTask: id).filter { $0.taskID == nil }, model: model))
         // A block's progress, or a folded task's: every level under it.
         progress.show(!big && !model.taskTree.children(of: id).isEmpty ? flow.tally(of: id) : TaskFlow.Tally())
-        let days = parent == nil ? task.daysDoing(at: model.now) ?? 0 : 0
+        let days = parent == nil ? task.daysDoing(at: model.today) ?? 0 : 0
         age.stringValue = days > 0 ? "\(days)d" : ""
         age.toolTip = days > 0 ? task.doing.map { "Doing since " + $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } : nil
         age.setAccessibilityLabel(age.toolTip)

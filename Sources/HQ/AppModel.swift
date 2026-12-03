@@ -491,6 +491,15 @@ final class AppModel {
 
     /// The clock, every 30 s: the counts follow it (a reminder comes due).
     var now = Date.now { didSet { syncMenuSoon() } }
+    /// The day the clock is on: the task rows' days in doing read it, so a tick within the day refreshes no row (T-1016).
+    private(set) var today = Calendar.current.startOfDay(for: .now)
+
+    /// The clock moves on: `now`, and `today` once the day changes (at midnight, or the first tick after a wake).
+    func tick(_ date: Date) {
+        now = date
+        let day = Calendar.current.startOfDay(for: date)
+        if day != today { today = day }
+    }
     /// What the toolbar, the sky, the day's line and the menu bar count, made once a turn after a change (`flushMenu`): a
     /// session's tool call that changes none of it redraws none of them (T-891).
     private(set) var counts = PageCounts()
@@ -678,7 +687,7 @@ final class AppModel {
                 // A test copy's timing check measures its own steps only.
                 guard !Stall.measuring else { return }
                 self?.settleActivity()
-                self?.now = date
+                self?.tick(date)
                 // Every 10 minutes, a newer Claude Code (T-454).
                 if let self, date.timeIntervalSince(self.claudeCheckedAt) >= 600 { self.checkClaudeVersions() }
             }
