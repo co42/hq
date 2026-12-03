@@ -4,15 +4,15 @@
 # Usage: tools/launch.sh [seconds, 15]
 set -u
 zmodload zsh/datetime
-# Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
-source "${0:A:h}/lock.zsh"
+# Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh); HQ_RUN names its files (tools/lib.zsh).
+source "${0:A:h}/lib.zsh"
 test_lock shared "tools/launch.sh${*:+ $*}"
 seconds=${1:-15}
 app="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}"
 # Its own store, vault and log, never perf.sh's: the two may run side by side.
-store=/tmp/HQ-launch.store
-vault=/tmp/HQ-launch-vault
-log=/tmp/HQ-launch.log
+store=/tmp/HQ-launch${HQ_RUN:+-$HQ_RUN}.store
+vault=/tmp/HQ-launch${HQ_RUN:+-$HQ_RUN}-vault
+log=/tmp/HQ-launch${HQ_RUN:+-$HQ_RUN}.log
 notes="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Notes"
 rm -f $store $store-shm $store-wal $store.sock $log
 rm -rf $vault && mkdir -p $vault
