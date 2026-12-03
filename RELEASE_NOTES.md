@@ -5,8 +5,10 @@
 - A session's question, plan or permission is answered from its window in HQ, drawn as markdown (tables, code, mermaid diagrams): a tab per question with Review and Send Answers, each option's description and preview, several choices, Type something, a note; a plan approved, approved with edits asked first, or sent back with feedback; Allow, Always Allow, or Deny with a reason. The terminal still shows it; the first answer wins. Sessions started before this HQ are answered in their terminal, and their window says so.
 - A waiting session's face, on its card, in the toolbar or a banner, opens its window on the question.
 - Close, Restart, Clear, Rename and the model or role type into a terminal only when the Claude there is that card's session; otherwise HQ types nothing and offers Focus.
+- In the form, Escape steps back: out of a field, then to the previous question; only on the first does it close the window, the question still waiting. Type something is a choice of its own.
+- Markdown: a GitHub reference such as `owner/repo#43` is a link to its pull request or issue, as a task key is to its task.
 - A working session's ring turns, as running checks do; a section's header no longer shows under the toolbar as the next one arrives.
-- Fixes: Quit and Restart HQ work with a window open.
+- Fixes: Quit and Restart HQ work with a window open; a tool call no longer stores its session each time (CPU with sessions at work back to under 1 %).
 
 ## v20.3 · 2026-12-02 · Stacks fold, one-line stories, counts on the bar (plugin 20.3)
 
