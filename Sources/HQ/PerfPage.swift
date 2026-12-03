@@ -49,7 +49,8 @@ enum PerfPage {
         func runs(_ name: String, among names: [String]) -> Bool { !only.contains(where: names.contains) || only.contains(name) }
         Task { @MainActor in
             for _ in 0..<300 where model.tasks.isEmpty || model.window == nil { try? await Task.sleep(for: .milliseconds(100)) }
-            try? await Task.sleep(for: .seconds(3))
+            // After launch's last work, the store's first prune at 10 s, which refreshes the page (T-993).
+            for _ in 0..<200 where LaunchLog.times["pruned"] == nil { try? await Task.sleep(for: .milliseconds(100)) }
             guard let window = model.window, let screen = window.screen ?? NSScreen.main else { return report("no window") }
             let full = screen.visibleFrame
             let half = NSRect(x: full.minX, y: full.minY, width: (full.width / 2).rounded(), height: full.height)
@@ -62,13 +63,24 @@ enum PerfPage {
                 for (key, name, filter) in [("all", "every project", ProjectFilter.all), ("one", "one project", alone)] where runs(key, among: filters) {
                     model.projectFilter = filter
                     window.setFrame(half, display: true)
-                    try? await Task.sleep(for: .seconds(1))
+                    await quiet()
                     let phases = ["updates", "scroll", "resize"]
                     if runs("updates", among: phases) { await phase("round \(round), \(name), session updates") { await updates(model, round) } }
                     if runs("scroll", among: phases) { await phase("round \(round), \(name), scroll") { await scroll(window, model) } }
                     if runs("resize", among: phases) { await phase("round \(round), \(name), resize") { await resize(window, from: half, to: full) } }
                 }
             }
+        }
+    }
+
+    /// Until a second goes by with nothing counted on the page, 15 s at most: the filter and the window's size set before
+    /// a phase are drawn, however slowly beside other runs (T-993).
+    private static func quiet() async {
+        PerfCount.reset()
+        var still = 0, seen = PerfCount.counts
+        for _ in 0..<150 where still < 10 {
+            try? await Task.sleep(for: .milliseconds(100))
+            if PerfCount.counts == seen { still += 1 } else { still = 0; seen = PerfCount.counts }
         }
     }
 

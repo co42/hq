@@ -12,9 +12,9 @@
 #                               PERF_OPEN=@page: session updates, a scroll and a resize from half the screen to all of
 #                               it, every project shown then one alone, with what ran in each (perf page lines, T-891)
 #          HQ_FOREGROUND=1      the test copy in front: only while you are away, its window moves on your screen
-#        tools/perf.sh --check  the budgets below, on the seed: at rest, then with tool calls coming in, then the page's
-#                               redraws per tool call. Exit code 1
-#                               over any. Each run adds a line to ~/Library/Developer/HQ/perf-history.tsv.
+#        tools/perf.sh --check  the budgets below, on the seed: at rest, with tool calls coming in, and the page's redraws
+#                               per tool call, three test copies side by side. Exit code 1 over any. Each run adds a
+#                               line to ~/Library/Developer/HQ/perf-history.tsv.
 set -u
 zmodload zsh/datetime
 # Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
@@ -154,7 +154,31 @@ if [[ ${1:-} == --check ]]; then
   }
   export PERF_SEED=1 PERF_ARCHIVE=10000
   unset PERF_BUSY PERF_STATES PERF_SAMPLE
-  measure 15 10
+  # The three runs side by side, a test copy each (/tmp/HQ-<run>-<name>.*): what each measures is its own (T-993).
+  typeset -a pids
+  for name in rest busy page; do
+    rm -f /tmp/HQ-$run-$name.vars
+    (
+      run=$run-$name
+      store=/tmp/HQ-$run.store vault=/tmp/HQ-$run-vault log=/tmp/HQ-$run.log
+      trap 'for p in ${(f)"$(lsof -t $store 2>/dev/null)"}; do kill $p 2>/dev/null; done' EXIT
+      case $name in
+        rest) measure 15 10;;
+        busy) PERF_BUSY=10 measure 15 10;;
+        # A session's tool calls (PERF_OPEN=@page): they redraw no page, toolbar or row (T-891).
+        page) PERF_OPEN=@page:updates:all measure 8 16;;
+      esac
+      typeset -p launch launch_work cpu memory peak gpu store_size events >| /tmp/HQ-$run.vars
+    ) >| /tmp/HQ-$run-$name.out 2>&1 &
+    pids+=($!)
+  done
+  wait $pids
+  for name in rest busy page; do
+    [[ -s /tmp/HQ-$run-$name.vars ]] && continue
+    print "FAIL perf: the $name run ended early: $(cat /tmp/HQ-$run-$name.out) (/tmp/HQ-$run-$name.log)"
+    exit 1
+  done
+  source /tmp/HQ-$run-rest.vars
   rest_cpu=$cpu rest_memory=$memory rest_peak=$peak rest_gpu=$gpu
   verdict "launch to the window with its tasks, 10,000 archived" $launch $budget_launch s
   verdict "launch's main-thread work to that window" $launch_work $budget_launch_work "M instructions"
@@ -162,12 +186,10 @@ if [[ ${1:-} == --check ]]; then
   verdict "memory at rest" $rest_memory $budget_memory MB
   verdict "memory peak since launch" $rest_peak $budget_peak MB
   verdict "GPU memory at rest" $rest_gpu $budget_gpu MB
-  PERF_BUSY=10 measure 15 10
+  source /tmp/HQ-$run-busy.vars
   verdict "CPU with tool calls coming in ($(( events / 15 )) a second)" $cpu $budget_busy_cpu %
   verdict "store size after the busy run" $store_size $budget_store MB
-  # A session's tool calls (PERF_OPEN=@page): they redraw no page, toolbar or row (T-891).
-  PERF_OPEN=@page:updates:all measure 8 10
-  updates=$(grep -m1 "perf page round 1, every project, session updates" $log)
+  updates=$(grep -m1 "perf page round 1, every project, session updates" /tmp/HQ-$run-page.log)
   counted() { local n=$(print -r -- $updates | grep -oE "$1 [0-9]+×" | grep -oE "[0-9]+"); print ${n:-0} }
   if (( $(counted "outline refresh") < 20 )); then
     failed=1; print "FAIL tool calls: the page took no update (\"${updates:-no perf page line}\")"
