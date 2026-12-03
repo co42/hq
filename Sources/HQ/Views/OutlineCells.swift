@@ -1309,8 +1309,6 @@ final class FacesCell: NSTableCellView {
         super.init(frame: .zero)
         identifier = Self.id
         // One face, the session that matters most: the tooltip names them all.
-        faces.limit = OutlineCoordinator.faces
-        faces.showsMore = false
         faces.clickable = true
         addSubview(plate)
         addSubview(faces)
