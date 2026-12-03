@@ -55,6 +55,20 @@ step() {
 # The steps started, not the sampler.
 collect() { wait $running; running=() }
 verdict() { [[ -f $logs/$1.result ]] && grep -q "^PASS\|^SKIP" $logs/$1.result }
+# The checks a step's log names as failed, a line each: "FAIL name: detail" up to its first ": ", a snapshot's page, a test
+# copy that ended early. Nothing for a step whose log names none (a lint, the build).
+failed_in() {
+  case $1 in
+    uitest|selftest|perf)
+      grep -h "^FAIL " $logs/$1.log 2>/dev/null | grep -v "^FAIL perf: over budget" | sed -E 's/^FAIL //; s/: .*//'
+      grep -h -E "^UITEST .* ended without" $logs/$1.log 2>/dev/null | sed -E 's/^UITEST [^ ]+ /a UI test copy /' ;;
+    snap)
+      sed -nE 's/^SNAPSHOT FAIL [^ ]*\/([^/ ]+\.png): .*/snapshot \1/p; s/^SNAPSHOT FAIL (pass [^ ]+ ended without its last line).*/snapshot \1/p' $logs/snap.log 2>/dev/null ;;
+  esac
+  return 0
+}
+# Each full run's failures, for the tally at the end.
+failures=$HOME/Library/Developer/HQ/gate-failures.tsv
 
 cd $here
 build=(./build.sh --dev)
@@ -86,9 +100,14 @@ collect
 repairs=$(grep -h "^  log outline.log: " $logs/uitest.log $logs/snap.log $logs/selftest.log 2>/dev/null | sed 's/^  log outline.log: //' | sort | uniq -c | sort -rn)
 
 failed=0
+# What failed, by name, for the tally: a step, or each check its log names (`failed_in`).
+typeset -a tally
 for name in $order; do
   cat $logs/$name.result
-  grep -q "^FAIL" $logs/$name.result && failed=1
+  grep -q "^FAIL" $logs/$name.result || continue
+  failed=1
+  named=(${(f)"$(failed_in $name)"})
+  if (( ${#named} )); then tally+=($named); else tally+=("step $name"); fi
 done
 # Every run, build included, takes 2 minutes at most: a slower one fails, and the step times above say which grew. With a
 # quarter of the cores busy outside it, on average, the machine was lent elsewhere: a warning that says so.
@@ -99,12 +118,12 @@ cores=$(sysctl -n hw.ncpu)
 if (( SECONDS - started > budget )); then
   load="$busy of $cores cores busy outside the run on average, load average $(sysctl -n vm.loadavg | awk '{print $2}')"
   if (( busy >= cores / 4.0 )); then print "WARN  time: $(( SECONDS - started ))s, over the ${budget}s budget, with $load"
-  else print "FAIL  time: $(( SECONDS - started ))s, over the ${budget}s budget ($load)"; failed=1; fi
+  else print "FAIL  time: $(( SECONDS - started ))s, over the ${budget}s budget ($load)"; failed=1; tally+=(time); fi
 fi
 # The build's compiler warnings fail the run, each once by its file and line (not their source excerpts, nor build.sh's own).
 warnings=$(sed $'s/\e\\[[0-9;]*m//g' $logs/build.log | grep -E "^/.*: warning:" | sort -u)
-[[ -n $warnings ]] && { print "FAIL  warnings: $(print -r -- $warnings | wc -l | tr -d ' ') in the build ($logs/build.log):"; print -r -- $warnings | head -8 | sed 's/^/        /'; failed=1 }
-[[ -n $repairs ]] && { print "FAIL  the outline found $(print -r -- $repairs | awk '{n+=$1} END {print n}') defects at run time (outline.log):"; print -r -- $repairs | head -8 | sed 's/^/        /'; failed=1 }
+[[ -n $warnings ]] && { print "FAIL  warnings: $(print -r -- $warnings | wc -l | tr -d ' ') in the build ($logs/build.log):"; print -r -- $warnings | head -8 | sed 's/^/        /'; failed=1; tally+=("build warnings") }
+[[ -n $repairs ]] && { print "FAIL  the outline found $(print -r -- $repairs | awk '{n+=$1} END {print n}') defects at run time (outline.log):"; print -r -- $repairs | head -8 | sed 's/^/        /'; failed=1; tally+=("outline.log defects") }
 for log in uitest selftest snap; do grep -h -E "^(UITEST|SELFTEST|SNAPSHOT) (PASS|FAIL|[0-9]+ images)" $logs/$log.log 2>/dev/null | tail -1; done
 # Every failed check by name, and what a test copy that crashed left.
 grep -h -E "^(FAIL|SNAPSHOT FAIL|UITEST .* ended without)" $logs/uitest.log $logs/selftest.log $logs/snap.log 2>/dev/null | head -30 | sed 's/^/  /'
@@ -123,6 +142,20 @@ if [[ -z ${UITEST_ONLY:-}${APP_SNAPSHOT_PAGES:-} && $skip == ",," ]]; then
   (( failed )) || cp $logs/names $names
   # Each group's time, for uitest.sh to pack its shards: kept from any run whose UI test passed, a slow one too.
   verdict uitest && grep -h "^GROUP " $logs/uitest.log | awk '{ sub(/s,$/, "", $3); print $2, $3 }' >| $HOME/Library/Developer/HQ/uitest-times
+  # The tally (T-993): a line per full run with what failed in it; a check that failed in two of the last 20 is named,
+  # the day a flake starts. Its digits don't count: a budget or a task's key in a name stays the same check.
+  tab=$'\t'
+  [[ -f $failures ]] || print -r -- "date${tab}commit${tab}mode${tab}failed, one a column" >| $failures
+  row="$(date '+%Y-%m-%d %H:%M')$tab$(git rev-parse --short HEAD)$(git diff --quiet HEAD 2>/dev/null || print +)$tab$mode"
+  for check in ${(u)tally}; do row+="$tab$check"; done
+  print -r -- $row >> $failures
+  runs=$(( $(wc -l < $failures) - 1 ))
+  (( runs > 20 )) && runs=20
+  tail -n $runs $failures | awk -F'\t' '
+    { for (i = 4; i <= NF; i++) { k = $i; gsub(/[0-9]+/, "#", k); if (!((NR, k) in seen)) { seen[NR, k] = 1; n[k]++; last[k] = $i } } }
+    END { for (k in n) if (n[k] > 1) printf "%d\t%s\n", n[k], last[k] }' | sort -rn | while IFS=$tab read -r count check; do
+    print -r -- "WARN  flaky: \"$check\" failed in $count of the last $runs full runs ($failures)"
+  done
 fi
 grep -h "^WARN  shard " $logs/uitest.log 2>/dev/null
 # Every tool quits its test copy, even on a failure: one still running is a leak to fix (T-715).
