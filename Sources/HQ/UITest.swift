@@ -875,6 +875,8 @@ private struct SpotAnchor: ViewModifier {
                 } action: { spot in
                     if let spot { group.put(token, spot) } else { group.drop(token); stray = true }
                 }
+                // Shown again where it was (a ViewThatFits' other line, back), it reports no new geometry: its last spot.
+                .onAppear { if let spot = token.last { group.put(token, spot) } }
                 .onDisappear { group.drop(token) }
         } else {
             content.background(AnchorView(name: name))
@@ -885,7 +887,10 @@ private struct SpotAnchor: ViewModifier {
 /// The frames of the anchors under a root or a scroll view's content, kept with one AppKit view for them all: a check
 /// that looks one up gets a view placed at its frame, made then.
 final class AnchorGroup {
-    final class Token {}
+    /// An anchor's key in its group, with the spot it last reported.
+    final class Token {
+        fileprivate(set) var last: Spot?
+    }
 
     nonisolated struct Spot: Equatable, Sendable {
         let name: String
@@ -907,6 +912,7 @@ final class AnchorGroup {
         let key = ObjectIdentifier(token)
         if let old = spots[key], old.name != spot.name { UITest.unregister(old.name, token) }
         spots[key] = spot
+        token.last = spot
         views[key]?.frame = spot.frame
         UITest.register(spot.name, self, token)
     }
