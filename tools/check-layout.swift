@@ -1,9 +1,6 @@
 #!/usr/bin/env swift
 // Checks the layout files that snapshot mode writes next to each PNG.
-// Usage: swift tools/check-layout.swift [--unit 4] /tmp/HQ-shots/*-layout.json
-// --unit sets the grid step for rules 2 and 5. A design kit measured from
-// another app keeps that app's numbers: pass its step, or 0.5 to check only
-// edges, insets, and overlaps.
+// Usage: swift tools/check-layout.swift /tmp/HQ-shots/*-layout.json
 //
 // Rules, for views marked with .gridArea and .gridProbe (UI/Grid.swift):
 //   1. Every view starts on a whole or half point across, so edges stay sharp.
@@ -106,12 +103,9 @@ func onGrid(_ value: Double, step: Double, within: Double = tolerance) -> Bool {
 
 func fmt(_ value: Double) -> String { String(format: "%g", value) }
 
-var paths = Array(CommandLine.arguments.dropFirst())
-var unit = 4.0
-if let index = paths.firstIndex(of: "--unit"), index + 1 < paths.count, let value = Double(paths[index + 1]) {
-    unit = value
-    paths.removeSubrange(index...(index + 1))
-}
+let paths = Array(CommandLine.arguments.dropFirst())
+// The grid step of rules 2 and 5.
+let unit = 4.0
 
 var failedFiles = 0
 for path in paths {

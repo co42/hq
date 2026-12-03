@@ -18,9 +18,20 @@ if [[ -n $known ]]; then
 else
   "$claude" plugin marketplace add "$src"
 fi
-if "$claude" plugin list 2>/dev/null | grep -qE "❯ hq@hq$"; then
+# Claude Code runs the plugin from a copy per version: a new version updates it, the same version with other files
+# (more work went into it) is reinstalled, since an update sees nothing new.
+bundled=$(jq -r '.version // empty' "$src/plugin/.claude-plugin/plugin.json")
+user=$(jq -c '[.plugins["hq@hq"][]? | select(.scope == "user")][0] // empty' ~/.claude/plugins/installed_plugins.json 2>/dev/null || true)
+installed=${user:+$(jq -r '.version // empty' <<< $user)}
+if [[ -z $installed ]]; then
+  echo "hq plugin $bundled: installing it"
+  "$claude" plugin install hq@hq --scope user
+elif [[ $installed != "$bundled" ]]; then
+  echo "hq plugin $installed installed, $bundled bundled: updating it"
   "$claude" plugin update hq@hq
-else
+elif ! diff -rq "$src/plugin" "$(jq -r '.installPath' <<< $user)" >/dev/null 2>&1; then
+  echo "hq plugin $bundled changed since it was installed: reinstalling it"
+  "$claude" plugin uninstall hq@hq
   "$claude" plugin install hq@hq --scope user
 fi
 

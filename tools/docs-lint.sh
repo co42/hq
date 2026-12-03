@@ -12,7 +12,7 @@ here=${0:A:h:h}
 # HQ_RUN or HQ_APP: the test copy whose hq help it reads (tools/lib.zsh).
 source "${0:A:h}/lib.zsh"
 bin="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ"
-[[ -x $bin ]] || bin=$(command -v hq)
+[[ -x $bin ]] || { print "FAIL docs-lint: no test copy at ${bin:h:h:h}: ./build.sh --dev"; exit 1; }
 work=$(mktemp -d -t hq-docs)
 trap 'rm -rf $work' EXIT
 schema=$work/schema

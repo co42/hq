@@ -156,17 +156,9 @@ mkdir -p "$HOME/.local/bin"
 ln -sf "$app/Contents/MacOS/$name" "$HOME/.local/bin/hq"
 
 # Claude Code runs the plugin from a copy per version: new sessions get this one once it is installed.
-installed=$(jq -r '.plugins["hq@hq"][0].version // empty' ~/.claude/plugins/installed_plugins.json 2>/dev/null || true)
-if [[ $installed != "$bundled" ]]; then
-  echo "hq plugin ${installed:-none} installed, $bundled bundled: updating it"
-  "$app/Contents/Resources/Plugin/install.sh" "$app/Contents/Resources/Plugin" >/dev/null || echo "the plugin update failed: run tools/install-plugin.sh"
-elif ! diff -rq "$app/Contents/Resources/Plugin/plugin" ~/.claude/plugins/cache/hq/hq/$installed >/dev/null 2>&1; then
-  # The same version with other files (more work went into it): an update sees nothing new, a reinstall takes them.
-  echo "hq plugin $bundled changed since it was installed: reinstalling it"
-  claude=$(command -v claude || echo "$HOME/.local/bin/claude")
-  { "$claude" plugin uninstall hq@hq && "$app/Contents/Resources/Plugin/install.sh" "$app/Contents/Resources/Plugin"; } >/dev/null \
-    || echo "the plugin reinstall failed: run tools/install-plugin.sh"
-fi
+# Its installer updates or reinstalls it as Setup › Install does, and says which (tools/install-plugin.sh).
+"$app/Contents/Resources/Plugin/install.sh" "$app/Contents/Resources/Plugin" 2>&1 | grep -E "^hq plugin .*: .* it$" \
+  || [[ ${pipestatus[1]} == 0 ]] || echo "the plugin install failed: run tools/install-plugin.sh"
 
 if [[ " $* " == *" --open "* ]]; then
   osascript -e "quit app \"$name\"" 2>/dev/null || true

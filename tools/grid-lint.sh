@@ -9,9 +9,9 @@ set -euo pipefail
 dir=${1:-${0:A:h:h}/Sources}
 find "$dir" -name '*.swift' -not -name 'Theme.swift' -not -name 'Grid.swift' -not -name 'Tokens.swift' -not -name '*Art.swift' -print0 | xargs -0 perl -ne '
   BEGIN { $count = 0 }
-  if (!/grid: ok/) {
+  if (!/grid: ok/ && !/^\s*\/\//) {
     my @bad;
-    while (/(?:\.padding\((?:\.\w+|\[[^\]]*\])?,?\s*|spacing:\s*|(?:min|max|ideal)?(?:[Ww]idth|[Hh]eight):\s*|cornerRadius:\s*)(-?\d+(?:\.\d+)?)\b/g) {
+    while (/(?:\.padding\((?:\.\w+|\[[^\]]*\])?,?\s*|spacing:\s*|\b(?:(?:min|max|ideal)(?:Width|Height)|width|height):\s*|cornerRadius:\s*)(-?\d+(?:\.\d+)?)\b/g) {
       my $n = $1;
       push @bad, $n unless $n == 0 || $n == 1 || $n == 2 || ($n == int($n) && $n % 4 == 0);
     }
