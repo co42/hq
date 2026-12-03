@@ -126,6 +126,7 @@ extension SelfTest {
         }
         model.projectFilter = .hiding([AppModel.projectKey("Registry")])
         // Twenty session updates, each read by the counts as the menu bar, the Dock and who waits do.
+        let built = ProjectLookup.builds
         let work = ThreadWork.millions {
             for round in 0..<20 {
                 guard var session = model.session(ids[round]) else { continue }
@@ -135,8 +136,11 @@ extension SelfTest {
             }
         }
         print("  perf: 20 session updates with projects hidden \(work)M instructions")
-        check("with projects hidden, 20 session updates and their counts on 400 sessions and 600 notifications run under 2,700 million instructions (T-993)",
-              ThreadWork.counted && Double(work) < Stall.work(2_700), "\(work)M instructions")
+        // About 2,000M on release: the budget fails when the work doubles.
+        check("with projects hidden, 20 session updates and their counts on 400 sessions and 600 notifications run under 4,000 million instructions (T-993)",
+              ThreadWork.counted && Double(work) < Stall.work(4_000), "\(work)M instructions")
+        check("with projects hidden, 20 session updates build the project lookup at most once each", ProjectLookup.builds - built <= 20,
+              "\(ProjectLookup.builds - built) built")
         // The toolbar reads them on every render, each frame of a resize: the lookup is built once per change, not per render.
         _ = model.projectLookup
         let builds = ProjectLookup.builds
