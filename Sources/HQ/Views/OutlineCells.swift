@@ -660,8 +660,8 @@ final class TaskCell: NSTableCellView {
     let reason = NSTextField(labelWithString: "")
     private let reasonMark = NSImageView()
     /// A top-level task's progress, under its title.
-    private(set) var storyHost: NSHostingView<HostedRow>?
-    private(set) var descriptionHost: NSHostingView<HostedRow>?
+    private(set) var storyHost: HostedRoot?
+    private(set) var descriptionHost: HostedRoot?
     /// The task's PRs, issues, files, artifacts, Slack messages and web pages, at the line's end.
     let links = LinkTokensView()
     /// Under its controls: the plate under the pointer (DESIGN.md §12, Hover).
@@ -770,16 +770,12 @@ final class TaskCell: NSTableCellView {
         stack = Self.stack(model, id, size: size, description: shownDescription, folded: coordinator.showsProgress(id))
         // Its hosted views observe the model themselves: made again only for another task (T-891).
         if stack.story {
-            if let storyHost, storyHost.rootView.id == id {} else {
-                let view = HostedRow(id: id, view: AnyView(StorySummary(id: id).environment(model)))
-                PerfCount.count("row host")
-                if let storyHost { storyHost.rootView = view } else {
-                    let host = NSHostingView(rootView: view)
-                    host.sizingOptions = []
-                    addSubview(host)
-                    storyHost = host
-                }
+            let host = storyHost ?? HostedRoot(counter: "row host")
+            if storyHost == nil {
+                addSubview(host)
+                storyHost = host
             }
+            host.show(id) { AnyView(StorySummary(id: id).environment(model)) }
         } else if let storyHost {
             storyHost.removeFromSuperview()
             self.storyHost = nil
@@ -839,16 +835,12 @@ final class TaskCell: NSTableCellView {
         key.stringValue = task.key
         key.copied = model.line(of: .task(id))
         if shownDescription {
-            if let descriptionHost, descriptionHost.rootView.id == id {} else {
-                let view = HostedRow(id: id, view: AnyView(DescriptionBlock(id: id, root: coordinator.root).environment(model)))
-                PerfCount.count("row host")
-                if let descriptionHost { descriptionHost.rootView = view } else {
-                    let host = NSHostingView(rootView: view)
-                    host.sizingOptions = []
-                    addSubview(host)
-                    descriptionHost = host
-                }
+            let host = descriptionHost ?? HostedRoot(counter: "row host")
+            if descriptionHost == nil {
+                addSubview(host)
+                descriptionHost = host
             }
+            host.show(id) { AnyView(DescriptionBlock(id: id, root: coordinator.root).environment(model)) }
         } else if let descriptionHost {
             descriptionHost.removeFromSuperview()
             self.descriptionHost = nil
@@ -1431,11 +1423,10 @@ class FocusField: NSTextField {
 
 /// SwiftUI in a row (headers, the filter bar, an empty line), with its clicks.
 final class HostCell: NSTableCellView {
-    private let host = NSHostingView(rootView: AnyView(EmptyView()))
+    private let host = HostedRoot()
 
     init() {
         super.init(frame: .zero)
-        host.sizingOptions = []
         addSubview(host)
     }
 
@@ -1452,16 +1443,7 @@ final class HostCell: NSTableCellView {
         if host.frame != bounds { host.frame = bounds }
     }
 
-    private var shown: HostedKey?
-
-    /// A root set again invalidates the window's constraints, mid-layout when the outline refreshes: only when `key` or the zoom changed.
-    func show(_ key: AnyHashable, _ view: () -> AnyView) {
-        let key = HostedKey(key)
-        guard key != shown else { return }
-        shown = key
-        PerfCount.count("hosted root")
-        host.rootView = AnyView(view().uiTestAnchors())
-    }
+    func show(_ key: AnyHashable, _ view: () -> AnyView) { host.show(key, view) }
 }
 
 /// "Tasks · 14 open" with its search and toggles, over the outline's first row.

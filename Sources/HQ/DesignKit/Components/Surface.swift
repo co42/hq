@@ -143,28 +143,16 @@ struct BreathingGlow: NSViewRepresentable {
     }
 }
 
-/// What a hosted SwiftUI root is drawn from: its own key and the zoom every metric scales with.
-struct HostedKey: Hashable {
-    let key: AnyHashable
-    let zoom: CGFloat
-
-    init(_ key: AnyHashable) {
-        self.key = key
-        zoom = Zoom.factor
-    }
-}
-
 final class BreathingView: NSView {
     /// How far the glow reaches past the surface.
     static var spread: CGFloat { Metric.glowRadius * 4 }
-    private let host = NSHostingView(rootView: AnyView(EmptyView()))
+    private let host = HostedRoot()
 
     nonisolated override var isFlipped: Bool { true }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        host.sizingOptions = []
         addSubview(host)
         setAccessibilityElement(false)
     }
@@ -176,17 +164,11 @@ final class BreathingView: NSView {
     /// Drawn, and breathing.
     var breathes: Bool { host.layer?.animation(forKey: "breathe") != nil }
 
-    private var shown: HostedKey?
     /// The zoom its peak was drawn at.
-    var drawnZoom: CGFloat? { shown?.zoom }
+    var drawnZoom: CGFloat? { host.drawnZoom }
 
-    /// A root set again invalidates the window's constraints, mid-layout when SwiftUI updates: only when `key` or the zoom changed.
     func show(_ key: AnyHashable, _ peak: () -> AnyView) {
-        let key = HostedKey(key)
-        guard key != shown else { return }
-        shown = key
-        PerfCount.count("hosted root")
-        host.rootView = AnyView(peak().padding(Self.spread))
+        host.show(key) { AnyView(peak().padding(Self.spread)) }
     }
 
     override func layout() {
