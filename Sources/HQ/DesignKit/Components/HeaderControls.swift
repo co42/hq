@@ -49,19 +49,25 @@ private struct HeaderControl<Label: View>: View {
     }
 }
 
-/// A modal header's control (DESIGN.md §8): glass, every button, menu and icon one height; `prominent` tinted with the
-/// accent, `circle` for Close. ModalHeader applies it to everything it holds.
+extension View {
+    /// A window's main button (DESIGN.md §8): the system's prominent glass, gray in a background window as macOS draws
+    /// every app's (T-1032, Co).
+    func mainButton() -> some View {
+        buttonStyle(.glassProminent)
+    }
+}
+
+/// A modal header's control (DESIGN.md §8): glass, every button, menu and icon one height; `circle` for Close.
+/// ModalHeader applies it to everything it holds; its main button is `mainButton()`.
 struct ModalButtonStyle: ButtonStyle {
-    var prominent = false
     var circle = false
 
     func makeBody(configuration: Configuration) -> some View {
-        ModalControl(prominent: prominent, circle: circle, pressed: configuration.isPressed) { configuration.label }
+        ModalControl(circle: circle, pressed: configuration.isPressed) { configuration.label }
     }
 }
 
 private struct ModalControl<Label: View>: View {
-    let prominent: Bool
     let circle: Bool
     let pressed: Bool
     @ViewBuilder let label: Label
@@ -69,13 +75,14 @@ private struct ModalControl<Label: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: circle ? Metric.modalButton / 2 : Radius.control)
-        label            .lineLimit(1)
-            .foregroundStyle(prominent ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(.primary))
+        label
+            .lineLimit(1)
+            .foregroundStyle(.primary)
             .padding(.horizontal, circle ? 0 : Space.sm + 2)
             .frame(minWidth: Metric.modalButton, minHeight: Metric.modalButton, maxHeight: Metric.modalButton)
             .contentShape(shape)
             .hoverPlate(circle ? .circle : .rounded(Radius.control), pressed: pressed)
-            .glassEffect(prominent ? .regular.tint(Ink.accent).interactive() : .regular.interactive(), in: shape)
+            .glassEffect(.regular.interactive(), in: shape)
             .scaleEffect(pressed ? 0.96 : 1)
             .opacity(enabled ? 1 : 0.45)
             .animation(Motion.hover, value: pressed)

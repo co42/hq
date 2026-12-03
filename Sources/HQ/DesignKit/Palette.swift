@@ -115,6 +115,13 @@ nonisolated enum Recipe {
     static func edge(_ mark: NSColor) -> NSColor { alpha(mark) { _ in edge } }
     static func fill(_ mark: NSColor) -> NSColor { alpha(mark) { fill($0) } }
 
+    /// The fill over the card as one opaque color: on glass, text by `text(_:)` reads on it as on a card.
+    static func solidFill(_ mark: NSColor) -> NSColor {
+        NSColor(name: nil) { appearance in
+            NSColor(Palette.card.ns.srgb(in: appearance).under(mark.srgb(in: appearance), fill(Look.Mode(appearance))))
+        }
+    }
+
     /// `mark` at an opacity, resolved in each appearance.
     static func alpha(_ mark: NSColor, _ amount: @escaping @Sendable (Look.Mode) -> Double) -> NSColor {
         NSColor(name: nil) { appearance in

@@ -60,7 +60,7 @@ struct QuestionForm: View {
                     .help("Answer nothing: Claude goes on without it, as Esc in the terminal")
                     .uiTestAnchor("answer-decline")
                 Button(lastStep ? (several ? "Send Answers" : "Send Answer") : "Next") { next() }
-                    .buttonStyle(.glassProminent)
+                    .mainButton()
                     .keyboardShortcut(.defaultAction)
                     .disabled(lastStep && !complete)
                     .help(lastStep ? "Send to Claude (Return)" : "The next question (Return)")
@@ -300,7 +300,7 @@ struct PlanForm: View {
                     .help("Claude starts, asking before each edit")
                     .uiTestAnchor("answer-approve-ask")
                 Button("Approve") { model.answer(prompt.id, with: .approve(.auto)) }
-                    .buttonStyle(.glassProminent)
+                    .mainButton()
                     .keyboardShortcut(change.isEmpty ? .defaultAction : nil)
                     .help("Claude starts in auto mode (Return)")
                     .uiTestAnchor("answer-approve")
@@ -357,7 +357,7 @@ struct PermissionForm: View {
                         .uiTestAnchor("answer-allow-auto")
                 }
                 Button("Allow") { model.answer(prompt.id, with: .allow) }
-                    .buttonStyle(.glassProminent)
+                    .mainButton()
                     .keyboardShortcut(because.isEmpty ? .defaultAction : nil)
                     .help("Run it this once (Return)")
                     .uiTestAnchor("answer-allow")
