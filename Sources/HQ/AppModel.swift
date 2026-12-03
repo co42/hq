@@ -538,6 +538,8 @@ final class AppModel {
     @ObservationIgnored var exitWatchers: [Int32: DispatchSourceProcess] = [:]
     /// Close Session's terminals, by their Claude's pid: they close when it exits.
     @ObservationIgnored var closingTerminals: [Int32: String] = [:]
+    /// Sessions whose hook event named another open session's pid, logged once each (T-979).
+    @ObservationIgnored var pidClashes: Set<SessionItem.ID> = []
     /// Background sessions (`claude --bg`) by their handle in `claude stop`, learnt when first reached.
     var backgroundHandles: [String: String] = [:]
     /// The background tasks each running session's Claude has running, from its transcript (T-830).

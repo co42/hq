@@ -43,8 +43,14 @@ extension AppModel {
         // A /rename writes the transcript only: read again on each prompt and Stop, with the repository, off the main thread.
         readSessionFiles(item.id, git: git, transcript: ["UserPromptSubmit", "Stop"].contains(event.name) ? item.transcriptPath : nil)
         startReported(&item)
-        if let pid = event.pid { item.pid = pid }
-        if let tty = event.tty { item.tty = tty }
+        if let pid = event.pid, let holder = pidHolder(pid, besides: item.id, continuing: replaced) {
+            if pidClashes.insert(item.id).inserted {
+                AppLog.write("\(item.id.prefix(8)) \(item.name): its event names pid \(pid), which \(holder.id.prefix(8)) \(holder.name) runs: it takes neither that pid nor its terminal", to: "sessions.log")
+            }
+        } else {
+            if let pid = event.pid { item.pid = pid }
+            if let tty = event.tty { item.tty = tty }
+        }
         if let inGhostty = event.inGhostty { item.inGhostty = inGhostty }
         for url in event.pullRequests where !item.links.contains(url) { item.links.append(url) }
         if item.status.state == .ended {
@@ -838,6 +844,11 @@ extension AppModel {
     /// /model or /effort typed in its terminal, its input emptied first as Close Session does; the card says it at once
     /// and its next reply confirms it.
     func changeRun(_ id: String, model picked: String? = nil, effort: String? = nil) {
+        guard let item = session(id), canChangeRun(item) else { return }
+        whenTheirs(item) { [weak self] in self?.typeRun(id, model: picked, effort: effort) }
+    }
+
+    private func typeRun(_ id: String, model picked: String?, effort: String?) {
         guard var item = session(id), canChangeRun(item), let tty = item.tty,
               let command = picked.map({ "/model \($0)" }) ?? effort.map({ "/effort \($0)" }) else { return }
         if let picked { item.model = picked }
@@ -854,6 +865,11 @@ extension AppModel {
     /// Role ▸ (T-666): its role changed, and one line typed in its terminal while it waits for its next message, saying so
     /// and how to read the new role. Model and effort stay.
     func changeRole(_ id: String, to name: String?) {
+        guard let item = session(id), canChangeRun(item), item.role != name else { return }
+        whenTheirs(item) { [weak self] in self?.typeRole(id, to: name) }
+    }
+
+    private func typeRole(_ id: String, to name: String?) {
         guard var item = session(id), canChangeRun(item), let tty = item.tty, item.role != name else { return }
         let old = item.role
         item.role = name
@@ -887,6 +903,16 @@ extension AppModel {
         if known == nil, tty != nil, !force, !quietly, let running = runningBackgroundTasks(id) {
             return askToStopBackground(item, running: running, restart: false)
         }
+        if known == nil {
+            whenTheirs(item, quietly: quietly) { [weak self] in if let now = self?.session(item.id) { self?.typeExit(now, quietly: quietly, force: force) } }
+        } else {
+            typeExit(item, quietly: quietly, force: force)
+        }
+    }
+
+    /// Close Session's keys, or `claude stop` for a background session.
+    private func typeExit(_ item: SessionItem, quietly: Bool, force: Bool) {
+        let id = item.id, known = backgroundHandles[id], tty = item.tty
         let interrupting = item.status.state == .working || item.status.state == .compacting
         keptRunning.remove(id)
         if known == nil, let pid = item.pid, let tty { expectExit(pid, closing: tty) }
@@ -935,20 +961,8 @@ extension AppModel {
     /// A session waiting on the user: Return could answer its prompt, so nothing is typed; its terminal, if they want it.
     private func askToAnswerFirst(_ item: SessionItem) {
         if Store.isOverridden { return ghosttyLog.append("ask answer first \(item.id)") }
-        let id = item.id
-        let alert = NSAlert()
-        alert.messageText = "“\(item.name)” waits on you"
-        alert.informativeText = "\(item.reason ?? item.status.title). Closing it now would type into that prompt: answer it or press Esc in its terminal, then close it."
-        alert.addButton(withTitle: "Focus")
-        alert.addButton(withTitle: "Cancel")
-        let finish = { [weak self] (response: NSApplication.ModalResponse) in
-            if response == .alertFirstButtonReturn { self?.open(id) }
-        }
-        if let window = window.map({ $0.attachedSheet ?? $0 }) {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
-        }
+        offerFocus(item.id, title: "“\(item.name)” waits on you",
+                   detail: "\(item.reason ?? item.status.title). Closing it now would type into that prompt: answer it or press Esc in its terminal, then close it.")
     }
 
     // MARK: Background tasks (T-830)
@@ -1024,6 +1038,11 @@ extension AppModel {
 
     /// The answer to Claude's question about its background work: "1" stops it and quits, Esc stays.
     func answerBackgroundQuestion(_ id: String, stop: Bool, restart: Bool) {
+        guard let item = session(id), item.pid != nil, item.tty != nil else { return }
+        whenTheirs(item) { [weak self] in self?.typeAnswer(id, stop: stop, restart: restart) }
+    }
+
+    private func typeAnswer(_ id: String, stop: Bool, restart: Bool) {
         guard var item = session(id), let pid = item.pid, let tty = item.tty else { return }
         if stop, restart {
             sessionRestarts[pid] = (id, tty)
