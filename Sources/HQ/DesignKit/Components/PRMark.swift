@@ -28,7 +28,7 @@ struct PRMark: View {
         case .open: break
         }
         switch item.checks {
-        case .running: return (.workingRing, Ink.accentNS)
+        case .running: return (.workingRing, Ink.motionNS)
         case .failed: return (.checkFailed, Ink.failedNS)
         case .passed, .none: break
         }

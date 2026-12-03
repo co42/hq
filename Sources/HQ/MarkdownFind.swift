@@ -66,7 +66,11 @@ final class MarkdownFind: PageSearcher {
             let end = result.characters.index(start, offsetBy: plain.distance(from: range.lowerBound, to: range.upperBound))
             let shown = current?.unit == unit && current?.occurrence == occurrence
             result[start..<end].backgroundColor = shown ? Ink.findCurrent : Ink.findMatch
-            if shown { result[start..<end].foregroundColor = Ink.findCurrentText }
+            if shown {
+                result[start..<end].foregroundColor = Ink.findCurrentText
+            } else {
+                result[start..<end].swiftUI.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.findEdge)
+            }
         }
         return result
     }
@@ -82,7 +86,11 @@ final class MarkdownFind: PageSearcher {
             let shown = current?.unit == unit && current?.occurrence == occurrence
             let span = NSRange(range, in: plain)
             result.addAttribute(.backgroundColor, value: shown ? Ink.findCurrentNS : Ink.findMatchNS, range: span)
-            if shown { result.addAttribute(.foregroundColor, value: Ink.findCurrentTextNS, range: span) }
+            if shown {
+                result.addAttribute(.foregroundColor, value: Ink.findCurrentTextNS, range: span)
+            } else {
+                result.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Ink.findEdgeNS], range: span)
+            }
         }
         return result
     }

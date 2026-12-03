@@ -20,9 +20,9 @@ enum CalloutKind {
         switch self {
         case .note: Ink.accent
         case .tip: Ink.done
-        case .warning: Ink.doing
+        case .warning: Ink.marker
         case .danger: Ink.failed
-        case .question: Color(nsColor: .systemPurple)
+        case .question: LabelColor.indigo.base
         case .quote: Color(nsColor: .secondaryLabelColor)
         }
     }
@@ -69,7 +69,7 @@ struct CalloutBox<Content: View>: View {
         }
         .padding(Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(kind.color.opacity(0.08), in: shape)
-        .overlay(shape.strokeBorder(kind.color.opacity(0.25)))
+        .background(kind.color.opacity(Recipe.wash), in: shape)
+        .overlay(shape.strokeBorder(kind.color.opacity(Recipe.edge)))
     }
 }

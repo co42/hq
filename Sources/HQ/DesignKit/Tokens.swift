@@ -2,62 +2,87 @@ import AppKit
 import HQKit
 import SwiftUI
 
-// Two layers: Ink gives system colors a meaning; Metric, Radius and Motion are the scales.
-// HQ uses the Mac's accent and system colors only, so it follows Light, Dark, Increase
-// Contrast and the accent people chose, like Apple's own apps.
+// Two layers: Ink gives HQ's palette (`Palette`) a meaning; Metric, Radius and Motion are the scales.
+// One hue, one meaning (T-1005): the Mac's accent for selection, links and work in motion; a role each for what waits
+// on the user, what finished, what broke, marked text and merged; label hues that mean nothing; neutrals for the rest.
+// Each role's wash, fill, edge and text come from its mark by one `Recipe`, in Light, Dark and Increase Contrast.
 
 /// Meaning tokens. Parts and views read only these.
 enum Ink {
-    /// The accent the person chose for their Mac.
+    /// A meaning's colors, from its mark by the one recipe.
+    struct Role {
+        let markNS: NSColor
+        let fillNS: NSColor
+        let textNS: NSColor
+        var mark: Color { Color(nsColor: markNS) }
+        var fill: Color { Color(nsColor: fillNS) }
+        var text: Color { Color(nsColor: textNS) }
+        var washNS: NSColor { Recipe.wash(markNS) }
+        var edgeNS: NSColor { Recipe.edge(markNS) }
+
+        init(_ mark: NSColor) {
+            markNS = mark
+            fillNS = Recipe.fill(mark)
+            textNS = Recipe.text(mark)
+        }
+    }
+
+    /// The accent the person chose for their Mac: selection, links, toggles.
     static let accent = Color.accentColor
-    static let accentText = Color.accentColor
+    /// The accent by the recipe: its text, and the fill of a control that is on.
+    static let accentTint = Role(.controlAccentColor)
+    static let accentText = accentTint.text
     /// Text and symbols on an accent fill.
     static let onAccent = Color(nsColor: onAccentNS)
     static let onAccentNS = NSColor.alternateSelectedControlTextColor
 
-    /// Waiting on the user: a session that asks, a task in Review, a PR waiting for review.
-    static let needsYou = Color(nsColor: .systemOrange)
-    static let needsYouNS = NSColor.systemOrange
-    /// Orange text: a deeper shade in light mode, so small text reads (4.5:1).
-    static let needsYouTextNS = NSColor(name: "needsYouText") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? .systemOrange
-            : NSColor.systemOrange.blended(withFraction: 0.42, of: .black) ?? .systemOrange
-    }
-    static let needsYouText = Color(nsColor: needsYouTextNS)
+    /// Work in motion: a working session, a doing task, running checks. The accent, blue when it is graphite.
+    static let motion = Role(NSColor(name: "motion") { appearance in
+        var color = NSColor.systemBlue
+        appearance.performAsCurrentDrawingAppearance {
+            let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB)
+            color = accent.map { $0.saturationComponent < 0.2 ? NSColor.systemBlue.usingColorSpace(.sRGB) ?? $0 : $0 } ?? color
+        }
+        return color
+    })
+    static let motionNS = motion.markNS
+
+    /// Waiting on the user, and only that: a session that asks, a PR waiting for their review, a due reminder.
+    static let attention = Role(Palette.attention.ns)
+    static let needsYou = attention.mark
+    static let needsYouNS = attention.markNS
+    static let needsYouText = attention.text
     /// A tinted box or tag that needs the user.
-    static let needsYouFill = Color(nsColor: .systemOrange).opacity(0.13)
+    static let needsYouFill = attention.fill
     /// The tint of the toolbar's who waits (T-655).
-    static let needsYouGlass = Color(nsColor: .systemOrange).opacity(0.3)
-    /// Stopped on an error.
-    static let failed = Color(nsColor: .systemRed)
-    static let failedNS = NSColor.systemRed
-    static let failedTextNS = NSColor(name: "failedText") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor.systemRed.blended(withFraction: 0.12, of: .white) ?? .systemRed
-            : NSColor.systemRed.blended(withFraction: 0.25, of: .black) ?? .systemRed
-    }
-    static let failedText = Color(nsColor: failedTextNS)
-    static let failedFill = Color(nsColor: .systemRed).opacity(0.11)
-    /// Blocked: it can't be done now. A task blocked by another shows the same red, as a ring.
-    static let blocked = Color(nsColor: .systemRed)
-    static let blockedNS = NSColor.systemRed
-    static let blockedTextNS = failedTextNS
-    static let blockedText = failedText
-    /// Task in progress.
-    static let doing = Color(nsColor: .systemYellow)
-    static let doingNS = NSColor.systemYellow
-    /// Done, approved, checks passed: green symbols beside primary words.
-    static let done = Color(nsColor: .systemGreen)
-    static let doneNS = NSColor.systemGreen
+    static let needsYouGlass = attention.mark.opacity(0.3)
+    /// Broke: a failed session, checks failed, changes requested.
+    static let danger = Role(Palette.danger.ns)
+    static let failed = danger.mark
+    static let failedNS = danger.markNS
+    static let failedTextNS = danger.textNS
+    static let failedText = danger.text
+    static let failedFill = danger.fill
+    /// Blocked: it can't be done now. Its glyph alone is red; its reason and the tasks it waits on stay quiet.
+    static let blocked = danger.mark
+    static let blockedNS = danger.markNS
+    static let blockedTextNS = NSColor.secondaryLabelColor
+    static let blockedText = Color(nsColor: blockedTextNS)
+    /// Task in progress: work in motion.
+    static let doing = motion.mark
+    static let doingNS = motion.markNS
+    /// Finished well: done, approved, checks passed.
+    static let success = Role(Palette.success.ns)
+    static let done = success.mark
+    static let doneNS = success.markNS
     /// A state pill that says it's ready: approved, ready to merge (T-868).
-    static let doneFill = Color(nsColor: .systemGreen).opacity(0.14)
-    static let doneTextNS = NSColor(name: "doneText") { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.systemGreen : NSColor(srgbRed: 0.14, green: 0.54, blue: 0.24, alpha: 1)
-    }
-    static let doneText = Color(nsColor: doneTextNS)
+    static let doneFill = success.fill
+    static let doneText = success.text
     /// A merged pull request.
-    static let merged = Color(nsColor: .systemPurple)
+    static let merged = Role(Palette.merged.ns)
+    /// Found or marked text, and the warning callout.
+    static let markerNS = Palette.marker.ns
+    static let marker = Color(nsColor: markerNS)
 
     /// Quiet states: idle, todo.
     static let quiet = HierarchicalShapeStyle.secondary
@@ -67,33 +92,30 @@ enum Ink {
     /// One color per appearance: light, dark, and their Increase Contrast variants.
     static func dynamic(_ name: String, light: NSColor, dark: NSColor, lightHigh: NSColor? = nil, darkHigh: NSColor? = nil) -> NSColor {
         NSColor(name: NSColor.Name(name)) { appearance in
-            switch appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]) {
-            case .darkAqua: dark
-            case .accessibilityHighContrastAqua: lightHigh ?? light
-            case .accessibilityHighContrastDarkAqua: darkHigh ?? dark
-            default: light
+            switch Look.Mode(appearance) {
+            case .light: light
+            case .dark: dark
+            case .lightHigh: lightHigh ?? light
+            case .darkHigh: darkHigh ?? dark
             }
         }
     }
 
     private static func gray(_ white: CGFloat, _ alpha: CGFloat = 1) -> NSColor { NSColor(white: white, alpha: alpha) }
 
-    /// The page under the cards: a soft neutral, a step below the cards in both modes.
-    static let contentNS = dynamic("canvas", light: NSColor(srgbRed: 0.953, green: 0.953, blue: 0.961, alpha: 1),
-                                   dark: NSColor(srgbRed: 0.078, green: 0.078, blue: 0.086, alpha: 1),
-                                   lightHigh: gray(0.92), darkHigh: gray(0.04))
+    /// The page under the cards: Slate's cool neutral, a step below the cards in both modes.
+    static let contentNS = Palette.canvas.ns
     static let content = Color(nsColor: contentNS)
     /// A note's text.
     static let text = Color(nsColor: .textBackgroundColor)
     /// Raised cards: session cards, the PR, file and artifact cards, the lists: white, or an elevated gray in dark mode.
-    static let surfaceNS = dynamic("surface", light: .white, dark: NSColor(srgbRed: 0.137, green: 0.137, blue: 0.149, alpha: 1),
-                                   darkHigh: NSColor(srgbRed: 0.17, green: 0.17, blue: 0.18, alpha: 1))
+    static let surfaceNS = Palette.card.ns
     static let card = Color(nsColor: surfaceNS)
     /// A done task's card: flat, behind the open ones.
-    static let doneCardNS = dynamic("doneCard", light: gray(1, 0.55), dark: NSColor(srgbRed: 0.137, green: 0.137, blue: 0.149, alpha: 0.5))
+    static let doneCardNS = dynamic("doneCard", light: gray(1, 0.55), dark: NSColor(SRGB(hex: Palette.card.dark)).withAlphaComponent(0.5),
+                                    darkHigh: NSColor(SRGB(hex: Palette.card.darkHigh)).withAlphaComponent(0.5))
     /// A block's tray: a task with subtasks, a shade under its cards.
     static let trayNS = dynamic("tray", light: gray(0, 0.035), dark: gray(1, 0.035), lightHigh: gray(0, 0.08), darkHigh: gray(1, 0.09))
-    static let blockedRingNS = NSColor.systemRed.withAlphaComponent(0.6)
     /// A card's edge: a hairline that is a highlight in dark mode.
     static let cardHairlineNS = dynamic("hairline", light: gray(0, 0.07), dark: gray(1, 0.08), lightHigh: gray(0, 0.32), darkHigh: gray(1, 0.36))
     static let cardHairline = Color(nsColor: cardHairlineNS)
@@ -129,19 +151,15 @@ enum Ink {
     /// The tile behind a section's symbol: one quiet gray for every section, color staying for state (T-906).
     static let sectionTile = Color(nsColor: .tertiarySystemFill)
 
-    /// Kind tiles: files, artifacts, and a draft PR.
-    static let fileTile = Color(nsColor: .systemTeal)
-    static let artifactTile = Color(nsColor: .systemIndigo)
-    static let draftTile = Color(nsColor: .systemGray)
-    /// A symbol on a section's tinted tile.
+    /// A symbol on a tinted tile: a role's, a merged PR's, a due reminder's.
     static let onTile = Color.white
 
     /// The sky over the top of the page: three soft colors that follow the day.
     static func sky(_ mood: SkyMood) -> [Color] {
         switch mood {
-        case .calm: [Color.accentColor, Color(nsColor: .systemIndigo), Color(nsColor: .systemTeal)]
-        case .news: [Color(nsColor: .systemBlue), Color(nsColor: .systemCyan), Color(nsColor: .systemIndigo)]
-        case .needsYou: [Color(nsColor: .systemOrange), Color(nsColor: .systemPink), Color(nsColor: .systemPurple)]
+        case .calm: [Color.accentColor, Color(nsColor: Palette.indigo.ns), Color(nsColor: Palette.teal.ns)]
+        case .news: [Color(nsColor: Palette.blue.ns), Color(nsColor: Palette.cyan.ns), Color(nsColor: Palette.indigo.ns)]
+        case .needsYou: [needsYou, Color(nsColor: Palette.pink.ns), Color(nsColor: Palette.coral.ns)]
         }
     }
 
@@ -162,9 +180,6 @@ enum Ink {
     static let separatorNS = NSColor.separatorColor
     static let rowSelectionNS = NSColor.controlAccentColor.withAlphaComponent(0.2)
     static let rowSelection = Color(nsColor: rowSelectionNS)
-    /// A selected session card: the selected row's tint over the card.
-    /// A working session's state capsule.
-    static let workingFill = Color(nsColor: NSColor.controlAccentColor.withAlphaComponent(0.12))
     /// A project's or a tag's chip: neutral; the label's color is in its mark.
     static let labelFillNS = NSColor.quaternarySystemFill
     static let labelFill = Color(nsColor: labelFillNS)
@@ -182,11 +197,8 @@ enum Ink {
         appearance.performAsCurrentDrawingAppearance { color = surfaceNS.usingColorSpace(.sRGB)?.blended(withFraction: 0.14, of: NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue) ?? surfaceNS }
         return color
     }
-    /// The capsule of the tasks a task is blocked by.
-    static let blockedChipNS = NSColor.systemRed.withAlphaComponent(0.11)
-    static let blockedChip = Color(nsColor: blockedChipNS)
     /// `==highlighted==` words in markdown: a soft marker behind them (T-368).
-    static let highlightNS = NSColor.systemYellow.withAlphaComponent(0.32)
+    static let highlightNS = Recipe.alpha(markerNS) { _ in 0.2 }
     /// A row a dragged task would drop onto.
     static let rowDropNS = NSColor.controlAccentColor.withAlphaComponent(0.25)
     /// Hover on custom rows and cards.
@@ -207,16 +219,27 @@ enum Ink {
     /// An editor's background, and behind a diagram's edge labels.
     static let editor = Color(nsColor: .textBackgroundColor)
     static let editorNS = NSColor.textBackgroundColor
-    /// Find in a web page (T-876): every match, as Safari marks them, and the one shown.
-    static let findMatchCSS = "background-color: rgba(255, 214, 10, 0.4); color: inherit"
-    static let findCurrentCSS = "background-color: rgb(255, 214, 10); color: black"
-    /// The same marks in a note's text (T-922).
-    static let findMatchNS = NSColor(srgbRed: 1, green: 214 / 255, blue: 10 / 255, alpha: 0.4)
-    static let findCurrentNS = NSColor(srgbRed: 1, green: 214 / 255, blue: 10 / 255, alpha: 1)
+    /// Find in a note's text (T-922): every match on the marker, stronger than a highlight and underlined a deeper
+    /// yellow so it reads above one, and the one shown on the marker itself.
+    static let findMatchNS = Recipe.alpha(markerNS) { _ in 0.4 }
+    static let findEdgeNS = NSColor(name: "findEdge") { appearance in
+        let marker = markerNS.srgb(in: appearance)
+        return NSColor(SRGB(hex: 0).under(marker, 0.7))
+    }
+    static let findCurrentNS = markerNS
     static let findCurrentTextNS = NSColor.black
     static let findMatch = Color(nsColor: findMatchNS)
     static let findCurrent = Color(nsColor: findCurrentNS)
     static let findCurrentText = Color(nsColor: findCurrentTextNS)
+    static let findEdge = Color(nsColor: findEdgeNS)
+    /// The same marks in a web page (T-876), in light mode's colors.
+    static let findMatchCSS = "background-color: \(css(Palette.marker.light, 0.4)); color: inherit; text-decoration-line: underline; "
+        + "text-decoration-color: \(css(SRGB(hex: 0).under(SRGB(hex: Palette.marker.light), 0.7).hex)); text-decoration-thickness: 1px"
+    static let findCurrentCSS = "background-color: \(css(Palette.marker.light)); color: black"
+
+    private static func css(_ hex: UInt32, _ alpha: Double = 1) -> String {
+        "rgba(\(hex >> 16 & 0xFF), \(hex >> 8 & 0xFF), \(hex & 0xFF), \(alpha))"
+    }
     /// The bar beside a markdown quote.
     static let quoteBar = Color(nsColor: .separatorColor)
 

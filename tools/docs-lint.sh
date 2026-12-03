@@ -38,6 +38,8 @@ retired=(
   'second accent ring' 'nothing: the focus has the hover fill (T-708)'
   '--reason' 'hq ping'
   'Open in Ghostty' 'Focus'
+  'red edge' 'nothing: the red glyph of a Blocked task says it (T-1005)'
+  'red chip' 'a quiet chip: blocked-by chips are neutral (T-1005)'
   'Answered from HQ' 'nothing: answers go in the terminal (T-975)'
   'Folder and GitHub…' 'Edit Project…'
   'Not Dismissed' 'Active (the inbox)'

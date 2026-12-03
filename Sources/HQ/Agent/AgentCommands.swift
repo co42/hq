@@ -422,7 +422,7 @@ enum AgentCommands {
         AgentCommand(name: "role new", summary: "Make a role: a note in HQ's roles, its text what a session started with it gets, at start, on resume and after a compact.",
                      params: [.init(name: "name", required: true, positional: true, help: "its name, short: Reviewer"),
                               .init(name: "line", help: "one line: what a session with it does"),
-                              .init(name: "color", help: "its chip's color: red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown or gray (default: from its name)"),
+                              .init(name: "color", help: "its chip's color: mint, teal, cyan, blue, indigo, purple, pink, brown or gray (default: from its name)"),
                               .init(name: "model", help: "the model its sessions start on: opus, sonnet, haiku, fable or a full name (default: Claude Code's own)"),
                               .init(name: "effort", help: "their effort: low, medium, high, xhigh or max (default: Claude Code's own)"),
                               .init(name: "body", help: "its text in markdown; - reads stdin")],

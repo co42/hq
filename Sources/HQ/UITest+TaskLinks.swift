@@ -19,7 +19,7 @@ extension UITest {
     private static func prChipMarks(_ model: AppModel, _ ui: Driver) async {
         let gh = "https://github.com/acme/"
         let states: [(url: String, icon: KitIcon, color: NSColor)] = [
-            (gh + "image-sync/pull/82", .workingRing, Ink.accentNS),
+            (gh + "image-sync/pull/82", .workingRing, Ink.motionNS),
             (gh + "static-cdn/pull/520", .checkFailed, Ink.failedNS),
             (gh + "image-sync/pull/81", .reviewWaiting, Ink.secondaryTextNS),
             (gh + "static-cdn/pull/512", .reviewWaiting, Ink.needsYouNS),

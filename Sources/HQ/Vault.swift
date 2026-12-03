@@ -184,7 +184,7 @@ nonisolated struct Vault: Sendable {
     static func role(_ text: String, at url: URL, modified: Date) -> RoleItem {
         let note = FrontMatter(text)
         let name = url.deletingPathExtension().lastPathComponent
-        return RoleItem(name: name, color: note.string("color").flatMap { LabelColor(rawValue: $0.lowercased()) } ?? LabelColor.automatic(name),
+        return RoleItem(name: name, color: note.string("color").flatMap(LabelColor.init(stored:)) ?? LabelColor.automatic(name),
                         line: note.string("line") ?? "", text: note.body.trimmingCharacters(in: .whitespacesAndNewlines),
                         model: note.string("model").flatMap { $0.isEmpty ? nil : $0 }, effort: note.string("effort").flatMap { $0.isEmpty ? nil : $0 },
                         builtin: RoleItem.defaults.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame },

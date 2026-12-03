@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A task another is blocked by, as its card's red capsule (DESIGN.md §7): the mark, its key and title, a click opens it;
+/// A task another is blocked by, as its card's quiet capsule (DESIGN.md §7): the red mark, its key and title, a click opens it;
 /// × takes the link off. Done, it holds nothing: quiet, on a label's fill.
 struct BlockerChip: View {
     let key: String
@@ -13,7 +13,7 @@ struct BlockerChip: View {
         HStack(spacing: Space.xs) {
             Button(action: open) {
                 HStack(spacing: Space.xs) {
-                    KitIcon.blocked.image(Metric.iconRow)
+                    KitIcon.blocked.image(Metric.iconRow).foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.blocked))
                     Text(key).monospacedDigit()
                     Text(title).fontWeight(.regular).lineLimit(1)
                 }
@@ -28,10 +28,10 @@ struct BlockerChip: View {
         }
         .kitType(.secondary)
         .fontWeight(.medium)
-        .foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.blockedText))
+        .foregroundStyle(Ink.blockedText)
         .padding(.leading, Space.sm)
         .padding(.trailing, Space.xs)
         .frame(height: Metric.chipHeight)
-        .background(done ? Ink.labelFill : Ink.blockedChip, in: Capsule())
+        .background(Ink.labelFill, in: Capsule())
     }
 }

@@ -1036,11 +1036,23 @@ enum SelfTest {
         check("completions find projects by their dashed name", model.titleCompletions("mach").contains("Machine-Identities"), "\(model.titleCompletions("mach"))")
         let automatic = model.labelColor(.tag, "infra")
         check("a tag's color follows its name until picked", automatic == LabelColor.automatic("infra") && model.labelColor(.tag, "Infra") == automatic)
-        let picked: LabelColor = automatic == .green ? .pink : .green
+        let picked: LabelColor = automatic == .mint ? .pink : .mint
         model.setLabelColor(picked, .tag, "infra")
         check("a picked color sticks", model.labelColor(.tag, "infra") == picked)
         model.setLabelColor(nil, .tag, "infra")
         check("Automatic goes back to the name's color", model.labelColor(.tag, "infra") == automatic)
+        // Labels gave up the status hues (T-1005): a stored one reads, then is stored, as the nearest hue left.
+        let colors = model.labelColors
+        model.labelColors = colors.merging(["tag:old-red": "red", "tag:old-orange": "orange", "project:old-yellow": "yellow",
+                                            "project:old-green": "green", "tag:kept": "teal"]) { $1 }
+        check("a retired label hue reads as its nearest", model.labelColor(.tag, "old-red") == .pink && model.labelColor(.tag, "old-orange") == .brown
+              && model.labelColor(.project, "old-yellow") == .brown && model.labelColor(.project, "old-green") == .mint)
+        AppLog.expected.append("moved to the nearest label hue")
+        model.migrateLabelColors()
+        let stored = (Prefs.defaults.dictionary(forKey: "labels.colors") as? [String: String]) ?? [:]
+        check("and is stored again as it, the others kept", stored["tag:old-red"] == "pink" && stored["tag:old-orange"] == "brown"
+              && stored["project:old-yellow"] == "brown" && stored["project:old-green"] == "mint" && stored["tag:kept"] == "teal", "\(stored)")
+        model.labelColors = colors
         check("a description's first line drops markdown marks",
               Markdown.firstLine("\n# Retry **budget**\nMore") == "Retry budget" && Markdown.firstLine("```\ncode\n```") == "code"
                 && Markdown.firstLine("- [ ] Ship [it](https://x.y) in `cli`") == "Ship it in cli", Markdown.firstLine("- [ ] Ship [it](https://x.y) in `cli`"))

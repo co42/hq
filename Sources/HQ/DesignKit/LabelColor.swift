@@ -1,42 +1,47 @@
 import AppKit
 import SwiftUI
 
-/// A tag's or a project's color: one of the Mac's system colors, picked by the user or given by the name.
+/// A tag's, a project's or a role's color: one of the label hues, which mean nothing, picked by the user or given by the name.
 nonisolated enum LabelColor: String, CaseIterable, Identifiable, Sendable {
-    case red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray
+    case mint, teal, cyan, blue, indigo, purple, pink, brown, gray
+
+    /// A stored name, the status hues labels gave up (T-1005) as the nearest one left: red as pink, orange and yellow as
+    /// brown, green as mint.
+    init?(stored: String) {
+        let name = stored.trimmingCharacters(in: .whitespaces).lowercased()
+        if let color = LabelColor(rawValue: name) {
+            self = color
+            return
+        }
+        switch name {
+        case "red": self = .pink
+        case "orange", "yellow": self = .brown
+        case "green": self = .mint
+        default: return nil
+        }
+    }
 
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
 
-    var baseNS: NSColor {
+    var tone: Tone {
         switch self {
-        case .red: .systemRed
-        case .orange: .systemOrange
-        case .yellow: .systemYellow
-        case .green: .systemGreen
-        case .mint: .systemMint
-        case .teal: .systemTeal
-        case .cyan: .systemCyan
-        case .blue: .systemBlue
-        case .indigo: .systemIndigo
-        case .purple: .systemPurple
-        case .pink: .systemPink
-        case .brown: .systemBrown
-        case .gray: .systemGray
+        case .mint: Palette.mint
+        case .teal: Palette.teal
+        case .cyan: Palette.cyan
+        case .blue: Palette.blue
+        case .indigo: Palette.indigo
+        case .purple: Palette.purple
+        case .pink: Palette.pink
+        case .brown: Palette.brown
+        case .gray: Palette.gray
         }
     }
 
-    /// The label's text: darker in light mode, lighter in dark mode, readable on its fill.
-    var textNS: NSColor {
-        let base = baseNS
-        return NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? base.blended(withFraction: 0.25, of: .white) ?? base
-                : base.blended(withFraction: self == .yellow ? 0.55 : 0.42, of: .black) ?? base
-        }
-    }
-
-    var fillNS: NSColor { baseNS.withAlphaComponent(0.16) }
+    var baseNS: NSColor { tone.ns }
+    /// The label's text, in its hue, readable on its fill.
+    var textNS: NSColor { Recipe.text(baseNS) }
+    var fillNS: NSColor { Recipe.fill(baseNS) }
     var base: Color { Color(nsColor: baseNS) }
     var text: Color { Color(nsColor: textNS) }
     var fill: Color { Color(nsColor: fillNS) }
@@ -53,9 +58,10 @@ nonisolated enum LabelColor: String, CaseIterable, Identifiable, Sendable {
         return image
     }
 
-    /// The color a name gets until the user picks one, the same on every launch.
+    /// The color a name gets until the user picks one, the same on every launch: the old palette's places, a retired hue
+    /// as its nearest (T-1005), so a name keeps its color or the one next to it.
     static func automatic(_ name: String) -> LabelColor {
-        let palette: [LabelColor] = [.blue, .purple, .pink, .orange, .green, .teal, .indigo, .red, .mint, .cyan, .brown]
+        let palette: [LabelColor] = [.blue, .purple, .pink, .brown, .mint, .teal, .indigo, .pink, .mint, .cyan, .brown]
         var hash: UInt64 = 5381
         for byte in name.lowercased().utf8 { hash = hash &* 33 &+ UInt64(byte) }
         return palette[Int(hash % UInt64(palette.count))]

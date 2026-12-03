@@ -418,17 +418,24 @@ final class SkyLayerView: NSView {
     }
 }
 
-/// A row's kind as a small tile: a white glyph on the kind's color (a PR's state, a file, an artifact).
+/// A row's kind as a small tile: a white glyph on a state's color (merged, a due reminder), else on the quiet gray.
 struct KindTile: View {
     let icon: KitIcon
-    let tint: Color
+    let tint: Color?
     var size = Metric.kindTile
 
     var body: some View {
-        glyph
-            .foregroundStyle(Ink.onTile)
-            .frame(width: size, height: size)
-            .tileFill(tint, radius: Radius.kindTile)
+        if let tint {
+            glyph
+                .foregroundStyle(Ink.onTile)
+                .frame(width: size, height: size)
+                .tileFill(tint, radius: Radius.kindTile)
+        } else {
+            glyph
+                .foregroundStyle(.secondary)
+                .frame(width: size, height: size)
+                .background(Ink.sectionTile, in: RoundedRectangle(cornerRadius: Radius.kindTile, style: .continuous))
+        }
     }
 
     private var glyph: some View { icon.image(size * Metric.iconMark / Metric.kindTile) }
@@ -499,9 +506,9 @@ struct SectionTile: View {
 /// One shape behind the outline's rows: a raised card, a done task's flat card, or a block's tray.
 struct CardShape: Equatable {
     enum Kind: Equatable { case card, flat, tray }
-    /// A Blocked card's red edge; a selected card's accent ring, as a session card's, thinner and lighter among several
+    /// A selected card's accent ring, as a session card's, thinner and lighter among several
     /// when the focus is elsewhere (`kept`, 2026-11-20, T-708); the card a dragged task would drop onto (2026-11-10).
-    enum Ring: Equatable { case blocked, selected, kept, drop }
+    enum Ring: Equatable { case selected, kept, drop }
 
     var rect: CGRect
     var radius: CGFloat
@@ -623,7 +630,7 @@ final class CardsView: NSView {
             card.shape(shape.rect.size, radius: shape.radius)
             card.body.shadowRadius = Metric.shadowNearRadius
             card.body.shadowOffset = CGSize(width: 0, height: Metric.shadowNearY)
-            card.body.borderWidth = shape.ring == .selected || shape.ring == .drop ? Metric.selectionRing : shape.ring == .kept ? Metric.keptRing : shape.ring == .blocked ? 1.5 : 1
+            card.body.borderWidth = shape.ring == .selected || shape.ring == .drop ? Metric.selectionRing : shape.ring == .kept ? Metric.keptRing : 1
             CATransaction.commit()
             let opacity: Float = shape.dimmed ? Float(Motion.dimmedOpacity) : 1
             if card.body.opacity != opacity || fresh {
@@ -712,7 +719,7 @@ final class CardsView: NSView {
                 let fill = shape.ring == .drop ? Ink.dropCardNS : shape.kind == .tray ? (opacity < 1 ? Ink.trayFrostedNS : Ink.trayNS)
                     : shape.kind == .flat ? Ink.doneCardNS : Ink.surfaceNS
                 card.body.backgroundColor = frosted ? Self.scaled(fill, opacity) : fill.cgColor
-                card.body.borderColor = (shape.ring == .selected || shape.ring == .drop ? Ink.accentNS : shape.ring == .kept ? Ink.keptRingNS : shape.ring == .blocked ? Ink.blockedRingNS : Ink.cardHairlineNS).cgColor
+                card.body.borderColor = (shape.ring == .selected || shape.ring == .drop ? Ink.accentNS : shape.ring == .kept ? Ink.keptRingNS : Ink.cardHairlineNS).cgColor
                 card.body.shadowColor = Ink.shadowNearNS.cgColor
                 // A see-through card would show its contact shadow under it.
                 card.body.shadowOpacity = raised && !frosted ? 1 : 0

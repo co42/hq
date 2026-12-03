@@ -324,10 +324,10 @@ struct SessionCard: View {
         return running.contains(where: \.waitsOnUser) ? Ink.needsYou : nil
     }
 
-    /// One of its sessions works: a faint accent light while state light is on.
+    /// One of its sessions works: a faint light of work in motion while state light is on.
     private var wash: Color? {
         guard !dropTarget, !alone else { return nil }
-        return content.everyone.contains { $0.isRunning && [.working, .compacting].contains($0.status.state) } ? Ink.accent : nil
+        return content.everyone.contains { $0.isRunning && [.working, .compacting].contains($0.status.state) } ? Ink.motion.mark : nil
     }
 
     private var tint: Color? {
@@ -349,7 +349,7 @@ private struct TeamToggle: View {
             .foregroundStyle(open ? AnyShapeStyle(Ink.accentText) : hovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .frame(width: Metric.teamToggle, height: Metric.teamToggle)
             .hoverPlate(.circle)
-            .background(open ? AnyShapeStyle(Ink.workingFill) : AnyShapeStyle(Ink.chipFill), in: Circle())
+            .background(open ? AnyShapeStyle(Ink.accentTint.fill) : AnyShapeStyle(Ink.chipFill), in: Circle())
             .contentShape(Circle())
             .onHover { hovering = $0 }
             .animation(Motion.lift, value: open)
@@ -459,8 +459,8 @@ struct SessionStatePill: View {
 
     private var tone: (text: AnyShapeStyle, fill: AnyShapeStyle) {
         if needsYou { return failed ? (AnyShapeStyle(Ink.failedText), AnyShapeStyle(Ink.failedFill)) : (AnyShapeStyle(Ink.needsYouText), AnyShapeStyle(Ink.needsYouFill)) }
-        if session.status.isNew { return (AnyShapeStyle(Ink.accentText), neutral) }
-        if session.status.state == .working || session.status.state == .compacting { return (AnyShapeStyle(Ink.accentText), AnyShapeStyle(Ink.workingFill)) }
+        if session.status.isNew { return (AnyShapeStyle(.primary), neutral) }
+        if session.status.state == .working || session.status.state == .compacting { return (AnyShapeStyle(Ink.motion.text), AnyShapeStyle(Ink.motion.fill)) }
         return (AnyShapeStyle(.secondary), neutral)
     }
 

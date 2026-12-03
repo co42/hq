@@ -685,16 +685,15 @@ final class TaskOutlineView: NSOutlineView {
     /// `lit`: the tasks related to the selected ones; the others fade (nil: nothing selected).
     private func storyShapes(lit: Set<Int>?) -> [CardShape] {
         guard let coordinator else { return [] }
-        let flow = coordinator.model.taskFlow
         let selected = Set(selectedRowIndexes)
         let keyboard = hasKeyboard
         var trays: [CardShape] = []
         var cards: [CardShape] = []
         for row in 0..<numberOfRows {
             guard let id = (item(atRow: row) as? OutlineNode)?.task, let card = cardFrame(ofRow: row) else { continue }
-            // A Blocked card's red edge, a selected one's accent ring, thinner on the ones the focus isn't on among several
-            // (T-708); no yellow edge for doing (2026-11-10).
-            let ring: CardShape.Ring? = dropOnto == id ? .drop : selected.contains(row) && keyboard ? (selected.count > 1 && coordinator.focus != id ? .kept : .selected) : flow.state(id) == .blocked ? .blocked : nil
+            // A selected card's accent ring, thinner on the ones the focus isn't on among several (T-708); no edge for a
+            // state: blocked shows in its glyph (T-1005), doing in its own (2026-11-10).
+            let ring: CardShape.Ring? = dropOnto == id ? .drop : selected.contains(row) && keyboard ? (selected.count > 1 && coordinator.focus != id ? .kept : .selected) : nil
             let top = coordinator.plan.depth[id] == 0
             // Raised means now: a backlog or done card is flat (2026-11-16, T-471).
             let status = coordinator.model.task(id)?.status

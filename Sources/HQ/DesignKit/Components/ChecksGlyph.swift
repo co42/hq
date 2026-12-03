@@ -23,7 +23,7 @@ struct ChecksGlyph: View {
                 if let count = item.checkCount?.failed, count > 0 {
                     Text("\(count)").monospacedDigit().foregroundStyle(Ink.failedText).fixedSize()
                 }
-            case .running: SpinningIcon(icon: .workingRing, color: Ink.accentNS).frame(width: Metric.glyphSlot)
+            case .running: SpinningIcon(icon: .workingRing, color: Ink.motionNS).frame(width: Metric.glyphSlot)
             case .none: EmptyView()
             }
         }
