@@ -3,6 +3,7 @@
 # /tmp. Exit code 0 when every check passed. It runs beside your own HQ, behind your windows.
 # Usage: tools/uitest.sh                        every group, in five test copies side by side, packed by their last times
 #        UITEST_ONLY=outlineKeys,modal tools/uitest.sh    those groups, in one test copy
+#        UITEST_REPEAT=5 UITEST_ONLY=modal tools/uitest.sh    five runs in a row under load, to the first failure
 #        UITEST_SHARDS=1 tools/uitest.sh        every group in one test copy, one after the other; =6 in six shards
 #        UITEST_RUN=mine tools/uitest.sh        every group, its copies' files named /tmp/HQ-mine-<n>.*: beside another run
 #        HQ_FOREGROUND=1 tools/uitest.sh        in front, for the real clicks: one test copy (only one app can be in front)
@@ -43,10 +44,32 @@ one() {
 if [[ -n ${UITEST_ONLY:-} || ${UITEST_SHARDS:-5} == 1 || ${HQ_FOREGROUND:-0} == 1 ]]; then
   # UITEST_RUN=name: its own store, vault and log (/tmp/HQ-<name>.*), to run beside another.
   run=${UITEST_RUN:-ui}
-  one $run "${UITEST_ONLY:-}" "" 1
-  cat /tmp/HQ-$run.log
-  grep -q "^UITEST PASS" /tmp/HQ-$run.log
-  exit $?
+  # UITEST_REPEAT=5: that many runs in a row, each beside busy loops on half the cores, with the gate's slowdown and clock
+  # bounds, to the first failure: how a new or changed check shows it holds under load before it merges (ITERATION.md).
+  repeat=${UITEST_REPEAT:-1} slowdown=1
+  if (( repeat > 1 )); then
+    typeset -a load
+    for _ in {1..$(( $(sysctl -n hw.ncpu) / 2 ))}; do yes >/dev/null & load+=($!); done
+    trap 'kill $load 2>/dev/null' EXIT
+    export UITEST_BESIDE=1
+    slowdown=1.5
+  fi
+  for i in {1..$repeat}; do
+    one $run "${UITEST_ONLY:-}" "" $slowdown
+    if (( repeat == 1 )); then
+      cat /tmp/HQ-$run.log
+      grep -q "^UITEST PASS" /tmp/HQ-$run.log
+      exit $?
+    fi
+    if ! grep -q "^UITEST PASS" /tmp/HQ-$run.log; then
+      cat /tmp/HQ-$run.log
+      print "UITEST FAIL in run $i of $repeat under load (load average $(sysctl -n vm.loadavg | awk '{print $2}'))"
+      exit 1
+    fi
+    print "run $i of $repeat: $(grep -h "^UITEST PASS" /tmp/HQ-$run.log)"
+  done
+  print "UITEST PASS $repeat runs in a row under load"
+  exit 0
 fi
 
 # Every group in shards of about the same length, side by side: a timing check judges the work, which they don't change
