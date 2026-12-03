@@ -96,6 +96,13 @@ private func event(_ name: String, _ extra: String = "") -> HookEvent {
     send("PermissionRequest", #","tool_name":"Bash","tool_input":{"command":"rm -rf build"}"#, at: 21)
     #expect(live.status.state == .waiting(.permission) && live.toolInput == "rm -rf build")
     send("PostToolUse", at: 22)
+    // With no PreToolUse before (lost while HQ restarted): still a question, or a plan.
+    send("PermissionRequest", #","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which cache?","options":[{"label":"LRU"},{"label":"LFU"}]}]}"#, at: 22)
+    #expect(live.status.state == .waiting(.question) && live.question == "Which cache?" && live.options == ["LRU", "LFU"] && live.questionCount == 1)
+    send("PostToolUse", #","tool_name":"AskUserQuestion""#, at: 22)
+    send("PermissionRequest", ##","tool_name":"ExitPlanMode","tool_input":{"plan":"# P","planFilePath":"/tmp/p.md"}"##, at: 22)
+    #expect(live.status.state == .waiting(.plan) && live.planPath == "/tmp/p.md")
+    send("PostToolUse", #","tool_name":"ExitPlanMode""#, at: 22)
     send("PreCompact", at: 23)
     #expect(live.status.state == .compacting)
     send("PostCompact", at: 24)

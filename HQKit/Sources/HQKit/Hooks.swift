@@ -244,26 +244,17 @@ public struct SessionLive: Sendable, Hashable {
             status.unread = false
             set(.working, now)
         case "PreToolUse":
-            switch event.toolName {
-            case "AskUserQuestion":
-                question = event.question
-                options = event.options
-                questionCount = event.questionCount
-                wait(.question, for: event, now)
-            case "ExitPlanMode":
-                planPath = event.planPath
-                wait(.plan, for: event, now)
-            default:
-                guard !elsewhere(event) else { break }
-                // A permission prompt that comes only as a Notification is for this tool.
-                take(event)
-                set(.working, now)
-            }
+            guard !asks(event, now) else { break }
+            guard !elsewhere(event) else { break }
+            // A permission prompt that comes only as a Notification is for this tool.
+            take(event)
+            set(.working, now)
         case "PostToolUse", "PostToolUseFailure":
             if !elsewhere(event) { set(.working, now) }
         case "PermissionRequest", "Elicitation":
-            // AskUserQuestion and ExitPlanMode raise one too: they stay a question or a plan.
-            guard !state.waitsOnQuestionOrPlan else { break }
+            // AskUserQuestion and ExitPlanMode raise one too: they stay a question or a plan, even with no PreToolUse
+            // before (lost while HQ restarted, T-997).
+            guard !state.waitsOnQuestionOrPlan, !(event.name == "PermissionRequest" && asks(event, now)) else { break }
             take(event)
             if event.name == "Elicitation" { tool = event.toolName ?? "an MCP tool" }
             wait(.permission, for: event, now)
@@ -296,6 +287,23 @@ public struct SessionLive: Sendable, Hashable {
     /// A tool event from another thread than the wait's, or a subagent's during a compaction: it answers nothing.
     private func elsewhere(_ event: HookEvent) -> Bool {
         status.needsYou ? event.agentID != waiter : status.state == .compacting && event.agentID != nil
+    }
+
+    /// AskUserQuestion waits on a question, ExitPlanMode on a plan; false for any other tool.
+    private mutating func asks(_ event: HookEvent, _ now: Date) -> Bool {
+        switch event.toolName {
+        case "AskUserQuestion":
+            question = event.question
+            options = event.options
+            questionCount = event.questionCount
+            wait(.question, for: event, now)
+        case "ExitPlanMode":
+            planPath = event.planPath
+            wait(.plan, for: event, now)
+        default:
+            return false
+        }
+        return true
     }
 
     /// The tool an event runs, as a permission names it.

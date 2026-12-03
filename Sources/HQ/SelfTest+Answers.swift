@@ -130,6 +130,31 @@ extension SelfTest {
             check("a hook Claude Code kills (Esc, No, /exit) drops its prompt within a second (T-976)", dropped)
         }
 
+        // A PermissionRequest with no PreToolUse before it (lost while HQ restarted, T-997): still a question, or a plan.
+        let alone = "a115e000-0000-4000-8000-000000000002"
+        _ = agent("hook", ["event": #"{"hook_event_name":"SessionStart","session_id":"\#(alone)","cwd":"/tmp","source":"startup"}"#, "ghostty": "true"])
+        let solo = #"{"hook_event_name":"%@","session_id":"\#(alone)","cwd":"/tmp","tool_name":"%@","tool_input":%@}"#
+        _ = agent("hook", ["event": String(format: solo, "UserPromptSubmit", "", "{}")])
+        waiter = Waiter(request(alone, "AskUserQuestion", question))
+        let asking = await held(model, alone)
+        let asks = model.session(alone)
+        check("a question held without its PreToolUse shows as a question, its options in the form (T-997)",
+              asking?.kind == .question && asks?.status.state == .waiting(.question) && asks?.question == "Which budget?"
+                && asks?.options == ["Per upload", "Per part"],
+              "held \(String(describing: asking?.kind)), \(String(describing: asks?.status.state)), \(String(describing: asks?.options))")
+        if let asking { model.dropPrompt(asking.id) }
+        _ = await waiter.exit(within: 3)
+        _ = agent("hook", ["event": String(format: solo, "PostToolUse", "AskUserQuestion", "{}")])
+        waiter = Waiter(request(alone, "ExitPlanMode", ##"{"plan":"# Plan","planFilePath":"/tmp/hq-selftest-alone.md"}"##))
+        let planning = await held(model, alone)
+        let plans = model.session(alone)
+        check("a plan held without its PreToolUse shows as a plan (T-997)",
+              planning?.kind == .plan && plans?.status.state == .waiting(.plan) && plans?.planPath == "/tmp/hq-selftest-alone.md",
+              "held \(String(describing: planning?.kind)), \(String(describing: plans?.status.state))")
+        if let planning { model.dropPrompt(planning.id) }
+        _ = await waiter.exit(within: 3)
+        _ = agent("hook", ["event": String(format: solo, "SessionEnd", "", "{}")])
+
         // A plan: each Approve allows it and sets the session's mode as the terminal's choice does; feedback denies it with the text.
         let plan = ##"{"plan":"# Plan\n\n1. Do it"}"##
         let answers: [(PromptAnswer, String)] = [(.approve(.auto), "auto"), (.approve(.default), "default"), (.feedback("Smaller steps"), "")]
