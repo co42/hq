@@ -113,6 +113,7 @@ enum UITest {
                 ("pointerPlates", pointerPlates),
                 ("severalTasks", severalTasks),
                 ("textInView", textInView),
+                ("editorHeight", editorHeight),
             ]
             let still = Motion.still
             for (name, run) in groups where only?.contains(name) ?? !except.contains(name) {

@@ -136,18 +136,11 @@ struct MarkdownEditor: NSViewRepresentable {
             if let editor = notification.object as? NSTextView { reportHeight(editor) }
         }
 
-        /// The text's height. The empty line after a final line break counts only with the caret on it: the rendered text
-        /// has none.
+        /// The text's height as the text view lays it out: the empty line after a final line break too, wherever the caret is (T-1034).
         func reportHeight(_ editor: NSTextView) {
             guard let onHeight = parent.onHeight, let layout = editor.layoutManager, let container = editor.textContainer else { return }
             layout.ensureLayout(for: container)
-            var used = layout.usedRect(for: container).height
-            let length = (editor.string as NSString).length
-            if layout.extraLineFragmentTextContainer != nil, editor.selectedRange().location < length || length == 0 {
-                used = layout.glyphRange(for: container).length > 0
-                    ? layout.boundingRect(forGlyphRange: layout.glyphRange(for: container), in: container).maxY : used
-            }
-            let height = ceil(used + editor.textContainerInset.height * 2)
+            let height = ceil(layout.usedRect(for: container).height + editor.textContainerInset.height * 2)
             guard abs(height - reported) >= 1 else { return }
             reported = height
             // Never while SwiftUI updates the view.
@@ -218,6 +211,11 @@ struct MarkdownEditor: NSViewRepresentable {
 
         override func setFrameSize(_ newSize: NSSize) {
             super.setFrameSize(newSize)
+            // Grown to hold its whole text: the text sits at its top (T-1034).
+            if let document = documentView, document.frame.height <= contentView.bounds.height + 0.5, contentView.bounds.origin.y != 0 {
+                contentView.scroll(to: .zero)
+                reflectScrolledClipView(contentView)
+            }
             guard let caret = pendingCaret, let editor = documentView as? EditorTextView, editor.boxFits else { return }
             pendingCaret = nil
             editor.showInPage(caret)
@@ -361,6 +359,11 @@ struct MarkdownEditor: NSViewRepresentable {
             let widthChanged = abs(newSize.width - frame.width) > 0.5
             super.setFrameSize(newSize)
             if widthChanged { coordinator?.reportHeight(self) }
+        }
+
+        /// At its box's top: AppKit sets it on whole pixels, a fraction of a point above, and its last line ran past the box (T-1034).
+        override func setFrameOrigin(_ newOrigin: NSPoint) {
+            super.setFrameOrigin(NSPoint(x: newOrigin.x, y: 0))
         }
 
         override func keyDown(with event: NSEvent) {
