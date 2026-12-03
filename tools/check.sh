@@ -11,7 +11,8 @@ set -u
 # Background jobs at full priority: zsh nices them, and macOS then keeps them on the efficiency cores.
 setopt no_bg_nice
 here=${0:A:h:h}
-logs=/tmp/HQ-check
+# CHECK_LOGS: another folder for the logs, for tools/check-flow.sh's run of the gate itself.
+logs=${CHECK_LOGS:-/tmp/HQ-check}
 # The machine to itself: it waits for the test runs and builds going on, and they wait for it (tools/lock.zsh).
 source $here/tools/lock.zsh
 asked=$SECONDS
@@ -47,6 +48,8 @@ step() {
   local name=$1; shift
   order+=($name)
   if [[ $skip == *",$name,"* ]]; then print "SKIP  $name" >| $logs/$name.result; return 0; fi
+  # CHECK_FAIL=snap: that step fails at once, for tools/check-flow.sh.
+  [[ ",${CHECK_FAIL:-}," == *",$name,"* ]] && set -- false
   {
     local start=$SECONDS
     if "$@" >| $logs/$name.log 2>&1; then
@@ -57,8 +60,8 @@ step() {
   } &
   running+=($!)
 }
-# The steps started, not the sampler.
-collect() { wait $running; running=() }
+# The steps started, not the sampler: with none, a bare `wait` would wait for the sampler for ever (T-1042).
+collect() { (( ${#running} )) && wait $running; running=() }
 verdict() { [[ -f $logs/$1.result ]] && grep -q "^PASS\|^SKIP" $logs/$1.result }
 # The checks a step's log names as failed, a line each: "FAIL name: detail" up to its first ": ", a snapshot's page, a test
 # copy that ended early. Nothing for a step whose log names none (a lint, the build).
@@ -84,6 +87,7 @@ step grid-lint tools/grid-lint.sh
 step perf-lint tools/perf-lint.sh
 step io-lint tools/io-lint.sh
 step code-lint tools/code-lint.sh
+step flow tools/check-flow.sh
 collect
 if ! verdict build; then
   cat $logs/build.result; tail -20 $logs/build.log; exit 1
@@ -135,7 +139,7 @@ elapsed=$(( SECONDS - started ))
 used=$(( (own + copies) / (elapsed > 0 ? elapsed : 1.0) ))
 (( used > cores / 4.0 )) && printf 'WARN  cpu: %.1f of %d cores on average (%.0f CPU-s in %ds), over a quarter of them\n' $used $cores $(( own + copies )) $elapsed
 # The build's compiler warnings fail the run, each once by its file and line (not their source excerpts, nor build.sh's own).
-warnings=$(sed $'s/\e\\[[0-9;]*m//g' $logs/build.log | grep -E "^/.*: warning:" | sort -u)
+warnings=$(sed $'s/\e\\[[0-9;]*m//g' $logs/build.log 2>/dev/null | grep -E "^/.*: warning:" | sort -u)
 [[ -n $warnings ]] && { print "FAIL  warnings: $(print -r -- $warnings | wc -l | tr -d ' ') in the build ($logs/build.log):"; print -r -- $warnings | head -8 | sed 's/^/        /'; failed=1; tally+=("build warnings") }
 [[ -n $repairs ]] && { print "FAIL  the outline found $(print -r -- $repairs | awk '{n+=$1} END {print n}') defects at run time (outline.log):"; print -r -- $repairs | head -8 | sed 's/^/        /'; failed=1; tally+=("outline.log defects") }
 for log in uitest selftest snap; do grep -h -E "^(UITEST|SELFTEST|SNAPSHOT) (PASS|FAIL|[0-9]+ images)" $logs/$log.log 2>/dev/null | tail -1; done
