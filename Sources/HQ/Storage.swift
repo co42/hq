@@ -363,7 +363,8 @@ final class Storage {
 }
 
 /// Lines in ~/Library/Logs/HQ/<name>, to see afterwards what happened in the user's HQ. Never in a test run.
-/// HQ_LAUNCH_LOG=1: when each step of the launch happened, as `launch <step> <seconds since 1970>` (tools/launch.sh).
+/// HQ_LAUNCH_LOG=1: when each step of the launch happened, as `launch <step> <seconds since 1970> <millions of the main
+/// thread's instructions so far>` (tools/launch.sh, tools/perf.sh).
 enum LaunchLog {
     private static let enabled = ProcessInfo.processInfo.environment["HQ_LAUNCH_LOG"] == "1"
     /// When each step first happened, since the process started (a UI test reads them).
@@ -373,7 +374,7 @@ enum LaunchLog {
         guard times[step] == nil else { return }
         times[step] = Date.now.timeIntervalSince(started)
         guard enabled else { return }
-        print("launch \(step) \(Date.now.timeIntervalSince1970)")
+        print("launch \(step) \(Date.now.timeIntervalSince1970) \(ThreadWork.instructions() / 1_000_000)")
         fflush(stdout)
     }
 
