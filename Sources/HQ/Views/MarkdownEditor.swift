@@ -577,7 +577,7 @@ enum MarkdownStyle {
         let key = "\(type) \(type.nsFont.pointSize)"
         if let height = lineHeights[key] { return height }
         let lines = 10
-        let probe = NSHostingView(rootView: Text(Array(repeating: "Ag", count: lines).joined(separator: "\n")).kitType(type).fixedSize())
+        let probe = NSHostingView(rootView: Text(Array(repeating: "Ag", count: lines).joined(separator: "\n")).kitType(type).fixedSize()) // lint: ok measured once, never shown
         let height = probe.fittingSize.height / CGFloat(lines)
         lineHeights[key] = height
         return height

@@ -170,7 +170,7 @@ final class QuickOpenPanel: NSPanel {
         isMovableByWindowBackground = false
         hidesOnDeactivate = true
         isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: QuickOpenView { [weak self] in self?.dismiss() }
+        let host = NSHostingView(rootView: QuickOpenView { [weak self] in self?.dismiss() } // lint: ok a panel.s content, set once
             .environment(model)
             )
         host.sizingOptions = []

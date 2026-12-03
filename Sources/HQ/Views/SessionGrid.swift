@@ -882,42 +882,33 @@ struct SessionGrid: NSViewRepresentable {
     /// One card: SwiftUI in an AppKit item. Clicks land on the collection view.
     final class CardItem: NSCollectionViewItem {
         static let id = NSUserInterfaceItemIdentifier("session-card")
-        private let host = NSHostingView(rootView: AnyView(EmptyView()))
+        private let host = HostedRoot(counter: "card root")
 
         override func loadView() {
             let root = CardView()
-            host.sizingOptions = []
-            host.translatesAutoresizingMaskIntoConstraints = false
+            host.autoresizingMask = [.width, .height]
             root.addSubview(host)
-            NSLayoutConstraint.activate([
-                host.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-                host.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-                host.topAnchor.constraint(equalTo: root.topAnchor),
-                host.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            ])
             view = root
         }
 
-        /// What the card shows, so an update that changes none of it leaves the card alone.
-        private var shown: (content: CardContent, now: Date)?
         /// Cards drawn again since launch: a hook event redraws its own card only.
         static var renders = 0
 
         func show(_ content: CardContent, now: Date, model: AppModel) {
-            if let shown, shown.content == content, shown.now == now { return }
-            shown = (content, now)
-            Self.renders += 1
-            let id = content.session.id
             guard let card = view as? CardView else { return }
-            card.content = content
+            let id = content.session.id
             // Open, the team's card floats over this one, which shows nothing.
             var resting = content
             resting.open = false
+            // An update that changes nothing the card shows leaves it alone.
+            guard host.show(CardKey(content: content, now: now), {
+                AnyView(SessionCard(resting, now: now) { [weak card] in card?.parts[$0] = $1 }
+                    .accessibilityHidden(true)
+                    .uiTestAnchor("card:\(id)"))
+            }) else { return }
+            Self.renders += 1
+            card.content = content
             host.isHidden = content.open
-            host.rootView = AnyView(SessionCard(resting, now: now) { [weak card] in card?.parts[$0] = $1 }
-                .accessibilityHidden(true)
-                .uiTestAnchor("card:\(id)")
-                .uiTestAnchors())
             card.setAccessibilityLabel(SessionCard.spoken(content))
             card.selected = content.selected == id
             card.press = { [weak model] in model?.open(.session(id)) }
@@ -929,6 +920,12 @@ struct SessionGrid: NSViewRepresentable {
         }
     }
 
+    /// What a card's root is drawn from.
+    struct CardKey: Equatable {
+        let content: CardContent
+        let now: Date
+    }
+
     /// AppKit's gap between cards, empty: the cards hold still and a line shows where a session lands.
     final class NoGap: NSView, NSCollectionViewElement {
         static let id = NSUserInterfaceItemIdentifier("no-gap")
@@ -936,7 +933,7 @@ struct SessionGrid: NSViewRepresentable {
 
     /// A SwiftUI view drawn once at a size, in a view's window and appearance: a drag image.
     static func image(of view: some View, size: CGSize, in parent: NSView) -> NSImage {
-        let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
+        let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height)) // lint: ok drawn once to an image
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: size)
         parent.addSubview(host, positioned: .below, relativeTo: nil)
@@ -1029,7 +1026,7 @@ struct OpenTeam: NSViewRepresentable {
 /// double-click opens, a face focuses, a right-click shows the menu, a drag moves a session, a drop asks; a press anywhere
 /// outside it folds it.
 final class TeamCardView: NSView, NSDraggingSource {
-    private let host = NSHostingView(rootView: AnyView(EmptyView()))
+    private let host = HostedRoot(counter: "card root")
     weak var link: GridLink? { didSet { link?.team = self } }
     private weak var model: AppModel?
     private(set) var content: CardContent?
@@ -1051,17 +1048,11 @@ final class TeamCardView: NSView, NSDraggingSource {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        host.sizingOptions = []
-        host.translatesAutoresizingMaskIntoConstraints = false
+        host.frame = bounds
+        host.autoresizingMask = [.width, .height]
         addSubview(host)
         lineView.autoresizingMask = [.width, .height]
         addSubview(lineView)
-        NSLayoutConstraint.activate([
-            host.leadingAnchor.constraint(equalTo: leadingAnchor),
-            host.trailingAnchor.constraint(equalTo: trailingAnchor),
-            host.topAnchor.constraint(equalTo: topAnchor),
-            host.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
         registerForDraggedTypes([DragItem.sessionType, DragItem.taskType, DragItem.itemType])
     }
 
@@ -1069,7 +1060,6 @@ final class TeamCardView: NSView, NSDraggingSource {
 
     func show(_ content: CardContent, now: Date, model: AppModel) {
         self.model = model
-        guard content != self.content || now != self.now else { return }
         self.content = content
         self.now = now
         redraw()
@@ -1078,9 +1068,10 @@ final class TeamCardView: NSView, NSDraggingSource {
     private func redraw() {
         guard var content else { return }
         if let dropOn { content.dropTarget = dropOn }
-        host.rootView = AnyView(SessionCard(content, now: now) { [weak self] in self?.parts[$0] = $1 }
-            .uiTestAnchor("team:\(content.session.id)")
-            .uiTestAnchors())
+        host.show(SessionGrid.CardKey(content: content, now: now)) {
+            AnyView(SessionCard(content, now: now) { [weak self] in self?.parts[$0] = $1 }
+                .uiTestAnchor("team:\(content.session.id)"))
+        }
     }
 
     // MARK: Where
