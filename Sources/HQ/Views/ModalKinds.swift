@@ -851,11 +851,17 @@ struct SessionModal: View {
                 if let prompt = model.prompt(of: session.id), prompt.kind == .question {
                     QuestionForm(prompt: prompt).id(prompt.id)
                 } else {
+                    if let question = session.question { MarkdownSurface(text: question).kitType(.title) }
                     ForEach(Array(session.options.enumerated()), id: \.offset) { index, option in
                         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                             Text("\(index + 1)").kitType(.meta).foregroundStyle(.secondary)
                             Text(option).kitType(.body)
                         }
+                    }
+                    if session.questionCount > 1 {
+                        let more = session.questionCount - 1
+                        Text(more == 1 ? "And 1 more question." : "And \(more) more questions.")
+                            .kitType(.secondary).foregroundStyle(.secondary)
                     }
                 }
             case .waiting(.plan):

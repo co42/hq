@@ -462,6 +462,16 @@ enum Snapshot {
                 model.unheld[id] = .oldHook
                 model.open(.session(id))
             },
+            Page(name: "modal-unheld-question", capture: .sheet) { model in
+                reset(model)
+                let id = "250a8563-5c74-4592-a463-b41398dc5b55"
+                if var item = model.session(id) {
+                    item.questionCount = 3
+                    model.put(item)
+                }
+                model.unheld[id] = .oldHook
+                model.open(.session(id))
+            },
             Page(name: "modal-answer-permission", capture: .sheet) { model in
                 reset(model)
                 hold(model, "5eed0000-0000-4000-8000-00000000000b", "Bash",

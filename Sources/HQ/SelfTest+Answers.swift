@@ -227,6 +227,26 @@ extension SelfTest {
         check("a permission seen only as a Notification shows its tool and description from its PreToolUse (T-985)",
               notified?.status.state == .waiting(.permission) && notified?.tool == "Bash" && notified?.toolDetail == "Delete check pod and uncordon the node",
               "\(String(describing: notified?.tool)), \(String(describing: notified?.toolDetail))")
+        hook("PostToolUse", #","tool_name":"Bash""#)
+
+        // A question and a plan through an old hook: the same short title and why as a permission.
+        let ask = #""tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which **cache**?","header":"Cache","multiSelect":false,"options":[{"label":"LRU","description":"a"},{"label":"LFU","description":"b"}]},{"question":"Ship when?","header":"When","multiSelect":false,"options":[{"label":"Today","description":"c"},{"label":"Monday","description":"d"}]}]}"#
+        hook("PreToolUse", "," + ask)
+        hook("PermissionRequest", "," + ask)
+        let asked = model.session(id)
+        check("a question HQ doesn't hold is titled only what it asks, keeps its first question, and says why (T-985)",
+              asked?.status.state == .waiting(.question) && asked?.askTitle == "Asks 2 questions" && asked?.question == "Which **cache**?"
+                && asked?.options == ["LRU", "LFU"] && model.prompt(of: id) == nil && model.unheld[id] == .oldHook,
+              "\(String(describing: asked?.askTitle)), \(String(describing: asked?.question)), \(String(describing: model.unheld[id]))")
+        hook("PostToolUse", #","tool_name":"AskUserQuestion""#)
+        let plan = ##""tool_name":"ExitPlanMode","tool_input":{"plan":"# Plan","planFilePath":"/tmp/hq-selftest-plan.md"}"##
+        hook("PreToolUse", "," + plan)
+        hook("PermissionRequest", "," + plan)
+        let planned = model.session(id)
+        check("a plan HQ doesn't hold is titled Plan ready for review and says why (T-985)",
+              planned?.status.state == .waiting(.plan) && planned?.askTitle == "Plan ready for review"
+                && model.prompt(of: id) == nil && model.unheld[id] == .oldHook,
+              "\(String(describing: planned?.askTitle)), \(String(describing: model.unheld[id]))")
         hook("SessionEnd", #","reason":"other""#)
     }
 }

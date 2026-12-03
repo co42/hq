@@ -154,7 +154,7 @@ struct QuestionForm: View {
     private func preview(_ question: PendingPrompt.Question) -> some View {
         let shown = question.options.indices.contains(focus) ? focus : (picks[tab]?.min() ?? 0)
         if let text = question.options.indices.contains(shown) ? question.options[shown].preview : nil {
-            MarkdownSurface(text: text, look: .compact)
+            MarkdownSurface(text: text)
                 .id("\(tab)-\(shown)")
                 .uiTestAnchor("answer-preview")
         } else {

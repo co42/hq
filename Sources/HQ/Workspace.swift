@@ -31,6 +31,8 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     /// Question: what Claude asks, and the options it offers.
     var question: String?
     var options: [String] = []
+    /// How many it asks: `question` and `options` are the first one's.
+    var questionCount = 0
     /// Plan: the plan file Claude wrote.
     var planPath: String?
     /// Failed: the error.
@@ -128,6 +130,7 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
             live.toolDetail = toolDetail
             live.question = question
             live.options = options
+            live.questionCount = questionCount
             live.planPath = planPath
             live.error = error
             live.lastMessage = lastMessage
@@ -141,6 +144,7 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
             toolDetail = newValue.toolDetail
             question = newValue.question
             options = newValue.options
+            questionCount = newValue.questionCount
             planPath = newValue.planPath
             error = newValue.error
             lastMessage = newValue.lastMessage
@@ -161,8 +165,11 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
 
     /// The needs-you box's title: what it asks, the tool's input and description drawn below it.
     var askTitle: String? {
-        if case .waiting(.permission) = status.state { return "Wants to run \(tool ?? "a tool")" }
-        return reason
+        switch status.state {
+        case .waiting(.permission): "Wants to run \(tool ?? "a tool")"
+        case .waiting(.question): PendingPrompt.asks(questionCount)
+        default: reason
+        }
     }
 
     /// What it waits on the user for; its ping's words when it pinged them (T-893).

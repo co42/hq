@@ -102,11 +102,13 @@ extension PendingPrompt {
     /// The needs-you box's title over its form: what it asks, never the text the form shows below it.
     var title: String {
         switch kind {
-        case .question: questions.count > 1 ? "Asks \(questions.count) questions" : "Asks"
+        case .question: Self.asks(questions.count)
         case .plan: "Plan ready for review"
         case .permission: "Wants to run \(toolName)"
         }
     }
+
+    nonisolated static func asks(_ count: Int) -> String { count > 1 ? "Asks \(count) questions" : "Asks" }
 }
 
 extension PromptAnswer {

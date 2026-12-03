@@ -17,6 +17,8 @@ public struct HookEvent: Sendable, Hashable {
     public var toolDetail: String?
     public var question: String?
     public var options: [String] = []
+    /// How many questions an AskUserQuestion asks; `question` and `options` are its first one's.
+    public var questionCount = 0
     public var planPath: String?
     public var notificationType: String?
     public var lastMessage: String?
@@ -56,7 +58,9 @@ public struct HookEvent: Sendable, Hashable {
         let input = object["tool_input"] as? [String: Any]
         toolSummary = Self.summary(input) ?? (object["message"] as? String).flatMap { name == "Elicitation" ? $0 : nil }
         toolDetail = (input?["description"] as? String).flatMap { $0.isEmpty || $0 == toolSummary ? nil : $0 }
-        if let first = (input?["questions"] as? [[String: Any]])?.first {
+        let questions = input?["questions"] as? [[String: Any]] ?? []
+        questionCount = questions.count
+        if let first = questions.first {
             question = first["question"] as? String
             options = (first["options"] as? [[String: Any]])?.compactMap { $0["label"] as? String } ?? []
         }
@@ -217,6 +221,7 @@ public struct SessionLive: Sendable, Hashable {
     public var toolDetail: String?
     public var question: String?
     public var options: [String] = []
+    public var questionCount = 0
     public var planPath: String?
     public var error: String?
     public var lastMessage: String?
@@ -243,6 +248,7 @@ public struct SessionLive: Sendable, Hashable {
             case "AskUserQuestion":
                 question = event.question
                 options = event.options
+                questionCount = event.questionCount
                 wait(.question, for: event, now)
             case "ExitPlanMode":
                 planPath = event.planPath
@@ -320,6 +326,7 @@ public struct SessionLive: Sendable, Hashable {
             toolDetail = nil
             question = nil
             options = []
+            questionCount = 0
             set(.idle, now)
             return true
         default:
@@ -357,6 +364,7 @@ public struct SessionLive: Sendable, Hashable {
         guard case .waiting = status.state, let next = Self.afterWait(claude), since > status.since else { return false }
         question = nil
         options = []
+        questionCount = 0
         set(next, since)
         return true
     }
