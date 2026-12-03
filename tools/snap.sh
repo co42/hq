@@ -41,6 +41,8 @@ else
   for width in $widths; do
     for mode in light dark; do
       [[ -n ${APP_SNAPSHOT_MODES:-} && ,$APP_SNAPSHOT_MODES, != *,$mode,* ]] && continue
+      # No 756 dark: dark has no layout of its own (T-1037, Co 2026-12-03). SNAP_756_DARK=1 draws it.
+      [[ $width == 756 && $mode == dark && -z ${SNAP_756_DARK:-} ]] && continue
       for part in {1..$parts}; do
         # Settings in each mode once, with its first pass at the first width.
         pass $width-$mode-$part $width $mode $(( width == widths[1] && part == 1 )) $part/$parts & pids+=($!); names+=($width-$mode-$part)

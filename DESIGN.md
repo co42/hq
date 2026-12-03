@@ -535,7 +535,7 @@ Reasons read as sentences without a subject: "Wants to run Bash", "Asks: …", "
 
 ## 17. Review
 
-A UI step is done when every item holds, light and dark, at 1504 and 756 pt.
+A UI step is done when every item holds, light and dark, at 1504 and 756 pt. The snapshots draw 756 pt in light only: dark has no layout of its own (2026-12-03, T-1037, Co; `SNAP_756_DARK=1` draws it).
 
 1. **Snapshots**: `tools/snap.sh`; look at every image. `tools/grid-lint.sh` and the layout probes pass. Glass and toolbar color are judged only on foreground captures (`HQ_FOREGROUND=1`, while the user is away).
 2. **bama rules**: `mac-design/design-rules.md` (all 80) and `ux-design`.
