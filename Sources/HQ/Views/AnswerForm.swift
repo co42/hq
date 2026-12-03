@@ -120,8 +120,8 @@ struct QuestionForm: View {
                     .textFieldStyle(.plain)
                     .kitType(.title)
                     .focused($typing, equals: .own)
-                    // Clicked into, its row takes the ring: Escape leaves the keys there.
-                    .onChange(of: typing) { _, field in if field == .own { pick(question.options.count) } }
+                    // A click into it chooses it, its row ringed: never the keyboard AppKit lends it as the window shows.
+                    .simultaneousGesture(TapGesture().onEnded { pick(question.options.count) })
                     .onChange(of: own[tab] ?? "") { _, text in
                         if !question.multiSelect, !text.isEmpty { picks[tab] = [question.options.count] }
                     }

@@ -212,6 +212,20 @@ extension UITest {
         var waiting = ask(false)
         await check("HQ holds the single choice", model.prompt(of: asks) != nil, within: 3)
         model.open(.session(asks))
+        // As the window shows, AppKit lends Type something the keyboard and HQ takes it back: that chooses nothing.
+        _ = await ui.steadyAnchor("answer-own")
+        if let sheet = ui.window.attachedSheet, let content = sheet.contentView, let frame = ui.anchorFrame("answer-own"),
+           let field = content.hitTest(NSPoint(x: frame.midX + frame.width / 4, y: frame.midY)) {
+            sheet.makeFirstResponder(field)
+            await ui.settle()
+            let lent = sheet.firstResponder is NSText
+            sheet.makeFirstResponder(nil)
+            await ui.settle()
+            await check("the keyboard lent to Type something as the window shows chooses nothing",
+                        lent && ui.anchor("answer-picked-3") == nil, "lent \(lent) to \(String(describing: type(of: field)))")
+        } else {
+            await check("Type something's field in the sheet", false, "\(String(describing: ui.anchorFrame("answer-own")))")
+        }
         await ui.click(await ui.steadyAnchor("answer-option-2"), inSheet: true)
         await check("Per part is picked", ui.anchor("answer-picked-2") != nil)
         await ui.click(await ui.steadyAnchor("answer-own"), inSheet: true)
