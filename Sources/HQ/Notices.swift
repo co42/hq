@@ -155,6 +155,7 @@ extension Notice {
         readAt = try? c.decodeIfPresent(Date.self, forKey: .readAt)
         dueAt = try? c.decodeIfPresent(Date.self, forKey: .dueAt)
         replaced = try? c.decodeIfPresent([String].self, forKey: .replaced)
+        project = try? c.decodeIfPresent(String.self, forKey: .project)
     }
 }
 

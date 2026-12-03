@@ -869,6 +869,11 @@ enum SelfTest {
         let store = try? AppModel.noticeDecoder.decode(NoticeStore.self, from: Data(rows.utf8))
         check("reminders.json: a row HQ can't read costs that row, a missing field takes its default",
               store?.notices.map(\.text) == ["Kept"] && store?.dropped == 1 && store?.notices.first?.count == 1)
+        var kept = NoticeStore()
+        kept.notices = [Notice(kind: .reminder, level: .important, text: "Pay rent", at: .now, project: "home")]
+        let reread = (try? AppModel.noticeEncoder.encode(kept)).flatMap { try? AppModel.noticeDecoder.decode(NoticeStore.self, from: $0) }
+        check("reminders.json keeps a reminder's project through a save and a read (T-1071)", reread?.notices.first?.project == "home",
+              String(describing: reread?.notices.first?.project))
         // v19's notification center, once (T-893): reminders and a fresh unread ping stay, a review put Later becomes a
         // reminder, an unread GitHub row shows on its PR; updates, read rows and old pings go.
         let pr = "https://github.com/acme/registry/pull/9999"
