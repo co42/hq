@@ -35,7 +35,7 @@ extension UITest {
         var missing: [String] = []
         var wrong: [String] = []
         for kind in page.kinds {
-            guard let point = kind.point() else { missing.append("\(kind.name): not on the page"); continue }
+            guard let point = await ui.found(kind.point) else { missing.append("\(kind.name): not on the page"); continue }
             if let fault = await plate(at: point, in: ui.window, kind.shape, ui) { wrong.append("\(kind.name): \(fault)") }
         }
         await check("every control on the page shows its plate under the pointer, in its shape, and leaves it (\(page.kinds.count) kinds)",
@@ -102,7 +102,7 @@ extension UITest {
         defer { model.notices.removeAll { $0.id == page.reminder.id } }
         var faults: [String] = []
         for kind in page.kinds {
-            guard let point = kind.point() else { faults.append("\(kind.name): not on the page"); continue }
+            guard let point = await ui.found(kind.point) else { faults.append("\(kind.name): not on the page"); continue }
             guard let plate = plateView(at: point, in: ui.window) else { faults.append("\(kind.name): no plate under it"); continue }
             guard await mouse.move(to: point, in: ui.window) else { return }
             await ui.until(1) { plate.shown != nil }

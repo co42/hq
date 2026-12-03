@@ -265,15 +265,20 @@ extension UITest {
                     && Set(widths()) == [Int(Metric.rowStatus.rounded())],
                     "approved \(approved.map { "#\($0.number)" } ?? "none"), widths \(widths()), column \(Metric.rowStatus)")
         // T-945: an open PR's pill starts with its review's seal, inside its column; a Replies row's has none.
-        let rows = model.prInbox.values.joined().joined().filter { ui.anchorFrame("pill:\($0.url)") != nil }
-        let sealed = rows.filter { $0.kind == .pullRequest && $0.state == .open && ($0.mine || $0.reviewRequested || $0.reviewedByMe) }
-        let wrong = rows.filter { item in
-            let seal = ui.anchorFrame("seal:\(item.url)"), pill = ui.anchorFrame("pill:\(item.url)")
-            guard sealed.contains(item) else { return seal != nil }
-            return seal.map { !(pill?.insetBy(dx: -0.5, dy: -0.5).contains($0) ?? false) } ?? true
+        // Read again as the check waits: the rows drawn and their seals.
+        func sealed() -> [GitHubItem] {
+            model.prInbox.values.joined().joined().filter { ui.anchorFrame("pill:\($0.url)") != nil }
+                .filter { $0.kind == .pullRequest && $0.state == .open && ($0.mine || $0.reviewRequested || $0.reviewedByMe) }
+        }
+        func wrong() -> [GitHubItem] {
+            model.prInbox.values.joined().joined().filter { ui.anchorFrame("pill:\($0.url)") != nil }.filter { item in
+                let seal = ui.anchorFrame("seal:\(item.url)"), pill = ui.anchorFrame("pill:\(item.url)")
+                guard sealed().contains(item) else { return seal != nil }
+                return seal.map { !(pill?.insetBy(dx: -0.5, dy: -0.5).contains($0) ?? false) } ?? true
+            }
         }
         await check("every open PR row's pill starts with its review's seal, inside its 176 pt column; a reply's has none",
-                    !sealed.isEmpty && wrong.isEmpty, "sealed \(sealed.map(\.number)), wrong \(wrong.map(\.number))")
+                    !sealed().isEmpty && wrong().isEmpty, "sealed \(sealed().map(\.number)), wrong \(wrong().map(\.number))")
     }
 
     /// A stack folds to its base's row (T-961): a click on "+5 stacked" opens it in place, cut at the group's fifth row
@@ -426,7 +431,7 @@ extension UITest {
         for _ in 0..<6 {
             await ui.key(.down)
             walk.append(String((model.selectedItem ?? "none").suffix(10)))
-            if let key = model.selectedItem, ui.anchorFrame("item:\(key)") == nil { unshown.append(key) }
+            if let key = model.selectedItem, await ui.found({ ui.anchorFrame("item:\(key)") }) == nil { unshown.append(key) }
         }
         await check("with Pinned Only, the card shows every pinned file and ↓ selects only rows it shows",
               unshown.isEmpty && model.selectedItem == pinned.last,
