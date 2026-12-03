@@ -1004,6 +1004,7 @@ enum Snapshot {
         if let sheet = window.attachedSheet, sheet.frame.width > window.frame.width + 0.5 || sheet.frame.height > window.frame.height + 0.5 {
             fail("\(path): the sheet (\(Int(sheet.frame.width)) × \(Int(sheet.frame.height))) is bigger than its window (\(Int(window.frame.width)) × \(Int(window.frame.height)))")
         }
+        if let sheet = window.attachedSheet, let root = sheet.contentView { logSheet(sheet, root, path) }
         if Store.background {
             // A window's capture includes its sheet.
             let overlay = window.attachedSheet != nil ? nil : NSApp.windows
@@ -1024,6 +1025,19 @@ enum Snapshot {
         try? shot.run()
         shot.waitUntilExit()
         if FileManager.default.fileExists(atPath: path) { print("SNAPSHOT \(path)") } else { fail("\(path): the capture failed") }
+    }
+
+    /// A sheet's text fields and scroll views where they are, and its keyboard: snap.sh prints them for a page drawn otherwise (T-1043).
+    private static func logSheet(_ sheet: NSWindow, _ root: NSView, _ path: String) {
+        func box(_ view: NSView) -> String {
+            let frame = view.convert(view.bounds, to: nil)
+            return "\(frame.minX.formatted()),\(frame.minY.formatted()) \(frame.width.formatted())×\(frame.height.formatted())"
+        }
+        let fields = views(NSTextField.self, in: root).filter(\.isEditable).map { "field \(box($0))" }
+        let scrolls = views(NSScrollView.self, in: root).map { "scroll \(box($0)) at \($0.contentView.bounds.minY.formatted()) of \(($0.documentView?.frame.height ?? 0).formatted())" }
+        let keys = sheet.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        let parts = fields + scrolls
+        print("SNAPSHOT SHEET \(path): \(parts.isEmpty ? "no field or scroll view" : parts.joined(separator: ", ")), keys \(keys)")
     }
 
     /// The grid's probes; zoomed sizes leave the 4 pt grid on purpose, so a zoomed file is checked for areas within areas only.

@@ -4,7 +4,8 @@
 #        APP_SNAPSHOT_PAGES=sessions,settings tools/snap.sh
 #        SNAP_PASSES=1 tools/snap.sh   one process for all, one pass after another
 #        SNAP_PARTS=3 tools/snap.sh    each width and mode in three passes side by side (two by default)
-#        SNAP_ORDER=1 tools/snap.sh    also 1504 light in one pass, each page after the page before it: one drawn otherwise fails
+#        SNAP_ORDER=1 tools/snap.sh    also 1504 light in one pass, each page after the page before it: one drawn otherwise fails,
+#                                  its sheet's fields and scroll offsets printed from both runs
 # Runs the binary directly: a foreground run (HQ_FOREGROUND=1) captures with screencapture, under your terminal's Screen Recording permission.
 # It runs beside your own HQ: a test run opens its window through Window › HQ. Exit code 1 when a page failed.
 set -u
@@ -55,12 +56,20 @@ fi
 failed=0
 for i in {1..${#pids}}; do
   wait ${pids[$i]} || failed=1
-  cat $shots-${names[$i]}.log
+  # A sheet's fields, printed only for a page drawn otherwise (below).
+  grep -v "^SNAPSHOT SHEET " $shots-${names[$i]}.log
   grep -q "^SNAPSHOT done" $shots-${names[$i]}.log || { echo "SNAPSHOT FAIL pass ${names[$i]} ended without its last line"; failed=1; }
 done
 echo "SNAPSHOT $(command ls $shots/*.png 2>/dev/null | wc -l | tr -d ' ') images in $shots"
 # The screen locked: WebKit draws nothing, so those pages show their web page blank, which is no bug.
 blank=(${(f)"$(for name in $names; do grep -h "^SNAPSHOT BLANK " $shots-$name.log; done 2>/dev/null | sed -E 's|^SNAPSHOT BLANK .*/([^/]+)\.png:.*|\1|' | sort -u)"})
 (( ${#blank} )) && echo "WARN  locked: the screen was locked, so ${#blank} snapshots show their web page blank, as WebKit drew it: ${(j:, :)blank}"
-(( ${names[(Ie)order]} )) && { swift -O $tools/snap-order.swift $shots-order $shots || failed=1 }
+if (( ${names[(Ie)order]} )); then
+  order=$(swift -O $tools/snap-order.swift $shots-order $shots) || failed=1
+  print -r -- $order
+  # Where its sheet's fields were in each run: a field drawn otherwise, a form scrolled (T-1043).
+  for page in ${(f)"$(print -r -- $order | sed -nE 's/^SNAPSHOT FAIL ([^ ]+) .*/\1/p')"}; do
+    grep -h "^SNAPSHOT SHEET .*/$page.png:" $shots-*.log | sed "s|^SNAPSHOT SHEET $shots-order/|  one pass: |; s|^SNAPSHOT SHEET $shots/|  eight:    |"
+  done
+fi
 exit $failed
