@@ -1650,14 +1650,17 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         hasher.combine(width)
         let key = hasher.finalize()
         if let cached = heights[id], cached.key == key { return line + cached.height }
-        // The card's width, less its padding and the face and glyph before the lines under the first.
-        let edges = plan.card(of: id)
-        let available = width - edges.left - edges.right - 2 * Metric.cardPadding - TaskCell.titleX
         // Editing, the box grows with its text: never cached.
         if editing { return line + model.descriptionEditorBox + Space.xs + Space.md }
-        let height = DescriptionBlock.measure(model: model, id: id, width: max(available, Metric.titleMinimum))
+        let height = DescriptionBlock.measure(model: model, id: id, width: descriptionWidth(of: id))
         heights[id] = (key, height)
         return line + height
+    }
+
+    /// A description's width: the card's, less its padding and the face and glyph before the lines under the first.
+    private func descriptionWidth(of id: Int) -> CGFloat {
+        let edges = plan.card(of: id)
+        return max(width - edges.left - edges.right - 2 * Metric.cardPadding - TaskCell.titleX, Metric.titleMinimum)
     }
 
     private func noteDescriptionHeights() {
@@ -2226,10 +2229,9 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     func editDescription(_ id: Int, at point: CGPoint? = nil) {
         model.shownDescriptions.insert(id)
         model.editorCaret = point
-        let rendered = heights[id]?.height
         model.editingDescription = id
-        // The box opens as tall as the text it replaces, until the editor measures its own.
-        if let rendered { model.descriptionEditorHeight = max(rendered - Space.xs - Space.md, 0) }
+        // The box opens as tall as its text in the editor, which measures it again once it shows (T-1045).
+        model.descriptionEditorHeight = DescriptionBlock.editorHeight(model.outlineDraft?.text ?? "", width: descriptionWidth(of: id))
     }
 
     /// A click in a shown description selects its row and still reaches its links, checkboxes and
