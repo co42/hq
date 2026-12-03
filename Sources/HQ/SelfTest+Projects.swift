@@ -126,16 +126,17 @@ extension SelfTest {
         }
         model.projectFilter = .hiding([AppModel.projectKey("Registry")])
         // Twenty session updates, each read by the counts as the menu bar, the Dock and who waits do.
-        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-        for round in 0..<20 {
-            guard var session = model.session(ids[round]) else { continue }
-            session.customName = "Load \(round) again"
-            model.put(session)
-            _ = (model.waitingCount, model.waitsBreathe, model.waitingItems.count, model.dueReminders.count, model.projectRows.count)
+        let work = ThreadWork.millions {
+            for round in 0..<20 {
+                guard var session = model.session(ids[round]) else { continue }
+                session.customName = "Load \(round) again"
+                model.put(session)
+                _ = (model.waitingCount, model.waitsBreathe, model.waitingItems.count, model.dueReminders.count, model.projectRows.count)
+            }
         }
-        let took = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1_000_000
-        check("with projects hidden, 20 session updates and their counts on 400 sessions and 600 notifications take under a second of CPU",
-              took < 1000, "\(Int(took)) ms")
+        print("  perf: 20 session updates with projects hidden \(work)M instructions")
+        check("with projects hidden, 20 session updates and their counts on 400 sessions and 600 notifications run under 2,700 million instructions (T-993)",
+              ThreadWork.counted && Double(work) < Stall.work(2_700), "\(work)M instructions")
         // The toolbar reads them on every render, each frame of a resize: the lookup is built once per change, not per render.
         _ = model.projectLookup
         let builds = ProjectLookup.builds

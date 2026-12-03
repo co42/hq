@@ -38,10 +38,12 @@ budget_memory=200        # MB at rest (about 90)
 budget_peak=200          # MB at any time since launch (about 90; 380 to 540 before 2026-11-06)
 budget_gpu=20            # MB of GPU memory at rest (3; 260 to 420 before)
 budget_busy_cpu=5        # % with tool calls coming in at 10 a second (1.5; 28 before)
-budget_launch=2          # s from opening HQ to its window with the tasks shown (0.4 on the user's store and vault, 2026-11-16)
+budget_launch=5          # s from opening HQ to its window with the tasks shown, a loose bound (0.4 on the user's store and vault, 2026-11-16)
+budget_launch_work=5500  # millions of the main thread's instructions to that window, which load doesn't change (T-993)
 budget_store=5           # MB of the store and its log after the busy run (the user's held 161 MB of history before it was pruned, 2026-11-16)
 budget_redraws=0         # page, toolbar, PR and file row bodies and task row layouts per 30 tool calls (T-891: were 30, 30, 6, 10 and 9 each)
-budget_update=34         # ms a tool call holds the main thread, the median of 30 (10 to 14 on the user's data, 2026-12-01, T-891)
+budget_update=100        # ms a tool call holds the main thread, the median of 30, a loose bound (10 to 14 on the user's data, 2026-12-01, T-891)
+budget_update_work=65    # millions of the main thread's instructions a tool call runs, the median of 30 (T-993)
 
 # "88.9M", "3136 KB", "1.2 GB": megabytes.
 megabytes() {
@@ -99,6 +101,7 @@ measure() {
   # The window with the tasks shown, from the launch marks HQ prints (LaunchLog).
   local shown=$(awk '$1 == "launch" && ($2 == "window" || $2 == "tasks") {n++; if ($3 > t) t = $3} END {if (n == 2) printf "%.3f", t}' $log)
   launch=$(( ${shown:-0} > 0 ? shown - opened : 999 ))
+  launch_work=$(awk '$1 == "launch" && ($2 == "window" || $2 == "tasks") && $4 > w {w = $4} END {print (w > 0 ? w : 999999)}' $log)
   local busy=""
   if [[ -n ${PERF_BUSY:-} ]]; then
     hook() { print -r -- "{\"hook_event_name\":\"$1\",\"session_id\":\"perf-busy\",\"cwd\":\"/tmp\"$2}" | APP_AGENT_SOCKET=$store.sock "$app/Contents/MacOS/HQ" hook >/dev/null 2>&1 }
@@ -154,6 +157,7 @@ if [[ ${1:-} == --check ]]; then
   measure 15 10
   rest_cpu=$cpu rest_memory=$memory rest_peak=$peak rest_gpu=$gpu
   verdict "launch to the window with its tasks, 10,000 archived" $launch $budget_launch s
+  verdict "launch's main-thread work to that window" $launch_work $budget_launch_work "M instructions"
   verdict "CPU at rest" $rest_cpu $budget_rest_cpu %
   verdict "memory at rest" $rest_memory $budget_memory MB
   verdict "memory peak since launch" $rest_peak $budget_peak MB
@@ -174,6 +178,9 @@ if [[ ${1:-} == --check ]]; then
     hold=$(print -r -- $updates | sed -nE 's/.*, median ([0-9]+), [0-9]+ of [0-9]+ over .*/\1/p')
     if [[ -z $hold ]]; then failed=1; print "FAIL a tool call's main-thread hold: no median in \"$updates\""
     else verdict "a tool call's main-thread hold (median of 30)" $hold $budget_update ms; fi
+    work=$(print -r -- $updates | sed -nE 's/.*; work worst [0-9.]+M, median ([0-9.]+)M instructions.*/\1/p')
+    if [[ -z $work ]]; then failed=1; print "FAIL a tool call's main-thread work: no median in \"$updates\""
+    else verdict "a tool call's main-thread work (median of 30)" $work $budget_update_work "M instructions"; fi
   fi
   mkdir -p ${perf_history:h}
   [[ -f $perf_history ]] || print "date\tcommit\trest cpu %\tmemory MB\tpeak MB\tgpu MB\tbusy cpu %" >| $perf_history

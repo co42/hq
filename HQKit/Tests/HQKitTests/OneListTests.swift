@@ -160,15 +160,13 @@ private func sampleIndex() -> ArchiveIndex {
     let searcher = ArchiveIndex.Searcher(ArchiveIndex(entries: entries))
     #expect(searcher.count == 2_000)
     var found = 0
-    // The thread's CPU time, the median of five: the gate's other runs share the machine and only delay it.
-    let times = (0..<5).map { _ in
-        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-        found = searcher.search("story 1999: pulls").count
-        return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1_000_000
-    }.sorted()
+    // The thread's instructions, the median of five: the gate's other runs share the machine and only delay it (T-993).
+    let work = (0..<5).map { _ in ThreadWork.millions { found = searcher.search("story 1999: pulls").count } }.sorted()
     #expect(found == 1)
-    // Debug builds run several times slower than the app; the app's own budget is 16 ms a keystroke.
-    #expect(times[2] < 150, "median \(Int(times[2])) ms of CPU")
+    #expect(ThreadWork.counted)
+    // A debug build, as `swift test` makes: the app's release build runs a fraction of these.
+    #expect(work[2] < 600, "median \(work[2])M instructions")
+    print("perf: archive search of 2,000 stories \(work)M instructions")
 }
 
 @Test func archiveGroupsByWeekThenMonth() {

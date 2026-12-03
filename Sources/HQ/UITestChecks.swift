@@ -2952,24 +2952,14 @@ extension UITest {
         } else {
             await check("the seed has a running session on the grid", false)
         }
-        let before = Self.mainThreadCPU()
+        let before = ThreadWork.instructions()
         await ui.wait(2)
-        let used = Self.mainThreadCPU() - before
+        let rested = Double(ThreadWork.instructions() &- before) / 1_000_000
         model.githubPolling = false
         Motion.still = wasStill
-        await check("the main thread rests while faces sway, cards breathe and rings turn", used < 0.1, String(format: "%.0f ms of CPU in 2 s", used * 1000))
-    }
-
-    /// CPU time the main thread has used, in seconds.
-    static func mainThreadCPU() -> Double {
-        let thread = pthread_mach_thread_np(pthread_self())
-        var info = thread_basic_info()
-        var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)
-        let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { thread_info(thread, thread_flavor_t(THREAD_BASIC_INFO), $0, &count) }
-        }
-        guard result == KERN_SUCCESS else { return 0 }
-        return Double(info.user_time.seconds + info.system_time.seconds) + Double(info.user_time.microseconds + info.system_time.microseconds) / 1_000_000
+        print(String(format: "  perf: at rest %.1fM instructions in 2 s", rested))
+        await check("the main thread rests while faces sway, cards breathe and rings turn: under 150 million instructions in 2 s (T-993)",
+                    ThreadWork.counted && rested < Stall.work(150), String(format: "%.0fM instructions in 2 s", rested))
     }
 
     static func performance(_ model: AppModel, _ ui: Driver) async {
@@ -3108,13 +3098,18 @@ extension UITest {
 
         print("  perf: baseline scroll of the small page \(baseline?.description ?? "-")")
         print("  perf: show every description \(descriptions); search \(search); fold \(fold); move \(move); scroll \(scrolls); \(built) row views")
-        await check("Showing every description of 500 tasks holds the main thread under 150 ms (debug ×1.5)", descriptions.worst < Stall.budget(150), "\(descriptions)")
-        await check("a search keystroke with 500 tasks holds it under 60 ms at the median, none over 150 ms (debug ×1.5)",
-              search.median < Stall.budget(60) && search.worst < Stall.budget(150), "\(search)")
-        await check("folding a task with 500 tasks holds it under 50 ms (debug ×1.5)", fold.worst < Stall.budget(50), "\(fold)")
-        await check("a move with 500 tasks takes under two frames, none over 100 ms (debug ×1.5)", move.median < Stall.budget(34) && move.worst < Stall.budget(100), "\(move)")
-        await check("scrolling the page with 500 tasks stays within a frame, rare steps at two, none at three (debug ×1.5)",
-              scrolls.median < Stall.budget(17) && scrolls.hitches <= scrolls.steps.count / 100 && scrolls.worst < Stall.budget(50), "\(scrolls)")
+        // Judged in the main thread's instructions, which the gate's other runs don't stretch; the clock only bounds them (T-993).
+        await check("showing every description of 500 tasks runs under 900 million instructions, and 400 ms of the clock",
+                    descriptions.workWorst < Stall.work(900) && descriptions.worst < Stall.budget(400), "\(descriptions)")
+        await check("a search keystroke with 500 tasks runs under 1,000 million instructions at the median, none over 2,100, nor 400 ms of the clock",
+                    search.workMedian < Stall.work(1_000) && search.workWorst < Stall.work(2_100) && search.worst < Stall.budget(400), "\(search)")
+        await check("folding a task with 500 tasks runs under 340 million instructions, and 150 ms of the clock",
+                    fold.workWorst < Stall.work(340) && fold.worst < Stall.budget(150), "\(fold)")
+        await check("a move with 500 tasks runs under 170 million instructions at the median, none over 360, nor 250 ms of the clock",
+                    move.workMedian < Stall.work(170) && move.workWorst < Stall.work(360) && move.worst < Stall.budget(250), "\(move)")
+        await check("a scroll step with 500 tasks runs under 120 million instructions at the median, none over 160; a tenth of the steps over two frames at most, none over 150 ms",
+                    scrolls.workMedian < Stall.work(120) && scrolls.workWorst < Stall.work(160)
+                        && scrolls.hitches <= scrolls.steps.count / 10 && scrolls.worst < Stall.budget(150), "\(scrolls)")
         await bigTable(model, ui)
     }
 
@@ -3140,23 +3135,21 @@ extension UITest {
             scroll.reflectScrolledClipView(scroll.contentView)
         } }, gap: 0.017)
         print("  perf: big table open \(open); scroll \(glide)")
-        // Judged in instructions, which the gate's other runs don't stretch; the clock only bounds it (T-989).
-        await check("a note with a 1,100-row table opens in under 3,600 million instructions, debug or not, and 300 ms of the clock (debug ×1.5)",
-                    open.workWorst < 3_600 && open.worst < Stall.budget(300), "\(open)")
-        await check("and scrolls 40 pt a frame within a frame, none over 50 ms (debug ×1.5)",
-                    glide.median < Stall.budget(17) && glide.worst < Stall.budget(50), "\(glide)")
+        // Judged in the main thread's instructions, which the gate's other runs don't stretch; the clock only bounds them (T-989, T-993).
+        await check("a note with a 1,100-row table opens in under 5,200 million instructions, and 300 ms of the clock",
+                    open.workWorst < Stall.work(5_200) && open.worst < Stall.budget(300), "\(open)")
+        await check("and a 40 pt scroll step runs under 52 million instructions at the median, none over 100; a tenth of the steps over two frames at most, none over 150 ms",
+                    glide.workMedian < Stall.work(52) && glide.workWorst < Stall.work(100)
+                        && glide.hitches <= glide.steps.count / 10 && glide.worst < Stall.budget(150), "\(glide)")
         model.closeModal()
         await ui.settle(0.3)
     }
 }
 
-/// How long the main thread went without a turn of its run loop after each step, in ms, and the work it did meanwhile.
+/// How long the main thread went without a turn of its run loop after each step, in ms, and the work it did for the step.
 final class Stall {
     private var last = CACurrentMediaTime()
     private var worst = 0.0
-    /// The same hold in instructions retired: the work itself, which the gate's other runs neither stretch nor slow (T-989).
-    private var lastRetired = Stall.retired()
-    private var worstRetired: UInt64 = 0
 
     /// A budget in ms, held on a release build run alone; a debug build (check.sh --fast) has half again, and so has a
     /// run beside the snapshots and the self-test (check.sh sets UITEST_BESIDE), which share its CPU.
@@ -3170,19 +3163,30 @@ final class Stall {
 
     static let besideFactor = ProcessInfo.processInfo.environment["UITEST_BESIDE"] == "1" ? 1.5 : 1
 
+    /// A budget in millions of the main thread's instructions, held on a release build whatever runs beside it; a debug
+    /// build (check.sh --fast) runs up to five times as many for the same step (1 to 4.8 measured, 2026-12-03).
+    static func work(_ millions: Int) -> Double {
+        #if DEBUG
+        return Double(millions) * 5
+        #else
+        return Double(millions)
+        #endif
+    }
+
     struct Result: CustomStringConvertible {
         let steps: [Int]
-        /// Each step's longest hold in millions of instructions.
-        var work: [Int] = []
+        /// Each step's work: the main thread's instructions from the step to the end of its gap, in millions, which the
+        /// gate's other runs neither stretch nor slow (T-993).
+        var work: [Double] = []
         var worst: Int { steps.max() ?? 0 }
         var median: Int { steps.sorted()[steps.count / 2] }
-        var workWorst: Int { work.max() ?? 0 }
-        var workMedian: Int { work.isEmpty ? 0 : work.sorted()[work.count / 2] }
+        var workWorst: Double { work.max() ?? 0 }
+        var workMedian: Double { work.isEmpty ? 0 : work.sorted()[work.count / 2] }
         /// Steps that held the main thread longer than two frames.
         var hitches: Int { steps.filter { $0 > 34 }.count }
         var description: String {
             "worst \(worst) at step \(steps.firstIndex(of: worst).map { $0 + 1 } ?? 0), median \(median), \(hitches) of \(steps.count) over 34 ms"
-                + (work.isEmpty ? "" : "; work worst \(workWorst)M, median \(workMedian)M instructions")
+                + (work.isEmpty ? "" : String(format: "; work worst %.1fM, median %.1fM instructions", workWorst, workMedian))
         }
     }
 
@@ -3191,38 +3195,26 @@ final class Stall {
         let timer = Timer(timeInterval: 0.002, repeats: true) { _ in MainActor.assumeIsolated { stall.tick() } }
         RunLoop.main.add(timer, forMode: .common)
         try? await Task.sleep(for: .seconds(0.05))
-        var results: [Int] = [], work: [Int] = []
+        var results: [Int] = [], work: [Double] = []
         for step in steps {
             stall.worst = 0
-            stall.worstRetired = 0
             stall.last = CACurrentMediaTime()
-            stall.lastRetired = Self.retired()
+            let start = ThreadWork.instructions()
             step()
             try? await Task.sleep(for: .seconds(gap))
             // A stall past the gap may wake this before the timer: counted up to now.
             stall.tick()
             results.append(Int(stall.worst * 1000))
-            work.append(Int(stall.worstRetired / 1_000_000))
+            work.append(Double(ThreadWork.instructions() &- start) / 1_000_000)
         }
         timer.invalidate()
         return Result(steps: results, work: work)
     }
 
-    /// The instructions this process retired so far, all its threads; 0 when the system won't say.
-    private static func retired() -> UInt64 {
-        var usage = rusage_info_v6()
-        let read = withUnsafeMutablePointer(to: &usage) {
-            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V6, $0) }
-        }
-        return read == 0 ? usage.ri_instructions : 0
-    }
-
     private func tick() {
-        let now = CACurrentMediaTime(), retired = Self.retired()
+        let now = CACurrentMediaTime()
         worst = max(worst, now - last)
-        worstRetired = max(worstRetired, retired &- lastRetired)
         last = now
-        lastRetired = retired
     }
 }
 

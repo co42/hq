@@ -1044,15 +1044,13 @@ enum SelfTest {
         check("a description's first line drops markdown marks",
               Markdown.firstLine("\n# Retry **budget**\nMore") == "Retry budget" && Markdown.firstLine("```\ncode\n```") == "code"
                 && Markdown.firstLine("- [ ] Ship [it](https://x.y) in `cli`") == "Ship it in cli", Markdown.firstLine("- [ ] Ship [it](https://x.y) in `cli`"))
-        // The editor styles the whole note on every keystroke (T-368): a long one stays quick, in CPU time: the gate's other runs only delay it.
+        // The editor styles the whole note on every keystroke (T-368): a long one stays quick, in instructions: the gate's other runs only delay it (T-993).
         let longNote = String(repeating: "## Part\n\nSome **bold**, _italic_, `code` and [a link](https://x.y).\n\n- [ ] an item\n- [x] done\n\n```\nlet x = 1\n```\n\n", count: 300)
         let styled = NSTextStorage(string: longNote)
-        let styleTimes = (0..<5).map { _ in
-            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-            MarkdownStyle.apply(to: styled)
-            return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1_000_000_000
-        }.sorted()
-        check("the editor styles a 3,600-line note in under 40 ms", styleTimes[2] < 0.04, "median \(Int(styleTimes[2] * 1000)) ms of CPU")
+        let styleWork = (0..<5).map { _ in ThreadWork.millions { MarkdownStyle.apply(to: styled) } }.sorted()
+        print("  perf: styling a 3,600-line note \(styleWork)M instructions")
+        check("the editor styles a 3,600-line note in under 700 million instructions, the median of five", ThreadWork.counted && Double(styleWork[2]) < Stall.work(700),
+              "median \(styleWork[2])M instructions")
         // The editor draws the text where the viewer does (T-368): the same height for the same markdown at the same width.
         let samples = [
             "One line.",

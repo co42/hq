@@ -137,7 +137,7 @@ extension UITest {
         let big = SeedData.archiveIndex(stories: 2_000, now: .now)
         let searcher = ArchiveIndex.Searcher(big)
         // Five opens, their median judged: a loaded shard can hold one (T-519).
-        var opens: [Int] = [], work: [Int] = []
+        var opens: [Int] = [], work: [Double] = []
         for round in 0..<5 {
             let one = await Stall.measure([{ model.archiveShown = ArchiveShown(index: big, searcher: searcher); model.open(.archive) }], gap: 1)
             opens.append(one.worst)
@@ -149,12 +149,12 @@ extension UITest {
         let open = Stall.Result(steps: opens, work: work)
         let typing = await Stall.measure(["s", "st", "sto", "stor", "story 1", "story 19", "story 199", ""].map { text in { model.archiveQuery = text } })
         print("  perf: archive open \(open); typing \(typing)")
-        // Judged in instructions, which the gate's other runs don't stretch; the clock only bounds it (T-989).
-        await check("the Archive opens with 10,000 archived tasks in under 2,000 million instructions, debug or not, and 300 ms of the clock, the median of five (debug ×1.5)",
-                    open.workMedian < 2_000 && open.median < Stall.budget(300), "\(open)")
+        // Judged in the main thread's instructions, which the gate's other runs don't stretch; the clock only bounds them (T-989, T-993).
+        await check("the Archive opens with 10,000 archived tasks in under 2,000 million instructions, and 300 ms of the clock, the median of five",
+                    open.workMedian < Stall.work(2_000) && open.median < Stall.budget(300), "\(open)")
         // As the list's search: a search that changes every card on screen lays them all out anew, SwiftUI's part (2026-11-16).
-        await check("a keystroke in its search with 10,000 holds it under 100 ms, as the list's search (debug ×1.5)",
-                    typing.worst < Stall.budget(100), "\(typing)")
+        await check("a keystroke in its search with 10,000 runs under 1,350 million instructions, and 300 ms of the clock",
+                    typing.workWorst < Stall.work(1_350) && typing.worst < Stall.budget(300), "\(typing)")
         model.closeModal()
         model.archiveShown = nil
         model.archiveQuery = ""
