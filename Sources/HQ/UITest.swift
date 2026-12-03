@@ -90,7 +90,7 @@ enum UITest {
                 ("foldedParentOpens", foldedParentOpens), ("outlineHeight", outlineHeight), ("disclosures", disclosures), ("singleSessionFace", singleSessionFace), ("prFaces", prFaces), ("newReminder", newReminder), ("reminders", reminders), ("waitingFaces", waitingFaces), ("projectsButton", projectsButton), ("rowControls", rowControls), ("typingKeepsRows", typingKeepsRows), ("menuBar", menuBar), ("copyAndRemind", copyAndRemind), ("markdownEditing", markdownEditing), ("markdownWide", markdownWide),
                 ("slackLinks", slackLinks),
                 ("pageFixes", pageFixes),
-                ("look", look),
+                ("look", look), ("headerHandOvers", headerHandOvers),
                 ("rolesAndForms", rolesAndForms), ("modalEscape", modalEscape),
                 ("teams", teams),
                 ("sessionDrags", sessionDrags),

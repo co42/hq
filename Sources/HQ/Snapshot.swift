@@ -243,6 +243,16 @@ enum Snapshot {
                 }
                 await ready()
             },
+            // Pull Requests' header half way up, pushing Sessions' away: its band whole over the cards gone under it (T-980).
+            Page(name: "cockpit-handoff-prs") { model in
+                reset(model)
+                await ready()
+                if let root = mainWindow?.contentView, let grid = views(SessionGrid.GridView.self, in: root).first {
+                    let cards = grid.subviews.map { grid.isFlipped ? $0.frame.maxY : grid.bounds.height - $0.frame.minY }.max() ?? 0
+                    scroll(toTopOf: grid, below: -(cards + Space.xxl + Space.xs) + Metric.sectionBar / 2)
+                }
+                await ready()
+            },
             // Files' header pinned: the seed's biggest team, open before the scroll, folded (T-542).
             Page(name: "cockpit-pinned-files") { model in
                 reset(model)
@@ -1004,6 +1014,66 @@ enum Snapshot {
         config.ignoreShadowsSingleWindow = true
         config.showsCursor = false
         return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    }
+
+    /// One strip of a window (points from its top left), captured again and again as the window server draws it, a pixel a point.
+    struct Strip {
+        let filter: SCContentFilter
+        let config: SCStreamConfiguration
+
+        init?(_ window: NSWindow, _ strip: CGRect) async {
+            if Store.background { window.orderBack(nil) }
+            guard let content = try? await SCShareableContent.currentProcess,
+                  let shared = content.windows.first(where: { $0.windowID == CGWindowID(window.windowNumber) }) else { return nil }
+            filter = SCContentFilter(desktopIndependentWindow: shared)
+            config = SCStreamConfiguration()
+            config.sourceRect = strip
+            config.width = Int(strip.width)
+            config.height = Int(strip.height)
+            config.ignoreShadowsSingleWindow = true
+            config.showsCursor = false
+        }
+
+        /// Its pixels now, those in `except` (strip points) blanked.
+        func pixels(except: CGRect?) async -> Pixels? {
+            guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) else { return nil }
+            return Pixels(image, except: except)
+        }
+    }
+
+    /// A capture's pixels, to compare.
+    struct Pixels {
+        let bytes: [UInt8]
+
+        init?(_ image: CGImage, except: CGRect?) {
+            let (width, height) = (image.width, image.height)
+            var bytes = [UInt8](repeating: 0, count: width * height * 4)
+            let drawn = bytes.withUnsafeMutableBytes { buffer in
+                CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                    .map { $0.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height)); return true } ?? false
+            }
+            guard drawn else { return nil }
+            if let blank = except?.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height)), !blank.isEmpty {
+                for y in Int(blank.minY)..<Int(blank.maxY) { bytes.replaceSubrange((y * width + Int(blank.minX)) * 4..<(y * width + Int(blank.maxX)) * 4, with: repeatElement(0, count: Int(blank.width) * 4)) }
+            }
+            self.bytes = bytes
+        }
+
+        /// The pixels whose color moved more than a rounding's worth.
+        func differing(_ other: Pixels) -> Int {
+            guard other.bytes.count == bytes.count else { return bytes.count / 4 }
+            guard other.bytes != bytes else { return 0 }
+            return bytes.withUnsafeBufferPointer { mine in
+                other.bytes.withUnsafeBufferPointer { theirs in
+                    stride(from: 0, to: mine.count, by: 4).reduce(0) { count, index in
+                        let moved = abs(Int(mine[index]) - Int(theirs[index])) > 16 || abs(Int(mine[index + 1]) - Int(theirs[index + 1])) > 16
+                            || abs(Int(mine[index + 2]) - Int(theirs[index + 2])) > 16
+                        return moved ? count + 1 : count
+                    }
+                }
+            }
+        }
     }
 
     nonisolated private static func encode(_ image: CGImage, to path: String) -> Bool {

@@ -44,6 +44,64 @@ extension UITest {
         await pinnedHeaders(model, ui)
     }
 
+    /// Every header hand-over, a point at a time, in both of Sessions' places: from the window's top to half a header above
+    /// the line, the window draws the same while the next header pushes the pinned one away, so nothing scrolled past
+    /// shows there; the toolbar's glass draws over the same band throughout (T-980).
+    static func headerHandOvers(_ model: AppModel, _ ui: Driver) async {
+        guard let outline = ui.find(TaskOutlineView.self), let scroll = outline.enclosingScrollView, let document = scroll.documentView else {
+            return await check("the page scrolls", false)
+        }
+        let order = model.sectionOrder
+        defer {
+            model.sectionOrder = order
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+        let line = ui.window.contentLayoutRect.maxY, header = Metric.sectionBar, height = ui.window.frame.height
+        // The band's strip a pushed header never reaches, from the window's top (image coordinates, points).
+        let strip = CGRect(x: 0, y: 0, width: ui.window.frame.width, height: (height - line - header / 2).rounded(.down))
+        func move(by: CGFloat) {
+            let origin = scroll.contentView.bounds.origin.y
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: document.isFlipped ? origin + by : origin - by))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+        let moved = PageSection.allCases.filter { $0 != .sessions }
+        for sections in [PageSection.allCases, [moved[0], .sessions] + moved.dropFirst()] {
+            model.sectionOrder = sections
+            await ui.settle(0.4)
+            // Moved, only Sessions arriving: its leaving, drawn over the next one, is the first order's.
+            for (from, to) in zip(sections, sections.dropFirst()) where sections == PageSection.allCases || to == .sessions {
+                let name = "\(from.rawValue)'s pinned header handing over to \(to.rawValue)'s shows nothing scrolled past over them"
+                // Its top a point before it meets the pinned header, then up a point at a time until it's pinned.
+                guard let top = ui.anchorFrame("page-section:\(to.rawValue)")?.maxY else { await check(name, false, "no section"); continue }
+                move(by: line - header - 1 - top)
+                await ui.settle(0.3)
+                // Who waits breathes on its own glass in the toolbar: left out.
+                let faces = ui.anchorFrame("waiting").map { CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height).insetBy(dx: -2, dy: -2) }
+                guard let capture = await Snapshot.Strip(ui.window, strip), let base = await capture.pixels(except: faces) else {
+                    if (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true {
+                        UITest.skip(name, because: "the screen is locked: no window captures")
+                    } else {
+                        await check(name, false, "no capture: \(Snapshot.whyNoCapture(ui.window))")
+                    }
+                    return
+                }
+                var worst = (count: 0, at: 0), missed = 0
+                let steps = Int(header) + 3
+                for step in 1...steps {
+                    move(by: 1)
+                    await ui.settle(0.05)
+                    guard let pixels = await capture.pixels(except: faces) else { missed += 1; continue }
+                    let count = base.differing(pixels)
+                    if count > worst.count { worst = (count, step) }
+                }
+                let reached = (ui.anchorFrame("page-section:\(to.rawValue)")?.maxY ?? 0) - line
+                await check(name, worst.count == 0 && missed == 0 && reached > 0,
+                            "\(worst.count) pixels changed at \(worst.at) of \(steps) points, \(missed) not captured, its top \(Int(reached)) pt past the line")
+            }
+        }
+    }
+
     /// Every form sheet grows with the zoom: its header and its buttons stay inside it, at the user's 115% and at 150% (T-446),
     /// and it stays inside a half-laptop window, its fields scrolling (T-564).
     private static func sheetsFollowZoom(_ model: AppModel, _ ui: Driver) async {
