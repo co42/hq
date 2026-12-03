@@ -114,3 +114,13 @@ func turnEndingWithoutStopGoesIdle(_ index: Int) throws {
     let notFailed = failed.claudeAnswered("busy", since: base.addingTimeInterval(2))
     #expect(!notFailed, "a failure is no wait")
 }
+
+@Test func claudeRecordNamesTheSessionItsPidRuns() throws {
+    let base = Date(timeIntervalSince1970: 1_800_000_000)
+    let mine = try TurnEndFixture.record("busy", at: base)
+    let other = try TurnEndFixture.record("idle", at: base, session: "another-session")
+    defer { for path in [mine, other] { try? FileManager.default.removeItem(atPath: path) } }
+    #expect(ClaudeSessionFile.sessionID(mine) == TurnEndFixture.session)
+    #expect(ClaudeSessionFile.sessionID(other) == "another-session")
+    #expect(ClaudeSessionFile.sessionID("/nonexistent/4242.json") == nil)
+}

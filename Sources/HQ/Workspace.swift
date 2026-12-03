@@ -122,6 +122,18 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     var searchText: String { "\(name) \(repo) \(branch)" }
 
     /// The state and what it waits on, for the state machine.
+    /// The tool it runs, as a permission names it.
+    struct HeldTool: Equatable {
+        var tool: String?
+        var input: String?
+        var detail: String?
+    }
+
+    var heldTool: HeldTool {
+        get { HeldTool(tool: tool, input: toolInput, detail: toolDetail) }
+        set { (tool, toolInput, toolDetail) = (newValue.tool, newValue.input, newValue.detail) }
+    }
+
     var live: SessionLive {
         get {
             var live = SessionLive(status: status)

@@ -2932,6 +2932,18 @@ extension UITest {
         Motion.still = false
         model.githubPolling = true
         await check("Refresh turns on the render server while HQ asks GitHub", rings().contains(where: \.spins), "\(rings().count) rings")
+        // T-978: a working session's capsule turns its ring too, as running checks do.
+        let shown = model.gridSessions.first { $0.isRunning && $0.status.state != .working }
+        if var working = shown {
+            let before = rings().filter(\.spins).count
+            working.status = SessionStatus(state: .working, since: .now)
+            model.put(working)
+            await check("a working session's capsule turns its ring as running checks do", rings().filter(\.spins).count > before,
+                        "\(before) turning before, \(rings().filter(\.spins).count) after")
+            if let shown { model.put(shown) }
+        } else {
+            await check("the seed has a running session on the grid", false)
+        }
         let before = Self.mainThreadCPU()
         await ui.wait(2)
         let used = Self.mainThreadCPU() - before

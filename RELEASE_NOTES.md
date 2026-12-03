@@ -1,5 +1,13 @@
 # Release notes
 
+## v21 · 2026-12-03 · Answers from HQ (plugin 21)
+
+- A session's question, plan or permission is answered from its window in HQ, drawn as markdown (tables, code, mermaid diagrams): a tab per question with Review and Send Answers, each option's description and preview, several choices, Type something, a note; a plan approved, approved with edits asked first, or sent back with feedback; Allow, Always Allow, or Deny with a reason. The terminal still shows it; the first answer wins. Sessions started before this HQ are answered in their terminal, and their window says so.
+- A waiting session's face, on its card, in the toolbar or a banner, opens its window on the question.
+- Close, Restart, Clear, Rename and the model or role type into a terminal only when the Claude there is that card's session; otherwise HQ types nothing and offers Focus.
+- A working session's ring turns, as running checks do; a section's header no longer shows under the toolbar as the next one arrives.
+- Fixes: Quit and Restart HQ work with a window open.
+
 ## v20.3 · 2026-12-02 · Stacks fold, one-line stories, counts on the bar (plugin 20.3)
 
 - A session card's state and time are one capsule, "Asks · 11m", as its window draws it; the time goes first when the name needs the room, and stays in the tooltip.

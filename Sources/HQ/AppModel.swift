@@ -538,6 +538,8 @@ final class AppModel {
     @ObservationIgnored var exitWatchers: [Int32: DispatchSourceProcess] = [:]
     /// Close Session's terminals, by their Claude's pid: they close when it exits.
     @ObservationIgnored var closingTerminals: [Int32: String] = [:]
+    /// Sessions whose hook event named another open session's pid, logged once each (T-979).
+    @ObservationIgnored var pidClashes: Set<SessionItem.ID> = []
     /// Background sessions (`claude --bg`) by their handle in `claude stop`, learnt when first reached.
     var backgroundHandles: [String: String] = [:]
     /// The background tasks each running session's Claude has running, from its transcript (T-830).
@@ -548,6 +550,8 @@ final class AppModel {
     @ObservationIgnored var titleWatchers: [String: DispatchSourceFileSystemObject] = [:]
     /// Hook events that moved only a session's last activity, by session: not in `sessions` yet (`settleActivity`).
     @ObservationIgnored var activity: [String: Date] = [:]
+    /// A working session's latest tool, kept aside with its activity: put back on its next event (T-986).
+    @ObservationIgnored var heldTools: [String: SessionItem.HeldTool] = [:]
     /// Sessions whose transcript changed, read again in a moment.
     @ObservationIgnored var titleReads: Set<String> = []
     @ObservationIgnored var sessionSave: Task<Void, Never>?

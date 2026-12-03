@@ -442,6 +442,13 @@ public enum TranscriptInterrupt {
 
 /// Claude Code's own record of a running Claude, `~/.claude/sessions/<pid>.json`, read best effort: the format is internal.
 public enum ClaudeSessionFile {
+    /// The session the Claude of this record runs now, or nil when the record is missing or says nothing.
+    public static func sessionID(_ path: String) -> String? {
+        guard let data = FileManager.default.contents(atPath: path),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return object["sessionId"] as? String
+    }
+
     /// What the Claude of `sessionID` says it does ("busy", "idle", "waiting", "shell"…) and since when, or nil when its record
     /// says nothing.
     public static func status(_ path: String, sessionID: String) -> (status: String, since: Date)? {

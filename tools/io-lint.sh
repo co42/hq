@@ -15,7 +15,7 @@ find "$dir" -name '*.swift' ! -name 'SelfTest*' ! -name 'UITest*' ! -name 'Snaps
   if ($code =~ /DispatchQueue\.main\.async|MainActor\.(?:run|assumeIsolated)|\@MainActor/) { push @blocks, [$depth, 0] }
   elsif ($code =~ /\bnonisolated\b|Task\.detached|readDiskText|\.async(?:After)?\s*(?:\(|\{)|NoteWriter\.run/) { push @blocks, [$depth, 1] }
   my $off = @blocks && $blocks[-1][1];
-  if (!$off && !/io: ok/ && $code =~ /(String\(contentsOf|Data\(contentsOf|contentsOfFile|contentsOfDirectory|waitUntilExit|readDataToEndOfFile|AEDeterminePermissionToAutomateTarget|Ghostty\.access\(|pluginInstalled\(\)|Vault\.body\(|enumerator\(at|ClaudeModel\.usage\(|GitInfo\.(?:describe|origin)\(|TranscriptTitle\.(?:read|lastRename)\(|TranscriptInterrupt\.read\(|ClaudeSessionFile\.idleSince\(|title\(ofPage)/) {
+  if (!$off && !/io: ok/ && $code =~ /(String\(contentsOf|Data\(contentsOf|contentsOfFile|contentsOfDirectory|waitUntilExit|readDataToEndOfFile|AEDeterminePermissionToAutomateTarget|Ghostty\.access\(|pluginInstalled\(\)|Vault\.body\(|enumerator\(at|ClaudeModel\.usage\(|GitInfo\.(?:describe|origin)\(|TranscriptTitle\.(?:read|lastRename)\(|TranscriptInterrupt\.read\(|ClaudeSessionFile\.(?:idleSince|sessionID)\(|title\(ofPage)/) {
     my $api = $1; $count++; my $l = $_; $l =~ s/^\s+//; print "$ARGV:$.: $api: $l";
   }
   $depth += () = $code =~ /\{/g;

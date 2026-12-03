@@ -55,16 +55,27 @@ private struct PinnedHeader: ViewModifier {
                     }
                 }
                 .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < 0.5 } action: { pinned = $0 }
-                // Per frame on the render side: the header follows the line, then leaves with its section's end.
+                // Per frame on the render side: the header follows the line, then leaves with its section's end, fading as
+                // it goes above the line: never seen under the toolbar, over the next header's band (T-980).
                 .visualEffect { [span] content, proxy in
                     let top = proxy.frame(in: .scrollView).minY
                     let reach = max(0, span + line.gap - proxy.size.height)
-                    return content.offset(y: min(max(0, -top), reach)) // grid: ok follows the scroll
+                    let shift = min(max(0, -top), reach)
+                    let above = max(0, -(top + shift))
+                    return content
+                        .offset(y: shift) // grid: ok follows the scroll
+                        .opacity(Self.shown(above: above, height: proxy.size.height))
                 }
                 .zIndex(1)
         } else {
             content
         }
+    }
+
+    /// A header pushed `above` the line: gone by half its height.
+    nonisolated static func shown(above: CGFloat, height: CGFloat) -> Double {
+        guard above > 0, height > 0 else { return 1 }
+        return Double(max(0, 1 - above / (height / 2)))
     }
 }
 

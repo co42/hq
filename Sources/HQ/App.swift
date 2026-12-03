@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // The socket lives with the app, not the window: hooks reach HQ even while its window is closed.
         AgentRouter.model = model
         // A second HQ never takes the socket of one that answers on it: it leaves.
-        guard AgentSocket.listen(prepare: AgentArchive.prepare, handle: { AgentRouter.handle($0) }) else {
+        guard AgentSocket.listen(prepare: AgentPrepare.run, handle: { AgentRouter.handle($0) }) else {
             AppLog.write("quit: another HQ answers on its socket", to: "launch.log")
             AppLog.flush()
             return NSApp.terminate(nil)

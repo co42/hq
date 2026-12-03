@@ -14,6 +14,7 @@ extension SelfTest {
         await ghosttyQueueChecks()
         subagentChecks(model)
         await closeKeysChecks(model)
+        terminalOwnerChecks(model)
         await backgroundTaskChecks(model)
         neverStartedChecks(model)
         await reopenChecks(model)
@@ -284,6 +285,69 @@ extension SelfTest {
         await expect("a /exit that didn't take never closes the terminal later", model.closingTerminals[pid] == nil)
         AppModel.exitWait = wait
         model.sessions.removeAll { $0.id == id }
+    }
+
+    /// T-979: a made-up session's event took a real Claude's pid and terminal, and its Close typed /exit there.
+    private static func terminalOwnerChecks(_ model: AppModel) {
+        let real = "5e550000-0000-4000-8000-0000000000c7", fake = "5e550000-0000-4000-8000-0000000000c8"
+        let tty = "/dev/ttys0c7", pid: Int32 = 999_997
+        hold(pid, model)
+        event("SessionStart", real, #","source":"startup""#, pid: pid, tty: tty)
+        event("SessionStart", fake, #","source":"startup""#, pid: pid, tty: tty)
+        check("a hook event naming another open session's pid takes neither that pid nor its terminal",
+              model.session(fake)?.pid == nil && model.session(fake)?.tty == nil && model.session(real)?.pid == pid && model.session(real)?.tty == tty,
+              "\(String(describing: model.session(fake)?.pid)) \(String(describing: model.session(fake)?.tty))")
+        // Two cards on one terminal, as the bug left them.
+        for id in [real, fake] {
+            guard var item = model.session(id) else { return check("two cards on one terminal", false, "no \(id)") }
+            item.pid = pid
+            item.tty = tty
+            item.inGhostty = true
+            model.put(item)
+        }
+        AppModel.claudeSessionsInTest[pid] = real
+        var log = model.ghosttyLog.count
+        model.closeSession(fake)
+        model.restartSession(fake)
+        model.changeRun(fake, model: "sonnet")
+        model.rename(session: fake, to: "Not mine")
+        check("Close, Restart, Model and Rename on a card whose terminal runs another session type nothing there",
+              Array(model.ghosttyLog.dropFirst(log)) == Array(repeating: "not its terminal \(fake) on \(tty)", count: 4)
+              && model.closingTerminals[pid] == nil && model.sessionRestarts[pid] == nil && model.session(fake)?.model == nil,
+              "\(model.ghosttyLog.dropFirst(log))")
+        AppModel.claudeSessionsInTest = [:]
+        log = model.ghosttyLog.count
+        model.closeSession(fake)
+        model.closeSession(real)
+        check("without Claude's record, a terminal another open card claims gets nothing from either",
+              Array(model.ghosttyLog.dropFirst(log)) == ["not its terminal \(fake) on \(tty)", "not its terminal \(real) on \(tty)"],
+              "\(model.ghosttyLog.dropFirst(log))")
+        // From hq: the same rule, and the command fails at once saying who runs there.
+        AppModel.claudeSessionsInTest[pid] = real
+        for (id, name) in [(real, "T-976 Worker"), (fake, "x-timing")] {
+            guard var item = model.session(id) else { continue }
+            item.customName = name
+            item.parent = id == fake ? real : nil
+            model.put(item)
+        }
+        log = model.ghosttyLog.count
+        let refusals = [("session close", "close it", [String: String]()), ("session clear", "clear it", [:]), ("session edit", "rename it", ["name": "Not mine"])]
+            .map { command, action, extra in
+                let reply = agent(command, extra.merging(["session": fake, "_session": real]) { first, _ in first })
+                let error = reply["error"] as? JSONObject
+                return (error?["message"] as? String ?? "", action, error?["code"] as? String)
+            }
+        check("hq session close, clear and edit --name on a card whose terminal runs another session fail at once, saying who runs there, and type nothing",
+              refusals.allSatisfy { message, action, code in
+                  code == "invalid" && message == "“x-timing” doesn't run in its terminal: ttys0c7 runs “T-976 Worker”; HQ typed nothing. Focus it to \(action) yourself."
+              } && model.ghosttyLog.count == log && model.session(fake)?.name == "x-timing", "\(refusals.map(\.0)) \(model.ghosttyLog.dropFirst(log))")
+        model.closeSession(real)
+        check("Close on the card whose session its Claude runs types /exit", model.ghosttyLog.last == "clear the input, then type /exit in \(tty)",
+              model.ghosttyLog.last ?? "-")
+        AppModel.claudeSessionsInTest = [:]
+        model.closingTerminals[pid] = nil
+        model.exitWatchers.removeValue(forKey: pid)?.cancel()
+        model.sessions.removeAll { $0.id == real || $0.id == fake }
     }
 
     private static func neverStartedChecks(_ model: AppModel) {
