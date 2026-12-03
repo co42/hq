@@ -81,7 +81,7 @@ struct WhenPicker: View {
                         .labelsHidden()
                     Spacer(minLength: Space.sm)
                     Button("Set") { pick(custom) }
-                        .buttonStyle(.glassProminent)
+                        .mainButton()
                         .disabled(custom <= now)
                         .uiTestAnchor("when-set")
                 }

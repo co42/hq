@@ -54,7 +54,7 @@ struct FormButtons: View {
                 .keyboardShortcut(.cancelAction)
                 .uiTestAnchor("\(anchor)-cancel")
             Button(title, action: add)
-                .buttonStyle(.glassProminent)
+                .mainButton()
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!ready)
                 // Its anchor only while it's on: a test's click waits for it, as a user waits for the button to light (T-515).

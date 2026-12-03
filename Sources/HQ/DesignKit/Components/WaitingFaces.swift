@@ -56,7 +56,8 @@ struct WaitingFaces: View {
         // The system's toolbar glass height, as New, Projects and Reminders (T-927); its sides as far in as its top.
         .padding(.horizontal, max(Metric.lineGap, (Metric.toolbarGlass - Metric.sectionBarItem) / 2))
         .frame(height: max(Metric.toolbarGlass, Metric.sectionBarItem + 2 * Metric.lineGap))
-        .glassEffect(.regular.tint(Ink.needsYouGlass), in: Capsule())
+        .background(Ink.needsYouSolid, in: Capsule())
+        .glassEffect(.regular, in: Capsule())
         .fixedSize()
     }
 
