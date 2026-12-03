@@ -12,16 +12,9 @@ set -u
 setopt no_bg_nice
 here=${0:A:h:h}
 logs=/tmp/HQ-check
-# Two runs share the test copy and /tmp: one at a time. A lock whose run is gone is stale. build.sh --dev waits too.
-lock=/tmp/HQ-check.lock
-if ! mkdir $lock 2>/dev/null; then
-  owner=$(cat $lock/pid 2>/dev/null)
-  if [[ -n $owner ]] && kill -0 $owner 2>/dev/null; then echo "another tools/check.sh runs (pid $owner)"; exit 1; fi
-  rm -rf $lock && mkdir $lock
-fi
-print $$ >| $lock/pid
-trap 'rm -rf $lock' EXIT
-export HQ_CHECK_RUN=1
+# The machine to itself: it waits for the test runs and builds going on, and they wait for it (tools/lock.zsh).
+source $here/tools/lock.zsh
+test_lock exclusive "tools/check.sh${*:+ $*}"
 rm -rf $logs && mkdir -p $logs
 touch $logs/started
 skip=",${CHECK_SKIP:-},"

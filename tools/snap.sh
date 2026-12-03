@@ -12,6 +12,9 @@ app="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ"
 # SNAP_DIR: another folder for the images, and stores named after it, to run beside another run.
 shots=${SNAP_DIR:-/tmp/HQ-shots}
 tools=${0:A:h}
+# Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
+source $tools/lock.zsh
+test_lock shared "tools/snap.sh${SNAP_DIR:+ SNAP_DIR=$SNAP_DIR}${APP_SNAPSHOT_PAGES:+ APP_SNAPSHOT_PAGES=$APP_SNAPSHOT_PAGES}"
 rm -rf $shots && mkdir -p $shots
 
 # One pass: its own store (seed data only fills an empty store), its widths and modes.
