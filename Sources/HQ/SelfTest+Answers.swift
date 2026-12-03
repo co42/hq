@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import HQKit
 
 /// Answers through `hq hook --answer` (PLAN.md §6, Answers): real hook processes on the test copy's socket.
@@ -69,6 +69,29 @@ extension SelfTest {
                     && (input?["questions"] as? [Any])?.count == 2,
                   done.printed)
             check("an answer sent leaves nothing held", model.prompts.isEmpty && PromptWaits.shared.count == 0)
+        }
+
+        // Its face on a card, in who waits and its banner open its window on the form while HQ holds the prompt, else its terminal.
+        ask()
+        waiter = Waiter(request(id, "AskUserQuestion", question))
+        if await held(model, id) != nil {
+            let logged = model.ghosttyLog.count
+            model.closeModal()
+            model.openFace(id)
+            let card = model.modal == .session(id)
+            model.closeModal()
+            if let item = model.waitingItems.first(where: { $0.session?.id == id }) { model.focusWaiting(item) }
+            let waits = model.modal == .session(id)
+            model.closeModal()
+            model.openFromBanner(clicked: CACurrentMediaTime(), opens: "session:\(id)")
+            let banner = model.modal == .session(id) && AppModel.bannerOpened.last == "answer \(id)"
+            model.closeModal()
+            check("a waiting face (card, who waits) or banner opens its window on the prompt HQ holds, never its terminal (T-976)",
+                  card && waits && banner && model.ghosttyLog.count == logged, "card \(card), who waits \(waits), banner \(banner), \(model.ghosttyLog.suffix(1))")
+            if let prompt = model.prompt(of: id) { model.dropPrompt(prompt.id) }
+            _ = await waiter.exit(within: 3)
+            model.openFace(id)
+            check("with no prompt held, its face focuses its terminal", model.modal == nil && model.ghosttyLog.count > logged, "\(model.ghosttyLog.suffix(1))")
         }
 
         // Answered in the terminal: the tool runs, HQ ends the wait, the hook prints nothing, a late answer reaches nothing.

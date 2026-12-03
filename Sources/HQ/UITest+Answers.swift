@@ -110,6 +110,32 @@ extension UITest {
         model.closeModal()
     }
 
+    /// A real click on a waiting card's face opens its window on the question HQ holds, not its terminal.
+    static func answerFace(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55"
+        let question: [String: Any] = ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": false,
+                                                       "options": [["label": "Per upload", "description": ""], ["label": "Per part", "description": ""]]]]]
+        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", question))
+        await check("HQ holds the card's question", model.prompt(of: asks) != nil, within: 3)
+        guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
+              let index = grid.ids.firstIndex(of: asks), let card = collection.item(at: IndexPath(item: index, section: 0))?.view else {
+            return await check("the asking session's card", false)
+        }
+        card.scrollToVisible(card.bounds.insetBy(dx: 0, dy: -Driver.overlayClearance))
+        ui.window.layoutIfNeeded()
+        let local = NSPoint(x: Space.md + Metric.faceCard / 2, y: Space.md + Metric.faceCard / 2)
+        let point = card.convert(card.isFlipped ? local : NSPoint(x: local.x, y: card.bounds.height - local.y), to: nil)
+        let logged = model.ghosttyLog.count
+        await ui.click(point)
+        await ui.settle(0.3)
+        await tableCheck(ui, "a waiting card's face opens its window on the question, not its terminal",
+                         model.modal == .session(asks) && ui.anchor("answer-question-0") != nil && model.ghosttyLog.count == logged,
+                         "\(String(describing: model.modal)), \(model.ghosttyLog.suffix(1))")
+        if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
+        _ = await asking.exit(within: 3)
+        model.closeModal()
+    }
+
     /// A PermissionRequest for a hook to wait on.
     static func request(_ session: String, _ tool: String, _ input: [String: Any]) -> String {
         let event: [String: Any] = ["hook_event_name": "PermissionRequest", "session_id": session, "cwd": "/tmp", "tool_name": tool, "tool_input": input]
