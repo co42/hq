@@ -825,33 +825,6 @@ extension AppModel {
 
     // MARK: The grid
 
-    /// A card dragged to `index` of the grid's cards, the top-level sessions, as they show now. One Undo step.
-    func moveSession(_ id: String, to index: Int) {
-        var grid = gridRoots
-        guard let from = grid.firstIndex(where: { $0.id == id }) else { return }
-        let moving = grid.remove(at: from)
-        let at = min(max(index > from ? index - 1 : index, 0), grid.count)
-        guard at != from else { return }
-        grid.insert(moving, at: at)
-        let old = Dictionary(gridRoots.map { ($0.id, $0.order) }, uniquingKeysWith: { first, _ in first })
-        for (position, item) in grid.enumerated() {
-            var placed = item
-            placed.order = Double(position + 1)
-            put(placed)
-        }
-        registerUndo("Move Session") { model in model.restoreOrder(old) }
-    }
-
-    private func restoreOrder(_ orders: [String: Double]) {
-        let current = Dictionary(orders.keys.compactMap { session($0) }.map { ($0.id, $0.order) }, uniquingKeysWith: { first, _ in first })
-        for (id, order) in orders {
-            guard var item = session(id) else { continue }
-            item.order = order
-            put(item)
-        }
-        registerUndo("Move Session") { $0.restoreOrder(current) }
-    }
-
     /// Model › and Effort › reach a session that runs in a Ghostty terminal and waits for its next message: never one at
     /// work or asking something, where the keys would land in its queue or answer it (T-446).
     func canChangeRun(_ item: SessionItem) -> Bool {

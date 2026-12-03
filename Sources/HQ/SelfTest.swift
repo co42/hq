@@ -706,7 +706,7 @@ enum SelfTest {
               String(describing: model.session(id)?.status.state))
         let order = model.gridSessions.map(\.id)
         await undoStep(model)
-        model.moveSession(id, to: 0)
+        _ = model.placeSession(id, at: SessionPlace(parent: nil, before: model.gridRoots.first?.id))
         check("a card moves to where it's dropped", model.gridSessions.first?.id == id)
         model.undoManager?.undo()
         await expect("Undo puts the cards back", model.gridSessions.map(\.id) == order, "\(model.gridSessions.map { $0.id.prefix(4) })")

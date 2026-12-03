@@ -32,7 +32,7 @@ extension UITest {
     private static func openAfterPin(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         let name = "after the next header pinned and came back down, the open team at the grid's end"
         let next = PageSection.allCases[PageSection.allCases.firstIndex(of: .sessions)! + 1]
-        model.moveSession(lead, to: model.gridRoots.count)
+        _ = model.placeSession(lead, at: SessionPlace(parent: nil))
         await ui.settle(0.3)
         guard let scroll = collection.superview?.enclosingScrollView, let section = ui.anchorFrame("page-section:\(next.rawValue)") else {
             return await check("\(name): the page", false)
@@ -278,7 +278,7 @@ extension UITest {
         await tableCheck(ui, "and the card clicked is selected in the same click", model.selectedSession == first, model.selectedSession ?? "-")
 
         // At the grid's end, it floats over the next section, whatever the sections' order (T-929).
-        model.moveSession(lead, to: model.gridRoots.count)
+        _ = model.placeSession(lead, at: SessionPlace(parent: nil))
         let orders: [([PageSection], String)] = [(PageSection.allCases, ""), ([.files, .sessions, .pullRequests, .tasks], ", Sessions second")]
         for (order, name) in orders {
             model.sectionOrder = order
@@ -309,7 +309,7 @@ extension UITest {
     /// With the sections below folded, the page makes room past its end for the open card: its last row scrolls into view.
     private static func openCardFits(_ model: AppModel, _ ui: Driver, _ lead: String) async {
         model.folded = Set(PageSection.allCases.drop { $0 != .sessions }.dropFirst())
-        model.moveSession(lead, to: model.gridRoots.count)
+        _ = model.placeSession(lead, at: SessionPlace(parent: nil))
         // A big team, last on the grid: its card reaches past the page's end, and past the window's.
         for index in 0..<12 {
             model.put(SessionItem(id: String(format: "7ea70000-0000-4000-8000-%012d", index), customName: "Team row \(index + 1)",
