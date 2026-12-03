@@ -298,8 +298,6 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     var body: String = ""
     /// The note on disk; nil for sample data.
     var path: String?
-    /// The `list` key of a note from before one list (v16, T-471): the one-list move reads it, HQ never writes it.
-    var listKey: String?
 
     var key: String { "T-\(id)" }
 
@@ -362,7 +360,6 @@ extension TaskItem {
         modified = try c.decode(Date.self, forKey: .modified)
         body = try c.decodeIfPresent(String.self, forKey: .body) ?? ""
         path = try c.decodeIfPresent(String.self, forKey: .path)
-        listKey = try c.decodeIfPresent(String.self, forKey: .listKey)
     }
 }
 

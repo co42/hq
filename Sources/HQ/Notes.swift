@@ -37,7 +37,6 @@ extension AppModel {
         }
     }
 
-    /// Each scan first moves the two lists' notes to one list, once, after a backup (PLAN.md §5).
     func rescanVault() {
         guard let vault else { return }
         guard !vaultScanning else {
@@ -46,10 +45,9 @@ extension AppModel {
         }
         vaultScanning = true
         let cache = vaultCache
-        let backups = Store.backups, journal = Store.oneListJournal
         let started = Date.now
         Task {
-            let scanned = await Task.detached { Result { try vault.scanMigrating(cache, backups: backups, journal: journal) } }.value
+            let scanned = await Task.detached { Result { try vault.scan(cache) } }.value
             guard case .success(let result) = scanned else {
                 // Nothing changes: the tasks and files stay as last read, and nothing is written over.
                 if problem != .vaultUnreadable {
