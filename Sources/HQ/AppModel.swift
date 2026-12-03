@@ -550,6 +550,8 @@ final class AppModel {
     @ObservationIgnored var titleWatchers: [String: DispatchSourceFileSystemObject] = [:]
     /// Hook events that moved only a session's last activity, by session: not in `sessions` yet (`settleActivity`).
     @ObservationIgnored var activity: [String: Date] = [:]
+    /// A working session's latest tool, kept aside with its activity: put back on its next event (T-986).
+    @ObservationIgnored var heldTools: [String: SessionItem.HeldTool] = [:]
     /// Sessions whose transcript changed, read again in a moment.
     @ObservationIgnored var titleReads: Set<String> = []
     @ObservationIgnored var sessionSave: Task<Void, Never>?

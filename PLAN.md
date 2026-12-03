@@ -183,6 +183,8 @@ A user token pasted in Settings › Slack, kept in the Keychain (`io.github.co42
 | PreCompact → PostCompact | compacting → the previous state |
 | SessionEnd (`clear` too: see /clear), pid exit | ended |
 
+**A tool call costs nothing** (2026-12-03, T-986): one in a session already working changes only its last activity and the tool it runs, which shows nowhere until it asks for a permission (a Notification-only one names it, T-985). Both are kept aside (`activity`, `heldTools`), nothing stored or redrawn; the next event that changes the session takes the tool back.
+
 **Answered in the terminal** (2026-11-20, T-691): no hook says a question, a plan or a permission was answered, and an approved command runs with no tool event until it ends. While a session waits, HQ reads its Claude's record (`~/.claude/sessions/<pid>.json`, every 2 s, off the main thread, best effort): Claude writes `"status": "waiting"` while a dialog waits on the user; a known status other than waiting written after the wait began ends it: `busy` or `shell` (a command runs) to working (approved, answered), `idle` to idle (refused, the turn over); a status HQ doesn't know changes nothing. A record from before the wait answers nothing.
 
 Known gap: Esc or an interrupt with no record to read sends nothing, so the state holds until the next event. Cards show how long a state has lasted, so a stale one is visible.
