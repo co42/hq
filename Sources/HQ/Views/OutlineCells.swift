@@ -572,7 +572,7 @@ final class KeyCell: NSTextFieldCell {
 
 /// A task's card (2026-11-10, T-372): its first line (the face's slot, the outline's; status glyph, key, reminder, title,
 /// project and tags, then at its end the tasks blocking it, its links, its block's progress and its fold chevron), then a
-/// Blocked reason, and its description when shown. A story's big card is one line, its title first; folded, or its filter on,
+/// Blocked reason, and its description when shown. A story's header is one line, its title first; folded, or its filter on,
 /// its progress under it (T-962).
 final class TaskCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("task-cell")
@@ -581,7 +581,7 @@ final class TaskCell: NSTableCellView {
     /// Where the lines under the first start: after the face and the status glyph.
     static var titleX: CGFloat { faceSlot + Metric.glyphSlot + Space.sm }
 
-    /// A card's size: a subtask's line, a top-level task's taller line, a story's big card.
+    /// A card's size: a subtask's line, a top-level task's taller line, a story's header.
     enum Size { case line, root, big }
 
     /// Where a card's first line sits, from the card's top.
@@ -614,7 +614,7 @@ final class TaskCell: NSTableCellView {
             return top
         }
 
-        /// Under the rest: a big card's padding under what's under its line, else as much as above its line.
+        /// Under the rest: a story header's padding under what's under its line, else as much as above its line.
         var bottom: CGFloat { big && (story || reason || description) ? Metric.bigCardPadding : TaskCell.lineTop(size) }
     }
 
@@ -636,7 +636,7 @@ final class TaskCell: NSTableCellView {
 
     let glyph = GlyphButton()
     let title = TitleField()
-    /// The project after the key on a big card, after the title on a subtask in another project: a click picks it.
+    /// The project after the key on a story's header, after the title on a subtask in another project: a click picks it.
     let project = ProjectButton()
     /// The tags, as colored chips.
     let labels = LabelStripView()
@@ -791,7 +791,7 @@ final class TaskCell: NSTableCellView {
             + "\(task.status.title): click for the next status (⌘Return), ⌥-click to pick one"
             // An open story's progress, which its card no longer shows (T-962).
             + (big && !stack.story ? "\n" + flow.tally(of: id).summary : "")
-        // The project on a big card; on a subtask only when it isn't its parent's: one mark per meaning.
+        // The project on a story's header; on a subtask only when it isn't its parent's: one mark per meaning.
         let parent = model.taskTree.parent(of: id)
         let own = task.project.flatMap { project in parent.map { model.project(ofTask: $0) != project } ?? true ? project : nil }
         project.show(own, color: own.map { model.labelColor(.project, $0) }, inherited: false)

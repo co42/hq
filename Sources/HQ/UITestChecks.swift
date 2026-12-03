@@ -710,7 +710,7 @@ extension UITest {
         }
         if let listed = await row(plain.id) {
             let mark = listed.cell.reminderMark
-            // After the key, on the first line: before the title on a card, before the project on a big card.
+            // After the key, on the first line: before the title on a card, before the project on a story's header.
             let cell = listed.cell
             let placed = cell.stack.big ? abs(mark.frame.midY - cell.glyph.frame.midY) < 1 && (cell.project.isHidden || cell.project.frame.minX >= mark.frame.maxX)
                 : cell.title.frame.minX >= mark.frame.maxX
@@ -2486,7 +2486,7 @@ extension UITest {
     // MARK: Modal
 
     /// The row's look: group gaps, a hidden description's first line, the status menu, # completion, the modal's tags.
-    /// A top-level task is a one-line card until it has subtasks to show, then a story's big card (2026-12-01, T-864).
+    /// A top-level task is a one-line card until it has subtasks to show, then a story (2026-12-01, T-864).
     static func storyCards(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator) async {
         guard let loose = model.addTask(status: .todo, title: "Loose task with a title long enough to need the card's whole width, and more") else {
             return await check("a loose top-level task", false)
@@ -2555,15 +2555,17 @@ extension UITest {
         func even() -> Bool { let sides = padding(); return sides.count == 4 && sides.allSatisfy { abs($0 - Metric.bigCardPadding) < 0.5 } }
         let openHeight = 2 * TaskCell.lineTop(.big) + Metric.cardLine
         let foldedHeight = TaskCell.lineTop(.big) + Metric.cardLine + TaskCell.progressGap + Metric.storyProgress + Metric.bigCardPadding
-        await check("its first subtask makes it a story's big card, one line open: its title on the glyph's line, no progress, its padding even",
+        // One card, its tray: its header bare on it, no card of its own but a selection's or Blocked ring (T-991).
+        func bare() -> Bool { outline.cardsView.shapes.contains { $0.key == "tray:\(id)" } && shape().map { $0.kind == .flat && $0.ring != nil } ?? true }
+        await check("its first subtask makes it a story, one line open bare on its tray: its title on the glyph's line, no progress, its padding even",
                     coordinator.isBig(id) && abs(cardHeight() - openHeight) < 0.5 && titleOnFirstLine() && cell()?.storyHost == nil
-                    && cell()?.title.font == KitType.storyTitle.nsFont && even() && shape()?.radius == Radius.row + 4,
-                    "height \(cardHeight()) padding \(padding()) progress \(String(describing: cell()?.storyHost?.frame))")
+                    && cell()?.title.font == KitType.storyTitle.nsFont && even() && bare(),
+                    "height \(cardHeight()) padding \(padding()) progress \(String(describing: cell()?.storyHost?.frame)) shape \(String(describing: shape()))")
         await check("open, its glyph's tooltip says its progress", cell()?.glyph.toolTip?.hasSuffix("0 of 1 done") == true, "\(String(describing: cell()?.glyph.toolTip))")
         coordinator.toggleFold(id)
-        await check("folded: its progress under its line, its padding even on its four sides, its card in its tray",
-                    coordinator.isBig(id) && cell()?.storyHost != nil && outline.cardsView.shapes.contains { $0.key == "tray:\(id)" } && abs(cardHeight() - foldedHeight) < 0.5 && even(),
-                    "height \(cardHeight()) padding \(padding())")
+        await check("folded: its progress under its line, its padding even on its four sides, one tray and no card in it",
+                    coordinator.isBig(id) && cell()?.storyHost != nil && bare() && abs(cardHeight() - foldedHeight) < 0.5 && even(),
+                    "height \(cardHeight()) padding \(padding()) shape \(String(describing: shape()))")
         coordinator.toggleFold(id)
         await check("open again: one line", abs(cardHeight() - openHeight) < 0.5 && cell()?.storyHost == nil && even(), "height \(cardHeight()) padding \(padding())")
         func stepHeight() -> CGFloat {
@@ -2571,7 +2573,13 @@ extension UITest {
             return row < 0 ? 0 : outline.rect(ofRow: row).height - coordinator.gap(of: step.id)
         }
         await check("its subtask keeps a line's height", abs(stepHeight() - Metric.outlineRow) < 0.5, "height \(stepHeight())")
-        await check("its card slides to its new size with its row", outline.rowsInPlace && shape().map { abs($0.rect.maxY - outline.rect(ofRow: row()).maxY) < 0.5 } == true,
+        // Its tray's foot: its subtask's row and the tray's padding.
+        func trayFoot() -> CGFloat? {
+            let last = outline.row(forItem: coordinator.node(.task(step.id)))
+            return last < 0 ? nil : outline.rect(ofRow: last).maxY + Metric.storyTrayPadding
+        }
+        await check("its tray slides to its new size with its rows", outline.rowsInPlace && outline.cardsView.shapes.first { $0.key == "tray:\(id)" }
+                        .map { tray in trayFoot().map { abs(tray.rect.maxY - $0) < 0.5 } ?? false } == true,
                     within: 3)
         model.showDone = false
         model.setStatus(step.id, .done)
@@ -3389,20 +3397,20 @@ extension UITest {
             let row = index(id)
             return row >= 0 ? outline.view(atColumn: 1, row: row, makeIfNecessary: true) as? TaskCell : nil
         }
-        // The goal heads a tray, on its big card; the second step heads a tray inside it; the steps are cards in it.
+        // The goal heads a tray, its header bare on it; the second step heads a tray inside it; the steps are cards in it.
         await check("a top-level task with subtasks heads a block, a subtask with subtasks a block inside it",
               coordinator.plan.blocks.isSuperset(of: [goal.id, second.id]) && coordinator.plan.depth[goal.id] == 0 && coordinator.plan.depth[part.id] == 2)
         func storyCard(_ id: Int) -> NSRect? { outline.cardFrame(ofRow: index(id)) }
         func placed() -> Bool {
             guard let goalCard = storyCard(goal.id), let firstCard = storyCard(first.id), let partCard = storyCard(part.id) else { return false }
-            return firstCard.minX == goalCard.minX && partCard.minX >= firstCard.minX + Metric.subtaskIndent
-                && abs(goalCard.maxX - (outline.bounds.width - Metric.storyTrayPadding)) < 0.5
+            return firstCard.minX == goalCard.minX + Metric.subtaskIndent && partCard.minX >= firstCard.minX + Metric.subtaskIndent
+                && abs(goalCard.maxX - (outline.bounds.width - Metric.storyTrayPadding)) < 0.5 && abs(firstCard.maxX - goalCard.maxX) < 0.5
         }
-        await check("a story's own subtasks sit full width under its big card, a block's subtasks a level in; the cards reach the section's edge",
+        await check("a story's own subtasks sit a level in under its header, as a block's do; the cards reach the section's edge",
               placed(), "\(String(describing: storyCard(goal.id))) \(String(describing: storyCard(first.id))) \(String(describing: storyCard(part.id)))")
         await check("two trays and a raised card per task show behind the rows", outline.cardsView.shapes.filter { $0.kind == .tray }.count >= 2
               && outline.cardsView.shapes.contains { $0.kind == .card && abs($0.rect.minY - (storyCard(first.id)?.minY ?? -1)) < 0.5 })
-        await check("open, the goal's big card is one line: its subtasks show its progress (T-962)", cell(goal.id)?.storyHost == nil && cell(first.id)?.storyHost == nil)
+        await check("open, the goal's header is one line: its subtasks show its progress (T-962)", cell(goal.id)?.storyHost == nil && cell(first.id)?.storyHost == nil)
         // A block in a block: each card and tray sits its tray's padding inside it, on the right as on the left (T-445).
         if let piece = model.addSubtask(to: part.id, title: "A piece of the part") {
             await endUndoGroup(model)

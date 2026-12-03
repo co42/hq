@@ -128,7 +128,7 @@ struct OutlineSnapshot: Equatable {
     var expandable: Set<Int> = []
     /// Tasks with subtasks, shown or folded: their chevron shows.
     var foldable: Set<Int> = []
-    /// Stories: top-level tasks with subtasks to show, folded or not, or their filter on. Their big card has the filter
+    /// Stories: top-level tasks with subtasks to show, folded or not, or their filter on. Their header has the filter
     /// button (2026-11-12); the other top-level tasks are one-line cards (2026-12-01, T-864).
     var stories: Set<Int> = []
 
@@ -247,9 +247,9 @@ struct OutlineSnapshot: Equatable {
     func children(of parent: OutlineNode.Kind?) -> [OutlineNode.Kind] { children[parent] ?? [] }
 }
 
-/// Where each task's card sits: a story's big card, a block's tray when its subtasks show, and the space above
+/// Where each task's card sits: a block's tray when its subtasks show, a story's folded or not, and the space above
 /// each card: from the card before, the trays that close above it, and its own tray's padding. A subtask's card sits a
-/// level in from its parent's, but a story's own subtasks, under its big card (2026-11-10).
+/// level in from its parent's, a story's own too (2026-12-03, T-991).
 struct OutlinePlan: Equatable {
     /// A card's or a tray's edges: in from the outline's left, and in from the cards' right.
     struct Edges: Equatable {
@@ -260,13 +260,13 @@ struct OutlinePlan: Equatable {
     var gaps: [Int: CGFloat] = [:]
     /// 0 for a top-level task.
     var depth: [Int: Int] = [:]
-    /// Tasks whose subtasks show, and stories folded: each heads a tray (a folded story's holds its card alone, T-962).
+    /// Tasks whose subtasks show, and stories folded: each heads a tray, its header bare on it (a folded story's alone, T-991).
     var blocks: Set<Int> = []
-    /// Stories, on their big card; the list's other top-level tasks are one-line cards.
+    /// Stories, their header big on their tray; the list's other top-level tasks are one-line cards.
     var big: Set<Int> = []
     var cards: [Int: Edges] = [:]
     var trays: [Int: Edges] = [:]
-    /// Blocks whose header sits on its tray's edges, as its sibling cards do (a story's big card sits inside its tray).
+    /// Blocks whose header sits on its tray's edges, as its sibling cards do (a story's sits its padding inside, as top-level cards do).
     var flush: Set<Int> = []
     /// After the list's last task, the trays that close.
     var trailing: CGFloat = 0
@@ -307,8 +307,7 @@ struct OutlinePlan: Equatable {
                 trays[id] = slot
                 if nested { flush.insert(id) }
                 cards[id] = nested ? slot : Edges(left: slot.left + pad, right: slot.right + pad)
-                let indent = depth == 0 ? 0 : Metric.subtaskIndent
-                for kid in kids { visit(kid, depth: depth + 1, slot: Edges(left: slot.left + pad + indent, right: slot.right + pad)) }
+                for kid in kids { visit(kid, depth: depth + 1, slot: Edges(left: slot.left + pad + Metric.subtaskIndent, right: slot.right + pad)) }
                 pending += pad
             }
             for id in tops { visit(id, depth: top, slot: Edges()) }
@@ -692,7 +691,7 @@ final class TaskOutlineView: NSOutlineView {
         return last
     }
 
-    /// A block's tray, then a card for each task: the top-level ones big, a block's header on its tray alone.
+    /// A block's tray, then a card for each task but a block's header, bare on its tray.
     /// `lit`: the tasks related to the selected ones; the others fade (nil: nothing selected).
     private func storyShapes(lit: Set<Int>?) -> [CardShape] {
         guard let coordinator else { return [] }
@@ -724,9 +723,10 @@ final class TaskOutlineView: NSOutlineView {
                 let above = coordinator.plan.flush.contains(id) ? 0 : pad
                 let tray = NSRect(x: edges.left, y: card.minY - above, width: max(cardsRight - edges.left - edges.right, 0), height: bottom - card.minY + above)
                 trays.append(CardShape(rect: tray, radius: top ? Radius.card : Radius.row + 2, kind: .tray, key: "tray:\(id)"))
-                // A block's header sits on its tray, but a story's big card; selected, its header gets the ring too.
-                guard top || ring == .selected || ring == .kept || ring == .drop || ring == .blocked else { continue }
-                cards.append(CardShape(rect: coordinator.plan.flush.contains(id) ? card.insetBy(dx: 2, dy: 2) : card, radius: top ? Radius.row + 4 : Radius.row, kind: top && !flat ? .card : .flat, ring: ring, key: "card:\(id)"))
+                // A block's header, a story's too, sits bare on its tray (T-991); a ring takes its part of the tray, all of it folded.
+                guard let ring else { continue }
+                let head = NSRect(x: tray.minX, y: tray.minY, width: tray.width, height: (last == row ? tray.maxY : card.maxY) - tray.minY)
+                cards.append(CardShape(rect: head.insetBy(dx: 2, dy: 2), radius: (top ? Radius.card : Radius.row + 2) - 2, kind: .flat, ring: ring, key: "card:\(id)"))
             } else {
                 cards.append(CardShape(rect: card, radius: coordinator.isBig(id) ? Radius.row + 4 : Radius.row, kind: flat ? .flat : .card, ring: ring,
                                        key: "card:\(id)"))
@@ -966,10 +966,10 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     /// Where each task's card sits: made again when the rows or what's open change.
     private(set) var plan = OutlinePlan()
 
-    /// A story: its big card.
+    /// A story: its header big, on its tray.
     func isBig(_ id: Int) -> Bool { plan.big.contains(id) }
 
-    /// A card's size: a story's big card, a top-level task's taller line (2026-12-01, T-864), a subtask's line.
+    /// A card's size: a story's header, a top-level task's taller line (2026-12-01, T-864), a subtask's line.
     func size(of id: Int) -> TaskCell.Size { isBig(id) ? .big : plan.depth[id] == 0 ? .root : .line }
 
     /// A story folded, or its filter on: its progress shows under its line (T-962).

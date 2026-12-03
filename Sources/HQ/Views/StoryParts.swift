@@ -122,7 +122,7 @@ struct HoldPicker: View {
     }
 }
 
-/// A top-level task's progress on its big card: its subtasks by state in a bar, then how many are done, doing and blocked;
+/// A top-level task's progress on its header: its subtasks by state in a bar, then how many are done, doing and blocked;
 /// ready, the rest, needs no mark (2026-11-11).
 /// A task row's hosted SwiftUI part, with the task it was made for: the row makes it again only for another task (T-891).
 struct HostedRow: View {
