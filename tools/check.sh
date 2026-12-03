@@ -11,7 +11,8 @@ set -u
 # Background jobs at full priority: zsh nices them, and macOS then keeps them on the efficiency cores.
 setopt no_bg_nice
 here=${0:A:h:h}
-logs=/tmp/HQ-check
+# CHECK_LOGS: another folder for the logs, for tools/check-flow.sh's run of the gate itself.
+logs=${CHECK_LOGS:-/tmp/HQ-check}
 # The machine to itself: it waits for the test runs and builds going on, and they wait for it (tools/lock.zsh).
 source $here/tools/lock.zsh
 asked=$SECONDS
@@ -29,10 +30,14 @@ started=$SECONDS
 # Its own are its children and its test copies, which `open` starts under launchd. The path goes in the environment: on
 # awk's command line, the leftover check below would find it.
 copy="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ"
+# The test copies `open` starts aren't this run's children: their CPU time so far goes to `copies`, for the run's own CPU.
 ( while true; do
-    ps -A -o pid=,ppid=,%cpu=,comm= | COPY=$copy awk -v root=$$ '{ parent[$1] = $2; cpu[$1] = $3
-        name = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9.]+ /, "", name); if (name == ENVIRON["COPY"]) mine[$1] = 1 }
-      END { for (p in cpu) { q = p; while (q > 1 && q != root) q = parent[q]; if (q != root && !mine[p]) sum += cpu[p] } printf "%.2f\n", sum / 100 }'
+    ps -A -o pid=,ppid=,%cpu=,time=,comm= | COPY=$copy COPIES=$logs/copies awk -v root=$$ '{ parent[$1] = $2; cpu[$1] = $3; time[$1] = $4
+        name = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9.]+ +[0-9:.]+ /, "", name); if (name == ENVIRON["COPY"]) mine[$1] = 1 }
+      END { for (p in cpu) { q = p; while (q > 1 && q != root) q = parent[q]
+              if (q != root && !mine[p]) sum += cpu[p]
+              if (q != root && mine[p]) print p, time[p] >> ENVIRON["COPIES"] }
+            printf "%.2f\n", sum / 100 }'
     sleep 2
   done >| $logs/outside ) &
 sampler=$!
@@ -43,6 +48,8 @@ step() {
   local name=$1; shift
   order+=($name)
   if [[ $skip == *",$name,"* ]]; then print "SKIP  $name" >| $logs/$name.result; return 0; fi
+  # CHECK_FAIL=snap: that step fails at once, for tools/check-flow.sh.
+  [[ ",${CHECK_FAIL:-}," == *",$name,"* ]] && set -- false
   {
     local start=$SECONDS
     if "$@" >| $logs/$name.log 2>&1; then
@@ -53,8 +60,8 @@ step() {
   } &
   running+=($!)
 }
-# The steps started, not the sampler.
-collect() { wait $running; running=() }
+# The steps started, not the sampler: with none, a bare `wait` would wait for the sampler for ever (T-1042).
+collect() { (( ${#running} )) && wait $running; running=() }
 verdict() { [[ -f $logs/$1.result ]] && grep -q "^PASS\|^SKIP" $logs/$1.result }
 # The checks a step's log names as failed, a line each: "FAIL name: detail" up to its first ": ", a snapshot's page, a test
 # copy that ended early. Nothing for a step whose log names none (a lint, the build).
@@ -75,11 +82,12 @@ cd $here
 build=(./build.sh --dev)
 [[ $mode == fast ]] && build+=(--debug)
 step build $build
-step unit swift test --package-path HQKit --scratch-path ~/Library/Developer/HQ/kit-build
+step unit nice -n 10 swift test --package-path HQKit --scratch-path ~/Library/Developer/HQ/kit-build
 step grid-lint tools/grid-lint.sh
 step perf-lint tools/perf-lint.sh
 step io-lint tools/io-lint.sh
 step code-lint tools/code-lint.sh
+step flow tools/check-flow.sh
 collect
 if ! verdict build; then
   cat $logs/build.result; tail -20 $logs/build.log; exit 1
@@ -121,8 +129,17 @@ if (( SECONDS - started > budget )); then
   if (( busy >= cores / 4.0 )); then print "WARN  time: $(( SECONDS - started ))s, over the ${budget}s budget, with $load"
   else print "FAIL  time: $(( SECONDS - started ))s, over the ${budget}s budget ($load)"; failed=1; tally+=(time); fi
 fi
+# The run's own CPU (T-1037): its children's, from this shell's rusage, and its test copies' last sampled times. Over a
+# quarter of the cores on average, it warns.
+times >| $logs/times
+own=$(tail -1 $logs/times | awk '{ for (i = 1; i <= 2; i++) { split($i, t, "m"); sub(/s$/, "", t[2]); s += t[1] * 60 + t[2] } print s }')
+copies=$(awk '{ n = split($2, t, ":"); s = n == 3 ? t[1] * 3600 + t[2] * 60 + t[3] : t[1] * 60 + t[2]; if (s > m[$1]) m[$1] = s }
+  END { for (p in m) sum += m[p]; print sum + 0 }' $logs/copies 2>/dev/null || print 0)
+elapsed=$(( SECONDS - started ))
+used=$(( (own + copies) / (elapsed > 0 ? elapsed : 1.0) ))
+(( used > cores / 4.0 )) && printf 'WARN  cpu: %.1f of %d cores on average (%.0f CPU-s in %ds), over a quarter of them\n' $used $cores $(( own + copies )) $elapsed
 # The build's compiler warnings fail the run, each once by its file and line (not their source excerpts, nor build.sh's own).
-warnings=$(sed $'s/\e\\[[0-9;]*m//g' $logs/build.log | grep -E "^/.*: warning:" | sort -u)
+warnings=$(sed $'s/\e\\[[0-9;]*m//g' $logs/build.log 2>/dev/null | grep -E "^/.*: warning:" | sort -u)
 [[ -n $warnings ]] && { print "FAIL  warnings: $(print -r -- $warnings | wc -l | tr -d ' ') in the build ($logs/build.log):"; print -r -- $warnings | head -8 | sed 's/^/        /'; failed=1; tally+=("build warnings") }
 [[ -n $repairs ]] && { print "FAIL  the outline found $(print -r -- $repairs | awk '{n+=$1} END {print n}') defects at run time (outline.log):"; print -r -- $repairs | head -8 | sed 's/^/        /'; failed=1; tally+=("outline.log defects") }
 for log in uitest selftest snap; do grep -h -E "^(UITEST|SELFTEST|SNAPSHOT) (PASS|FAIL|[0-9]+ images)" $logs/$log.log 2>/dev/null | tail -1; done
@@ -171,7 +188,7 @@ if (( ${#left} )); then
     ps -o pid=,ppid=,etime=,command= -p ${(j:,:)left} | awk '{ printf "        pid %s, parent %s, running %s: ", $1, $2, $3; $1 = $2 = $3 = ""; sub(/^ +/, ""); print substr($0, 1, 160) }' }
 fi
 # The time budget starts once the lock is held: a wait for other runs isn't the gate's.
-print "TOTAL $(( SECONDS - started ))s ($mode)$( (( waited )) && print -n ", after ${waited}s waiting for the test lock")"
+print "TOTAL $(( SECONDS - started ))s ($mode), $(printf '%.1f' $used) cores$( (( waited )) && print -n ", after ${waited}s waiting for the test lock")"
 
 if (( ! failed )) && [[ $mode == release ]]; then
   tools/stamp.sh write

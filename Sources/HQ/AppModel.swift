@@ -745,9 +745,6 @@ final class AppModel {
 
     // MARK: Toolbar
 
-    /// "Wednesday 4 November".
-    var dateLine: String { now.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
-
     // MARK: The modal
 
     /// From the page or Next: a fresh modal. From inside it: pushed, so Back returns.

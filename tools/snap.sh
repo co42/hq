@@ -4,7 +4,8 @@
 #        APP_SNAPSHOT_PAGES=sessions,settings tools/snap.sh
 #        SNAP_PASSES=1 tools/snap.sh   one process for all, one pass after another
 #        SNAP_PARTS=3 tools/snap.sh    each width and mode in three passes side by side (two by default)
-#        SNAP_ORDER=1 tools/snap.sh    also 1504 light in one pass, each page after the page before it: one drawn otherwise fails
+#        SNAP_ORDER=1 tools/snap.sh    also 1504 light in one pass, each page after the page before it: one drawn otherwise fails,
+#                                  its sheet's fields and scroll offsets printed from both runs
 # Runs the binary directly: a foreground run (HQ_FOREGROUND=1) captures with screencapture, under your terminal's Screen Recording permission.
 # It runs beside your own HQ: a test run opens its window through Window › HQ. Exit code 1 when a page failed.
 set -u
@@ -36,12 +37,15 @@ else
   # APP_SNAPSHOT_WIDTHS=1200,756: a pass per width it names (T-901). Each width and mode in SNAP_PARTS passes, every
   # other page each: a page mostly waits for its sheet to open and its glass to settle, not for the CPU (T-993).
   parts=${SNAP_PARTS:-2}
-  for width in ${(s:,:)${APP_SNAPSHOT_WIDTHS:-1504,756}}; do
+  widths=(${(s:,:)${APP_SNAPSHOT_WIDTHS:-1504,756}})
+  for width in $widths; do
     for mode in light dark; do
       [[ -n ${APP_SNAPSHOT_MODES:-} && ,$APP_SNAPSHOT_MODES, != *,$mode,* ]] && continue
+      # No 756 dark: dark has no layout of its own (T-1037, Co 2026-12-03). SNAP_756_DARK=1 draws it.
+      [[ $width == 756 && $mode == dark && -z ${SNAP_756_DARK:-} ]] && continue
       for part in {1..$parts}; do
-        # Settings once, with the first pass.
-        pass $width-$mode-$part $width $mode $(( ${#pids} == 0 )) $part/$parts & pids+=($!); names+=($width-$mode-$part)
+        # Settings in each mode once, with its first pass at the first width.
+        pass $width-$mode-$part $width $mode $(( width == widths[1] && part == 1 )) $part/$parts & pids+=($!); names+=($width-$mode-$part)
       done
     done
   done
@@ -54,12 +58,20 @@ fi
 failed=0
 for i in {1..${#pids}}; do
   wait ${pids[$i]} || failed=1
-  cat $shots-${names[$i]}.log
+  # A sheet's fields, printed only for a page drawn otherwise (below).
+  grep -v "^SNAPSHOT SHEET " $shots-${names[$i]}.log
   grep -q "^SNAPSHOT done" $shots-${names[$i]}.log || { echo "SNAPSHOT FAIL pass ${names[$i]} ended without its last line"; failed=1; }
 done
 echo "SNAPSHOT $(command ls $shots/*.png 2>/dev/null | wc -l | tr -d ' ') images in $shots"
 # The screen locked: WebKit draws nothing, so those pages show their web page blank, which is no bug.
 blank=(${(f)"$(for name in $names; do grep -h "^SNAPSHOT BLANK " $shots-$name.log; done 2>/dev/null | sed -E 's|^SNAPSHOT BLANK .*/([^/]+)\.png:.*|\1|' | sort -u)"})
-(( ${#blank} )) && echo "WARN  locked: the screen was locked, so ${#blank} snapshots show their web page blank, as WebKit drew it: ${(j:, :)blank}"
-(( ${names[(Ie)order]} )) && { swift -O $tools/snap-order.swift $shots-order $shots || failed=1 }
+(( ${#blank} )) && echo "WARN  locked: the screen was locked, asleep or under its screen saver, so ${#blank} snapshots show their web page blank, as WebKit drew it: ${(j:, :)blank}"
+if (( ${names[(Ie)order]} )); then
+  order=$(swift -O $tools/snap-order.swift $shots-order $shots) || failed=1
+  print -r -- $order
+  # Where its sheet's fields were in each run: a field drawn otherwise, a form scrolled (T-1043).
+  for page in ${(f)"$(print -r -- $order | sed -nE 's/^SNAPSHOT FAIL ([^ ]+) .*/\1/p')"}; do
+    grep -h "^SNAPSHOT SHEET .*/$page.png:" $shots-*.log | sed "s|^SNAPSHOT SHEET $shots-order/|  one pass: |; s|^SNAPSHOT SHEET $shots/|  eight:    |"
+  done
+fi
 exit $failed

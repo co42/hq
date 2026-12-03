@@ -193,7 +193,7 @@ extension UITest {
     private static func leavesNoOldMarks(_ ui: Driver, _ find: PageFind) async {
         guard let searcher = find.web, let web = searcher.web, let sheet = ui.window.attachedSheet else { return await check("old marks: a web page", false) }
         let name = "typing word after word leaves no old mark painted: the page shows what a full repaint draws"
-        guard !UITest.skipLocked(name) else { return }
+        guard !UITest.skipHidden(name) else { return }
         // Behind the user's windows WebKit draws nothing: the page is drawn as if it showed.
         let drawsHidden = web.responds(to: Selector(("_setWindowOcclusionDetectionEnabled:")))
         if drawsHidden { web.setValue(false, forKey: "windowOcclusionDetectionEnabled") }
@@ -209,7 +209,7 @@ extension UITest {
             var last: Int?
             let deadline = Date.now.addingTimeInterval(10 * Driver.slowdown)
             while Date.now < deadline {
-                locked = locked || Snapshot.screenLocked
+                locked = locked || Snapshot.screenHidden
                 guard let image = await Snapshot.grab(ui.window) else {
                     seen.append(-1)
                     await ui.wait(0.2)
@@ -263,7 +263,9 @@ extension UITest {
             + "\(web.convert(web.bounds, to: nil)), \(web.url?.absoluteString ?? "no url")\(web.isLoading ? " loading" : "")"
         web.pageZoom = 1
         if drawsHidden { web.setValue(true, forKey: "windowOcclusionDetectionEnabled") }
-        guard !UITest.skipLocked(name, wasLocked: locked) else { return }
+        guard !UITest.skipHidden(name, wasHidden: locked) else { return }
+        // WebKit hid the page itself (on a screen it judges hidden): it paints nothing, so no mark is left to judge (T-1041).
+        if lost.contains(#""visibility":"hidden""#) { return skip(name, because: "WebKit hid the page and paints nothing: \(lost)") }
         await check(name,
                     marked.count == 2 && marked.allSatisfy { $0 > 100 } && stale.isEmpty,
                     "\(stale.count) pixels of old marks, first at \(stale.prefix(3)); marked \(marked); captures held \(seen); \(lost)\(page); \(Snapshot.whyNoCapture(ui.window))")

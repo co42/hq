@@ -37,6 +37,14 @@ extension SelfTest {
             model.filesSearch = "archived step"
             check("a search still finds it", onCards().contains(linked.id))
             model.filesSearch = ""
+            // T-1040: the card's foot holds it, "1 archived · Show", its rows and keys once shown.
+            let routed = { model.sectionRoutes(.files).contains(.file(linked.id)) }
+            let folded = model.fileLists.away.map(\.id).contains(linked.id) && !routed() && !model.foldsAtFive(.archivedFiles)
+            model.toggleExpanded(.archivedFiles)
+            let shown = routed()
+            model.toggleExpanded(.archivedFiles)
+            check("the Files card's foot holds it, its row and keys once shown, whole (T-1040)", folded && shown && !routed(),
+                  "folded \(folded), shown \(shown)")
         } else {
             check("files linked to a story", false)
         }

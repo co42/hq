@@ -78,9 +78,9 @@ extension UITest {
                 await ui.settle(0.3)
                 // Who waits breathes on its own glass in the toolbar: left out.
                 let faces = ui.anchorFrame("waiting").map { CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height).insetBy(dx: -2, dy: -2) }
-                guard !UITest.skipLocked(name) else { continue }
+                guard !UITest.skipHidden(name) else { continue }
                 guard let capture = await Snapshot.Strip(ui.window, strip), let base = await capture.pixels(except: faces) else {
-                    if !UITest.skipLocked(name) { await check(name, false, "no capture: \(Snapshot.whyNoCapture(ui.window))") }
+                    if !UITest.skipHidden(name) { await check(name, false, "no capture: \(Snapshot.whyNoCapture(ui.window))") }
                     continue
                 }
                 var worst = (count: 0, at: 0, pixels: base), missed = 0
@@ -89,12 +89,12 @@ extension UITest {
                 for step in 1...steps {
                     move(by: 1)
                     await ui.settle(0.05)
-                    locked = locked || Snapshot.screenLocked
+                    locked = locked || Snapshot.screenHidden
                     guard let pixels = await capture.pixels(except: faces) else { missed += 1; continue }
                     let count = base.differing(pixels)
                     if count > worst.count { worst = (count, step, pixels) }
                 }
-                if UITest.skipLocked(name, wasLocked: locked) { continue }
+                if UITest.skipHidden(name, wasHidden: locked) { continue }
                 let reached = (ui.anchorFrame("page-section:\(to.rawValue)")?.maxY ?? 0) - line
                 // Where it changed, and both captures beside the run's store.
                 var changed = ""
@@ -362,6 +362,23 @@ extension UITest {
         await ui.click(await ui.steadyAnchor("fold:waiting"))
         await ui.until(2) { ui.anchorFrame("group:waiting") == nil }
         await check("Hide folds them back into the line", model.prFilter == .active && drawn().isEmpty)
+        // T-1039: a dismissed PR folds into a line of its own, apart from what waits on others.
+        guard let review = model.reviewRequests.first(where: model.waitsForReview) else {
+            await check("a review waits in the seed", false)
+            return
+        }
+        model.dismissReview(review.url)
+        await ui.until(3) { ui.anchorFrame("fold:dismissed") != nil }
+        await check("a dismissed review folds into its own line, not into Waiting on others", ui.anchorFrame("pill:\(review.url)") == nil
+                    && ui.anchorFrame("group:dismissed") == nil && !(model.prInbox[.waiting] ?? []).joined().contains { $0.url == review.url })
+        await ui.click(await ui.steadyAnchor("fold:dismissed"))
+        await ui.until(2) { ui.anchorFrame("group:dismissed") != nil }
+        await check("its Show shows it as Dismissed above the line", ui.anchorFrame("pill:\(review.url)") != nil
+                    && (ui.anchorFrame("group:dismissed")?.minY ?? 0) > (ui.anchorFrame("fold:dismissed")?.maxY ?? .infinity))
+        await ui.click(await ui.steadyAnchor("fold:dismissed"))
+        await ui.until(2) { ui.anchorFrame("group:dismissed") == nil }
+        await check("Hide folds it back", ui.anchorFrame("pill:\(review.url)") == nil)
+        model.bringBackReview(review.url)
     }
 
     /// Under 900 pt a PR row's date and task key end its byline, left of its pill (T-961); wider, the date has its column.
@@ -463,7 +480,9 @@ extension UITest {
                     "scroll \(String(describing: ui.anchorFrame("card-scroll:files"))), card \(String(describing: ui.anchorFrame("card:files")))")
         await check("the card beside it takes its own height: no taller than its title, rows and foot, top-aligned (T-958)", {
             guard let files = ui.anchorFrame("card:files"), let artifacts = ui.anchorFrame("card:artifacts") else { return false }
-            let content = Metric.boxRow + Space.xs + CGFloat(min(model.listedArtifacts.count, PRCards.scrollsPast)) * Metric.itemRow + Metric.boxRow + Space.sm
+            // Its foot line too, with archived ones (T-1040): its hairline, a box row and its insets.
+            let foot = model.artifactLists.away.isEmpty ? 0 : 1 + Metric.boxRow + 2 * Space.xs
+            let content = Metric.boxRow + Space.xs + CGFloat(min(model.listedArtifacts.count, PRCards.scrollsPast)) * Metric.itemRow + Metric.boxRow + Space.sm + foot
             let beside = abs(files.minX - artifacts.minX) > 1
             return artifacts.height <= content + 1 && (!beside || (artifacts.height < files.height - 1 && abs(files.maxY - artifacts.maxY) < 1))
         }(), "files \(String(describing: ui.anchorFrame("card:files"))), artifacts \(String(describing: ui.anchorFrame("card:artifacts")))")
@@ -480,15 +499,18 @@ extension UITest {
         func scrolled() -> String { page.map { "offset \($0.contentView.bounds.minY) of \(($0.documentView?.frame.height ?? 0) - $0.contentView.bounds.height)" } ?? "no page" }
         let before = scrolled()
         let offset = page?.contentView.bounds.minY ?? 0
+        // What the page lacks of its end: a card under this one (Artifacts, stacked, with its foot) leaves some.
+        let short = page.map { ($0.documentView?.frame.height ?? 0) - $0.contentView.bounds.height - offset } ?? 0
         let button = ui.anchorFrame("show-more:files")
         await ui.click(fewer)
-        // Files is the page's last section (T-873): at the page's end the page keeps its end, Show More under the pointer.
+        // Files is the page's last section (T-873): at the page's end the page keeps its end, Show More under the pointer,
+        // moved by what the page lacked of its end.
         let atEnd = (page?.contentView.bounds.minY ?? 0) < offset - 1
         await check("Show Fewer folds the long card back to five, its top where it was, or at the page's end Show More where Show Fewer was",
                     !model.expandedCards.contains(.files) && ui.anchorFrame("card-scroll:files") == nil
-                    && (atEnd ? abs((ui.anchorFrame("show-more:files")?.midY ?? 0) - (button?.midY ?? .infinity)) < 1
+                    && (atEnd ? abs((ui.anchorFrame("show-more:files")?.midY ?? 0) - (button?.midY ?? .infinity) - short) < 1
                               : abs((ui.anchorFrame("card:files")?.maxY ?? 0) - top) < 1),
-                    "top \(top), now \(String(describing: ui.anchorFrame("card:files"))), button \(String(describing: button)) now \(String(describing: ui.anchorFrame("show-more:files"))); page before \(before), after \(scrolled())")
+                    "top \(top), now \(String(describing: ui.anchorFrame("card:files"))), button \(String(describing: button)) now \(String(describing: ui.anchorFrame("show-more:files"))); page before \(before), after \(scrolled()), \(short) short of its end")
 
         model.search = "Long list"
         await ui.settle(0.4)
@@ -796,8 +818,8 @@ extension UITest {
         await ui.settle(0.5)
         let foot = ui.window.frame.height - ui.window.contentLayoutRect.maxY
         let footName = "at rest the toolbar's foot shows no edge over the sky"
-        let image = Snapshot.screenLocked ? nil : await Snapshot.grab(ui.window)
-        if UITest.skipLocked(footName) {
+        let image = Snapshot.screenHidden ? nil : await Snapshot.grab(ui.window)
+        if UITest.skipHidden(footName) {
             // Nothing to judge.
         } else if let image {
             let above = pixel(image, x: 4, y: foot - 4), below = pixel(image, x: 4, y: foot + 4)

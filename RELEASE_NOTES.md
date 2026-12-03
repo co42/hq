@@ -1,5 +1,13 @@
 # Release notes
 
+## v21.2 · 2026-12-03 · Dismissed and archived fold on the foot (plugin 21.2)
+
+- Pull Requests: the PRs you dismissed fold on their own line at the card's foot, "N dismissed" with Show, out of Drafts and Waiting on others, until they change.
+- Files and Artifacts: those whose tasks are all archived fold into each card's foot, "N archived" with Show, instead of being found only by a search.
+- A description's editor holds its whole text: an empty last line stays in the box wherever the caret is, and the box shrinks as lines go.
+- `hq session clear` prints the id the session goes on under, and its old id still names it for edit, close, clear and link; `resume` and `--history` keep the conversation before /clear.
+- Under the hood: HQ's checks run in about 70 s instead of 100, with a quarter fewer snapshots; every SwiftUI part hosted in a row or card goes through one piece, which also redraws it at a new zoom.
+
 ## v21.1 · 2026-12-03 · One color system, questions survive a restart (plugin 21.1)
 
 - Colors: HQ has its own palette, Slate: cool blue-gray neutrals, one color per meaning (orange waits on you, green finished well, red broke, violet merged, your accent for selection, links and work in motion) and one recipe for every tint, readable in light, dark and Increase Contrast. Tags and projects in a status color moved to the nearest tag color; purple stays one.

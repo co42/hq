@@ -72,9 +72,6 @@ extension AppModel {
         return (teams.filter(waits) + teams.filter { !waits($0) }).flatMap { $0 }
     }
 
-    /// The running sessions in Focus ▸'s order.
-    var menuBarSessions: [SessionItem] { menuBarRows.map(\.session).filter(\.isRunning) }
-
     /// Before HQ quits: the editors' text by their rule, the open sheet closed, every prompt HQ holds handed to the next HQ
     /// (its hook asks it again; the terminal's dialog stays up), and the notifications, seen marks and sessions changed in
     /// the last second.

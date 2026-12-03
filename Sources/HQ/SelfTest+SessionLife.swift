@@ -124,6 +124,18 @@ extension SelfTest {
         check("session clear types /clear at its prompt, its input emptied first, and says it goes on under a new id on its card",
               model.ghosttyLog.count == log + 1 && model.ghosttyLog.last == "clear the input, then type /clear in /dev/ttys087"
               && (cleared["note"] as? String)?.hasPrefix("Clearing “Life idle”: its input emptied and /clear typed") == true, "\(model.ghosttyLog.suffix(1)) \(cleared)")
+        // T-1044: the command waits for the id it goes on under and prints it, or says where it shows.
+        let next = "c1a00007-0000-4000-8000-0000000000a7"
+        var asked = 0
+        let waited = AgentCLI.awaitClear(cleared, pause: 0) { id in
+            asked += 1
+            return id == idle ? (asked < 3 ? ["id": idle] : ["id": idle, "continuedAs": next]) : ["id": id, "name": "Life idle"]
+        }
+        check("hq session clear waits for the new id and prints it", cleared["clearing"] as? Bool == true && waited["id"] as? String == next
+              && (waited["note"] as? String)?.hasPrefix("Cleared “Life idle”: it goes on as c1a00007 on the same card") == true, "\(waited)")
+        let never = AgentCLI.awaitClear(cleared, pause: 0) { _ in ["id": idle] }
+        check("one whose Claude doesn't start again says where its new id will show", never["id"] as? String == idle
+              && (never["note"] as? String)?.contains("hq session show c1a00007 names its new id") == true, "\(never)")
         log = model.ghosttyLog.count
         let asks = failure(agent("session clear", ["session": String(asking.prefix(8)), "_session": lead]))
         check("one that waits on the user is refused, saying why", asks?.code == "invalid" && asks?.message.contains("At its prompt only") == true, asks?.message ?? "-")

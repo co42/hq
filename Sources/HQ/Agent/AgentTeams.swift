@@ -26,7 +26,8 @@ extension AgentCommands {
             parent = caller
         }
         let role = try args.string("role").map { try findRole($0, model).name }
-        let history = try args.string("history").map { try findSession($0, model, for: "--history") }
+        // A cleared id names the conversation before /clear, which --history starts with (T-1044).
+        let history = try args.string("history").map { try findSession($0, model, for: "--history", followingClear: false) }
         let review = pr.flatMap { model.githubItem($0) ?? .unfetched($0) }
         let repoFolder = review.flatMap { item in
             (model.project(ofRepo: item.repo).flatMap { model.links(of: $0).folder }.map { ($0 as NSString).expandingTildeInPath } ?? model.clone(of: item.repo))
@@ -106,9 +107,14 @@ extension AgentCommands {
     }
 
     /// A session by its id, the start of it (6 characters or more), or its name. Not found: the error lists the open ones.
-    static func findSession(_ raw: String, _ model: AppModel, for option: String) throws -> SessionItem {
+    static func findSession(_ raw: String, _ model: AppModel, for option: String, followingClear: Bool = true) throws -> SessionItem {
         let ref = raw.trimmingCharacters(in: .whitespaces)
-        if let found = model.session(ref) ?? (ref.count >= 6 ? model.session(prefix: ref) : nil) { return found }
+        if let found = model.session(ref) ?? (ref.count >= 6 ? model.session(prefix: ref) : nil) {
+            // The id of a conversation /clear ended names the session that goes on after it (T-1044).
+            guard followingClear, let live = model.continuing(found.id) else { return found }
+            AgentRouter.warn("\(found.id.prefix(8)) was cleared: “\(live.name)” goes on as \(live.id.prefix(8)), which this acts on")
+            return live
+        }
         let named = model.sessions.filter { $0.name.caseInsensitiveCompare(ref) == .orderedSame }
         let open = named.filter { $0.closedAt == nil }
         if open.count == 1 { return open[0] }

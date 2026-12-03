@@ -118,13 +118,13 @@ enum Snapshot {
         let pr = "https://github.com/acme/registry/pull/418"
         return [
             Page(name: "cockpit") { reset($0) },
-            // A review dismissed, under All: "Dismissed" in Waiting on others, no orange (T-693), its fold line saying Hide;
+            // A review dismissed, under All: "Dismissed" in its own group, no orange (T-693, T-1039), each fold saying Hide;
             // the image-sync stack open and the drafts shown (T-961).
             Page(name: "cockpit-dismissed") { model in
                 reset(model)
                 model.prFilter = .all
                 model.openStacks = ["https://github.com/acme/image-sync/pull/80"]
-                model.expandedCards = [.drafts]
+                model.expandedCards = [.drafts, .dismissed]
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
             },
             // The Projects filter on (T-863): Registry and CDN hidden, the count shown beside the glyph, on its own glass (T-927).
@@ -801,9 +801,7 @@ enum Snapshot {
             // A sleeping display gives a capture nothing.
             var activity: IOPMAssertionID = 0
             IOPMAssertionDeclareUserActivity("Snapshots" as CFString, kIOPMUserActiveLocal, &activity)
-            var awake: IOPMAssertionID = 0
-            IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                                        IOPMAssertionLevel(kIOPMAssertionLevelOn), "Snapshots" as CFString, &awake)
+            keepScreenAwake("Snapshots")
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             await until(5) { mainWindow != nil }
             await ready()
@@ -846,8 +844,8 @@ enum Snapshot {
                         await holdRepeating()
                         if page.capture == .sheet, main.attachedSheet == nil { fail("\(path): its sheet never opened") }
                         if goneShown != gone { fail("\(path): its sheet shows This Item Is Gone") }
-                        // WebKit draws nothing while the screen is locked: snap.sh ends with one WARN naming these.
-                        if screenLocked, showsWeb(main) { print("SNAPSHOT BLANK \(path): the screen is locked, its web page drew nothing") }
+                        // WebKit draws nothing while the screen is locked or hidden: snap.sh ends with one WARN naming these.
+                        if screenHidden, showsWeb(main) { print("SNAPSHOT BLANK \(path): the screen is locked or hidden, its web page drew nothing") }
                         switch page.capture {
                         case .window:
                             if env["APP_DEBUG_TOOLBAR"] == "1" { debugToolbar(main, "\(page.name) \(Int(size.width))") }
@@ -865,11 +863,11 @@ enum Snapshot {
                 }
             }
 
-            // APP_SNAPSHOT_SETTINGS=0: a pass that leaves Settings to another.
+            // APP_SNAPSHOT_SETTINGS=0: a pass that leaves Settings to another. Settings in this pass's modes.
             if only == nil && env["APP_SNAPSHOT_SETTINGS"] != "0" || only?.contains("settings") == true {
                 openSettings()
                 await until { settingsWindow(besides: main) != nil }
-                for mode in ["light", "dark"] {
+                for mode in modes {
                     appearance(mode)
                     for tab in SettingsTab.allCases {
                         model.settingsTab = tab
@@ -930,18 +928,23 @@ enum Snapshot {
     /// Animations that repeat for ever (a card's breath at its peak, a face's sway, a spinner) held at one point, then drawn:
     /// a page draws the same every run.
     private static func holdRepeating() async {
+        var held = false
         func hold(_ layer: CALayer) {
             for key in layer.animationKeys() ?? [] {
                 guard let animation = layer.animation(forKey: key), animation.repeatCount == .infinity else { continue }
+                let end = animation.beginTime + animation.duration
+                guard layer.speed != 0 || layer.timeOffset != end else { continue }
                 layer.speed = 0
-                layer.timeOffset = animation.beginTime + animation.duration
+                layer.timeOffset = end
+                held = true
             }
             layer.sublayers?.forEach(hold)
         }
         for window in NSApp.windows where window.isVisible {
             if let layer = window.contentView?.superview?.layer ?? window.contentView?.layer { hold(layer) }
         }
-        await Driver.holdStill(2, drawn: true)
+        // Drawn again only when an animation was held: else the page is as ready() left it.
+        if held { await Driver.holdStill(2, drawn: true) }
     }
 
     private static func until(_ seconds: Double = 2, _ done: () -> Bool) async {
@@ -999,6 +1002,7 @@ enum Snapshot {
         if let sheet = window.attachedSheet, sheet.frame.width > window.frame.width + 0.5 || sheet.frame.height > window.frame.height + 0.5 {
             fail("\(path): the sheet (\(Int(sheet.frame.width)) × \(Int(sheet.frame.height))) is bigger than its window (\(Int(window.frame.width)) × \(Int(window.frame.height)))")
         }
+        if let sheet = window.attachedSheet, let root = sheet.contentView { logSheet(sheet, root, path) }
         if Store.background {
             // A window's capture includes its sheet.
             let overlay = window.attachedSheet != nil ? nil : NSApp.windows
@@ -1019,6 +1023,19 @@ enum Snapshot {
         try? shot.run()
         shot.waitUntilExit()
         if FileManager.default.fileExists(atPath: path) { print("SNAPSHOT \(path)") } else { fail("\(path): the capture failed") }
+    }
+
+    /// A sheet's text fields and scroll views where they are, and its keyboard: snap.sh prints them for a page drawn otherwise (T-1043).
+    private static func logSheet(_ sheet: NSWindow, _ root: NSView, _ path: String) {
+        func box(_ view: NSView) -> String {
+            let frame = view.convert(view.bounds, to: nil)
+            return "\(frame.minX.formatted()),\(frame.minY.formatted()) \(frame.width.formatted())×\(frame.height.formatted())"
+        }
+        let fields = views(NSTextField.self, in: root).filter(\.isEditable).map { "field \(box($0))" }
+        let scrolls = views(NSScrollView.self, in: root).map { "scroll \(box($0)) at \($0.contentView.bounds.minY.formatted()) of \(($0.documentView?.frame.height ?? 0).formatted())" }
+        let keys = sheet.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        let parts = fields + scrolls
+        print("SNAPSHOT SHEET \(path): \(parts.isEmpty ? "no field or scroll view" : parts.joined(separator: ", ")), keys \(keys)")
     }
 
     /// The grid's probes; zoomed sizes leave the 4 pt grid on purpose, so a zoomed file is checked for areas within areas only.
@@ -1054,9 +1071,21 @@ enum Snapshot {
         }
     }
 
-    /// The user's screen is locked: a window capture fails, or shows its web pages blank, WebKit hiding them.
-    static var screenLocked: Bool {
+    /// The user's screen is locked, asleep or under its screen saver: a window capture fails, or shows its web pages blank,
+    /// WebKit hiding them (T-1041).
+    static var screenHidden: Bool {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+            || CGDisplayIsAsleep(CGMainDisplayID()) != 0
+            // The test window's own display, often the second screen (T-1041).
+            || NSApp.windows.contains { $0.isVisible && ($0.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { CGDisplayIsAsleep($0) != 0 } == true }
+            || !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.ScreenSaver.Engine").isEmpty
+    }
+
+    /// Keeps the display awake and its screen saver off while a test copy captures windows: a sleeping display gives a capture nothing.
+    static func keepScreenAwake(_ reason: String) {
+        var awake: IOPMAssertionID = 0
+        IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                                    IOPMAssertionLevel(kIOPMAssertionLevelOn), reason as CFString, &awake)
     }
 
     /// A web page shows in the window or its sheet.

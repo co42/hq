@@ -42,15 +42,18 @@ if [[ " $* " != *" --dev "* ]]; then
   fi
 fi
 build=(swift build -c $config --package-path "$here")
-# The release test copy compiles file by file, in parallel and incrementally: 35 s cold against 110 s for one whole module,
-# which keeps tools/check.sh under its 2 minutes after a large change. Your HQ keeps the whole-module build. Only SwiftPM's
-# native build system takes the flag, and it warns it's deprecated: that one warning is left out.
+# A test copy's build yields the CPU to your apps (nice 10): as fast on a free machine (T-1037).
+[[ " $* " == *" --dev "* ]] && build=(nice -n 10 $build)
+# The release test copy compiles file by file, in parallel: 60 s cold against 180 s for one whole module. Your HQ keeps
+# the whole-module build. SwiftPM passes no -incremental in release, so a one-line edit recompiled every file (30 s):
+# with it, 5 s (T-1037). Only SwiftPM's native build system builds file by file, and it warns it's deprecated: that one
+# warning is left out.
 if [[ " $* " == *" --dev "* && $config == release ]]; then
   scratch="${HQ_BUILD_DIR:-$HOME/Library/Developer/$name/gate-build}"
-  build+=(--build-system native -Xswiftc -no-whole-module-optimization)
+  build+=(--build-system native -Xswiftc -no-whole-module-optimization -Xswiftc -incremental)
 fi
 build+=(--scratch-path "$scratch")
-$build 2>&1 | grep -E "error|warning|Build complete" | grep -v -e "^\[" -e "--build-system native. has been deprecated" || true
+$build 2>&1 | grep -E "error|warning|Build complete" | grep -v -e "^\[" -e "--build-system native. has been deprecated" -e "ignoring -incremental" || true
 bin="$scratch/$config/$name"
 [[ -x "$bin" ]] || { echo "build failed"; exit 1; }
 # swift build can report success while an edited file failed to compile: a second build shows its errors. With none,

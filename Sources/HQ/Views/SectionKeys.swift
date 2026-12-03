@@ -159,8 +159,8 @@ extension AppModel {
     /// show in its open stack and alone in its group, T-961).
     func sectionRoutes(_ section: PageSection) -> [ModalRoute] {
         let cards: [RowCard] = switch section {
-        case .pullRequests: [.replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts]
-        case .files: [.files, .artifacts]
+        case .pullRequests: [.replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed]
+        case .files: [.files, .archivedFiles, .artifacts, .archivedArtifacts]
         case .sessions, .tasks: []
         }
         var seen = Set<String>()

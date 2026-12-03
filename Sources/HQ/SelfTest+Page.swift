@@ -58,8 +58,8 @@ extension SelfTest {
               "folded \(folded), open \(open)")
         model.expandedCards = []
         // T-972: drafts and Waiting on others open whole from the card's foot, so they offer no Show N More.
-        check("Waiting on others and drafts, opened from the foot, offer no Show N More; the other groups do",
-              !model.foldsAtFive(.waiting) && !model.foldsAtFive(.drafts) && model.foldsAtFive(.review) && model.foldsAtFive(.fix))
+        check("Waiting on others, drafts, the dismissed and the archived, opened from the foot, offer no Show N More; the other groups do",
+              !model.foldsAtFive(.waiting) && !model.foldsAtFive(.drafts) && !model.foldsAtFive(.dismissed) && !model.foldsAtFive(.archivedArtifacts) && model.foldsAtFive(.review) && model.foldsAtFive(.fix))
 
         // Stacked PRs (T-570): image-sync #80 to #85, each on the one before, together where #82 sat, base first.
         let pr = { (n: Int) in ModalRoute.github("https://github.com/acme/image-sync/pull/\(n)").selectionKey }

@@ -13,7 +13,8 @@ extension UITest {
         for height in [frame.height, 640] as [CGFloat] {
             ui.window.setFrame(NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height), display: true)
             await ui.settle(0.4)
-            let tall = "window \(Int(height)) pt tall"
+            // The window's own height depends on the screen: its name doesn't (T-1046).
+            let tall = height == frame.height ? "the window at its own height" : "window \(Int(height)) pt tall"
 
             model.beginStart()
             await ui.until(3) { editor(ui) is MarkdownEditor.EditorTextView }

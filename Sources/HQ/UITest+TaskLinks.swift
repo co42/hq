@@ -19,7 +19,8 @@ extension UITest {
     /// T-1030: the user points at HQ from Ghostty without clicking it; its tooltips show there, on the page and in a
     /// PR's window, as a failed PR's names its failing checks. A test copy is never the active app.
     private static func tipsWhileBehind(_ model: AppModel, _ ui: Driver) async {
-        await check("HQ is behind another app", !NSApp.isActive)
+        // A front run's copy is the active app: only a background run is behind another.
+        if Store.background { await check("HQ is behind another app", !NSApp.isActive) } else { skip("HQ is behind another app", because: "a front run's copy is the active app") }
         await check("the page's tooltips show while HQ is behind", ui.window.allowsToolTipsWhenApplicationIsInactive)
         guard let pr = model.github?.items.first(where: { $0.checks == .failed && model.failingChecks($0)?.isEmpty == false }) else {
             return await check("a PR whose failing checks were read", false)
@@ -247,9 +248,13 @@ extension UITest {
         for (index, step) in steps.enumerated() {
             var offsets = [page.contentView.bounds.origin.y]
             key(step.0, step.1)
-            // Every turn of the run loop for a moment: where the window is scrolled, and the editor's own box.
-            let until = Date.now.addingTimeInterval(0.35)
-            while Date.now < until {
+            // Every turn of the run loop for a moment: where the window is scrolled, and the editor's own box; done once
+            // both held still a tenth of a second, past the first 0.15 s.
+            let start = Date.now, until = start.addingTimeInterval(0.35)
+            var still = start, last = (page.contentView.bounds.origin.y, box.contentView.bounds.origin.y)
+            while Date.now < until, Date.now.timeIntervalSince(start) < 0.15 || Date.now.timeIntervalSince(still) < 0.1 {
+                let now = (page.contentView.bounds.origin.y, box.contentView.bounds.origin.y)
+                if now != last { (last, still) = (now, .now) }
                 offsets.append(page.contentView.bounds.origin.y)
                 boxScrolled = max(boxScrolled, abs(box.contentView.bounds.origin.y))
                 try? await Task.sleep(for: .milliseconds(4))

@@ -338,6 +338,12 @@ extension AppModel {
         return sessions.filter { $0.cardID == item.cardID && $0.isRunning && $0.started > item.started }.max { $0.started < $1.started }?.id ?? id
     }
 
+    /// The session going on after /clear ended this one, nil while it runs or when nothing continues it.
+    func continuing(_ id: SessionItem.ID) -> SessionItem? {
+        let current = currentID(of: id)
+        return current == id ? nil : session(current)
+    }
+
     func currentPlace(_ place: SessionPlace) -> SessionPlace {
         SessionPlace(parent: place.parent.map(currentID), before: place.before.map(currentID), after: place.after.map(currentID))
     }
@@ -744,10 +750,13 @@ extension AppModel {
         return before != (item.model, item.effort, item.contextTokens)
     }
 
-    /// At most one read a second while Claude writes.
+    /// The time between two reads of a transcript while Claude writes: shorter in the self-test.
+    static var transcriptReadGap: TimeInterval = 1
+
+    /// At most one read every `transcriptReadGap` while Claude writes.
     private func transcriptChanged(_ id: String) {
         guard titleReads.insert(id).inserted else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.transcriptReadGap) { [weak self] in
             guard let self else { return }
             titleReads.remove(id)
             guard let item = session(id), item.isRunning, let path = item.transcriptPath else {
