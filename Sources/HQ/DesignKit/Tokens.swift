@@ -27,11 +27,18 @@ enum Ink {
         }
     }
 
-    /// The accent the person chose for their Mac: selection, links, toggles.
+    /// The accent the person chose for their Mac: selection, links, a window's main button.
     static let accent = Color.accentColor
-    /// The accent by the recipe: its text, and the fill of a control that is on.
+    /// The accent by the recipe: its text.
     static let accentTint = Role(.controlAccentColor)
     static let accentText = accentTint.text
+    /// A control that is on, in gray as macOS draws the accent in a background window (T-1005, Co): a section's toggle
+    /// on `on` with `onText`; a small toggle (a story's, a card's, a team's, the Projects count) on `onFill`, in primary.
+    static let onNS = Palette.on.ns
+    static let on = Color(nsColor: onNS)
+    static let onText = Color(nsColor: Recipe.contrasting(onNS))
+    static let onFillNS = Recipe.fill(Palette.gray.ns)
+    static let onFill = Color(nsColor: onFillNS)
     /// Text and symbols on an accent fill.
     static let onAccent = Color(nsColor: onAccentNS)
     static let onAccentNS = NSColor.alternateSelectedControlTextColor
@@ -122,8 +129,6 @@ enum Ink {
     /// The edge of the card a new task is typed in: dashed, a card not made yet (2026-11-10).
     static let newCardLineNS = dynamic("newCardLine", light: gray(0, 0.2), dark: gray(1, 0.22), lightHigh: gray(0, 0.45), darkHigh: gray(1, 0.5))
     static let newCardLine = Color(nsColor: newCardLineNS)
-    /// A card's control that is on: a task's description shown.
-    static let markOnNS = NSColor.controlAccentColor.withAlphaComponent(0.14)
     /// A line between rows in a card, inset from the text.
     static let rowRuleNS = dynamic("rowRule", light: gray(0, 0.06), dark: gray(1, 0.06), lightHigh: gray(0, 0.2), darkHigh: gray(1, 0.24))
     static let rowRule = Color(nsColor: rowRuleNS)
@@ -167,8 +172,6 @@ enum Ink {
     static func skyOpacity(_ scheme: ColorScheme) -> Double { scheme == .dark ? 0.3 : 0.24 }
     /// A card or a row under a dragged item.
     static let dropFill = Color.accentColor.opacity(0.14)
-    /// The Projects button's count of projects shown while it filters (T-927): a filter, not a notification.
-    static let filterFill = Color.accentColor.opacity(0.16)
     /// A selected outline row: a tint that keeps text colors, gray when the outline isn't focused.
     /// Text and marks in AppKit rows: primary, secondary, tertiary (decoration only), and the accent.
     static let textNS = NSColor.labelColor

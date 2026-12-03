@@ -47,6 +47,8 @@ nonisolated enum Palette {
     static let marker = Tone(0xF9D544, 0xF6D653, 0xEAC503, 0xFFE272)
     /// The warm sky's third color, between attention and pink.
     static let coral = Tone(0xE77B60, 0xFF9277, 0xCC6349, 0xFFAC97)
+    /// A control that is on: a slate gray, as macOS draws the accent in a background window; white text reads on it.
+    static let on = Tone(0x6E7480, 0x5E636E, 0x4E535D, 0x4E535D)
 
     /// The label hues: a name's color, with no meaning.
     static let blue = Tone(0x4E90D2, 0x73B0EE, 0x2F72B1, 0x8FC6FF)
@@ -119,6 +121,14 @@ nonisolated enum Recipe {
             var color = mark
             appearance.performAsCurrentDrawingAppearance { color = (mark.usingColorSpace(.sRGB) ?? mark).withAlphaComponent(amount(Look.Mode(appearance))) }
             return color
+        }
+    }
+
+    /// White or primary text, whichever reads on `fill` (4.5:1, 7:1 with Increase Contrast).
+    static func contrasting(_ fill: NSColor) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let mode = Look.Mode(appearance)
+            return SRGB(hex: 0xFFFFFF).contrast(with: fill.srgb(in: appearance)) >= (mode.high ? 7 : 4.5) ? .white : .labelColor
         }
     }
 

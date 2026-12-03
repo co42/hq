@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The toolbar's Projects button (DESIGN.md §3, T-863, T-910): a click opens the Projects popover, which stays open while
 /// projects are picked. On a glass capsule of its own, the system's size, its glyph at one size and place in every state
-/// (T-927): at rest the glyph alone; while it filters, the accent glyph and how many show in an accent capsule, or the one
+/// (T-927): at rest the glyph alone; while it filters, how many show on a gray capsule (on, T-1005), or the one
 /// project's name.
 struct ProjectsButton: View {
     @Environment(AppModel.self) private var model
@@ -18,23 +18,23 @@ struct ProjectsButton: View {
         Button { model.projectsOpen.toggle() } label: {
             HStack(spacing: Space.sm) {
                 KitIcon.project.image(Metric.iconToolbar)
-                    .foregroundStyle(label == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(Ink.accentText))
+                    .foregroundStyle(.primary)
                     .uiTestAnchor("projects-glyph")
                 switch label {
                 case .count(let shown):
                     Text("\(shown)")
                         .kitType(.titleStrong)
                         .monospacedDigit()
-                        .foregroundStyle(Ink.accentText)
+                        .foregroundStyle(.primary)
                         .padding(.horizontal, Space.sm)
                         .frame(minWidth: Metric.chipHeight, minHeight: Metric.chipHeight)
-                        .background(Capsule().fill(Ink.filterFill))
+                        .background(Capsule().fill(Ink.onFill))
                 case .one(let name):
                     Text(name)
                         .kitType(.titleStrong)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .foregroundStyle(Ink.accentText)
+                        .foregroundStyle(.primary)
                         .frame(maxWidth: Metric.projectsLabel)
                 case nil:
                     EmptyView()
@@ -162,7 +162,7 @@ struct ProjectsPicker: View {
                     Text("Show All").kitType(.title).foregroundStyle(model.projectFilter.isFiltering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 case .project(let row):
                     (row.shown ? KitIcon.checked : KitIcon.unchecked).image
-                        .foregroundStyle(row.shown ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(row.shown ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                     LabelDot(color: row.isDefault ? .gray : model.labelColor(.project, row.name))
                     Text(row.name).kitType(.title).lineLimit(1).truncationMode(.tail)
                     // A hidden project says what waits there, and only there (T-863, Co).

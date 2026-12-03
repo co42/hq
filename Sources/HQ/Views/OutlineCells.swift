@@ -820,13 +820,13 @@ final class TaskCell: NSTableCellView {
             filterShown = filtered
             filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark)
         }
-        filter.contentTintColor = filtered ? Ink.accentNS : Ink.secondaryTextNS
-        filter.layer?.backgroundColor = filtered ? Ink.markOnNS.cgColor : nil
+        filter.contentTintColor = filtered ? Ink.textNS : Ink.secondaryTextNS
+        filter.layer?.backgroundColor = filtered ? Ink.onFillNS.cgColor : nil
         filter.toolTip = filtered ? "Showing only its Blocked and doing tasks: click to show all" : "Show only its Blocked and doing tasks"
         filter.setAccessibilityLabel(filter.toolTip ?? "")
         note.isHidden = task.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        note.contentTintColor = shownDescription ? Ink.accentNS : Ink.secondaryTextNS
-        note.layer?.backgroundColor = shownDescription ? Ink.markOnNS.cgColor : nil
+        note.contentTintColor = shownDescription ? Ink.textNS : Ink.secondaryTextNS
+        note.layer?.backgroundColor = shownDescription ? Ink.onFillNS.cgColor : nil
         note.toolTip = shownDescription ? "Hide the description (⇧Return)" : "Show the description (⇧Return)"
         note.setAccessibilityLabel(note.toolTip ?? "")
         links.show(LinkTokensView.tokens(model.outputs(ofTask: id).filter { $0.taskID == nil }, model: model))

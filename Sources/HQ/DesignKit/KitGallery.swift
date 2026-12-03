@@ -28,7 +28,7 @@ struct KitGallery: View {
         let now = Date.now
         let sessions = model.sessions.isEmpty ? Self.sampleSessions(now) : model.sessions
         return VStack(alignment: .leading, spacing: Space.xxl) {
-            section("Colors: each role's mark, wash and edge, fill and text; the marker; label hues; tiles, pills, callouts") {
+            section("Colors: each role's mark, wash and edge, fill and text; on; the marker; label hues; tiles, pills, callouts") {
                 ColorGallery()
             }
             section("Hover plates: rest, hover, pressed") {

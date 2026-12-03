@@ -346,10 +346,10 @@ private struct TeamToggle: View {
     var body: some View {
         KitIcon.disclosure.image(Metric.iconMark)
             .rotationEffect(.degrees(open ? 90 : 0))
-            .foregroundStyle(open ? AnyShapeStyle(Ink.accentText) : hovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .foregroundStyle(open || hovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .frame(width: Metric.teamToggle, height: Metric.teamToggle)
             .hoverPlate(.circle)
-            .background(open ? AnyShapeStyle(Ink.accentTint.fill) : AnyShapeStyle(Ink.chipFill), in: Circle())
+            .background(open ? AnyShapeStyle(Ink.onFill) : AnyShapeStyle(Ink.chipFill), in: Circle())
             .contentShape(Circle())
             .onHover { hovering = $0 }
             .animation(Motion.lift, value: open)

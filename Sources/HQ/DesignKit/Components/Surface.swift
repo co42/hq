@@ -231,7 +231,7 @@ extension View {
     }
 }
 
-/// A card's own toggle, as a task card's description button: the accent on a faint accent tile while on (T-458).
+/// A card's own toggle, as a task card's description button: primary on a soft gray tile while on (T-458, T-1005).
 struct CardToggle: View {
     let icon: KitIcon
     let on: Bool
@@ -241,9 +241,9 @@ struct CardToggle: View {
     var body: some View {
         Button(action: action) {
             icon.image(Metric.iconMark)
-                .foregroundStyle(on ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(.secondary))
+                .foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .frame(width: Metric.rowAction, height: Metric.rowAction)
-                .background(on ? Color(nsColor: Ink.markOnNS) : .clear, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
+                .background(on ? Ink.onFill : .clear, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PlateButtonStyle(shape: .chip))

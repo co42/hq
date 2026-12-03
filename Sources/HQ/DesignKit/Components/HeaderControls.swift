@@ -33,13 +33,13 @@ private struct HeaderControl<Label: View>: View {
             .labelStyle(.iconOnly)            .kitType(.callout)
             .fontWeight(.medium)
             .lineLimit(1)
-            .foregroundStyle(on ? AnyShapeStyle(Ink.onAccent) : hovering && enabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .foregroundStyle(on ? AnyShapeStyle(Ink.onText) : hovering && enabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .padding(.horizontal, Space.sm + 2)
             .frame(minWidth: height, minHeight: height, maxHeight: height)
             .contentShape(Capsule())
             .hoverPlate(.capsule, pressed: pressed)
-            // Glass: the section's controls float like a toolbar's; a toggle that is on is tinted with the accent.
-            .glassEffect(on ? .regular.tint(Ink.accent).interactive() : .regular.interactive(), in: Capsule())
+            // Glass: the section's controls float like a toolbar's; a toggle that is on is tinted gray (T-1005).
+            .glassEffect(on ? .regular.tint(Ink.on).interactive() : .regular.interactive(), in: Capsule())
             .scaleEffect(pressed ? 0.96 : 1)
             .opacity(enabled ? 1 : 0.45)
             .onHover { hovering = $0 }
