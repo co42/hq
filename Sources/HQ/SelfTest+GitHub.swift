@@ -128,7 +128,7 @@ extension SelfTest {
         let refused = agent("remind", ["text": "Look at the canary again", "at": "tomorrow at 15:00 maybe"])
         let message = (refused["error"] as? JSONObject)?["message"] as? String ?? ""
         check("a word hq remind doesn't read is refused, and named", message.contains("\"maybe\""), "\(refused)")
-        if let id = refused["id"] as? String { agent("notification delete", ["id": id]) }
+        if let id = refused["id"] as? String { agent("reminder delete", ["id": id]) }
     }
 
     /// A Blocked task holds what's under it: its subtasks aren't ready, and say what holds them.

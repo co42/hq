@@ -307,21 +307,9 @@ enum AgentCommands {
                      output: noticeOutput + ", or {cleared} with --clear") { args, model in
             try ping(args, model)
         },
-        AgentCommand(name: "notify", summary: "hq ping's old name, for one release: --important pings; without it, refused (news goes in the task's Status).",
-                     params: [.init(name: "text", required: true, positional: true, help: "what is ready and what to do"),
-                              .init(name: "important", kind: .boolean, help: "a ping: the session waits on the user to act"),
-                              .init(name: "link", list: true, help: "as hq ping"),
-                              .init(name: "task", list: true, help: "as hq ping")],
-                     example: "hq ping \"Retry budget ready to check: the canary is green\" --task T-12", output: noticeOutput) { args, model in
-            guard try args.bool("important") == true else {
-                throw AgentError.usage("HQ keeps no updates since v20: news goes in the task's Status (hq task edit T-12 --section Status --body -); a wait on the user is hq ping")
-            }
-            return try ping(args, model)
-        },
         AgentCommand(name: "remind", summary: "Set a reminder in HQ's Reminders: it waits with what comes later, then is due at its time, with a banner, and marks what it links.",
                      params: [.init(name: "text", required: true, positional: true, help: "what to remember, one line"),
                               .init(name: "at", required: true, help: "when: 16:00, in 2h, tomorrow at 15:00, friday 3pm, next week, 2026-11-09T09:00; a word it doesn't read is refused"),
-                              .init(name: "important", kind: .boolean, help: "accepted and ignored for one release: every due reminder gives a banner"),
                               .init(name: "link", list: true, help: "what to open, comma-separated: T-12, a URL, a file, an artifact"),
                               .init(name: "task", list: true, help: "T-12: the task it is about, the same as --link T-12")],
                      example: "hq remind \"Check the canary\" --at \"in 2h\" --task T-12", output: noticeOutput) { args, model in
@@ -339,12 +327,6 @@ enum AgentCommands {
         AgentCommand(name: "reminder delete", summary: "Delete a reminder this session set: a follow-up done early, or one that no longer holds.",
                      params: [.init(name: "id", required: true, positional: true, help: "its id from hq remind or hq ls reminders; its first 8 characters do"),
                               .init(name: "not-mine", kind: .boolean, help: "one this session didn't set, that the user named")],
-                     example: "hq reminder delete 3F2A9C1B", output: "{deleted: id, text}") { args, model in try reminderDelete(args, model) },
-        AgentCommand(name: "notification done", summary: "hq reminder done's old name, for one release.",
-                     params: [.init(name: "id", required: true, positional: true, help: "as hq reminder done"), .init(name: "not-mine", kind: .boolean, help: "as hq reminder done")],
-                     example: "hq reminder done 3F2A9C1B", output: noticeOutput) { args, model in try reminderDone(args, model) },
-        AgentCommand(name: "notification delete", summary: "hq reminder delete's old name, for one release.",
-                     params: [.init(name: "id", required: true, positional: true, help: "as hq reminder delete"), .init(name: "not-mine", kind: .boolean, help: "as hq reminder delete")],
                      example: "hq reminder delete 3F2A9C1B", output: "{deleted: id, text}") { args, model in try reminderDelete(args, model) },
         AgentCommand(name: "session new", summary: "Start a fresh, named Claude session. Started from a session, it's yours: it sits under you, "
                         + "opens behind in your Ghostty window (Ghostty keeps the front) and reports to you. With --task it works on that task and is linked to it.",
