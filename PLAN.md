@@ -198,51 +198,7 @@ Plugin `plugin/`, bundled into `HQ.app/Contents/Resources/Plugin` by `build.sh` 
 - **The start text** (SessionStart's stdout, at every source: startup, resume, clear, compact, fork; the hook has no matcher): HQ's lines (it tracks the session, its tasks, the session that started it, which it reports to and messages with SendMessage by its name, how many sessions it started, the skills), then its role's line and text, read from the note at that moment, so an edited role reaches its sessions when they next resume or compact. Claude Code takes 10,000 characters from a hook; past that it hands Claude a file and a 2,000-character preview (checked 2026-11-11). So the whole stays under it: a role's text up to `roleTextLimit` (8,000, where the role editor warns) reaches whole beside HQ's longest lines, and a longer one is cut with a line that says `hq role show` prints it whole. With HQ off, the hook prints nothing: the session starts without them.
 - `bin/hq` runs the linked binary; for `hook` it exits 0 even while the link is missing (a build in progress).
 
-```
-hq status                                      # whether HQ runs, its build and since when; needsYou, updates, how many sessions, tasks, files, artifacts
-hq ctx [--all]                                 # this session's role, who started it, its tasks, every session it started and theirs, closed ones too (role, state, task), what is doing in its project (--all: everywhere), recent files, other sessions
-hq ls tasks [--backlog] [--search words] [--archived] [--parent T-n] [--project p] [--tag t] [--all]   # todo and doing; --backlog adds the backlog, --all every status, --search any status; --archived the Archive's stories, newest first
-hq ls sessions [--here] [--tree] [--all]       # --here: the sessions whose folder is in this repository; --tree: each team under its top session; --all: closed ones too, in their teams
-hq ls prs | files | artifacts | projects | reminders | roles   # projects: each, then Default, with hidden when the Projects menu hides it
-hq ls reminders [--all]                       # due, then to come; --all adds the done ones
-hq project edit Name [--folder dir,…] [--add-folder dir] [--remove-folder dir] [--repo owner/name,…] [--add-repo r] [--remove-repo r] [--rename New]   # a name in use merges; archived tasks follow
-hq project delete Name [--into Other] [--yes]  # what names it moves to Other, else Default; without --yes: what would move
-hq project show Name,… | --all                # the Projects menu (T-863), only when the user asks; Default names what matches no project
-hq project hide Name,…
-hq project only Name,…
-hq task add "Title" [--project p] [--tag t] [--parent T-n] [--status s] [--link item,…] [--body -]   # first in the list; a subtask goes last under its parent, in its project
-hq task move T-n [backlog|todo|doing|done] [--before T-m | --after T-m | --first | --last]   # any level; doing takes backlog parents to todo; review is refused, pointing to hq ping; a place drops it there as a drag does, in T-m's list, one history entry
-hq task archive T-n                           # a top-level task with its tree, to the Archive (only when the user asks)
-hq task unarchive T-n                         # an archived story back, first in the list; task show reads an archived task, read only
-hq task edit T-n [--title …] [--body - [--force]] [--section S --body - | --section S --clear] [--clear] [--replace old --with new] [--project p] [--add-tag t] [--remove-tag t] [--parent T-m|none]
-hq task tick T-n "start of the item" [--untick]   # one checklist item; prints "2 of 4 ticked"
-hq task show T-n [T-m …] [--deep|--brief|--body]  # parents, reminders, description, subtasks (--deep: their descriptions), links; no paths
-hq task link T-n <url | T-m | session id | note name>   # a claude.ai artifact HQ doesn't know is recorded as one
-hq task unlink T-n <the same item>
-hq task delete T-n [--yes]                     # with its subtasks, to the Trash; without --yes: what it would delete; a note that won't go fails it, nothing deleted
-hq task history T-n                            # what sessions changed in it through hq, the last 7 days
-hq task undo T-n [--yes]                       # put back every task its latest hq change touched
-hq file new "Title" [--task T-n] [--body -]    # "<date> - Title"; a dated title keeps one date
-hq file write <name> [--body - [--append]] [--section S --body - | --section S --clear] [--clear] [--replace old --with new]
-hq file show <name>                            # its name, path or title
-hq file delete <name> [--yes]                  # to the Trash; without --yes: what it would delete; fails when the note won't go
-hq artifact add <url> --title t [--date d] [--task T-n]     # one HQ didn't capture; a ?sk= share key is dropped
-hq session new "Name" [--task T-n] [--role R] [--parent <session> | --parent none | --beside] [--history <session>] [--cwd dir] [--pr <url>] [--model m] [--effort e] [--message -]
-                                               # from a session: under it, in its Ghostty window, its tab opened behind (Ghostty keeps the front, the window its tab); --beside: at its level (a handoff)
-hq session edit <session> [--name "…"] [--parent <session>|none]   # Rename… (running: /rename typed at its prompt; ended: in HQ; waiting or working: refused; its terminal another session's: refused), Move Under, Make Root; never under its own team
-hq session link <pr-url> [--session <session>]       # (T-951) this session, or one under it, to a GitHub PR: its face on the PR's row, as Link to Session…; an issue or any other address is refused; session new --pr starts it linked, as Start Review Session (in its project's folder or the repository's clone, else the caller's, and the reply says so); Claude's changes stay out of Edit › Undo
-hq session unlink <pr-url> [--session <session>]     # takes it off; a PR shown from the session's branch has no link to take off
-hq session show <id>                           # its id or 6 characters of it; --parent and --history take a name too. A conversation /clear ended shows continuedAs, the id going on; every other session command given its id acts on that one, but resume and new --history, which mean that conversation (T-1044)
-hq session close <session> [--force]           # one under this session (any depth), as Close Session: input emptied, /exit; refused while it waits on the user, when its terminal runs another session's Claude, and while its Claude runs background tasks unless --force; waits up to 8 s for Claude to quit, and fails when Claude asks about background work instead (HQ presses Esc)
-hq session clear <session>                     # one under this session at its prompt, as Clear Conversation: input emptied, /clear; refused when its terminal runs another session's Claude; it goes on under a new id on its card, which the command waits for (10 s at most) and prints (T-1044)
-hq session resume <session>                    # a closed one under this session, as Resume: a new tab in its parent's Ghostty window, behind, its place in the team kept
-hq role show | new | edit | delete <name>      # new and edit: [--name n] [--line l] [--color c] [--model m] [--effort e] [--body -]; delete: to the Trash, without --yes what it would do
-hq ping "…" [--link T-n,<url>,…] [--task T-n]  # the session waits on the user (T-893): its card Pinged, its face in who waits, a banner; --clear ends it
-hq remind "…" --at <when> [--link …] [--task T-n] # Later until <when> (16:00, in 2h, tomorrow at 15:00, friday 3pm); a word it doesn't read is refused, the reply says the time it read
-hq reminder done|delete <id> [--not-mine]  # one this session set; the id's first 8 characters do
-hq hook                                        # used by the plugin
-hq hook --answer                               # the plugin's PermissionRequest hook: waits while HQ holds the prompt for the user
-```
+`hq help` is the reference for the CLI: every command with its options, an example and the shape of its `--json` (`hq help --json` lists them all).
 
 Every action the UI has on a task, file or artifact has its `hq` command, and every command that changes a task goes through the same check that the session is on it (`--not-mine` otherwise; a needless `--not-mine` is answered "T-12 is yours already" on stderr, so it doesn't become a reflex). `--not-mine` changes the task once: only starting it (`task move T-12 doing`) puts the session on it, as edits alone don't link a session, so the refusal and a `--not-mine` change that left the session off both name that command (2026-12-03, T-992). `hq help --json` is the commands' schema, each with the shape of its result (`output`, the `JSON:` line of `hq help <command>`): `tools/docs-lint.sh` checks the docs, the skills, the help texts and the hook's start text against it.
 
