@@ -33,8 +33,6 @@ nonisolated final class SessionRecord {
     var lastMessage: String?
     var transcriptPath: String?
     var order: Double = 0
-    /// Unused: kept so the store opens without a migration.
-    var hidden: Bool = false
     var closedAt: Date?
     var faceSalt: Int = 0
     var links: [String] = []
@@ -148,27 +146,13 @@ final class SeenRecord {
     }
 }
 
-/// Unused: kept so the store opens without a migration.
-@Model
-final class ChangeRecord {
-    var key: String = ""
-    var changedAt: Date = Date.now
-    var by: String = ""
-
-    init(key: String, changedAt: Date, by: String) {
-        self.key = key
-        self.changedAt = changedAt
-        self.by = by
-    }
-}
-
 /// HQ's store (PLAN.md §2): what has no file of its own. The app is its only writer.
 final class Storage {
     let container: ModelContainer
     private var context: ModelContext { container.mainContext }
 
     init(url: URL) throws {
-        container = try ModelContainer(for: SessionRecord.self, ArtifactRecord.self, SeenRecord.self, ChangeRecord.self,
+        container = try ModelContainer(for: SessionRecord.self, ArtifactRecord.self, SeenRecord.self,
                                        configurations: ModelConfiguration(url: url))
     }
 
