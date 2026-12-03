@@ -443,7 +443,7 @@ enum Snapshot {
                         ["label": "Unit tests", "description": "HQKit's, in seconds."],
                         ["label": "UI test", "description": "Real clicks into a test copy, about a minute."],
                         ["label": "Perf budgets", "description": "Launch and scroll times on a copy of the store."]]],
-                    ["question": "Who reviews?", "header": "Review", "multiSelect": false, "options": [
+                    ["question": "Who reviews?", "header": "Reviewer", "multiSelect": false, "options": [
                         ["label": "Me", "description": ""], ["label": "Nobody", "description": ""]]]]])
             },
             Page(name: "modal-answer-plan", capture: .sheet) { model in

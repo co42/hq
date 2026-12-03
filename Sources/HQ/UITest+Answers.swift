@@ -27,7 +27,7 @@ extension UITest {
         await ui.key("1", code: 18)
         await ui.click(await ui.steadyAnchor("answer-option-2"), inSheet: true)
         await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
-        await check("Next shows every answer on Submit", ui.anchor("answer-summary") != nil)
+        await check("Next shows every answer on Review, its tab named so", ui.anchor("answer-summary") != nil && ui.anchor("answer-tab-review") != nil)
         await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
         let done = await waiter.exit(within: 3)
         let object = (try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any]

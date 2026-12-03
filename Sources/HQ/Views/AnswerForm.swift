@@ -3,7 +3,7 @@ import HQKit
 import SwiftUI
 
 /// A question HQ holds for its session, answered in the session's window (DESIGN.md §8, The answer form; T-976): a tab per question
-/// and Submit when there are several, each option with its description, the focused option's preview beside them,
+/// and Review when there are several, each option with its description, the focused option's preview beside them,
 /// Type something, a note. 1–9 pick, ↑ ↓ move, Tab moves between questions, Return goes on and sends.
 struct QuestionForm: View {
     let prompt: PendingPrompt
@@ -19,8 +19,8 @@ struct QuestionForm: View {
 
     private var questions: [PendingPrompt.Question] { prompt.questions }
     private var several: Bool { questions.count > 1 }
-    /// The Submit tab, after the questions.
-    private var submitting: Bool { several && tab == questions.count }
+    /// The Review tab, after the questions: every answer, then Send Answers.
+    private var reviewing: Bool { several && tab == questions.count }
     private var current: PendingPrompt.Question? { questions.indices.contains(tab) ? questions[tab] : nil }
     /// Options, then Type something.
     private var rowCount: Int { (current?.options.count ?? 0) + 1 }
@@ -77,7 +77,7 @@ struct QuestionForm: View {
             ForEach(Array(questions.enumerated()), id: \.offset) { index, question in
                 tabButton(question.header.isEmpty ? "Question \(index + 1)" : question.header, index: index, done: answered(index))
             }
-            tabButton("Submit", index: questions.count, done: false)
+            tabButton("Review", index: questions.count, done: false)
         }
     }
 
@@ -93,8 +93,8 @@ struct QuestionForm: View {
             .background(tab == index ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(Ink.labelFill), in: Capsule())
         }
         .buttonStyle(.plain)
-        .help(index == questions.count ? "Every answer, then Send" : questions[index].question)
-        .uiTestAnchor("answer-tab-\(index)")
+        .help(index == questions.count ? "Every answer, to check before Send Answers" : questions[index].question)
+        .uiTestAnchor(index == questions.count ? "answer-tab-review" : "answer-tab-\(index)")
     }
 
     private func options(_ question: PendingPrompt.Question) -> some View {
@@ -197,7 +197,7 @@ struct QuestionForm: View {
 
     // MARK: Answering
 
-    private var lastStep: Bool { !several || submitting }
+    private var lastStep: Bool { !several || reviewing }
     private var complete: Bool { questions.indices.allSatisfy(answered) }
 
     private func answered(_ index: Int) -> Bool { !answer(index).isEmpty }
