@@ -998,6 +998,11 @@ enum Snapshot {
     }
 
     /// What a failed capture saw of the window, for the log.
+    /// The user's screen is locked: a window capture fails, or shows its web pages blank, WebKit hiding them.
+    static var screenLocked: Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+    }
+
     static func whyNoCapture(_ window: NSWindow) -> String {
         let screen = window.screen.map { "\(Int($0.frame.width))×\(Int($0.frame.height))" } ?? "none"
         return "on the active Space \(window.isOnActiveSpace), visible \(window.isVisible), occluded \(!window.occlusionState.contains(.visible)), "
@@ -1047,6 +1052,8 @@ enum Snapshot {
     /// A capture's pixels, to compare.
     struct Pixels {
         let bytes: [UInt8]
+        let image: CGImage
+        let width: Int
 
         init?(_ image: CGImage, except: CGRect?) {
             let (width, height) = (image.width, image.height)
@@ -1061,6 +1068,18 @@ enum Snapshot {
                 for y in Int(blank.minY)..<Int(blank.maxY) { bytes.replaceSubrange((y * width + Int(blank.minX)) * 4..<(y * width + Int(blank.maxX)) * 4, with: repeatElement(0, count: Int(blank.width) * 4)) }
             }
             self.bytes = bytes
+            self.image = image
+            self.width = width
+        }
+
+        /// The box around the pixels whose color moved more than a rounding's worth, in pixels from the top left.
+        func box(differingFrom other: Pixels) -> CGRect {
+            guard other.bytes.count == bytes.count, width > 0 else { return .null }
+            var box = CGRect.null
+            for index in stride(from: 0, to: bytes.count, by: 4) where (0..<3).contains(where: { abs(Int(bytes[index + $0]) - Int(other.bytes[index + $0])) > 16 }) {
+                box = box.union(CGRect(x: index / 4 % width, y: index / 4 / width, width: 1, height: 1))
+            }
+            return box
         }
 
         /// The pixels whose color moved more than a rounding's worth.
@@ -1079,7 +1098,7 @@ enum Snapshot {
         }
     }
 
-    nonisolated private static func encode(_ image: CGImage, to path: String) -> Bool {
+    nonisolated static func encode(_ image: CGImage, to path: String) -> Bool {
         guard let file = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, UTType.png.identifier as CFString, 1, nil) else { return false }
         CGImageDestinationAddImage(file, image, nil)
         guard CGImageDestinationFinalize(file) else { return false }

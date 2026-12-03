@@ -65,6 +65,7 @@ struct ArtifactWebView: NSViewRepresentable {
         /// claude.ai asked to sign in: once that's done, go back to the artifact.
         private var signingIn = false
         private var observations: [NSKeyValueObservation] = []
+        private var ends = WebProcessEnds()
 
         init(_ parent: ArtifactWebView) {
             self.parent = parent
@@ -142,6 +143,11 @@ struct ArtifactWebView: NSViewRepresentable {
             set(.failed(error.localizedDescription))
         }
 
+        /// WebKit ended the page's process: it loads again once on its own (T-1026).
+        func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
+            ends.ended(web, load: { load(web) }, fail: { set(.failed($0)) })
+        }
+
         /// Links that open a new window: sign-in stays here, whatever its host; anything else opens in the browser.
         func webView(_ web: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
@@ -153,6 +159,23 @@ struct ArtifactWebView: NSViewRepresentable {
             }
             return nil
         }
+    }
+}
+
+/// A page whose web process ended (memory pressure, a crash) loads again once on its own; a second end within a minute
+/// shows its failure, with Try Again, instead of loading in a loop (T-1026).
+struct WebProcessEnds {
+    static let failure = "The page quit unexpectedly twice in a minute."
+    private var last: Date?
+
+    /// One more end of `web`'s process: it loads again, `load` when it has no page to reload, or `fail` says why.
+    mutating func ended(_ web: WKWebView, load: () -> Void, fail: (String) -> Void) {
+        let now = Date.now
+        defer { last = now }
+        let again = last.map { now.timeIntervalSince($0) > 60 } ?? true
+        AppLog.write("\(web.url?.host() ?? "a page")'s web process ended: \(again ? "loads again" : "shows its failure")", to: "web.log")
+        guard again else { return fail(Self.failure) }
+        if let url = web.url, url.scheme?.hasPrefix("http") == true { web.reload() } else { load() }
     }
 }
 
