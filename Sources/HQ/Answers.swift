@@ -135,6 +135,7 @@ extension PromptAnswer {
         case .approve(.default): "approve default"
         case .feedback: "feedback"
         case .allow: "allow"
+        case .allowAuto: "allow, auto mode"
         case .alwaysAllow: "always allow"
         case .deny(let reason): reason == nil ? "deny" : "deny with a reason"
         }
@@ -149,6 +150,7 @@ extension PromptAnswer {
         case .approve(.default): "Approved, asking before edits"
         case .feedback(let text): "Sent back: \(text)"
         case .allow: "Allowed"
+        case .allowAuto: "Allowed, auto mode"
         case .alwaysAllow: "Always allowed"
         case .deny(let reason): reason.map { "Denied: \($0)" } ?? "Denied"
         }
@@ -171,8 +173,13 @@ extension AppModel {
         if answerNotes.removeValue(forKey: prompt.sessionID) != nil {
             AppLog.write("answers: \(item.name) still showed Sent as \(prompt.id.uuidString.prefix(8)) came", to: "sessions.log")
         }
-        AppLog.write("answers: \(item.name) waits on \(prompt.kind.rawValue) \(prompt.id.uuidString.prefix(8)) (\(prompt.toolName))", to: "sessions.log")
+        AppLog.write("answers: \(item.name) waits on \(prompt.kind.rawValue) \(prompt.id.uuidString.prefix(8)) (\(prompt.toolName)\(prompt.kind == .permission ? Self.suggests(prompt) : ""))", to: "sessions.log")
         return prompt.id
+    }
+
+    /// "; mode default, suggests addDirectories, addRules": what Always Allow and the auto mode switch were built from.
+    private static func suggests(_ prompt: PendingPrompt) -> String {
+        "; mode \(prompt.mode ?? "unknown"), suggests \(prompt.suggested.isEmpty ? "nothing" : prompt.suggested.joined(separator: ", "))"
     }
 
     /// The oldest prompt HQ holds for a session.

@@ -2,8 +2,9 @@ import Foundation
 import Testing
 @testable import HQKit
 
-private func request(_ tool: String, _ input: [String: Any], suggestions: [[String: Any]]? = nil, agent: String? = nil) -> Data {
+private func request(_ tool: String, _ input: [String: Any], suggestions: [[String: Any]]? = nil, agent: String? = nil, mode: String? = nil) -> Data {
     var object: [String: Any] = ["hook_event_name": "PermissionRequest", "session_id": "s1", "tool_name": tool, "tool_input": input]
+    if let mode { object["permission_mode"] = mode }
     if let suggestions { object["permission_suggestions"] = suggestions }
     if let agent { object["agent_id"] = agent }
     return try! JSONSerialization.data(withJSONObject: object)
@@ -79,7 +80,7 @@ private var sizes: [String: Any] { ["question": "Which sizes?", "header": "Size"
     let prompt = try #require(PendingPrompt(event: request("Bash", ["command": "mkdir -p out && date > out/now.txt", "description": "Write the date"],
                                                            suggestions: rules)))
     #expect(prompt.kind == .permission && prompt.summary == "mkdir -p out && date > out/now.txt" && prompt.detail == "Write the date")
-    #expect(prompt.rules == ["Bash(mkdir -p out)", "Bash(date)"] && prompt.canAlwaysAllow)
+    #expect(prompt.allows == "mkdir -p out and date commands" && prompt.canAlwaysAllow)
     let allow = try decision(prompt.output(.allow))
     #expect(allow["behavior"] as? String == "allow" && allow["updatedPermissions"] == nil && allow["updatedInput"] == nil)
     let always = try decision(prompt.output(.alwaysAllow))
@@ -88,4 +89,43 @@ private var sizes: [String: Any] { ["question": "Which sizes?", "header": "Size"
     #expect(try decision(prompt.output(.deny(nil)))["message"] as? String == "The user denied this.")
     let bare = try #require(PendingPrompt(event: request("Bash", ["command": "ls"])))
     #expect(!bare.canAlwaysAllow && bare.output(.alwaysAllow) == nil)
+}
+
+/// A folder outside the project alone still offers Always Allow, as the terminal's "Yes, and allow access to" (T-990).
+@Test func alwaysAllowSaysWhatItAllowsAsTheTerminalDoes() throws {
+    let folders: [[String: Any]] = [["type": "addDirectories", "directories": ["/Users/me"], "destination": "session"]]
+    let loop = try #require(PendingPrompt(event: request("Bash", ["command": "for f in ~/a ~/b; do [ -e \"$f\" ]; done"], suggestions: folders)))
+    #expect(loop.canAlwaysAllow && loop.allows == "access to /Users/me" && loop.suggested == ["addDirectories"])
+    let sent = try decision(loop.output(.alwaysAllow))["updatedPermissions"] as? [[String: Any]]
+    #expect(sent?.count == 1 && sent?.first?["type"] as? String == "addDirectories")
+
+    let both: [[String: Any]] = folders + [
+        ["type": "addRules", "behavior": "allow", "destination": "localSettings", "rules": [["toolName": "Bash", "ruleContent": "rm -f:*"]]],
+        ["type": "addRules", "behavior": "allow", "destination": "localSettings", "rules": [["toolName": "Read", "ruleContent": "//tmp/logs/**"],
+                                                                                            ["toolName": "WebFetch", "ruleContent": "domain:example.com"]]],
+        ["type": "setMode", "mode": "acceptEdits", "destination": "session"],
+    ]
+    let mixed = try #require(PendingPrompt(event: request("Bash", ["command": "rm -f ~/a"], suggestions: both)))
+    #expect(mixed.allows == "access to /Users/me and /tmp/logs and rm -f commands and WebFetch(domain:example.com)")
+    // The mode is the terminal's own choice: Always Allow never sends it.
+    let types = (try decision(mixed.output(.alwaysAllow))["updatedPermissions"] as? [[String: Any]])?.compactMap { $0["type"] as? String }
+    #expect(types == ["addDirectories", "addRules", "addRules"] && mixed.suggested.last == "setMode")
+
+    let modeOnly = try #require(PendingPrompt(event: request("Edit", ["file_path": "/tmp/x"], suggestions: [["type": "setMode", "mode": "acceptEdits", "destination": "session"]])))
+    #expect(!modeOnly.canAlwaysAllow && modeOnly.allows == nil)
+}
+
+/// Allow, Switch to Auto Mode: allow, and the session goes on in auto mode; not offered once it is in auto mode (T-990).
+@Test func allowSwitchesToAutoModeOutsideAutoMode() throws {
+    let asked = try #require(PendingPrompt(event: request("Bash", ["command": "make"], mode: "default")))
+    #expect(asked.mode == "default" && asked.canSwitchToAuto)
+    let allow = try decision(asked.output(.allowAuto))
+    let mode = (allow["updatedPermissions"] as? [[String: Any]])?.first
+    #expect(allow["behavior"] as? String == "allow" && mode?["type"] as? String == "setMode" && mode?["mode"] as? String == "auto"
+            && mode?["destination"] as? String == "session")
+    for already in ["auto", "bypassPermissions"] {
+        #expect(try #require(PendingPrompt(event: request("Bash", ["command": "make"], mode: already))).canSwitchToAuto == false)
+    }
+    let question = try #require(PendingPrompt(event: request("AskUserQuestion", ["questions": [["question": "Which?", "options": [["label": "A"]]]]])))
+    #expect(!question.canSwitchToAuto && question.output(.allowAuto) == nil)
 }

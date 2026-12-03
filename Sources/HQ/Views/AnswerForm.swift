@@ -317,7 +317,8 @@ struct PlanForm: View {
 }
 
 /// A permission HQ holds for its session (DESIGN.md §8, The answer form; T-976): what it wants to run, then Deny with an
-/// optional reason, Always Allow when Claude Code offers rules, and Allow. Return allows, or denies once a reason is typed.
+/// optional reason, Always Allow when Claude Code offers rules or folders (a line says what it allows), Allow, Switch to Auto
+/// Mode outside auto mode, and Allow. Return allows, or denies once a reason is typed.
 struct PermissionForm: View {
     let prompt: PendingPrompt
     @Environment(AppModel.self) private var model
@@ -332,6 +333,10 @@ struct PermissionForm: View {
                 if let summary = prompt.summary, !summary.isEmpty {
                     CodeBlock(text: summary, copies: true).uiTestAnchor("answer-input")
                 }
+                if prompt.canAlwaysAllow, let allows = prompt.allows {
+                    Text("Always Allow: \(allows), from now on.").kitType(.secondary).foregroundStyle(.secondary)
+                        .uiTestAnchor("answer-allows")
+                }
             }
             HStack(spacing: Space.sm) {
                 TextField("Reason (optional)", text: $reason)
@@ -343,8 +348,13 @@ struct PermissionForm: View {
                     .uiTestAnchor("answer-deny")
                 if prompt.canAlwaysAllow {
                     Button("Always Allow") { model.answer(prompt.id, with: .alwaysAllow) }
-                        .help("Allow it, and from now on: " + prompt.rules.joined(separator: ", "))
+                        .help("Allow it, and from now on \(prompt.allows ?? "")")
                         .uiTestAnchor("answer-always")
+                }
+                if prompt.canSwitchToAuto {
+                    Button("Allow, Switch to Auto Mode") { model.answer(prompt.id, with: .allowAuto) }
+                        .help("Allow it, and the session goes on in auto mode")
+                        .uiTestAnchor("answer-allow-auto")
                 }
                 Button("Allow") { model.answer(prompt.id, with: .allow) }
                     .buttonStyle(.glassProminent)

@@ -31,10 +31,14 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
     /// A permission's input in one line, its description.
     public var summary: String?
     public var detail: String?
-    /// The rules "Always Allow" adds, as Claude Code words them: "Bash(mkdir -p out)".
-    public var rules: [String] = []
+    /// What Always Allow allows from now on, as the terminal words it: "access to /Users/co and rm -f commands".
+    public var allows: String?
+    /// The kinds of permission_suggestions Claude Code sent, for the log: "addDirectories", "addRules".
+    public var suggested: [String] = []
+    /// The session's permission mode as it asked: "default", "acceptEdits", "auto"…
+    public var mode: String?
     public var since: Date
-    /// The tool's input and the request's permission_suggestions, as Claude Code sent them.
+    /// The tool's input, and the suggestions Always Allow adds (addRules that allow, addDirectories), as Claude Code sent them.
     let input: Data
     let suggestions: Data?
 
@@ -57,8 +61,11 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
         toolName = tool
         since = now
         self.input = (try? JSONSerialization.data(withJSONObject: input, options: [.sortedKeys])) ?? Data("{}".utf8)
-        let raw = object["permission_suggestions"].flatMap { JSONSerialization.isValidJSONObject($0) ? $0 : nil }
-        suggestions = raw.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
+        mode = object["permission_mode"] as? String
+        let raw = object["permission_suggestions"] as? [[String: Any]] ?? []
+        suggested = raw.compactMap { $0["type"] as? String }
+        let adds = raw.filter(Self.alwaysAllowAdds).filter(JSONSerialization.isValidJSONObject)
+        suggestions = adds.isEmpty ? nil : try? JSONSerialization.data(withJSONObject: adds, options: [.sortedKeys])
         switch kind {
         case .question:
             questions = (input["questions"] as? [[String: Any]] ?? []).compactMap(Self.question)
@@ -68,7 +75,7 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
         case .permission:
             summary = HookEvent.summary(input)
             detail = (input["description"] as? String).flatMap { $0 == summary ? nil : $0 }
-            rules = Self.rules(raw)
+            allows = suggestions == nil ? nil : Self.allows(adds)
         }
     }
 
@@ -83,15 +90,43 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
                         options: options)
     }
 
-    /// "Bash(mkdir -p out)" for each rule an addRules suggestion would allow.
-    private static func rules(_ suggestions: Any?) -> [String] {
-        (suggestions as? [[String: Any]] ?? []).filter { $0["type"] as? String == "addRules" && $0["behavior"] as? String == "allow" }
-            .flatMap { $0["rules"] as? [[String: Any]] ?? [] }
-            .compactMap { rule in
-                guard let tool = rule["toolName"] as? String else { return nil }
-                let content = rule["ruleContent"] as? String
-                return content.map { "\(tool)(\($0))" } ?? tool
+    /// A suggestion Always Allow adds, as the terminal's "Yes, and allow …": rules that allow, and folders. A mode is its own choice.
+    private static func alwaysAllowAdds(_ suggestion: [String: Any]) -> Bool {
+        switch suggestion["type"] as? String {
+        case "addRules": suggestion["behavior"] as? String == "allow" && !(suggestion["rules"] as? [[String: Any]] ?? []).isEmpty
+        case "addDirectories": !(suggestion["directories"] as? [String] ?? []).isEmpty
+        default: false
+        }
+    }
+
+    /// "access to /Users/co and rm -f commands": folders and Read rules as places, Bash rules as commands, other rules as written.
+    static func allows(_ adds: [[String: Any]]) -> String? {
+        var places: [String] = [], commands: [String] = [], others: [String] = []
+        for add in adds {
+            places += add["directories"] as? [String] ?? []
+            for rule in add["rules"] as? [[String: Any]] ?? [] {
+                guard let tool = rule["toolName"] as? String else { continue }
+                let content = (rule["ruleContent"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                switch (tool, content) {
+                case ("Read", let path?): places.append(path.replacing(/\/\*\*$/, with: "").replacing(/^\.\//, with: "").replacing(/^\/\//, with: "/"))
+                case ("Bash", let command?): commands.append(command.replacing(/(:\*| \*)$/, with: ""))
+                default: others.append(content.map { "\(tool)(\($0))" } ?? tool)
+                }
             }
+        }
+        let parts = [places.isEmpty ? nil : "access to " + list(unique(places)), commands.isEmpty ? nil : list(unique(commands)) + " commands",
+                     others.isEmpty ? nil : list(unique(others))].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " and ")
+    }
+
+    /// "a", "a and b", "a, b and c".
+    private static func list(_ items: [String]) -> String {
+        items.count < 2 ? items.joined() : items.dropLast().joined(separator: ", ") + " and " + items[items.count - 1]
+    }
+
+    private static func unique(_ items: [String]) -> [String] {
+        var seen = Set<String>()
+        return items.filter { seen.insert($0).inserted }
     }
 
     /// What the hook prints: Claude Code's PermissionRequest decision for `answer`. Nil when it doesn't fit this prompt.
@@ -127,6 +162,8 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
             decision = ["behavior": "deny", "message": text]
         case (.permission, .allow):
             decision = ["behavior": "allow"]
+        case (.permission, .allowAuto):
+            decision = ["behavior": "allow", "updatedPermissions": [["type": "setMode", "mode": "auto", "destination": "session"]]]
         case (.permission, .alwaysAllow):
             guard let suggestions, let rules = try? JSONSerialization.jsonObject(with: suggestions) else { return nil }
             decision = ["behavior": "allow", "updatedPermissions": rules]
@@ -140,8 +177,11 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
         return try? JSONSerialization.data(withJSONObject: output, options: [.sortedKeys, .withoutEscapingSlashes])
     }
 
-    /// Always Allow has rules to add.
-    public var canAlwaysAllow: Bool { suggestions != nil && !rules.isEmpty }
+    /// Always Allow has rules or folders to add.
+    public var canAlwaysAllow: Bool { suggestions != nil && allows != nil }
+
+    /// Allow, Switch to Auto Mode: a permission asked outside auto mode, as the terminal offers it.
+    public var canSwitchToAuto: Bool { kind == .permission && !["auto", "bypassPermissions"].contains(mode ?? "") }
 }
 
 /// What the user answers to a `PendingPrompt`.
@@ -175,6 +215,7 @@ public enum PromptAnswer: Sendable, Hashable {
     case decline
     case approve(Mode)
     case feedback(String)
-    case allow, alwaysAllow
+    /// Allow, Allow and switch the session to auto mode, Always Allow.
+    case allow, allowAuto, alwaysAllow
     case deny(String?)
 }

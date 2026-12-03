@@ -151,11 +151,11 @@ extension SelfTest {
         // A permission: Allow, Always Allow with Claude Code's own suggestions, Deny with the reason or a default one.
         let suggestions = #"[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"mkdir -p out"}],"behavior":"allow","destination":"localSettings"}]"#
         let permission = #"{"hook_event_name":"PermissionRequest","session_id":"\#(id)","cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"mkdir -p out","description":"Make the folder"},"permission_suggestions":\#(suggestions)}"#
-        let rulings: [(PromptAnswer, String)] = [(.allow, "allow"), (.alwaysAllow, "allow"), (.deny("Not there"), "Not there"), (.deny(nil), "The user denied this.")]
+        let rulings: [(PromptAnswer, String)] = [(.allow, "allow"), (.allowAuto, "allow"), (.alwaysAllow, "allow"), (.deny("Not there"), "Not there"), (.deny(nil), "The user denied this.")]
         for (answer, expected) in rulings {
             waiter = Waiter(permission)
             let holding = await held(model, id)
-            let shown = holding.map { $0.kind == .permission && $0.summary == "mkdir -p out" && $0.rules == ["Bash(mkdir -p out)"] } ?? false
+            let shown = holding.map { $0.kind == .permission && $0.summary == "mkdir -p out" && $0.allows == "mkdir -p out commands" } ?? false
             let sent = holding.map { model.answer($0.id, with: answer) } ?? false
             let done = await waiter.exit(within: 3)
             let decision = ((try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any])
@@ -163,6 +163,8 @@ extension SelfTest {
             let added = (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String
             let right = switch answer {
             case .allow: decision?["behavior"] as? String == expected && decision?["updatedPermissions"] == nil
+            case .allowAuto: decision?["behavior"] as? String == expected
+                && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto"
             case .alwaysAllow: decision?["behavior"] as? String == expected && added == "localSettings"
             default: decision?["behavior"] as? String == "deny" && decision?["message"] as? String == expected
             }
