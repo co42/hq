@@ -167,7 +167,10 @@ if [[ ${1:-} == --check ]]; then
   else
     verdict "page, toolbar and row redraws per 30 tool calls" \
       $(( $(counted "page body") + $(counted "toolbar body") + $(counted "PR row body") + $(counted "item row body") + $(counted "row layout") )) $budget_redraws redraws
-    verdict "a tool call's main-thread hold (median of 30)" $(print -r -- $updates | sed -E 's/.*median ([0-9]+).*/\1/') $budget_update ms
+    # The clock's median, "median 12, 0 of 30 over 34 ms": the line goes on with the instructions' (T-989).
+    hold=$(print -r -- $updates | sed -nE 's/.*, median ([0-9]+), [0-9]+ of [0-9]+ over .*/\1/p')
+    if [[ -z $hold ]]; then failed=1; print "FAIL a tool call's main-thread hold: no median in \"$updates\""
+    else verdict "a tool call's main-thread hold (median of 30)" $hold $budget_update ms; fi
   fi
   mkdir -p ${perf_history:h}
   [[ -f $perf_history ]] || print "date\tcommit\trest cpu %\tmemory MB\tpeak MB\tgpu MB\tbusy cpu %" >| $perf_history
