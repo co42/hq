@@ -473,6 +473,11 @@ nonisolated enum Metric {
     /// A team's level in a menu: its sessions' faces step in by this.
     static let menuIndent: CGFloat = 16
     static var modalHeader: CGFloat { 52 * Zoom.factor }
+    /// An answer form's body scrolls past the modal's page less this: its padding, the session's face and name, the form's
+    /// title, tabs, fields and buttons.
+    static var answerChrome: CGFloat { 340 * Zoom.factor }
+    /// An answer form's body is never shorter than this, on the smallest window.
+    static var answerBodyMin: CGFloat { 160 * Zoom.factor }
     /// A push button's height in the modal's header.
     static var modalButton: CGFloat { 24 * Zoom.factor }
     /// The header's side margin: as far as its buttons sit from the top, so they nest in the sheet's round corners.

@@ -80,6 +80,54 @@ extension UITest {
         model.closeModal()
     }
 
+    /// A long question and a long plan: their bodies scroll in the form, the buttons stay in the window.
+    static func answerScroll(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"
+        let steps = (1...40).map { "\($0). A step of a long question, with enough words in it to wrap across the column of the form." }
+        let preview = "```\n" + (1...60).map { "line \($0)" }.joined(separator: "\n") + "\n```"
+        let question: [String: Any] = ["questions": [["question": steps.joined(separator: "\n"), "header": "Long", "multiSelect": false,
+                                                       "options": [["label": "One", "description": "The first", "preview": preview],
+                                                                   ["label": "Two", "description": "The second"]]]]]
+        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", question))
+        await check("HQ holds the long question", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await check("a long question's body scrolls in the form, its buttons in the window",
+                    inSheet("answer-send", ui) && inSheet("answer-decline", ui) && taller("answer-question-0", than: "answer-body", ui), within: 3)
+        await ui.click(await ui.steadyAnchor("answer-decline"), inSheet: true)
+        let declined = await asking.exit(within: 3)
+        await check("Decline ends the long question", declined.exited)
+        model.closeModal()
+
+        let plan = "# A long plan\n\n" + steps.map { "- " + $0 }.joined(separator: "\n")
+        let planning = SelfTest.Waiter(request(plans, "ExitPlanMode", ["plan": plan]))
+        await check("HQ holds the long plan", model.prompt(of: plans) != nil, within: 3)
+        model.open(.session(plans))
+        await check("a long plan scrolls in the form, Approve and its feedback in the window",
+                    inSheet("answer-approve", ui) && inSheet("answer-feedback", ui) && taller("answer-plan", than: "answer-body", ui), within: 3)
+        await ui.click(await ui.steadyAnchor("answer-approve-ask"), inSheet: true)
+        let approved = await planning.exit(within: 3)
+        await check("Approve, Ask Before Edits ends the long plan", approved.exited)
+        model.closeModal()
+    }
+
+    /// A PermissionRequest for a hook to wait on.
+    static func request(_ session: String, _ tool: String, _ input: [String: Any]) -> String {
+        let event: [String: Any] = ["hook_event_name": "PermissionRequest", "session_id": session, "cwd": "/tmp", "tool_name": tool, "tool_input": input]
+        return (try? JSONSerialization.data(withJSONObject: event)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+    }
+
+    /// The anchored view lies whole in the sheet, the page not scrolled to it.
+    private static func inSheet(_ name: String, _ ui: Driver) -> Bool {
+        guard let sheet = ui.window.attachedSheet, let bounds = sheet.contentView?.bounds, let frame = ui.anchorFrame(name) else { return false }
+        return bounds.contains(frame)
+    }
+
+    /// The content is taller than what shows of it.
+    private static func taller(_ content: String, than shown: String, _ ui: Driver) -> Bool {
+        guard let inner = ui.anchorFrame(content), let outer = ui.anchorFrame(shown) else { return false }
+        return inner.height > outer.height + 1
+    }
+
     /// The decision a waiting hook printed.
     private static func decision(_ printed: String) -> [String: Any]? {
         let object = (try? JSONSerialization.jsonObject(with: Data(printed.utf8))) as? [String: Any]
