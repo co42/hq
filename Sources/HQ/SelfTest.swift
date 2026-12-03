@@ -1114,6 +1114,13 @@ enum SelfTest {
         } else {
             check("a highlighted paragraph", false)
         }
+        if case .block(.paragraph(let linked))? = ViewerBlock.prepare(Markdown.blocks("Fixed in acme/registry#43, not `acme/registry#44`"), style: .current).first {
+            let links = linked.runs.compactMap { $0.link?.absoluteString }
+            check("`owner/repo#43` is a link to its issue or PR on GitHub, never in code (T-987)",
+                  links == ["https://github.com/acme/registry/issues/43"] && String(linked.characters).contains("acme/registry#43"), "\(links)")
+        } else {
+            check("a paragraph with a GitHub reference", false)
+        }
         let pictures = ["![A chart](https://example.com/chart.png)", "![[diagram.png]]", "![[Retry budget plan]]"]
             .map { ViewerBlock.prepare(Markdown.blocks($0), style: .current).first }
         let kinds = pictures.map { block -> String in
