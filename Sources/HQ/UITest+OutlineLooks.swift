@@ -224,12 +224,10 @@ extension UITest {
 
         // The task's key shows whole, three digits too.
         cell.key.stringValue = "T-1066"
-        cell.setHovered(true)
         cell.needsLayout = true
         cell.layoutSubtreeIfNeeded()
         let keyText = ceil(("T-1066" as NSString).size(withAttributes: [.font: KitType.key.nsFont]).width)
         await check("a task's key fits its label", cell.key.frame.width >= keyText + 2 && cell.key.frame.maxX <= cell.bounds.width, "\(cell.key.frame) for \(keyText)")
-        cell.setHovered(false)
         coordinator.refresh()
 
         // Clicks reach the status glyph, not only the row's selection.
@@ -276,7 +274,6 @@ extension UITest {
         if keyRow >= 0 { ui.show(row: keyRow, in: outline) }
         if let task = model.task(child), let cell = outline.view(atColumn: 1, row: keyRow, makeIfNecessary: true) as? TaskCell {
             cell.scrollToVisible(cell.bounds.insetBy(dx: 0, dy: -Driver.overlayClearance))
-            cell.setHovered(true)
             ui.window.layoutIfNeeded()
             cell.layoutSubtreeIfNeeded()
             let point = cell.key.convert(NSPoint(x: cell.key.bounds.midX, y: cell.key.bounds.midY), to: nil)
@@ -287,7 +284,6 @@ extension UITest {
             await check("a click on a task's key copies its line, as Copy does (T-358)", copied == "Task \(task.key): \(task.title)",
                   "\(copied ?? "nothing"), hits \(cell.button(at: point).map { String(describing: type(of: $0)) } ?? "none"), row \(outline.row(at: outline.convert(point, from: nil))) of \(keyRow), in outline \(cell.superview != nil), key \(cell.key.frame) hidden \(cell.key.isHidden), copies \(cell.key.copied)")
             await check("and the key turns the accent color", cell.key.textColor == Ink.accentNS)
-            cell.setHovered(false)
         } else {
             await check("the subtask's row", false)
         }

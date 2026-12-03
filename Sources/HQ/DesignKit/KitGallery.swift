@@ -134,11 +134,6 @@ struct KitGallery: View {
                     TaskOutline(width: 1200).frame(width: 1200)
                 }
             }
-            section("Output chips") {
-                if let task = model.tasks.first(where: { !model.outputs(ofTask: $0.id).isEmpty }) {
-                    FlowChips(routes: model.outputs(ofTask: task.id)).frame(width: 600, alignment: .leading)
-                }
-            }
             section("Banner, empty section") {
                 InlineBanner(message: Problem.ghosttyAccess.message, detail: Problem.ghosttyAccess.detail, actionTitle: "Open Settings…") {}
                     .frame(width: 600)

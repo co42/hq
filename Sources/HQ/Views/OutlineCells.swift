@@ -741,7 +741,7 @@ final class TaskCell: NSTableCellView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(model: AppModel, id: Int, coordinator: OutlineCoordinator, hovered: Bool) {
+    func show(model: AppModel, id: Int, coordinator: OutlineCoordinator) {
         PerfCount.count("row dress")
         guard let task = model.task(id) else { return }
         self.model = model
@@ -911,9 +911,6 @@ final class TaskCell: NSTableCellView {
         let text = longest.count > key.stringValue.count ? longest : key.stringValue
         return KeyField.width(text, font: key.font)
     }
-
-    /// Nothing shows or hides under the pointer (2026-11-10): the card reads the same.
-    func setHovered(_ value: Bool) {}
 
 
     /// The links under a point in window coordinates, with their task, and whether a click picks among them ("+N", or several).
@@ -1353,9 +1350,6 @@ final class FacesCell: NSTableCellView {
         needsLayout = true
     }
 
-    /// Nothing shows under the pointer (2026-11-10): Start Session… is in the menu.
-    func setHovered(_ value: Bool) {}
-
     /// A click on a face: its session's menu, at a point in this cell.
     var onMenu: (String, NSPoint, NSView) -> Void = { _, _, _ in }
 
@@ -1598,50 +1592,29 @@ extension AppModel {
     var descriptionEditorBox: CGFloat { MarkdownEditor.box(descriptionEditorHeight) }
 }
 
-/// Outputs as chips that wrap: kind or PR state, the maker's face, the title; blue while new.
-struct FlowChips: View {
-    let routes: [ModalRoute]
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        FlowLayout(spacing: Metric.chipGap) {
-            ForEach(routes, id: \.self) { route in
-                OutputChip(route: route)
-            }
-        }
-    }
-}
-
-/// One output: a file, an artifact, a PR, an issue or a linked task. Compact under a task's row.
+/// One output: a file, an artifact, a PR, an issue or a linked task, drawn only: what holds it acts on clicks.
 struct OutputChip: View {
     let route: ModalRoute
-    var compact = false
     /// Only what names it: T-34, #418, a file's first letters.
     var short = false
-    /// Only drawn: what holds it acts on clicks (the notification center).
-    var plain = false
-    /// Plain, but its holder is a button: it shows the plate.
+    /// Its holder is a button: it shows the plate.
     var plated = false
-    /// Under a task's row on the page: that task.
-    var task: Int?
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack(spacing: compact ? Space.xs : Metric.chipGap) {
+        HStack(spacing: Metric.chipGap) {
                 icon
-                if !compact, let maker = model.maker(of: route) { SessionFace(maker, size: Metric.faceChip) }
+                if let maker = model.maker(of: route) { SessionFace(maker, size: Metric.faceChip) }
                 Text(short ? model.shortTitle(of: route) : model.title(of: route))
                     .lineLimit(1)
-                    .foregroundStyle(compact ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                    .foregroundStyle(.primary)
                 if case .github(let url) = route, let item = model.githubItem(url) { PRMark(item: item) }
             }
-            .kitType(compact ? .secondary : .callout)
-            .padding(.horizontal, compact ? Space.xs + 2 : Space.sm)
-            .frame(height: compact ? Metric.chipHeight : Metric.rowAction)
-            .hoverPlate(.rounded(Radius.control), shown: !plain || plated)
-            .background(compact ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Ink.chipFill),
-                        in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-            .modifier(ChipClick(route: route, task: task, active: !plain))
+            .kitType(.callout)
+            .padding(.horizontal, Space.sm)
+            .frame(height: Metric.rowAction)
+            .hoverPlate(.rounded(Radius.control), shown: plated)
+            .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .help(help)
     }
 
@@ -1662,32 +1635,8 @@ struct OutputChip: View {
         case .artifact: KitIcon.artifact.image.foregroundStyle(.secondary).accessibilityLabel("Artifact")
         case .web: KitIcon.link.image.foregroundStyle(.secondary).accessibilityLabel("Web page")
         case .slack: KitIcon.slack.image.foregroundStyle(.secondary).accessibilityLabel("Slack")
-        case .task(let id): if let task = model.task(id) { TaskGlyph(status: task.status).scaleEffect(compact ? 0.86 : 1) }
+        case .task(let id): if let task = model.task(id) { TaskGlyph(status: task.status) }
         default: EmptyView()
-        }
-    }
-}
-
-/// A click selects a chip and a double-click opens it; under a task's row the outline shows its menu on a right-click.
-private struct ChipClick: ViewModifier {
-    let route: ModalRoute
-    let task: Int?
-    var active = true
-    @Environment(AppModel.self) private var model
-
-    func body(content: Content) -> some View {
-        if !active {
-            content
-        } else if let task {
-            content
-                .selectOpen(route.chipKey(task: task), in: .tasks) { model.open(route, push: model.modal != nil) }
-                .accessibilityAction(named: "Show Menu") { FaceMenu.show(model.linkMenu(route, task: task), route.chipKey(task: task), .zero, nil) }
-                .onDrag { DragItem.provider(route, line: model.line(of: route)) }
-                .uiTestAnchor(route.chipKey(task: task))
-        } else {
-            content.selectOpen(route.selectionKey) { model.open(route, push: model.modal != nil) }
-                .onDrag { DragItem.provider(route, line: model.line(of: route)) }
-                .uiTestAnchor("chip:\(route.selectionKey)")
         }
     }
 }
