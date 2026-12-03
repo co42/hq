@@ -12,6 +12,25 @@ extension UITest {
         await longDescriptionScroll(model, ui)
         await scenario(model, ui)
         await prChipMarks(model, ui)
+        await scenario(model, ui)
+        await tipsWhileBehind(model, ui)
+    }
+
+    /// T-1030: the user points at HQ from Ghostty without clicking it; its tooltips show there, on the page and in a
+    /// PR's window, as a failed PR's names its failing checks. A test copy is never the active app.
+    private static func tipsWhileBehind(_ model: AppModel, _ ui: Driver) async {
+        await check("HQ is behind another app", !NSApp.isActive)
+        await check("the page's tooltips show while HQ is behind", ui.window.allowsToolTipsWhenApplicationIsInactive)
+        guard let pr = model.github?.items.first(where: { $0.checks == .failed && model.failingChecks($0)?.isEmpty == false }) else {
+            return await check("a PR whose failing checks were read", false)
+        }
+        await check("its glyph's tooltip names them", model.prDetails(pr).contains("\nCI · test (ubuntu-latest)\n"), model.prDetails(pr))
+        model.open(.github(pr.url))
+        await ui.until(2) { ui.window.attachedSheet != nil }
+        await ui.settle(0.4)
+        await check("its window's tooltips show while HQ is behind", ui.window.attachedSheet?.allowsToolTipsWhenApplicationIsInactive == true,
+                    String(describing: ui.window.attachedSheet))
+        model.closeModal()
     }
 
     /// T-945: a card's PR chip ends with one glyph, its checks while they run or failed, else its review; its tooltip

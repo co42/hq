@@ -5,7 +5,8 @@ extension View {
     /// Opens the window with nothing focused: no focus ring and no text
     /// cursor until the person clicks or presses Tab. Use it on every window
     /// and sheet, except one whose only job is typing (a search or quick-add
-    /// panel focuses its field on purpose).
+    /// panel focuses its field on purpose). Its tooltips show while HQ is
+    /// behind another app (T-1030).
     func noInitialFocus() -> some View {
         background(WindowHook())
     }
@@ -60,6 +61,8 @@ private struct WindowHook: NSViewRepresentable {
             guard let window else { return }
             // A sheet never holds Quit back: AppKit drops terminate: while one is up, and Quit closes it first (saveForQuit).
             window.preventsApplicationTerminationWhenModal = false
+            // The user points at HQ from Ghostty without clicking it.
+            window.allowsToolTipsWhenApplicationIsInactive = true
             NotificationCenter.default.removeObserver(self)
             clear(window)
             // A closed window keeps its views. Clear again when it opens next time.

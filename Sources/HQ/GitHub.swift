@@ -272,10 +272,16 @@ final class GitHubService {
         let urls = GitHubQuery.pickFailing(snapshot.items, known: model.githubFailing)
         let shown = Set(snapshot.items.map(\.url))
         var failing = model.githubFailing.filter { shown.contains($0.key) }
-        if !urls.isEmpty, let (data, until) = try? await Self.post(GitHubQuery.failingQuery(urls), token: token) {
-            if let until { limitedUntil = max(limitedUntil ?? until, until) }
-            failing.merge(GitHubQuery.parseFailing(data, urls: urls)) { _, new in new }
-            NSLog("HQ: GitHub failing checks: %d PRs, %d points", urls.count, GitHubQuery.cost(data))
+        if !urls.isEmpty {
+            do {
+                let (data, until) = try await Self.post(GitHubQuery.failingQuery(urls), token: token)
+                if let until { limitedUntil = max(limitedUntil ?? until, until) }
+                let read = GitHubQuery.parseFailing(data, urls: urls)
+                failing.merge(read) { _, new in new }
+                NSLog("HQ: GitHub failing checks: %d PRs, %d read, %d points", urls.count, read.count, GitHubQuery.cost(data))
+            } catch {
+                NSLog("HQ: GitHub failing checks failed for %d PRs: %@", urls.count, String(describing: error))
+            }
         }
         if failing != model.githubFailing { model.githubFailing = failing }
     }

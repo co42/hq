@@ -16,12 +16,15 @@ extension GitHubQuery {
     /// PRs asked per failing-checks request, each poll: one point.
     public static let failingPerRequest = 20
 
-    /// The PRs whose failing checks to ask: failed on a commit not read yet, at most `failingPerRequest`.
+    /// The PRs whose failing checks to ask: failed on a commit not read yet, open and draft ones first (the rows show
+    /// them), at most `failingPerRequest`.
     public static func pickFailing(_ items: [GitHubItem], known: [String: FailingChecks]) -> [String] {
-        Array(items.filter { item in
+        let unread = items.filter { item in
             guard item.checks == .failed, let oid = item.headOid else { return false }
             return known[item.url]?.oid != oid
-        }.map(\.url).prefix(failingPerRequest))
+        }
+        let ended: Set<GitHubItem.State> = [.merged, .closed]
+        return Array((unread.filter { !ended.contains($0.state) } + unread.filter { ended.contains($0.state) }).map(\.url).prefix(failingPerRequest))
     }
 
     /// Each PR's last commit's first 100 checks, with their CI: GitHub can't filter them by state.
