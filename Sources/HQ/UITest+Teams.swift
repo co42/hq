@@ -272,7 +272,7 @@ extension UITest {
         // A click anywhere outside folds it, and does what it does there in the same click.
         model.toggleTeam(lead)
         await ui.settle(0.3)
-        guard let firstCard = card(first, collection, grid) else { return }
+        guard let firstCard = require("the first team's card", card(first, collection, grid)) else { return }
         await ui.click(center(firstCard.bounds, in: firstCard))
         await check("a click outside the open card folds it", model.openTeam == nil, model.openTeam ?? "none")
         await tableCheck(ui, "and the card clicked is selected in the same click", model.selectedSession == first, model.selectedSession ?? "-")
@@ -516,7 +516,7 @@ extension UITest {
 
         // A card dropped on an open row: Move Under that session.
         model.openTeam = lead
-        guard let open = await openCard(ui), let rowFrame = open.rowFrame(team[0]) else { return }
+        guard let open = require("the open team card", await openCard(ui)), let rowFrame = require("its first row", open.rowFrame(team[0])) else { return }
         let onRow = FakeDrag(session: loose, source: collection, at: center(rowFrame, in: open))
         await check("a session over an open row drops onto it", open.dropOperation(onRow) == .move && open.dropOn == team[0])
         choice = "Move Under"
@@ -531,7 +531,7 @@ extension UITest {
 
         // A team's session let go before the first card: top-level there, no question (T-437).
         model.openTeam = lead
-        guard let again = await openCard(ui) else { return }
+        guard let again = require("the open team card, again", await openCard(ui)) else { return }
         let first = FakeDrag(session: worker, source: again, at: cardEdge(0, after: false, collection, grid))
         let place = propose(grid, collection, first, item: 0, operation: .before)
         await check("a team's session between cards takes a place there", place.0 == .move && grid.grid?.lineView.line != nil)
