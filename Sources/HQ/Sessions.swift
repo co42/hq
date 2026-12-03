@@ -28,6 +28,7 @@ extension AppModel {
         if let known, event.isStale(for: known.status) { return receiveStale(event, into: known) }
         let replaced = known == nil ? continued(by: event) : nil
         var item = known ?? newItem(for: event, replacing: replaced, now: now)
+        if let held = heldTools[item.id] { item.heldTool = held }
         let waited = item.status.needsYou
         var live = item.live
         live.apply(event, now: now)
@@ -67,14 +68,18 @@ extension AppModel {
         if event.name == "Stop", item.status.unread, modal == .session(item.id), NSApp.isActive {
             item.status.unread = false
         }
-        // A tool call in a session already working moves only its last activity: kept aside, the page has nothing to redraw.
+        // A tool call in a session already working moves only its last activity, and its tool, shown nowhere until it asks
+        // for a permission: kept aside, nothing to store or redraw (T-986).
         if let stored = session(item.id) {
             var same = item
             same.status.lastActivity = stored.status.lastActivity
+            if stored.status.state == .working, item.status.state == .working { same.heldTool = stored.heldTool }
             if same == stored {
                 activity[item.id] = now
+                heldTools[item.id] = item.heldTool == stored.heldTool ? nil : item.heldTool
             } else {
                 activity[item.id] = nil
+                heldTools[item.id] = nil
                 put(item)
             }
         } else {

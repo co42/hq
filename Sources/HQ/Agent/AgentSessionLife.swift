@@ -15,6 +15,7 @@ extension AgentCommands {
         }
         let force = try args.bool("force") == true
         let typesExit = session.isRunning && !model.neverReported(session) && session.tty != nil && model.backgroundHandles[session.id] == nil
+        if typesExit, let refused = model.terminalRefusal(session, action: "close it") { throw AgentError.invalid(refused) }
         if typesExit, !force, let running = model.runningBackgroundTasks(session.id) {
             throw AgentError.invalid("“\(session.name)” (\(short)) has \(BackgroundTasks.phrase(running)) running: closing it stops "
                                      + "\(running == 1 ? "it" : "them"). hq session close \(short) --force closes it anyway")
@@ -45,6 +46,7 @@ extension AgentCommands {
         if let blocked = model.promptBlocked(session) {
             throw AgentError.invalid("“\(session.name)” (\(session.id.prefix(8))) can't be cleared now: \(blocked)")
         }
+        if let refused = model.terminalRefusal(session, action: "clear it") { throw AgentError.invalid(refused) }
         model.clearConversation(session.id)
         var json = session.agentJSON(model)
         json["note"] = "Clearing “\(session.name)”: its input emptied and /clear typed. It goes on under a new id on the same card, with its name, "

@@ -322,7 +322,25 @@ extension SelfTest {
         check("without Claude's record, a terminal another open card claims gets nothing from either",
               Array(model.ghosttyLog.dropFirst(log)) == ["not its terminal \(fake) on \(tty)", "not its terminal \(real) on \(tty)"],
               "\(model.ghosttyLog.dropFirst(log))")
+        // From hq: the same rule, and the command fails at once saying who runs there.
         AppModel.claudeSessionsInTest[pid] = real
+        for (id, name) in [(real, "T-976 Worker"), (fake, "x-timing")] {
+            guard var item = model.session(id) else { continue }
+            item.customName = name
+            item.parent = id == fake ? real : nil
+            model.put(item)
+        }
+        log = model.ghosttyLog.count
+        let refusals = [("session close", "close it", [String: String]()), ("session clear", "clear it", [:]), ("session edit", "rename it", ["name": "Not mine"])]
+            .map { command, action, extra in
+                let reply = agent(command, extra.merging(["session": fake, "_session": real]) { first, _ in first })
+                let error = reply["error"] as? JSONObject
+                return (error?["message"] as? String ?? "", action, error?["code"] as? String)
+            }
+        check("hq session close, clear and edit --name on a card whose terminal runs another session fail at once, saying who runs there, and type nothing",
+              refusals.allSatisfy { message, action, code in
+                  code == "invalid" && message == "“x-timing” doesn't run in its terminal: ttys0c7 runs “T-976 Worker”; HQ typed nothing. Focus it to \(action) yourself."
+              } && model.ghosttyLog.count == log && model.session(fake)?.name == "x-timing", "\(refusals.map(\.0)) \(model.ghosttyLog.dropFirst(log))")
         model.closeSession(real)
         check("Close on the card whose session its Claude runs types /exit", model.ghosttyLog.last == "clear the input, then type /exit in \(tty)",
               model.ghosttyLog.last ?? "-")

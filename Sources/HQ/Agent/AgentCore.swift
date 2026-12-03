@@ -91,6 +91,16 @@ nonisolated struct AgentError: Error {
     var json: JSONObject { ["ok": false, "error": ["code": code, "message": message]] }
 }
 
+/// What a request reads from disk on the socket's thread before it runs on the main actor: the Archive (T-471) and
+/// Claude's records (T-979). Returns what lets them go once the reply is sent.
+nonisolated enum AgentPrepare {
+    static func run(_ request: Data) -> (@Sendable () -> Void)? {
+        let archive = AgentArchive.prepare(request), records = ClaudeRecords.prepare(request)
+        guard archive != nil || records != nil else { return nil }
+        return { archive?(); records?() }
+    }
+}
+
 /// Runs requests from the socket inside the app.
 enum AgentRouter {
     static var model: AppModel?
