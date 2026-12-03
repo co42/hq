@@ -18,7 +18,7 @@ extension UITest {
         await ui.settle(0.5)
         let header = coordinator.node(.header)
         await check("folded, Tasks shows its header and no rows", outline.row(forItem: header) >= 0 && outline.numberOfChildren(ofItem: header) == 0)
-        if let added = model.addTask(status: .todo, title: "Added while folded") {
+        if let added = require("a task added while folded", model.addTask(status: .todo, title: "Added while folded")) {
             model.show(newTask: added.id)
             await ui.settle(0.5)
             await check("a task New Task… adds unfolds Tasks", !model.folded.contains(.tasks) && outline.numberOfChildren(ofItem: header) > 0)
@@ -26,7 +26,7 @@ extension UITest {
         }
         model.selectSection(nil)
         await ui.settle(0.3)
-        if let parent = model.addTask(status: .todo, title: "Parent of one"), let child = model.addSubtask(to: parent.id, title: "Only child") {
+        if let parent = require("a parent task", model.addTask(status: .todo, title: "Parent of one")), let child = require("its only child", model.addSubtask(to: parent.id, title: "Only child")) {
             await endUndoGroup(model)
             await ui.settle(0.5)
             let had = outline.isExpandable(coordinator.node(.task(parent.id)))
@@ -48,7 +48,7 @@ extension UITest {
             return off
         }
         let original = ui.window.frame
-        if let screen = ui.window.screen?.visibleFrame {
+        if let screen = require("the window's screen", ui.window.screen?.visibleFrame) {
             ui.window.setFrame(NSRect(x: screen.minX, y: original.minY, width: screen.width, height: original.height), display: true, animate: true)
             await ui.settle(0.8)
             let wide = offCards()
@@ -59,7 +59,7 @@ extension UITest {
                   (wide + back).prefix(4).joined(separator: "; "))
         }
         // Shift-Tab from Tasks to Pull Requests, far down the page, brings the selected row into view.
-        if let scroll = outline.enclosingScrollView {
+        if let scroll = require("the outline's scroll view", outline.enclosingScrollView) {
             scroll.contentView.scroll(to: NSPoint(x: 0, y: max((scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height, 0)))
             scroll.reflectScrolledClipView(scroll.contentView)
             await ui.settle(0.3)
