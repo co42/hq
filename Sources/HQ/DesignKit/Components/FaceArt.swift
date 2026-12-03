@@ -40,8 +40,7 @@ enum FaceArt {
         ctx.restoreGState()
     }
 
-    /// `sway`: where a working session's head is in its sway, 0 to 1; nil draws it still.
-    static func draw(_ spec: FaceSpec, in ctx: CGContext, rect: CGRect, ended: Bool = false, sway: Double? = nil) {
+    static func draw(_ spec: FaceSpec, in ctx: CGContext, rect: CGRect, ended: Bool = false) {
         let size = min(rect.width, rect.height)
         let detail = Detail(size: size)
         let scale = size / grid
@@ -55,7 +54,7 @@ enum FaceArt {
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         }
         ctx.scaleBy(x: scale, y: scale)
-        Painter(ctx: ctx, spec: spec, detail: detail, scale: scale, head: sway.map(headMotion) ?? .identity).paint()
+        Painter(ctx: ctx, spec: spec, detail: detail, scale: scale).paint()
         if ended { ctx.endTransparencyLayer() }
         ctx.restoreGState()
     }
@@ -105,8 +104,6 @@ private struct Painter {
     let spec: FaceSpec
     let detail: FaceArt.Detail
     let scale: CGFloat
-    /// The head's motion on the 40 grid: identity when still.
-    var head = CGAffineTransform.identity
 
     private var skin: RGB { FacePalette.skins[spec.skin] }
     private var hair: RGB { FacePalette.hair[spec.hairColor] }
@@ -125,9 +122,7 @@ private struct Painter {
     }
 
     func paint() {
-        for part in FaceArt.Part.allCases {
-            if part.sways { moving { paint(part) } } else { paint(part) }
-        }
+        for part in FaceArt.Part.allCases { paint(part) }
     }
 
     func paint(_ part: FaceArt.Part) {
@@ -154,15 +149,6 @@ private struct Painter {
             eyewear()
             extras()
         }
-    }
-
-    /// Draws the head's parts with its motion.
-    private func moving(_ parts: () -> Void) {
-        guard head != .identity else { return parts() }
-        ctx.saveGState()
-        ctx.concatenate(head)
-        parts()
-        ctx.restoreGState()
     }
 
     /// An animal: its background stays still, its whole head sways (DESIGN.md §10).
@@ -400,7 +386,7 @@ private struct Painter {
         let radius: CGFloat = 1.7
         fill(path { p in
             for x in [16.3, 23.7] { p.addEllipse(in: CGRect(x: x - radius, y: 19.8 - radius, width: radius * 2, height: radius * 2)) }
-        }, lightInk ? FacePalette.inkLight : ink)
+        }, ink)
     }
 
     private func eyesAndMouth() {

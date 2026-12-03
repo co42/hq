@@ -111,12 +111,10 @@ struct KitGallery: View {
                     Image(nsImage: MenuBarIcon.mark(color: Ink.needsYouNS)).resizable().frame(width: Metric.faceCard, height: Metric.faceCard)
                 }
             }
-            section("Face stacks") {
+            section("Face slots") {
                 HStack(spacing: Space.xl) {
-                    FaceStack(sessions: [])
-                    FaceStack(sessions: Array(sessions.prefix(1)))
-                    FaceStack(sessions: Array(sessions.prefix(3)))
-                    FaceStack(sessions: Array(sessions.prefix(5)))
+                    FaceSlot(session: nil)
+                    FaceSlot(session: sessions.first)
                 }
             }
             section("Pull request rows") {
