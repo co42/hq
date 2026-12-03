@@ -501,6 +501,11 @@ extension SelfTest {
         check("hq session edit given the old id of a cleared session renames the one going on, not the closed one",
               renamed["error"] == nil && model.session(new)?.name == "Push path, next" && model.session(old)?.name == "Push path",
               "new \(String(describing: model.session(new)?.name)), old \(String(describing: model.session(old)?.name)), \(renamed)")
+        // --history means that conversation: an old id names the one before /clear, as resume does.
+        let forked = agent("session new", ["name": "Before the clear", "history": old])
+        check("hq session new --history given a cleared id starts with the conversation before /clear, not the live one's",
+              model.ghosttyLog.last?.contains("claude --resume \(old) --fork-session") == true, "\(model.ghosttyLog.last ?? "-") \(forked)")
+        if let id = forked["id"] as? String { model.sessions.removeAll { $0.id == id } }
         model.unlink(task: 45, session: old)
         model.unlink(task: 45, session: new)
         if let done { model.unlink(task: done.id, session: old) }

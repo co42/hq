@@ -26,7 +26,8 @@ extension AgentCommands {
             parent = caller
         }
         let role = try args.string("role").map { try findRole($0, model).name }
-        let history = try args.string("history").map { try findSession($0, model, for: "--history") }
+        // A cleared id names the conversation before /clear, which --history starts with (T-1044).
+        let history = try args.string("history").map { try findSession($0, model, for: "--history", followingClear: false) }
         let review = pr.flatMap { model.githubItem($0) ?? .unfetched($0) }
         let repoFolder = review.flatMap { item in
             (model.project(ofRepo: item.repo).flatMap { model.links(of: $0).folder }.map { ($0 as NSString).expandingTildeInPath } ?? model.clone(of: item.repo))

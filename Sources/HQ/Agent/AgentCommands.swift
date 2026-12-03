@@ -356,7 +356,7 @@ enum AgentCommands {
                               .init(name: "effort", help: "low, medium, high, xhigh or max (default: its role's, else Claude Code's own)"),
                               .init(name: "parent", help: "the session it starts under: its id (6 characters or more) or name; none: the top level (default: this session)"),
                               .init(name: "beside", kind: .boolean, help: "at this session's level, under the session that started it: a handoff to a fresh session"),
-                              .init(name: "history", help: "a session whose conversation it starts with: its id or name"),
+                              .init(name: "history", help: "a session whose conversation it starts with: its id or name; a cleared id, the conversation before /clear"),
                               .init(name: "cwd", help: "its directory (default: the --history session's, else the --pr repository's clone, else this session's, else the current one)"),
                               .init(name: "pr", help: "a GitHub PR address: the session starts linked to it, its face on the PR's row, as Start Review Session does (default message: review it)"),
                               .init(name: "message", help: "its first message, markdown; - reads stdin (default: one that sends it to the task)")],
