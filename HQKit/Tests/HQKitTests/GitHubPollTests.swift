@@ -122,6 +122,21 @@ private func item(_ url: String, _ state: GitHubItem.State = .open, at: Date = n
     #expect(GitHubQuery.pickFailing([moved], known: found) == [failed.url])
 }
 
+@Test func githubFailingChecksReadOpenPullRequestsFirst() {
+    // After a launch, 25 merged PRs that failed don't hold back the open ones the rows show (T-1030).
+    func pr(_ number: Int, _ state: GitHubItem.State) -> GitHubItem {
+        var item = GitHubItem(url: "https://github.com/acme/registry/pull/\(number)", kind: .pullRequest, number: number, repo: "acme/registry",
+                              title: "PR \(number)", author: "alex", state: state, updatedAt: .now, checks: .failed)
+        item.headOid = "oid\(number)"
+        return item
+    }
+    let ended = (1...25).map { pr($0, $0.isMultiple(of: 5) ? .closed : .merged) }
+    let items = ended + [pr(100, .open), pr(101, .draft)]
+    let picked = GitHubQuery.pickFailing(items, known: [:])
+    #expect(picked.count == GitHubQuery.failingPerRequest)
+    #expect(Array(picked.prefix(3)) == [items[25].url, items[26].url, items[0].url])
+}
+
 @Test func githubAsksTextOnlyForTheUsersOwnPullRequests() {
     // Comments' text and check names cost GitHub the most (T-872): only the user's own PRs ask them.
     let queries = GitHubQuery.queries(linked: urls(1...60))
