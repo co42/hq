@@ -24,10 +24,11 @@ if [[ -z "$identity" ]]; then
 fi
 [[ -n "$identity" ]] || identity=-
 
-# A running tools/check.sh tests the test copy: replacing it mid-run mixes two builds in one result.
-if [[ " $* " == *" --dev "* && -z "${HQ_CHECK_RUN:-}" && -z "${HQ_DEV_APP:-}" && -d /tmp/HQ-check.lock ]] && kill -0 "$(cat /tmp/HQ-check.lock/pid 2>/dev/null)" 2>/dev/null; then
-  echo "build refused: tools/check.sh is testing the test copy; wait for it, or stop it"
-  exit 1
+# A test copy's build waits while tools/check.sh runs: a new copy mid-run would mix two builds in one result, and a
+# build beside it slows the gate (tools/lock.zsh).
+if [[ " $* " == *" --dev "* ]]; then
+  source "$here/tools/lock.zsh"
+  test_lock shared "build.sh $*${HQ_DEV_APP:+ HQ_DEV_APP=${HQ_DEV_APP/#$HOME/~}}"
 fi
 # Your HQ gets only a tree the release gate passed (its stamp); --force "why" installs another, out loud.
 if [[ " $* " != *" --dev "* ]]; then

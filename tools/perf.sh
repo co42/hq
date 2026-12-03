@@ -17,6 +17,9 @@
 #                               over any. Each run adds a line to ~/Library/Developer/HQ/perf-history.tsv.
 set -u
 zmodload zsh/datetime
+# Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
+source "${0:A:h}/lock.zsh"
+test_lock shared "tools/perf.sh${*:+ $*}${PERF_RUN:+ PERF_RUN=$PERF_RUN}"
 app="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}"
 # PERF_RUN=name: its own store, vault and log (/tmp/HQ-<name>.*), to run beside another.
 run=${PERF_RUN:-perf}

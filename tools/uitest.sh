@@ -18,6 +18,9 @@ if [[ ${HQ_FOREGROUND:-0} == 1 ]] && ioreg -n Root -d1 -a | grep -A1 CGSSessionS
   echo "UITEST FAIL the screen is locked: a front run needs it unlocked, and the user away from the keyboard"
   exit 1
 fi
+# Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
+source $tools/lock.zsh
+test_lock shared "tools/uitest.sh${UITEST_RUN:+ UITEST_RUN=$UITEST_RUN}${UITEST_ONLY:+ UITEST_ONLY=$UITEST_ONLY}"
 
 # One test copy: its store, vault and log (/tmp/HQ-<run>.*), the groups it runs (or all but some), a slowdown for its waits.
 one() {

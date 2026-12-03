@@ -4,6 +4,9 @@
 # Usage: tools/launch.sh [seconds, 15]
 set -u
 zmodload zsh/datetime
+# Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
+source "${0:A:h}/lock.zsh"
+test_lock shared "tools/launch.sh${*:+ $*}"
 seconds=${1:-15}
 app="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}"
 store=/tmp/HQ-perf.store
