@@ -84,7 +84,10 @@ extension UITest {
         coordinator.editDescription(id, at: point)
         await ui.inEditor()
         await ui.settle(0.4)
-        return ui.window.firstResponder as? MarkdownEditor.EditorTextView
+        // Its box takes the text's height a layout pass after the page stills, later under load.
+        let editor = ui.window.firstResponder as? MarkdownEditor.EditorTextView
+        if let editor, let box = editor.enclosingScrollView { await ui.until(1) { fits(editor, box, "").isEmpty } }
+        return editor
     }
 
     private static func endRow(_ model: AppModel, _ ui: Driver) async {

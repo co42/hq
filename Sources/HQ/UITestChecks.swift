@@ -129,8 +129,10 @@ extension UITest {
         await check("a selected row gives the tasks the page's selection", model.selectedSection == .tasks && model.selectedTasks == [task.id],
               "\(String(describing: model.selectedSection))")
         let prKey = ModalRoute.github(pr.url).selectionKey
-        await ui.click(ui.anchor("pr:\(pr.number)"))
-        await ui.until { model.selectedItem == prKey && outline.selectedRowIndexes.isEmpty }
+        if ui.canClickTables {
+            await ui.click(ui.anchor("pr:\(pr.number)"))
+            await ui.until { model.selectedItem == prKey && outline.selectedRowIndexes.isEmpty }
+        }
         await tableCheck(ui, "a click on a PR selects it, and the task's row unselects", model.selectedItem == prKey && model.selectedSection == .pullRequests
                    && outline.selectedRowIndexes.isEmpty, "\(model.selectedItem ?? "-"), \(outline.selectedRowIndexes.count) rows")
         // What the click does, for a background run, whose SwiftUI rows take no synthetic clicks.
@@ -150,8 +152,10 @@ extension UITest {
             guard let at = point() else { await check("a spot with nothing on it: \(spot)", false); continue }
             let off = ui.offThePage(at)
             await check("a click on nothing lands on the page: \(spot)", off == nil, off ?? "")
-            await ui.click(at)
-            await ui.until { model.selectedSession == nil }
+            if ui.canClickTables {
+                await ui.click(at)
+                await ui.until { model.selectedSession == nil }
+            }
             await tableCheck(ui, "a click on nothing unselects everything: \(spot)", model.selectedSession == nil && model.selectedItem == nil
                        && model.selectedSection == nil && collection.selectionIndexPaths.isEmpty,
                        "\(model.selectedSession ?? "-") \(String(describing: model.selectedSection))")
@@ -1194,8 +1198,8 @@ extension UITest {
             func link(_ id: Int, _ key: String, _ item: String) -> String {
                 String(decoding: AgentRouter.handle(JSON.data(["command": "task link", "args": ["task": key, "item": item, "not-mine": "true"]])), as: UTF8.self)
             }
-            /// The link on the task's card, once the card shows it.
-            func onCard(_ id: Int, _ route: ModalRoute) async -> Bool {
+            /// The link on the task's card, once the card shows it; `expected` false: still not there once the page holds still.
+            func onCard(_ id: Int, _ route: ModalRoute, expected: Bool = true) async -> Bool {
                 // The card on screen, as the user would look at it.
                 func shown() -> Bool {
                     guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return false }
@@ -1205,7 +1209,7 @@ extension UITest {
                     guard let cell = outline.view(atColumn: 1, row: row, makeIfNecessary: true) as? TaskCell else { return false }
                     return cell.links.tokens.contains { $0.routes.contains(route) }
                 }
-                await ui.until(2) { shown() }
+                if expected { await ui.until(2) { shown() } } else { await ui.settle(0.3) }
                 return shown()
             }
             var missing: [String] = []
@@ -1213,7 +1217,7 @@ extension UITest {
                 let reply = link(target.id, target.key, item)
                 // A linked task isn't drawn on the card: the task's window lists it (2026-11-10).
                 if case .task = shown {
-                    if await onCard(target.id, shown) || !model.outputs(ofTask: target.id).contains(shown) { missing.append("\(item): drawn, or not linked") }
+                    if await onCard(target.id, shown, expected: false) || !model.outputs(ofTask: target.id).contains(shown) { missing.append("\(item): drawn, or not linked") }
                 } else if await !onCard(target.id, shown) {
                     missing.append("\(item): \(reply.prefix(80))")
                 }

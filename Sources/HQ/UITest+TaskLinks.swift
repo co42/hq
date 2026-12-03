@@ -247,9 +247,13 @@ extension UITest {
         for (index, step) in steps.enumerated() {
             var offsets = [page.contentView.bounds.origin.y]
             key(step.0, step.1)
-            // Every turn of the run loop for a moment: where the window is scrolled, and the editor's own box.
-            let until = Date.now.addingTimeInterval(0.35)
-            while Date.now < until {
+            // Every turn of the run loop for a moment: where the window is scrolled, and the editor's own box; done once
+            // both held still a tenth of a second, past the first 0.15 s.
+            let start = Date.now, until = start.addingTimeInterval(0.35)
+            var still = start, last = (page.contentView.bounds.origin.y, box.contentView.bounds.origin.y)
+            while Date.now < until, Date.now.timeIntervalSince(start) < 0.15 || Date.now.timeIntervalSince(still) < 0.1 {
+                let now = (page.contentView.bounds.origin.y, box.contentView.bounds.origin.y)
+                if now != last { (last, still) = (now, .now) }
                 offsets.append(page.contentView.bounds.origin.y)
                 boxScrolled = max(boxScrolled, abs(box.contentView.bounds.origin.y))
                 try? await Task.sleep(for: .milliseconds(4))

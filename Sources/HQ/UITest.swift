@@ -404,7 +404,7 @@ struct Driver {
             var layers: [(layer: CALayer, place: Place)] = []
             var moving: String?
             func walk(_ layer: CALayer) -> Bool {
-                if layer.delegate is NSTextInsertionIndicator { return true }
+                if Driver.unwatched(layer, drawn: drawn) { return true }
                 if let key = layer.animationKeys()?.first(where: { layer.animation(forKey: $0).map { Driver.moving($0, on: layer, drawn: drawn) } ?? false }) {
                     moving = "\(layer.animation(forKey: key).map { "\(Swift.type(of: $0))" } ?? "an animation") \"\(key)\" on \(Seen.name(of: layer))"
                     return false
@@ -466,12 +466,20 @@ struct Driver {
         return layer.convertTime(CACurrentMediaTime(), from: nil) < end + 0.017
     }
 
+    /// A layer a settle doesn't wait for: a text view's caret, which blinks for as long as it's edited, and, unless `drawn`
+    /// (a capture shows them), the scroll pocket's glass and the titlebar's edge, which AppKit fades as content passes under
+    /// the toolbar (T-1037).
+    static func unwatched(_ layer: CALayer, drawn: Bool) -> Bool {
+        if layer.delegate is NSTextInsertionIndicator { return true }
+        guard !drawn, let view = layer.delegate as? NSView else { return false }
+        return ["NSScrollPocket", "_NSTitlebarDecorationView"].contains(NSStringFromClass(Swift.type(of: view)))
+    }
+
     /// A print of every visible window's layers: nil while one runs a finite animation.
     static func stillness(drawn: Bool = false) -> Int? {
         var hasher = Hasher()
         func walk(_ layer: CALayer) -> Bool {
-            // A text view's caret blinks for as long as it's edited.
-            if layer.delegate is NSTextInsertionIndicator { return true }
+            if unwatched(layer, drawn: drawn) { return true }
             if let keys = layer.animationKeys(), keys.contains(where: { layer.animation(forKey: $0).map { moving($0, on: layer, drawn: drawn) } ?? false }) {
                 return false
             }

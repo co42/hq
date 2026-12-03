@@ -57,12 +57,20 @@ extension UITest {
         // A tick within the day: the count reads the day and a reminder's mark the wall clock, so no row is dressed again (T-1016).
         let reminder = model.remind("Look at it later", at: .now.addingTimeInterval(7200), links: [ModalRoute.task(line.id).selectionKey])
         await ui.until { cell(ui, line.id)?.reminderMark.isHidden == false }
-        await ui.settle(0.3)
-        let dresses = PerfCount.counts["row dress"] ?? 0
+        // The rows dressed once none was for 0.3 s, which a settle can return before.
+        func dressedWhenQuiet() async -> Int {
+            var dresses = PerfCount.counts["row dress"] ?? 0, quiet = Date.now
+            let end = quiet.addingTimeInterval(3)
+            while Date.now < end, Date.now.timeIntervalSince(quiet) < 0.3 {
+                try? await Task.sleep(for: .milliseconds(20))
+                if let now = PerfCount.counts["row dress"], now != dresses { (dresses, quiet) = (now, .now) }
+            }
+            return dresses
+        }
+        let dresses = await dressedWhenQuiet()
         model.tick(.now.addingTimeInterval(30))
-        await ui.settle(0.3)
-        await check("a clock tick within the day dresses no row", (PerfCount.counts["row dress"] ?? 0) == dresses,
-                    "\((PerfCount.counts["row dress"] ?? 0) - dresses) dressed")
+        let after = await dressedWhenQuiet()
+        await check("a clock tick within the day dresses no row", after == dresses, "\(after - dresses) dressed")
         model.removeNotice(reminder.id)
 
         // Midnight: the count rolls over with HQ's clock.
