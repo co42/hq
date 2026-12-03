@@ -255,7 +255,7 @@ extension AppModel {
         lookedAtWaits()
         if let session = item.session, session.isRunning {
             for ping in item.pings { markRead(ping.id, by: "a click on its face") }
-            open(session.id)
+            if !openAnswer(session.id) { open(session.id) }
         } else if let session = item.session {
             open(.session(session.id))
         }
@@ -303,6 +303,10 @@ extension AppModel {
         let sessionID = opens.flatMap { $0.hasPrefix("session:") ? String($0.dropFirst(8)) : nil } ?? (notice?.kind == .session ? notice?.source : nil)
         if let sessionID, let item = session(sessionID), item.isRunning {
             if let notice { markRead(notice.id, by: "a click on its banner") }
+            if openAnswer(sessionID) {
+                Self.bannerOpened.append("answer \(sessionID)")
+                return AppLog.write("banner click: on the main thread after \(ms(reached - clicked)) ms, \(item.name)'s answer form", to: "window.log")
+            }
             open(sessionID)
             Self.bannerOpened.append("terminal \(sessionID)")
             return AppLog.write("banner click: on the main thread after \(ms(reached - clicked)) ms, focusing \(item.name)'s terminal", to: "window.log")

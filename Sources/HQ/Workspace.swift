@@ -26,6 +26,8 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     /// Permission: the tool and its input.
     var tool: String?
     var toolInput: String?
+    /// What the tool says it does (its `description`), as the terminal shows it.
+    var toolDetail: String?
     /// Question: what Claude asks, and the options it offers.
     var question: String?
     var options: [String] = []
@@ -123,6 +125,7 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
             var live = SessionLive(status: status)
             live.tool = tool
             live.toolInput = toolInput
+            live.toolDetail = toolDetail
             live.question = question
             live.options = options
             live.planPath = planPath
@@ -135,6 +138,7 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
             status = newValue.status
             tool = newValue.tool
             toolInput = newValue.toolInput
+            toolDetail = newValue.toolDetail
             question = newValue.question
             options = newValue.options
             planPath = newValue.planPath
@@ -153,6 +157,12 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
         case .failed: "Failed: \(error ?? "unknown error")"
         default: nil
         }
+    }
+
+    /// The needs-you box's title: what it asks, the tool's input and description drawn below it.
+    var askTitle: String? {
+        if case .waiting(.permission) = status.state { return "Wants to run \(tool ?? "a tool")" }
+        return reason
     }
 
     /// What it waits on the user for; its ping's words when it pinged them (T-893).

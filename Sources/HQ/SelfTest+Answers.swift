@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import HQKit
 
 /// Answers through `hq hook --answer` (PLAN.md §6, Answers): real hook processes on the test copy's socket.
@@ -69,6 +69,29 @@ extension SelfTest {
                     && (input?["questions"] as? [Any])?.count == 2,
                   done.printed)
             check("an answer sent leaves nothing held", model.prompts.isEmpty && PromptWaits.shared.count == 0)
+        }
+
+        // Its face on a card, in who waits and its banner open its window on the form while HQ holds the prompt, else its terminal.
+        ask()
+        waiter = Waiter(request(id, "AskUserQuestion", question))
+        if await held(model, id) != nil {
+            let logged = model.ghosttyLog.count
+            model.closeModal()
+            model.openFace(id)
+            let card = model.modal == .session(id)
+            model.closeModal()
+            if let item = model.waitingItems.first(where: { $0.session?.id == id }) { model.focusWaiting(item) }
+            let waits = model.modal == .session(id)
+            model.closeModal()
+            model.openFromBanner(clicked: CACurrentMediaTime(), opens: "session:\(id)")
+            let banner = model.modal == .session(id) && AppModel.bannerOpened.last == "answer \(id)"
+            model.closeModal()
+            check("a waiting face (card, who waits) or banner opens its window on the prompt HQ holds, never its terminal (T-976)",
+                  card && waits && banner && model.ghosttyLog.count == logged, "card \(card), who waits \(waits), banner \(banner), \(model.ghosttyLog.suffix(1))")
+            if let prompt = model.prompt(of: id) { model.dropPrompt(prompt.id) }
+            _ = await waiter.exit(within: 3)
+            model.openFace(id)
+            check("with no prompt held, its face focuses its terminal", model.modal == nil && model.ghosttyLog.count > logged, "\(model.ghosttyLog.suffix(1))")
         }
 
         // Answered in the terminal: the tool runs, HQ ends the wait, the hook prints nothing, a late answer reaches nothing.
@@ -142,6 +165,16 @@ extension SelfTest {
             check("a permission's \(answer.line) gives Claude Code its decision (T-976)", shown && sent && right, done.printed)
         }
 
+        // Quit lets every held prompt go: its hook exits with nothing and the terminal answers.
+        ask()
+        waiter = Waiter(request(id, "AskUserQuestion", question))
+        if await held(model, id) != nil {
+            model.saveForQuit()
+            let quit = await waiter.exit(within: 2)
+            check("Quit lets every held prompt go: its hook exits at once, printing nothing (T-981)",
+                  quit.exited && quit.printed.isEmpty && model.prompts.isEmpty && PromptWaits.shared.count == 0, "\(quit)")
+        }
+
         // Another session's events go through while a prompt waits; a request HQ won't hold exits at once with nothing.
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
@@ -162,5 +195,38 @@ extension SelfTest {
         let stopped = await waiter.exit(within: 3)
         check("Stop ends every wait of its session", stopped.exited && stopped.printed.isEmpty && model.prompts.isEmpty)
         _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"\#(id)","cwd":"/tmp","reason":"other"}"#])
+        await unheldChecks(model)
+    }
+
+    /// A prompt HQ doesn't hold: its window says why, its title says only what it asks, and the tool's description shows (T-985).
+    private static func unheldChecks(_ model: AppModel) async {
+        let id = "a115e000-0000-4000-8000-000000000002"
+        let bash = #""tool_name":"Bash","tool_input":{"command":"kubectl delete pod check-xid -n gpu","description":"Delete check pod and uncordon the node"}"#
+        func hook(_ name: String, _ extra: String = "", _ args: [String: String] = [:]) {
+            _ = agent("hook", args.merging(["event": "{\"hook_event_name\":\"\(name)\",\"session_id\":\"\(id)\",\"cwd\":\"/tmp\"\(extra)}"]) { $1 })
+        }
+        hook("SessionStart", #","source":"startup""#, ["ghostty": "true"])
+        hook("PreToolUse", "," + bash)
+        // An old hook: plain `hq hook` on PermissionRequest.
+        hook("PermissionRequest", "," + bash)
+        let item = model.session(id)
+        check("a permission HQ doesn't hold keeps its description, its title only what it asks, and says why (T-985)",
+              item?.status.state == .waiting(.permission) && item?.toolDetail == "Delete check pod and uncordon the node"
+                && item?.toolInput == "kubectl delete pod check-xid -n gpu" && item?.askTitle == "Wants to run Bash"
+                && model.prompt(of: id) == nil && model.unheld[id] == .oldHook,
+              "\(String(describing: item?.askTitle)), \(String(describing: item?.toolDetail)), \(String(describing: model.unheld[id]))")
+        hook("PermissionRequest", "," + bash, ["at": ISO8601DateFormatter().string(from: .now)])
+        check("one asked while HQ wasn't running says so", model.unheld[id] == .wasOff, "\(String(describing: model.unheld[id]))")
+        hook("PostToolUse", #","tool_name":"Bash""#)
+        check("the reason goes once the session no longer waits", model.unheld[id] == nil)
+
+        // Only a Notification: the tool and its description come from its PreToolUse.
+        hook("PreToolUse", "," + bash)
+        hook("Notification", #","notification_type":"permission_prompt","message":"Claude needs your permission to use Bash""#)
+        let notified = model.session(id)
+        check("a permission seen only as a Notification shows its tool and description from its PreToolUse (T-985)",
+              notified?.status.state == .waiting(.permission) && notified?.tool == "Bash" && notified?.toolDetail == "Delete check pod and uncordon the node",
+              "\(String(describing: notified?.tool)), \(String(describing: notified?.toolDetail))")
+        hook("SessionEnd", #","reason":"other""#)
     }
 }

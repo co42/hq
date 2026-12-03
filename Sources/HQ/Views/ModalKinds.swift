@@ -843,7 +843,7 @@ struct SessionModal: View {
     private func needsYouBox(_ session: SessionItem) -> some View {
         let failed = session.status.state == .failed
         VStack(alignment: .leading, spacing: Space.sm) {
-            Text(session.reason ?? session.status.title)
+            Text(model.prompt(of: session.id)?.title ?? session.askTitle ?? session.status.title)
                 .kitType(.titleStrong)
                 .foregroundStyle(failed ? Ink.failedText : Ink.needsYouText)
             switch session.status.state {
@@ -878,16 +878,30 @@ struct SessionModal: View {
             case .waiting(.permission):
                 if let prompt = model.prompt(of: session.id), prompt.kind == .permission {
                     PermissionForm(prompt: prompt).id(prompt.id)
-                } else if let input = session.toolInput {
-                    CodeBlock(text: input, copies: true)
+                } else {
+                    if let detail = session.toolDetail { Text(detail).kitType(.body).foregroundStyle(.secondary) }
+                    if let input = session.toolInput { CodeBlock(text: input, copies: true) }
                 }
             case .failed:
                 Text("Nothing is lost: resume the session to carry on.").kitType(.callout).foregroundStyle(.secondary)
             default:
                 EmptyView()
             }
-            Text(model.prompt(of: session.id) == nil ? "Answer in its terminal: Focus." : "Or answer in its terminal: Focus.")
-                .kitType(.secondary).foregroundStyle(.secondary)
+            if model.prompt(of: session.id) != nil {
+                Text("Or answer in its terminal: Focus.").kitType(.secondary).foregroundStyle(.secondary)
+            } else if failed {
+                Text("Answer in its terminal: Focus.").kitType(.secondary).foregroundStyle(.secondary)
+            } else {
+                // HQ doesn't hold it: why, and the way to the terminal that does (T-985).
+                HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                    Text(model.unheld[session.id]?.line ?? "Answer it in its terminal.")
+                        .kitType(.secondary).foregroundStyle(.secondary)
+                        .uiTestAnchor("answer-unheld")
+                    Spacer(minLength: 0)
+                    Button("Focus") { model.open(session.id) }
+                        .help("Bring its terminal forward, to answer there")
+                }
+            }
         }
         .padding(Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)

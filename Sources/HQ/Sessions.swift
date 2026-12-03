@@ -77,6 +77,7 @@ extension AppModel {
         if let replaced { carryTasks(from: replaced.id, to: item.id) }
         if !prompts.isEmpty { endPrompts(after: event, of: item) }
         if !answerNotes.isEmpty { clearAnswerNote(after: event) }
+        if unheld[item.id] != nil, !item.status.needsYou { unheld[item.id] = nil }
         if item.status.state == .ended, forgetIfEmpty(item.id) { return }
         watchTitle(of: item)
         TurnWatch.update(self)
@@ -1170,9 +1171,11 @@ extension AppModel {
         }
     }
 
-    /// A double-click on a face: a running session comes forward in Ghostty; an ended one asks before it resumes.
+    /// A click on a face: a running session comes forward in Ghostty, or its window on the prompt HQ holds; an ended one
+    /// asks before it resumes.
     func openFace(_ id: SessionItem.ID) {
         guard let item = session(id) else { return }
+        if item.isRunning, openAnswer(id) { return }
         guard !item.isRunning else { return open(id) }
         if Store.isOverridden {
             ghosttyLog.append("ask resume \(id)")

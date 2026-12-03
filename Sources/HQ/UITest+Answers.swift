@@ -27,7 +27,7 @@ extension UITest {
         await ui.key("1", code: 18)
         await ui.click(await ui.steadyAnchor("answer-option-2"), inSheet: true)
         await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
-        await check("Next shows every answer on Submit", ui.anchor("answer-summary") != nil)
+        await check("Next shows every answer on Review, its tab named so", ui.anchor("answer-summary") != nil && ui.anchor("answer-tab-review") != nil)
         await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
         let done = await waiter.exit(within: 3)
         let object = (try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any]
@@ -77,7 +77,99 @@ extension UITest {
         await check("Always Allow allows it and adds the suggested rule", sent.exited && decision?["behavior"] as? String == "allow"
                     && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String == "localSettings", sent.printed)
         await check("the window says Always allowed", model.answerNotes[runs] == .sent("Always allowed"))
+    }
+
+    /// A long question and a long plan: their bodies scroll in the form, the buttons stay in the window.
+    static func answerScroll(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"
+        let steps = (1...40).map { "\($0). A step of a long question, with enough words in it to wrap across the column of the form." }
+        let preview = "```\n" + (1...60).map { "line \($0)" }.joined(separator: "\n") + "\n```"
+        let question: [String: Any] = ["questions": [["question": steps.joined(separator: "\n"), "header": "Long", "multiSelect": false,
+                                                       "options": [["label": "One", "description": "The first", "preview": preview],
+                                                                   ["label": "Two", "description": "The second"]]]]]
+        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", question))
+        await check("HQ holds the long question", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await check("a long question's body scrolls in the form, its buttons in the window",
+                    inSheet("answer-send", ui) && inSheet("answer-decline", ui) && taller("answer-question-0", than: "answer-body", ui), within: 3)
+        await ui.click(await ui.steadyAnchor("answer-decline"), inSheet: true)
+        let declined = await asking.exit(within: 3)
+        await check("Decline ends the long question", declined.exited)
         model.closeModal()
+
+        let plan = "# A long plan\n\n" + steps.map { "- " + $0 }.joined(separator: "\n")
+        let planning = SelfTest.Waiter(request(plans, "ExitPlanMode", ["plan": plan]))
+        await check("HQ holds the long plan", model.prompt(of: plans) != nil, within: 3)
+        model.open(.session(plans))
+        await check("a long plan scrolls in the form, Approve and its feedback in the window",
+                    inSheet("answer-approve", ui) && inSheet("answer-feedback", ui) && taller("answer-plan", than: "answer-body", ui), within: 3)
+        await ui.click(await ui.steadyAnchor("answer-approve-ask"), inSheet: true)
+        let approved = await planning.exit(within: 3)
+        await check("Approve, Ask Before Edits ends the long plan", approved.exited)
+    }
+
+    /// A real click on a waiting card's face opens its window on the question HQ holds, not its terminal.
+    static func answerFace(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55"
+        let question: [String: Any] = ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": false,
+                                                       "options": [["label": "Per upload", "description": ""], ["label": "Per part", "description": ""]]]]]
+        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", question))
+        await check("HQ holds the card's question", model.prompt(of: asks) != nil, within: 3)
+        guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
+              let index = grid.ids.firstIndex(of: asks), let card = collection.item(at: IndexPath(item: index, section: 0))?.view else {
+            return await check("the asking session's card", false)
+        }
+        card.scrollToVisible(card.bounds.insetBy(dx: 0, dy: -Driver.overlayClearance))
+        ui.window.layoutIfNeeded()
+        let local = NSPoint(x: Space.md + Metric.faceCard / 2, y: Space.md + Metric.faceCard / 2)
+        let point = card.convert(card.isFlipped ? local : NSPoint(x: local.x, y: card.bounds.height - local.y), to: nil)
+        let logged = model.ghosttyLog.count
+        await ui.click(point)
+        await ui.settle(0.3)
+        await tableCheck(ui, "a waiting card's face opens its window on the question, not its terminal",
+                         model.modal == .session(asks) && ui.anchor("answer-question-0") != nil && model.ghosttyLog.count == logged,
+                         "\(String(describing: model.modal)), \(model.ghosttyLog.suffix(1))")
+        if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
+        _ = await asking.exit(within: 3)
+    }
+
+    /// HQ quits at once with an answered form open and another prompt waiting; the waiting hook exits with nothing.
+    static func answerQuit(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"
+        let question: [String: Any] = ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": false,
+                                                       "options": [["label": "Per upload", "description": ""], ["label": "Per part", "description": ""]]]]]
+        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", question))
+        await check("HQ holds the question", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await ui.click(await ui.steadyAnchor("answer-option-1"), inSheet: true)
+        await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        let answered = await asking.exit(within: 3)
+        await check("the question is answered, its window open on Sent", answered.exited && ui.anchor("answer-note-line") != nil)
+        quitWaiter = SelfTest.Waiter(request(plans, "ExitPlanMode", ["plan": "# Plan"]))
+        await check("another prompt waits as the run quits", model.prompt(of: plans) != nil, within: 3)
+        // AppKit drops terminate: while a sheet that prevents it is up, before HQ's delegate is asked (T-981).
+        await check("the open window never holds Quit back", ui.window.attachedSheet.map { !$0.preventsApplicationTerminationWhenModal } ?? false)
+    }
+
+    /// The hook still waiting when the UI run quits.
+    nonisolated(unsafe) static var quitWaiter: SelfTest.Waiter?
+
+    /// A PermissionRequest for a hook to wait on.
+    static func request(_ session: String, _ tool: String, _ input: [String: Any]) -> String {
+        let event: [String: Any] = ["hook_event_name": "PermissionRequest", "session_id": session, "cwd": "/tmp", "tool_name": tool, "tool_input": input]
+        return (try? JSONSerialization.data(withJSONObject: event)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+    }
+
+    /// The anchored view lies whole in the sheet, the page not scrolled to it.
+    private static func inSheet(_ name: String, _ ui: Driver) -> Bool {
+        guard let sheet = ui.window.attachedSheet, let bounds = sheet.contentView?.bounds, let frame = ui.anchorFrame(name) else { return false }
+        return bounds.contains(frame)
+    }
+
+    /// The content is taller than what shows of it.
+    private static func taller(_ content: String, than shown: String, _ ui: Driver) -> Bool {
+        guard let inner = ui.anchorFrame(content), let outer = ui.anchorFrame(shown) else { return false }
+        return inner.height > outer.height + 1
     }
 
     /// The decision a waiting hook printed.

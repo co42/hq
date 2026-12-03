@@ -73,11 +73,40 @@ extension AnswerKeys {
     }
 }
 
+/// Why HQ doesn't hold the prompt a session waits on: its window says so, and the terminal answers it.
+enum UnheldWhy: Equatable {
+    /// Its hook is from before HQ answered prompts: a session started before the install.
+    case oldHook
+    /// Asked while HQ wasn't running: the event came back from the spool.
+    case wasOff
+    /// A prompt HQ doesn't answer, or one it couldn't read.
+    case cantAnswer
+
+    var line: String {
+        switch self {
+        case .oldHook: "Started before HQ could answer it: answer in its terminal."
+        case .wasOff: "Asked while HQ wasn't running: answer in its terminal."
+        case .cantAnswer: "HQ can't answer this one: answer in its terminal."
+        }
+    }
+}
+
 /// The line a session's window shows after the user answered from HQ.
 enum AnswerNote: Equatable {
     case sent(String)
     /// The terminal answered first: nothing was sent.
     case late
+}
+
+extension PendingPrompt {
+    /// The needs-you box's title over its form: what it asks, never the text the form shows below it.
+    var title: String {
+        switch kind {
+        case .question: questions.count > 1 ? "Asks \(questions.count) questions" : "Asks"
+        case .plan: "Plan ready for review"
+        case .permission: "Wants to run \(toolName)"
+        }
+    }
 }
 
 extension PromptAnswer {
@@ -126,6 +155,15 @@ extension AppModel {
         answerNotes[prompt.sessionID] = sent ? .sent(answer.line) : .late
         AppLog.write("answers: \(sent ? "sent" : "too late for") \(prompt.kind.rawValue) \(id.uuidString.prefix(8))", to: "sessions.log")
         return sent
+    }
+
+    /// A waiting face or banner clicked: the session's window on its answer form, HQ in front. False when HQ holds no prompt
+    /// for it, and the click goes to its terminal.
+    func openAnswer(_ id: SessionItem.ID) -> Bool {
+        guard prompt(of: id) != nil else { return false }
+        if !Store.background { NSApp.activate() }
+        open(.session(id))
+        return true
     }
 
     /// Ends a wait without an answer: its hook exits with nothing and the terminal's dialog stays the way.

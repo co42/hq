@@ -3,7 +3,7 @@ import HQKit
 import SwiftUI
 
 /// A question HQ holds for its session, answered in the session's window (DESIGN.md §8, The answer form; T-976): a tab per question
-/// and Submit when there are several, each option with its description, the focused option's preview beside them,
+/// and Review when there are several, each option with its description, the focused option's preview beside them,
 /// Type something, a note. 1–9 pick, ↑ ↓ move, Tab moves between questions, Return goes on and sends.
 struct QuestionForm: View {
     let prompt: PendingPrompt
@@ -19,8 +19,8 @@ struct QuestionForm: View {
 
     private var questions: [PendingPrompt.Question] { prompt.questions }
     private var several: Bool { questions.count > 1 }
-    /// The Submit tab, after the questions.
-    private var submitting: Bool { several && tab == questions.count }
+    /// The Review tab, after the questions: every answer, then Send Answers.
+    private var reviewing: Bool { several && tab == questions.count }
     private var current: PendingPrompt.Question? { questions.indices.contains(tab) ? questions[tab] : nil }
     /// Options, then Type something.
     private var rowCount: Int { (current?.options.count ?? 0) + 1 }
@@ -28,27 +28,31 @@ struct QuestionForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.md) {
             if several { tabs }
-            if let question = current {
-                MarkdownSurface(text: question.question)
-                    .kitType(.title)
-                    .uiTestAnchor("answer-question-\(tab)")
-                if question.multiSelect { Text("Pick any.").kitType(.secondary).foregroundStyle(.secondary) }
-                let previews = question.options.contains { $0.preview != nil }
-                if previews, !model.narrowWindow {
-                    HStack(alignment: .top, spacing: Space.md) {
-                        options(question).frame(maxWidth: .infinity)
-                        preview(question).frame(maxWidth: .infinity)
+            AnswerScroll {
+                if let question = current {
+                    MarkdownSurface(text: question.question)
+                        .kitType(.title)
+                        .uiTestAnchor("answer-question-\(tab)")
+                    if question.multiSelect { Text("Pick any.").kitType(.secondary).foregroundStyle(.secondary) }
+                    let previews = question.options.contains { $0.preview != nil }
+                    if previews, !model.narrowWindow {
+                        HStack(alignment: .top, spacing: Space.md) {
+                            options(question).frame(maxWidth: .infinity)
+                            preview(question).frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        options(question)
+                        if previews { preview(question) }
                     }
                 } else {
-                    options(question)
-                    if previews { preview(question) }
+                    summary
                 }
+            }
+            if current != nil {
                 TextField("Note for Claude (optional)", text: noteText(tab))
                     .textFieldStyle(.roundedBorder)
                     .focused($typing, equals: .note)
                     .uiTestAnchor("answer-note")
-            } else {
-                summary
             }
             HStack(spacing: Space.sm) {
                 Spacer(minLength: 0)
@@ -73,7 +77,7 @@ struct QuestionForm: View {
             ForEach(Array(questions.enumerated()), id: \.offset) { index, question in
                 tabButton(question.header.isEmpty ? "Question \(index + 1)" : question.header, index: index, done: answered(index))
             }
-            tabButton("Submit", index: questions.count, done: false)
+            tabButton("Review", index: questions.count, done: false)
         }
     }
 
@@ -89,8 +93,8 @@ struct QuestionForm: View {
             .background(tab == index ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(Ink.labelFill), in: Capsule())
         }
         .buttonStyle(.plain)
-        .help(index == questions.count ? "Every answer, then Send" : questions[index].question)
-        .uiTestAnchor("answer-tab-\(index)")
+        .help(index == questions.count ? "Every answer, to check before Send Answers" : questions[index].question)
+        .uiTestAnchor(index == questions.count ? "answer-tab-review" : "answer-tab-\(index)")
     }
 
     private func options(_ question: PendingPrompt.Question) -> some View {
@@ -193,7 +197,7 @@ struct QuestionForm: View {
 
     // MARK: Answering
 
-    private var lastStep: Bool { !several || submitting }
+    private var lastStep: Bool { !several || reviewing }
     private var complete: Bool { questions.indices.allSatisfy(answered) }
 
     private func answered(_ index: Int) -> Bool { !answer(index).isEmpty }
@@ -262,10 +266,13 @@ struct PlanForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.md) {
-            MarkdownSurface(text: prompt.plan ?? "")
-                .padding(Space.md)
-                .background(Ink.editor, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                .uiTestAnchor("answer-plan")
+            AnswerScroll {
+                MarkdownSurface(text: prompt.plan ?? "")
+                    .padding(Space.md)
+                    .uiTestAnchor("answer-plan")
+            }
+            .background(Ink.editor, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             HStack(spacing: Space.sm) {
                 TextField("Tell Claude what to change", text: $feedback)
                     .textFieldStyle(.roundedBorder)
@@ -308,9 +315,11 @@ struct PermissionForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.md) {
-            if let detail = prompt.detail { Text(detail).kitType(.body).foregroundStyle(.secondary) }
-            if let summary = prompt.summary, !summary.isEmpty {
-                CodeBlock(text: summary, copies: true).uiTestAnchor("answer-input")
+            AnswerScroll {
+                if let detail = prompt.detail { Text(detail).kitType(.body).foregroundStyle(.secondary) }
+                if let summary = prompt.summary, !summary.isEmpty {
+                    CodeBlock(text: summary, copies: true).uiTestAnchor("answer-input")
+                }
             }
             HStack(spacing: Space.sm) {
                 TextField("Reason (optional)", text: $reason)
@@ -337,5 +346,32 @@ struct PermissionForm: View {
 
     private func deny() {
         model.answer(prompt.id, with: .deny(because.isEmpty ? nil : because))
+    }
+}
+
+/// An answer form's body: as tall as it is, up to what leaves the session's header and the form's buttons in the modal, then
+/// it scrolls on its own and the buttons stay at its foot.
+struct AnswerScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(AppModel.self) private var model
+    @State private var height: CGFloat = 0
+
+    /// The modal's page, as ModalHost sizes the modal, less the rest of the form.
+    private var room: CGFloat {
+        let window = model.windowSize.height > 0 ? model.windowSize.height : Metric.modalMin.height
+        let modal = min(window, max(Metric.modalMin.height, (window * Metric.modalShare).rounded()))
+        return max(Metric.answerBodyMin, modal - Metric.modalHeader - Metric.answerChrome)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.md) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .uiTestAnchors()
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(height, room))
+        .uiTestAnchor("answer-body")
     }
 }

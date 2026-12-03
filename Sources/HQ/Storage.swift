@@ -24,6 +24,7 @@ nonisolated final class SessionRecord {
     var inGhostty: Bool = true
     var tool: String?
     var toolInput: String?
+    var toolDetail: String?
     var question: String?
     var options: [String] = []
     var planPath: String?
@@ -68,6 +69,7 @@ nonisolated final class SessionRecord {
         set(\.inGhostty, item.inGhostty)
         set(\.tool, item.tool)
         set(\.toolInput, item.toolInput)
+        set(\.toolDetail, item.toolDetail)
         set(\.question, item.question)
         set(\.options, item.options)
         set(\.planPath, item.planPath)
@@ -90,7 +92,7 @@ nonisolated final class SessionRecord {
                            status: SessionStatus(state: state, unread: unread, since: since, lastActivity: lastActivity),
                            cwd: cwd, repo: repo, branch: branch, origin: origin, started: started,
                            pid: pid > 0 ? Int32(pid) : nil, tty: tty, inGhostty: inGhostty,
-                           tool: tool, toolInput: toolInput, question: question, options: options, planPath: planPath,
+                           tool: tool, toolInput: toolInput, toolDetail: toolDetail, question: question, options: options, planPath: planPath,
                            error: error, lastMessage: lastMessage, transcriptPath: transcriptPath,
                            order: order,
                            // A session that ended before the cockpit has no closing time: its state's.
