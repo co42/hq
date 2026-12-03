@@ -37,6 +37,11 @@ extension View {
     func gridProbe(_ name: String, area: String, edge: String? = "lead") -> some View {
         modifier(GridProbeModifier(kind: .probe, name: name, area: area, edge: edge, inset: 0))
     }
+
+    /// Marks a fill whose text tools/check-layout.swift measures on the snapshot's pixels: 4.5:1 at least.
+    func contrastProbe(_ name: String) -> some View {
+        modifier(GridProbeModifier(kind: .contrast, name: name, area: name, edge: nil, inset: 0, unique: true))
+    }
 }
 
 /// Frames of every probe on screen, in window points with the origin at the top left.
@@ -46,7 +51,7 @@ final class GridProbes {
     static let enabled = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil
         || GridOverlay.enabled
 
-    enum Kind: String, Codable { case area, probe }
+    enum Kind: String, Codable { case area, probe, contrast }
 
     struct Probe: Codable {
         var kind: Kind
@@ -105,10 +110,13 @@ private struct GridProbeModifier: ViewModifier {
     let edge: String?
     let inset: CGFloat
     var within: String?
+    /// Several views share the name: each gets its own key.
+    var unique = false
     @State private var owner = UUID()
 
     func body(content: Content) -> some View {
         if GridProbes.enabled {
+            let name = unique ? "\(name)-\(owner.uuidString.prefix(4))" : name
             content
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                     GridProbes.shared.update(.init(kind: kind, name: name, area: area, edge: edge, inset: inset, within: within,

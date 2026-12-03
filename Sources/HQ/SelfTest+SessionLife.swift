@@ -164,6 +164,52 @@ extension SelfTest {
         AppModel.claudeRunsInTest = false
         model.sessions.removeAll { $0.id == id }
 
+        // A resume (T-1000): its watch waits on the tab it opened, never on the tty its previous tab had, which another
+        // session may run on now; and it types nothing into a tty an open card claims.
+        let resumed = "c2a00001-0000-4000-8000-000000000002", holder = "c2a00001-0000-4000-8000-000000000003"
+        let old = "/dev/ttys094", fresh = "/dev/ttys095"
+        model.put(SessionItem(id: resumed, customName: "Resumed", status: SessionStatus(state: .ended, since: .now), cwd: "/tmp", repo: "",
+                              branch: "", started: .now, tty: old, order: model.nextGridOrder, closedAt: .now))
+        model.put(SessionItem(id: holder, customName: "On its old tty", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "",
+                              branch: "", started: .now, tty: old, order: model.nextGridOrder))
+        AppModel.newTabTTYInTest = fresh
+        defer { AppModel.newTabTTYInTest = nil }
+        let into = { (tty: String) in model.ghosttyLog.filter { $0 == "type again cd '/tmp' && claude --resume \(resumed) in \(tty)" }.count }
+        model.resume(resumed)
+        await expect("a resume's card takes its new tab's tty, and at the deadline its command is typed again there", into(fresh) == 1
+                     && model.session(resumed)?.tty == fresh, "\(model.session(resumed)?.tty ?? "-") \(model.ghosttyLog.suffix(2))")
+        await expect("never into the tty its previous tab had", model.session(resumed)?.startTrouble == .didntStart && into(old) == 0,
+                     "\(model.ghosttyLog.suffix(3))")
+        model.put(SessionItem(id: holder, customName: "On its new tty", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "",
+                              branch: "", started: .now, tty: fresh, order: model.nextGridOrder))
+        if var item = model.session(resumed) {
+            item.status = SessionStatus(state: .ended, since: .now)
+            item.startTrouble = nil
+            model.put(item)
+        }
+        model.resume(resumed)
+        await expect("a tab whose tty an open card claims gets nothing typed again: Didn't start", model.session(resumed)?.startTrouble == .didntStart
+                     && into(fresh) == 1, "\(model.ghosttyLog.suffix(3))")
+        model.sessions.removeAll { [resumed, holder].contains($0.id) }
+
+        // A new tab's command waits for its shell's line editor (T-1000): a terminal out of canonical mode.
+        var primary: Int32 = -1, secondary: Int32 = -1
+        if openpty(&primary, &secondary, nil, nil, nil) == 0, let name = ttyname(secondary).map({ String(cString: $0) }) {
+            defer { close(primary); close(secondary) }
+            let canonical = await Task.detached { Ghostty.waitForPrompt(on: name, within: 0.3) }.value
+            let waiting = Task.detached { Ghostty.waitForPrompt(on: name, within: 3) }
+            try? await Task.sleep(for: .milliseconds(200))
+            var mode = termios()
+            tcgetattr(secondary, &mode)
+            mode.c_lflag &= ~tcflag_t(ICANON)
+            tcsetattr(secondary, TCSANOW, &mode)
+            let editing = await waiting.value
+            check("a new tab's command waits until its shell reads its own input: never while its terminal is canonical, at once after",
+                  !canonical && editing, "canonical \(canonical), editing \(editing)")
+        } else {
+            check("a pseudo-terminal for the prompt wait", false)
+        }
+
         // A second HQ asks the socket before it binds (T-715): this one answers on its own; nothing does on a dead path.
         let socket = AgentSocket.path
         let answered = await Task.detached { AgentSocket.answer(on: socket) }.value

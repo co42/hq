@@ -1125,6 +1125,7 @@ struct ArtifactReader: View {
                 Text(message)
             } actions: {
                 Button("Try Again") { model.artifactReloads += 1 }
+                    .uiTestAnchor("page-try-again")
                 Button("Open in Browser") { NSWorkspace.shared.open(artifact.id) }
             }
             .background(Ink.text)
@@ -1296,6 +1297,7 @@ struct GitHubModal: View {
                 Text(message)
             } actions: {
                 Button("Try Again") { model.artifactReloads += 1 }
+                    .uiTestAnchor("page-try-again")
                 Button("Open on GitHub") { NSWorkspace.shared.open(url) }
             }
             .background(Ink.text)
@@ -1411,7 +1413,7 @@ struct StartSessionForm: View {
                     Spacer()
                     Button("Cancel") { model.closeModal() }
                     Button("Start") { model.startFromDraft() }
-                        .buttonStyle(.glassProminent)
+                        .mainButton()
                         .keyboardShortcut(.return, modifiers: .command)
                         .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
                         .help(model.windowTTY(forChildOf: draft.parent).flatMap { _ in model.session(draft.parent) }

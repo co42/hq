@@ -44,7 +44,7 @@ struct KitGallery: View {
                             KitIcon.link.image.frame(width: Metric.rowAction, height: Metric.rowAction).hoverPlate(.chip)
                             KitIcon.disclosure.image.frame(width: Metric.rowAction, height: Metric.rowAction).hoverPlate(.chip)
                             Button("Backlog", icon: KitIcon.showBacklog) {}.buttonStyle(HeaderButtonStyle())
-                            Button("Focus") {}.buttonStyle(.glassProminent).tint(Ink.needsYou).hoverPlate(.capsule, over: true)
+                            Button("Focus") {}.mainButton()
                             HStack(spacing: 0) {
                                 Button("Tasks") {}.buttonStyle(PlateButtonStyle(shape: .capsule)).padding(.horizontal, Space.md).frame(height: Metric.sectionBarItem)
                                 Button("Files") {}.buttonStyle(PlateButtonStyle(shape: .capsule))

@@ -78,26 +78,34 @@ extension UITest {
                 await ui.settle(0.3)
                 // Who waits breathes on its own glass in the toolbar: left out.
                 let faces = ui.anchorFrame("waiting").map { CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height).insetBy(dx: -2, dy: -2) }
+                guard !UITest.skipLocked(name) else { continue }
                 guard let capture = await Snapshot.Strip(ui.window, strip), let base = await capture.pixels(except: faces) else {
-                    if (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true {
-                        UITest.skip(name, because: "the screen is locked: no window captures")
-                    } else {
-                        await check(name, false, "no capture: \(Snapshot.whyNoCapture(ui.window))")
-                    }
-                    return
+                    if !UITest.skipLocked(name) { await check(name, false, "no capture: \(Snapshot.whyNoCapture(ui.window))") }
+                    continue
                 }
-                var worst = (count: 0, at: 0), missed = 0
+                var worst = (count: 0, at: 0, pixels: base), missed = 0
+                var locked = false
                 let steps = Int(header) + 3
                 for step in 1...steps {
                     move(by: 1)
                     await ui.settle(0.05)
+                    locked = locked || Snapshot.screenLocked
                     guard let pixels = await capture.pixels(except: faces) else { missed += 1; continue }
                     let count = base.differing(pixels)
-                    if count > worst.count { worst = (count, step) }
+                    if count > worst.count { worst = (count, step, pixels) }
                 }
+                if UITest.skipLocked(name, wasLocked: locked) { continue }
                 let reached = (ui.anchorFrame("page-section:\(to.rawValue)")?.maxY ?? 0) - line
+                // Where it changed, and both captures beside the run's store.
+                var changed = ""
+                if worst.count > 0 {
+                    let path = (ProcessInfo.processInfo.environment["APP_STORE"] ?? "/tmp/HQ-ui") + "-handover-\(from.rawValue)-\(to.rawValue)"
+                    _ = Snapshot.encode(base.image, to: path + "-before.png")
+                    _ = Snapshot.encode(worst.pixels.image, to: path + "-at-\(worst.at).png")
+                    changed = " in \(base.box(differingFrom: worst.pixels).integral) of the \(Int(strip.width))×\(Int(strip.height)) strip, captures in \(path)-*.png"
+                }
                 await check(name, worst.count == 0 && missed == 0 && reached > 0,
-                            "\(worst.count) pixels changed at \(worst.at) of \(steps) points, \(missed) not captured, its top \(Int(reached)) pt past the line")
+                            "\(worst.count) pixels changed at \(worst.at) of \(steps) points\(changed), \(missed) not captured, its top \(Int(reached)) pt past the line")
             }
         }
     }
@@ -787,13 +795,13 @@ extension UITest {
         look.sky = .topAndBottom
         await ui.settle(0.5)
         let foot = ui.window.frame.height - ui.window.contentLayoutRect.maxY
-        if let image = await Snapshot.grab(ui.window) {
+        let footName = "at rest the toolbar's foot shows no edge over the sky"
+        let image = Snapshot.screenLocked ? nil : await Snapshot.grab(ui.window)
+        if UITest.skipLocked(footName) {
+            // Nothing to judge.
+        } else if let image {
             let above = pixel(image, x: 4, y: foot - 4), below = pixel(image, x: 4, y: foot + 4)
-            await check("at rest the toolbar's foot shows no edge over the sky", above.count == 3 && below.count == 3
-                        && zip(above, below).allSatisfy { abs($0 - $1) <= 4 }, "above \(above), below \(below)")
-        } else if (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true {
-            // A locked screen hides every window from a capture.
-            UITest.skip("at rest the toolbar's foot shows no edge over the sky", because: "the screen is locked: no window captures")
+            await check(footName, above.count == 3 && below.count == 3 && zip(above, below).allSatisfy { abs($0 - $1) <= 4 }, "above \(above), below \(below)")
         } else {
             await check("the window captures for the toolbar's foot", false, "no capture: \(Snapshot.whyNoCapture(ui.window))")
         }

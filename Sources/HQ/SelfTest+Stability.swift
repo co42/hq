@@ -15,6 +15,7 @@ extension SelfTest {
         bringForwardChecks(model)
         await lostClientChecks()
         await hangChecks(model)
+        workActivityChecks(model)
         outlineDefectChecks()
         clipboardChecks()
     }
@@ -44,8 +45,37 @@ extension SelfTest {
               && OutlineContainer.defect(container: page, outline: NSRect(x: 0, y: 0, width: 885, height: 4300), rows: 4327.5) != nil) // grid: ok
     }
 
+    /// T-1033: HQ holds off App Nap while a session works or compacts, and lets go once none does.
+    private static func workActivityChecks(_ model: AppModel) {
+        let before = model.sessions
+        guard before.count >= 2 else { return check("the work activity checks have two sessions", false) }
+        func states(_ first: SessionState, _ second: SessionState = .idle) {
+            var sessions = before.map { session in var session = session; session.status.state = .idle; return session }
+            sessions[0].status.state = first
+            sessions[1].status.state = second
+            model.sessions = sessions
+        }
+        states(.idle, .done)
+        let idle = model.workActivity == nil
+        states(.working)
+        let working = model.workActivity
+        states(.working, .compacting)
+        let both = model.workActivity
+        states(.compacting)
+        let compacting = model.workActivity != nil
+        states(.waiting(.question), .ended)
+        let waiting = model.workActivity == nil
+        model.sessions = before
+        check("a working or compacting session holds off App Nap, one activity however many work; idle, done, waiting or ended lets go",
+              idle && working != nil && both === working && compacting && waiting,
+              "idle \(idle), working \(working != nil), same \(both === working), compacting \(compacting), waiting \(waiting)")
+    }
+
     /// T-683: a main thread held over 2 s leaves a line in hangs.log and a sample of its stack; a banner click logs its steps.
     private static func hangChecks(_ model: AppModel) async {
+        // A copy napped behind the user's windows would make every hold here a nap.
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "the hang checks")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
         AppLog.expected.append("main thread stalled")
         // Held until the watcher's sample(1) has sampled it and written, however long load delays it (T-969).
         let held = CACurrentMediaTime()
@@ -55,7 +85,7 @@ extension SelfTest {
             seen = seen ?? HangWatch.shared.current
         }
         let heldFor = String(format: "%.1f", CACurrentMediaTime() - held)
-        func ended() -> (seconds: Double, sample: URL?, sampler: Process?)? {
+        func ended() -> (seconds: Double, sample: URL?, sampler: Process?, napped: Bool)? {
             HangWatch.stalls.last { seen?.sampler != nil && $0.sampler === seen?.sampler }
         }
         for _ in 0..<300 where seen?.sampler != nil && ended() == nil { try? await Task.sleep(for: .milliseconds(100)) }
@@ -64,6 +94,22 @@ extension SelfTest {
         check("a main thread held past 2 s leaves a line in hangs.log and a sample of its stack (T-683)",
               (stall?.seconds ?? 0) >= 2 && stack.contains("usleep"),
               "held \(heldFor) s, stalled \(String(describing: stall?.seconds)) s, \(stall?.sample?.path ?? "no sample")")
+        // T-995: the watch waking late, as a napped app's coalesced timer does, while the main thread answers at once.
+        let stalls = HangWatch.stalls.count
+        HangWatch.shared.oversleep(3)
+        try? await Task.sleep(for: .seconds(4.5))
+        check("the watch waking 3 s late, the main thread idle, is no stall (T-995)", HangWatch.stalls.count == stalls,
+              HangWatch.stalls.dropFirst(stalls).map { String(format: "%.1f s", $0.seconds) }.joined(separator: ", "))
+        // A main thread macOS throttled, as App Nap does off screen, is a nap: no sample, and its line says so.
+        AppLog.expected.append("main thread napped")
+        setpriority(PRIO_DARWIN_THREAD, 0, PRIO_DARWIN_BG)
+        let napped = HangWatch.stalls.count
+        usleep(2_600_000)
+        setpriority(PRIO_DARWIN_THREAD, 0, 0)
+        for _ in 0..<30 where HangWatch.stalls.count == napped { try? await Task.sleep(for: .milliseconds(100)) }
+        let nap = HangWatch.stalls.dropFirst(napped).first
+        check("a main thread held while throttled is a nap, with no sample (T-995)", nap?.napped == true && nap?.sample == nil
+              && !AppLog.expected.contains("main thread napped"), nap.map { "napped \($0.napped), \($0.sample?.path ?? "no sample")" } ?? "no line")
         model.closeModal()
         AppLog.expected.append("banner click:")
         model.openFromBanner(clicked: CACurrentMediaTime())

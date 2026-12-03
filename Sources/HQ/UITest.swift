@@ -100,7 +100,7 @@ enum UITest {
                 ("quickOpenFocus", quickOpenFocus),
                 ("answerForm", answerForm),
                 ("answerScroll", answerScroll), ("answerFace", answerFace), ("answerQuit", answerQuit), ("answerEscape", answerEscape), ("answerNext", answerNext), ("answerOwn", answerOwn),
-                ("webFind", webFind), ("fileFind", fileFind),
+                ("webFind", webFind), ("fileFind", fileFind), ("webProcessEnds", webProcessEnds),
                 ("sessionStarts", sessionStarts),
                 ("sectionOrder", sectionOrder),
                 ("sessionRestarts", sessionRestarts),
@@ -288,6 +288,14 @@ enum UITest {
     static func skip(_ name: String, because reason: String? = nil) {
         skipped += 1
         print("SKIP \(name): " + (reason ?? (Store.background ? "a background run is never the active app (HQ_FOREGROUND=1 runs it)" : "HQ can't become the active app (is the screen locked?)")))
+    }
+
+    /// A check of window pixels, skipped when the screen is locked now or was while it captured: its captures then fail or
+    /// show web pages blank, and judge nothing.
+    static func skipLocked(_ name: String, wasLocked: Bool = false) -> Bool {
+        guard wasLocked || Snapshot.screenLocked else { return false }
+        skip(name, because: "the screen is locked: window captures fail, and web pages draw nothing")
+        return true
     }
 }
 

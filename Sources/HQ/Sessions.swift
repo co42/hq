@@ -230,6 +230,7 @@ extension AppModel {
         // A page for a task is in the task's project.
         artifact.project = project(ofTask: artifact.tasks.first)
         artifacts.append(artifact)
+        adoptArtifactLinks(only: [url])
     }
 
     /// The artifact's own title, read from its page: what HQ lists it by.
@@ -1307,8 +1308,8 @@ extension AppModel {
         if parent == nil { item.order = nextGridOrder }
         put(item)
         // No tab: the card goes back where it was.
-        newTab(in: item.cwd, command: item.resumeCommand, beside: windowTTY(forChildOf: parent), behind: behind) { [weak self] started, tty in
-            if started { self?.awaitStart(id, tty: tty, typing: Self.typing(item.resumeCommand, in: item.cwd)) }
+        newTab(in: item.cwd, command: item.resumeCommand, beside: windowTTY(forChildOf: parent), behind: behind) { [weak self] started, opened in
+            if started { self?.awaitStart(id, opened: opened, typing: Self.typing(item.resumeCommand, in: item.cwd)) }
             guard !started, var back = self?.session(id), !back.isRunning else { return }
             (back.closedAt, back.order) = before
             self?.put(back)
@@ -1347,8 +1348,8 @@ extension AppModel {
         if !text.isEmpty, let file = writePrompt(text, id: id) {
             command += " \"$(cat \(Self.shellQuoted(file.path)))\""
         }
-        newTab(in: directory, command: command, beside: windowTTY(forChildOf: item.parent), behind: behind) { [weak self] started, tty in
-            if started { self?.awaitStart(id, tty: tty, typing: Self.typing(command, in: directory)) } else { self?.sessions.removeAll { $0.id == id } }
+        newTab(in: directory, command: command, beside: windowTTY(forChildOf: item.parent), behind: behind) { [weak self] started, opened in
+            if started { self?.awaitStart(id, opened: opened, typing: Self.typing(command, in: directory)) } else { self?.sessions.removeAll { $0.id == id } }
             done(started)
         }
         return id
@@ -1404,18 +1405,19 @@ extension AppModel {
         return "'\(clean)'"
     }
 
-    /// Ghostty waits for the new shell, so the call runs off the main thread.
-    private func newTab(in directory: String, command: String, beside tty: String? = nil, behind: Bool, done: @escaping (Bool, String?) -> Void) {
+    /// `command` typed in a new tab once its shell is at its prompt: Ghostty and the wait run off the main thread.
+    private func newTab(in directory: String, command: String, beside tty: String? = nil, behind: Bool, done: @escaping (Bool, Ghostty.Opened?) -> Void) {
         if Store.isOverridden {
             ghosttyLog.append("new tab \(tty.map { "in the window of \($0), " } ?? "")in \(directory): \(command)\(behind ? " (behind)" : "")")
-            done(!ghosttyFails, nil)
+            done(!ghosttyFails, Self.newTabTTYInTest.map { Ghostty.Opened(tty: $0, waited: 0, atPrompt: true) })
             if ghosttyFails { problem = .ghosttyUnreachable }
             return
         }
+        let typing = Self.typing(command, in: directory)
         Task {
-            let outcome = await Task.detached { () -> Result<String?, Ghostty.Failure> in
+            let outcome = await Task.detached { () -> Result<Ghostty.Opened?, Ghostty.Failure> in
                 do throws(Ghostty.Failure) {
-                    return .success(try Ghostty.newTab(in: directory, command: command, beside: tty, behind: behind))
+                    return .success(try Ghostty.newTab(in: directory, typing: typing, beside: tty, behind: behind))
                 } catch {
                     return .failure(error)
                 }
@@ -1431,22 +1433,41 @@ extension AppModel {
     static var startDeadline: TimeInterval = Store.isOverridden ? 600 : 30
     /// A test copy's answer to "does Claude run on its terminal?".
     static var claudeRunsInTest = false
+    /// The tty a test copy's new tab gets, nil by default.
+    static var newTabTTYInTest: String?
+
+    /// The tab HQ opened for a session (its tty, nil when Ghostty didn't say) and what started it there, typed once more
+    /// at the deadline; nil once typed again.
+    struct StartWatch {
+        let tty: String?
+        var typing: String?
+    }
 
     /// The text that starts a session in a shell in any folder.
     static func typing(_ command: String, in directory: String) -> String {
         "cd \(shellQuoted((directory as NSString).expandingTildeInPath)) && \(command)"
     }
 
-    /// HQ opened its tab: its Claude has `startDeadline` to report, else it didn't start, or runs without reporting.
+    /// A tab HQ opened and typed its command in: how long its shell took to reach its prompt goes in sessions.log.
+    func awaitStart(_ id: SessionItem.ID, opened: Ghostty.Opened?, typing: String) {
+        let prompt = opened.map { opened in
+            opened.atPrompt ? String(format: ", its shell at its prompt in %.1f s", opened.waited)
+                : String(format: ", its shell not at its prompt in %.0f s, its command typed anyway", opened.waited)
+        }
+        awaitStart(id, tty: opened?.tty, typing: typing, prompt: prompt ?? "")
+    }
+
+    /// HQ opened its tab on `tty`: its Claude has `startDeadline` to report, else it didn't start, or runs without reporting.
+    /// The card takes that tty: a resume's old one was its previous tab's (T-1000).
     /// `typing`: what started it, typed once more at the deadline when no Claude runs there (a loaded machine can lose it).
-    func awaitStart(_ id: SessionItem.ID, tty: String?, typing: String? = nil) {
+    func awaitStart(_ id: SessionItem.ID, tty: String?, typing: String? = nil, prompt: String = "") {
         guard var item = session(id) else { return }
-        startTyping[id] = typing
+        startWatches[id] = StartWatch(tty: tty, typing: typing)
         let since = Date.now
         item.awaitingStart = since
-        if let tty, item.tty == nil { item.tty = tty }
+        item.tty = tty
         put(item)
-        AppLog.write("\(id.prefix(8)) \(item.name): its tab opened\(tty.map { " on \($0)" } ?? ""), waiting for Claude", to: "sessions.log")
+        AppLog.write("\(id.prefix(8)) \(item.name): its tab opened\(tty.map { " on \($0)" } ?? "")\(prompt), waiting for Claude", to: "sessions.log")
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.startDeadline))
             await self?.judgeStart(id, since: since)
@@ -1454,16 +1475,21 @@ extension AppModel {
     }
 
     private func judgeStart(_ id: SessionItem.ID, since: Date) async {
-        guard let start = session(id), start.awaitingStart == since else { return }
-        let tty = start.tty ?? ""
+        guard session(id)?.awaitingStart == since, let watch = startWatches[id] else { return }
+        let tty = watch.tty ?? ""
         let runs = Store.isOverridden ? Self.claudeRunsInTest : await Task.detached { Self.claudeRuns(on: tty) }.value
         guard var item = session(id), item.awaitingStart == since else { return }
-        if !runs, let typing = startTyping.removeValue(forKey: id), !tty.isEmpty {
-            AppLog.write("\(id.prefix(8)) \(item.name): no Claude on \(tty) \(Int(Self.startDeadline)) s after its tab opened, its command typed again", to: "sessions.log")
-            typeAgain(typing, tty: tty)
-            return awaitStart(id, tty: tty)
+        if !runs, let typing = watch.typing, !tty.isEmpty {
+            if let other = sessions.first(where: { $0.id != id && $0.isRunning && $0.closedAt == nil && $0.tty == tty }) {
+                AppLog.write("\(id.prefix(8)) \(item.name): no Claude on \(tty) \(Int(Self.startDeadline)) s after its tab opened, "
+                             + "typed nothing: \(other.id.prefix(8)) \(other.name) runs there", to: "sessions.log")
+            } else {
+                AppLog.write("\(id.prefix(8)) \(item.name): no Claude on \(tty) \(Int(Self.startDeadline)) s after its tab opened, its command typed again", to: "sessions.log")
+                typeAgain(typing, tty: tty)
+                return awaitStart(id, tty: tty)
+            }
         }
-        startTyping[id] = nil
+        startWatches[id] = nil
         let trouble: StartTrouble = runs ? .notReporting : .didntStart
         item.awaitingStart = nil
         item.startTrouble = trouble
@@ -1509,7 +1535,7 @@ extension AppModel {
         AppLog.write("\(item.id.prefix(8)) \(item.name): Claude reported\(after)", to: "sessions.log")
         item.awaitingStart = nil
         item.startTrouble = nil
-        startTyping[item.id] = nil
+        startWatches[item.id] = nil
     }
 
     /// Start Again on a session that didn't start: a fresh tab as it was asked for, its card replaced; a resume, resumed again.

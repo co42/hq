@@ -192,6 +192,8 @@ extension UITest {
     /// repaints less than a removed mark painted.
     private static func leavesNoOldMarks(_ ui: Driver, _ find: PageFind) async {
         guard let searcher = find.web, let web = searcher.web, let sheet = ui.window.attachedSheet else { return await check("old marks: a web page", false) }
+        let name = "typing word after word leaves no old mark painted: the page shows what a full repaint draws"
+        guard !UITest.skipLocked(name) else { return }
         // Behind the user's windows WebKit draws nothing: the page is drawn as if it showed.
         let drawsHidden = web.responds(to: Selector(("_setWindowOcclusionDetectionEnabled:")))
         if drawsHidden { web.setValue(false, forKey: "windowOcclusionDetectionEnabled") }
@@ -201,10 +203,13 @@ extension UITest {
         // Captures until two in a row hold as many marks, the page where it is at each: under load WebKit draws late, and
         // the window may move. `seen`: each capture's marks, -1 for one that failed.
         var seen: [Int] = []
+        var lastCapture: CGImage?
+        var locked = false
         func steady() async -> (pixels: FindPixels, marks: [CGPoint])? {
             var last: Int?
             let deadline = Date.now.addingTimeInterval(10 * Driver.slowdown)
             while Date.now < deadline {
+                locked = locked || Snapshot.screenLocked
                 guard let image = await Snapshot.grab(ui.window) else {
                     seen.append(-1)
                     await ui.wait(0.2)
@@ -214,6 +219,7 @@ extension UITest {
                 let scale = CGFloat(image.width) / window.width
                 let area = CGRect(x: (page.minX - window.minX) * scale, y: (window.maxY - page.maxY) * scale,
                                   width: page.width * scale, height: page.height * scale).integral
+                lastCapture = image
                 let pixels = FindPixels(image), marks = pixels.marks(in: area)
                 seen.append(marks.count)
                 if !marks.isEmpty, marks.count == last { return (pixels, marks) }
@@ -223,6 +229,7 @@ extension UITest {
             return nil
         }
         var stale: [CGPoint] = [], marked: [Int] = []
+        var lost = ""
         for (pass, zoom) in [1.15, 1.25].enumerated() {
             web.pageZoom = zoom
             await ui.settle(0.5)
@@ -238,10 +245,16 @@ extension UITest {
                 }
             }
             await ui.settle(0.3)
-            guard let shown = await steady() else { break }
+            guard let shown = await steady() else {
+                lost = await lostMarks(web, sheet, lastCapture, pass: pass)
+                break
+            }
             // The page's own background on its root, then off again: either repaints all that shows.
             _ = await self.page(web, "document.documentElement.style.backgroundColor = \(pass == 0 ? "getComputedStyle(document.body).backgroundColor" : "''"); return 0")
-            guard let repainted = await steady() else { break }
+            guard let repainted = await steady() else {
+                lost = await lostMarks(web, sheet, lastCapture, pass: pass)
+                break
+            }
             marked.append(shown.marks.count)
             stale += shown.marks.filter { !repainted.pixels.marked(near: $0) }
         }
@@ -250,9 +263,23 @@ extension UITest {
             + "\(web.convert(web.bounds, to: nil)), \(web.url?.absoluteString ?? "no url")\(web.isLoading ? " loading" : "")"
         web.pageZoom = 1
         if drawsHidden { web.setValue(true, forKey: "windowOcclusionDetectionEnabled") }
-        await check("typing word after word leaves no old mark painted: the page shows what a full repaint draws",
+        guard !UITest.skipLocked(name, wasLocked: locked) else { return }
+        await check(name,
                     marked.count == 2 && marked.allSatisfy { $0 > 100 } && stale.isEmpty,
-                    "\(stale.count) pixels of old marks, first at \(stale.prefix(3)); marked \(marked); captures held \(seen); \(page); \(Snapshot.whyNoCapture(ui.window))")
+                    "\(stale.count) pixels of old marks, first at \(stale.prefix(3)); marked \(marked); captures held \(seen); \(lost)\(page); \(Snapshot.whyNoCapture(ui.window))")
+    }
+
+    /// What the page was when its marks didn't show: its state as its script sees it, the web view's, and its last capture
+    /// saved beside the run's store.
+    private static func lostMarks(_ web: WKWebView, _ sheet: NSWindow, _ capture: CGImage?, pass: Int) async -> String {
+        let script = "return JSON.stringify({ visibility: document.visibilityState, y: Math.round(scrollY), view: innerWidth + '×' + innerHeight,"
+            + " ratio: devicePixelRatio, highlights: CSS.highlights.size, drawn: [...document.querySelectorAll('.lazy')]"
+            + ".filter(e => e.checkVisibility({ contentVisibilityAuto: true })).length, height: document.documentElement.scrollHeight })"
+        let state = (try? await web.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)) as? String ?? "no answer"
+        let path = (ProcessInfo.processInfo.environment["APP_STORE"] ?? "/tmp/HQ-ui") + "-old-marks-\(pass).png"
+        let saved = capture.map { Snapshot.encode($0, to: path) } == true ? path : "not saved"
+        return "pass \(pass + 1) lost its marks: \(state), web view \(web.frame) hidden \(web.isHiddenOrHasHiddenAncestor) alpha \(web.alphaValue)"
+            + " in \(web.window === sheet ? "its sheet" : String(describing: web.window)), sheet \(sheet.frame), capture \(saved); "
     }
 
     /// A capture's pixels: where find's yellow shows.

@@ -216,12 +216,12 @@ private struct ModalActions: View {
                 CopyItemButton(route: .task(id))
                 if let session = model.byImportance(model.sessions(on: id)).first(where: \.isRunning), session.tty != nil {
                     Button("Focus") { model.open(session.id) }
-                        .buttonStyle(ModalButtonStyle(prominent: true))
+                        .mainButton()
                         .help("Bring \(session.name)’s terminal forward")
                         .uiTestAnchor("task-main-action")
                 } else {
                     Button("Start Session…") { model.beginStart(task: id, push: true) }
-                        .buttonStyle(ModalButtonStyle(prominent: true))
+                        .mainButton()
                         .help("Start a Claude session on this task (⌥⌘Return)")
                         .uiTestAnchor("task-main-action")
                 }
@@ -236,7 +236,7 @@ private struct ModalActions: View {
                 CopyItemButton(route: .session(id))
                 Button(session.isRunning ? "Focus" : "Resume") { model.open(id) }
                     .disabled(session.isRunning && session.tty == nil)
-                    .buttonStyle(ModalButtonStyle(prominent: true))
+                    .mainButton()
                     .help(session.isRunning ? "Bring its terminal forward (⌘O)" : "Resume it in a new Ghostty tab (⌘O)")
                     .uiTestAnchor("session-main-action")
                 ModalMore(anchor: "session-more") { SessionMenu(session: session) }
@@ -246,13 +246,13 @@ private struct ModalActions: View {
                 if model.editingFile == id {
                     Button("Cancel") { model.editingFile = nil }.help("Drop the changes")
                     Button("Save") { model.saveModalEdits() }
-                        .buttonStyle(ModalButtonStyle(prominent: true))
+                        .mainButton()
                         .help("Save the changes (Escape or ⌘Return)")
                 } else {
                     RemindMeButton(route: .file(id))
                     CopyItemButton(route: .file(id))
                     Button("Edit") { model.beginFileEdit(id) }
-                        .buttonStyle(ModalButtonStyle(prominent: true))
+                        .mainButton()
                         .help("Edit the note in markdown (⌘E)")
                         .uiTestAnchor("file-edit")
                     ModalMore(anchor: "file-more") { OutputMenu(route: .file(id)) }
@@ -263,7 +263,7 @@ private struct ModalActions: View {
             RemindMeButton(route: .artifact(url))
             CopyItemButton(route: .artifact(url))
             Button("Open in Browser") { NSWorkspace.shared.open(url) }
-                .buttonStyle(ModalButtonStyle(prominent: true))
+                .mainButton()
                 .help("Open the artifact in the browser (⇧⌘O)")
                 .uiTestAnchor("artifact-main-action")
             ModalMore(anchor: "artifact-more") { OutputMenu(route: .artifact(url)) }
@@ -275,12 +275,12 @@ private struct ModalActions: View {
                 // Next Review while Reviews lists another PR, else Open on GitHub (T-456).
                 if let next = model.nextReview(after: url) {
                     Button("Next Review") { model.goToNextReview(from: url) }
-                        .buttonStyle(ModalButtonStyle(prominent: true))
+                        .mainButton()
                         .help("Open the next PR of Reviews: \(model.title(of: .github(next.url)))")
                         .uiTestAnchor("next-review")
                 } else {
                     Button("Open on GitHub") { if let link = URL(string: url) { NSWorkspace.shared.open(link) } }
-                        .buttonStyle(ModalButtonStyle(prominent: true))
+                        .mainButton()
                         .help("Open it on github.com (⇧⌘O)")
                 }
                 ModalMore(anchor: "github-more") { PullRequestMenu(item: item) }
@@ -289,7 +289,7 @@ private struct ModalActions: View {
                 ReloadButton(page: url)
                 CopyItemButton(route: .github(url))
                 Button("Open on GitHub") { if let link = URL(string: url) { NSWorkspace.shared.open(link) } }
-                    .buttonStyle(ModalButtonStyle(prominent: true))
+                    .mainButton()
                     .help("Open it on github.com (⇧⌘O)")
             }
         case .roles:
@@ -299,14 +299,14 @@ private struct ModalActions: View {
                     Button("Cancel") { model.cancelRoleEdit() }.help("Drop the changes (Escape in a name or a line)")
                         .uiTestAnchor("role-cancel")
                     Button("Save") { model.commitRoleEdit() }
-                        .buttonStyle(ModalButtonStyle(prominent: true))
+                        .mainButton()
                         .help("Save the changes (Return in a name or a line; Escape or ⌘Return in the text)")
                         .uiTestAnchor("role-save")
                 } else {
                     CopyButton(text: { model.line(ofRole: role) }, title: "Copy", icon: .copy, done: "Copied",
                                help: "Copy \u{201C}\(model.line(ofRole: role))\u{201D}", anchor: "copy-item")
                     Button("Edit") { model.beginRoleEdit(.text) }
-                        .buttonStyle(ModalButtonStyle(prominent: true))
+                        .mainButton()
                         .help("Edit what a session with this role gets (⌘E)")
                         .uiTestAnchor("role-edit")
                     ModalMore(anchor: "role-more") { RoleMenu(role: role) }
@@ -318,7 +318,7 @@ private struct ModalActions: View {
             CopyItemButton(route: .archivedTask(id))
             Button(story == id ? "Unarchive" : "Unarchive T-\(story)", icon: .unarchive) { model.unarchiveFromWindow(story) }
                 .labelStyle(.titleAndIcon)
-                .buttonStyle(ModalButtonStyle(prominent: true))
+                .mainButton()
                 .help("Bring it back to Tasks, at the end of the list (⌃⌘A)")
                 .uiTestAnchor("unarchive-task")
             ModalMore(anchor: "archived-more") { ArchivedMenu(id: id) }

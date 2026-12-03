@@ -68,6 +68,7 @@ struct GitHubWebView: NSViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         var parent: GitHubWebView
         private var observation: NSKeyValueObservation?
+        private var ends = WebProcessEnds()
 
         init(_ parent: GitHubWebView) {
             self.parent = parent
@@ -131,6 +132,11 @@ struct GitHubWebView: NSViewRepresentable {
             // A navigation replaced by the next one, or a link sent to the browser, isn't a failure.
             guard error.code != NSURLErrorCancelled, error.code != 102 else { return }
             set(.failed(error.localizedDescription))
+        }
+
+        /// WebKit ended the page's process: it loads again once on its own (T-1026).
+        func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
+            ends.ended(web, load: { load(web) }, fail: { set(.failed($0)) })
         }
 
         /// Links that open a new window: GitHub's own pages load here, others open in the browser.

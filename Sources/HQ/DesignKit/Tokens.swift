@@ -61,8 +61,8 @@ enum Ink {
     static let needsYouText = attention.text
     /// A tinted box or tag that needs the user.
     static let needsYouFill = attention.fill
-    /// The tint of the toolbar's who waits (T-655).
-    static let needsYouGlass = attention.mark.opacity(0.3)
+    /// Under the toolbar's who waits (T-655), solid so its "+2" reads at 4.5:1 (T-1032).
+    static let needsYouSolid = Color(nsColor: Recipe.solidFill(attention.markNS))
     /// Broke: a failed session, checks failed, changes requested.
     static let danger = Role(Palette.danger.ns)
     static let failed = danger.mark

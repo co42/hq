@@ -58,26 +58,62 @@ enum Ghostty {
         return result.booleanValue
     }
 
+    /// A tab opened for a session: its terminal's tty, and how long its shell took to reach its prompt.
+    struct Opened: Sendable {
+        let tty: String
+        let waited: TimeInterval
+        /// False when the shell never left canonical mode within `promptWait` and the command was typed anyway.
+        let atPrompt: Bool
+    }
+
+    /// Seconds a new tab's shell has to reach its prompt before its command is typed anyway.
+    nonisolated static let promptWait: TimeInterval = 10
+
     /// A new tab in the window of the terminal on `beside` (a child session opens in its parent's window), else in the
-    /// front window (or a new window), in `directory`, with `command` typed into the shell and run, so the shell stays
-    /// when the command exits. Ghostty pastes `initial input`, and fish never runs a pasted newline: the command is
-    /// typed, then Return is pressed. It waits for the shell to start: Ghostty gets longer to answer. `behind`: the window
-    /// keeps the tab it showed and Ghostty isn't brought forward (a session started by another, T-488).
-    @discardableResult
-    nonisolated static func newTab(in directory: String, command: String, beside tty: String? = nil, behind: Bool = false) throws(Failure) -> String? {
+    /// front window (or a new window), in `directory`, with `typing` typed into the shell and run once it is at its
+    /// prompt, so the shell stays when the command exits. Fish drops what is typed before its line editor is up (T-1000),
+    /// and never runs a pasted newline: the text is typed, then Return is pressed. `behind`: the window keeps the tab it
+    /// showed and Ghostty isn't brought forward (a session started by another, T-488). Nil when Ghostty gave no tty.
+    nonisolated static func newTab(in directory: String, typing: String, beside tty: String? = nil, behind: Bool = false) throws(Failure) -> Opened? {
         let front = behind ? NSWorkspace.shared.frontmostApplication : nil
-        let script = behind ? behindTabScript(in: directory, command: command, beside: tty) : newTabScript(in: directory, command: command, beside: tty)
+        let script = behind ? behindTabScript(in: directory, beside: tty) : newTabScript(in: directory, beside: tty)
         let made = try run(script, timeout: 10)
         // Ghostty may still have taken the front: it goes back to the app that had it.
         if let front, front.bundleIdentifier != bundleID, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID {
             front.activate()
         }
-        return made.stringValue
+        guard let tty = made.stringValue, tty.hasPrefix("/dev/") else { return nil }
+        let start = Date.now
+        let ready = waitForPrompt(on: tty, within: promptWait)
+        let waited = Date.now.timeIntervalSince(start)
+        _ = try type(typing, tty: tty)
+        return Opened(tty: tty, waited: waited, atPrompt: ready)
+    }
+
+    /// Waits until the shell on `tty` reads its own input, its terminal out of canonical mode, as a line editor puts it:
+    /// fish, zsh and bash alike. False after `seconds`.
+    nonisolated static func waitForPrompt(on tty: String, within seconds: TimeInterval) -> Bool {
+        let deadline = Date.now.addingTimeInterval(seconds)
+        repeat {
+            if lineEditing(tty) { return true }
+            Thread.sleep(forTimeInterval: 0.05)
+        } while Date.now < deadline
+        return false
+    }
+
+    /// The terminal on `tty` is out of canonical mode; read without taking it as a controlling terminal.
+    nonisolated static func lineEditing(_ tty: String) -> Bool {
+        let fd = Darwin.open(tty, O_RDONLY | O_NOCTTY | O_NONBLOCK)
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+        var mode = termios()
+        guard tcgetattr(fd, &mode) == 0 else { return false }
+        return mode.c_lflag & tcflag_t(ICANON) == 0
     }
 
     /// A tab opened behind (T-488): Ghostty's own new-tab action on a terminal of that window (its `new tab` command
-    /// brings Ghostty forward), the tab the window showed shown again, then the command typed in the new tab's folder.
-    nonisolated static func behindTabScript(in directory: String, command: String, beside tty: String?) -> String {
+    /// brings Ghostty forward), then the tab the window showed shown again.
+    nonisolated static func behindTabScript(in directory: String, beside tty: String?) -> String {
         let path = (directory as NSString).expandingTildeInPath
         let window = tty.map { tty in """
                 try
@@ -101,8 +137,6 @@ enum Ghostty {
                     set made to new window with configuration {initial working directory:"\(escape(path))"}
                     set term to focused terminal of selected tab of made
                     \(waitForShell)
-                    input text "\(escape(command))" to term
-                    send key "enter" to term
                     return tty of term
                 end if
                 set target to front window
@@ -123,14 +157,12 @@ enum Ghostty {
             set term to focused terminal of made
             select tab shown
             \(waitForShell)
-            input text "\(escape("cd \(AppModel.shellQuoted(path)) && \(command)"))" to term
-            send key "enter" to term
             return tty of term
         end tell
         """
     }
 
-    /// Up to 5 s for the new terminal's shell to start before the command is typed (T-507), then a moment for its prompt.
+    /// Up to 5 s for the new terminal's shell to start, so its tty is known (T-507).
     nonisolated static let waitForShell = """
         repeat 50 times
                         try
@@ -138,11 +170,10 @@ enum Ghostty {
                         end try
                         delay 0.1
                     end repeat
-                    delay 0.3
         """
 
     /// The script `newTab` runs in front: Ghostty's `new tab`, then Ghostty brought forward.
-    nonisolated static func newTabScript(in directory: String, command: String, beside tty: String?) -> String {
+    nonisolated static func newTabScript(in directory: String, beside tty: String?) -> String {
         let path = (directory as NSString).expandingTildeInPath
         // That terminal's window, when a window still has it; any failure there falls back to the front window.
         let window = tty.map { tty in """
@@ -170,8 +201,6 @@ enum Ghostty {
             end if
             set term to focused terminal of target
             \(waitForShell)
-            input text "\(escape(command))" to term
-            send key "enter" to term
             activate
             return tty of term
         end tell

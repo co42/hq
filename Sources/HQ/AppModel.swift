@@ -177,6 +177,7 @@ final class AppModel {
             if keepsStructure { keepsStructure = false } else { sessionsStructure += 1 }
             syncMenuSoon()
             saveSessionsSoon()
+            holdAwakeWhileWorking()
         }
     }
     /// Notes in the vault; a change writes the notes that changed.
@@ -500,6 +501,17 @@ final class AppModel {
         let day = Calendar.current.startOfDay(for: date)
         if day != today { today = day }
     }
+
+    /// No App Nap while a session works or compacts, idle system sleep still allowed; let go once none does (T-1033).
+    func holdAwakeWhileWorking() {
+        let working = sessions.contains { $0.status.state == .working || $0.status.state == .compacting }
+        if working, workActivity == nil {
+            workActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "A session works")
+        } else if !working, let activity = workActivity {
+            ProcessInfo.processInfo.endActivity(activity)
+            workActivity = nil
+        }
+    }
     /// What the toolbar, the sky, the day's line and the menu bar count, made once a turn after a change (`flushMenu`): a
     /// session's tool call that changes none of it redraws none of them (T-891).
     private(set) var counts = PageCounts()
@@ -546,6 +558,8 @@ final class AppModel {
     }
 
     @ObservationIgnored private var clock: AnyCancellable?
+    /// Held while a session works: macOS doesn't nap HQ, so its commands and hooks are answered with the screen locked (T-1033).
+    @ObservationIgnored private(set) var workActivity: NSObjectProtocol?
     @ObservationIgnored let storage: Storage?
     @ObservationIgnored var exitWatchers: [Int32: DispatchSourceProcess] = [:]
     /// Close Session's terminals, by their Claude's pid: they close when it exits.
@@ -577,6 +591,8 @@ final class AppModel {
     @ObservationIgnored var vaultCache = Vault.Cache()
     @ObservationIgnored var vaultScanning = false
     @ObservationIgnored var vaultRescanAgain = false
+    /// The Archive's migration to artifact links started this launch (`adoptArchivedArtifactLinks`).
+    @ObservationIgnored var archivedArtifactLinksAdopted = false
     /// Task notes the last scan couldn't read, logged once.
     @ObservationIgnored var vaultUnreadable: Set<String> = []
     /// Whether a scan of the vault has finished since it was opened.
@@ -591,8 +607,8 @@ final class AppModel {
     @ObservationIgnored var vaultWrites: [String: Date] = [:]
     /// Writes to notes queued or running on the background writer, by path.
     @ObservationIgnored var pendingWrites: [String: Int] = [:]
-    /// What HQ typed in a tab it opened for a session, typed once more when its Claude hasn't started by the deadline.
-    @ObservationIgnored var startTyping: [SessionItem.ID: String] = [:]
+    /// The tab HQ opened for a session and what it typed there, typed once more when its Claude hasn't started by the deadline.
+    @ObservationIgnored var startWatches: [SessionItem.ID: StartWatch] = [:]
     /// Sample files' text, with no vault.
     @ObservationIgnored var fileDrafts: [FileItem.ID: String] = [:]
     /// Notes' and plans' text read in the background, by path, with the date it was read for.
