@@ -11,12 +11,13 @@
 set -u
 # Background jobs at full priority: zsh nices them, and macOS then keeps them on the efficiency cores.
 setopt no_bg_nice
+tools=${0:A:h}
+# HQ_RUN names its test copy and folder (tools/lib.zsh). Not while tools/check.sh runs, which needs the machine to itself
+# (tools/lock.zsh).
+source $tools/lib.zsh
 app="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ"
 # SNAP_DIR: another folder for the images, and stores named after it, to run beside another run.
 shots=${SNAP_DIR:-/tmp/HQ-shots}
-tools=${0:A:h}
-# Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
-source $tools/lock.zsh
 test_lock shared "tools/snap.sh${SNAP_DIR:+ SNAP_DIR=$SNAP_DIR}${APP_SNAPSHOT_PAGES:+ APP_SNAPSHOT_PAGES=$APP_SNAPSHOT_PAGES}"
 rm -rf $shots && mkdir -p $shots
 
