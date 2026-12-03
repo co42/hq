@@ -52,4 +52,7 @@ for i in {1..${#pids}}; do
   grep -q "^SNAPSHOT done" $shots-${names[$i]}.log || { echo "SNAPSHOT FAIL pass ${names[$i]} ended without its last line"; failed=1; }
 done
 echo "SNAPSHOT $(command ls $shots/*.png 2>/dev/null | wc -l | tr -d ' ') images in $shots"
+# The screen locked: WebKit draws nothing, so those pages show their web page blank, which is no bug.
+blank=(${(f)"$(for name in $names; do grep -h "^SNAPSHOT BLANK " $shots-$name.log; done 2>/dev/null | sed -E 's|^SNAPSHOT BLANK .*/([^/]+)\.png:.*|\1|' | sort)"})
+(( ${#blank} )) && echo "WARN  locked: the screen was locked, so ${#blank} snapshots show their web page blank, as WebKit drew it: ${(j:, :)blank}"
 exit $failed

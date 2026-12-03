@@ -159,6 +159,7 @@ if [[ -z ${UITEST_ONLY:-}${APP_SNAPSHOT_PAGES:-} && $skip == ",," ]]; then
   done
 fi
 grep -h "^WARN  shard " $logs/uitest.log 2>/dev/null
+grep -h "^WARN  locked" $logs/snap.log 2>/dev/null
 # Every tool quits its test copy, even on a failure: one still running is a leak to fix (T-715). A hook a test left waiting
 # goes a moment after its copy: what still runs 2 s later is named, with its parent, age and command.
 left=(${(f)"$(pgrep -f $copy 2>/dev/null)"})

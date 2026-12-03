@@ -157,9 +157,21 @@ enum Snapshot {
                 for n in 1...26 { _ = model.addFile(title: "Notes on part \(n) of the long list", date: seeded.addingTimeInterval(-Double(n) * 3600)) }
                 model.expandedCards = [.files]
                 await ready()
-                guard let root = mainWindow?.contentView,
-                      let list = views(NSScrollView.self, in: root).first(where: { abs($0.frame.height - CGFloat(PRCards.scrollsPast) * Metric.itemRow) < 1 })
-                else { return fail("no list scrolls inside the Files card") }
+                let tall = CGFloat(PRCards.scrollsPast) * Metric.itemRow
+                @MainActor func found() -> NSScrollView? {
+                    mainWindow?.contentView.flatMap { views(NSScrollView.self, in: $0).first { abs($0.frame.height - tall) < 1 } }
+                }
+                @MainActor func seen() -> String {
+                    let heights = mainWindow?.contentView.map { views(NSScrollView.self, in: $0).map { "\(Int($0.frame.height))" }.joined(separator: ", ") }
+                    return "its scroll views \(heights ?? "none: no window") pt tall, \(model.listedFiles.count) files, cards open \(model.expandedCards.map(\.rawValue))"
+                }
+                // Its rows may land after the page holds still (T-1025): the list is waited for, and a late one said.
+                if found() == nil {
+                    let before = seen(), started = Date.now
+                    await until(5) { found() != nil }
+                    if found() != nil { print("  the Files card's list came \(Int(Date.now.timeIntervalSince(started) * 1000)) ms after the page held still; then \(before)") }
+                }
+                guard let list = found() else { return fail("the Files card's files scroll in no list \(Int(tall)) pt tall, as past twenty rows: \(seen())") }
                 scroll(toTopOf: list, below: Metric.boxRow * 3)
                 list.contentView.scroll(to: NSPoint(x: 0, y: Metric.itemRow * 2.5))
                 list.reflectScrolledClipView(list.contentView)
@@ -805,12 +817,16 @@ enum Snapshot {
                         // A page that showed the sidebar in a narrow window grew it: back to this size.
                         if main.frame.width != size.width { resize(main, to: size) }
                         let gone = goneShown
+                        let path = "\(dir)/\(page.name)-\(Int(size.width))-\(mode).png"
+                        making = path
                         await page.configure(model)
+                        making = nil
                         if page.capture == .sheet { await until { main.attachedSheet != nil } }
                         await ready()
-                        let path = "\(dir)/\(page.name)-\(Int(size.width))-\(mode).png"
                         if page.capture == .sheet, main.attachedSheet == nil { fail("\(path): its sheet never opened") }
                         if goneShown != gone { fail("\(path): its sheet shows This Item Is Gone") }
+                        // WebKit draws nothing while the screen is locked: snap.sh ends with one WARN naming these.
+                        if screenLocked, showsWeb(main) { print("SNAPSHOT BLANK \(path): the screen is locked, its web page drew nothing") }
                         switch page.capture {
                         case .window:
                             if env["APP_DEBUG_TOOLBAR"] == "1" { debugToolbar(main, "\(page.name) \(Int(size.width))") }
@@ -878,8 +894,11 @@ enum Snapshot {
     /// A page that isn't what it says: the run ends with exit code 1.
     private static func fail(_ why: String) {
         failures += 1
-        print("SNAPSHOT FAIL \(why)")
+        print("SNAPSHOT FAIL " + (making.map { "\($0): \(why)" } ?? why))
     }
+
+    /// The PNG of the page being set up: a failure its own lookups find names it, as the gate's tally reads them.
+    private static var making: String?
 
     /// Waits until a page is ready to capture: no diagram drawing, no web view loading, and every window held still.
     private static func ready() async {
@@ -997,12 +1016,19 @@ enum Snapshot {
         }
     }
 
-    /// What a failed capture saw of the window, for the log.
     /// The user's screen is locked: a window capture fails, or shows its web pages blank, WebKit hiding them.
     static var screenLocked: Bool {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
     }
 
+    /// A web page shows in the window or its sheet.
+    private static func showsWeb(_ window: NSWindow) -> Bool {
+        [window.contentView, window.attachedSheet?.contentView].compactMap(\.self).contains { root in
+            views(WKWebView.self, in: root).contains { !$0.isHiddenOrHasHiddenAncestor && !$0.bounds.isEmpty }
+        }
+    }
+
+    /// What a failed capture saw of the window, for the log.
     static func whyNoCapture(_ window: NSWindow) -> String {
         let screen = window.screen.map { "\(Int($0.frame.width))×\(Int($0.frame.height))" } ?? "none"
         return "on the active Space \(window.isOnActiveSpace), visible \(window.isVisible), occluded \(!window.occlusionState.contains(.visible)), "
