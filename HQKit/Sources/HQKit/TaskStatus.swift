@@ -72,28 +72,6 @@ public struct TaskShow: Sendable, Hashable {
     }
 }
 
-/// What kind of work a task is, when it has one. A story is a larger piece of work, still to shape.
-public enum TaskType: String, Sendable, Hashable, CaseIterable, Identifiable, Codable {
-    case story, bug, feature, chore, research, docs
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .story: "Story"
-        case .bug: "Bug"
-        case .feature: "Feature"
-        case .chore: "Chore"
-        case .research: "Research"
-        case .docs: "Docs"
-        }
-    }
-
-    public init?(parsing text: String) {
-        self.init(rawValue: text.trimmingCharacters(in: .whitespaces).lowercased())
-    }
-}
-
 /// `#word` in a typed title becomes a tag. A tag needs a letter, as in Obsidian: `#418` stays text.
 public enum TitleTags {
     public static func split(_ text: String) -> (title: String, tags: [String]) {

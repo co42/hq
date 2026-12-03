@@ -116,7 +116,7 @@ enum Snapshot {
             Page(name: "cockpit-reminders-open", capture: .popover) { model in
                 reset(model)
                 for n in 1...8 {
-                    model.notices.append(Notice(kind: .reminder, level: .update, text: "Follow up on part \(n) of the rollout", links: n.isMultiple(of: 3) ? ["task:13"] : [],
+                    model.notices.append(Notice(kind: .reminder, text: "Follow up on part \(n) of the rollout", links: n.isMultiple(of: 3) ? ["task:13"] : [],
                                                 at: seeded, dueAt: seeded.addingTimeInterval(Double(n) * 86_400)))
                 }
                 model.remindersShown = true

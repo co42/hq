@@ -46,36 +46,6 @@ import Testing
     #expect(tally.later == 1 && tally.done == 1 && tally.blocked == 1 && tally.ready == 0 && tally.total == 3)
 }
 
-// MARK: The one-list move
-
-@Test func oneListMergesTheLists() {
-    let notes: [TaskMigration.ListedNote] = [
-        .init(id: 1, topLevel: true, list: "overview", status: "doing", order: 2),
-        .init(id: 2, topLevel: true, list: "overview", status: "todo", order: 1),
-        .init(id: 3, topLevel: true, list: "backlog", status: "todo", order: 0.5),
-        .init(id: 4, topLevel: true, list: "backlog", status: "done", order: 3),
-        .init(id: 5, topLevel: true, list: "backlog", status: nil, order: 4),
-        .init(id: 6, topLevel: false, list: nil, status: "todo", order: 1),
-        .init(id: 7, topLevel: false, list: "backlog", status: "todo", order: 2),
-    ]
-    let plan = TaskMigration.oneList(notes)
-    #expect(plan[2] == .init(status: nil, order: 1) && plan[1] == .init(status: nil, order: 2))
-    #expect(plan[3] == .init(status: .backlog, order: 3) && plan[4] == .init(status: nil, order: 4))
-    #expect(plan[5] == .init(status: .backlog, order: 5))
-    // A subtask keeps its status and order; one with a stray list key only loses it.
-    #expect(plan[6] == nil && plan[7] == .init(status: nil, order: nil))
-}
-
-@Test func oneListRunsOnceAndPlacesStraysLast() {
-    let moved: [TaskMigration.ListedNote] = [
-        .init(id: 1, topLevel: true, list: nil, status: "doing", order: 1),
-        .init(id: 2, topLevel: true, list: nil, status: "backlog", order: 2),
-    ]
-    #expect(TaskMigration.oneList(moved).isEmpty)
-    let stray = moved + [.init(id: 9, topLevel: true, list: "overview", status: "todo", order: 0)]
-    #expect(TaskMigration.oneList(stray) == [9: .init(status: nil, order: 3)])
-}
-
 // MARK: The Archive
 
 private let day: TimeInterval = 86_400

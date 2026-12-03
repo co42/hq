@@ -953,7 +953,7 @@ extension AppModel {
     /// A ping or a reminder; its state: ping (unread), read, due, later (its time to come), done.
     func noticeJSON(_ row: Notice) -> JSONObject {
         let state = row.kind == .session ? (row.readAt == nil ? "ping" : "read") : row.readAt != nil ? "done" : (row.dueAt ?? .distantPast) > now ? "later" : "due"
-        var json: JSONObject = ["id": row.id.uuidString, "state": state, "level": row.level.rawValue, "kind": row.kind.rawValue,
+        var json: JSONObject = ["id": row.id.uuidString, "state": state, "kind": row.kind.rawValue,
                                 "text": row.text, "at": JSON.date(row.at),
                                 "links": row.links.compactMap { ModalRoute(noticeKey: $0).map(linkJSON) }]
         if let source = row.source { json["source"] = source }

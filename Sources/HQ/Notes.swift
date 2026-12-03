@@ -37,7 +37,6 @@ extension AppModel {
         }
     }
 
-    /// Each scan first moves the two lists' notes to one list, once, after a backup (PLAN.md §5).
     func rescanVault() {
         guard let vault else { return }
         guard !vaultScanning else {
@@ -46,10 +45,9 @@ extension AppModel {
         }
         vaultScanning = true
         let cache = vaultCache
-        let backups = Store.backups, journal = Store.oneListJournal
         let started = Date.now
         Task {
-            let scanned = await Task.detached { Result { try vault.scanMigrating(cache, backups: backups, journal: journal) } }.value
+            let scanned = await Task.detached { Result { try vault.scan(cache) } }.value
             guard case .success(let result) = scanned else {
                 // Nothing changes: the tasks and files stay as last read, and nothing is written over.
                 if problem != .vaultUnreadable {
@@ -94,7 +92,6 @@ extension AppModel {
             writeShippedRoles()
             vaultWrites = vaultWrites.filter { $0.value >= started }
             vaultScanning = false
-            migrateReviews()
             migrateLabelColors()
             adoptArtifactLinks()
             adoptArchivedArtifactLinks()
@@ -421,17 +418,6 @@ extension AppModel {
         guard ids.contains(where: selectedTasks.contains) else { return }
         let selected = selectedTasks
         registerUndo(action) { model in model.outlineFocus = selected.count > 1 ? .rows(selected) : .row(selected[0]) }
-    }
-
-    /// Tasks still in Review from before v9: their review fields go.
-    func migrateReviews() {
-        let pending = tasks.filter { $0.review != nil }
-        guard !pending.isEmpty else { return }
-        undoManager?.disableUndoRegistration()
-        defer { undoManager?.enableUndoRegistration() }
-        for task in pending {
-            changeTask(task.id, "Review") { $0.review = nil; $0.reviewBy = nil; $0.reviewAt = nil }
-        }
     }
 
     /// ⌘Return and ⌘-click on the glyph: the next status, from Done back to Todo; a backlog task's goes to Todo.

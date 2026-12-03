@@ -141,7 +141,7 @@ extension AppModel {
     /// The PRs something in Later is about, a reminder, a notification or the review itself: out of the Reviews list
     /// until it comes back (T-392, T-462).
     var inLater: Set<String> {
-        var urls = Set((noticeStore.reviewsLater ?? [:]).filter { $0.value > now }.keys)
+        var urls = Set<String>()
         for notice in notices where notice.readAt == nil && (notice.dueAt ?? .distantPast) > now {
             for case .github(let url) in notice.links.compactMap(ModalRoute.init(noticeKey:)) { urls.insert(url) }
         }

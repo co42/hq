@@ -154,10 +154,10 @@ enum SeedData {
         for index in model.sessions.indices { model.sessions[index].faceSalt = model.faceSalt(for: model.sessions[index].id) }
 
         struct Row {
-            var id: Int, title: String, status: TaskStatus = .todo, type: TaskType = .feature, project: String? = nil
+            var id: Int, title: String, status: TaskStatus = .todo, project: String? = nil
             /// In what was the Backlog: a todo one is a backlog task, after the others (one list since v16, T-471).
             var tags: [String] = [], parent: Int? = nil, later = false, order: Double, body = ""
-            var sessions: [String] = [], links: [String] = [], review: String? = nil, reviewBy: String? = nil
+            var sessions: [String] = [], links: [String] = []
         }
         let gh = "https://github.com/acme/"
         let rows: [Row] = [
@@ -167,18 +167,18 @@ enum SeedData {
             Row(id: 47, title: "Budget per upload in upload::retry", status: .done, parent: 13, order: 1),
             Row(id: 48, title: "A 503 on multipart complete retries once", status: .done, parent: 13, order: 2),
             Row(id: 49, title: "Canary on registry-staging, 30 minutes green", status: .doing, parent: 13, order: 3, links: [gh + "image-sync/pull/82"]),
-            Row(id: 16, title: "Move CDN workers to machine identities", status: .doing, type: .chore, project: "CDN", tags: ["security"], order: 2,
+            Row(id: 16, title: "Move CDN workers to machine identities", status: .doing, project: "CDN", tags: ["security"], order: 2,
                 body: "CDN workers read a static `SECRETS_TOKEN` nobody rotates.\n\n- [x] Plan: *machine identities for CDN workers*\n- [ ] One identity per pool, in Terraform\n- [ ] Drop the static secret\n\n| Pool | Identity | Workers |\n|:--|:--|--:|\n| `edge-eu` | [cdn-edge](https://example.com/edge) | 12 |\n| origin | none yet | 4 |",
                 sessions: [s2], links: [gh + "infra-secrets/pull/44"]),
             Row(id: 50, title: "One identity per worker pool, in Terraform", status: .doing, parent: 16, order: 1, sessions: [s2], links: [gh + "image-sync/pull/81"]),
             Row(id: 51, title: "Universal auth in the worker init container", parent: 16, order: 2, links: [gh + "registry/pull/436"]),
-            Row(id: 7, title: "Rotate the per-identity credentials", type: .chore, tags: ["security"], parent: 16, order: 3),
+            Row(id: 7, title: "Rotate the per-identity credentials", tags: ["security"], parent: 16, order: 3),
             Row(id: 22, title: "Ship chunk-aware pull/push progress in image-sync", status: .doing, project: "Registry", tags: ["ux", "chunks"], order: 3,
                 body: "image-sync shows **no progress** during chunked pulls and pushes.\n\nShow bytes and chunks as they land, the same way in both directions.",
                 links: [gh + "image-sync/pull/80"]),
             Row(id: 52, title: "Progress for pulls", status: .done, parent: 22, order: 1),
             Row(id: 53, title: "Progress for pushes", status: .doing, parent: 22, order: 2, sessions: [s3, s8], links: [gh + "image-sync/issues/77"]),
-            Row(id: 25, title: "Decide on capping the chunk download buffer", type: .research, parent: 22, order: 3, sessions: [s3]),
+            Row(id: 25, title: "Decide on capping the chunk download buffer", parent: 22, order: 3, sessions: [s3]),
             Row(id: 14, title: "Prefetch window for the CDN chunk bridge", status: .doing, project: "CDN", tags: ["perf"], order: 4,
                 body: "The bridge fetches one range at a time. Prefetch the next window while serving the current one.\n\n```\nprefetch_window = 8 MiB\n```",
                 sessions: [s4], links: [gh + "static-cdn/pull/520", gh + "static-cdn/pull/512"]),
@@ -188,29 +188,29 @@ enum SeedData {
             Row(id: 54, title: "Mockup with fake data", status: .done, parent: 44, order: 1),
             Row(id: 55, title: "Plan", parent: 44, order: 2),
             Row(id: 56, title: "Build it", parent: 44, order: 3),
-            Row(id: 45, title: "Keep hq file show's header out of notes", type: .bug, project: "HQ", order: 6,
+            Row(id: 45, title: "Keep hq file show's header out of notes", project: "HQ", order: 6,
                 body: "`hq file show` prints a header that ends up pasted into notes.", sessions: [s5]),
             Row(id: 5, title: "Auto-export reading highlights to the vault", status: .doing, project: "Home", order: 7,
                 body: "Every book with highlights lands in the vault as a note, **one quote per line**.", sessions: [s6]),
-            Row(id: 8, title: "Dedup layers on push before the manifest commit", type: .story, project: "Registry", tags: ["perf", "chunks"], order: 8),
-            Row(id: 23, title: "Analyse the hourly CDN pull cron by time of day", status: .done, type: .research, project: "CDN", order: 9,
+            Row(id: 8, title: "Dedup layers on push before the manifest commit", project: "Registry", tags: ["perf", "chunks"], order: 8),
+            Row(id: 23, title: "Analyse the hourly CDN pull cron by time of day", status: .done, project: "CDN", order: 9,
                 body: "Does the hourly pull cron line up with traffic peaks? **Yes**: it peaks two hours before US traffic.", sessions: [e1]),
             Row(id: 39, title: "Colors for tags and folders", project: "HQ", tags: ["ui"], later: true, order: 1),
-            Row(id: 36, title: "Capture typed artifacts: dashboards, docs, decks", type: .bug, project: "HQ", later: true, order: 2),
-            Row(id: 35, title: "Add an existing artifact to HQ by its URL", type: .story, project: "HQ", later: true, order: 3),
-            Row(id: 33, title: "Retry stalled chunk ranges sooner in image-sync", type: .bug, project: "Registry", tags: ["chunks"], later: true, order: 4),
-            Row(id: 29, title: "Unread clears when the user focuses a session's terminal", type: .bug, project: "HQ", later: true, order: 5),
-            Row(id: 27, title: "Commit bench Terraform and clean up bench hosts", type: .chore, project: "Registry", tags: ["infra"], later: true, order: 6),
-            Row(id: 26, title: "Flag the cdn-us autoscaler to its owners", type: .chore, project: "CDN", later: true, order: 7),
-            Row(id: 24, title: "Write up the CDN cache key normalisation", type: .docs, project: "CDN", later: true, order: 8),
+            Row(id: 36, title: "Capture typed artifacts: dashboards, docs, decks", project: "HQ", later: true, order: 2),
+            Row(id: 35, title: "Add an existing artifact to HQ by its URL", project: "HQ", later: true, order: 3),
+            Row(id: 33, title: "Retry stalled chunk ranges sooner in image-sync", project: "Registry", tags: ["chunks"], later: true, order: 4),
+            Row(id: 29, title: "Unread clears when the user focuses a session's terminal", project: "HQ", later: true, order: 5),
+            Row(id: 27, title: "Commit bench Terraform and clean up bench hosts", project: "Registry", tags: ["infra"], later: true, order: 6),
+            Row(id: 26, title: "Flag the cdn-us autoscaler to its owners", project: "CDN", later: true, order: 7),
+            Row(id: 24, title: "Write up the CDN cache key normalisation", project: "CDN", later: true, order: 8),
             Row(id: 3, title: "Registry GC dry run on staging", status: .done, project: "Registry", later: true, order: 9,
                 links: [gh + "registry/pull/405"]),
         ]
         let doingDays = [13: 3, 16: 12, 22: 0, 14: 1, 44: 5, 5: 21]
         model.tasks = rows.map { row in
-            TaskItem(id: row.id, title: row.title, status: row.later && row.status == .todo ? .backlog : row.status, type: row.type,
-                     project: row.project, tags: row.tags, parent: row.parent, order: row.later ? 100 + row.order : row.order, review: row.review, reviewBy: row.reviewBy,
-                     reviewAt: row.review == nil ? nil : ago(row.id == 13 ? 25 : 3), done: row.status == .done ? ago(90) : nil,
+            TaskItem(id: row.id, title: row.title, status: row.later && row.status == .todo ? .backlog : row.status,
+                     project: row.project, tags: row.tags, parent: row.parent, order: row.later ? 100 + row.order : row.order,
+                     done: row.status == .done ? ago(90) : nil,
                      // Days in doing (T-934): a few on the stories and one-line cards, none yet on T-22, never shown on a subtask.
                      doing: row.status == .doing ? Calendar.current.date(byAdding: .day, value: -(doingDays[row.id] ?? 2), to: now) : nil,
                      links: row.links.compactMap(URL.init(string:)), related: row.id == 14 ? [33] : [],
@@ -250,12 +250,12 @@ enum SeedData {
         // A ping, a due important reminder (on the Reminders button: T-919), two for later (T-893).
         let pr418 = gh + "registry/pull/418", pr80 = gh + "image-sync/pull/80"
         model.noticeStore = NoticeStore(notices: [
-            Notice(kind: .session, level: .important, source: s8, text: "Push progress works on a 10 GB image. Watch it run before I merge?",
+            Notice(kind: .session, source: s8, text: "Push progress works on a 10 GB image. Watch it run before I merge?",
                    links: ["task:53", "github:\(pr80)"], at: ago(8)),
-            Notice(kind: .reminder, level: .important, text: "Call noor about the GPU quota", links: ["task:13"], at: ago(5)),
-            Notice(kind: .reminder, level: .update, text: "Write the Q1 infra plan", at: ago(600),
+            Notice(kind: .reminder, text: "Call noor about the GPU quota", links: ["task:13"], at: ago(5)),
+            Notice(kind: .reminder, text: "Write the Q1 infra plan", at: ago(600),
                    dueAt: ReminderTime.date(.nextWeek, now: now)),
-            Notice(kind: .reminder, level: .update, text: "Review the tokio bump before standup", links: ["github:\(gh)registry/pull/430"], at: ago(40),
+            Notice(kind: .reminder, text: "Review the tokio bump before standup", links: ["github:\(gh)registry/pull/430"], at: ago(40),
                    dueAt: ReminderTime.date(.tomorrow, now: now)),
         ], waitsSeenAt: ago(30))
         // What people wrote since the user last looked (T-893): three on #80, a review on #418, a mention on issue #77 in Replies.
@@ -301,7 +301,7 @@ enum SeedData {
             let id = start + index
             let parent: Int? = index % 5 == 0 ? nil : start + index - index % 5
             let title = (0..<4).map { words[(index * 7 + $0 * 3) % words.count] }.joined(separator: " ").capitalized
-            tasks.append(TaskItem(id: id, title: title, status: TaskStatus.allCases[index % TaskStatus.allCases.count], type: TaskType.allCases[index % 5],
+            tasks.append(TaskItem(id: id, title: title, status: TaskStatus.allCases[index % TaskStatus.allCases.count],
                                   project: ["Registry", "CDN", "HQ", nil][index % 4], tags: index % 3 == 0 ? ["perf"] : [],
                                   parent: parent, order: Double(index),
                                   created: now, modified: now, body: index % 25 == 0 ? "A description with a list:\n\n- [ ] one\n- [x] two" : ""))

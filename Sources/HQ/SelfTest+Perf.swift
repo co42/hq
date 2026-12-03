@@ -80,7 +80,7 @@ extension SelfTest {
         withObservationTracking { _ = model.counts } onChange: { counted.on = true }
         // A session that waits on nothing yet: its ping adds its face (T-893).
         let quiet = model.gridSessions.first { item in !model.waitingItems.contains { $0.session?.id == item.id } }?.id ?? session.id
-        model.notices.append(Notice(kind: .session, level: .important, source: quiet, text: "Perf ping", at: .now))
+        model.notices.append(Notice(kind: .session, source: quiet, text: "Perf ping", at: .now))
         model.flushMenu()
         check("a ping counts in who waits at the end of its turn", counted.on && model.counts.needs == needs + 1, "\(needs) → \(model.counts.needs)")
         model.notices.removeAll { $0.text == "Perf ping" }

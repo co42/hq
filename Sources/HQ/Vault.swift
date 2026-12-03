@@ -123,58 +123,6 @@ nonisolated struct Vault: Sendable {
         return scan
     }
 
-    /// A scan that first moves the two lists' notes to one list (v16, T-471; PLAN.md §5), after a backup.
-    func scanMigrating(_ cache: Cache, backups: URL, journal: URL) throws -> Scan {
-        let current = try scan(cache)
-        guard let moved = try moveToOneList(current, backups: backups, journal: journal) else { return current }
-        var after = try scan(current.cache)
-        after.log.append(moved)
-        return after
-    }
-
-    /// The one-list move (v16, T-471): `list` goes from every note, the Backlog's todo top-level tasks become backlog, and
-    /// the top-level tasks take one order, Tasks' first. Planned only once every task note was read (none in iCloud or
-    /// mid-write), backed up, then the plan is written to `journal` before any note: a quit mid-run finishes the same plan
-    /// at the next scan, and a note it can't write yet stays in it. What it did when it wrote notes, for vault.log.
-    func moveToOneList(_ scan: Scan, backups: URL, journal: URL) throws -> String? {
-        var plan: [Int: TaskMigration.OneList]
-        if let data = try? Data(contentsOf: journal), let pending = try? JSONDecoder().decode([Int: TaskMigration.OneList].self, from: data) {
-            plan = pending
-        } else {
-            guard scan.evicted.isEmpty, scan.unreadable.isEmpty else { return nil }
-            plan = TaskMigration.oneList(scan.tasks.map {
-                TaskMigration.ListedNote(id: $0.id, topLevel: $0.parent == nil, list: $0.listKey, status: $0.status.rawValue, order: $0.order)
-            })
-            guard !plan.isEmpty else { return nil }
-            try backup(to: backups)
-            try FileManager.default.createDirectory(at: journal.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(plan).write(to: journal, options: .atomic)
-        }
-        let total = plan.count
-        for (id, change) in plan.sorted(by: { $0.key < $1.key }) {
-            let url = tasksDirectory.appending(path: "T-\(id).md")
-            guard FileManager.default.fileExists(atPath: url.path) else {
-                plan[id] = nil
-                continue
-            }
-            guard !Self.isEvicted(url), let text = Self.read(url), !text.isEmpty else { continue }
-            var note = FrontMatter(text)
-            if let status = change.status { note.set("status", status.rawValue) }
-            if let order = change.order { note.set("order", Self.number(order)) }
-            if note.has("list") { note.set("list", nil) }
-            try write(note, to: url)
-            plan[id] = nil
-        }
-        if plan.isEmpty {
-            try? FileManager.default.removeItem(at: journal)
-        } else {
-            try JSONEncoder().encode(plan).write(to: journal, options: .atomic)
-        }
-        let line = "one list: moved \(total - plan.count) of \(total) task notes" + (plan.isEmpty ? "" : ", \(plan.count) wait for iCloud")
-        FileHandle.standardError.write(Data("HQ: \(line)\n".utf8))
-        return total > plan.count ? line : nil
-    }
-
     /// A role note: its name is the note's, `color` and `line` in the front matter, the text in the body. Nil while it
     /// can't be read: the scan keeps its last read.
     static func role(at url: URL, modified: Date) -> RoleItem? {
@@ -207,17 +155,11 @@ nonisolated struct Vault: Sendable {
         guard let number = taskNumber(url), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         let note = FrontMatter(text)
         let parent = note.string("parent").flatMap(TaskItem.key)
-        // Story was a status: such a note reads as a todo story.
-        let story = note.string("status")?.trimmingCharacters(in: .whitespaces).lowercased() == "story"
         return TaskItem(id: number, title: note.string("title") ?? heading(note.body) ?? name,
                         status: note.string("status").flatMap(TaskStatus.init(parsing:)) ?? .todo,
-                        type: note.string("type").flatMap(TaskType.init(parsing:)) ?? (story ? .story : nil),
                         project: note.string("project").flatMap { $0.isEmpty ? nil : $0 },
                         tags: tags(note), parent: parent == number ? nil : parent,
                         order: note.string("order").flatMap(Double.init) ?? Double(number),
-                        // Review was a status: such a note reads as doing, its reason kept until the center has it.
-                        review: note.string("status")?.trimmingCharacters(in: .whitespaces).lowercased() == "review" ? note.string("review") ?? "" : nil,
-                        reviewBy: note.string("review_by"), reviewAt: note.string("review_at").flatMap(NoteDate.parse),
                         done: note.string("done").flatMap(NoteDate.parse),
                         doing: note.string("doing").flatMap(NoteDate.parse),
                         links: note.list("links").compactMap(URL.init(string:)),
@@ -226,8 +168,7 @@ nonisolated struct Vault: Sendable {
                         blockedBy: note.list("blocked_by").compactMap(TaskItem.key).filter { $0 != number },
                         after: note.list("after").compactMap(TaskItem.key).filter { $0 != number }, sessions: note.list("sessions"),
                         created: note.string("created").flatMap(NoteDate.parse) ?? modified, modified: modified,
-                        body: note.body.trimmingCharacters(in: .newlines), path: url.path,
-                        listKey: note.string("list").flatMap { $0.isEmpty ? nil : $0 })
+                        body: note.body.trimmingCharacters(in: .newlines), path: url.path)
     }
 
     static func file(_ text: String, at url: URL, in directory: URL, modified: Date) -> FileItem {
@@ -277,18 +218,12 @@ nonisolated struct Vault: Sendable {
         var note = try Self.existing(path)
         note.set("title", task.title)
         note.set("status", task.status.rawValue)
-        optional(&note, "type", task.type?.rawValue)
         optional(&note, "project", task.project)
         if !task.tags.isEmpty || note.has("tags") { note.set("tags", list: task.tags) }
         optional(&note, "parent", task.parent.map { "T-\($0)" })
-        // One list since v16: the old `list` key goes once the task is written again; a live task has no `archived`.
-        optional(&note, "list", nil)
+        // A live task has no `archived`.
         optional(&note, "archived", nil)
         note.set("order", Self.number(task.order))
-        // Review was a status: its keys go once the task is written again.
-        optional(&note, "review", nil)
-        optional(&note, "review_by", nil)
-        optional(&note, "review_at", nil)
         optional(&note, "done", task.status == .done ? task.done.map(NoteDate.minute) : nil)
         optional(&note, "doing", task.status == .doing ? task.doing.map(NoteDate.minute) : nil)
         if !task.links.isEmpty || note.has("links") { note.set("links", list: task.links.map(\.absoluteString)) }
@@ -518,27 +453,6 @@ nonisolated struct Vault: Sendable {
             if let date = stories[entries[index].root] { entries[index].archived = date }
         }
         return entries
-    }
-
-    // MARK: Migration
-
-    /// Zips `hq/tasks` into `backups`, as `tasks-<date>.zip`; throws unless the zip is there.
-    func backup(to backups: URL) throws {
-        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
-        var zip = backups.appending(path: "tasks-\(NoteDate.minute(.now).replacingOccurrences(of: ":", with: "")).zip")
-        var n = 2
-        while FileManager.default.fileExists(atPath: zip.path) {
-            zip = backups.appending(path: "tasks-\(NoteDate.minute(.now).replacingOccurrences(of: ":", with: ""))-\(n).zip")
-            n += 1
-        }
-        let ditto = Process()
-        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        ditto.arguments = ["-c", "-k", "--sequesterRsrc", "--keepParent", tasksDirectory.path, zip.path]
-        try ditto.run()
-        ditto.waitUntilExit()
-        guard ditto.terminationStatus == 0, FileManager.default.fileExists(atPath: zip.path) else {
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "the tasks backup failed; nothing was migrated"])
-        }
     }
 
     private func write(_ note: FrontMatter, to url: URL) throws {

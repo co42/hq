@@ -76,21 +76,14 @@ extension AppModel {
     }
 
     /// What HQ sees for the first time is read as of now, but what GitHub says is unread: news from just before its
-    /// thread changed. An unread GitHub row of the notification center shows on its PR instead. Marks of what GitHub no
-    /// longer sends go.
+    /// thread changed. Marks of what GitHub no longer sends go.
     func seedReadMarks() {
         guard let snapshot = github else { return }
         var marks = seen
         let threads = Dictionary((snapshot.threads ?? []).map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
-        var rows: [String: Date] = [:]
-        for row in notices where row.kind == .github && row.readAt == nil {
-            if let url = row.source { rows[url] = min(rows[url] ?? row.at, row.at) }
-        }
         let viewer = snapshot.viewer
         for item in snapshot.items where marks[Self.readKey(item.url)] == nil {
-            if let at = rows[item.url] {
-                marks[Self.readKey(item.url)] = at.addingTimeInterval(-1)
-            } else if let thread = threads[item.url] {
+            if let thread = threads[item.url] {
                 let latest = item.activity.last { $0.author != viewer && !$0.bot }?.at ?? thread.updatedAt
                 marks[Self.readKey(item.url)] = min(latest, thread.updatedAt).addingTimeInterval(-1)
             } else {

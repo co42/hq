@@ -220,7 +220,6 @@ final class ProjectLookup {
 
     private func linkedKey(_ notice: Notice) -> String {
         if notice.kind == .session, let id = notice.source, let session = model.session(id) { return self.session(session) }
-        if notice.kind == .github, let url = notice.source, let key = github(url) { return key }
         for link in notice.links {
             switch ModalRoute(noticeKey: link) {
             case .task(let id): return task(id)
@@ -296,7 +295,7 @@ extension AppModel {
             let lookup = projectLookup
             for session in gridSessions where session.waitsOnUser { waits[lookup.session(session), default: 0] += 1 }
             for item in allReviewRequests where waitsForReview(item) && !dismissed(item) { waits[lookup.pullRequest(item), default: 0] += 1 }
-            for notice in notices where (notice.kind == .reminder || notice.level == .important) && notice.readAt == nil && (notice.dueAt.map { $0 <= now } ?? true) {
+            for notice in notices where unread(notice) {
                 waits[lookup.notice(notice), default: 0] += 1
             }
         }

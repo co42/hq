@@ -259,7 +259,7 @@ enum SelfTest {
         }
         model.sessions = sessionsBefore
         // T-921: no Important: one stored quiet before v20.1 gives its banner too.
-        let quiet = Notice(kind: .reminder, level: .update, text: "Water the ficus", at: .now, dueAt: .now.addingTimeInterval(-1))
+        let quiet = Notice(kind: .reminder, text: "Water the ficus", at: .now, dueAt: .now.addingTimeInterval(-1))
         model.notices.append(quiet)
         model.fireDue()
         check("every due reminder gives a banner, one stored quiet too (T-921)", model.ghosttyLog.contains { $0.hasPrefix("banner Reminder: Water the ficus") }
@@ -709,7 +709,7 @@ enum SelfTest {
               String(describing: model.session(id)?.status.state))
         let order = model.gridSessions.map(\.id)
         await undoStep(model)
-        model.moveSession(id, to: 0)
+        _ = model.placeSession(id, at: SessionPlace(parent: nil, before: model.gridRoots.first?.id))
         check("a card moves to where it's dropped", model.gridSessions.first?.id == id)
         model.undoManager?.undo()
         await expect("Undo puts the cards back", model.gridSessions.map(\.id) == order, "\(model.gridSessions.map { $0.id.prefix(4) })")
@@ -861,59 +861,38 @@ enum SelfTest {
         check("Quit saves an open editor and the reminders of the last second", model.task(other.id)?.body == "Typed just before Quit."
               && model.editingDescription == nil && FileManager.default.fileExists(atPath: noticesFile.path), model.task(other.id)?.body ?? "-")
         let fields = Set(Mirror(reflecting: other).children.compactMap(\.label))
-        // listKey: an old note's list, read for the move to one list, never written.
-        let notWritten: Set<String> = ["id", "created", "modified", "path", "listKey"]
+        let notWritten: Set<String> = ["id", "created", "modified", "path"]
         check("Undo knows every field of a task note", fields.subtracting(notWritten) == Set(TaskItem.noteFields.map(\.name)),
               "\(fields.symmetricDifference(TaskItem.noteFields.map(\.name)).subtracting(notWritten))")
         model.deleteTasks([task.id, other.id])
 
-        // notifications.json: a row a newer build wrote costs that row only; a field added later never empties the file.
+        // reminders.json: a row a newer build wrote costs that row only; a field added later never empties the file.
         let rows = #"{"notices":[{"kind":"reminder","level":"important","text":"Kept","at":"2026-11-10T09:00:00Z"},{"kind":"someday","level":"update","text":"New kind","at":"2026-11-10T09:00:00Z"}],"bellSeenAt":"2026-11-10T09:00:00Z"}"#
         let store = try? AppModel.noticeDecoder.decode(NoticeStore.self, from: Data(rows.utf8))
         check("reminders.json: a row HQ can't read costs that row, a missing field takes its default",
               store?.notices.map(\.text) == ["Kept"] && store?.dropped == 1 && store?.notices.first?.count == 1)
-        // v19's notification center, once (T-893): reminders and a fresh unread ping stay, a review put Later becomes a
-        // reminder, an unread GitHub row shows on its PR; updates, read rows and old pings go.
-        let pr = "https://github.com/acme/registry/pull/9999"
-        let seen = model.seen
-        defer { model.seen = seen }
-        model.seen[AppModel.readKey(pr)] = nil
-        let hourAgo = Date.now.addingTimeInterval(-3600)
-        var old = NoticeStore()
-        old.notices = [
-            Notice(kind: .reminder, level: .important, text: "Call the bank", at: hourAgo, dueAt: .now.addingTimeInterval(3600)),
-            Notice(kind: .session, level: .important, source: "s-fresh", text: "Restart HQ", at: hourAgo),
-            Notice(kind: .session, level: .important, source: "s-old", text: "Old ping", at: .now.addingTimeInterval(-3 * 86_400)),
-            Notice(kind: .session, level: .update, source: "s-news", text: "Step 2 done", at: hourAgo),
-            Notice(kind: .github, level: .update, source: pr, text: "noor commented", at: hourAgo),
-            Notice(kind: .github, level: .update, source: pr, text: "read before", at: hourAgo, readAt: hourAgo),
-        ]
-        old.reviewsLater = [pr: .now.addingTimeInterval(7200)]
-        let moved = model.migrated(old)
-        check("v19's notifications move once: reminders and a fresh ping stay, a review put Later becomes a reminder (T-893)",
-              Set(moved.notices.map(\.text)) == ["Call the bank", "Restart HQ", "Review registry #9999"]
-                && moved.notices.first { $0.text == "Review registry #9999" }?.links == [ModalRoute.github(pr).selectionKey],
-              "\(moved.notices.map(\.text))")
-        check("and an unread GitHub row shows as new on its PR", model.seen[AppModel.readKey(pr)] == hourAgo.addingTimeInterval(-1))
+        var kept = NoticeStore()
+        kept.notices = [Notice(kind: .reminder, text: "Pay rent", at: .now, project: "home")]
+        let reread = (try? AppModel.noticeEncoder.encode(kept)).flatMap { try? AppModel.noticeDecoder.decode(NoticeStore.self, from: $0) }
+        check("reminders.json keeps a reminder's project through a save and a read (T-1071)", reread?.notices.first?.project == "home",
+              String(describing: reread?.notices.first?.project))
     }
 
     // MARK: Vault
 
-    /// The two lists' notes (v15) on a scratch vault: the move to one list with its backup (v16, T-471), a quit in its
-    /// middle, then edits through the tree.
+    /// Task notes on a scratch vault: the first scan, then edits through the tree.
     private static func vaultChecks(_ model: AppModel) async {
         func settle(_ seconds: Double = 0.3) async { try? await Task.sleep(for: .seconds(seconds)) }
         let root = URL(fileURLWithPath: Store.url.path + "-vault")
         let tasks = root.appending(path: "hq/tasks")
         try? FileManager.default.removeItem(at: root)
-        try? FileManager.default.removeItem(at: Store.backups)
         try? FileManager.default.createDirectory(at: tasks, withIntermediateDirectories: true)
         let old: [(Int, String)] = [
-            (1, "---\ntitle: Backlog idea\nstatus: todo\naliases: [idea]\nlist: backlog\norder: 1\n---\nKeep this **body**.\n"),
-            (2, "---\ntitle: Next up\nstatus: todo\ntags: [registry]\nlist: backlog\norder: 2\n---\n"),
-            (3, "---\ntitle: In progress\nstatus: doing\nsessions: [abc]\nlist: overview\norder: 5\n---\nBody.\n\n**2026-11-03 16:12 · Claude**: a note.\n"),
+            (1, "---\ntitle: Backlog idea\nstatus: backlog\naliases: [idea]\norder: 2\n---\nKeep this **body**.\n"),
+            (2, "---\ntitle: Next up\nstatus: backlog\ntype: bug\ntags: [registry]\norder: 3\n---\n"),
+            (3, "---\ntitle: In progress\nstatus: doing\nsessions: [abc]\norder: 1\n---\nBody.\n\n**2026-11-03 16:12 · Claude**: a note.\n"),
             // Done today: a done story stays in the list until archived by hand.
-            (4, "---\ntitle: Finished\nstatus: done\nlist: backlog\norder: 4\ndone: \(NoteDate.minute(.now))\n---\n"),
+            (4, "---\ntitle: Finished\nstatus: done\norder: 4\ndone: \(NoteDate.minute(.now))\n---\n"),
         ]
         for (id, text) in old { try? text.write(to: tasks.appending(path: "T-\(id).md"), atomically: true, encoding: .utf8) }
         model.tasks = []
@@ -921,24 +900,16 @@ enum SelfTest {
         model.vault = Vault(vault: root)
         model.startVault()
         check("Tasks load until the first scan is in: none read on the main thread", model.vaultLoading && model.tasks.isEmpty, "\(model.tasks.count) tasks")
-        await expect("the first scan moves the lists' notes to one list and reads them", !model.vaultLoading && model.taskTree.top() == [3, 1, 2, 4],
+        await expect("the first scan reads the notes in order", !model.vaultLoading && model.taskTree.top() == [3, 1, 2, 4],
                      "\(model.taskTree.top())")
-        let backups = (try? FileManager.default.contentsOfDirectory(atPath: Store.backups.path)) ?? []
-        check("the migration backs up hq/tasks first", backups.contains { $0.hasPrefix("tasks-") && $0.hasSuffix(".zip") }, "\(backups)")
         func note(_ id: Int) -> FrontMatter { FrontMatter((try? String(contentsOf: tasks.appending(path: "T-\(id).md"), encoding: .utf8)) ?? "") }
-        check("the Backlog's todo notes become backlog; doing and done stay", note(1).string("status") == "backlog"
-              && note(2).string("status") == "backlog" && note(3).string("status") == "doing" && note(4).string("status") == "done")
-        check("one list: no note keeps a list key, the overview's tasks come first", (1...4).allSatisfy { !note($0).has("list") }
-              && note(3).string("order") == "1" && note(4).string("order") == "4", "\(note(3).text) \(note(4).text)")
-        check("done keeps its date", note(4).string("done") != nil)
-        check("the one-list plan goes once every note is written", !FileManager.default.fileExists(atPath: Store.oneListJournal.path))
-        check("a note without a type keeps none", (1...4).allSatisfy { note($0).string("type") == nil })
+        check("a note without a type keeps none", [1, 3, 4].allSatisfy { note($0).string("type") == nil })
         check("other keys and bodies stay byte for byte",
               note(1).list("aliases") == ["idea"] && note(1).body == "Keep this **body**.\n" && note(3).body.contains("**2026-11-03 16:12 · Claude**: a note."))
         let snapshot = (1...4).map { (try? String(contentsOf: tasks.appending(path: "T-\($0).md"), encoding: .utf8)) ?? "" }
         model.rescanVault()
         for _ in 0..<100 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
-        check("a second run changes nothing", (1...4).map { (try? String(contentsOf: tasks.appending(path: "T-\($0).md"), encoding: .utf8)) ?? "" } == snapshot)
+        check("a second scan writes nothing", (1...4).map { (try? String(contentsOf: tasks.appending(path: "T-\($0).md"), encoding: .utf8)) ?? "" } == snapshot)
         check("the outline reads one list", model.taskTree.top() == [3, 1, 2, 4], "\(model.taskTree.top())")
         // Edits write only what changed, one Undo each.
         await undoStep(model)
@@ -950,12 +921,10 @@ enum SelfTest {
         await expect("Move Out of the Backlog writes todo and moves nothing", note(1).string("status") == "todo" && model.taskTree.top() == [3, 1, 2, 4])
         // Review was a status: a task still in Review becomes doing.
         check("an old note in Review reads as doing", TaskStatus(parsing: "review") == .doing)
-        model.changeTask(3, "Seed") { $0.review = "PR is ready" }
-        model.migrateReviews()
-        await expect("a task in Review moves on: no reason left", model.task(3)?.review == nil && !note(3).has("review"))
         model.setDescription(2, "- [ ] one\n- [ ] two")
         model.toggleCheckbox(2, at: 1)
         await expect("a checkbox ticks in the note", note(2).body == "- [ ] one\n- [x] two\n", note(2).body)
+        check("a note's type key stays through HQ's writes", note(2).string("type") == "bug", note(2).text)
         // Nothing moves on its own (T-345): a task done days ago stays in its place through a vault read.
         model.setStatus(1, .done)
         model.changeTask(1, "Seed") { $0.done = Date.now.addingTimeInterval(-72 * 3600) }
@@ -963,17 +932,6 @@ enum SelfTest {
         model.rescanVault()
         for _ in 0..<100 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
         check("a task done days ago stays in its place", model.taskTree.top() == [3, 1, 2, 4], "\(model.taskTree.top())")
-        // A quit in the middle of one list: its plan, written first, finishes at the next scan, even over a note it wrote already.
-        try? "---\ntitle: Written already\nstatus: todo\norder: 7\n---\n".write(to: tasks.appending(path: "T-5.md"), atomically: true, encoding: .utf8)
-        try? "---\ntitle: Not yet\nstatus: todo\nlist: backlog\norder: 1\n---\n".write(to: tasks.appending(path: "T-6.md"), atomically: true, encoding: .utf8)
-        let plan: [Int: TaskMigration.OneList] = [5: .init(status: nil, order: 7), 6: .init(status: .backlog, order: 8)]
-        try? JSONEncoder().encode(plan).write(to: Store.oneListJournal)
-        model.rescanVault()
-        await expect("a quit mid-run: the next scan finishes the plan it wrote first", !FileManager.default.fileExists(atPath: Store.oneListJournal.path)
-                     && note(6).string("status") == "backlog" && note(6).string("order") == "8" && !note(6).has("list") && note(5).string("order") == "7"
-                     && model.taskTree.top() == [3, 1, 2, 4, 5, 6], "\(note(6).text) \(model.taskTree.top())")
-        model.deleteTasks([5, 6])
-        await settle()
 
         await undoStep(model)
         model.deleteTasks([3])
@@ -994,10 +952,10 @@ enum SelfTest {
               && long.map { model.shortTitle(of: .file($0.id)).hasSuffix("…") && model.shortTitle(of: .file($0.id)).count <= AppModel.shortTitleLength + 1 } ?? true,
               "\(model.shortTitle(of: .task(task.id))) \(pr.map { model.shortTitle(of: .github($0.url)) } ?? "-") \(long.map { model.shortTitle(of: .file($0.id)) } ?? "-")")
         let untyped = agent("task add", ["title": "No type yet", "status": "backlog"])
-        check("a task has no type", task.type == nil && untyped["type"] == nil && untyped["id"] != nil, "\(untyped)")
+        check("a task has no type", untyped["type"] == nil && untyped["id"] != nil, "\(untyped)")
         if let key = require("the untyped task's key", untyped["id"] as? String), let id = require("its id", TaskItem.key(key)) {
             agent("task edit", ["task": key, "title": "Typed now #infra #bug"])
-            check("task edit --title applies its #words; #bug is a tag (T-220)", model.task(id)?.type == nil && model.task(id)?.tags == ["infra", "bug"]
+            check("task edit --title applies its #words; #bug is a tag (T-220)", model.task(id)?.tags == ["infra", "bug"]
                   && model.task(id)?.title == "Typed now", "\(String(describing: model.task(id)))")
             let sub = agent("task add", ["title": "Its first part", "parent": key])
             let moved = agent("task move", ["task": key, "status": "doing"])
@@ -1035,12 +993,12 @@ enum SelfTest {
               renamed?.title == "Rotate keys" && renamed?.status == .doing && renamed?.project == "Machine Identities" && renamed?.tags.contains("infra") == true,
               "\(String(describing: renamed))")
         model.setTitle(task.id, "Rotate keys #story")
-        check("#story is a tag, not a type: the status stays (T-220)", model.task(task.id)?.type == nil && model.task(task.id)?.tags.contains("story") == true && model.task(task.id)?.status == .doing
+        check("#story is a tag, not a type: the status stays (T-220)", model.task(task.id)?.tags.contains("story") == true && model.task(task.id)?.status == .doing
               && TaskStatus(parsing: "story") == nil, "\(String(describing: model.task(task.id)))")
         let legacy = FileManager.default.temporaryDirectory.appending(path: "T-9001.md")
         try? "---\ntitle: Old idea\nstatus: story\n---\n".write(to: legacy, atomically: true, encoding: .utf8)
         let read = Vault.task(at: legacy, modified: .now)
-        check("a note still on the story status reads as a todo story", read?.status == .todo && read?.type == .story, "\(String(describing: read))")
+        check("a note still on the story status reads as todo", read?.status == .todo, "\(String(describing: read))")
         try? FileManager.default.removeItem(at: legacy)
         // A subtask's note read empty (downloading, mid-write) keeps its last read and its parent, then reads again.
         let notes = FileManager.default.temporaryDirectory.appending(path: "HQ-selftest-vault-\(UUID().uuidString)")
@@ -1605,7 +1563,7 @@ enum SelfTest {
         let key = added["id"] as? String ?? ""
         let id = TaskItem.key(key) ?? -1
         check("task add --status backlog makes a backlog task first in the list, with project, tags and the session; no type, no list",
-              added["status"] as? String == "backlog" && added["list"] == nil && model.taskTree.top().first == id && added["type"] == nil && model.task(id)?.type == nil
+              added["status"] as? String == "backlog" && added["list"] == nil && model.taskTree.top().first == id && added["type"] == nil
                 && added["project"] as? String == "Registry" && (added["tags"] as? [String]) == ["perf"] && model.task(id)?.sessions == [session], "\(added)")
         let now = agent("task add", ["title": "Pair on this"])
         check("task add makes a todo task first in the list", now["status"] as? String == "todo" && model.taskTree.top().first == TaskItem.key(now["id"] as? String ?? ""))

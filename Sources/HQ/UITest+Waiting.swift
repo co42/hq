@@ -13,7 +13,7 @@ extension UITest {
                     items.count > Metric.waitingShown && !model.waitingReviews.isEmpty
                         && model.blockedSessions.allSatisfy { session in items.contains { $0.session?.id == session.id } }
                         && items.map(\.at) == items.map(\.at).sorted(by: >)
-                        && model.notices.filter { $0.kind == .session && $0.level == .important && $0.readAt == nil }
+                        && model.notices.filter { $0.kind == .session && $0.readAt == nil }
                             .allSatisfy { notice in items.contains { $0.pings.contains { $0.id == notice.id } } },
                     "\(items.count) items, \(model.waitingReviews.count) reviews")
         await check("the toolbar shows the first three, left to right, then +n",
@@ -79,7 +79,7 @@ extension UITest {
             item.status = SessionStatus(state: .idle, since: .now)
             model.put(item)
         }
-        for index in model.notices.indices where model.notices[index].level == .important { model.notices[index].readAt = .now }
+        for index in model.notices.indices where model.notices[index].kind == .session { model.notices[index].readAt = .now }
         await ui.until(2) { ui.anchor("waiting") == nil }
         await check("nothing waits: who waits is gone, Reminders stays", ui.anchor("waiting") == nil && ui.anchor("reminders") != nil && !model.waitingReviews.isEmpty)
         _ = await ui.atLeast(width: barWidth) {

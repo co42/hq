@@ -87,13 +87,10 @@ struct TextDraft: Equatable {
 enum FoldMode: String, CaseIterable {
     case hidden, all
 
-    /// What the user chose, by task; the tasks folded before the modes stay hidden, v14's "only some" shows them all.
+    /// What the user chose, by task.
     static func remembered() -> [Int: FoldMode] {
-        let defaults = Prefs.defaults
-        if let saved = defaults.dictionary(forKey: "outline.fold") as? [String: String] {
-            return Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in Int(key).flatMap { id in FoldMode(rawValue: value).map { (id, $0) } } })
-        }
-        return Dictionary(uniqueKeysWithValues: ((defaults.array(forKey: "outline.collapsed") as? [Int]) ?? []).map { ($0, .hidden) })
+        let saved = Prefs.defaults.dictionary(forKey: "outline.fold") as? [String: String] ?? [:]
+        return Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in Int(key).flatMap { id in FoldMode(rawValue: value).map { (id, $0) } } })
     }
 
     static func remember(_ fold: [Int: FoldMode]) {
@@ -211,7 +208,7 @@ final class AppModel {
 
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
     var seen: [String: Date] = [:] { didSet { saveAttentionSoon(); syncMenuSoon() } }
-    /// The notification center's rows, and what it remembers (`notifications.json`).
+    /// The notification center's rows, and what it remembers (`reminders.json`).
     var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; applyPings(); saveNoticesSoon(); syncMenuSoon() } }
     var notices: [Notice] {
         get { noticeStore.notices }

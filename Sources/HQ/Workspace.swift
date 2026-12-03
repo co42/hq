@@ -266,16 +266,10 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     var id: Int
     var title: String
     var status: TaskStatus = .todo
-    var type: TaskType?
     var project: String?
     var tags: [String] = []
     var parent: Int?
     var order: Double = 0
-    /// Read from a note still in Review, the status v9 dropped: its reason, until the center has it (`migrateReviews`).
-    var review: String?
-    /// Who put it in Review (a session id, or "you"), and when.
-    var reviewBy: String?
-    var reviewAt: Date?
     /// When it was done.
     var done: Date?
     /// When it last moved to doing, while it is (T-934).
@@ -298,8 +292,6 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     var body: String = ""
     /// The note on disk; nil for sample data.
     var path: String?
-    /// The `list` key of a note from before one list (v16, T-471): the one-list move reads it, HQ never writes it.
-    var listKey: String?
 
     var key: String { "T-\(id)" }
 
@@ -320,9 +312,9 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     /// Every stored field but the id, the note's path and its dates. Undo puts back only the fields an edit changed,
     /// so it never reverts what a session wrote since; the self-test holds this list to the type's fields.
     static var noteFields: [Field] {
-        [Field("title", \.title), Field("status", \.status), Field("type", \.type), Field("project", \.project),
+        [Field("title", \.title), Field("status", \.status), Field("project", \.project),
          Field("tags", \.tags), Field("parent", \.parent), Field("order", \.order),
-         Field("review", \.review), Field("reviewBy", \.reviewBy), Field("reviewAt", \.reviewAt), Field("done", \.done), Field("doing", \.doing),
+         Field("done", \.done), Field("doing", \.doing),
          Field("links", \.links), Field("related", \.related), Field("blocked", \.blocked), Field("blockedReason", \.blockedReason),
          Field("blockedBy", \.blockedBy), Field("after", \.after), Field("sessions", \.sessions), Field("body", \.body)]
     }
@@ -341,14 +333,10 @@ extension TaskItem {
         id = try c.decode(Int.self, forKey: .id)
         title = try c.decode(String.self, forKey: .title)
         status = try c.decode(TaskStatus.self, forKey: .status)
-        type = try c.decodeIfPresent(TaskType.self, forKey: .type)
         project = try c.decodeIfPresent(String.self, forKey: .project)
         tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         parent = try c.decodeIfPresent(Int.self, forKey: .parent)
         order = try c.decodeIfPresent(Double.self, forKey: .order) ?? 0
-        review = try c.decodeIfPresent(String.self, forKey: .review)
-        reviewBy = try c.decodeIfPresent(String.self, forKey: .reviewBy)
-        reviewAt = try c.decodeIfPresent(Date.self, forKey: .reviewAt)
         done = try c.decodeIfPresent(Date.self, forKey: .done)
         doing = try c.decodeIfPresent(Date.self, forKey: .doing)
         links = try c.decodeIfPresent([URL].self, forKey: .links) ?? []
@@ -362,7 +350,6 @@ extension TaskItem {
         modified = try c.decode(Date.self, forKey: .modified)
         body = try c.decodeIfPresent(String.self, forKey: .body) ?? ""
         path = try c.decodeIfPresent(String.self, forKey: .path)
-        listKey = try c.decodeIfPresent(String.self, forKey: .listKey)
     }
 }
 
