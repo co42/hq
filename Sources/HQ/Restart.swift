@@ -161,6 +161,7 @@ extension AppModel {
         Task {
             try? await Task.sleep(for: .milliseconds(500))
             let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
+                _ = Ghostty.waitForPrompt(on: tty, within: Ghostty.promptWait)
                 do throws(Ghostty.Failure) { return .success(try Ghostty.type(command, tty: tty)) } catch { return .failure(error) }
             }.value
             ghostty { if case .failure(let failure) = typed { throw failure } }
