@@ -201,7 +201,9 @@ extension SelfTest {
             event.prompt = text
             return event
         }
+        let unpinged = model.session(speaker).map(SessionFace.Shown.init)
         let first = said("ping", ["text": "Retry budget ready to check"])
+        check("a ping changes what its face shows, so a PR row draws the badge (T-1064)", model.session(speaker).map(SessionFace.Shown.init) != unpinged)
         check("a ping is on its session: Pinged on its card, its words in its tooltip", model.session(speaker)?.stateWords == "Pinged"
               && model.session(speaker)?.waitReason == "Pinged: Retry budget ready to check" && model.session(speaker)?.waitsOnUser == true,
               "\(String(describing: model.session(speaker)?.stateWords))")

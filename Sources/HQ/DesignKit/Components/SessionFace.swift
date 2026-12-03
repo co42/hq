@@ -34,10 +34,10 @@ struct SessionFace: View {
         self.plated = plated
         spec = session.face
         self.size = size
-        badge = badged && session.waitsOnUser ? (session.isRunning && session.status.state == .failed ? .failed : .needsYou) : nil
+        badge = badged ? session.faceBadge : nil
         ended = !session.isRunning
         working = session.isWorking
-        label = "\(session.name), \(session.status.title.lowercased())" + (session.status.isNew ? ", new" : "")
+        label = session.faceLabel
         self.session = session.id
     }
 
@@ -49,7 +49,7 @@ struct SessionFace: View {
         var status: String
         var running: Bool
         var working: Bool
-        var needsYou: Bool
+        var badge: FaceArt.Badge?
         var new: Bool
 
         init(_ session: SessionItem) {
@@ -58,7 +58,7 @@ struct SessionFace: View {
             status = session.status.title
             running = session.isRunning
             working = session.isWorking
-            needsYou = session.status.needsYou
+            badge = session.faceBadge
             new = session.status.isNew
         }
     }
@@ -386,4 +386,11 @@ final class NoSessionFace: NSView {
         image.tinted(Ink.quietMarkNS).draw(in: NSRect(x: tile.midX - size.width / 2, y: tile.midY - size.height / 2, width: size.width, height: size.height),
                                            from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
+}
+
+extension SessionItem {
+    /// Its face's badge, on every face that shows one: failed, or waiting on the user (it asks, or pinged them).
+    var faceBadge: FaceArt.Badge? { waitsOnUser ? (isRunning && status.state == .failed ? .failed : .needsYou) : nil }
+    /// Its face's VoiceOver label: "registry: retry budget, asks", "…, ended", with ", new" while unread.
+    var faceLabel: String { "\(name), \(isRunning ? status.title.lowercased() : "ended")" + (status.isNew ? ", new" : "") }
 }

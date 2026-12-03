@@ -1325,8 +1325,7 @@ final class FacesCell: NSTableCellView {
     func show(model: AppModel, id: Int) {
         let sessions = Self.sessions(model, id)
         faces.faces = sessions.map { session in
-            FaceStackView.Face(spec: session.face, badge: session.waitsOnUser ? (session.isRunning && session.status.state == .failed ? .failed : .needsYou) : nil,
-                               label: "\(session.name), \(session.isRunning ? session.status.title.lowercased() : "ended")" + (session.status.isNew ? ", new" : ""),
+            FaceStackView.Face(spec: session.face, badge: session.faceBadge, label: session.faceLabel,
                                working: session.isWorking, ended: !session.isRunning, session: session.id)
         }
         onMenu = { [weak model] session, point, view in
