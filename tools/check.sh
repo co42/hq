@@ -14,15 +14,28 @@ here=${0:A:h:h}
 logs=/tmp/HQ-check
 # The machine to itself: it waits for the test runs and builds going on, and they wait for it (tools/lock.zsh).
 source $here/tools/lock.zsh
+asked=$SECONDS
 test_lock exclusive "tools/check.sh${*:+ $*}"
+waited=$(( SECONDS - asked ))
 rm -rf $logs && mkdir -p $logs
 touch $logs/started
 skip=",${CHECK_SKIP:-},"
 mode=default
 [[ " $* " == *" --fast "* ]] && mode=fast
 [[ " $* " == *" --release "* ]] && mode=release
-typeset -a order
+typeset -a order running
 started=$SECONDS
+# What else runs: every 2 s, the CPU of the processes outside this run's own, in cores; it excuses a slow run (T-993).
+# Its own are its children and its test copies, which `open` starts under launchd.
+copy="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ"
+( while true; do
+    ps -A -o pid=,ppid=,%cpu=,comm= | awk -v root=$$ -v copy=$copy '{ parent[$1] = $2; cpu[$1] = $3
+        name = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9.]+ /, "", name); if (name == copy) mine[$1] = 1 }
+      END { for (p in cpu) { q = p; while (q > 1 && q != root) q = parent[q]; if (q != root && !mine[p]) sum += cpu[p] } printf "%.2f\n", sum / 100 }'
+    sleep 2
+  done >| $logs/outside ) &
+sampler=$!
+trap 'kill $sampler 2>/dev/null' EXIT
 
 # A step runs in the background; its verdict lands in <step>.result. `collect` waits for them, in the order started.
 step() {
@@ -37,8 +50,10 @@ step() {
       print "FAIL  $name ($(( SECONDS - start ))s): $logs/$name.log" >| $logs/$name.result
     fi
   } &
+  running+=($!)
 }
-collect() { wait }
+# The steps started, not the sampler.
+collect() { wait $running; running=() }
 verdict() { [[ -f $logs/$1.result ]] && grep -q "^PASS\|^SKIP" $logs/$1.result }
 
 cd $here
@@ -75,9 +90,17 @@ for name in $order; do
   cat $logs/$name.result
   grep -q "^FAIL" $logs/$name.result && failed=1
 done
-# Every run, build included, takes 2 minutes at most: a slower one fails, and the step times above say which grew.
+# Every run, build included, takes 2 minutes at most: a slower one fails, and the step times above say which grew. With a
+# quarter of the cores busy outside it, on average, the machine was lent elsewhere: a warning that says so.
 budget=120
-(( SECONDS - started > budget )) && { print "FAIL  time: $(( SECONDS - started ))s, over the ${budget}s budget"; failed=1 }
+kill $sampler 2>/dev/null
+busy=$(awk '{ s += $1; n++ } END { printf "%.1f", n ? s / n : 0 }' $logs/outside)
+cores=$(sysctl -n hw.ncpu)
+if (( SECONDS - started > budget )); then
+  load="$busy of $cores cores busy outside the run on average, load average $(sysctl -n vm.loadavg | awk '{print $2}')"
+  if (( busy >= cores / 4.0 )); then print "WARN  time: $(( SECONDS - started ))s, over the ${budget}s budget, with $load"
+  else print "FAIL  time: $(( SECONDS - started ))s, over the ${budget}s budget ($load)"; failed=1; fi
+fi
 # The build's compiler warnings fail the run, each once by its file and line (not their source excerpts, nor build.sh's own).
 warnings=$(sed $'s/\e\\[[0-9;]*m//g' $logs/build.log | grep -E "^/.*: warning:" | sort -u)
 [[ -n $warnings ]] && { print "FAIL  warnings: $(print -r -- $warnings | wc -l | tr -d ' ') in the build ($logs/build.log):"; print -r -- $warnings | head -8 | sed 's/^/        /'; failed=1 }
@@ -105,7 +128,8 @@ grep -h "^WARN  shard " $logs/uitest.log 2>/dev/null
 # Every tool quits its test copy, even on a failure: one still running is a leak to fix (T-715).
 left=(${(f)"$(pgrep -f "${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ" 2>/dev/null)"})
 (( ${#left} )) && print "WARN  ${#left} test copies still run after the checks: pid ${left[*]}"
-print "TOTAL $(( SECONDS - started ))s ($mode)"
+# The time budget starts once the lock is held: a wait for other runs isn't the gate's.
+print "TOTAL $(( SECONDS - started ))s ($mode)$( (( waited )) && print -n ", after ${waited}s waiting for the test lock")"
 
 if (( ! failed )) && [[ $mode == release ]]; then
   tools/stamp.sh write
