@@ -266,7 +266,6 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     var id: Int
     var title: String
     var status: TaskStatus = .todo
-    var type: TaskType?
     var project: String?
     var tags: [String] = []
     var parent: Int?
@@ -313,7 +312,7 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     /// Every stored field but the id, the note's path and its dates. Undo puts back only the fields an edit changed,
     /// so it never reverts what a session wrote since; the self-test holds this list to the type's fields.
     static var noteFields: [Field] {
-        [Field("title", \.title), Field("status", \.status), Field("type", \.type), Field("project", \.project),
+        [Field("title", \.title), Field("status", \.status), Field("project", \.project),
          Field("tags", \.tags), Field("parent", \.parent), Field("order", \.order),
          Field("done", \.done), Field("doing", \.doing),
          Field("links", \.links), Field("related", \.related), Field("blocked", \.blocked), Field("blockedReason", \.blockedReason),
@@ -334,7 +333,6 @@ extension TaskItem {
         id = try c.decode(Int.self, forKey: .id)
         title = try c.decode(String.self, forKey: .title)
         status = try c.decode(TaskStatus.self, forKey: .status)
-        type = try c.decodeIfPresent(TaskType.self, forKey: .type)
         project = try c.decodeIfPresent(String.self, forKey: .project)
         tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         parent = try c.decodeIfPresent(Int.self, forKey: .parent)

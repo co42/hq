@@ -155,11 +155,8 @@ nonisolated struct Vault: Sendable {
         guard let number = taskNumber(url), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         let note = FrontMatter(text)
         let parent = note.string("parent").flatMap(TaskItem.key)
-        // Story was a status: such a note reads as a todo story.
-        let story = note.string("status")?.trimmingCharacters(in: .whitespaces).lowercased() == "story"
         return TaskItem(id: number, title: note.string("title") ?? heading(note.body) ?? name,
                         status: note.string("status").flatMap(TaskStatus.init(parsing:)) ?? .todo,
-                        type: note.string("type").flatMap(TaskType.init(parsing:)) ?? (story ? .story : nil),
                         project: note.string("project").flatMap { $0.isEmpty ? nil : $0 },
                         tags: tags(note), parent: parent == number ? nil : parent,
                         order: note.string("order").flatMap(Double.init) ?? Double(number),
@@ -221,7 +218,6 @@ nonisolated struct Vault: Sendable {
         var note = try Self.existing(path)
         note.set("title", task.title)
         note.set("status", task.status.rawValue)
-        optional(&note, "type", task.type?.rawValue)
         optional(&note, "project", task.project)
         if !task.tags.isEmpty || note.has("tags") { note.set("tags", list: task.tags) }
         optional(&note, "parent", task.parent.map { "T-\($0)" })

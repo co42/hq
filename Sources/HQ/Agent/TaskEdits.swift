@@ -26,7 +26,6 @@ nonisolated struct TaskEdit: Codable, Sendable {
         func add(_ name: String, _ old: String, _ new: String) { if old != new { lines.append("\(name) \(old) → \(new)") } }
         add("title", "“\(before.title)”", "“\(after.title)”")
         add("status", before.status.rawValue, after.status.rawValue)
-        add("type", text(before.type?.rawValue), text(after.type?.rawValue))
         add("project", text(before.project), text(after.project))
         add("tags", before.tags.joined(separator: ","), after.tags.joined(separator: ","))
         add("parent", before.parent.map { "T-\($0)" } ?? "none", after.parent.map { "T-\($0)" } ?? "none")

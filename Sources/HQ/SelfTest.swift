@@ -886,7 +886,7 @@ enum SelfTest {
         try? FileManager.default.createDirectory(at: tasks, withIntermediateDirectories: true)
         let old: [(Int, String)] = [
             (1, "---\ntitle: Backlog idea\nstatus: backlog\naliases: [idea]\norder: 2\n---\nKeep this **body**.\n"),
-            (2, "---\ntitle: Next up\nstatus: backlog\ntags: [registry]\norder: 3\n---\n"),
+            (2, "---\ntitle: Next up\nstatus: backlog\ntype: bug\ntags: [registry]\norder: 3\n---\n"),
             (3, "---\ntitle: In progress\nstatus: doing\nsessions: [abc]\norder: 1\n---\nBody.\n\n**2026-11-03 16:12 · Claude**: a note.\n"),
             // Done today: a done story stays in the list until archived by hand.
             (4, "---\ntitle: Finished\nstatus: done\norder: 4\ndone: \(NoteDate.minute(.now))\n---\n"),
@@ -900,7 +900,7 @@ enum SelfTest {
         await expect("the first scan reads the notes in order", !model.vaultLoading && model.taskTree.top() == [3, 1, 2, 4],
                      "\(model.taskTree.top())")
         func note(_ id: Int) -> FrontMatter { FrontMatter((try? String(contentsOf: tasks.appending(path: "T-\(id).md"), encoding: .utf8)) ?? "") }
-        check("a note without a type keeps none", (1...4).allSatisfy { note($0).string("type") == nil })
+        check("a note without a type keeps none", [1, 3, 4].allSatisfy { note($0).string("type") == nil })
         check("other keys and bodies stay byte for byte",
               note(1).list("aliases") == ["idea"] && note(1).body == "Keep this **body**.\n" && note(3).body.contains("**2026-11-03 16:12 · Claude**: a note."))
         let snapshot = (1...4).map { (try? String(contentsOf: tasks.appending(path: "T-\($0).md"), encoding: .utf8)) ?? "" }
@@ -921,6 +921,7 @@ enum SelfTest {
         model.setDescription(2, "- [ ] one\n- [ ] two")
         model.toggleCheckbox(2, at: 1)
         await expect("a checkbox ticks in the note", note(2).body == "- [ ] one\n- [x] two\n", note(2).body)
+        check("a note's type key stays through HQ's writes", note(2).string("type") == "bug", note(2).text)
         // Nothing moves on its own (T-345): a task done days ago stays in its place through a vault read.
         model.setStatus(1, .done)
         model.changeTask(1, "Seed") { $0.done = Date.now.addingTimeInterval(-72 * 3600) }
@@ -948,10 +949,10 @@ enum SelfTest {
               && long.map { model.shortTitle(of: .file($0.id)).hasSuffix("…") && model.shortTitle(of: .file($0.id)).count <= AppModel.shortTitleLength + 1 } ?? true,
               "\(model.shortTitle(of: .task(task.id))) \(pr.map { model.shortTitle(of: .github($0.url)) } ?? "-") \(long.map { model.shortTitle(of: .file($0.id)) } ?? "-")")
         let untyped = agent("task add", ["title": "No type yet", "status": "backlog"])
-        check("a task has no type", task.type == nil && untyped["type"] == nil && untyped["id"] != nil, "\(untyped)")
+        check("a task has no type", untyped["type"] == nil && untyped["id"] != nil, "\(untyped)")
         if let key = untyped["id"] as? String, let id = TaskItem.key(key) {
             agent("task edit", ["task": key, "title": "Typed now #infra #bug"])
-            check("task edit --title applies its #words; #bug is a tag (T-220)", model.task(id)?.type == nil && model.task(id)?.tags == ["infra", "bug"]
+            check("task edit --title applies its #words; #bug is a tag (T-220)", model.task(id)?.tags == ["infra", "bug"]
                   && model.task(id)?.title == "Typed now", "\(String(describing: model.task(id)))")
             let sub = agent("task add", ["title": "Its first part", "parent": key])
             let moved = agent("task move", ["task": key, "status": "doing"])
@@ -989,12 +990,12 @@ enum SelfTest {
               renamed?.title == "Rotate keys" && renamed?.status == .doing && renamed?.project == "Machine Identities" && renamed?.tags.contains("infra") == true,
               "\(String(describing: renamed))")
         model.setTitle(task.id, "Rotate keys #story")
-        check("#story is a tag, not a type: the status stays (T-220)", model.task(task.id)?.type == nil && model.task(task.id)?.tags.contains("story") == true && model.task(task.id)?.status == .doing
+        check("#story is a tag, not a type: the status stays (T-220)", model.task(task.id)?.tags.contains("story") == true && model.task(task.id)?.status == .doing
               && TaskStatus(parsing: "story") == nil, "\(String(describing: model.task(task.id)))")
         let legacy = FileManager.default.temporaryDirectory.appending(path: "T-9001.md")
         try? "---\ntitle: Old idea\nstatus: story\n---\n".write(to: legacy, atomically: true, encoding: .utf8)
         let read = Vault.task(at: legacy, modified: .now)
-        check("a note still on the story status reads as a todo story", read?.status == .todo && read?.type == .story, "\(String(describing: read))")
+        check("a note still on the story status reads as todo", read?.status == .todo, "\(String(describing: read))")
         try? FileManager.default.removeItem(at: legacy)
         // A subtask's note read empty (downloading, mid-write) keeps its last read and its parent, then reads again.
         let notes = FileManager.default.temporaryDirectory.appending(path: "HQ-selftest-vault-\(UUID().uuidString)")
@@ -1559,7 +1560,7 @@ enum SelfTest {
         let key = added["id"] as? String ?? ""
         let id = TaskItem.key(key) ?? -1
         check("task add --status backlog makes a backlog task first in the list, with project, tags and the session; no type, no list",
-              added["status"] as? String == "backlog" && added["list"] == nil && model.taskTree.top().first == id && added["type"] == nil && model.task(id)?.type == nil
+              added["status"] as? String == "backlog" && added["list"] == nil && model.taskTree.top().first == id && added["type"] == nil
                 && added["project"] as? String == "Registry" && (added["tags"] as? [String]) == ["perf"] && model.task(id)?.sessions == [session], "\(added)")
         let now = agent("task add", ["title": "Pair on this"])
         check("task add makes a todo task first in the list", now["status"] as? String == "todo" && model.taskTree.top().first == TaskItem.key(now["id"] as? String ?? ""))
