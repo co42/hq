@@ -163,9 +163,9 @@ private struct PRGroupRows: View {
             PRGroupLabel(kind: kind, count: drawn.count)
             CardRows(count: shown.reduce(0) { $0 + $1.rows.count }, limit: PRCards.scrollsPast, rowHeight: Metric.prRow, inset: PRCards.inset, name: card.rawValue) {
                 VStack(spacing: 0) {
-                    ForEach(shown, id: \.stack[0].id) { entry in
-                        PRStack(entry: entry, narrow: narrow, continues: cut && entry.stack[0].id == shown.last?.stack[0].id)
-                            .overlay(alignment: .bottom) { if entry.stack[0].id != shown.last?.stack[0].id { RowRule() } }
+                    // One list of rows, each by its PR: a row the search moves to another stack keeps its view (T-955).
+                    ForEach(PRStackRow.rows(shown, cut: cut), id: \.item.id) { row in
+                        PRStackRow(row: row, narrow: narrow)
                     }
                 }
             }
@@ -221,35 +221,51 @@ private struct PRFoldLine: View {
     }
 }
 
-/// A group's entry (T-570): a stack, its base on top and a rail joining their kind tiles, folded to its base's row with
-/// "+3 stacked" (T-961); or a PR alone, "on #80" when it's stacked on one.
-private struct PRStack: View {
-    let entry: PRDrawnStack
+/// A row of a group's entry (T-570): a stack, its base on top and a rail joining their kind tiles, folded to its base's row
+/// with "+3 stacked" (T-961); or a PR alone, "on #80" when it's stacked on one. The rail hangs from the entry's first row,
+/// the rule under its last.
+private struct PRStackRow: View {
+    struct Row {
+        let item: GitHubItem
+        let entry: PRDrawnStack
+        /// The entry's first row, which draws its rail; its last, which draws the rule under it unless it ends the group.
+        let first: Bool
+        let ruled: Bool
+        /// The entry is cut at the group's fifth row: its rail runs on toward Show N More.
+        let continues: Bool
+    }
+
+    let row: Row
     let narrow: Bool
-    /// Cut at the group's fifth row: the rest shows behind Show N More.
-    var continues = false
     @Environment(AppModel.self) private var model
 
+    /// The rows the entries shown draw, top to bottom.
+    static func rows(_ shown: [PRDrawnStack], cut: Bool) -> [Row] {
+        shown.enumerated().flatMap { index, entry in
+            let last = index == shown.count - 1
+            return entry.rows.enumerated().map { place, item in
+                Row(item: item, entry: entry, first: place == 0, ruled: place == entry.rows.count - 1 && !last, continues: cut && last)
+            }
+        }
+    }
+
     var body: some View {
-        let stack = entry.stack
+        let entry = row.entry, stack = entry.stack, item = row.item
         let fold = stack.count > 1 ? PRRow.Fold(base: stack[0].url, stacked: stack.count - 1, open: entry.rows.count > 1 || model.stackOpen(stack)) : nil
-        VStack(spacing: 0) {
-            ForEach(entry.rows) { item in
-                // Its sessions given: a session's change redraws only the rows it's on (T-891).
-                PRRow(item: item, on: stack.count > 1 ? item.stacked(in: stack)?.number : model.prStackedOn(item), narrow: narrow,
-                      fold: item.id == stack[0].id ? fold : nil,
-                      sessions: model.byImportance(model.sessions(onPullRequest: item, includeEnded: true)))
-                    .equatable()
-                    .id(ModalRoute.github(item.url).selectionKey)
+        // Its sessions given: a session's change redraws only the rows it's on (T-891).
+        PRRow(item: item, on: stack.count > 1 ? item.stacked(in: stack)?.number : model.prStackedOn(item), narrow: narrow,
+              fold: item.id == stack[0].id ? fold : nil,
+              sessions: model.byImportance(model.sessions(onPullRequest: item, includeEnded: true)))
+            .equatable()
+            .id(ModalRoute.github(item.url).selectionKey)
+            .background(alignment: .topLeading) {
+                if row.first, entry.rows.count > 1 || row.continues {
+                    StackRail(rows: entry.rows.count, rowHeight: Metric.prRow, continues: row.continues)
+                        .padding(.leading, RowLead<EmptyView, EmptyView>.tileCenter)
+                        .uiTestAnchor("stack-rail:\(stack[0].number)")
+                }
             }
-        }
-        .background(alignment: .topLeading) {
-            if entry.rows.count > 1 || continues {
-                StackRail(rows: entry.rows.count, rowHeight: Metric.prRow, continues: continues)
-                    .padding(.leading, RowLead<EmptyView, EmptyView>.tileCenter)
-                    .uiTestAnchor("stack-rail:\(stack[0].number)")
-            }
-        }
+            .overlay(alignment: .bottom) { if row.ruled { RowRule() } }
     }
 }
 
