@@ -75,23 +75,29 @@ extension SelfTest {
             check("an answer sent leaves nothing held", model.prompts.isEmpty && PromptWaits.shared.count == 0)
         }
 
-        // Its face on a card, in who waits and its banner open its window on the form while HQ holds the prompt, else its terminal.
+        // Its face on a card and in who waits focus its terminal while HQ holds the prompt; its state capsule and its banner
+        // open its window on the form (T-996).
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
         if await held(model, id) != nil {
-            let logged = model.ghosttyLog.count
             model.closeModal()
+            var logged = model.ghosttyLog.count
             model.openFace(id)
-            let card = model.modal == .session(id)
-            model.closeModal()
+            let card = model.modal == nil && model.ghosttyLog.count == logged + 1
+            logged = model.ghosttyLog.count
             if let item = model.waitingItems.first(where: { $0.session?.id == id }) { model.focusWaiting(item) }
-            let waits = model.modal == .session(id)
+            let waits = model.modal == nil && model.ghosttyLog.count == logged + 1
+            check("a waiting face (card, who waits) focuses its terminal even with a prompt HQ holds (T-996)", card && waits && model.prompt(of: id) != nil,
+                  "card \(card), who waits \(waits), \(model.ghosttyLog.suffix(2))")
+            logged = model.ghosttyLog.count
+            model.openState(id)
+            let capsule = model.modal == .session(id)
             model.closeModal()
             model.openFromBanner(clicked: CACurrentMediaTime(), opens: "session:\(id)")
             let banner = model.modal == .session(id) && AppModel.bannerOpened.last == "answer \(id)"
             model.closeModal()
-            check("a waiting face (card, who waits) or banner opens its window on the prompt HQ holds, never its terminal (T-976)",
-                  card && waits && banner && model.ghosttyLog.count == logged, "card \(card), who waits \(waits), banner \(banner), \(model.ghosttyLog.suffix(1))")
+            check("its state capsule or banner opens its window on the prompt HQ holds, never its terminal (T-976, T-996)",
+                  capsule && banner && model.ghosttyLog.count == logged, "capsule \(capsule), banner \(banner), \(model.ghosttyLog.suffix(1))")
             if let prompt = model.prompt(of: id) { model.dropPrompt(prompt.id) }
             _ = await waiter.exit(within: 3)
             model.openFace(id)

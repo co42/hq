@@ -318,29 +318,82 @@ extension UITest {
         await check("Approve, Ask Before Edits ends the long plan", approved.exited)
     }
 
-    /// A real click on a waiting card's face opens its window on the question HQ holds, not its terminal.
+    /// A face focuses its terminal even with a prompt HQ holds; a click on its state capsule opens its window on the form,
+    /// on a card and an open team's row (2026-12-03, T-996, Co).
     static func answerFace(_ model: AppModel, _ ui: Driver) async {
         let asks = "250a8563-5c74-4592-a463-b41398dc5b55"
         let question: [String: Any] = ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": false,
                                                        "options": [["label": "Per upload", "description": ""], ["label": "Per part", "description": ""]]]]]
-        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", question))
+        // As Claude Code asks: the tool's PreToolUse, then the PermissionRequest HQ holds.
+        func ask(_ id: String) -> SelfTest.Waiter {
+            let event: [String: Any] = ["hook_event_name": "PreToolUse", "session_id": id, "cwd": "/tmp", "tool_name": "AskUserQuestion", "tool_input": question]
+            SelfTest.agent("hook", ["event": (try? JSONSerialization.data(withJSONObject: event)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"])
+            return SelfTest.Waiter(request(id, "AskUserQuestion", question))
+        }
+        let asking = ask(asks)
         await check("HQ holds the card's question", model.prompt(of: asks) != nil, within: 3)
         guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
-              let index = grid.ids.firstIndex(of: asks), let card = collection.item(at: IndexPath(item: index, section: 0))?.view else {
+              let card = Self.card(asks, collection, grid) else {
             return await check("the asking session's card", false)
         }
-        card.scrollToVisible(card.bounds.insetBy(dx: 0, dy: -Driver.overlayClearance))
         ui.window.layoutIfNeeded()
-        let local = NSPoint(x: Space.md + Metric.faceCard / 2, y: Space.md + Metric.faceCard / 2)
-        let point = card.convert(card.isFlipped ? local : NSPoint(x: local.x, y: card.bounds.height - local.y), to: nil)
-        let logged = model.ghosttyLog.count
-        await ui.click(point)
-        await ui.settle(0.3)
-        await tableCheck(ui, "a waiting card's face opens its window on the question, not its terminal",
-                         model.modal == .session(asks) && ui.anchor("answer-question-0") != nil && model.ghosttyLog.count == logged,
-                         "\(String(describing: model.modal)), \(model.ghosttyLog.suffix(1))")
+        func focused(_ id: String, after logged: Int) -> Bool {
+            model.ghosttyLog.count == logged + 1 && model.ghosttyLog.last == "focus \(model.session(id)?.tty ?? "-")" && model.modal == nil
+        }
+        var logged = model.ghosttyLog.count
+        await press(collection, at: center(SessionGrid.CardView.face, in: card), ui)
+        await check("a waiting card's face focuses its terminal, the question still held", focused(asks, after: logged) && model.prompt(of: asks) != nil,
+                    "\(String(describing: model.modal)), \(model.ghosttyLog.suffix(1))")
+
+        await ui.until { card.stateCapsule != nil }
+        guard let capsule = card.stateCapsule else { return await check("the card's state capsule", false) }
+        logged = model.ghosttyLog.count
+        await press(collection, at: center(capsule, in: card), ui)
+        await check("a click on its state capsule opens its window on the question, not its terminal",
+                    model.modal == .session(asks) && ui.anchor("answer-question-0") != nil && model.ghosttyLog.count == logged,
+                    "\(String(describing: model.modal)), \(model.ghosttyLog.suffix(1))", within: 2)
+        model.closeModal()
+        await ui.until { ui.window.attachedSheet == nil }
         if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
         _ = await asking.exit(within: 3)
+        await press(collection, at: center(capsule, in: card), ui)
+        await check("with no prompt held, the capsule still opens its window", model.modal == .session(asks) && model.ghosttyLog.count == logged,
+                    "\(String(describing: model.modal))", within: 2)
+        model.closeModal()
+        await ui.until { ui.window.attachedSheet == nil }
+
+        // A team's session: its face in the tray and on its open row focuses, its row's capsule opens the form.
+        guard let lead = grid.ids.first(where: { !model.team(of: $0).isEmpty && model.session($0)?.isRunning == true }),
+              let member = model.team(of: lead).map(\.session).first(where: { $0.isRunning && !$0.waitsOnUser }),
+              let leadCard = Self.card(lead, collection, grid) else { return await check("a team with a running session", false) }
+        let held = ask(member.id)
+        await check("HQ holds the team's session's question", model.prompt(of: member.id) != nil, within: 3)
+        await ui.until { leadCard.tray != .zero }
+        if let content = leadCard.content, let face = SessionCard.traySpots(content, in: leadCard.tray).faces.first(where: { $0.id == member.id }) {
+            logged = model.ghosttyLog.count
+            await press(collection, at: center(face.rect, in: leadCard), ui)
+            await check("its face in the tray focuses its terminal", focused(member.id, after: logged), "\(model.ghosttyLog.suffix(1))")
+        } else {
+            await check("its face in the tray", false)
+        }
+        model.toggleTeam(lead)
+        guard let open = await openCard(ui), let row = open.rowFrame(member.id), let depth = model.team(of: lead).first(where: { $0.session.id == member.id })?.depth else {
+            return await check("the open team's row", false)
+        }
+        logged = model.ghosttyLog.count
+        await press(open, at: center(SessionCard.rowFace(depth: depth).offsetBy(dx: 0, dy: row.minY), in: open), ui)
+        await check("its face on the open row focuses its terminal", focused(member.id, after: logged), "\(model.ghosttyLog.suffix(1))")
+        await ui.until { open.stateCapsule(member.id) != nil }
+        guard let rowCapsule = open.stateCapsule(member.id) else { return await check("the open row's state capsule", false) }
+        await check("the row's capsule sits in its row", row.contains(NSPoint(x: rowCapsule.midX, y: rowCapsule.midY)), "\(rowCapsule) in \(row)")
+        await press(open, at: center(rowCapsule, in: open), ui)
+        await check("a click on the row's capsule opens its window on the question",
+                    model.modal == .session(member.id) && ui.anchor("answer-question-0") != nil, "\(String(describing: model.modal)), held \(model.prompt(of: member.id) != nil), \(String(describing: model.session(member.id)?.status.state)), option \(ui.anchor("answer-option-0") != nil), sheet \(ui.window.attachedSheet != nil)", within: 2)
+        model.closeModal()
+        await ui.until { ui.window.attachedSheet == nil }
+        model.foldTeam()
+        if let prompt = model.prompt(of: member.id) { model.dropPrompt(prompt.id) }
+        _ = await held.exit(within: 3)
     }
 
     /// HQ quits at once with an answered form open and another prompt waiting, handed to the next HQ.

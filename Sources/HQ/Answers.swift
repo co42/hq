@@ -238,13 +238,18 @@ extension AppModel {
         return sent
     }
 
-    /// A waiting face or banner clicked: the session's window on its answer form, HQ in front. False when HQ holds no prompt
-    /// for it, and the click goes to its terminal.
+    /// A banner clicked: the session's window on its answer form, HQ in front. False when HQ holds no prompt for it, and
+    /// the click goes to its terminal.
     func openAnswer(_ id: SessionItem.ID) -> Bool {
         guard prompt(of: id) != nil else { return false }
         if !Store.background { NSApp.activate() }
         open(.session(id))
         return true
+    }
+
+    /// A session's state capsule clicked: its window, on the answer form when HQ holds its prompt.
+    func openState(_ id: SessionItem.ID) {
+        if !openAnswer(id) { open(.session(id)) }
     }
 
     /// Ends a wait without an answer: its hook exits with nothing and the terminal's dialog stays the way.

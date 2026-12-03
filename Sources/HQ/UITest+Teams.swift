@@ -127,7 +127,7 @@ extension UITest {
     }
 
     /// A press and release on a view, as the window hands them to it: a background run takes them too.
-    private static func press(_ view: NSView, at point: NSPoint, _ ui: Driver, clicks: Int = 1) async {
+    static func press(_ view: NSView, at point: NSPoint, _ ui: Driver, clicks: Int = 1) async {
         for click in 1...clicks {
             guard let down = ui.mouseDown(point, clicks: click),
                   let up = NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
