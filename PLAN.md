@@ -176,7 +176,7 @@ A user token pasted in Settings › Slack, kept in the Keychain (`io.github.co42
 |---|---|
 | SessionStart | idle |
 | UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure | working; a subagent's tool event ends no wait it didn't raise, no failure, no compaction |
-| PreToolUse AskUserQuestion / ExitPlanMode | needs you: question / plan, until a tool event from the same thread, or Claude's record says it no longer waits (below) |
+| PreToolUse or PermissionRequest AskUserQuestion / ExitPlanMode | needs you: question / plan (a PermissionRequest alone too: its PreToolUse lost while HQ restarted, 2026-12-03, T-997), until a tool event from the same thread, or Claude's record says it no longer waits (below) |
 | PermissionRequest, Notification `permission_prompt`, Elicitation | needs you: permission, unless already question or plan, until a tool event from the thread that asked, or Claude's record says it no longer waits (below) |
 | Stop | done, unread until the user opens it, looks at its terminal or sends the next prompt; it notifies nothing |
 | StopFailure | failed |
