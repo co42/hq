@@ -73,20 +73,13 @@ public struct TaskFlow: Sendable {
 
     private let nodes: [Int: Node]
     private let children: [Int: [Int]]
-    /// Open tasks that hold an open task: it is blocked by them.
-    private let holding: Set<Int>
 
     public init(_ nodes: [Node]) {
         self.nodes = Dictionary(nodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var children: [Int: [Int]] = [:]
         for node in nodes { if let parent = node.parent, parent != node.id { children[parent, default: []].append(node.id) } }
         self.children = children
-        let byID = self.nodes
-        self.holding = Set(nodes.filter { !$0.done }.flatMap(\.blockedBy).filter { byID[$0].map { !$0.done } ?? false })
     }
-
-    /// Open, and an open task is blocked by it.
-    public func isBlocking(_ id: Int) -> Bool { holding.contains(id) }
 
     /// A link to a task that's gone or done holds nothing.
     private func open(_ id: Int) -> Bool { nodes[id].map { !$0.done } ?? false }

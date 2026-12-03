@@ -335,8 +335,8 @@ nonisolated enum Metric {
     /// A pinned header, slimmer under the toolbar (T-644): its tile and its controls.
     static var pinnedTile: CGFloat { 18 * Zoom.factor }
     static var pinnedControl: CGFloat { 26 * Zoom.factor }
-    /// "All reviewed" alone in its card: on the grid, whatever its text measures.
-    static var allReviewed: CGFloat { 96 * Zoom.factor }
+    /// An empty list's message alone in its card: on the grid, whatever its text measures.
+    static var allClear: CGFloat { 96 * Zoom.factor }
     /// A PR's, a file's or an artifact's kind tile at the start of its row.
     static var kindTile: CGFloat { 20 * Zoom.factor }
     /// The rail joining a stack's kind tiles.
@@ -434,8 +434,6 @@ nonisolated enum Metric {
     static var blockBar: CGFloat { 64 * Zoom.factor }
     /// A Blocked task's reason, under its title.
     static var reasonLine: CGFloat { 18 * Zoom.factor }
-    /// The line of links under a task's title.
-    static var linksLine: CGFloat { 20 * Zoom.factor }
     /// Hover actions in a row: a 22 pt hit area each.
     static var rowAction: CGFloat { 22 * Zoom.factor }
     static var quickOpenWidth: CGFloat { 560 * Zoom.factor }

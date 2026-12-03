@@ -161,7 +161,7 @@ struct NewTaskForm: View {
     @State private var links: [ModalRoute] = []
     @State private var words = DraftWords()
 
-    init(status: TaskStatus, project: String? = nil) {
+    init(status: TaskStatus, project: String?) {
         _status = State(initialValue: status)
         _project = State(initialValue: project)
     }

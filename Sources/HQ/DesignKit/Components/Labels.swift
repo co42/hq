@@ -157,26 +157,6 @@ struct HeaderIcon: View {
     }
 }
 
-/// A word on a quiet capsule: tags, projects.
-struct Chip: View {
-    let text: String
-    var icon: KitIcon?
-
-    var body: some View {
-        HStack(spacing: Space.xs) {
-            if let icon { icon.image(Metric.iconRow) }
-            Text(text).lineLimit(1)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(icon == .project ? "Project \(text)" : icon == .tag ? "Tag \(text)" : text)
-        .kitType(.secondary)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, Space.xs + 2)
-        .frame(height: Metric.chipHeight)
-        .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
-    }
-}
-
 /// A task key like T-12 on its quiet pill (T-874): monospaced, secondary, on the labels' fill. `KeyField` draws the same
 /// pill in AppKit rows.
 struct KeyLabel: View {

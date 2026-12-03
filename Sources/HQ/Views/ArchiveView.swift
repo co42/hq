@@ -44,7 +44,7 @@ struct ArchiveView: View {
                         ForEach(Array(groups(visible).enumerated()), id: \.element.title) { place, group in
                             Section {
                                 ForEach(group.matches, id: \.story.id) { match in
-                                    ArchiveCard(match: match, query: model.archiveQuery, selected: selected == match.story.id, active: true)
+                                    ArchiveCard(match: match, query: model.archiveQuery, selected: selected == match.story.id)
                                         .simultaneousGesture(TapGesture().onEnded { selected = match.story.id })
                                 }
                             } header: {
@@ -186,7 +186,6 @@ private struct ArchiveCard: View {
     let match: ArchiveIndex.Match
     let query: String
     let selected: Bool
-    let active: Bool
     @Environment(AppModel.self) private var model
     @State private var hovering = false
 
@@ -223,7 +222,7 @@ private struct ArchiveCard: View {
                     .padding(.leading, Metric.glyphSlot + Space.sm)
             }
         }
-        .listCard(selected: selected, active: active)
+        .listCard(selected: selected, active: true)
         .overlay(alignment: .topTrailing) {
             if hovering || selected { actions.padding(.top, Space.xs).padding(.trailing, Space.xs) }
         }

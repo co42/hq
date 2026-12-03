@@ -33,7 +33,7 @@ private struct OutlineHost: NSViewRepresentable {
     func makeNSView(context: Context) -> OutlineContainer {
         let container = OutlineContainer(coordinator: context.coordinator)
         context.coordinator.container = container
-        container.onRows = { [weak coordinator = context.coordinator] _ in coordinator?.reportHeight() }
+        container.onRows = { [weak coordinator = context.coordinator] in coordinator?.reportHeight() }
         context.coordinator.onHeight = { [rows] value in if rows.height != value { rows.height = value } }
         context.coordinator.refresh()
         return container
@@ -406,14 +406,14 @@ final class OutlineContainer: NSView {
     /// The page sizes the container from its rows: told the moment AppKit lays them out (`tile`).
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: contentHeight) }
     private var reported: CGFloat = -1
-    var onRows: (CGFloat) -> Void = { _ in }
+    var onRows: () -> Void = {}
 
     func rowsLaidOut() {
         let height = contentHeight
         guard height != reported else { return }
         reported = height
         invalidateIntrinsicContentSize()
-        onRows(height)
+        onRows()
     }
 }
 
@@ -2090,11 +2090,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
             commitTitle(field)
-            if flags.contains(.shift) {
-                editDescription(id)
-            } else if flags.contains(.command) {
-                model.nextStatus([id])
-            } else if flags.isEmpty, !field.stringValue.trimmingCharacters(in: .whitespaces).isEmpty, let added = model.addTask(after: id) {
+            if flags.isEmpty, !field.stringValue.trimmingCharacters(in: .whitespaces).isEmpty, let added = model.addTask(after: id) {
                 pendingEdit = (added.id, true)
                 refresh()
             }

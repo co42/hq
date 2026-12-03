@@ -12,8 +12,6 @@ enum MarkdownCompletion { case note, task }
 struct MarkdownEditor: NSViewRepresentable {
     @Binding var text: String
     var focusOnAppear = false
-    /// Where the caret goes when it takes the keyboard: the end, or the start.
-    var caretAtEnd = true
     /// A double-click on the rendered text, from its top-left: the caret goes to the source under it.
     var caretPoint: CGPoint?
     /// What VoiceOver calls it: "Description", "First message", the file's title.
@@ -81,7 +79,7 @@ struct MarkdownEditor: NSViewRepresentable {
         editor.string = text
         editor.setAccessibilityLabel(label)
         context.coordinator.restyle(editor)
-        if focusOnAppear { editor.focusWhenShown(caretAtEnd: caretAtEnd, at: caretPoint) }
+        if focusOnAppear { editor.focusWhenShown(at: caretPoint) }
         return scroll
     }
 
@@ -226,7 +224,8 @@ struct MarkdownEditor: NSViewRepresentable {
     /// monitor) and Format's items mark the selection; a click on a checkbox ticks it.
     final class EditorTextView: NSTextView {
         weak var coordinator: Coordinator?
-        private var wantsFocus: (atEnd: Bool, point: CGPoint?)?
+        /// Set while it waits to take the keyboard: the point to put the caret under, or nil for the end.
+        private var wantsFocus: CGPoint??
 
         /// The menus follow the keyboard in and out of editors (Find Next and Previous, Format), once the window has it.
         override func becomeFirstResponder() -> Bool {
@@ -241,9 +240,9 @@ struct MarkdownEditor: NSViewRepresentable {
             return resigned
         }
 
-        /// Takes the keyboard once it's in a window: the caret at the end, the start, or under a point of the rendered text.
-        func focusWhenShown(caretAtEnd: Bool, at point: CGPoint? = nil) {
-            wantsFocus = (caretAtEnd, point)
+        /// Takes the keyboard once it's in a window: the caret at the end, or under a point of the rendered text.
+        func focusWhenShown(at point: CGPoint? = nil) {
+            wantsFocus = .some(point)
             if window != nil { focusSoon() }
         }
 
@@ -274,8 +273,8 @@ struct MarkdownEditor: NSViewRepresentable {
             wantsFocus = nil
             window.makeFirstResponder(self)
             let length = (string as NSString).length
-            var caret = wanted.atEnd ? length : 0
-            if let point = wanted.point {
+            var caret = length
+            if let point = wanted {
                 let origin = textContainerOrigin
                 caret = min(characterIndexForInsertion(at: NSPoint(x: point.x + origin.x, y: point.y + origin.y)), length)
             }

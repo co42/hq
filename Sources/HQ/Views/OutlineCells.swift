@@ -447,11 +447,10 @@ final class ProjectButton: LabelStripView {
     var onPick: (String?) -> Void = { _ in }
     private var popover: NSPopover?
 
-    /// The project's chip; none, and none from a parent: the icon alone; else nothing.
-    func show(_ project: String?, color: LabelColor?, inherited: Bool) {
+    /// The project's chip, or the icon alone.
+    func show(_ project: String?, color: LabelColor?) {
         self.project = project
-        labels = if let project { [LabelStripView.Label(text: project, color: color, icon: Self.projectIcon)] }
-            else if inherited { [] } else { [LabelStripView.Label(text: "", color: nil, icon: Self.projectIcon)] }
+        labels = [LabelStripView.Label(text: project ?? "", color: color, icon: Self.projectIcon)]
         toolTip = project.map { "\($0): click to change the project" } ?? "Pick a project"
     }
 
@@ -759,8 +758,6 @@ final class TaskCell: NSTableCellView {
         glyph.status = task.status
         let flow = model.taskFlow
         let state = flow.state(id)
-        // The glyph is always the status (2026-11-10): Blocked shows as the red edge and its reason, blocked by as its chips.
-        glyph.hold = nil
         let open = flow.openBlockers(id)
         blockers.show(open.compactMap { other in model.task(other).map { (id: other, title: $0.title) } })
         let because = Self.reason(model, id)
@@ -790,7 +787,7 @@ final class TaskCell: NSTableCellView {
         // The project on a story's header; on a subtask only when it isn't its parent's: one mark per meaning.
         let parent = model.taskTree.parent(of: id)
         let own = task.project.flatMap { project in parent.map { model.project(ofTask: $0) != project } ?? true ? project : nil }
-        project.show(own, color: own.map { model.labelColor(.project, $0) }, inherited: false)
+        project.show(own, color: own.map { model.labelColor(.project, $0) })
         project.projects = { [weak model] in model?.allProjects ?? [] }
         project.onPick = { [weak model] choice in model?.setProject(id, choice) }
         labels.labels = task.tags.map { LabelStripView.Label(text: $0, color: model.labelColor(.tag, $0), icon: LabelStripView.tagIcon) }

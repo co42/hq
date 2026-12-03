@@ -74,17 +74,6 @@ public enum Markdown {
         }
     }
 
-    /// A renamed note's body: its opening `# heading` takes the new title when it was the old one, else nil.
-    public static func retitled(_ body: String, from old: String, to new: String) -> String? {
-        var lines = body.components(separatedBy: "\n")
-        guard let index = lines.firstIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }),
-              lines[index].hasPrefix("# "),
-              lines[index].dropFirst(2).trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(old.trimmingCharacters(in: .whitespaces)) == .orderedSame
-        else { return nil }
-        lines[index] = "# \(new)"
-        return lines.joined(separator: "\n")
-    }
-
     /// The name of the note a `hq-note:` URL points to.
     public static func noteName(_ url: URL) -> String? {
         guard url.scheme == noteScheme else { return nil }
