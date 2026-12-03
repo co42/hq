@@ -21,7 +21,92 @@ extension UITest {
         await scenario(model, ui)
         await teamDrops(model, ui, collection, grid, lead)
         await scenario(model, ui)
+        await pinnedOverCards(model, ui, collection)
+        await scenario(model, ui)
+        await openAfterPin(model, ui, collection, grid, lead)
+        await scenario(model, ui)
         await openCardFits(model, ui, lead)
+    }
+
+    /// The next header pinned, a poll then, and back down: an open team at the grid's end still draws over that section (T-929, T-980).
+    private static func openAfterPin(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
+        let name = "after the next header pinned and came back down, the open team at the grid's end"
+        let next = PageSection.allCases[PageSection.allCases.firstIndex(of: .sessions)! + 1]
+        model.moveSession(lead, to: model.gridRoots.count)
+        await ui.settle(0.3)
+        guard let scroll = collection.superview?.enclosingScrollView, let section = ui.anchorFrame("page-section:\(next.rawValue)") else {
+            return await check("\(name): the page", false)
+        }
+        let foot = ui.window.contentLayoutRect.maxY, flipped = scroll.documentView?.isFlipped ?? true, by = foot + Space.xl - section.maxY
+        func move(by: CGFloat) async {
+            let origin = scroll.contentView.bounds.origin.y
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: flipped ? origin + by : origin - by))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await ui.settle(0.4)
+        }
+        await move(by: by)
+        // A poll while it's pinned: the section makes new rows then.
+        if var pr = model.github?.items.first(where: { $0.kind == .pullRequest }) {
+            pr.url += "-polled"
+            pr.number += 1000
+            model.github?.items.insert(pr, at: 0)
+            await ui.settle(0.4)
+        }
+        await move(by: -by - Space.xxl)
+        collection.scrollToVisible(collection.bounds)
+        model.toggleTeam(lead)
+        guard let open = await openCard(ui) else { return await check(name, false, "no open card") }
+        open.scrollToVisible(open.bounds)
+        ui.window.layoutIfNeeded()
+        await ui.settle(0.3)
+        let card = open.convert(open.bounds, to: nil), bottom = collection.convert(collection.bounds, to: nil).minY
+        let past = NSPoint(x: card.midX, y: (card.minY + bottom) / 2)
+        guard bottom - card.minY > Space.lg, ui.anchorFrame("page-section:\(next.rawValue)")?.contains(past) == true else {
+            return await check(name, false, "card bottom \(Int(card.minY)), grid bottom \(Int(bottom)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
+        }
+        let over = drawnOver(open)
+        await check("\(name) draws over that section and takes its clicks", over.isEmpty && ui.hitView(past) === open,
+                    "drawn over it: \(over.prefix(4)), hit \(ui.hitView(past).map { "\(type(of: $0))" } ?? "nothing")")
+        model.toggleTeam(lead)
+    }
+
+    /// The layers drawn after a view's, in its window, that cross it: what shows over it, a window capture or not.
+    static func drawnOver(_ view: NSView) -> [String] {
+        guard let mine = view.layer, let root = view.window?.contentView?.layer else { return ["no layer"] }
+        let frame = mine.convert(mine.bounds, to: root).insetBy(dx: 1, dy: 1)
+        var over: [String] = [], layer = mine
+        while let parent = layer.superlayer, layer !== root {
+            let later = (parent.sublayers ?? []).drop { $0 !== layer }.dropFirst()
+            over += later.filter { !$0.isHidden && $0.opacity > 0 && $0.convert($0.bounds, to: root).intersects(frame) }
+                .map { "\(type(of: $0)) \(Int($0.convert($0.bounds, to: root).minY))+\(Int($0.bounds.height))" }
+            layer = parent
+        }
+        return over
+    }
+
+    /// Sessions hides once the next header pins: no card gone under the toolbar shows in its band (T-980).
+    private static func pinnedOverCards(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection) async {
+        let name = "the pinned header's band hides the cards gone under the toolbar"
+        let next = PageSection.allCases[PageSection.allCases.firstIndex(of: .sessions)! + 1]
+        guard let scroll = collection.superview?.enclosingScrollView, let document = scroll.documentView,
+              let section = ui.anchorFrame("page-section:\(next.rawValue)") else { return await check("\(name): the page and its grid", false) }
+        // The next section's top just past the toolbar's foot: its header pins, the cards' last row under the toolbar.
+        let foot = ui.window.contentLayoutRect.maxY, by = foot + Space.sm - section.maxY
+        let origin = scroll.contentView.bounds.origin.y
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: document.isFlipped ? origin + by : origin - by))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        await ui.settle(0.4)
+        defer {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+        let height = ui.window.frame.height, low = cardViews(collection).map { $0.convert($0.bounds, to: nil).minY }.min() ?? 0
+        guard (ui.anchorFrame("page-section:\(next.rawValue)")?.maxY ?? 0) > foot, low > foot + 1, low < height - 1 else {
+            return await check(name, false, "cards' foot \(Int(low)), toolbar's foot \(Int(foot)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
+        }
+        // Drawn at no opacity, whatever lies over them: a window capture would also judge the toolbar's live glass.
+        let drawn = sequence(first: collection.layer) { $0?.superlayer }.compactMap { $0 }.reduce(Float(1)) { $0 * $1.opacity }
+        await check(name, drawn == 0, "the cards drawn at \(drawn)")
     }
 
     /// A card's view on the grid, scrolled into view.
@@ -199,9 +284,11 @@ extension UITest {
             ui.window.layoutIfNeeded()
             let lastFrame = last.convert(last.bounds, to: nil), bottom = collection.convert(collection.bounds, to: nil).minY
             let past = NSPoint(x: lastFrame.midX, y: (lastFrame.minY + bottom) / 2)
+            let over = drawnOver(last)
             await check("at the grid's end, the open card floats over the next section and takes its clicks\(name)",
-                        lastFrame.minY < bottom - Space.lg && ui.anchorFrame("page-section:\(next.rawValue)")?.contains(past) == true && ui.hitView(past) === last,
-                        "card bottom \(Int(lastFrame.minY)), grid bottom \(Int(bottom)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
+                        lastFrame.minY < bottom - Space.lg && ui.anchorFrame("page-section:\(next.rawValue)")?.contains(past) == true && ui.hitView(past) === last
+                            && over.isEmpty,
+                        "card bottom \(Int(lastFrame.minY)), grid bottom \(Int(bottom)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero), drawn over it: \(over.prefix(4))")
             model.toggleTeam(lead)
         }
         model.sectionOrder = PageSection.allCases
