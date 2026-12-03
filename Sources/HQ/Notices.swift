@@ -276,8 +276,9 @@ extension AppModel {
         return reminderMarks?[route.selectionKey]?.first
     }
 
-    /// A reminder's mark: due (it came back), and what its tooltip says.
+    /// A reminder's mark: due (it came back), and what its tooltip says, by the wall clock: a row follows its firing, not the tick.
     func reminderMark(_ notice: Notice) -> (due: Bool, help: String) {
+        let now = Date.now
         let due = notice.dueAt.map { $0 <= now } ?? true
         let when = due ? "due" : ReminderTime.describe(notice.dueAt ?? now, now: now)
         return (due, "Reminder, \(when): \(MarkdownLine.plain(notice.text)). Click to see it in your reminders")

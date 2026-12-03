@@ -55,7 +55,7 @@ private struct OutlineHost: NSViewRepresentable {
         // Read what the outline shows, so SwiftUI calls this again when it changes.
         _ = (model.tasks, model.sessions, model.search, model.taskSearch, model.showBacklog, model.showDone, model.shownDescriptions,
              model.folded, model.fold, model.storyFilter, model.editingDescription, model.descriptionEditorHeight, model.seen,
-             model.github, model.files, model.artifacts, model.outlineFocus, model.now, model.labelColors,
+             model.github, model.files, model.artifacts, model.outlineFocus, model.today, model.labelColors,
              model.sectionFocus, model.selectedSection, model.notices.count, // notices: reminders' marks on rows (T-311)
              model.slackMessages, model.vaultLoading)
         context.coordinator.width = width

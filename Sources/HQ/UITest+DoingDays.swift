@@ -54,12 +54,23 @@ extension UITest {
             await check("on a short line it hides before the links shorten or hide", hidFirst && never, "hid first \(hidFirst), never with links cut \(never)")
         }
 
+        // A tick within the day: the count reads the day and a reminder's mark the wall clock, so no row is dressed again (T-1016).
+        let reminder = model.remind("Look at it later", at: .now.addingTimeInterval(7200), links: [ModalRoute.task(line.id).selectionKey])
+        await ui.until { cell(ui, line.id)?.reminderMark.isHidden == false }
+        await ui.settle(0.3)
+        let dresses = PerfCount.counts["row dress"] ?? 0
+        model.tick(.now.addingTimeInterval(30))
+        await ui.settle(0.3)
+        await check("a clock tick within the day dresses no row", (PerfCount.counts["row dress"] ?? 0) == dresses,
+                    "\((PerfCount.counts["row dress"] ?? 0) - dresses) dressed")
+        model.removeNotice(reminder.id)
+
         // Midnight: the count rolls over with HQ's clock.
-        model.now = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+        model.tick(Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
         await ui.until { shown(line.id) == "4d" && shown(fresh.id) == "1d" }
         await check("at midnight it counts one more, and a task started today shows “1d”", shown(line.id) == "4d" && shown(fresh.id) == "1d",
                     "\(shown(line.id) ?? "hidden") / \(shown(fresh.id) ?? "hidden")")
-        model.now = .now
+        model.tick(.now)
 
         model.setStatus(line.id, .todo)
         await ui.settle(0.3)
