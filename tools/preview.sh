@@ -6,6 +6,8 @@
 #        tools/preview.sh --keep       the last preview's data, as you left it
 #        tools/preview.sh hq <command> hq on the preview: tools/preview.sh hq task show T-264
 set -u
+# HQ_RUN or HQ_APP: the test copy it opens (tools/lib.zsh).
+source "${0:A:h}/lib.zsh"
 app="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}"
 store=/tmp/HQ-preview.store
 vault=/tmp/HQ-preview-vault

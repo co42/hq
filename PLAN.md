@@ -295,7 +295,7 @@ hq/
   HQKit/Tests/       unit tests and GitHub fixtures
   plugin/            .claude-plugin/plugin.json, hooks/, skills/, bin/hq
   .claude-plugin/marketplace.json
-  tools/             check.sh (every check), snap.sh, selftest.sh, uitest.sh, grid-lint.sh, perf-lint.sh, io-lint.sh, docs-lint.sh, check-layout.swift, perf.sh, launch.sh, install-plugin.sh
+  tools/             check.sh (every check), snap.sh, selftest.sh, uitest.sh, grid-lint.sh, perf-lint.sh, io-lint.sh, docs-lint.sh, check-layout.swift, perf.sh, launch.sh, install-plugin.sh, lib.zsh (the test lock and HQ_RUN)
 ```
 
 ## 12. AppKit inside SwiftUI, Swift 6 at AppKit's edges

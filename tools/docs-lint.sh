@@ -9,6 +9,8 @@
 # Silence one line with a reason: <!-- docs: ok <why> -->. DESIGN.md §19 (Gone) names retired things on purpose.
 set -euo pipefail
 here=${0:A:h:h}
+# HQ_RUN or HQ_APP: the test copy whose hq help it reads (tools/lib.zsh).
+source "${0:A:h}/lib.zsh"
 bin="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ"
 [[ -x $bin ]] || bin=$(command -v hq)
 work=$(mktemp -d -t hq-docs)

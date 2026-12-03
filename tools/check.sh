@@ -14,7 +14,7 @@ here=${0:A:h:h}
 # CHECK_LOGS: another folder for the logs, for tools/check-flow.sh's run of the gate itself.
 logs=${CHECK_LOGS:-/tmp/HQ-check}
 # The machine to itself: it waits for the test runs and builds going on, and they wait for it (tools/lock.zsh).
-source $here/tools/lock.zsh
+source $here/tools/lib.zsh
 asked=$SECONDS
 test_lock exclusive "tools/check.sh${*:+ $*}"
 waited=$(( SECONDS - asked ))

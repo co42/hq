@@ -2,8 +2,8 @@
 # Runs the in-app self-test against a fresh store in /tmp. Exit code 0 when every check passed.
 # It starts through LaunchServices (open -n), so it also runs while your own HQ is open.
 set -u
-# Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
-source "${0:A:h}/lock.zsh"
+# Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh); HQ_RUN names its files (tools/lib.zsh).
+source "${0:A:h}/lib.zsh"
 test_lock shared "tools/selftest.sh${SELFTEST_RUN:+ SELFTEST_RUN=$SELFTEST_RUN}"
 # SELFTEST_RUN=name: its own store and log, to run beside another.
 store=/tmp/HQ-${SELFTEST_RUN:-self}.store

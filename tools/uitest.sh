@@ -10,8 +10,10 @@
 set -u
 # Background jobs at full priority: zsh nices them, and macOS then keeps them on the efficiency cores.
 setopt no_bg_nice
-app=${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}
 tools=${0:A:h}
+# HQ_RUN names its test copy and files (tools/lib.zsh); the test lock is lock.zsh's.
+source $tools/lib.zsh
+app=${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}
 # A foreground run is launched active: on macOS 26 an app can't take the focus once it runs.
 # Behind a locked screen its real clicks reach nothing, so it would only report them as failed.
 if [[ ${HQ_FOREGROUND:-0} == 1 ]] && ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked | grep -q '<true/>'; then
@@ -19,7 +21,6 @@ if [[ ${HQ_FOREGROUND:-0} == 1 ]] && ioreg -n Root -d1 -a | grep -A1 CGSSessionS
   exit 1
 fi
 # Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
-source $tools/lock.zsh
 test_lock shared "tools/uitest.sh${UITEST_RUN:+ UITEST_RUN=$UITEST_RUN}${UITEST_ONLY:+ UITEST_ONLY=$UITEST_ONLY}"
 
 # One test copy: its store, vault and log (/tmp/HQ-<run>.*), the groups it runs (or all but some), a slowdown for its waits.

@@ -11,7 +11,8 @@
 set -euo pipefail
 here=${0:A:h}
 name="HQ"
-# HQ_BUILD_DIR and HQ_DEV_APP: a build folder and a test copy of your own, to build beside another run.
+# HQ_RUN=name, or HQ_BUILD_DIR and HQ_DEV_APP: a build folder and a test copy of your own, to build beside another run.
+source "$here/tools/lib.zsh"
 scratch="${HQ_BUILD_DIR:-$HOME/Library/Developer/$name/build}"
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
@@ -27,7 +28,6 @@ fi
 # A test copy's build waits while tools/check.sh runs: a new copy mid-run would mix two builds in one result, and a
 # build beside it slows the gate (tools/lock.zsh).
 if [[ " $* " == *" --dev "* ]]; then
-  source "$here/tools/lock.zsh"
   test_lock shared "build.sh $*${HQ_DEV_APP:+ HQ_DEV_APP=${HQ_DEV_APP/#$HOME/~}}"
 fi
 # Your HQ gets only a tree the release gate passed (its stamp); --force "why" installs another, out loud.
@@ -53,6 +53,15 @@ if [[ " $* " == *" --dev "* && $config == release ]]; then
   build+=(--build-system native -Xswiftc -no-whole-module-optimization -Xswiftc -incremental)
 fi
 build+=(--scratch-path "$scratch")
+# A cloned build folder: its module cache names the folder it was built in (Foundation's module records it), which the
+# compiler refuses. It goes.
+for cache in "$scratch"/*/{release,debug}/ModuleCache(N/); do
+  pcm=("$cache"/*/Foundation-*.pcm(N[1]))
+  if (( ${#pcm} )) && ! grep -qF "$cache/" "$pcm[1]"; then
+    echo "the module cache was built in another folder: clearing it"
+    rm -rf "$cache"
+  fi
+done
 set +e
 $build 2>&1 | grep -E "error|warning|Build complete" | grep -v -e "^\[" -e "--build-system native. has been deprecated" -e "ignoring -incremental"
 codes=($pipestatus)
@@ -97,11 +106,29 @@ bundle_id=io.github.co42.hq
 (( dev )) && bundle_id+=.dev
 build=$(date +%Y%m%d%H%M)
 sed -e "s/__BUILD__/$build/" -e "s/__VERSION__/$version/" -e "s/__BUNDLE_ID__/$bundle_id/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
-# The icon and the accent: Icon/ -> Resources/Assets.car + AppIcon.icns, rebuilt when Icon/ changed.
+# The icon and the accent: Icon/ -> Resources/Assets.car + AppIcon.icns, compiled when Icon/'s content changed (its hash in
+# Resources/AppIcon.hash). A fresh worktree, which has no Resources/, takes them from the main checkout when its Icon/ is the same.
 if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   car="$here/Resources/Assets.car"
-  if [[ ! -f "$car" || -n "$(find "$here/Icon" -newer "$car" | head -1)" ]]; then
-    "$here/tools/make_icon.sh" || echo "warning: the icon did not compile (tools/make_icon.sh); installing without it"
+  icon_hash() { (cd "$1" && find Icon -type f ! -name .DS_Store -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1) }
+  # Whether checkout $1 holds the icon for Icon/ as it is: its hash, or one compiled before the hash was kept and newer than Icon/.
+  icon_current() {
+    [[ -f "$1/Resources/Assets.car" && -f "$1/Resources/AppIcon.icns" ]] || return 1
+    if [[ -f "$1/Resources/AppIcon.hash" ]]; then [[ "$(<"$1/Resources/AppIcon.hash")" == "$(icon_hash "$1")" ]]
+    else [[ -z "$(find "$1/Icon" -newer "$1/Resources/Assets.car" | head -1)" ]]; fi
+  }
+  hash=$(icon_hash "$here")
+  main=$(git -C "$here" worktree list --porcelain | sed -n '1s/^worktree //p')
+  if icon_current "$here"; then
+    print -r -- "$hash" >| "$here/Resources/AppIcon.hash"
+  elif [[ -n "$main" && "$main" != "$here" ]] && icon_current "$main" && [[ "$(icon_hash "$main")" == "$hash" ]]; then
+    mkdir -p "$here/Resources"
+    cp -c "$main/Resources/Assets.car" "$main/Resources/AppIcon.icns" "$here/Resources/"
+    print -r -- "$hash" >| "$here/Resources/AppIcon.hash"
+  elif "$here/tools/make_icon.sh"; then
+    print -r -- "$hash" >| "$here/Resources/AppIcon.hash"
+  else
+    echo "warning: the icon did not compile (tools/make_icon.sh); installing without it"
   fi
   [[ -f "$car" ]] && cp -X "$car" "$here/Resources/AppIcon.icns" "$app/Contents/Resources/"
 fi
