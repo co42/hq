@@ -355,17 +355,19 @@ extension SelfTest {
               && (worker["started"] as? String)?.contains("it reports to you") == true, "\(worker) \(model.ghosttyLog.last ?? "-")")
         check("a session started by another opens its tab behind: Ghostty keeps the front and its window the tab it showed (T-488)",
               model.ghosttyLog.last?.hasSuffix("(behind)") == true, model.ghosttyLog.last ?? "-")
-        let behind = Ghostty.behindTabScript(in: folder, command: "claude", beside: "/dev/ttys077")
-        let front = Ghostty.newTabScript(in: folder, command: "claude", beside: nil)
-        check("behind, the tab comes from Ghostty's new-tab action, the window's tab shown again, the command typed in its folder, Ghostty never activated; in front, activated",
-              behind.contains("perform action \"new_tab\"") && behind.contains("select tab shown") && behind.contains("input text \"cd '\((folder as NSString).standardizingPath)' && claude\" to term")
+        let behind = Ghostty.behindTabScript(in: folder, beside: "/dev/ttys077")
+        let front = Ghostty.newTabScript(in: folder, beside: nil)
+        check("behind, the tab comes from Ghostty's new-tab action, the window's tab shown again, Ghostty never activated; in front, activated",
+              behind.contains("perform action \"new_tab\"") && behind.contains("select tab shown")
               && !behind.contains("activate") && front.contains("activate") && !front.contains("select tab shown"), behind)
-        check("both wait for the new shell before typing (T-507)", behind.contains("pid of term") && front.contains("pid of term"))
+        check("both wait for the new shell and return its tty, typing nothing: HQ types once the shell is at its prompt (T-507, T-1000)",
+              behind.contains("pid of term") && front.contains("pid of term") && !behind.contains("input text") && !front.contains("input text")
+              && behind.contains("return tty of term") && front.contains("return tty of term"))
         func compiles(_ script: String) -> String? {
             var error: NSDictionary?
             return NSAppleScript(source: script)?.compileAndReturnError(&error) == true ? nil : "\(error ?? [:])"
         }
-        let broken = [behind, front, Ghostty.behindTabScript(in: folder, command: "claude", beside: nil)].compactMap(compiles)
+        let broken = [behind, front, Ghostty.behindTabScript(in: folder, beside: nil)].compactMap(compiles)
         check("both scripts compile against Ghostty's dictionary", broken.isEmpty, broken.joined(separator: "; "))
         let beside = agent("session new", ["name": "CLI handoff", "beside": "true", "_session": workerID])
         check("--beside starts it at the caller's level: under the caller's parent", model.session(beside["id"] as? String)?.parent == lead, "\(beside)")

@@ -192,6 +192,24 @@ extension SelfTest {
                      && into(fresh) == 1, "\(model.ghosttyLog.suffix(3))")
         model.sessions.removeAll { [resumed, holder].contains($0.id) }
 
+        // A new tab's command waits for its shell's line editor (T-1000): a terminal out of canonical mode.
+        var primary: Int32 = -1, secondary: Int32 = -1
+        if openpty(&primary, &secondary, nil, nil, nil) == 0, let name = ttyname(secondary).map({ String(cString: $0) }) {
+            defer { close(primary); close(secondary) }
+            let canonical = await Task.detached { Ghostty.waitForPrompt(on: name, within: 0.3) }.value
+            let waiting = Task.detached { Ghostty.waitForPrompt(on: name, within: 3) }
+            try? await Task.sleep(for: .milliseconds(200))
+            var mode = termios()
+            tcgetattr(secondary, &mode)
+            mode.c_lflag &= ~tcflag_t(ICANON)
+            tcsetattr(secondary, TCSANOW, &mode)
+            let editing = await waiting.value
+            check("a new tab's command waits until its shell reads its own input: never while its terminal is canonical, at once after",
+                  !canonical && editing, "canonical \(canonical), editing \(editing)")
+        } else {
+            check("a pseudo-terminal for the prompt wait", false)
+        }
+
         // A second HQ asks the socket before it binds (T-715): this one answers on its own; nothing does on a dead path.
         let socket = AgentSocket.path
         let answered = await Task.detached { AgentSocket.answer(on: socket) }.value
