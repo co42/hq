@@ -136,12 +136,11 @@ struct MarkdownEditor: NSViewRepresentable {
             if let editor = notification.object as? NSTextView { reportHeight(editor) }
         }
 
-        /// The text's height as the text view lays it out: the empty line after a final line break too, wherever the caret is,
-        /// and the text view's own frame, which AppKit rounds to pixels (T-1034).
+        /// The text's height as the text view lays it out: the empty line after a final line break too, wherever the caret is (T-1034).
         func reportHeight(_ editor: NSTextView) {
             guard let onHeight = parent.onHeight, let layout = editor.layoutManager, let container = editor.textContainer else { return }
             layout.ensureLayout(for: container)
-            let height = ceil(max(layout.usedRect(for: container).height + editor.textContainerInset.height * 2, editor.frame.maxY))
+            let height = ceil(layout.usedRect(for: container).height + editor.textContainerInset.height * 2)
             guard abs(height - reported) >= 1 else { return }
             reported = height
             // Never while SwiftUI updates the view.
@@ -355,21 +354,16 @@ struct MarkdownEditor: NSViewRepresentable {
             page.scrollToVisible(convert(rect.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y), to: page))
         }
 
-        /// The editor is wider, narrower or laid out taller: its box follows.
+        /// The editor is wider or narrower: its lines wrap again, and its box follows.
         override func setFrameSize(_ newSize: NSSize) {
-            let widthChanged = abs(newSize.width - frame.width) > 0.5, heightChanged = abs(newSize.height - frame.height) > 0.01
+            let widthChanged = abs(newSize.width - frame.width) > 0.5
             super.setFrameSize(newSize)
-            if widthChanged { coordinator?.reportHeight(self) } else if heightChanged { reportSoon() }
+            if widthChanged { coordinator?.reportHeight(self) }
         }
 
         /// At its box's top: AppKit sets it on whole pixels, a fraction of a point above, and its last line ran past the box (T-1034).
         override func setFrameOrigin(_ newOrigin: NSPoint) {
             super.setFrameOrigin(NSPoint(x: newOrigin.x, y: 0))
-        }
-
-        /// Once its layout is done: AppKit sets its frame from inside the layout.
-        private func reportSoon() {
-            DispatchQueue.main.async { [weak self] in if let self { self.coordinator?.reportHeight(self) } }
         }
 
         override func keyDown(with event: NSEvent) {

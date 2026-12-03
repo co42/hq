@@ -33,6 +33,30 @@ extension UITest {
         }
         await check("a task's row: a longer description opens whole in its editor, at 100% and 115% (T-1034)", wrong.isEmpty, wrong.joined(separator: "; "))
 
+        // Its last three lines deleted: the box goes down by their height, still holding the whole text.
+        model.zoom = 1.15
+        await ui.settle(0.3)
+        if let editor = await editRow(model, ui, longer.id), let box = editor.enclosingScrollView, let layout = editor.layoutManager,
+           let container = editor.textContainer {
+            let text = editor.string as NSString
+            let lastThree = text.range(of: "\n```\n\n>", options: .backwards)
+            layout.ensureLayout(for: container)
+            let kept = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: lastThree.location - 1), effectiveRange: nil).maxY
+            let lines = layout.usedRect(for: container).maxY - kept
+            let before = box.frame.height
+            editor.setSelectedRange(NSRange(location: lastThree.location, length: text.length - lastThree.location))
+            editor.deleteBackward(nil)
+            await ui.settle(0.4)
+            var shrunk = fits(editor, box, "three lines deleted")
+            let drop = before - box.frame.height
+            if abs(drop - lines) > 3 { shrunk.append("the box went from \(before) to \(box.frame.height) pt, \(drop) down for lines \(lines) pt tall") }
+            await check("a task's row: its last three lines deleted, the box goes down by their height and still holds the text (T-1034)",
+                        editor.string.hasSuffix("retry_budget = 3") && shrunk.isEmpty, shrunk.joined(separator: "; "))
+        } else {
+            await check("a task's row: the longer description's editor takes the keyboard", false, ui.responder)
+        }
+        await endRow(model, ui)
+
         await lastLine(ui, "a task's row", editor: await editRow(model, ui, task.id))
         await endRow(model, ui)
 
