@@ -116,7 +116,7 @@ enum SelfTest {
                 && !model.waitingItems.contains { item in model.waitingReviews.contains { item.id.contains($0.url) } },
               "\(model.waitingReviews.count) reviews, \(model.waitingCount) waiting")
         // T-319: a review request stays orange in the Review group until reviewed; Dismiss puts it away until it changes.
-        if let review = model.waitingReviews.first(where: { !model.inLater.contains($0.url) }) ?? model.waitingReviews.first {
+        if let review = require("a review waiting in the seed", model.waitingReviews.first(where: { !model.inLater.contains($0.url) }) ?? model.waitingReviews.first) {
             model.dismissReview(review.url)
             let listed = { (filter: PRFilter) in AppModel.prListed(model.prInbox, under: filter).contains { $0.item.url == review.url } }
             let inActive = listed(.active)
@@ -378,7 +378,7 @@ enum SelfTest {
         check("a PR HQ doesn't know, from its address", model.line(of: .github("https://github.com/acme/api/issues/9")) == "Issue acme/api#9")
         check("and its icon is its kind's until GitHub brings it", GitHubStateIcon.icon("https://github.com/acme/api/issues/9", nil) == .issue
               && GitHubStateIcon.icon("https://github.com/acme/api/pull/10", nil) == .pullRequest && GitHubStateIcon.icon(pr.url, pr) == KitIcon.github(pr))
-        if let task {
+        if let task = require("a task with a title", task) {
             model.closeModal()
             model.beginReminder(about: .task(task.id))
             check("Remind Me… opens New Reminder about the item", model.modal == .newReminder && model.reminderAbout == .task(task.id))
@@ -995,7 +995,7 @@ enum SelfTest {
               "\(model.shortTitle(of: .task(task.id))) \(pr.map { model.shortTitle(of: .github($0.url)) } ?? "-") \(long.map { model.shortTitle(of: .file($0.id)) } ?? "-")")
         let untyped = agent("task add", ["title": "No type yet", "status": "backlog"])
         check("a task has no type", task.type == nil && untyped["type"] == nil && untyped["id"] != nil, "\(untyped)")
-        if let key = untyped["id"] as? String, let id = TaskItem.key(key) {
+        if let key = require("the untyped task's key", untyped["id"] as? String), let id = require("its id", TaskItem.key(key)) {
             agent("task edit", ["task": key, "title": "Typed now #infra #bug"])
             check("task edit --title applies its #words; #bug is a tag (T-220)", model.task(id)?.type == nil && model.task(id)?.tags == ["infra", "bug"]
                   && model.task(id)?.title == "Typed now", "\(String(describing: model.task(id)))")
@@ -1410,8 +1410,8 @@ enum SelfTest {
               PullRequestsSection.updated(.now.addingTimeInterval(-180), now: .now))
 
         // Linking by hand: a file, an artifact, a PR and a task; Link… offers what isn't linked yet; each unlinks.
-        if let target = model.addTask(status: .todo, title: "Link target"), let other = model.addTask(status: .todo, title: "Other"),
-           let file = model.addFile(title: "Link me", body: "# Link me\n", session: nil, task: nil) {
+        if let target = require("a link target task", model.addTask(status: .todo, title: "Link target")), let other = require("another task", model.addTask(status: .todo, title: "Other")),
+           let file = require("a file note to link", model.addFile(title: "Link me", body: "# Link me\n", session: nil, task: nil)) {
             let artifact = model.importArtifact(URL(string: "https://claude.ai/artifact/selftest-link")!, title: "Linked page")
             let pr = ModalRoute.github("https://github.com/acme/registry/pull/77")
             let routes: [ModalRoute] = [.file(file.id), .artifact(artifact.id), pr, .task(other.id)]
