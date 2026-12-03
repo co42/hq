@@ -92,7 +92,6 @@ extension AppModel {
             writeShippedRoles()
             vaultWrites = vaultWrites.filter { $0.value >= started }
             vaultScanning = false
-            migrateReviews()
             migrateLabelColors()
             adoptArtifactLinks()
             adoptArchivedArtifactLinks()
@@ -419,17 +418,6 @@ extension AppModel {
         guard ids.contains(where: selectedTasks.contains) else { return }
         let selected = selectedTasks
         registerUndo(action) { model in model.outlineFocus = selected.count > 1 ? .rows(selected) : .row(selected[0]) }
-    }
-
-    /// Tasks still in Review from before v9: their review fields go.
-    func migrateReviews() {
-        let pending = tasks.filter { $0.review != nil }
-        guard !pending.isEmpty else { return }
-        undoManager?.disableUndoRegistration()
-        defer { undoManager?.enableUndoRegistration() }
-        for task in pending {
-            changeTask(task.id, "Review") { $0.review = nil; $0.reviewBy = nil; $0.reviewAt = nil }
-        }
     }
 
     /// ⌘Return and ⌘-click on the glyph: the next status, from Done back to Todo; a backlog task's goes to Todo.

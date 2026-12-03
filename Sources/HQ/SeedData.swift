@@ -157,7 +157,7 @@ enum SeedData {
             var id: Int, title: String, status: TaskStatus = .todo, type: TaskType = .feature, project: String? = nil
             /// In what was the Backlog: a todo one is a backlog task, after the others (one list since v16, T-471).
             var tags: [String] = [], parent: Int? = nil, later = false, order: Double, body = ""
-            var sessions: [String] = [], links: [String] = [], review: String? = nil, reviewBy: String? = nil
+            var sessions: [String] = [], links: [String] = []
         }
         let gh = "https://github.com/acme/"
         let rows: [Row] = [
@@ -209,8 +209,8 @@ enum SeedData {
         let doingDays = [13: 3, 16: 12, 22: 0, 14: 1, 44: 5, 5: 21]
         model.tasks = rows.map { row in
             TaskItem(id: row.id, title: row.title, status: row.later && row.status == .todo ? .backlog : row.status, type: row.type,
-                     project: row.project, tags: row.tags, parent: row.parent, order: row.later ? 100 + row.order : row.order, review: row.review, reviewBy: row.reviewBy,
-                     reviewAt: row.review == nil ? nil : ago(row.id == 13 ? 25 : 3), done: row.status == .done ? ago(90) : nil,
+                     project: row.project, tags: row.tags, parent: row.parent, order: row.later ? 100 + row.order : row.order,
+                     done: row.status == .done ? ago(90) : nil,
                      // Days in doing (T-934): a few on the stories and one-line cards, none yet on T-22, never shown on a subtask.
                      doing: row.status == .doing ? Calendar.current.date(byAdding: .day, value: -(doingDays[row.id] ?? 2), to: now) : nil,
                      links: row.links.compactMap(URL.init(string:)), related: row.id == 14 ? [33] : [],

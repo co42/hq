@@ -271,11 +271,6 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     var tags: [String] = []
     var parent: Int?
     var order: Double = 0
-    /// Read from a note still in Review, the status v9 dropped: its reason, until the center has it (`migrateReviews`).
-    var review: String?
-    /// Who put it in Review (a session id, or "you"), and when.
-    var reviewBy: String?
-    var reviewAt: Date?
     /// When it was done.
     var done: Date?
     /// When it last moved to doing, while it is (T-934).
@@ -320,7 +315,7 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     static var noteFields: [Field] {
         [Field("title", \.title), Field("status", \.status), Field("type", \.type), Field("project", \.project),
          Field("tags", \.tags), Field("parent", \.parent), Field("order", \.order),
-         Field("review", \.review), Field("reviewBy", \.reviewBy), Field("reviewAt", \.reviewAt), Field("done", \.done), Field("doing", \.doing),
+         Field("done", \.done), Field("doing", \.doing),
          Field("links", \.links), Field("related", \.related), Field("blocked", \.blocked), Field("blockedReason", \.blockedReason),
          Field("blockedBy", \.blockedBy), Field("after", \.after), Field("sessions", \.sessions), Field("body", \.body)]
     }
@@ -344,9 +339,6 @@ extension TaskItem {
         tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         parent = try c.decodeIfPresent(Int.self, forKey: .parent)
         order = try c.decodeIfPresent(Double.self, forKey: .order) ?? 0
-        review = try c.decodeIfPresent(String.self, forKey: .review)
-        reviewBy = try c.decodeIfPresent(String.self, forKey: .reviewBy)
-        reviewAt = try c.decodeIfPresent(Date.self, forKey: .reviewAt)
         done = try c.decodeIfPresent(Date.self, forKey: .done)
         doing = try c.decodeIfPresent(Date.self, forKey: .doing)
         links = try c.decodeIfPresent([URL].self, forKey: .links) ?? []

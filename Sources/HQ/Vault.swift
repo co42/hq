@@ -163,9 +163,6 @@ nonisolated struct Vault: Sendable {
                         project: note.string("project").flatMap { $0.isEmpty ? nil : $0 },
                         tags: tags(note), parent: parent == number ? nil : parent,
                         order: note.string("order").flatMap(Double.init) ?? Double(number),
-                        // Review was a status: such a note reads as doing, its reason kept until the center has it.
-                        review: note.string("status")?.trimmingCharacters(in: .whitespaces).lowercased() == "review" ? note.string("review") ?? "" : nil,
-                        reviewBy: note.string("review_by"), reviewAt: note.string("review_at").flatMap(NoteDate.parse),
                         done: note.string("done").flatMap(NoteDate.parse),
                         doing: note.string("doing").flatMap(NoteDate.parse),
                         links: note.list("links").compactMap(URL.init(string:)),
@@ -228,14 +225,9 @@ nonisolated struct Vault: Sendable {
         optional(&note, "project", task.project)
         if !task.tags.isEmpty || note.has("tags") { note.set("tags", list: task.tags) }
         optional(&note, "parent", task.parent.map { "T-\($0)" })
-        // One list since v16: the old `list` key goes once the task is written again; a live task has no `archived`.
-        optional(&note, "list", nil)
+        // A live task has no `archived`.
         optional(&note, "archived", nil)
         note.set("order", Self.number(task.order))
-        // Review was a status: its keys go once the task is written again.
-        optional(&note, "review", nil)
-        optional(&note, "review_by", nil)
-        optional(&note, "review_at", nil)
         optional(&note, "done", task.status == .done ? task.done.map(NoteDate.minute) : nil)
         optional(&note, "doing", task.status == .doing ? task.doing.map(NoteDate.minute) : nil)
         if !task.links.isEmpty || note.has("links") { note.set("links", list: task.links.map(\.absoluteString)) }

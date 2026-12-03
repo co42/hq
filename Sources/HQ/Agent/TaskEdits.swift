@@ -31,7 +31,6 @@ nonisolated struct TaskEdit: Codable, Sendable {
         add("tags", before.tags.joined(separator: ","), after.tags.joined(separator: ","))
         add("parent", before.parent.map { "T-\($0)" } ?? "none", after.parent.map { "T-\($0)" } ?? "none")
         add("order", text(before.order), text(after.order))
-        add("review", text(before.review), text(after.review))
         if before.body != after.body { lines.append("description") }
         if before.links != after.links || before.related != after.related { lines.append("links") }
         add("blocked", before.blocked ? before.blockedReason ?? "yes" : "no", after.blocked ? after.blockedReason ?? "yes" : "no")
