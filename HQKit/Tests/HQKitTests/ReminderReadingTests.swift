@@ -97,9 +97,14 @@ func remindRefusesWhatItDoesntRead(_ text: String, _ word: String) {
 }
 
 @Test func remindWordierEnglishOnlyWhenAllOfItIsRead() {
-    let after = ReminderTime.parse("the day after tomorrow")
-    let expected = Calendar.current.date(byAdding: .day, value: 2, to: Calendar.current.startOfDay(for: .now))
-        .flatMap { Calendar.current.date(bySettingHour: ReminderTime.morning, minute: 0, second: 0, of: $0) }
-    #expect(after == expected)
+    // macOS reads wordier English on the real clock: the expected morning comes from the clock on either side of the parse.
+    let calendar = Calendar.current
+    let before = Date.now
+    let after = ReminderTime.parse("the day after tomorrow", now: before, calendar: calendar)
+    let mornings = [before, Date.now].compactMap { now in
+        calendar.date(byAdding: .day, value: 2, to: calendar.startOfDay(for: now))
+            .flatMap { calendar.date(bySettingHour: ReminderTime.morning, minute: 0, second: 0, of: $0) }
+    }
+    #expect(after.map(mornings.contains) == true)
     #expect(ReminderTime.parse("the day after tomorrow, or so") == nil)
 }
