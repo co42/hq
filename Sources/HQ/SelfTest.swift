@@ -259,7 +259,7 @@ enum SelfTest {
         }
         model.sessions = sessionsBefore
         // T-921: no Important: one stored quiet before v20.1 gives its banner too.
-        let quiet = Notice(kind: .reminder, level: .update, text: "Water the ficus", at: .now, dueAt: .now.addingTimeInterval(-1))
+        let quiet = Notice(kind: .reminder, text: "Water the ficus", at: .now, dueAt: .now.addingTimeInterval(-1))
         model.notices.append(quiet)
         model.fireDue()
         check("every due reminder gives a banner, one stored quiet too (T-921)", model.ghosttyLog.contains { $0.hasPrefix("banner Reminder: Water the ficus") }
@@ -863,39 +863,16 @@ enum SelfTest {
               "\(fields.symmetricDifference(TaskItem.noteFields.map(\.name)).subtracting(notWritten))")
         model.deleteTasks([task.id, other.id])
 
-        // notifications.json: a row a newer build wrote costs that row only; a field added later never empties the file.
+        // reminders.json: a row a newer build wrote costs that row only; a field added later never empties the file.
         let rows = #"{"notices":[{"kind":"reminder","level":"important","text":"Kept","at":"2026-11-10T09:00:00Z"},{"kind":"someday","level":"update","text":"New kind","at":"2026-11-10T09:00:00Z"}],"bellSeenAt":"2026-11-10T09:00:00Z"}"#
         let store = try? AppModel.noticeDecoder.decode(NoticeStore.self, from: Data(rows.utf8))
         check("reminders.json: a row HQ can't read costs that row, a missing field takes its default",
               store?.notices.map(\.text) == ["Kept"] && store?.dropped == 1 && store?.notices.first?.count == 1)
         var kept = NoticeStore()
-        kept.notices = [Notice(kind: .reminder, level: .important, text: "Pay rent", at: .now, project: "home")]
+        kept.notices = [Notice(kind: .reminder, text: "Pay rent", at: .now, project: "home")]
         let reread = (try? AppModel.noticeEncoder.encode(kept)).flatMap { try? AppModel.noticeDecoder.decode(NoticeStore.self, from: $0) }
         check("reminders.json keeps a reminder's project through a save and a read (T-1071)", reread?.notices.first?.project == "home",
               String(describing: reread?.notices.first?.project))
-        // v19's notification center, once (T-893): reminders and a fresh unread ping stay, a review put Later becomes a
-        // reminder, an unread GitHub row shows on its PR; updates, read rows and old pings go.
-        let pr = "https://github.com/acme/registry/pull/9999"
-        let seen = model.seen
-        defer { model.seen = seen }
-        model.seen[AppModel.readKey(pr)] = nil
-        let hourAgo = Date.now.addingTimeInterval(-3600)
-        var old = NoticeStore()
-        old.notices = [
-            Notice(kind: .reminder, level: .important, text: "Call the bank", at: hourAgo, dueAt: .now.addingTimeInterval(3600)),
-            Notice(kind: .session, level: .important, source: "s-fresh", text: "Restart HQ", at: hourAgo),
-            Notice(kind: .session, level: .important, source: "s-old", text: "Old ping", at: .now.addingTimeInterval(-3 * 86_400)),
-            Notice(kind: .session, level: .update, source: "s-news", text: "Step 2 done", at: hourAgo),
-            Notice(kind: .github, level: .update, source: pr, text: "noor commented", at: hourAgo),
-            Notice(kind: .github, level: .update, source: pr, text: "read before", at: hourAgo, readAt: hourAgo),
-        ]
-        old.reviewsLater = [pr: .now.addingTimeInterval(7200)]
-        let moved = model.migrated(old)
-        check("v19's notifications move once: reminders and a fresh ping stay, a review put Later becomes a reminder (T-893)",
-              Set(moved.notices.map(\.text)) == ["Call the bank", "Restart HQ", "Review registry #9999"]
-                && moved.notices.first { $0.text == "Review registry #9999" }?.links == [ModalRoute.github(pr).selectionKey],
-              "\(moved.notices.map(\.text))")
-        check("and an unread GitHub row shows as new on its PR", model.seen[AppModel.readKey(pr)] == hourAgo.addingTimeInterval(-1))
     }
 
     // MARK: Vault

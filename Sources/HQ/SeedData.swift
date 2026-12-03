@@ -250,12 +250,12 @@ enum SeedData {
         // A ping, a due important reminder (on the Reminders button: T-919), two for later (T-893).
         let pr418 = gh + "registry/pull/418", pr80 = gh + "image-sync/pull/80"
         model.noticeStore = NoticeStore(notices: [
-            Notice(kind: .session, level: .important, source: s8, text: "Push progress works on a 10 GB image. Watch it run before I merge?",
+            Notice(kind: .session, source: s8, text: "Push progress works on a 10 GB image. Watch it run before I merge?",
                    links: ["task:53", "github:\(pr80)"], at: ago(8)),
-            Notice(kind: .reminder, level: .important, text: "Call noor about the GPU quota", links: ["task:13"], at: ago(5)),
-            Notice(kind: .reminder, level: .update, text: "Write the Q1 infra plan", at: ago(600),
+            Notice(kind: .reminder, text: "Call noor about the GPU quota", links: ["task:13"], at: ago(5)),
+            Notice(kind: .reminder, text: "Write the Q1 infra plan", at: ago(600),
                    dueAt: ReminderTime.date(.nextWeek, now: now)),
-            Notice(kind: .reminder, level: .update, text: "Review the tokio bump before standup", links: ["github:\(gh)registry/pull/430"], at: ago(40),
+            Notice(kind: .reminder, text: "Review the tokio bump before standup", links: ["github:\(gh)registry/pull/430"], at: ago(40),
                    dueAt: ReminderTime.date(.tomorrow, now: now)),
         ], waitsSeenAt: ago(30))
         // What people wrote since the user last looked (T-893): three on #80, a review on #418, a mention on issue #77 in Replies.

@@ -121,8 +121,8 @@ extension SelfTest {
         }
         model.sessions = many
         model.notices = notices + (0..<600).map { index in
-            Notice(kind: .session, level: index % 3 == 0 ? .important : .update, source: ids[index % ids.count], text: "Load \(index)",
-                   links: ["session:\(ids[(index * 7) % ids.count])"], at: .now)
+            Notice(kind: .session, source: ids[index % ids.count], text: "Load \(index)",
+                   links: ["session:\(ids[(index * 7) % ids.count])"], at: .now, readAt: index % 3 == 0 ? nil : .now)
         }
         model.projectFilter = .hiding([AppModel.projectKey("Registry")])
         // Twenty session updates, each read by the counts as the menu bar, the Dock and who waits do.
@@ -148,7 +148,7 @@ extension SelfTest {
         let waits = model.waitingCount
         let redrawn = Flag()
         withObservationTracking { _ = model.waitingCount } onChange: { redrawn.on = true }
-        model.notices.append(Notice(kind: .session, level: .important, source: ids[2], text: "A new ping", at: .now))
+        model.notices.append(Notice(kind: .session, source: ids[2], text: "A new ping", at: .now))
         check("with projects hidden, a new ping redraws who waits, one more in its count", redrawn.on && model.waitingCount >= waits,
               "redrawn \(redrawn.on), \(waits) → \(model.waitingCount)")
     }

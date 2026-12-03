@@ -573,7 +573,8 @@ enum AgentCLI {
 
     /// `3F2A9C1B [later] Check the canary · due Saturday 7 November, 18:00`: a reminder or a ping, with the id its commands take.
     private static func notice(_ object: JSONObject) -> String? {
-        guard object["level"] != nil, let state = object["state"] as? String, let text = object["text"] as? String else { return nil }
+        guard ["session", "reminder"].contains(object["kind"] as? String ?? ""), let state = object["state"] as? String,
+              ["ping", "read", "due", "later", "done"].contains(state), let text = object["text"] as? String else { return nil }
         let id = (object["id"] as? String).map { "\($0.prefix(8)) " } ?? ""
         let due = (object["when"] as? String ?? object["due"] as? String).map { " · due \($0)" } ?? ""
         return "\(id)[\(state)] \(text)\(due)"

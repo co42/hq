@@ -5,13 +5,10 @@ import UserNotifications
 
 /// A session's ping or a reminder (DESIGN.md §5, §11; T-893): what waits on the user until they look, or comes back at its time.
 nonisolated struct Notice: Codable, Hashable, Identifiable, Sendable {
-    enum Level: String, Codable, Sendable { case important, update }
-    /// `github`: a row of v19's notification center, read once to show on its PR (T-893).
-    enum Kind: String, Codable, Sendable { case session, github, reminder }
+    enum Kind: String, Codable, Sendable { case session, reminder }
 
     var id = UUID()
     var kind: Kind
-    var level: Level
     /// A ping's session; a reminder: the session that set it, if one did.
     var source: String?
     var text: String
@@ -108,12 +105,10 @@ nonisolated struct NoticeStore: Codable, Sendable {
     var waitsSeenAt: Date = .distantPast
     /// Review requests that had their banner, by key, for a month: none repeats.
     var githubEvents: [String: Date] = [:]
-    /// v19's review requests put Later, by PR URL: reminders on their PR once read (T-893).
-    var reviewsLater: [String: Date]?
     /// Rows the last read couldn't decode: the file then goes aside before HQ saves over it.
     var dropped = 0
 
-    enum CodingKeys: String, CodingKey { case notices, waitsSeenAt = "bellSeenAt", githubEvents, reviewsLater }
+    enum CodingKeys: String, CodingKey { case notices, waitsSeenAt = "bellSeenAt", githubEvents }
 }
 
 extension NoticeStore {
@@ -133,7 +128,6 @@ extension NoticeStore {
         }
         waitsSeenAt = (try? c.decodeIfPresent(Date.self, forKey: .waitsSeenAt)) ?? .distantPast
         githubEvents = (try? c.decodeIfPresent([String: Date].self, forKey: .githubEvents)) ?? [:]
-        reviewsLater = try? c.decodeIfPresent([String: Date].self, forKey: .reviewsLater)
     }
 
     /// Reads past one row.
@@ -141,12 +135,11 @@ extension NoticeStore {
 }
 
 extension Notice {
-    /// Only what a row can't do without is required: its kind, level, text and time.
+    /// Only what a row can't do without is required: its kind, text and time.
     nonisolated init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
         kind = try c.decode(Kind.self, forKey: .kind)
-        level = try c.decode(Level.self, forKey: .level)
         source = try? c.decodeIfPresent(String.self, forKey: .source)
         text = try c.decode(String.self, forKey: .text)
         count = (try? c.decodeIfPresent(Int.self, forKey: .count)) ?? 1
@@ -177,9 +170,12 @@ extension AppModel {
     }
 
     /// Not read nor done, and its time came.
-    private func unread(_ notice: Notice) -> Bool {
+    func unread(_ notice: Notice) -> Bool {
         notice.readAt == nil && (notice.dueAt.map { $0 <= now } ?? true)
     }
+
+    /// A session's ping the user hasn't read.
+    func isUnreadPing(_ notice: Notice) -> Bool { notice.kind == .session && unread(notice) }
 
     /// Who waits, as the toolbar shows it (T-893): the Dock badge and the menu bar's count.
     var waitingCount: Int { waitingItems.count }
@@ -192,7 +188,7 @@ extension AppModel {
     /// Who waits and the menu bar's mark breathe until the user looks after the latest of them: HQ comes to the front,
     /// or a face is clicked. Reminders stay out (T-919).
     var waitsBreathe: Bool {
-        let latest = (blockedSessions.map(\.status.since) + shownNotices.filter { $0.kind == .session && $0.level == .important && unread($0) }.map(\.at)).max()
+        let latest = (blockedSessions.map(\.status.since) + shownNotices.filter(isUnreadPing).map(\.at)).max()
         return latest.map { $0 > noticeStore.waitsSeenAt } ?? false
     }
 
@@ -215,7 +211,7 @@ extension AppModel {
     /// first; one item per session, its wait over its pings. Reviews and reminders stay out: their own buttons count them (T-919).
     var waitingItems: [WaitingItem] {
         var items = blockedSessions.map { WaitingItem(session: $0, glyph: SessionGlyphKind($0.status), at: $0.status.since) }
-        for notice in shownNotices.filter({ $0.kind == .session && $0.level == .important && unread($0) }).sorted(by: { $0.at > $1.at }) {
+        for notice in shownNotices.filter(isUnreadPing).sorted(by: { $0.at > $1.at }) {
             let session = notice.kind == .session ? self.session(notice.source) : nil
             if let session, let index = items.firstIndex(where: { $0.session?.id == session.id }) {
                 items[index].pings.append(notice)
@@ -229,13 +225,13 @@ extension AppModel {
 
     /// A session's pings the user hasn't read.
     func unreadPings(of id: SessionItem.ID) -> [Notice] {
-        notices.filter { $0.kind == .session && $0.source == id && $0.level == .important && unread($0) }
+        notices.filter { $0.source == id && isUnreadPing($0) }
     }
 
     /// Each session's ping (DESIGN.md §5, T-893): its latest unread one, on the session, which its card, faces and window show.
     func applyPings() {
         var latest: [String: Notice] = [:]
-        for notice in noticeStore.notices where notice.kind == .session && notice.level == .important && unread(notice) {
+        for notice in noticeStore.notices where isUnreadPing(notice) {
             if let id = notice.source, (latest[id]?.at ?? .distantPast) <= notice.at { latest[id] = notice }
         }
         guard !latest.isEmpty || sessions.contains(where: { $0.ping != nil }) else { return }
@@ -359,7 +355,7 @@ extension AppModel {
     /// A session pings the user (`hq ping`, T-893): its unread ping takes the new words in, else a new one; a banner.
     @discardableResult
     func ping(_ text: String, source: String?, links: [String] = []) -> Notice {
-        if source != nil, let index = notices.firstIndex(where: { $0.kind == .session && $0.source == source && $0.level == .important && unread($0) && $0.dueAt == nil }) {
+        if source != nil, let index = notices.firstIndex(where: { $0.source == source && isUnreadPing($0) && $0.dueAt == nil }) {
             var row = notices[index]
             if row.text != text { row.replaced = Array(([row.text] + (row.replaced ?? [])).prefix(Self.replacedKept)) }
             row.text = text
@@ -370,7 +366,7 @@ extension AppModel {
             banner(row)
             return row
         }
-        let row = Notice(kind: .session, level: .important, source: source, text: text, links: links, at: .now)
+        let row = Notice(kind: .session, source: source, text: text, links: links, at: .now)
         notices.append(row)
         banner(row)
         return row
@@ -379,7 +375,7 @@ extension AppModel {
     /// A reminder: away until `due`, then due, with a banner. Every one alike (T-921): stored important, as a ping.
     @discardableResult
     func remind(_ text: String, at due: Date, source: String? = nil, links: [String] = [], project: String? = nil) -> Notice {
-        let row = Notice(kind: .reminder, level: .important, source: source, text: text, links: links, at: .now, dueAt: due, project: project)
+        let row = Notice(kind: .reminder, source: source, text: text, links: links, at: .now, dueAt: due, project: project)
         notices.append(row)
         registerUndo("Add Reminder") { $0.notices.removeAll { $0.id == row.id } }
         scheduleDue()
@@ -409,7 +405,7 @@ extension AppModel {
     func setDone(_ id: Notice.ID, _ done: Bool, by: String = "the reminders") {
         guard let index = notices.firstIndex(where: { $0.id == id }), (notices[index].readAt != nil) != done else { return }
         let before = notices[index]
-        if done, before.level == .important, before.kind == .session {
+        if done, before.kind == .session {
             AppLog.write("ping read by \(by): \(noticeLogName(before))", to: "notices.log")
         }
         notices[index].readAt = done ? .now : nil
@@ -474,7 +470,7 @@ extension AppModel {
         }
         if !fired.isEmpty {
             notices = next
-            for row in fired where row.kind == .reminder || row.level == .important { banner(row) }
+            for row in fired { banner(row) }
         }
         scheduleDue()
     }
@@ -495,7 +491,6 @@ extension AppModel {
 
     func loadNotices() {
         let url = Store.directory.appending(path: Self.noticesFile)
-        let old = Store.directory.appending(path: "notifications.json")
         // No file: nothing yet. A file that doesn't decode, whole or a row of it, goes aside before HQ saves over it.
         if let data = try? Data(contentsOf: url) { // io: ok HQ's own file, once at launch
             let store = try? Self.noticeDecoder.decode(NoticeStore.self, from: data)
@@ -504,47 +499,14 @@ extension AppModel {
                 problem = .movedAside
             }
             if let store { noticeStore = store }
-        } else if let data = try? Data(contentsOf: old), let store = try? Self.noticeDecoder.decode(NoticeStore.self, from: data) { // io: ok once, from v19
-            noticeStore = migrated(store)
-            try? FileManager.default.moveItem(at: old, to: Store.directory.appending(path: "notifications-v19.json")) // io: ok once, at launch
-            saveNoticesSoon()
         }
         // Read pings and done reminders go after two weeks.
         let cutoff = Date.now.addingTimeInterval(-14 * 86_400)
-        noticeStore.notices.removeAll { ($0.readAt ?? .distantFuture) < cutoff || $0.kind == .github }
+        noticeStore.notices.removeAll { ($0.readAt ?? .distantFuture) < cutoff }
         // Review keys outlast the longest lookback, so raising it never repeats a banner.
         let keep = Date.now.addingTimeInterval(-Double(Self.lookbackChoices.max() ?? 30) * 86_400)
         noticeStore.githubEvents = noticeStore.githubEvents.filter { $0.value > keep }
         fireDue()
-    }
-
-    /// v19's notification center, once (T-893): its reminders stay; a session's unread ping of the last day stays its ping;
-    /// a review put Later becomes a reminder on its PR; an unread GitHub row shows on its PR, as new since just before it;
-    /// the rest goes. notices.log says how many of each.
-    func migrated(_ old: NoticeStore) -> NoticeStore {
-        var store = NoticeStore()
-        store.waitsSeenAt = old.waitsSeenAt
-        store.githubEvents = old.githubEvents.filter { $0.key.contains("|review|") }
-        let day = Date.now.addingTimeInterval(-86_400)
-        var marks: [String: Date] = [:]
-        for row in old.notices {
-            switch row.kind {
-            case .reminder where row.readAt == nil: store.notices.append(row)
-            case .session where row.level == .important && row.readAt == nil && row.at > day: store.notices.append(row)
-            case .github where row.readAt == nil: if let url = row.source { marks[url] = min(marks[url] ?? row.at, row.at) }
-            default: break
-            }
-        }
-        for (url, at) in marks where seen[Self.readKey(url)] == nil { seen[Self.readKey(url)] = at.addingTimeInterval(-1) }
-        for (url, until) in old.reviewsLater ?? [:] where until > .now {
-            let reference = GitHubThreads.reference(url) ?? url
-            store.notices.append(Notice(kind: .reminder, level: .update, text: "Review \(reference)", links: [ModalRoute.github(url).selectionKey],
-                                        at: .now, dueAt: until))
-        }
-        let reminders = store.notices.filter { $0.kind == .reminder }.count, pings = store.notices.count - reminders
-        AppLog.write("migrated v19's notifications: \(reminders) reminders, \(pings) pings, \(marks.count) PRs with new comments, "
-                     + "\(old.notices.count - reminders - pings) rows dropped", to: "notices.log")
-        return store
     }
 
     func saveNoticesSoon() {
@@ -620,10 +582,6 @@ extension AppModel {
         case .session:
             let item = session(row.source)
             return Banner(id: row.id.uuidString, title: item?.name ?? "A session", body: body, opens: opens, picture: item.map(sessionPicture))
-        case .github:
-            let item = githubItem(row.source)
-            return Banner(id: row.id.uuidString, title: item?.title ?? row.source.flatMap(GitHubThreads.reference) ?? "GitHub", body: body,
-                          opens: opens, picture: item.map(BannerPicture.review))
         case .reminder:
             return Banner(id: row.id.uuidString, title: "Reminder", body: body, opens: opens,
                           picture: .reminder, reminder: true)
