@@ -2,9 +2,9 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-// swift -O tools/snap-order.swift <one pass> <eight passes>: each page drawn after the page before it, against the eight passes.
+// swift -O tools/snap-order.swift <one pass> <six passes>: each page drawn after the page before it, against the six passes side by side.
 // It differs past 0.25% of its pixels changed by over 32 in a channel: the glass over other test windows changes less.
-let one = CommandLine.arguments[1], eight = CommandLine.arguments[2]
+let one = CommandLine.arguments[1], passes = CommandLine.arguments[2]
 let files = FileManager.default
 let url = URL(fileURLWithPath: one)
 // In the order they were captured: the page before is the one written before.
@@ -29,8 +29,8 @@ func pixels(_ path: String) -> (width: Int, height: Int, bytes: [UInt8])? {
 func compare(_ index: Int) -> String? {
     let name = pages[index], before = index > 0 ? "after " + pages[index - 1].replacingOccurrences(of: ".png", with: "") : "first in its pass"
     guard let a = pixels("\(one)/\(name)") else { return "has an image in one pass that doesn't read" }
-    guard let b = pixels("\(eight)/\(name)") else { return "has no image in the eight passes" }
-    guard a.width == b.width, a.height == b.height else { return "is \(a.width)x\(a.height) in one pass, \(b.width)x\(b.height) in the eight" }
+    guard let b = pixels("\(passes)/\(name)") else { return "has no image in the six passes" }
+    guard a.width == b.width, a.height == b.height else { return "is \(a.width)x\(a.height) in one pass, \(b.width)x\(b.height) in the six" }
     var changed = 0, minX = a.width, minY = a.height, maxX = 0, maxY = 0
     for y in 0..<a.height {
         for x in 0..<a.width {
@@ -45,7 +45,7 @@ func compare(_ index: Int) -> String? {
     let share = Double(changed) / Double(a.width * a.height) * 100
     guard share > 0.25 else { return nil }
     // Points, from the top left: the images are drawn at 2x.
-    return String(format: "draws otherwise %@ than in the eight passes: %.1f%% of its pixels, from %d,%d to %d,%d pt", before, share, minX / 2, minY / 2, maxX / 2, maxY / 2)
+    return String(format: "draws otherwise %@ than in the six passes: %.1f%% of its pixels, from %d,%d to %d,%d pt", before, share, minX / 2, minY / 2, maxX / 2, maxY / 2)
 }
 
 var results = [String?](repeating: nil, count: pages.count)

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Snapshots of every page in light and dark, at 1504 and 756 pt wide, with seed data, on a fresh test store.
-# Usage: tools/snap.sh            all pages, in eight passes side by side
+# Usage: tools/snap.sh            all pages, in six passes side by side
 #        APP_SNAPSHOT_PAGES=sessions,settings tools/snap.sh
 #        SNAP_PASSES=1 tools/snap.sh   one process for all, one pass after another
 #        SNAP_PARTS=3 tools/snap.sh    each width and mode in three passes side by side (two by default)
@@ -32,7 +32,7 @@ pass() {
 }
 
 typeset -a pids names
-if [[ ${SNAP_PASSES:-4} == 1 || -n ${APP_KIT_GALLERY:-} ]]; then
+if [[ ${SNAP_PASSES:-} == 1 || -n ${APP_KIT_GALLERY:-} ]]; then
   pass all ${APP_SNAPSHOT_WIDTHS:-1504,756} ${APP_SNAPSHOT_MODES:-light,dark} 1 & pids+=($!); names+=(all)
 else
   # APP_SNAPSHOT_WIDTHS=1200,756: a pass per width it names (T-901). Each width and mode in SNAP_PARTS passes, every
@@ -72,7 +72,7 @@ if (( ${names[(Ie)order]} )); then
   print -r -- $order
   # Where its sheet's fields were in each run: a field drawn otherwise, a form scrolled (T-1043).
   for page in ${(f)"$(print -r -- $order | sed -nE 's/^SNAPSHOT FAIL ([^ ]+) .*/\1/p')"}; do
-    grep -h "^SNAPSHOT SHEET .*/$page.png:" $shots-*.log | sed "s|^SNAPSHOT SHEET $shots-order/|  one pass: |; s|^SNAPSHOT SHEET $shots/|  eight:    |"
+    grep -h "^SNAPSHOT SHEET .*/$page.png:" $shots-*.log | sed "s|^SNAPSHOT SHEET $shots-order/|  one pass: |; s|^SNAPSHOT SHEET $shots/|  six:      |"
   done
 fi
 exit $failed
