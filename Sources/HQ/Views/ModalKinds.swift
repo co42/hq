@@ -96,7 +96,7 @@ struct TaskModal: View {
                             .uiTestAnchor("modal-title")
                     }
                 }
-                // A story's progress, as on its big card.
+                // A story's progress, as on its header.
                 if !model.taskTree.children(of: id).isEmpty { StorySummary(id: id).frame(height: Metric.storyLine) }
                 HStack(alignment: .firstTextBaseline, spacing: Space.md) {
                     ProjectPicker(project: task.project) { model.setProject(id, $0) }

@@ -21,7 +21,7 @@ extension UITest {
         func shown(_ id: Int) -> String? { age(id).flatMap { $0.isHidden || $0.window == nil ? nil : $0.stringValue } }
         let since = "Doing since " + threeDays.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         await ui.until { shown(story.id) == "3d" && shown(line.id) == "3d" }
-        for (id, name) in [(story.id, "a story's big card"), (line.id, "a one-line card")] {
+        for (id, name) in [(story.id, "a story's header"), (line.id, "a one-line card")] {
             await check("\(name) doing 3 days shows “3d”, its tooltip “\(since)”", shown(id) == "3d" && age(id)?.toolTip == since,
                         "\(shown(id) ?? "hidden") / \(age(id)?.toolTip ?? "no tooltip")")
             await check("\(name): in secondary, at its first line's end, left of its controls and right of the rest", cell(ui, id).map { cell in

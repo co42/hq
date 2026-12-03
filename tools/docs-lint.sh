@@ -43,6 +43,7 @@ retired=(
   'Not Dismissed' 'Active (the inbox)'
   'Show Drafts in Reviews' 'Show Drafts'
   'Waiting for You' 'the Review group'
+  'big card' "a story's header, bare on its tray (T-991)"
   'day line' 'the counts on the section bar (T-963)'
   'A quiet day' 'nothing: the section bar shows what waits (T-963)'
   'Glass background' 'nothing: removed after trying it (T-642)'
