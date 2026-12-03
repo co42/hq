@@ -266,8 +266,6 @@ struct OutlinePlan: Equatable {
     var big: Set<Int> = []
     var cards: [Int: Edges] = [:]
     var trays: [Int: Edges] = [:]
-    /// Blocks whose header sits on its tray's edges, as its sibling cards do (a story's sits its padding inside, as top-level cards do).
-    var flush: Set<Int> = []
     /// After the list's last task, the trays that close.
     var trailing: CGFloat = 0
 
@@ -294,9 +292,7 @@ struct OutlinePlan: Equatable {
                 first = false
                 gap += pending
                 pending = 0
-                // Below a story, a block's header lines up with its siblings, on its tray's edges; its subtasks sit the tray's padding inside it.
-                let nested = depth > top
-                if block && !nested { gap += pad }
+                // A header sits on its tray, its own padding the card's: its content 12 pt in, as every card's (T-991).
                 gaps[id] = gap
                 self.depth[id] = depth
                 guard block else {
@@ -305,10 +301,10 @@ struct OutlinePlan: Equatable {
                 }
                 blocks.insert(id)
                 trays[id] = slot
-                if nested { flush.insert(id) }
-                cards[id] = nested ? slot : Edges(left: slot.left + pad, right: slot.right + pad)
+                cards[id] = slot
                 for kid in kids { visit(kid, depth: depth + 1, slot: Edges(left: slot.left + pad + Metric.subtaskIndent, right: slot.right + pad)) }
-                pending += pad
+                // Under its last subtask, its tray's padding; a folded story's tray ends with its header.
+                if !kids.isEmpty { pending += pad }
             }
             for id in tops { visit(id, depth: top, slot: Edges()) }
             trailing = pending
@@ -441,12 +437,6 @@ final class TaskOutlineView: NSOutlineView {
         return NSRect(x: edges.left, y: top, width: max(cardsRight - edges.left - edges.right, 0), height: max(rect.maxY - top, 0))
     }
 
-    /// The padding left and right inside a task's card.
-    func cardPadding(ofRow row: Int) -> CGFloat {
-        guard let id = (item(atRow: row) as? OutlineNode)?.task, let coordinator else { return Metric.cardPadding }
-        return coordinator.padding(of: id)
-    }
-
     /// Where a card's first line sits, from its top.
     func lineTop(ofRow row: Int) -> CGFloat {
         guard let id = (item(atRow: row) as? OutlineNode)?.task, let coordinator else { return 0 }
@@ -508,7 +498,7 @@ final class TaskOutlineView: NSOutlineView {
     /// The face, in its slot at the card's left, before the status glyph (2026-11-10).
     func faceFrame(ofRow row: Int) -> NSRect? {
         guard let card = cardFrame(ofRow: row) else { return nil }
-        return NSRect(x: card.minX + cardPadding(ofRow: row), y: card.minY, width: Metric.faceRow, height: card.height)
+        return NSRect(x: card.minX + Metric.cardPadding, y: card.minY, width: Metric.faceRow, height: card.height)
     }
 
     /// A task's cells sit in its card: the title's cell over all of it, the face's in its slot at the left.
@@ -520,11 +510,11 @@ final class TaskOutlineView: NSOutlineView {
         guard let card = cardFrame(ofRow: row) else {
             // The new task's card: its plus where a top-level task's glyph sits, its field where the title does.
             if column == 0 { return .zero }
-            let x = Metric.storyTrayPadding + Metric.cardPadding
+            let x = Metric.cardPadding
             return NSRect(x: x, y: frame.minY, width: max(cardsRight - 2 * x, 0), height: frame.height)
         }
         if column == 0, let face = faceFrame(ofRow: row) { return NSRect(x: face.minX, y: frame.minY, width: face.width, height: frame.height) }
-        let pad = cardPadding(ofRow: row)
+        let pad = Metric.cardPadding
         return NSRect(x: card.minX + pad, y: frame.minY, width: max(card.width - 2 * pad, 0), height: frame.height)
     }
 
@@ -712,16 +702,15 @@ final class TaskOutlineView: NSOutlineView {
             if coordinator.plan.blocks.contains(id) {
                 let pad = top ? Metric.storyTrayPadding : Metric.trayPadding
                 let edges = coordinator.plan.tray(of: id)
-                // Under its last row, the trays that close there inside it, then its own padding.
+                // Under its last row, the trays that close there inside it, then its own padding; a folded story's ends with its header.
                 let last = lastRow(under: row)
-                var bottom = rect(ofRow: last).maxY + pad
+                var bottom = rect(ofRow: last).maxY + (last == row ? 0 : pad)
                 var inner = (item(atRow: last) as? OutlineNode)?.task.flatMap(coordinator.model.taskTree.parent(of:))
                 while let block = inner, block != id {
                     if coordinator.plan.blocks.contains(block) { bottom += coordinator.plan.depth[block] == 0 ? Metric.storyTrayPadding : Metric.trayPadding }
                     inner = coordinator.model.taskTree.parent(of: block)
                 }
-                let above = coordinator.plan.flush.contains(id) ? 0 : pad
-                let tray = NSRect(x: edges.left, y: card.minY - above, width: max(cardsRight - edges.left - edges.right, 0), height: bottom - card.minY + above)
+                let tray = NSRect(x: edges.left, y: card.minY, width: max(cardsRight - edges.left - edges.right, 0), height: bottom - card.minY)
                 trays.append(CardShape(rect: tray, radius: top ? Radius.card : Radius.row + 2, kind: .tray, key: "tray:\(id)"))
                 // A block's header, a story's too, sits bare on its tray (T-991); a ring takes its part of the tray, all of it folded.
                 guard let ring else { continue }
@@ -974,12 +963,6 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
 
     /// A story folded, or its filter on: its progress shows under its line (T-962).
     func showsProgress(_ id: Int) -> Bool { isBig(id) && (!snapshot.expandable.contains(id) || model.storyFilter.contains(id)) }
-
-    /// The padding left and right inside a task's card: one for every card; a top-level task with no tray of its own
-    /// takes a story's tray too, so every story's glyph, title and end line up (2026-11-10).
-    func padding(of id: Int) -> CGFloat {
-        Metric.cardPadding + (plan.depth[id] == 0 && !plan.blocks.contains(id) ? Metric.storyTrayPadding : 0)
-    }
 
     /// The longest key among the tasks: the width of every card's key column.
     var longestKey: String { "T-\(model.tasks.lazy.map(\.id).max() ?? 0)" }
@@ -1670,7 +1653,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         if let cached = heights[id], cached.key == key { return line + cached.height }
         // The card's width, less its padding and the face and glyph before the lines under the first.
         let edges = plan.card(of: id)
-        let available = width - edges.left - edges.right - 2 * padding(of: id) - TaskCell.titleX
+        let available = width - edges.left - edges.right - 2 * Metric.cardPadding - TaskCell.titleX
         // Editing, the box grows with its text: never cached.
         if editing { return line + model.descriptionEditorBox + Space.xs + Space.md }
         let height = DescriptionBlock.measure(model: model, id: id, width: max(available, Metric.titleMinimum))
@@ -2431,7 +2414,8 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         guard case .task(let id)? = parent else { return nil }
         let row = outline.row(forItem: node(.task(id)))
         guard row >= 0, let card = outline.cardFrame(ofRow: row) else { return nil }
-        return line(card, x: card.minX + Metric.subtaskIndent, y: card.maxY + Metric.taskGap / 2)
+        let pad = plan.depth[id] == 0 ? Metric.storyTrayPadding : Metric.trayPadding
+        return line(card, x: card.minX + pad + Metric.subtaskIndent, y: card.maxY + Metric.taskGap / 2)
     }
 
     func outlineView(_ outlineView: NSOutlineView, acceptDrop info: NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
