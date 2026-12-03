@@ -1076,6 +1076,8 @@ enum Snapshot {
     static var screenHidden: Bool {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
             || CGDisplayIsAsleep(CGMainDisplayID()) != 0
+            // The test window's own display, often the second screen (T-1041).
+            || NSApp.windows.contains { $0.isVisible && ($0.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { CGDisplayIsAsleep($0) != 0 } == true }
             || !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.ScreenSaver.Engine").isEmpty
     }
 

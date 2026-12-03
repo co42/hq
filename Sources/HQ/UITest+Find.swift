@@ -264,6 +264,8 @@ extension UITest {
         web.pageZoom = 1
         if drawsHidden { web.setValue(true, forKey: "windowOcclusionDetectionEnabled") }
         guard !UITest.skipHidden(name, wasHidden: locked) else { return }
+        // WebKit hid the page itself (on a screen it judges hidden): it paints nothing, so no mark is left to judge (T-1041).
+        if lost.contains(#""visibility":"hidden""#) { return skip(name, because: "WebKit hid the page and paints nothing: \(lost)") }
         await check(name,
                     marked.count == 2 && marked.allSatisfy { $0 > 100 } && stale.isEmpty,
                     "\(stale.count) pixels of old marks, first at \(stale.prefix(3)); marked \(marked); captures held \(seen); \(lost)\(page); \(Snapshot.whyNoCapture(ui.window))")
