@@ -801,9 +801,7 @@ enum Snapshot {
             // A sleeping display gives a capture nothing.
             var activity: IOPMAssertionID = 0
             IOPMAssertionDeclareUserActivity("Snapshots" as CFString, kIOPMUserActiveLocal, &activity)
-            var awake: IOPMAssertionID = 0
-            IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                                        IOPMAssertionLevel(kIOPMAssertionLevelOn), "Snapshots" as CFString, &awake)
+            keepScreenAwake("Snapshots")
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             await until(5) { mainWindow != nil }
             await ready()
@@ -846,8 +844,8 @@ enum Snapshot {
                         await holdRepeating()
                         if page.capture == .sheet, main.attachedSheet == nil { fail("\(path): its sheet never opened") }
                         if goneShown != gone { fail("\(path): its sheet shows This Item Is Gone") }
-                        // WebKit draws nothing while the screen is locked: snap.sh ends with one WARN naming these.
-                        if screenLocked, showsWeb(main) { print("SNAPSHOT BLANK \(path): the screen is locked, its web page drew nothing") }
+                        // WebKit draws nothing while the screen is locked or hidden: snap.sh ends with one WARN naming these.
+                        if screenHidden, showsWeb(main) { print("SNAPSHOT BLANK \(path): the screen is locked or hidden, its web page drew nothing") }
                         switch page.capture {
                         case .window:
                             if env["APP_DEBUG_TOOLBAR"] == "1" { debugToolbar(main, "\(page.name) \(Int(size.width))") }
@@ -1073,9 +1071,19 @@ enum Snapshot {
         }
     }
 
-    /// The user's screen is locked: a window capture fails, or shows its web pages blank, WebKit hiding them.
-    static var screenLocked: Bool {
+    /// The user's screen is locked, asleep or under its screen saver: a window capture fails, or shows its web pages blank,
+    /// WebKit hiding them (T-1041).
+    static var screenHidden: Bool {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+            || CGDisplayIsAsleep(CGMainDisplayID()) != 0
+            || !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.ScreenSaver.Engine").isEmpty
+    }
+
+    /// Keeps the display awake and its screen saver off while a test copy captures windows: a sleeping display gives a capture nothing.
+    static func keepScreenAwake(_ reason: String) {
+        var awake: IOPMAssertionID = 0
+        IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                                    IOPMAssertionLevel(kIOPMAssertionLevelOn), reason as CFString, &awake)
     }
 
     /// A web page shows in the window or its sheet.

@@ -291,11 +291,11 @@ enum UITest {
         print("SKIP \(name): " + (reason ?? (Store.background ? "a background run is never the active app (HQ_FOREGROUND=1 runs it)" : "HQ can't become the active app (is the screen locked?)")))
     }
 
-    /// A check of window pixels, skipped when the screen is locked now or was while it captured: its captures then fail or
+    /// A check of window pixels, skipped when the screen is hidden now or was while it captured: its captures then fail or
     /// show web pages blank, and judge nothing.
-    static func skipLocked(_ name: String, wasLocked: Bool = false) -> Bool {
-        guard wasLocked || Snapshot.screenLocked else { return false }
-        skip(name, because: "the screen is locked: window captures fail, and web pages draw nothing")
+    static func skipHidden(_ name: String, wasHidden: Bool = false) -> Bool {
+        guard wasHidden || Snapshot.screenHidden else { return false }
+        skip(name, because: "the screen is locked, asleep or under its screen saver: window captures fail, and web pages draw nothing")
         return true
     }
 }

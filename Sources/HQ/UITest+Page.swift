@@ -78,9 +78,9 @@ extension UITest {
                 await ui.settle(0.3)
                 // Who waits breathes on its own glass in the toolbar: left out.
                 let faces = ui.anchorFrame("waiting").map { CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height).insetBy(dx: -2, dy: -2) }
-                guard !UITest.skipLocked(name) else { continue }
+                guard !UITest.skipHidden(name) else { continue }
                 guard let capture = await Snapshot.Strip(ui.window, strip), let base = await capture.pixels(except: faces) else {
-                    if !UITest.skipLocked(name) { await check(name, false, "no capture: \(Snapshot.whyNoCapture(ui.window))") }
+                    if !UITest.skipHidden(name) { await check(name, false, "no capture: \(Snapshot.whyNoCapture(ui.window))") }
                     continue
                 }
                 var worst = (count: 0, at: 0, pixels: base), missed = 0
@@ -89,12 +89,12 @@ extension UITest {
                 for step in 1...steps {
                     move(by: 1)
                     await ui.settle(0.05)
-                    locked = locked || Snapshot.screenLocked
+                    locked = locked || Snapshot.screenHidden
                     guard let pixels = await capture.pixels(except: faces) else { missed += 1; continue }
                     let count = base.differing(pixels)
                     if count > worst.count { worst = (count, step, pixels) }
                 }
-                if UITest.skipLocked(name, wasLocked: locked) { continue }
+                if UITest.skipHidden(name, wasHidden: locked) { continue }
                 let reached = (ui.anchorFrame("page-section:\(to.rawValue)")?.maxY ?? 0) - line
                 // Where it changed, and both captures beside the run's store.
                 var changed = ""
@@ -818,8 +818,8 @@ extension UITest {
         await ui.settle(0.5)
         let foot = ui.window.frame.height - ui.window.contentLayoutRect.maxY
         let footName = "at rest the toolbar's foot shows no edge over the sky"
-        let image = Snapshot.screenLocked ? nil : await Snapshot.grab(ui.window)
-        if UITest.skipLocked(footName) {
+        let image = Snapshot.screenHidden ? nil : await Snapshot.grab(ui.window)
+        if UITest.skipHidden(footName) {
             // Nothing to judge.
         } else if let image {
             let above = pixel(image, x: 4, y: foot - 4), below = pixel(image, x: 4, y: foot + 4)
