@@ -25,12 +25,12 @@ extension SelfTest {
         }
 
         /// Its exit within `seconds`, and what it printed.
-        func exit(within seconds: Double) async -> (exited: Bool, printed: String, after: Double) {
+        func exit(within seconds: Double) async -> (launched: Bool, exited: Bool, printed: String, after: Double) {
             let deadline = Date.now.addingTimeInterval(seconds)
             while process.isRunning, Date.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-            guard launched, !process.isRunning else { return (false, "", Date.now.timeIntervalSince(started)) }
+            guard launched, !process.isRunning else { return (launched, false, "", Date.now.timeIntervalSince(started)) }
             let data = output.fileHandleForReading.readDataToEndOfFile()
-            return (true, String(decoding: data, as: UTF8.self), Date.now.timeIntervalSince(started))
+            return (true, true, String(decoding: data, as: UTF8.self), Date.now.timeIntervalSince(started))
         }
     }
 
@@ -216,7 +216,7 @@ extension SelfTest {
             let quitting = await waiter.exit(within: 0.5)
             PromptWaits.shared.resume()
             check("Quit hands every held prompt over: HQ lets it go, its hook keeps waiting for the next HQ (T-990)",
-                  handed && !quitting.exited, "\(quitting)")
+                  quitting.launched && handed && !quitting.exited, "\(quitting)")
             let again = await held(model, id, within: 4)
             check("the hook asks the next HQ again: held again, the session as it was (T-990)",
                   again != nil && again?.id != before.id && model.session(id)?.status.since == since, "\(String(describing: again?.id))")

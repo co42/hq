@@ -5,6 +5,7 @@ import HQKit
 extension UITest {
     /// Typing anywhere on the page never leaves the outline shorter than its rows: the rows below stay.
     static func typingKeepsRows(_ model: AppModel, _ ui: Driver) async {
+        let repairs = OutlineCoordinator.repairs
         // On the large seed, where the page once gave the outline half its rows' height after a search.
         seedLarge(model)
         await ui.settle(3)
@@ -72,7 +73,7 @@ extension UITest {
         await ui.settle(0.6)
         await fits("end")
         await check("typing never leaves the outline shorter than its rows", short.isEmpty, short.prefix(6).joined(separator: "; "))
-        await check("the outline's rows always matched its snapshot", OutlineCoordinator.repairs == 0, "\(OutlineCoordinator.repairs) repairs")
+        await check("the outline's rows always matched its snapshot", OutlineCoordinator.repairs == repairs, "\(OutlineCoordinator.repairs - repairs) repairs")
         model.deleteTasks([parent.id])
         model.showBacklog = false
         await endUndoGroup(model)
