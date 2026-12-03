@@ -33,7 +33,7 @@ extension UITest {
         let object = (try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any]
         let input = ((object?["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any])?["updatedInput"] as? [String: Any]
         await check("Send gives the waiting hook both answers: the typed text whole, both sizes", done.exited
-                    && input?["answers"] as? [String: String] == ["Which **budget**?": "12 3", "Which sizes?": "S, L"], done.printed)
+                    && input?["answers"] as? [String: String] == ["Which **budget**?": "12 3", "Which sizes?": "S, L"], "\(done)")
         await check("the window says Sent with the answers", model.answerNotes[asks] == .sent("12 3 · S, L") && ui.anchor("answer-note-line") != nil)
         await check("the form's keys go with it", model.answerKeys == nil)
         model.closeModal()
@@ -51,7 +51,7 @@ extension UITest {
         var sent = await plan.exit(within: 3)
         var decision = Self.decision(sent.printed)
         await check("Return in the feedback field sends the feedback, not an approval", sent.exited
-                    && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", sent.printed)
+                    && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", "\(sent)")
         await check("the window says the feedback went", model.answerNotes[plans] == .sent("Sent back: Smaller steps") && ui.anchor("answer-approve") == nil)
         plan = SelfTest.Waiter(event)
         await check("a new plan replaces the Sent line with its form", ui.anchor("answer-approve") != nil, within: 3)
@@ -59,7 +59,7 @@ extension UITest {
         sent = await plan.exit(within: 3)
         decision = Self.decision(sent.printed)
         await check("Approve allows the plan in auto mode", sent.exited && decision?["behavior"] as? String == "allow"
-                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto", sent.printed)
+                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto", "\(sent)")
         await check("the window says Approved", model.answerNotes[plans] == .sent("Approved, auto mode"))
         model.closeModal()
 
@@ -75,7 +75,7 @@ extension UITest {
         sent = await request.exit(within: 3)
         decision = Self.decision(sent.printed)
         await check("Always Allow allows it and adds the suggested rule", sent.exited && decision?["behavior"] as? String == "allow"
-                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String == "localSettings", sent.printed)
+                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String == "localSettings", "\(sent)")
         await check("the window says Always allowed", model.answerNotes[runs] == .sent("Always allowed"))
     }
 

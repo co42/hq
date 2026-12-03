@@ -6,16 +6,25 @@ import HQKit
 nonisolated final class PromptWaits: @unchecked Sendable {
     static let shared = PromptWaits()
 
-    private final class Box: @unchecked Sendable {
+    /// One prompt's wait: its connection holds it from the reply on, so an answer that comes first still reaches it.
+    final class Wait: @unchecked Sendable {
+        let id: UUID
         let done = DispatchSemaphore(value: 0)
         var answer: Data?
+
+        init(_ id: UUID) { self.id = id }
     }
 
     private let lock = NSLock()
-    private var boxes: [UUID: Box] = [:]
+    private var boxes: [UUID: Wait] = [:]
 
     func open(_ id: UUID) {
-        lock.withLock { boxes[id] = Box() }
+        lock.withLock { boxes[id] = Wait(id) }
+    }
+
+    /// The wait a connection holds, taken where the prompt opens: on the main thread, before any answer.
+    func claim(_ id: UUID) -> Wait? {
+        lock.withLock { boxes[id] }
     }
 
     /// Hands `answer` (nil: nothing to say) to the waiting hook. False when its connection is gone.
@@ -31,21 +40,23 @@ nonisolated final class PromptWaits: @unchecked Sendable {
 
     /// The prompt a reply to `hq hook --answer` makes the connection wait for.
     static func waitID(in reply: Data) -> UUID? {
-        guard reply.count < 4_096, let object = try? JSONSerialization.jsonObject(with: reply) as? [String: Any],
+        guard reply.count < 4_096, reply.range(of: Data(#""wait""#.utf8)) != nil, let object = try? JSONSerialization.jsonObject(with: reply) as? [String: Any],
               let id = (object["result"] as? [String: Any])?["wait"] as? String else { return nil }
         return UUID(uuidString: id)
     }
 
     /// On the request's own thread: until the answer or a cancel comes, or the hook hangs up (Claude Code killed it:
     /// Esc, No, /exit, its timeout). Returns what to write, nil for nothing.
-    func wait(_ id: UUID, client: Int32, hungUp: @escaping @Sendable () -> Void) -> Data? {
-        guard let box = lock.withLock({ boxes[id] }) else { return nil }
+    func wait(_ box: Wait, client: Int32, hungUp: @escaping @Sendable () -> Void) -> Data? {
         while true {
             if box.done.wait(timeout: .now() + 0.5) == .success { return box.answer }
             var byte: UInt8 = 0
             let peeked = recv(client, &byte, 1, MSG_PEEK | MSG_DONTWAIT)
             if peeked == 0 || (peeked < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
-                guard lock.withLock({ boxes.removeValue(forKey: id) }) != nil else { return box.answer }
+                guard lock.withLock({ boxes.removeValue(forKey: box.id) }) != nil else {
+                    box.done.wait()
+                    return box.answer
+                }
                 hungUp()
                 return nil
             }
