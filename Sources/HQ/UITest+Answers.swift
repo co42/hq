@@ -139,6 +139,64 @@ extension UITest {
         await check("one HQ doesn't hold shows its why line", ui.anchor("answer-unheld") != nil, "\(model.session(runs)?.status.state as Any)", within: 3)
     }
 
+    /// The next prompt of a session answered from its window replaces the Sent line at once, window open or not, with the
+    /// events Claude Code sends: PreToolUse, the held PermissionRequest, PostToolUse once answered.
+    static func answerNext(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55"
+        let question: [String: Any] = ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": false,
+                                                       "options": [["label": "Per upload", "description": ""], ["label": "Per part", "description": ""]]]]]
+        let plan: [String: Any] = ["plan": "# Cache budget\n\n1. Measure"]
+        func hook(_ name: String, _ tool: String, _ input: [String: Any]) {
+            let event: [String: Any] = ["hook_event_name": name, "session_id": asks, "cwd": "/tmp", "tool_name": tool, "tool_input": input]
+            let json = (try? JSONSerialization.data(withJSONObject: event)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+            SelfTest.agent("hook", ["event": json])
+        }
+        func ask(_ tool: String, _ input: [String: Any]) -> SelfTest.Waiter {
+            hook("PreToolUse", tool, input)
+            return SelfTest.Waiter(request(asks, tool, input))
+        }
+        func answer() async {
+            await ui.click(await ui.steadyAnchor("answer-option-1"), inSheet: true)
+            await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        }
+        var waiting = ask("AskUserQuestion", question)
+        await check("HQ holds the first question", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await answer()
+        _ = await waiting.exit(within: 3)
+        hook("PostToolUse", "AskUserQuestion", question)
+        await check("the open window says Sent", ui.anchor("answer-note-line") != nil && model.modal == .session(asks))
+
+        waiting = ask("AskUserQuestion", question)
+        await check("the next question replaces Sent in the open window at once", ui.anchor("answer-question-0") != nil && ui.anchor("answer-note-line") == nil,
+                    "\(String(describing: model.answerNotes[asks])), \(String(describing: model.session(asks)?.status.state)), held \(model.prompt(of: asks)?.kind as Any)", within: 2)
+        await check("its card waits on the user", model.session(asks)?.status.needsYou == true)
+        model.answerNotes[asks] = .sent("Per upload")
+        await check("a held prompt shows over a Sent line left behind", ui.anchor("answer-question-0") != nil && ui.anchor("answer-note-line") == nil)
+        model.answerNotes[asks] = nil
+        await answer()
+        _ = await waiting.exit(within: 3)
+        hook("PostToolUse", "AskUserQuestion", question)
+
+        waiting = ask("ExitPlanMode", plan)
+        await check("a plan after a question replaces Sent at once", ui.anchor("answer-approve") != nil && ui.anchor("answer-note-line") == nil,
+                    "\(String(describing: model.answerNotes[asks])), \(String(describing: model.session(asks)?.status.state)), held \(model.prompt(of: asks)?.kind as Any)", within: 2)
+        await check("its card waits on the plan", model.session(asks)?.status.state == .waiting(.plan))
+        await ui.click(await ui.steadyAnchor("answer-approve"), inSheet: true)
+        _ = await waiting.exit(within: 3)
+        hook("PostToolUse", "ExitPlanMode", plan)
+
+        // Window closed: the next one is held, its card waits, and its face opens the window on it.
+        model.closeModal()
+        waiting = ask("AskUserQuestion", question)
+        await check("the next question, window closed, is held and its card waits",
+                    model.prompt(of: asks) != nil && model.session(asks)?.status.needsYou == true, within: 3)
+        _ = model.openAnswer(asks)
+        await check("its window opens on the new form, not Sent", ui.anchor("answer-question-0") != nil && ui.anchor("answer-note-line") == nil, within: 2)
+        if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
+        _ = await waiting.exit(within: 3)
+    }
+
     /// A long question and a long plan: their bodies scroll in the form, the buttons stay in the window.
     static func answerScroll(_ model: AppModel, _ ui: Driver) async {
         let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"

@@ -139,9 +139,13 @@ extension AppModel {
         guard let item = session(event.sessionID), item.isRunning, case .waiting = item.status.state,
               let prompt = PendingPrompt(event: json, kinds: Self.answerable) else { return nil }
         // A new request from the same thread: the one before it was answered or dropped.
-        for old in prompts where old.sessionID == prompt.sessionID && old.agentID == prompt.agentID { dropPrompt(old.id) }
+        for old in prompts where old.sessionID == prompt.sessionID && old.agentID == prompt.agentID { dropPrompt(old.id, why: "a new one replaces it") }
         PromptWaits.shared.open(prompt.id)
         prompts.append(prompt)
+        // Its form replaces the line of the one answered before, whatever events came between.
+        if answerNotes.removeValue(forKey: prompt.sessionID) != nil {
+            AppLog.write("answers: \(item.name) still showed Sent as \(prompt.id.uuidString.prefix(8)) came", to: "sessions.log")
+        }
         AppLog.write("answers: \(item.name) waits on \(prompt.kind.rawValue) \(prompt.id.uuidString.prefix(8)) (\(prompt.toolName))", to: "sessions.log")
         return prompt.id
     }
@@ -172,8 +176,13 @@ extension AppModel {
     }
 
     /// Ends a wait without an answer: its hook exits with nothing and the terminal's dialog stays the way.
-    func dropPrompt(_ id: UUID) {
+    func dropPrompt(_ id: UUID, why: String = "dropped") {
+        guard let prompt = prompts.first(where: { $0.id == id }) else {
+            PromptWaits.shared.finish(id, with: nil)
+            return
+        }
         prompts.removeAll { $0.id == id }
+        AppLog.write("answers: \(why), \(prompt.kind.rawValue) \(id.uuidString.prefix(8)) let go", to: "sessions.log")
         PromptWaits.shared.finish(id, with: nil)
     }
 
@@ -191,7 +200,7 @@ extension AppModel {
         for prompt in prompts where prompt.sessionID == item.id {
             let ran = ["PostToolUse", "PostToolUseFailure"].contains(event?.name ?? "")
                 && event?.toolName == prompt.toolName && event?.agentID == prompt.agentID
-            if !waiting || ran { dropPrompt(prompt.id) }
+            if !waiting || ran { dropPrompt(prompt.id, why: ran ? "it ran, answered in the terminal" : "its session no longer waits") }
         }
     }
 }

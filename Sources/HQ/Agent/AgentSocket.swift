@@ -136,7 +136,7 @@ nonisolated enum AgentSocket {
         // `hq hook --answer`: this connection, on its own thread, holds until the user answers or the wait ends.
         if let id = PromptWaits.waitID(in: reply) {
             let answer = PromptWaits.shared.wait(id, client: client) {
-                DispatchQueue.main.async { MainActor.assumeIsolated { AgentRouter.model?.dropPrompt(id) } }
+                DispatchQueue.main.async { MainActor.assumeIsolated { AgentRouter.model?.dropPrompt(id, why: "its hook hung up") } }
             }
             if let answer { write(client, answer + Data("\n".utf8)) }
         }
