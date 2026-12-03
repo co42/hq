@@ -1004,7 +1004,7 @@ enum SelfTest {
             check("a backlog task turned doing is doing, in its place", model.task(id)?.status == .doing)
             check("task move doing names the subtasks still todo", (moved["next"] as? String)?.contains("\(sub["id"] as? String ?? "?") Its first part") == true,
                   "\(moved["next"] ?? "none")")
-            if let artifact = model.artifacts.first {
+            if let artifact = require("an artifact", model.artifacts.first) {
                 agent("task link", ["task": key, "item": artifact.id.absoluteString])
                 check("task link with an artifact's URL links the artifact", model.outputs(ofTask: id).contains(.artifact(artifact.id))
                       && model.task(id)?.links.isEmpty == true)
@@ -1183,7 +1183,7 @@ enum SelfTest {
         check("an image alone is drawn, `![[picture.png]]` too; `![[Note]]` is a card that opens it",
               kinds == ["image https://example.com/chart.png A chart", "image hq-note:diagram.png diagram.png", "embed Retry budget plan"], "\(kinds)")
         // A task key and an HQ file's [[link]] open over what's open, Back returning (T-368 item 6).
-        if model.tasks.count >= 2, let note = model.files.first ?? model.addFile(title: "Linked note") {
+        if let note = require("two tasks and a note to link", model.tasks.count >= 2 ? model.files.first ?? model.addFile(title: "Linked note") : nil) {
             let (first, second) = (model.tasks[0].id, model.tasks[1].id)
             model.open(.task(first))
             let key = model.openMarkdownLink(URL(string: "\(Markdown.taskScheme):\(second)")!)
@@ -1220,8 +1220,8 @@ enum SelfTest {
         check("Blocked and blocked by go to the notes' front matter", (blocked["blocked"] as? Bool) == true
               && blockedNote.contains("blocked: true") && blockedNote.contains("blocked_reason: Waiting on a decision")
               && note.contains("blocked_by: [\(other.key)]"), note + blockedNote)
-        if let path = model.task(task.id)?.path, let read = Vault.task(at: URL(fileURLWithPath: path), modified: .now),
-           let path2 = model.task(other.id)?.path, let read2 = Vault.task(at: URL(fileURLWithPath: path2), modified: .now) {
+        if let path = require("the task's note", model.task(task.id)?.path), let read = require("the task read back", Vault.task(at: URL(fileURLWithPath: path), modified: .now)),
+           let path2 = require("the other task's note", model.task(other.id)?.path), let read2 = require("the other task read back", Vault.task(at: URL(fileURLWithPath: path2), modified: .now)) {
             check("the notes read back as written", read.blockedBy == [other.id] && read2.blocked && read2.blockedReason == "Waiting on a decision")
         }
         check("a task blocked by a Blocked one is held, and says so", model.taskFlow.state(task.id) == .blockedBy
@@ -1238,7 +1238,7 @@ enum SelfTest {
         _ = agent("task unlink", ["task": task.key, "blocked-by": other.key])
         check("task unlink --blocked-by takes the link off", model.task(task.id)?.blockedBy.isEmpty == true)
         model.setStatus(other.id, .todo)
-        if let old = model.addFile(title: "Older note"), let pinned = model.addFile(title: "Pinned note") {
+        if let old = require("a note titled Older note", model.addFile(title: "Older note")), let pinned = require("a note titled Pinned note", model.addFile(title: "Pinned note")) {
             model.setFileLabels(pinned.id, project: .some("Registry"), tags: ["#perf", "perf"])
             model.setFileLabels(pinned.id, pinned: true)
             model.flushNoteWrites()
@@ -1264,7 +1264,7 @@ enum SelfTest {
               && (projectLinked["repos"] as? [String]) == ["acme/registry", "acme/image-sync"], "\(projectLinked)")
         check("ls projects lists it", ((agent("ls", ["kind": "projects"])["projects"] as? [JSONObject]) ?? []).contains { $0["name"] as? String == "Registry" })
         model.setProject(task.id, "Registry")
-        if let sub = model.addSubtask(to: task.id, title: "Part") {
+        if let sub = require("a task titled Part", model.addSubtask(to: task.id, title: "Part")) {
             model.beginStart(task: sub.id)
             check("Start Session on a subtask starts in its parent's project's folder",
                   model.startDraft?.folder == (folder as NSString).abbreviatingWithTildeInPath || model.startDraft?.folder == folder, model.startDraft?.folder ?? "-")
@@ -1274,7 +1274,7 @@ enum SelfTest {
         check("a PR's repository finds its project", model.project(ofRepo: "Acme/image-sync") == "Registry")
         model.setLinks("Registry", folder: .some(nil), repos: [])
         // task show: the tasks it's part of, its subtasks and what's linked, in JSON and as text.
-        if let middle = model.addSubtask(to: task.id, title: "Middle"), let leaf = model.addSubtask(to: middle.id, title: "Leaf") {
+        if let middle = require("a task titled Middle", model.addSubtask(to: task.id, title: "Middle")), let leaf = require("a task titled Leaf", model.addSubtask(to: middle.id, title: "Leaf")) {
             model.link(task: middle.id, url: URL(string: "https://github.com/acme/registry/pull/9")!)
             let shown = agent("task show", ["task": middle.key])
             let parents = (shown["parents"] as? [JSONObject])?.compactMap { $0["id"] as? String }
@@ -1288,7 +1288,7 @@ enum SelfTest {
             model.deleteTasks([middle.id])
         }
         // A deleted task's id isn't given again while a file still names it: a new task inherits nothing.
-        if let gone = model.addTask(status: .todo, title: "Gone soon"), let file = model.addFile(title: "Notes on what went", task: gone.id) {
+        if let gone = require("a task titled Gone soon", model.addTask(status: .todo, title: "Gone soon")), let file = require("a note titled Notes on what went", model.addFile(title: "Notes on what went", task: gone.id)) {
             model.deleteTasks([gone.id])
             let named = model.files.first { $0.id == file.id }?.tasks ?? []
             let expected = model.nextTaskID
@@ -1487,7 +1487,7 @@ enum SelfTest {
         model.notices.removeAll { $0.id == ping.id || $0.id == otherPing.id }
         model.sessions.removeAll { $0.id.hasPrefix("look-") }
         // A task added below one with a project takes it; a first child has it from its parent.
-        if let above = model.addTask(status: .todo, title: "Above") {
+        if let above = require("a task titled Above", model.addTask(status: .todo, title: "Above")) {
             model.setProject(above.id, "Registry")
             let below = model.addTask(after: above.id)
             check("a task added below one with a project takes its project", below?.project == "Registry", "\(String(describing: below?.project))")
@@ -1517,15 +1517,15 @@ enum SelfTest {
         model.removeArtifact(elsewhere.id)
         check("Remove from HQ takes an artifact off the list", !model.artifacts.contains { $0.id == elsewhere.id })
         // Link to Task…'s finder: a number finds its task first, words find titles.
-        if let found = model.addTask(status: .todo, title: "Findable widget") {
+        if let found = require("a task titled Findable widget", model.addTask(status: .todo, title: "Findable widget")) {
             check("the task finder finds a task by its number and by its title",
                   TaskFinder.matches(model, query: "\(found.id)").first?.id == found.id
                   && TaskFinder.matches(model, query: "findable").contains { $0.id == found.id })
             model.deleteTasks([found.id])
         }
         // A search shows the tasks whose title has it, and their parents: not their siblings.
-        if let parent = model.addTask(status: .todo, title: "Searchable parent"), let hit = model.addSubtask(to: parent.id, title: "Needle here"),
-           model.addSubtask(to: parent.id, title: "Hay") != nil {
+        if let parent = require("a task titled Searchable parent", model.addTask(status: .todo, title: "Searchable parent")), let hit = require("a task titled Needle here", model.addSubtask(to: parent.id, title: "Needle here")),
+           require("a task titled Hay", model.addSubtask(to: parent.id, title: "Hay")) != nil {
             model.taskSearch = "needle"
             let snapshot = OutlineSnapshot.make(model)
             check("a search shows the tasks that match and their parents, not their siblings",
@@ -1544,10 +1544,10 @@ enum SelfTest {
         }
         // The Backlog and Done toggles (T-471): each hides its tasks at every level, a backlog one with all under it; a done
         // task with an open one under it stays.
-        if let open = model.addTask(status: .todo, title: "Open now"), let openDone = model.addSubtask(to: open.id, title: "Done here"),
-           let openLater = model.addSubtask(to: open.id, title: "Later here"),
-           let later = model.addTask(status: .backlog, title: "A story for later"), let laterStep = model.addSubtask(to: later.id, title: "Its step"),
-           let finished = model.addTask(status: .todo, title: "Finished, but not all"), let leftover = model.addSubtask(to: finished.id, title: "Left over") {
+        if let open = require("a task titled Open now", model.addTask(status: .todo, title: "Open now")), let openDone = require("a task titled Done here", model.addSubtask(to: open.id, title: "Done here")),
+           let openLater = require("a task titled Later here", model.addSubtask(to: open.id, title: "Later here")),
+           let later = require("a task titled A story for later", model.addTask(status: .backlog, title: "A story for later")), let laterStep = require("a task titled Its step", model.addSubtask(to: later.id, title: "Its step")),
+           let finished = require("a task titled Finished, but not all", model.addTask(status: .todo, title: "Finished, but not all")), let leftover = require("a task titled Left over", model.addSubtask(to: finished.id, title: "Left over")) {
             model.setStatus(openDone.id, .done)
             model.setStatus(openLater.id, .backlog)
             model.setStatus(finished.id, .done)
@@ -1571,7 +1571,7 @@ enum SelfTest {
             model.deleteTasks([open.id, later.id, finished.id])
         }
         // --parent moves a task under another, or out to the top.
-        if let child = model.addTask(status: .todo, title: "Child") {
+        if let child = require("a task titled Child", model.addTask(status: .todo, title: "Child")) {
             let moved = agent("task edit", ["task": child.key, "parent": task.key])
             check("task edit --parent makes it the last subtask", model.taskTree.parent(of: child.id) == task.id && model.taskTree.children(of: task.id).last == child.id,
                   "\(moved)")
