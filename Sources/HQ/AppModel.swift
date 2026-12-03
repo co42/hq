@@ -675,6 +675,8 @@ final class AppModel {
         KitType.resetFonts()
         clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect().sink { [weak self] date in
             MainActor.assumeIsolated {
+                // A test copy's timing check measures its own steps only.
+                guard !Stall.measuring else { return }
                 self?.settleActivity()
                 self?.now = date
                 // Every 10 minutes, a newer Claude Code (T-454).

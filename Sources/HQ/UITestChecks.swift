@@ -3158,6 +3158,8 @@ extension UITest {
 final class Stall {
     private var last = CACurrentMediaTime()
     private var worst = 0.0
+    /// While a measure runs: the model's clock skips its tick, which refreshes every row (T-993).
+    static private(set) var measuring = false
 
     /// A budget in ms, held on a release build run alone; a debug build (check.sh --fast) has half again, and so has a
     /// run beside the snapshots and the self-test (check.sh sets UITEST_BESIDE), which share its CPU.
@@ -3200,7 +3202,11 @@ final class Stall {
     }
 
     static func measure(_ steps: [() -> Void], gap: Double = 0.08) async -> Result {
+        // After the store's first prune, 10 s after launch, which refreshes the page.
+        for _ in 0..<150 where LaunchLog.times["pruned"] == nil { try? await Task.sleep(for: .milliseconds(100)) }
         let stall = Stall()
+        measuring = true
+        defer { measuring = false }
         let timer = Timer(timeInterval: 0.002, repeats: true) { _ in MainActor.assumeIsolated { stall.tick() } }
         RunLoop.main.add(timer, forMode: .common)
         try? await Task.sleep(for: .seconds(0.05))
