@@ -356,7 +356,7 @@ enum AgentCommands {
                               .init(name: "effort", help: "low, medium, high, xhigh or max (default: its role's, else Claude Code's own)"),
                               .init(name: "parent", help: "the session it starts under: its id (6 characters or more) or name; none: the top level (default: this session)"),
                               .init(name: "beside", kind: .boolean, help: "at this session's level, under the session that started it: a handoff to a fresh session"),
-                              .init(name: "history", help: "a session whose conversation it starts with: its id or name"),
+                              .init(name: "history", help: "a session whose conversation it starts with: its id or name; a cleared id, the conversation before /clear"),
                               .init(name: "cwd", help: "its directory (default: the --history session's, else the --pr repository's clone, else this session's, else the current one)"),
                               .init(name: "pr", help: "a GitHub PR address: the session starts linked to it, its face on the PR's row, as Start Review Session does (default message: review it)"),
                               .init(name: "message", help: "its first message, markdown; - reads stdin (default: one that sends it to the task)")],
@@ -393,6 +393,9 @@ enum AgentCommands {
             }
             var json = session.agentJSON(model)
             if session.id == args.string(sessionArg) { json["thisSession"] = true }
+            if let live = model.continuing(session.id) {
+                AgentRouter.warn("\(session.id.prefix(8)) was cleared: “\(live.name)” goes on as \(live.id.prefix(8))")
+            }
             return json
         },
         AgentCommand(name: "session close", summary: "Close a session you started, or one of theirs, as Close Session does in HQ: its input emptied, /exit typed in its "
@@ -406,9 +409,9 @@ enum AgentCommands {
         },
         AgentCommand(name: "session clear", summary: "Clear the conversation of a session you started, or one of theirs, as Clear Conversation does in HQ: "
                         + "its input emptied and /clear typed at its prompt. It goes on under a new id on the same card, with its name, role, team and "
-                        + "tasks not done; the conversation before stays out of Closed Sessions, where a search finds it. Only at its prompt: one that works or waits on the user is refused. One whose terminal runs another session's Claude too: HQ types nothing there.",
+                        + "tasks not done: the command waits for that id (10 s at most) and prints it, and the old id still names the session going on. The conversation before stays out of Closed Sessions, where a search finds it. Only at its prompt: one that works or waits on the user is refused. One whose terminal runs another session's Claude too: HQ types nothing there.",
                      params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name: a session under this one")],
-                     example: "hq session clear 41ccc6", output: sessionOutput + "; note") { args, model in
+                     example: "hq session clear 41ccc6", output: sessionOutput + "; note, clearing") { args, model in
             try clearSessionCommand(args, model)
         },
         AgentCommand(name: "session resume", summary: "Resume a closed session you started, or one of theirs, as Resume does in HQ: claude --resume in a new tab of "
@@ -700,7 +703,7 @@ enum AgentCommands {
     static let taskOutput = "{id, title, status, project, parent, tags, links, related, sessions, state, flow, blocked, blockedReason, blockedBy, after, modified}"
     static let fileOutput = "{name, title, path, modified, tasks}"
     static let noticeOutput = "{id, state (ping, read, due, later, done), level, kind, text, at, due, when, read, source, links: [{kind, title, id | name | url}]}"
-    static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, role, parent, links, model, effort, context, backgroundTasks, keptRunning, thisSession}"
+    static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, continuedAs, role, parent, links, model, effort, context, backgroundTasks, keptRunning, thisSession}"
 
     /// What each session last read of each description, as a digest: `task edit --body` refuses to write over a newer one.
     private static var reads: [String: [Int: Int]] = [:]
@@ -848,6 +851,7 @@ extension SessionItem {
             json["closed"] = true
             json["closedAt"] = JSON.date(closedAt)
         }
+        if let live = model.continuing(id) { json["continuedAs"] = live.id }
         if let role = model.role(named: role) { json["role"] = role.name }
         if let parent = model.parentSession(of: id) { json["parent"] = parent.id }
         if !links.isEmpty { json["links"] = links }

@@ -338,6 +338,12 @@ extension AppModel {
         return sessions.filter { $0.cardID == item.cardID && $0.isRunning && $0.started > item.started }.max { $0.started < $1.started }?.id ?? id
     }
 
+    /// The session going on after /clear ended this one, nil while it runs or when nothing continues it.
+    func continuing(_ id: SessionItem.ID) -> SessionItem? {
+        let current = currentID(of: id)
+        return current == id ? nil : session(current)
+    }
+
     func currentPlace(_ place: SessionPlace) -> SessionPlace {
         SessionPlace(parent: place.parent.map(currentID), before: place.before.map(currentID), after: place.after.map(currentID))
     }
