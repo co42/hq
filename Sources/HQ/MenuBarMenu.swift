@@ -75,14 +75,17 @@ extension AppModel {
     /// The running sessions in Focus ▸'s order.
     var menuBarSessions: [SessionItem] { menuBarRows.map(\.session).filter(\.isRunning) }
 
-    /// Restart HQ (T-336): it quits, and a small shell opens it again once this process is gone (giving up after a minute,
-    /// should the quit be cancelled). Test runs only count it.
-    /// Before HQ quits: the editors' text by their rule, the open sheet closed, every prompt HQ holds let go (its hook
-    /// exits with nothing, the terminal answers), and the notifications, seen marks and sessions changed in the last second.
+    /// Before HQ quits: the editors' text by their rule, the open sheet closed, every prompt HQ holds handed to the next HQ
+    /// (its hook asks it again; the terminal's dialog stays up), and the notifications, seen marks and sessions changed in
+    /// the last second.
     func saveForQuit() {
         window?.makeFirstResponder(nil)
         editingDescription = nil
-        for prompt in prompts { dropPrompt(prompt.id, why: "HQ quits") }
+        for prompt in prompts {
+            AppLog.write("answers: HQ quits, \(prompt.kind.rawValue) \(prompt.id.uuidString.prefix(8)) handed to the next HQ", to: "sessions.log")
+        }
+        prompts.removeAll()
+        PromptWaits.shared.handOver(within: 0.5)
         closeModal()
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         saveNoticesNow()
@@ -90,6 +93,8 @@ extension AppModel {
         saveSessionsNow()
     }
 
+    /// Restart HQ (T-336): it quits, and a small shell opens it again once this process is gone (giving up after a minute,
+    /// should the quit be cancelled). Test runs only count it.
     func restart() {
         guard !Store.isOverridden else { return restarts += 1 }
         let process = Process()

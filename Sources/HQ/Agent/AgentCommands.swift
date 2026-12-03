@@ -449,7 +449,8 @@ enum AgentCommands {
                               .init(name: "tty", help: "Claude's terminal, added by the CLI"),
                               .init(name: "ghostty", kind: .boolean, help: "true when Claude runs in Ghostty, added by the CLI"),
                               .init(name: "at", help: "when it happened (ISO 8601), for an event HQ replays after being off"),
-                              .init(name: "answer", kind: .boolean, help: "a PermissionRequest HQ may answer: the reply says which prompt the connection waits for, and it waits for the user's answer")],
+                              .init(name: "answer", kind: .boolean, help: "a PermissionRequest HQ may answer: the reply says which prompt the connection waits for, and it waits for the user's answer"),
+                              .init(name: "again", kind: .boolean, help: "with answer: the same request again, after the HQ that held it quit; held again only while its session still waits")],
                      example: "echo '{\"hook_event_name\":\"Stop\",\"session_id\":\"…\"}' | hq hook", output: "{received, context (SessionStart)}") { args, model in
             model.lastHookEvent = .now
             guard let json = args.string("event"),
@@ -458,10 +459,14 @@ enum AgentCommands {
                 return ["received": false]
             }
             event.at = args.string("at").flatMap { try? Date($0, strategy: .iso8601) }
+            let answers = try args.bool("answer") == true
+            // Asked again after a restart: the session's state is already the store's, only the prompt comes back.
+            if answers, try args.bool("again") == true {
+                return model.openPrompt(Data(json.utf8), for: event, again: true).map { ["received": true, "wait": $0.uuidString] } ?? ["received": true]
+            }
             model.receive(event)
             // SessionStart's stdout reaches Claude: a short note on what it works on.
             if event.name == "SessionStart" { return ["received": true, "context": model.startContext(event.sessionID)] }
-            let answers = try args.bool("answer") == true
             if answers, event.at == nil, let id = model.openPrompt(Data(json.utf8), for: event) {
                 model.unheld[event.sessionID] = nil
                 return ["received": true, "wait": id.uuidString]

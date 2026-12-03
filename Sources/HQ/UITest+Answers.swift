@@ -77,6 +77,26 @@ extension UITest {
         await check("Always Allow allows it and adds the suggested rule", sent.exited && decision?["behavior"] as? String == "allow"
                     && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String == "localSettings", "\(sent)")
         await check("the window says Always allowed", model.answerNotes[runs] == .sent("Always allowed"))
+
+        // A folder alone still offers Always Allow, saying what it allows; Allow, Switch to Auto Mode outside auto mode (T-990).
+        let folders = #"[{"type":"addDirectories","directories":["/Users/me"],"destination":"session"}]"#
+        func loop(_ mode: String) -> String {
+            #"{"hook_event_name":"PermissionRequest","session_id":"\#(runs)","cwd":"/tmp","permission_mode":"\#(mode)","tool_name":"Bash","tool_input":{"command":"for f in ~/a ~/b; do [ -e \"$f\" ]; done"},"permission_suggestions":\#(folders)}"#
+        }
+        let outside = SelfTest.Waiter(loop("default"))
+        await check("a loop over files in a folder outside the project offers Always Allow, saying it allows access to it",
+                    model.prompt(of: runs)?.allows == "access to /Users/me" && ui.anchor("answer-always") != nil && ui.anchor("answer-allows") != nil, within: 3)
+        await ui.click(await ui.steadyAnchor("answer-allow-auto"), inSheet: true)
+        sent = await outside.exit(within: 3)
+        decision = Self.decision(sent.printed)
+        await check("Allow, Switch to Auto Mode allows it and sets the session's mode to auto", sent.exited && decision?["behavior"] as? String == "allow"
+                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto", "\(sent)")
+        await check("the window says Allowed, auto mode", model.answerNotes[runs] == .sent("Allowed, auto mode"))
+        let inAuto = SelfTest.Waiter(loop("auto"))
+        await check("a session already in auto mode is offered no switch to it",
+                    ui.anchor("answer-allow") != nil && ui.anchor("answer-allow-auto") == nil && model.prompt(of: runs)?.mode == "auto", within: 3)
+        await ui.click(await ui.steadyAnchor("answer-allow"), inSheet: true)
+        _ = await inAuto.exit(within: 3)
     }
 
     /// Escape steps back one layer at a time: out of a field, back a question, then the modal closes, the prompt still held;
@@ -137,6 +157,12 @@ extension UITest {
         }
         model.open(.session(runs))
         await check("one HQ doesn't hold shows its why line", ui.anchor("answer-unheld") != nil, "\(model.session(runs)?.status.state as Any)", within: 3)
+        // Just launched, a prompt the last HQ held may come back: no line sends it to the terminal until then (T-990).
+        model.awaitsHandOver = true
+        await ui.settle()
+        await check("just launched, a waiting session HQ doesn't hold yet shows no terminal line", ui.anchor("answer-unheld") == nil)
+        model.awaitsHandOver = false
+        await check("then its why line shows", ui.anchor("answer-unheld") != nil, within: 3)
     }
 
     /// The next prompt of a session answered from its window replaces the Sent line at once, window open or not, with the
@@ -317,7 +343,7 @@ extension UITest {
         _ = await asking.exit(within: 3)
     }
 
-    /// HQ quits at once with an answered form open and another prompt waiting; the waiting hook exits with nothing.
+    /// HQ quits at once with an answered form open and another prompt waiting, handed to the next HQ.
     static func answerQuit(_ model: AppModel, _ ui: Driver) async {
         let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"
         let question: [String: Any] = ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": false,

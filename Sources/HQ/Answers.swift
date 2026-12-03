@@ -10,6 +10,8 @@ nonisolated final class PromptWaits: @unchecked Sendable {
     final class Wait: @unchecked Sendable {
         let id: UUID
         let done = DispatchSemaphore(value: 0)
+        /// Its connection wrote what it had to say, or found its hook gone.
+        let written = DispatchSemaphore(value: 0)
         var answer: Data?
 
         init(_ id: UUID) { self.id = id }
@@ -17,9 +19,42 @@ nonisolated final class PromptWaits: @unchecked Sendable {
 
     private let lock = NSLock()
     private var boxes: [UUID: Wait] = [:]
+    /// HQ quits: a prompt asked now is handed over at once.
+    private var quitting = false
 
     func open(_ id: UUID) {
-        lock.withLock { boxes[id] = Wait(id) }
+        lock.withLock {
+            let box = Wait(id)
+            if quitting {
+                box.answer = Self.handOverLine
+                box.done.signal()
+            }
+            boxes[id] = box
+        }
+    }
+
+    /// What a waiting hook reads as "HQ quits, ask the next one": an empty line.
+    static let handOverLine = Data()
+
+    /// HQ quits: every waiting hook gets the hand-over line, and one asked from now on too. Returns once each was
+    /// written, at most `within` seconds.
+    func handOver(within seconds: TimeInterval) {
+        let all = lock.withLock {
+            quitting = true
+            defer { boxes.removeAll() }
+            return Array(boxes.values)
+        }
+        for box in all {
+            box.answer = Self.handOverLine
+            box.done.signal()
+        }
+        let deadline = DispatchTime.now() + seconds
+        for box in all { _ = box.written.wait(timeout: deadline) }
+    }
+
+    /// A test run goes on after its quit: prompts are held again.
+    func resume() {
+        lock.withLock { quitting = false }
     }
 
     /// The wait a connection holds, taken where the prompt opens: on the main thread, before any answer.
@@ -135,6 +170,7 @@ extension PromptAnswer {
         case .approve(.default): "approve default"
         case .feedback: "feedback"
         case .allow: "allow"
+        case .allowAuto: "allow, auto mode"
         case .alwaysAllow: "always allow"
         case .deny(let reason): reason == nil ? "deny" : "deny with a reason"
         }
@@ -149,6 +185,7 @@ extension PromptAnswer {
         case .approve(.default): "Approved, asking before edits"
         case .feedback(let text): "Sent back: \(text)"
         case .allow: "Allowed"
+        case .allowAuto: "Allowed, auto mode"
         case .alwaysAllow: "Always allowed"
         case .deny(let reason): reason.map { "Denied: \($0)" } ?? "Denied"
         }
@@ -160,9 +197,13 @@ extension AppModel {
     static let answerable: Set<PendingPrompt.Kind> = [.question, .plan, .permission]
 
     /// A PermissionRequest from `hq hook --answer`: HQ holds it when it can answer it. Its id, nil to let the terminal answer.
-    func openPrompt(_ json: Data, for event: HookEvent) -> UUID? {
+    /// `again`: the HQ that held it quit, and its hook asks this one.
+    func openPrompt(_ json: Data, for event: HookEvent, again: Bool = false) -> UUID? {
         guard let item = session(event.sessionID), item.isRunning, case .waiting = item.status.state,
-              let prompt = PendingPrompt(event: json, kinds: Self.answerable) else { return nil }
+              let prompt = PendingPrompt(event: json, kinds: Self.answerable) else {
+            if again { AppLog.write("answers: a prompt held before a restart came back, its session no longer waits", to: "sessions.log") }
+            return nil
+        }
         // A new request from the same thread: the one before it was answered or dropped.
         for old in prompts where old.sessionID == prompt.sessionID && old.agentID == prompt.agentID { dropPrompt(old.id, why: "a new one replaces it") }
         PromptWaits.shared.open(prompt.id)
@@ -171,8 +212,14 @@ extension AppModel {
         if answerNotes.removeValue(forKey: prompt.sessionID) != nil {
             AppLog.write("answers: \(item.name) still showed Sent as \(prompt.id.uuidString.prefix(8)) came", to: "sessions.log")
         }
-        AppLog.write("answers: \(item.name) waits on \(prompt.kind.rawValue) \(prompt.id.uuidString.prefix(8)) (\(prompt.toolName))", to: "sessions.log")
+        let held = again ? "held again after a restart:" : "waits on"
+        AppLog.write("answers: \(item.name) \(held) \(prompt.kind.rawValue) \(prompt.id.uuidString.prefix(8)) (\(prompt.toolName)\(prompt.kind == .permission ? Self.suggests(prompt) : ""))", to: "sessions.log")
         return prompt.id
+    }
+
+    /// "; mode default, suggests addDirectories, addRules": what Always Allow and the auto mode switch were built from.
+    private static func suggests(_ prompt: PendingPrompt) -> String {
+        "; mode \(prompt.mode ?? "unknown"), suggests \(prompt.suggested.isEmpty ? "nothing" : prompt.suggested.joined(separator: ", "))"
     }
 
     /// The oldest prompt HQ holds for a session.

@@ -504,6 +504,9 @@ final class AppModel {
     var answerNotes: [String: AnswerNote] = [:]
     /// Why HQ lets a session's prompt go to its terminal, while it waits on it.
     var unheld: [String: UnheldWhy] = [:]
+    /// The first seconds after launch, a prompt the last HQ held may come back from its hook: no line sends it to its
+    /// terminal yet. Test runs set it themselves.
+    var awaitsHandOver = !Store.isOverridden
     /// The answer form on screen: its keys, taken before the views (App.swift, handleKey).
     @ObservationIgnored var answerKeys: AnswerKeys?
     var setup = SetupStatus()

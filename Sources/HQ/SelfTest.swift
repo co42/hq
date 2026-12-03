@@ -824,6 +824,7 @@ enum SelfTest {
         try? FileManager.default.removeItem(at: noticesFile)
         _ = model.remind("The second before Quit", at: .now.addingTimeInterval(3600))
         model.saveForQuit()
+        PromptWaits.shared.resume()
         check("Quit saves an open editor and the reminders of the last second", model.task(other.id)?.body == "Typed just before Quit."
               && model.editingDescription == nil && FileManager.default.fileExists(atPath: noticesFile.path), model.task(other.id)?.body ?? "-")
         let fields = Set(Mirror(reflecting: other).children.compactMap(\.label))
