@@ -195,22 +195,24 @@ extension UITest {
         // Behind the user's windows WebKit draws nothing: the page is drawn as if it showed.
         let drawsHidden = web.responds(to: Selector(("_setWindowOcclusionDetectionEnabled:")))
         if drawsHidden { web.setValue(false, forKey: "windowOcclusionDetectionEnabled") }
+        await ui.settle(0.5)
         web.loadHTMLString(markedPage, baseURL: nil)
         await ui.until(5) { !web.isLoading }
-        let page = sheet.convertToScreen(web.convert(web.bounds, to: nil))
-        // Captures until two in a row hold as many marks: a capture can come before WebKit drew. `seen`: each one's marks,
-        // -1 for a capture that failed.
+        // Captures until two in a row hold as many marks, the page where it is at each: under load WebKit draws late, and
+        // the window may move. `seen`: each capture's marks, -1 for one that failed.
         var seen: [Int] = []
         func steady() async -> (pixels: FindPixels, marks: [CGPoint])? {
             var last: Int?
-            for _ in 0..<15 {
+            let deadline = Date.now.addingTimeInterval(10 * Driver.slowdown)
+            while Date.now < deadline {
                 guard let image = await Snapshot.grab(ui.window) else {
                     seen.append(-1)
                     await ui.wait(0.2)
                     continue
                 }
-                let scale = CGFloat(image.width) / ui.window.frame.width
-                let area = CGRect(x: (page.minX - ui.window.frame.minX) * scale, y: (ui.window.frame.maxY - page.maxY) * scale,
+                let window = ui.window.frame, page = sheet.convertToScreen(web.convert(web.bounds, to: nil))
+                let scale = CGFloat(image.width) / window.width
+                let area = CGRect(x: (page.minX - window.minX) * scale, y: (window.maxY - page.maxY) * scale,
                                   width: page.width * scale, height: page.height * scale).integral
                 let pixels = FindPixels(image), marks = pixels.marks(in: area)
                 seen.append(marks.count)
@@ -243,11 +245,14 @@ extension UITest {
             marked.append(shown.marks.count)
             stale += shown.marks.filter { !repainted.pixels.marked(near: $0) }
         }
+        let answers = await self.page(web, "return 1") == 1
+        let page = "\(find.status), page \(answers ? "answering" : "not answering"), \(searcher.web === web ? "the same" : "replaced") \(web.window == nil ? "out of its window" : "in its window") at "
+            + "\(web.convert(web.bounds, to: nil)), \(web.url?.absoluteString ?? "no url")\(web.isLoading ? " loading" : "")"
         web.pageZoom = 1
         if drawsHidden { web.setValue(true, forKey: "windowOcclusionDetectionEnabled") }
         await check("typing word after word leaves no old mark painted: the page shows what a full repaint draws",
                     marked.count == 2 && marked.allSatisfy { $0 > 100 } && stale.isEmpty,
-                    "\(stale.count) pixels of old marks, first at \(stale.prefix(3)); marked \(marked); captures held \(seen); \(Snapshot.whyNoCapture(ui.window))")
+                    "\(stale.count) pixels of old marks, first at \(stale.prefix(3)); marked \(marked); captures held \(seen); \(page); \(Snapshot.whyNoCapture(ui.window))")
     }
 
     /// A capture's pixels: where find's yellow shows.
@@ -292,11 +297,11 @@ extension UITest {
             + " <code>vendor</code> with a cloud region (<code>vendor=\"aws\", region=\"us-east-1\"</code>) gives a <code>FutureWarning</code>."
             + " <code>vendor</code> without a cloud region, or a cloud region without vendor, fails.</p><p>Docstrings show the new way first, and"
             + " endpoint URL examples use the <code>xxx.endpoints.huggingface.cloud</code> form.</p>"
-        return "<!doctype html><meta charset='utf-8'><style>body { margin: 0; background: #0d1117; color: #e6edf3; font: 16px -apple-system, sans-serif;"
-            + " line-height: 1.5 } header { position: sticky; top: 0; height: 60px; background: #010409; z-index: 1 } main { width: 600px; padding: 16px 32px }"
+        return "<!doctype html><meta charset='utf-8'><style>body { margin: 0; background: #0d1117; color: #e6edf3; font: 16px/1.5 -apple-system, sans-serif }"
+            + " header { position: sticky; top: 0; height: 60px; background: #010409; z-index: 1 } main { width: 600px; padding: 16px 32px }"
             + " code { font: 85% ui-monospace, monospace; padding: .2em .4em; background: rgba(101, 108, 118, .2); border-radius: 6px }"
             + " .lazy { content-visibility: auto; contain-intrinsic-height: auto 500px }</style><header></header><main>"
-            + String(repeating: "<div class='lazy'>\(text)\(text)</div>", count: 60) + "</main>"
+            + String(repeating: "<div class='lazy'>\(text)\(text)</div>", count: 8) + "</main>"
     }()
 
     /// A number the page's own script answers.
