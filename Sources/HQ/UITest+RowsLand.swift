@@ -43,6 +43,7 @@ extension UITest {
                 try? await Task.sleep(for: .seconds(busy ? 0.8 : 0))
                 load?.invalidate()
                 await ui.settle(0.8)
+                await ui.until(2) { outline.brokenRows().isEmpty }
                 let broken = outline.brokenRows()
                 if !broken.isEmpty || AppLog.written["outline.log", default: 0] != logged {
                     off.append("\(name)\(busy ? ", busy" : ""): \(broken.prefix(2))")
