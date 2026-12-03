@@ -1,12 +1,19 @@
 # Release notes
 
-## v21.1 · 2026-12-03 · Questions survive a restart (plugin 21.1)
+## v21.1 · 2026-12-03 · One color system, questions survive a restart (plugin 21.1)
 
-- A permission waiting while HQ quits or restarts is answered from the HQ that comes back: its hook waits for it, up to 10 minutes, and the terminal keeps its dialog. From the second restart after this install (hooks already waiting run the old code).
+- Colors: HQ has its own palette, Slate: cool blue-gray neutrals, one color per meaning (orange waits on you, green finished well, red broke, violet merged, your accent for selection, links and work in motion) and one recipe for every tint, readable in light, dark and Increase Contrast. Tags and projects in a status color moved to the nearest tag color; purple stays one.
+- A control that is on is gray, as macOS draws it behind another app: a section's toggles, the Projects button while some are hidden, a story's toggles. A pinned file or artifact's pin is gray too. Every window's main button is the system's own.
+- A permission waiting while HQ quits or restarts is answered from the HQ that comes back: its hook waits for it, up to 10 minutes, and the terminal keeps its dialog. A question or plan held across a restart shows as a question or a plan, not as a permission.
 - A permission offers what the terminal offers: Always Allow whenever Claude Code suggests one, folders included, with a line saying what it allows; Allow, Switch to Auto Mode, unless the session is in auto mode already.
+- A face focuses its session's terminal, even while HQ holds its question; a click on the state capsule ("Asks · 2m") opens the window on its form.
 - Tasks: a story is one card, its own row bare at its top and its subtasks' cards indented inside, as a subtask's subtasks are; folded, a single card.
-- An open team floats over the sections below again; Sessions' cards no longer show under a pinned header.
+- Find in a page scrolls to its match, and a longer word never leaves an old mark painted.
+- Artifacts a session publishes through the artifacts connector show in Files and Artifacts again (four missing ones are back), and linking an artifact's link to a task links the artifact.
+- Tooltips show while HQ is behind another app: a failed PR's checks glyph names the failing checks from Ghostty.
+- A new session's command is typed once its shell is ready, in the tab HQ opened, never in an older tab's terminal.
 - `hq task tick|edit|link|block --not-mine` says when the session still isn't on the task, and how to take it.
+- Fixes: a section's header no longer shows the one before it under the toolbar as it hands over; an open team floats over the sections below again; a page whose web process quits loads again; the 30 s clock no longer redraws every task row; HQ stays awake while a session works, so its commands answer with the screen locked, and a napped HQ is no longer logged as a stall.
 
 ## v21 · 2026-12-03 · Answers from HQ (plugin 21)
 
