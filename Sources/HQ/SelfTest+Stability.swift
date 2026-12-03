@@ -15,6 +15,7 @@ extension SelfTest {
         bringForwardChecks(model)
         await lostClientChecks()
         await hangChecks(model)
+        workActivityChecks(model)
         outlineDefectChecks()
         clipboardChecks()
     }
@@ -42,6 +43,32 @@ extension SelfTest {
         check("rows a point past their container, or an outline short of it, are a defect",
               OutlineContainer.defect(container: page, outline: page, rows: 4329) != nil
               && OutlineContainer.defect(container: page, outline: NSRect(x: 0, y: 0, width: 885, height: 4300), rows: 4327.5) != nil) // grid: ok
+    }
+
+    /// T-1033: HQ holds off App Nap while a session works or compacts, and lets go once none does.
+    private static func workActivityChecks(_ model: AppModel) {
+        let before = model.sessions
+        guard before.count >= 2 else { return check("the work activity checks have two sessions", false) }
+        func states(_ first: SessionState, _ second: SessionState = .idle) {
+            var sessions = before.map { session in var session = session; session.status.state = .idle; return session }
+            sessions[0].status.state = first
+            sessions[1].status.state = second
+            model.sessions = sessions
+        }
+        states(.idle, .done)
+        let idle = model.workActivity == nil
+        states(.working)
+        let working = model.workActivity
+        states(.working, .compacting)
+        let both = model.workActivity
+        states(.compacting)
+        let compacting = model.workActivity != nil
+        states(.waiting(.question), .ended)
+        let waiting = model.workActivity == nil
+        model.sessions = before
+        check("a working or compacting session holds off App Nap, one activity however many work; idle, done, waiting or ended lets go",
+              idle && working != nil && both === working && compacting && waiting,
+              "idle \(idle), working \(working != nil), same \(both === working), compacting \(compacting), waiting \(waiting)")
     }
 
     /// T-683: a main thread held over 2 s leaves a line in hangs.log and a sample of its stack; a banner click logs its steps.
