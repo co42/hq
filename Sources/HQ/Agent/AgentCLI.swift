@@ -537,9 +537,15 @@ enum AgentCLI {
         let kind = item["kind"] as? String ?? "link"
         if kind == "task" { return "task: " + brief(item) }
         if kind == "file" { return "file: " + (item["name"] as? String ?? item["title"] as? String ?? "") }
-        let state = (item["state"] as? String).map { " [\($0)]" } ?? ""
-        let place = (item["url"] as? String).flatMap { $0 == item["title"] as? String ? nil : " · \($0)" } ?? (kind == "session" ? (item["id"] as? String).map { " · \($0.prefix(8))" } : nil) ?? ""
-        return "\(kind): \(item["title"] as? String ?? "")\(state)\(place)"
+        let title: String? = item["title"] as? String
+        let state: String = (item["state"] as? String).map { " [\($0)]" } ?? ""
+        var place = ""
+        if let url = item["url"] as? String, url != title {
+            place = " · \(url)"
+        } else if kind == "session", let id = item["id"] as? String {
+            place = " · \(id.prefix(8))"
+        }
+        return "\(kind): \(title ?? "")\(state)\(place)"
     }
 
     /// `3F2A9C1B [later] Check the canary · due Saturday 7 November, 18:00`: a reminder or a ping, with the id its commands take.
