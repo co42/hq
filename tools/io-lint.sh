@@ -11,15 +11,18 @@ find "$dir" -name '*.swift' ! -name 'SelfTest*' ! -name 'UITest*' ! -name 'Snaps
   BEGIN { $count = 0 }
   if ($. == 1) { $depth = 0; @blocks = () }
   my $code = $_; $code =~ s{//.*}{}; $code =~ s/"(?:[^"\\]|\\.)*"/""/g;
-  # A block that runs off the main thread, or back on it inside one, until its braces close: [depth, off main].
-  if ($code =~ /DispatchQueue\.main\.async|MainActor\.(?:run|assumeIsolated)|\@MainActor/) { push @blocks, [$depth, 0] }
-  elsif ($code =~ /\bnonisolated\b|Task\.detached|readDiskText|\.async(?:After)?\s*(?:\(|\{)|NoteWriter\.run/) { push @blocks, [$depth, 1] }
+  # A block that runs off the main thread, or back on it inside one, until its braces close: [depth, off main, opened, line].
+  # One whose attribute stands alone (@MainActor, then the func on the next line) waits one line for its brace.
+  pop @blocks while @blocks && !$blocks[-1][2] && $blocks[-1][3] < $. && $code !~ /\{/;
+  if ($code =~ /DispatchQueue\.main\.async|MainActor\.(?:run|assumeIsolated)|\@MainActor/) { push @blocks, [$depth, 0, 0, $.] }
+  elsif ($code =~ /\bnonisolated\b|Task\.detached|readDiskText|\.async(?:After)?\s*(?:\(|\{)|NoteWriter\.run/) { push @blocks, [$depth, 1, 0, $.] }
   my $off = @blocks && $blocks[-1][1];
   if (!$off && !/io: ok/ && $code =~ /(String\(contentsOf|Data\(contentsOf|contentsOfFile|contentsOfDirectory|waitUntilExit|readDataToEndOfFile|AEDeterminePermissionToAutomateTarget|Ghostty\.access\(|pluginInstalled\(\)|Vault\.body\(|enumerator\(at|ClaudeModel\.usage\(|GitInfo\.(?:describe|origin)\(|TranscriptTitle\.(?:read|lastRename)\(|TranscriptInterrupt\.read\(|ClaudeSessionFile\.(?:idleSince|sessionID)\(|title\(ofPage)/) {
     my $api = $1; $count++; my $l = $_; $l =~ s/^\s+//; print "$ARGV:$.: $api: $l";
   }
   $depth += () = $code =~ /\{/g;
   $depth -= () = $code =~ /\}/g;
-  pop @blocks while @blocks && $depth <= $blocks[-1][0];
+  $blocks[-1][2] = 1 if @blocks && $code =~ /\{/;
+  pop @blocks while @blocks && ($blocks[-1][2] ? $depth <= $blocks[-1][0] : $blocks[-1][3] < $.);
   close ARGV if eof;
   END { if ($count) { print "FAIL io-lint: $count lines read the disk or wait on the main thread\n"; exit 1 } print "PASS io-lint\n" }'
