@@ -70,36 +70,34 @@ private struct PageScroll: View {
     @State private var end = PageEnd()
     /// The page's visible top under the toolbar, where a section's header pins.
     @State private var pinTop: CGFloat = 0
-    /// The sections whose top went under the toolbar: drawn over Sessions, so its cards never show over their pinned header.
-    @State private var pinned: Set<PageSection> = []
 
     var body: some View {
         let _ = PerfCount.count("page body")
         let column = CockpitView.column(visible)
         ScrollView {
-            PageStack(spacing: Space.xxl + Space.xs) {
+            PageStack(spacing: PageStack.gap) {
                 let order = model.sectionOrder
                 ForEach(PageStack.drawn, id: \.self) { section in
                     let place = (order.firstIndex(of: section) ?? 0) + 1
                     let afterSessions = order.firstIndex(of: section) == order.firstIndex(of: .sessions).map { $0 + 1 }
+                    let followed = section == .sessions && order.last != .sessions
                     pageSection(section, width: column.width)
                         .uiTestAnchor("page-section:\(section.rawValue)")
                         .pinsItsHeader()
                         .modifier(SectionTop(section: section, tops: tops))
-                        // Its header pinned: it draws over Sessions (T-980), whose cards are gone under the toolbar; after Sessions, an open
-                        // team folds, never over the header. Else Sessions draws last, an open team over the sections below (T-929).
-                        .onGeometryChange(for: Bool.self) { section != .sessions && $0.frame(in: .scrollView).minY < -0.5 } action: { up in
-                            if up { pinned.insert(section) } else { pinned.remove(section) }
-                            if up, afterSessions { model.foldTeam() }
+                        // The next one's header pinned, the team cards are gone under the toolbar: an open one folds, never over the header.
+                        .onGeometryChange(for: Bool.self) { afterSessions && $0.frame(in: .scrollView).minY < -0.5 } action: { if $0 { model.foldTeam() } }
+                        // Drawn last, Sessions hides once the next header pins: its cards never show over that header's band (T-980).
+                        .visualEffect { content, proxy in
+                            content.opacity(followed && proxy.frame(in: .scrollView).maxY + PageStack.gap < -0.5 ? 0 : 1)
                         }
-                        .zIndex(pinned.contains(section) ? 1 : 0)
                         // VoiceOver reads them in the user's order, after the title.
                         .accessibilitySortPriority(Double(-place))
                         // Last: a modifier after it hides it from the stack.
                         .layoutValue(key: PageStack.Place.self, value: place)
                 }
             }
-            .environment(\.pinLine, PinLine(bar: pinTop, inset: column.inset, width: visible, gap: Space.xxl + Space.xs, mood: model.skyMood))
+            .environment(\.pinLine, PinLine(bar: pinTop, inset: column.inset, width: visible, gap: PageStack.gap, mood: model.skyMood))
             .frame(width: column.width, alignment: .leading)
             .uiTestAnchor("page-column")
             .uiTestAnchors()
@@ -169,6 +167,9 @@ private struct PageScroll: View {
 /// also the AppKit order that takes the clicks (T-929).
 private struct PageStack: Layout {
     let spacing: CGFloat
+
+    /// The room between two sections.
+    static let gap = Space.xxl + Space.xs
 
     /// Where a part sits, top to bottom; the title is 0.
     struct Place: LayoutValueKey {
