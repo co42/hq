@@ -131,12 +131,18 @@ nonisolated enum AgentSocket {
         let request = readLine(client)
         let done = prepare(request)
         defer { done?() }
-        let reply = DispatchQueue.main.sync { MainActor.assumeIsolated { handle(request) } }
+        // `hq hook --answer`: its wait is claimed on the main thread with the reply, before any answer can come.
+        let (reply, claimed) = DispatchQueue.main.sync {
+            MainActor.assumeIsolated { () -> (Data, PromptWaits.Wait?) in
+                let reply = handle(request)
+                return (reply, PromptWaits.waitID(in: reply).flatMap { PromptWaits.shared.claim($0) })
+            }
+        }
         write(client, reply + Data("\n".utf8))
-        // `hq hook --answer`: this connection, on its own thread, holds until the user answers or the wait ends.
-        if let id = PromptWaits.waitID(in: reply) {
-            let answer = PromptWaits.shared.wait(id, client: client) {
-                DispatchQueue.main.async { MainActor.assumeIsolated { AgentRouter.model?.dropPrompt(id, why: "its hook hung up") } }
+        // This connection, on its own thread, holds until the user answers or the wait ends.
+        if let claimed {
+            let answer = PromptWaits.shared.wait(claimed, client: client) {
+                DispatchQueue.main.async { MainActor.assumeIsolated { AgentRouter.model?.dropPrompt(claimed.id, why: "its hook hung up") } }
             }
             if let answer { write(client, answer + Data("\n".utf8)) }
         }

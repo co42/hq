@@ -438,7 +438,7 @@ enum Snapshot {
             Page(name: "modal-answer-question", capture: .sheet) { model in
                 reset(model)
                 hold(model, "250a8563-5c74-4592-a463-b41398dc5b55", "AskUserQuestion", ["questions": [
-                    ["question": "Which **retry budget** should uploads share?\n\n\(flow)", "header": "Budget", "multiSelect": false, "options": [
+                    ["question": "Which **retry budget** should uploads share? It follows acme/registry#43.\n\n\(flow)", "header": "Budget", "multiSelect": false, "options": [
                         ["label": "Per upload (Recommended)", "description": "One budget of 3 for every part of an upload: a slow part can't starve the others.",
                          "preview": "```swift\nlet budget = RetryBudget(attempts: 3)\nfor part in upload.parts {\n    try await part.send(within: budget)\n}\n```"],
                         ["label": "Per part", "description": "3 attempts for each part, as today.",

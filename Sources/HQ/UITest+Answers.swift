@@ -33,7 +33,7 @@ extension UITest {
         let object = (try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any]
         let input = ((object?["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any])?["updatedInput"] as? [String: Any]
         await check("Send gives the waiting hook both answers: the typed text whole, both sizes", done.exited
-                    && input?["answers"] as? [String: String] == ["Which **budget**?": "12 3", "Which sizes?": "S, L"], done.printed)
+                    && input?["answers"] as? [String: String] == ["Which **budget**?": "12 3", "Which sizes?": "S, L"], "\(done)")
         await check("the window says Sent with the answers", model.answerNotes[asks] == .sent("12 3 · S, L") && ui.anchor("answer-note-line") != nil)
         await check("the form's keys go with it", model.answerKeys == nil)
         model.closeModal()
@@ -51,7 +51,7 @@ extension UITest {
         var sent = await plan.exit(within: 3)
         var decision = Self.decision(sent.printed)
         await check("Return in the feedback field sends the feedback, not an approval", sent.exited
-                    && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", sent.printed)
+                    && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", "\(sent)")
         await check("the window says the feedback went", model.answerNotes[plans] == .sent("Sent back: Smaller steps") && ui.anchor("answer-approve") == nil)
         plan = SelfTest.Waiter(event)
         await check("a new plan replaces the Sent line with its form", ui.anchor("answer-approve") != nil, within: 3)
@@ -59,7 +59,7 @@ extension UITest {
         sent = await plan.exit(within: 3)
         decision = Self.decision(sent.printed)
         await check("Approve allows the plan in auto mode", sent.exited && decision?["behavior"] as? String == "allow"
-                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto", sent.printed)
+                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto", "\(sent)")
         await check("the window says Approved", model.answerNotes[plans] == .sent("Approved, auto mode"))
         model.closeModal()
 
@@ -75,7 +75,7 @@ extension UITest {
         sent = await request.exit(within: 3)
         decision = Self.decision(sent.printed)
         await check("Always Allow allows it and adds the suggested rule", sent.exited && decision?["behavior"] as? String == "allow"
-                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String == "localSettings", sent.printed)
+                    && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String == "localSettings", "\(sent)")
         await check("the window says Always allowed", model.answerNotes[runs] == .sent("Always allowed"))
     }
 
@@ -195,6 +195,72 @@ extension UITest {
         await check("its window opens on the new form, not Sent", ui.anchor("answer-question-0") != nil && ui.anchor("answer-note-line") == nil, within: 2)
         if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
         _ = await waiting.exit(within: 3)
+    }
+
+    /// Type something on a single choice is a choice of its own: choosing or typing in it unpicks the option, an option picked
+    /// again keeps the text for later; on a multi-select the text adds to the ticks (2026-12-03, Co).
+    static func answerOwn(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55"
+        func ask(_ multi: Bool) -> SelfTest.Waiter {
+            SelfTest.Waiter(request(asks, "AskUserQuestion", ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": multi,
+                                                                               "options": [["label": "Per upload", "description": ""], ["label": "Per part", "description": ""]]]]]))
+        }
+        func sent(_ waiting: SelfTest.Waiter) async -> [String: String]? {
+            let done = await waiting.exit(within: 3)
+            return (decision(done.printed)?["updatedInput"] as? [String: Any])?["answers"] as? [String: String]
+        }
+        var waiting = ask(false)
+        await check("HQ holds the single choice", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        // As the window shows, AppKit lends Type something the keyboard and HQ takes it back: that chooses nothing.
+        _ = await ui.steadyAnchor("answer-own")
+        if let sheet = ui.window.attachedSheet, let content = sheet.contentView, let frame = ui.anchorFrame("answer-own"),
+           let field = content.hitTest(NSPoint(x: frame.midX + frame.width / 4, y: frame.midY)) {
+            sheet.makeFirstResponder(field)
+            await ui.settle()
+            let lent = sheet.firstResponder is NSText
+            sheet.makeFirstResponder(nil)
+            await ui.settle()
+            await check("the keyboard lent to Type something as the window shows chooses nothing",
+                        lent && ui.anchor("answer-picked-3") == nil, "lent \(lent) to \(String(describing: type(of: field)))")
+        } else {
+            await check("Type something's field in the sheet", false, "\(String(describing: ui.anchorFrame("answer-own")))")
+        }
+        await ui.click(await ui.steadyAnchor("answer-option-2"), inSheet: true)
+        await check("Per part is picked", ui.anchor("answer-picked-2") != nil)
+        await ui.click(await ui.steadyAnchor("answer-own"), inSheet: true)
+        await check("choosing Type something unpicks Per part", ui.anchor("answer-picked-3") != nil && ui.anchor("answer-picked-2") == nil)
+        await ui.type("Mine")
+        await check("typing keeps Type something the only choice", ui.anchor("answer-picked-3") != nil && ui.anchor("answer-picked-2") == nil)
+        await ui.key(.escape)
+        await ui.click(await ui.steadyAnchor("answer-option-1"), inSheet: true)
+        await check("picking Per upload again makes it the only choice", ui.anchor("answer-picked-1") != nil && ui.anchor("answer-picked-3") == nil)
+        await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        let got1 = await sent(waiting)
+        await check("Send gives Per upload alone, not the text kept aside", got1 == ["Which budget?": "Per upload"], "\(String(describing: got1))")
+        model.closeModal()
+
+        waiting = ask(false)
+        await check("HQ holds the next single choice", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await ui.click(await ui.steadyAnchor("answer-option-2"), inSheet: true)
+        await ui.click(await ui.steadyAnchor("answer-own"), inSheet: true)
+        await ui.type("Mine")
+        await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        let got2 = await sent(waiting)
+        await check("Send gives the typed text alone", got2 == ["Which budget?": "Mine"], "\(String(describing: got2))")
+        model.closeModal()
+
+        waiting = ask(true)
+        await check("HQ holds the multi-select", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await ui.click(await ui.steadyAnchor("answer-option-1"), inSheet: true)
+        await ui.click(await ui.steadyAnchor("answer-own"), inSheet: true)
+        await ui.type("Per region")
+        await check("on a multi-select the text adds to the tick", ui.anchor("answer-picked-1") != nil && ui.anchor("answer-picked-3") != nil)
+        await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        let got3 = await sent(waiting)
+        await check("Send gives the tick and the text", got3 == ["Which budget?": "Per upload, Per region"], "\(String(describing: got3))")
     }
 
     /// A long question and a long plan: their bodies scroll in the form, the buttons stay in the window.

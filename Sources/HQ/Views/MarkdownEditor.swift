@@ -1,4 +1,5 @@
 import AppKit
+import HQKit
 import SwiftUI
 
 /// What the editor's list completes: an HQ file's `[[name]]` or a task's `T-12` (T-368 item 6).
@@ -729,6 +730,7 @@ enum MarkdownStyle {
     static let wiki = pattern(#"(\[\[)([^\]\n]+)(\]\])"#)
     static let highlight = pattern(#"(==)(?=\S)([^\n=]*?\S)(==)"#)
     static let taskKey = pattern(#"(?<![\w\[/#:.=-])T-\d+\b(?![\]\w-])"#)
+    static let gitHubReference = Markdown.gitHubReference
     static let address = pattern(#"(?<![(<\w])https?://[^\s)>\]]+"#)
 
     /// Styles the whole text again: cheap enough on every keystroke for any note HQ keeps (a self-test times it). With
@@ -813,6 +815,7 @@ enum MarkdownStyle {
         }
         each(address) { match in storage.addAttribute(.foregroundColor, value: Ink.syntaxLinkNS, range: match.range) }
         each(taskKey) { match in storage.addAttribute(.foregroundColor, value: Ink.syntaxLinkNS, range: match.range) }
+        each(gitHubReference) { match in storage.addAttribute(.foregroundColor, value: Ink.syntaxLinkNS, range: match.range) }
         each(highlight) { match in
             storage.addAttribute(.backgroundColor, value: Ink.highlightNS, range: match.range(at: 2))
             quiet(match.range(at: 1))

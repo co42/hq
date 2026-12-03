@@ -100,9 +100,10 @@ public enum Markdown {
         return Int(url.absoluteString.dropFirst(taskScheme.count + 1))
     }
 
-    /// `[[Note]]` and `[[Note|label]]` become links, and so does a task key, `T-12`, outside code, addresses and links.
+    /// `[[Note]]` and `[[Note|label]]` become links, and so do a task key, `T-12`, and a GitHub reference, `owner/repo#43`,
+    /// outside code, addresses and links.
     static func linkNotes(_ text: String) -> String {
-        guard text.contains("[[") || text.contains("T-") else { return text }
+        guard text.contains("[[") || text.contains("T-") || text.contains(/\/[\w.-]+#\d/) else { return text }
         var openFence: String?
         return text.components(separatedBy: "\n").map { line in
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -128,8 +129,11 @@ public enum Markdown {
                 var linked = ""
                 var from = 0
                 func keys(_ range: NSRange) -> String {
-                    taskKey.stringByReplacingMatches(in: text.substring(with: range), range: NSRange(location: 0, length: range.length),
-                                                     withTemplate: "[T-$1](\(taskScheme):$1)")
+                    let words = text.substring(with: range)
+                    let tasks = taskKey.stringByReplacingMatches(in: words, range: NSRange(location: 0, length: range.length),
+                                                                 withTemplate: "[T-$1](\(taskScheme):$1)")
+                    return gitHubReference.stringByReplacingMatches(in: tasks, range: NSRange(location: 0, length: (tasks as NSString).length),
+                                                                    withTemplate: "[$1/$2#$3](https://github.com/$1/$2/issues/$3)")
                 }
                 for link in markdownLink.matches(in: notes, range: NSRange(location: 0, length: text.length)) {
                     linked += keys(NSRange(location: from, length: link.range.location - from)) + text.substring(with: link.range)
@@ -147,6 +151,9 @@ public enum Markdown {
     private static let markdownLink = try! NSRegularExpression(pattern: #"!?\[[^\]\n]*\]\([^)\n]*\)"#)
 
     private static let taskKey = try! NSRegularExpression(pattern: #"(?<![\w\[/#:.=-])T-(\d+)\b(?![\]\w-])"#)
+
+    /// `owner/repo#43` as a word: not in an address or a link's words or address. GitHub sends a PR's number on to its page.
+    public static let gitHubReference = try! NSRegularExpression(pattern: #"(?<![\w\[/#:.=@-])([A-Za-z0-9][A-Za-z0-9-]*)/([A-Za-z0-9._-]+)#(\d+)\b(?![\]\w-])"#)
 
     /// The fence a line opens or closes (```` ``` ```` or `~~~`), else nil.
     static func fence(_ trimmed: String) -> String? {

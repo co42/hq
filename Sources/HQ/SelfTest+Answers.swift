@@ -44,6 +44,10 @@ extension SelfTest {
     }
 
     static func answerChecks(_ model: AppModel) async {
+        check("sessions.log names which answer went, never its text",
+              PromptAnswer.approve(.default).kindLine == "approve default" && PromptAnswer.deny("keep out").kindLine == "deny with a reason"
+                && PromptAnswer.feedback("Smaller steps").kindLine == "feedback"
+                && PromptAnswer.answers(["Which?": .init(labels: ["A"])]).kindLine == "1 answer")
         let id = "a115e000-0000-4000-8000-000000000001"
         let question = #"{"questions":[{"question":"Which budget?","header":"Budget","multiSelect":false,"options":[{"label":"Per upload","description":"3 in all"},{"label":"Per part","description":"3 each"}]},{"question":"Which sizes?","header":"Size","multiSelect":true,"options":[{"label":"S","description":""},{"label":"L","description":""}]}]}"#
         _ = agent("hook", ["event": #"{"hook_event_name":"SessionStart","session_id":"\#(id)","cwd":"/tmp","source":"startup"}"#, "ghostty": "true"])
@@ -67,7 +71,7 @@ extension SelfTest {
                     && input?["answers"] as? [String: String] == ["Which budget?": "Per upload", "Which sizes?": "S, L"]
                     && ((input?["annotations"] as? [String: Any])?["Which budget?"] as? [String: String])?["notes"] == "keep it simple"
                     && (input?["questions"] as? [Any])?.count == 2,
-                  done.printed)
+                  "sent \(sent), \(done)")
             check("an answer sent leaves nothing held", model.prompts.isEmpty && PromptWaits.shared.count == 0)
         }
 
@@ -133,14 +137,14 @@ extension SelfTest {
             let decision = (object?["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any]
             if mode.isEmpty {
                 check("a plan's feedback denies it with the user's text (T-976)",
-                      sent && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", done.printed)
+                      sent && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", "sent \(sent), \(done)")
             } else {
                 let set = (decision?["updatedPermissions"] as? [[String: Any]])?.first
                 check("a plan's \(answer.line) allows it with its input and sets the session's mode to \(mode) (T-976)",
                       sent && decision?["behavior"] as? String == "allow"
                         && (decision?["updatedInput"] as? [String: Any])?["plan"] as? String == "# Plan\n\n1. Do it"
                         && set?["type"] as? String == "setMode" && set?["mode"] as? String == mode && set?["destination"] as? String == "session",
-                      done.printed)
+                      "sent \(sent), \(done)")
             }
         }
 
@@ -162,7 +166,7 @@ extension SelfTest {
             case .alwaysAllow: decision?["behavior"] as? String == expected && added == "localSettings"
             default: decision?["behavior"] as? String == "deny" && decision?["message"] as? String == expected
             }
-            check("a permission's \(answer.line) gives Claude Code its decision (T-976)", shown && sent && right, done.printed)
+            check("a permission's \(answer.line) gives Claude Code its decision (T-976)", shown && sent && right, "shown \(shown), sent \(sent), \(done)")
         }
 
         // Quit lets every held prompt go: its hook exits with nothing and the terminal answers.
