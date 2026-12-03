@@ -21,6 +21,19 @@ extension UITest {
         guard let collection = ui.find(SessionGrid.CardCollection.self),
               let coordinator = collection.delegate as? SessionGrid.Coordinator else { return await check("the session grid is on the page", false) }
         let first = model.gridSessions[0]
+        // A card's name line is whole or cut (a ViewThatFits), its state capsule anchored on both: the capsule stays
+        // anchored however often the line switches, back to a place it held before (T-993).
+        if var renamed = model.session(first.id) {
+            let name = renamed.customName
+            var lost: [String] = []
+            for (round, long) in [true, false, true, false].enumerated() {
+                renamed.customName = long ? String(repeating: "A session name too long for its card ", count: 4) : name
+                model.put(renamed)
+                await ui.settle(0.3)
+                if await ui.found({ ui.anchor("card-state:\(first.id)") }) == nil { lost.append("\(round + 1) (\(long ? "cut" : "whole"))") }
+            }
+            await check("a card's state capsule keeps its anchor as its name line goes cut and whole, twice", lost.isEmpty, "lost in switches \(lost)")
+        }
         // The cards sit in the page's column, not across the page's scroll view.
         let grid = collection.superview?.bounds ?? .zero
         let frames = (0..<collection.numberOfItems(inSection: 0)).compactMap { collection.item(at: IndexPath(item: $0, section: 0))?.view.frame }
