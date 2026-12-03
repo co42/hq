@@ -58,6 +58,8 @@ private struct WindowHook: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
+            // A sheet never holds Quit back: AppKit drops terminate: while one is up, and Quit closes it first (saveForQuit).
+            window.preventsApplicationTerminationWhenModal = false
             NotificationCenter.default.removeObserver(self)
             clear(window)
             // A closed window keeps its views. Clear again when it opens next time.

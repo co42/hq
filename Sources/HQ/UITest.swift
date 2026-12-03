@@ -99,7 +99,7 @@ enum UITest {
                 ("archiveWindow", archiveWindow),
                 ("quickOpenFocus", quickOpenFocus),
                 ("answerForm", answerForm),
-                ("answerScroll", answerScroll), ("answerFace", answerFace),
+                ("answerScroll", answerScroll), ("answerFace", answerFace), ("answerQuit", answerQuit),
                 ("webFind", webFind), ("fileFind", fileFind),
                 ("sessionStarts", sessionStarts),
                 ("sectionOrder", sectionOrder),

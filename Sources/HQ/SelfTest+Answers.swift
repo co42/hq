@@ -165,6 +165,16 @@ extension SelfTest {
             check("a permission's \(answer.line) gives Claude Code its decision (T-976)", shown && sent && right, done.printed)
         }
 
+        // Quit lets every held prompt go: its hook exits with nothing and the terminal answers.
+        ask()
+        waiter = Waiter(request(id, "AskUserQuestion", question))
+        if await held(model, id) != nil {
+            model.saveForQuit()
+            let quit = await waiter.exit(within: 2)
+            check("Quit lets every held prompt go: its hook exits at once, printing nothing (T-981)",
+                  quit.exited && quit.printed.isEmpty && model.prompts.isEmpty && PromptWaits.shared.count == 0, "\(quit)")
+        }
+
         // Another session's events go through while a prompt waits; a request HQ won't hold exits at once with nothing.
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))

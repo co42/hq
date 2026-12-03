@@ -77,7 +77,6 @@ extension UITest {
         await check("Always Allow allows it and adds the suggested rule", sent.exited && decision?["behavior"] as? String == "allow"
                     && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String == "localSettings", sent.printed)
         await check("the window says Always allowed", model.answerNotes[runs] == .sent("Always allowed"))
-        model.closeModal()
     }
 
     /// A long question and a long plan: their bodies scroll in the form, the buttons stay in the window.
@@ -107,7 +106,6 @@ extension UITest {
         await ui.click(await ui.steadyAnchor("answer-approve-ask"), inSheet: true)
         let approved = await planning.exit(within: 3)
         await check("Approve, Ask Before Edits ends the long plan", approved.exited)
-        model.closeModal()
     }
 
     /// A real click on a waiting card's face opens its window on the question HQ holds, not its terminal.
@@ -133,8 +131,28 @@ extension UITest {
                          "\(String(describing: model.modal)), \(model.ghosttyLog.suffix(1))")
         if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
         _ = await asking.exit(within: 3)
-        model.closeModal()
     }
+
+    /// HQ quits at once with an answered form open and another prompt waiting; the waiting hook exits with nothing.
+    static func answerQuit(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"
+        let question: [String: Any] = ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": false,
+                                                       "options": [["label": "Per upload", "description": ""], ["label": "Per part", "description": ""]]]]]
+        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", question))
+        await check("HQ holds the question", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await ui.click(await ui.steadyAnchor("answer-option-1"), inSheet: true)
+        await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        let answered = await asking.exit(within: 3)
+        await check("the question is answered, its window open on Sent", answered.exited && ui.anchor("answer-note-line") != nil)
+        quitWaiter = SelfTest.Waiter(request(plans, "ExitPlanMode", ["plan": "# Plan"]))
+        await check("another prompt waits as the run quits", model.prompt(of: plans) != nil, within: 3)
+        // AppKit drops terminate: while a sheet that prevents it is up, before HQ's delegate is asked (T-981).
+        await check("the open window never holds Quit back", ui.window.attachedSheet.map { !$0.preventsApplicationTerminationWhenModal } ?? false)
+    }
+
+    /// The hook still waiting when the UI run quits.
+    nonisolated(unsafe) static var quitWaiter: SelfTest.Waiter?
 
     /// A PermissionRequest for a hook to wait on.
     static func request(_ session: String, _ tool: String, _ input: [String: Any]) -> String {

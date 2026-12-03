@@ -77,11 +77,12 @@ extension AppModel {
 
     /// Restart HQ (T-336): it quits, and a small shell opens it again once this process is gone (giving up after a minute,
     /// should the quit be cancelled). Test runs only count it.
-    /// Before HQ quits: the editors' text by their rule, the open sheet closed (it would refuse to quit), and the
-    /// notifications, seen marks and sessions changed in the last second.
+    /// Before HQ quits: the editors' text by their rule, the open sheet closed, every prompt HQ holds let go (its hook
+    /// exits with nothing, the terminal answers), and the notifications, seen marks and sessions changed in the last second.
     func saveForQuit() {
         window?.makeFirstResponder(nil)
         editingDescription = nil
+        for prompt in prompts { dropPrompt(prompt.id) }
         closeModal()
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         saveNoticesNow()
