@@ -95,6 +95,7 @@ extension AppModel {
             vaultWrites = vaultWrites.filter { $0.value >= started }
             vaultScanning = false
             migrateReviews()
+            migrateLabelColors()
             fillDoingFromLog()
             repairContinuedSessions()
             // A session whose tasks are still in iCloud isn't empty.
@@ -187,12 +188,20 @@ extension AppModel {
     enum LabelKind: String { case tag, project }
 
     func labelColor(_ kind: LabelKind, _ name: String) -> LabelColor {
-        labelColors["\(kind.rawValue):\(name.lowercased())"].flatMap(LabelColor.init(rawValue:)) ?? .automatic(name)
+        labelColors["\(kind.rawValue):\(name.lowercased())"].flatMap(LabelColor.init(stored:)) ?? .automatic(name)
     }
 
     /// The user's pick; nil goes back to the color the name gives.
     func setLabelColor(_ color: LabelColor?, _ kind: LabelKind, _ name: String) {
         labelColors["\(kind.rawValue):\(name.lowercased())"] = color?.rawValue
+    }
+
+    /// Colors picked before labels gave up their status hues (T-1005), stored again as the nearest hue left.
+    func migrateLabelColors() {
+        let migrated = labelColors.mapValues { LabelColor(stored: $0)?.rawValue ?? $0 }
+        guard migrated != labelColors else { return }
+        AppLog.write("label colors: \(migrated.filter { labelColors[$0.key] != $0.value }.count) moved to the nearest label hue", to: "store.log")
+        labelColors = migrated
     }
 
     /// What `#word` in a title means: a status, an existing project, else a tag (T-220: `#bug` is a tag).

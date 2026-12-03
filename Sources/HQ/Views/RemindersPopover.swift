@@ -136,7 +136,7 @@ private struct ReminderRow: View {
     var body: some View {
         let routes = notice.links.compactMap(ModalRoute.init(noticeKey:))
         HStack(alignment: .top, spacing: Space.sm) {
-            KindTile(icon: .reminder, tint: due ? Ink.needsYou : Ink.draftTile)
+            KindTile(icon: .reminder, tint: due ? Ink.needsYou : nil)
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     MarkdownLine.text(notice.text)
@@ -282,7 +282,7 @@ private struct ReminderEditRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Space.sm) {
-            KindTile(icon: .reminder, tint: (notice.dueAt ?? .distantPast) <= model.now ? Ink.needsYou : Ink.draftTile)
+            KindTile(icon: .reminder, tint: (notice.dueAt ?? .distantPast) <= model.now ? Ink.needsYou : nil)
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     TextField("Remind me to…", text: $text)

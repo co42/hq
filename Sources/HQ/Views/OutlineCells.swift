@@ -315,12 +315,12 @@ final class BlockersView: NSView, NSViewToolTipOwner {
     override func draw(_ dirtyRect: NSRect) {
         for (frame, chip) in zip(layoutFrames(), chips) {
             let capsule = NSBezierPath(roundedRect: frame, xRadius: frame.height / 2, yRadius: frame.height / 2)
-            Ink.blockedChipNS.setFill()
+            Ink.labelFillNS.setFill()
             capsule.fill()
             var x = frame.minX + Space.sm
             if chip.ids.count == 1, let mark = KitIcon.blocked.nsImage(.mark) {
                 let rect = NSRect(x: x, y: frame.midY - markSide / 2, width: markSide, height: markSide)
-                mark.tinted(Ink.blockedTextNS).drawCentered(in: rect)
+                mark.tinted(Ink.blockedNS).drawCentered(in: rect)
                 x += markSide + Space.xs
             }
             let text = NSAttributedString(string: chip.text, attributes: [.font: font, .foregroundColor: Ink.blockedTextNS])
@@ -731,7 +731,7 @@ final class TaskCell: NSTableCellView {
         reason.textColor = Ink.blockedTextNS
         reason.lineBreakMode = .byTruncatingTail
         reasonMark.image = KitIcon.blocked.nsImage(.mark)
-        reasonMark.contentTintColor = Ink.blockedTextNS
+        reasonMark.contentTintColor = Ink.blockedNS
         reasonMark.imageScaling = .scaleProportionallyDown
         addSubview(plate)
         for view in [glyph, key, reminderMark, fold, note, filter, title, project, labels, blockers, links, progress, age, reasonMark, reason] as [NSView] {
@@ -1675,9 +1675,9 @@ struct OutputChip: View {
         switch route {
         case .github(let url):
             GitHubStateIcon(url: url, item: model.githubItem(url))
-        // The kinds' colors, as on their rows' tiles.
-        case .file: KitIcon.fileTile.image.foregroundStyle(Ink.fileTile).accessibilityLabel("File")
-        case .artifact: KitIcon.artifact.image.foregroundStyle(Ink.artifactTile).accessibilityLabel("Artifact")
+        // Kinds are quiet: color is for state (T-1005).
+        case .file: KitIcon.fileTile.image.foregroundStyle(.secondary).accessibilityLabel("File")
+        case .artifact: KitIcon.artifact.image.foregroundStyle(.secondary).accessibilityLabel("Artifact")
         case .web: KitIcon.link.image.foregroundStyle(.secondary).accessibilityLabel("Web page")
         case .slack: KitIcon.slack.image.foregroundStyle(.secondary).accessibilityLabel("Slack")
         case .task(let id): if let task = model.task(id) { TaskGlyph(status: task.status).scaleEffect(compact ? 0.86 : 1) }

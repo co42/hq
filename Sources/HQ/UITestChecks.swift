@@ -3462,13 +3462,12 @@ extension UITest {
         } else {
             await check("a block in a block to look at", false)
         }
-        // Blocked, with a reason: the glyph stays the status (2026-11-10), the red edge and the reason under the title.
+        // Blocked, with a reason: the glyph stays the status (2026-11-10), the reason under the title; its card keeps a plain edge (T-1005).
         model.block(third.id, reason: "Waiting on a decision")
         await endUndoGroup(model)
         await ui.until(2) { cell(third.id)?.reason.isHidden == false }
         await check("a Blocked task keeps its status glyph and shows its reason under its title", cell(third.id)?.glyph.hold == nil
               && cell(third.id)?.reason.stringValue == "Waiting on a decision" && cell(third.id)?.reason.isHidden == false)
-        await check("its card takes the red edge; no card takes a yellow one", outline.cardsView.shapes.contains { $0.ring == .blocked })
         model.unblock(third.id)
         await endUndoGroup(model)
         // Blocked by a task: a chip per blocking task; no lines (2026-11-10).
