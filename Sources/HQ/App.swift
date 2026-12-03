@@ -170,6 +170,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             responder.keyDown(with: event)
             return nil
         }
+        // A question HQ holds, in its session's window: its keys, as the terminal's dialog takes them (T-976).
+        if let keys = model.answerKeys, keys.takes(event, modal: model.modal) { return nil }
         guard flags == .command else { return event }
         // ⌘B, ⌘I and ⌘K mark a markdown editor's selection before the menus and the views see them (T-513).
         if let editor = model.keyboardEditor(), editor.format(key) { return nil }

@@ -1,0 +1,341 @@
+import AppKit
+import HQKit
+import SwiftUI
+
+/// A question HQ holds for its session, answered in the session's window (DESIGN.md §8, The answer form; T-976): a tab per question
+/// and Submit when there are several, each option with its description, the focused option's preview beside them,
+/// Type something, a note. 1–9 pick, ↑ ↓ move, Tab moves between questions, Return goes on and sends.
+struct QuestionForm: View {
+    let prompt: PendingPrompt
+    @Environment(AppModel.self) private var model
+    @State private var tab = 0
+    @State private var picks: [Int: Set<Int>] = [:]
+    @State private var own: [Int: String] = [:]
+    @State private var notes: [Int: String] = [:]
+    @State private var focus = 0
+    @FocusState private var typing: Field?
+
+    private enum Field { case own, note }
+
+    private var questions: [PendingPrompt.Question] { prompt.questions }
+    private var several: Bool { questions.count > 1 }
+    /// The Submit tab, after the questions.
+    private var submitting: Bool { several && tab == questions.count }
+    private var current: PendingPrompt.Question? { questions.indices.contains(tab) ? questions[tab] : nil }
+    /// Options, then Type something.
+    private var rowCount: Int { (current?.options.count ?? 0) + 1 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            if several { tabs }
+            if let question = current {
+                MarkdownSurface(text: question.question)
+                    .kitType(.title)
+                    .uiTestAnchor("answer-question-\(tab)")
+                if question.multiSelect { Text("Pick any.").kitType(.secondary).foregroundStyle(.secondary) }
+                let previews = question.options.contains { $0.preview != nil }
+                if previews, !model.narrowWindow {
+                    HStack(alignment: .top, spacing: Space.md) {
+                        options(question).frame(maxWidth: .infinity)
+                        preview(question).frame(maxWidth: .infinity)
+                    }
+                } else {
+                    options(question)
+                    if previews { preview(question) }
+                }
+                TextField("Note for Claude (optional)", text: noteText(tab))
+                    .textFieldStyle(.roundedBorder)
+                    .focused($typing, equals: .note)
+                    .uiTestAnchor("answer-note")
+            } else {
+                summary
+            }
+            HStack(spacing: Space.sm) {
+                Spacer(minLength: 0)
+                Button("Decline") { send(.decline) }
+                    .help("Answer nothing: Claude goes on without it, as Esc in the terminal")
+                    .uiTestAnchor("answer-decline")
+                Button(lastStep ? (several ? "Send Answers" : "Send Answer") : "Next") { next() }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(lastStep && !complete)
+                    .help(lastStep ? "Send to Claude (Return)" : "The next question (Return)")
+                    .uiTestAnchor("answer-send")
+            }
+        }
+        .onAppear { model.answerKeys = AnswerKeys(prompt: prompt.id, session: prompt.sessionID) { take($0) } }
+        .onDisappear { if model.answerKeys?.prompt == prompt.id { model.answerKeys = nil } }
+        .uiTestAnchor("answer-form")
+    }
+
+    private var tabs: some View {
+        HStack(spacing: Space.xs) {
+            ForEach(Array(questions.enumerated()), id: \.offset) { index, question in
+                tabButton(question.header.isEmpty ? "Question \(index + 1)" : question.header, index: index, done: answered(index))
+            }
+            tabButton("Submit", index: questions.count, done: false)
+        }
+    }
+
+    private func tabButton(_ title: String, index: Int, done: Bool) -> some View {
+        Button { go(index) } label: {
+            HStack(spacing: Space.xs) {
+                Text(title).lineLimit(1)
+                if done { KitIcon.copied.image() }
+            }
+            .padding(.horizontal, Space.sm)
+            .frame(height: Metric.boxRow - Space.sm)
+            .foregroundStyle(tab == index ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(.primary))
+            .background(tab == index ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(Ink.labelFill), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(index == questions.count ? "Every answer, then Send" : questions[index].question)
+        .uiTestAnchor("answer-tab-\(index)")
+    }
+
+    private func options(_ question: PendingPrompt.Question) -> some View {
+        VStack(alignment: .leading, spacing: Metric.lineGap) {
+            ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
+                Button { pick(index) } label: {
+                    row(index, picked: picks[tab]?.contains(index) == true, multi: question.multiSelect) {
+                        VStack(alignment: .leading, spacing: Metric.lineGap) {
+                            Text(option.label).kitType(.titleStrong)
+                            if !option.description.isEmpty {
+                                MarkdownLine.text(option.description).kitType(.secondary).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .uiTestAnchor("answer-option-\(index + 1)")
+            }
+            row(question.options.count, picked: !(own[tab] ?? "").trimmingCharacters(in: .whitespaces).isEmpty, multi: question.multiSelect) {
+                TextField("Type something…", text: ownText(tab))
+                    .textFieldStyle(.plain)
+                    .kitType(.title)
+                    .focused($typing, equals: .own)
+                    .onChange(of: own[tab] ?? "") { _, text in
+                        if !question.multiSelect, !text.isEmpty { picks[tab] = [] }
+                    }
+            }
+            .uiTestAnchor("answer-own")
+        }
+    }
+
+    private func row(_ index: Int, picked: Bool, multi: Bool, @ViewBuilder content: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+            Group {
+                if multi {
+                    (picked ? KitIcon.checked : KitIcon.unchecked).image()
+                        .foregroundStyle(picked ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(.secondary))
+                } else {
+                    KeyLabel(key: "\(index + 1)")
+                }
+            }
+            content().frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Space.xs + Metric.lineGap)
+        .contentShape(Rectangle())
+        .background(picked ? AnyShapeStyle(Ink.rowSelection) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+        .overlay {
+            if focus == index {
+                RoundedRectangle(cornerRadius: Radius.row, style: .continuous).strokeBorder(Ink.accent.opacity(0.6))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func preview(_ question: PendingPrompt.Question) -> some View {
+        let shown = question.options.indices.contains(focus) ? focus : (picks[tab]?.min() ?? 0)
+        if let text = question.options.indices.contains(shown) ? question.options[shown].preview : nil {
+            MarkdownSurface(text: text, look: .compact)
+                .id("\(tab)-\(shown)")
+                .uiTestAnchor("answer-preview")
+        } else {
+            Text("No preview for this option.").kitType(.secondary).foregroundStyle(.secondary)
+        }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            ForEach(Array(questions.enumerated()), id: \.offset) { index, question in
+                HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+                    Text(question.header.isEmpty ? "Question \(index + 1)" : question.header)
+                        .kitType(.secondary).foregroundStyle(.secondary)
+                        .frame(width: Metric.boxRow * 3, alignment: .leading)
+                    let text = answer(index).text
+                    Text(text.isEmpty ? "Not answered" : text)
+                        .kitType(text.isEmpty ? .title : .titleStrong)
+                        .foregroundStyle(text.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                }
+            }
+        }
+        .uiTestAnchor("answer-summary")
+    }
+
+    /// 1–9 pick, ↑ ↓ move, Space picks, Tab and ⇧Tab move between questions: true for a key it took.
+    private func take(_ event: NSEvent) -> Bool {
+        switch event.keyCode {
+        case 125: focus = (focus + 1) % max(rowCount, 1)
+        case 126: focus = (focus + rowCount - 1) % max(rowCount, 1)
+        case 49: pick(focus)
+        case 48:
+            guard several else { return false }
+            go(event.modifierFlags.contains(.shift) ? tab - 1 : tab + 1)
+        default:
+            guard let digit = event.charactersIgnoringModifiers.flatMap(Int.init), digit >= 1, digit <= rowCount else { return false }
+            pick(digit - 1)
+        }
+        return true
+    }
+
+    // MARK: Answering
+
+    private var lastStep: Bool { !several || submitting }
+    private var complete: Bool { questions.indices.allSatisfy(answered) }
+
+    private func answered(_ index: Int) -> Bool { !answer(index).isEmpty }
+
+    private func answer(_ index: Int) -> PromptAnswer.Answer {
+        let question = questions[index]
+        let labels = (picks[index] ?? []).sorted().compactMap { question.options.indices.contains($0) ? question.options[$0].label : nil }
+        return .init(labels: labels, other: own[index], note: notes[index])
+    }
+
+    private func pick(_ index: Int) {
+        guard let question = current else { return }
+        focus = index
+        guard index < question.options.count else {
+            typing = .own
+            return
+        }
+        typing = nil
+        var set = picks[tab] ?? []
+        if question.multiSelect {
+            if set.contains(index) { set.remove(index) } else { set.insert(index) }
+        } else {
+            set = [index]
+            own[tab] = nil
+        }
+        picks[tab] = set
+        // As the terminal does: a single choice moves on to the next question.
+        if several, !question.multiSelect { go(tab + 1) }
+    }
+
+    private func go(_ index: Int) {
+        tab = min(max(index, 0), several ? questions.count : 0)
+        focus = 0
+        typing = nil
+    }
+
+    private func next() {
+        if lastStep {
+            send(.answers(Dictionary(questions.indices.map { (questions[$0].question, answer($0)) }, uniquingKeysWith: { first, _ in first })))
+        } else {
+            go(tab + 1)
+        }
+    }
+
+    private func send(_ answer: PromptAnswer) {
+        model.answer(prompt.id, with: answer)
+    }
+
+    private func noteText(_ index: Int) -> Binding<String> {
+        Binding { notes[index] ?? "" } set: { notes[index] = $0 }
+    }
+
+    private func ownText(_ index: Int) -> Binding<String> {
+        Binding { own[index] ?? "" } set: { own[index] = $0 }
+    }
+}
+
+/// A plan HQ holds for its session (DESIGN.md §8, The answer form; T-976): the plan, what to change, and the terminal's two
+/// approvals as buttons. Return approves, or sends the feedback once there is some.
+struct PlanForm: View {
+    let prompt: PendingPrompt
+    @Environment(AppModel.self) private var model
+    @State private var feedback = ""
+
+    private var change: String { feedback.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            MarkdownSurface(text: prompt.plan ?? "")
+                .padding(Space.md)
+                .background(Ink.editor, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                .uiTestAnchor("answer-plan")
+            HStack(spacing: Space.sm) {
+                TextField("Tell Claude what to change", text: $feedback)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(sendBack)
+                    .uiTestAnchor("answer-feedback")
+                Button("Send Feedback", action: sendBack)
+                    .disabled(change.isEmpty)
+                    .help("Keep planning: Claude gets your text and revises the plan")
+                    .uiTestAnchor("answer-send-back")
+            }
+            HStack(spacing: Space.sm) {
+                Spacer(minLength: 0)
+                Button("Approve, Ask Before Edits") { model.answer(prompt.id, with: .approve(.default)) }
+                    .help("Claude starts, asking before each edit")
+                    .uiTestAnchor("answer-approve-ask")
+                Button("Approve") { model.answer(prompt.id, with: .approve(.auto)) }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(change.isEmpty ? .defaultAction : nil)
+                    .help("Claude starts in auto mode (Return)")
+                    .uiTestAnchor("answer-approve")
+            }
+        }
+        .uiTestAnchor("answer-form")
+    }
+
+    private func sendBack() {
+        guard !change.isEmpty else { return }
+        model.answer(prompt.id, with: .feedback(change))
+    }
+}
+
+/// A permission HQ holds for its session (DESIGN.md §8, The answer form; T-976): what it wants to run, then Deny with an
+/// optional reason, Always Allow when Claude Code offers rules, and Allow. Return allows, or denies once a reason is typed.
+struct PermissionForm: View {
+    let prompt: PendingPrompt
+    @Environment(AppModel.self) private var model
+    @State private var reason = ""
+
+    private var because: String { reason.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            if let detail = prompt.detail { Text(detail).kitType(.body).foregroundStyle(.secondary) }
+            if let summary = prompt.summary, !summary.isEmpty {
+                CodeBlock(text: summary, copies: true).uiTestAnchor("answer-input")
+            }
+            HStack(spacing: Space.sm) {
+                TextField("Reason (optional)", text: $reason)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { if !because.isEmpty { deny() } }
+                    .uiTestAnchor("answer-reason")
+                Button("Deny", action: deny)
+                    .help("Claude doesn't run it and gets your reason")
+                    .uiTestAnchor("answer-deny")
+                if prompt.canAlwaysAllow {
+                    Button("Always Allow") { model.answer(prompt.id, with: .alwaysAllow) }
+                        .help("Allow it, and from now on: " + prompt.rules.joined(separator: ", "))
+                        .uiTestAnchor("answer-always")
+                }
+                Button("Allow") { model.answer(prompt.id, with: .allow) }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(because.isEmpty ? .defaultAction : nil)
+                    .help("Run it this once (Return)")
+                    .uiTestAnchor("answer-allow")
+            }
+        }
+        .uiTestAnchor("answer-form")
+    }
+
+    private func deny() {
+        model.answer(prompt.id, with: .deny(because.isEmpty ? nil : because))
+    }
+}

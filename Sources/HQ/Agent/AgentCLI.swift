@@ -27,7 +27,7 @@ enum AgentCLI {
                 print(json ? JSON.string(["version": version]) : "hq \(version)")
                 return 0
             case "hook":
-                hook()
+                if words.contains("--answer") { hookAnswer() } else { hook() }
                 return 0
             default:
                 return try run(words, json: json, quiet: quiet)
@@ -63,6 +63,25 @@ enum AgentCLI {
               let context = (object["result"] as? JSONObject)?["context"] as? String, !context.isEmpty else { return }
         // SessionStart: stdout becomes context for Claude.
         print(context)
+    }
+
+    /// `hq hook --answer`, on PermissionRequest: forwards the event as `hook` does, then waits for the user's answer from
+    /// HQ and prints it. HQ off, or no reply within 1 s, or HQ won't answer: nothing printed, the terminal's dialog answers.
+    private static func hookAnswer() {
+        let input = FileHandle.standardInput.readDataToEndOfFile() // io: ok the hq command, not the app
+        var args = ["event": String(decoding: input, as: UTF8.self), "answer": "true"]
+        if let claude = ClaudeProcess.current() {
+            args["pid"] = "\(claude.pid)"
+            args["tty"] = claude.tty
+            args["ghostty"] = claude.inGhostty ? "true" : "false"
+        }
+        do {
+            guard let answer = try AgentSocket.waitForAnswer(JSON.data(["command": "hook", "args": args]), first: 1) else { return }
+            FileHandle.standardOutput.write(answer)
+        } catch let error as AgentError where error.message == AgentSocket.notRunning {
+            args["answer"] = nil
+            spool(args)
+        } catch {}
     }
 
     /// HQ is off: the event waits in `pending-hooks.jsonl` for its next launch, under a size cap.

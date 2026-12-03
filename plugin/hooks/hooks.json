@@ -1,12 +1,12 @@
 {
-  "description": "Every event goes to HQ through `hq hook`, which always exits 0 within 2 s.",
+  "description": "Every event goes to HQ through `hq hook`, which always exits 0 within 2 s. A PermissionRequest goes through `hq hook --answer`, which waits while HQ holds it for the user's answer and exits at once when HQ doesn't.",
   "hooks": {
     "SessionStart": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook", "timeout": 2 }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook", "timeout": 2 }] }],
     "PreToolUse": [{ "matcher": "AskUserQuestion|ExitPlanMode", "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook", "timeout": 2 }] }],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook", "timeout": 2 }] }],
     "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook", "timeout": 2 }] }],
-    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook", "timeout": 2 }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook --answer", "timeout": 86400 }] }],
     "Notification": [{ "matcher": "permission_prompt", "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook", "timeout": 2 }] }],
     "Elicitation": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook", "timeout": 2 }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hq\" hook", "timeout": 2 }] }],

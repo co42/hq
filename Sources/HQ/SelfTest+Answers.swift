@@ -1,0 +1,166 @@
+import Foundation
+import HQKit
+
+/// Answers through `hq hook --answer` (PLAN.md §6, Answers): real hook processes on the test copy's socket.
+extension SelfTest {
+    /// A running `hq hook --answer` with the event on its stdin.
+    final class Waiter {
+        let process = Process()
+        let output = Pipe()
+        let started = Date.now
+
+        init(_ event: String) {
+            process.executableURL = AgentBinary.url
+            process.arguments = ["hook", "--answer"]
+            let input = Pipe()
+            process.standardInput = input
+            process.standardOutput = output
+            process.standardError = FileHandle.nullDevice
+            try? process.run()
+            input.fileHandleForWriting.write(Data(event.utf8))
+            try? input.fileHandleForWriting.close()
+        }
+
+        /// Its exit within `seconds`, and what it printed.
+        func exit(within seconds: Double) async -> (exited: Bool, printed: String, after: Double) {
+            let deadline = Date.now.addingTimeInterval(seconds)
+            while process.isRunning, Date.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+            guard !process.isRunning else { return (false, "", Date.now.timeIntervalSince(started)) }
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            return (true, String(decoding: data, as: UTF8.self), Date.now.timeIntervalSince(started))
+        }
+    }
+
+    private static func request(_ session: String, _ tool: String, _ input: String) -> String {
+        #"{"hook_event_name":"PermissionRequest","session_id":"\#(session)","cwd":"/tmp","tool_name":"\#(tool)","tool_input":\#(input)}"#
+    }
+
+    private static func held(_ model: AppModel, _ session: String) async -> PendingPrompt? {
+        for _ in 0..<100 {
+            if let prompt = model.prompt(of: session) { return prompt }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return nil
+    }
+
+    static func answerChecks(_ model: AppModel) async {
+        let id = "a115e000-0000-4000-8000-000000000001"
+        let question = #"{"questions":[{"question":"Which budget?","header":"Budget","multiSelect":false,"options":[{"label":"Per upload","description":"3 in all"},{"label":"Per part","description":"3 each"}]},{"question":"Which sizes?","header":"Size","multiSelect":true,"options":[{"label":"S","description":""},{"label":"L","description":""}]}]}"#
+        _ = agent("hook", ["event": #"{"hook_event_name":"SessionStart","session_id":"\#(id)","cwd":"/tmp","source":"startup"}"#, "ghostty": "true"])
+        let ask = { _ = agent("hook", ["event": #"{"hook_event_name":"PreToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"AskUserQuestion","tool_input":\#(question)}"#]) }
+        ask()
+
+        // An answer from HQ: the hook prints the decision with every answer, then exits.
+        var waiter = Waiter(request(id, "AskUserQuestion", question))
+        let prompt = await held(model, id)
+        check("HQ holds a question its session asks, with its options (T-976)",
+              prompt?.kind == .question && prompt?.questions.count == 2 && prompt?.questions[0].options.map(\.label) == ["Per upload", "Per part"])
+        if let prompt {
+            let sent = model.answer(prompt.id, with: .answers(["Which budget?": .init(labels: ["Per upload"], note: "keep it simple"),
+                                                                "Which sizes?": .init(labels: ["S", "L"])]))
+            let done = await waiter.exit(within: 3)
+            let object = (try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any]
+            let decision = (object?["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any]
+            let input = decision?["updatedInput"] as? [String: Any]
+            check("the waiting hook prints HQ's answer and exits: allow, answers by question, multi-select joined, the note (T-976)",
+                  sent && done.exited && decision?["behavior"] as? String == "allow"
+                    && input?["answers"] as? [String: String] == ["Which budget?": "Per upload", "Which sizes?": "S, L"]
+                    && ((input?["annotations"] as? [String: Any])?["Which budget?"] as? [String: String])?["notes"] == "keep it simple"
+                    && (input?["questions"] as? [Any])?.count == 2,
+                  done.printed)
+            check("an answer sent leaves nothing held", model.prompts.isEmpty && PromptWaits.shared.count == 0)
+        }
+
+        // Answered in the terminal: the tool runs, HQ ends the wait, the hook prints nothing, a late answer reaches nothing.
+        ask()
+        waiter = Waiter(request(id, "AskUserQuestion", question))
+        if let late = await held(model, id) {
+            _ = agent("hook", ["event": #"{"hook_event_name":"PostToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"AskUserQuestion","tool_use_id":"t1"}"#])
+            let done = await waiter.exit(within: 3)
+            check("answered in the terminal: HQ ends the wait and its hook exits printing nothing (T-976)",
+                  done.exited && done.printed.isEmpty && model.prompt(of: id) == nil, "\(done)")
+            check("a late answer is never sent", !model.answer(late.id, with: .answers(["Which budget?": .init(labels: ["Per part"])])))
+        } else {
+            check("answered in the terminal: HQ ends the wait and its hook exits printing nothing (T-976)", false, "not held")
+        }
+
+        // Esc in the terminal kills the hook: HQ drops the prompt.
+        ask()
+        waiter = Waiter(request(id, "AskUserQuestion", question))
+        if await held(model, id) != nil {
+            waiter.process.terminate()
+            var dropped = false
+            for _ in 0..<100 where !dropped {
+                try? await Task.sleep(for: .milliseconds(20))
+                dropped = model.prompt(of: id) == nil && PromptWaits.shared.count == 0
+            }
+            check("a hook Claude Code kills (Esc, No, /exit) drops its prompt within a second (T-976)", dropped)
+        }
+
+        // A plan: each Approve allows it and sets the session's mode as the terminal's choice does; feedback denies it with the text.
+        let plan = ##"{"plan":"# Plan\n\n1. Do it"}"##
+        let answers: [(PromptAnswer, String)] = [(.approve(.auto), "auto"), (.approve(.default), "default"), (.feedback("Smaller steps"), "")]
+        for (answer, mode) in answers {
+            _ = agent("hook", ["event": #"{"hook_event_name":"PreToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"ExitPlanMode","tool_input":\#(plan)}"#])
+            waiter = Waiter(request(id, "ExitPlanMode", plan))
+            let holding = await held(model, id)
+            let sent = holding.map { $0.kind == .plan && model.answer($0.id, with: answer) } ?? false
+            let done = await waiter.exit(within: 3)
+            let object = (try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any]
+            let decision = (object?["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any]
+            if mode.isEmpty {
+                check("a plan's feedback denies it with the user's text (T-976)",
+                      sent && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", done.printed)
+            } else {
+                let set = (decision?["updatedPermissions"] as? [[String: Any]])?.first
+                check("a plan's \(answer.line) allows it with its input and sets the session's mode to \(mode) (T-976)",
+                      sent && decision?["behavior"] as? String == "allow"
+                        && (decision?["updatedInput"] as? [String: Any])?["plan"] as? String == "# Plan\n\n1. Do it"
+                        && set?["type"] as? String == "setMode" && set?["mode"] as? String == mode && set?["destination"] as? String == "session",
+                      done.printed)
+            }
+        }
+
+        // A permission: Allow, Always Allow with Claude Code's own suggestions, Deny with the reason or a default one.
+        let suggestions = #"[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"mkdir -p out"}],"behavior":"allow","destination":"localSettings"}]"#
+        let permission = #"{"hook_event_name":"PermissionRequest","session_id":"\#(id)","cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"mkdir -p out","description":"Make the folder"},"permission_suggestions":\#(suggestions)}"#
+        let rulings: [(PromptAnswer, String)] = [(.allow, "allow"), (.alwaysAllow, "allow"), (.deny("Not there"), "Not there"), (.deny(nil), "The user denied this.")]
+        for (answer, expected) in rulings {
+            waiter = Waiter(permission)
+            let holding = await held(model, id)
+            let shown = holding.map { $0.kind == .permission && $0.summary == "mkdir -p out" && $0.rules == ["Bash(mkdir -p out)"] } ?? false
+            let sent = holding.map { model.answer($0.id, with: answer) } ?? false
+            let done = await waiter.exit(within: 3)
+            let decision = ((try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any])
+                .flatMap { ($0["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any] }
+            let added = (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String
+            let right = switch answer {
+            case .allow: decision?["behavior"] as? String == expected && decision?["updatedPermissions"] == nil
+            case .alwaysAllow: decision?["behavior"] as? String == expected && added == "localSettings"
+            default: decision?["behavior"] as? String == "deny" && decision?["message"] as? String == expected
+            }
+            check("a permission's \(answer.line) gives Claude Code its decision (T-976)", shown && sent && right, done.printed)
+        }
+
+        // Another session's events go through while a prompt waits; a request HQ won't hold exits at once with nothing.
+        ask()
+        waiter = Waiter(request(id, "AskUserQuestion", question))
+        _ = await held(model, id)
+        let otherID = "a115e000-0000-4000-8000-0000000000ff"
+        let other = Waiter(request(otherID, "Bash", #"{"command":"ls"}"#))
+        let otherSent = await held(model, otherID).map { model.answer($0.id, with: .allow) } ?? false
+        let quick = await other.exit(within: 3)
+        check("another session's request goes through while one waits: held at once, answered on its own (T-976)",
+              otherSent && quick.exited && quick.printed.contains("allow") && quick.after < 1 && model.prompt(of: id) != nil,
+              String(format: "%.2f s", quick.after))
+        _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"\#(otherID)","cwd":"/tmp","reason":"other"}"#])
+        let unread = await Waiter(request(otherID.replacingOccurrences(of: "ff", with: "fe"), "AskUserQuestion", #"{"questions":[]}"#)).exit(within: 3)
+        check("a request HQ doesn't hold (a question it can't read) exits at once, printing nothing (T-976)",
+              unread.exited && unread.printed.isEmpty && unread.after < 1, String(format: "%.2f s", unread.after))
+        _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"a115e000-0000-4000-8000-0000000000fe","cwd":"/tmp","reason":"other"}"#])
+        _ = agent("hook", ["event": #"{"hook_event_name":"Stop","session_id":"\#(id)","cwd":"/tmp"}"#])
+        let stopped = await waiter.exit(within: 3)
+        check("Stop ends every wait of its session", stopped.exited && stopped.printed.isEmpty && model.prompts.isEmpty)
+        _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"\#(id)","cwd":"/tmp","reason":"other"}"#])
+    }
+}

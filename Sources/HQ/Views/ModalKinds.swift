@@ -753,7 +753,7 @@ struct SessionModal: View {
                         }
                     }
                 }
-                if session.status.needsYou { needsYouBox(session) }
+                if let note = model.answerNotes[id] { answerNoteBox(note) } else if session.status.needsYou { needsYouBox(session) }
                 if let ping = session.ping { pingBox(session, ping) }
                 if session.isRunning, model.backgroundHandles[id] != nil {
                     Text("Running in the background (claude --bg), in no terminal of its own: Focus brings forward a Ghostty tab that shows it, when one does. Close Session stops it.")
@@ -848,14 +848,20 @@ struct SessionModal: View {
                 .foregroundStyle(failed ? Ink.failedText : Ink.needsYouText)
             switch session.status.state {
             case .waiting(.question):
-                ForEach(Array(session.options.enumerated()), id: \.offset) { index, option in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                        Text("\(index + 1)").kitType(.meta).foregroundStyle(.secondary)
-                        Text(option).kitType(.body)
+                if let prompt = model.prompt(of: session.id), prompt.kind == .question {
+                    QuestionForm(prompt: prompt).id(prompt.id)
+                } else {
+                    ForEach(Array(session.options.enumerated()), id: \.offset) { index, option in
+                        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                            Text("\(index + 1)").kitType(.meta).foregroundStyle(.secondary)
+                            Text(option).kitType(.body)
+                        }
                     }
                 }
             case .waiting(.plan):
-                if let path = session.planPath {
+                if let prompt = model.prompt(of: session.id), prompt.kind == .plan {
+                    PlanForm(prompt: prompt).id(prompt.id)
+                } else if let path = session.planPath {
                     Group {
                         if let plan = model.diskTexts[path]?.text {
                             MarkdownSurface(text: plan)
@@ -870,17 +876,40 @@ struct SessionModal: View {
                     }
                 }
             case .waiting(.permission):
-                if let input = session.toolInput { CodeBlock(text: input, copies: true) }
+                if let prompt = model.prompt(of: session.id), prompt.kind == .permission {
+                    PermissionForm(prompt: prompt).id(prompt.id)
+                } else if let input = session.toolInput {
+                    CodeBlock(text: input, copies: true)
+                }
             case .failed:
                 Text("Nothing is lost: resume the session to carry on.").kitType(.callout).foregroundStyle(.secondary)
             default:
                 EmptyView()
             }
-            Text("Answer in its terminal: Focus.").kitType(.secondary).foregroundStyle(.secondary)
+            Text(model.prompt(of: session.id) == nil ? "Answer in its terminal: Focus." : "Or answer in its terminal: Focus.")
+                .kitType(.secondary).foregroundStyle(.secondary)
         }
         .padding(Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .surface(glow: failed ? Ink.failed : Ink.needsYou)
+    }
+
+    /// After an answer from HQ, until its turn ends (T-976).
+    private func answerNoteBox(_ note: AnswerNote) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+            switch note {
+            case .sent(let line):
+                Text("Sent").kitType(.titleStrong)
+                Text(line).kitType(.title).foregroundStyle(.secondary).lineLimit(2)
+            case .late:
+                Text("Answered in the terminal").kitType(.titleStrong)
+                Text("Nothing was sent from HQ.").kitType(.title).foregroundStyle(.secondary)
+            }
+        }
+        .padding(Space.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surface()
+        .uiTestAnchor("answer-note-line")
     }
 
     /// Its ping, while it waits on the user (T-893): when, its words in full, what it links; Done once it no longer holds.
