@@ -1,9 +1,9 @@
 #!/bin/zsh
 # Drives test copies of HQ with real key and mouse events (Sources/HQ/UITest.swift), each on a fresh store and vault in
 # /tmp. Exit code 0 when every check passed. It runs beside your own HQ, behind your windows.
-# Usage: tools/uitest.sh                        every group: the three that time the main thread alone, then the rest in
-#                                               five test copies side by side, packed by their last times
+# Usage: tools/uitest.sh                        every group, in five test copies side by side, packed by their last times
 #        UITEST_ONLY=outlineKeys,modal tools/uitest.sh    those groups, in one test copy
+#        UITEST_REPEAT=5 UITEST_ONLY=modal tools/uitest.sh    five runs in a row under load, to the first failure
 #        UITEST_SHARDS=1 tools/uitest.sh        every group in one test copy, one after the other; =6 in six shards
 #        UITEST_RUN=mine tools/uitest.sh        every group, its copies' files named /tmp/HQ-mine-<n>.*: beside another run
 #        HQ_FOREGROUND=1 tools/uitest.sh        in front, for the real clicks: one test copy (only one app can be in front)
@@ -44,15 +44,36 @@ one() {
 if [[ -n ${UITEST_ONLY:-} || ${UITEST_SHARDS:-5} == 1 || ${HQ_FOREGROUND:-0} == 1 ]]; then
   # UITEST_RUN=name: its own store, vault and log (/tmp/HQ-<name>.*), to run beside another.
   run=${UITEST_RUN:-ui}
-  one $run "${UITEST_ONLY:-}" "" 1
-  cat /tmp/HQ-$run.log
-  grep -q "^UITEST PASS" /tmp/HQ-$run.log
-  exit $?
+  # UITEST_REPEAT=5: that many runs in a row, each beside busy loops on half the cores, with the gate's slowdown and clock
+  # bounds, to the first failure: how a new or changed check shows it holds under load before it merges (ITERATION.md).
+  repeat=${UITEST_REPEAT:-1} slowdown=1
+  if (( repeat > 1 )); then
+    typeset -a load
+    for _ in {1..$(( $(sysctl -n hw.ncpu) / 2 ))}; do yes >/dev/null & load+=($!); done
+    trap 'kill $load 2>/dev/null' EXIT
+    export UITEST_BESIDE=1
+    slowdown=1.5
+  fi
+  for i in {1..$repeat}; do
+    one $run "${UITEST_ONLY:-}" "" $slowdown
+    if (( repeat == 1 )); then
+      cat /tmp/HQ-$run.log
+      grep -q "^UITEST PASS" /tmp/HQ-$run.log
+      exit $?
+    fi
+    if ! grep -q "^UITEST PASS" /tmp/HQ-$run.log; then
+      cat /tmp/HQ-$run.log
+      print "UITEST FAIL in run $i of $repeat under load (load average $(sysctl -n vm.loadavg | awk '{print $2}'))"
+      exit 1
+    fi
+    print "run $i of $repeat: $(grep -h "^UITEST PASS" /tmp/HQ-$run.log)"
+  done
+  print "UITEST PASS $repeat runs in a row under load"
+  exit 0
 fi
 
-# The groups that time the main thread run alone; the others in shards of about the same length. The last shard takes
-# every group the others don't name, new ones included.
-alone=idle,performance,archiveWindow
+# Every group in shards of about the same length, side by side: a timing check judges the work, which they don't change
+# (T-993). The last shard takes every group the others don't name, new ones included.
 shards=(
   outlineKeys,grid,modal,menuBar,singleSessionFace,prFaces
   storyFlow,typingKeepsRows,pageSelection,lateChecks
@@ -85,7 +106,7 @@ if [[ -s $times ]] && (( count > 1 )); then
   for i in {1..$count}; do bins[$i]=""; loads[$i]=0; done
   for name in $last; do loads[$count]=$(( loads[count] + ${cost[$name]:-0} )); done
   for name in ${(f)"$(for k v in ${(kv)cost}; do print -r -- "$v $k"; done | sort -rn | awk '{print $2}')"}; do
-    [[ ",$alone," == *",$name,"* ]] || (( ${last[(Ie)$name]} )) && continue
+    (( ${last[(Ie)$name]} )) && continue
     best=0
     for i in {1..$count}; do
       fits $name $i || continue
@@ -99,12 +120,11 @@ if [[ -s $times ]] && (( count > 1 )); then
 fi
 # UITEST_RUN=name: the copies' stores, vaults and logs are /tmp/HQ-<name>-<n>.*, to run beside another run.
 prefix=${UITEST_RUN:-ui}
-one $prefix-0 $alone "" 1
-typeset -a runs=($prefix-0) pids
+typeset -a runs pids
 for i in {1..${#shards}}; do
   one $prefix-$i ${shards[$i]} "" 1.5 & pids+=($!); runs+=($prefix-$i)
 done
-one $prefix-$(( ${#shards} + 1 )) "" ${(j:,:)shards},$alone 1.5 & pids+=($!); runs+=($prefix-$(( ${#shards} + 1 )))
+one $prefix-$(( ${#shards} + 1 )) "" ${(j:,:)shards} 1.5 & pids+=($!); runs+=($prefix-$(( ${#shards} + 1 )))
 # The launch on a slow vault, in a copy of its own.
 one $prefix-slow slowVault "" 1 & pids+=($!); runs+=($prefix-slow)
 wait $pids
@@ -128,7 +148,7 @@ done
 # A shard much longer than the others makes the run as long as it: its groups' times are off (T-711).
 typeset -A ran
 for run in $runs; do
-  [[ $run == $prefix-0 || $run == $prefix-slow ]] && continue
+  [[ $run == $prefix-slow ]] && continue
   ran[$run]=$(grep -h "^GROUP " /tmp/HQ-$run.log | awk '{ sub(/s,$/, "", $3); t += $3 } END { printf "%.1f", t }')
 done
 if (( ${#ran} > 1 )); then

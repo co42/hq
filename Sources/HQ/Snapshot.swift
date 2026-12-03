@@ -765,6 +765,9 @@ enum Snapshot {
             return
         }
         let only = env["APP_SNAPSHOT_PAGES"].map { Set($0.split(separator: ",").map(String.init)) }
+        // APP_SNAPSHOT_PART=2/3: every third page from the second, for passes side by side.
+        let part: [Int] = (env["APP_SNAPSHOT_PART"] ?? "1/1").split(separator: "/").compactMap { Int($0) }
+        let (first, every) = part.count == 2 && part[1] > 0 ? (part[0] - 1, part[1]) : (0, 1)
         Task {
             // A sleeping display gives a capture nothing.
             var activity: IOPMAssertionID = 0
@@ -798,7 +801,7 @@ enum Snapshot {
                 resize(main, to: size)
                 for mode in modes {
                     appearance(mode)
-                    for page in pages(model) where only?.contains(page.name) ?? true {
+                    for (index, page) in pages(model).enumerated() where index % every == first && only?.contains(page.name) ?? true {
                         // A page that showed the sidebar in a narrow window grew it: back to this size.
                         if main.frame.width != size.width { resize(main, to: size) }
                         let gone = goneShown
@@ -881,7 +884,7 @@ enum Snapshot {
     /// Waits until a page is ready to capture: no diagram drawing, no web view loading, and every window held still.
     private static func ready() async {
         await until(4) { MermaidRenderer.shared.drawing == 0 && !NSApp.windows.contains { $0.isVisible && webLoading($0.contentView) } }
-        await Driver.holdStill(2)
+        await Driver.holdStill(2, drawn: true)
     }
 
     private static func until(_ seconds: Double = 2, _ done: () -> Bool) async {
