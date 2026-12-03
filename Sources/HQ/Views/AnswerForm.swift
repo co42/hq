@@ -113,15 +113,17 @@ struct QuestionForm: View {
                 .buttonStyle(.plain)
                 .uiTestAnchor("answer-option-\(index + 1)")
             }
-            row(question.options.count, picked: !(own[tab] ?? "").trimmingCharacters(in: .whitespaces).isEmpty, multi: question.multiSelect) {
+            let typed = !(own[tab] ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+            row(question.options.count, picked: question.multiSelect ? typed : picks[tab]?.contains(question.options.count) == true,
+                multi: question.multiSelect) {
                 TextField("Type something…", text: ownText(tab))
                     .textFieldStyle(.plain)
                     .kitType(.title)
                     .focused($typing, equals: .own)
                     // Clicked into, its row takes the ring: Escape leaves the keys there.
-                    .onChange(of: typing) { _, field in if field == .own { focus = question.options.count } }
+                    .onChange(of: typing) { _, field in if field == .own { pick(question.options.count) } }
                     .onChange(of: own[tab] ?? "") { _, text in
-                        if !question.multiSelect, !text.isEmpty { picks[tab] = [] }
+                        if !question.multiSelect, !text.isEmpty { picks[tab] = [question.options.count] }
                     }
             }
             .uiTestAnchor("answer-own")
@@ -144,6 +146,7 @@ struct QuestionForm: View {
         .padding(.vertical, Space.xs + Metric.lineGap)
         .contentShape(Rectangle())
         .background(picked ? AnyShapeStyle(Ink.rowSelection) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+        .uiTestAnchor(picked ? "answer-picked-\(index + 1)" : "answer-row-\(index + 1)")
         .overlay {
             if focus == index {
                 RoundedRectangle(cornerRadius: Radius.row, style: .continuous).strokeBorder(Ink.accent.opacity(0.6))
@@ -210,7 +213,9 @@ struct QuestionForm: View {
     private func answer(_ index: Int) -> PromptAnswer.Answer {
         let question = questions[index]
         let labels = (picks[index] ?? []).sorted().compactMap { question.options.indices.contains($0) ? question.options[$0].label : nil }
-        return .init(labels: labels, other: own[index], note: notes[index])
+        // A single choice sends the typed text only while Type something is the choice; a multi-select adds it to the ticks.
+        let typed = question.multiSelect || picks[index]?.contains(question.options.count) == true
+        return .init(labels: labels, other: typed ? own[index] : nil, note: notes[index])
     }
 
     private func pick(_ index: Int) {
@@ -218,6 +223,7 @@ struct QuestionForm: View {
         focus = index
         guard index < question.options.count else {
             typing = .own
+            if !question.multiSelect { picks[tab] = [index] }
             return
         }
         typing = nil
@@ -225,8 +231,8 @@ struct QuestionForm: View {
         if question.multiSelect {
             if set.contains(index) { set.remove(index) } else { set.insert(index) }
         } else {
+            // The typed text stays, for when Type something is chosen again.
             set = [index]
-            own[tab] = nil
         }
         picks[tab] = set
         // As the terminal does: a single choice moves on to the next question.

@@ -197,6 +197,58 @@ extension UITest {
         _ = await waiting.exit(within: 3)
     }
 
+    /// Type something on a single choice is a choice of its own: choosing or typing in it unpicks the option, an option picked
+    /// again keeps the text for later; on a multi-select the text adds to the ticks (2026-12-03, Co).
+    static func answerOwn(_ model: AppModel, _ ui: Driver) async {
+        let asks = "250a8563-5c74-4592-a463-b41398dc5b55"
+        func ask(_ multi: Bool) -> SelfTest.Waiter {
+            SelfTest.Waiter(request(asks, "AskUserQuestion", ["questions": [["question": "Which budget?", "header": "Budget", "multiSelect": multi,
+                                                                               "options": [["label": "Per upload", "description": ""], ["label": "Per part", "description": ""]]]]]))
+        }
+        func sent(_ waiting: SelfTest.Waiter) async -> [String: String]? {
+            let done = await waiting.exit(within: 3)
+            return (decision(done.printed)?["updatedInput"] as? [String: Any])?["answers"] as? [String: String]
+        }
+        var waiting = ask(false)
+        await check("HQ holds the single choice", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await ui.click(await ui.steadyAnchor("answer-option-2"), inSheet: true)
+        await check("Per part is picked", ui.anchor("answer-picked-2") != nil)
+        await ui.click(await ui.steadyAnchor("answer-own"), inSheet: true)
+        await check("choosing Type something unpicks Per part", ui.anchor("answer-picked-3") != nil && ui.anchor("answer-picked-2") == nil)
+        await ui.type("Mine")
+        await check("typing keeps Type something the only choice", ui.anchor("answer-picked-3") != nil && ui.anchor("answer-picked-2") == nil)
+        await ui.key(.escape)
+        await ui.click(await ui.steadyAnchor("answer-option-1"), inSheet: true)
+        await check("picking Per upload again makes it the only choice", ui.anchor("answer-picked-1") != nil && ui.anchor("answer-picked-3") == nil)
+        await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        let got1 = await sent(waiting)
+        await check("Send gives Per upload alone, not the text kept aside", got1 == ["Which budget?": "Per upload"], "\(String(describing: got1))")
+        model.closeModal()
+
+        waiting = ask(false)
+        await check("HQ holds the next single choice", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await ui.click(await ui.steadyAnchor("answer-option-2"), inSheet: true)
+        await ui.click(await ui.steadyAnchor("answer-own"), inSheet: true)
+        await ui.type("Mine")
+        await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        let got2 = await sent(waiting)
+        await check("Send gives the typed text alone", got2 == ["Which budget?": "Mine"], "\(String(describing: got2))")
+        model.closeModal()
+
+        waiting = ask(true)
+        await check("HQ holds the multi-select", model.prompt(of: asks) != nil, within: 3)
+        model.open(.session(asks))
+        await ui.click(await ui.steadyAnchor("answer-option-1"), inSheet: true)
+        await ui.click(await ui.steadyAnchor("answer-own"), inSheet: true)
+        await ui.type("Per region")
+        await check("on a multi-select the text adds to the tick", ui.anchor("answer-picked-1") != nil && ui.anchor("answer-picked-3") != nil)
+        await ui.click(await ui.steadyAnchor("answer-send"), inSheet: true)
+        let got3 = await sent(waiting)
+        await check("Send gives the tick and the text", got3 == ["Which budget?": "Per upload, Per region"], "\(String(describing: got3))")
+    }
+
     /// A long question and a long plan: their bodies scroll in the form, the buttons stay in the window.
     static func answerScroll(_ model: AppModel, _ ui: Driver) async {
         let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"

@@ -126,6 +126,20 @@ extension PendingPrompt {
 }
 
 extension PromptAnswer {
+    /// Which answer it was, for the log: never what the user typed.
+    var kindLine: String {
+        switch self {
+        case .answers(let answers): answers.count == 1 ? "1 answer" : "\(answers.count) answers"
+        case .decline: "decline"
+        case .approve(.auto): "approve auto"
+        case .approve(.default): "approve default"
+        case .feedback: "feedback"
+        case .allow: "allow"
+        case .alwaysAllow: "always allow"
+        case .deny(let reason): reason == nil ? "deny" : "deny with a reason"
+        }
+    }
+
     /// "Per upload · S, L", "Approved", "Denied: keep out/".
     var line: String {
         switch self {
@@ -173,7 +187,7 @@ extension AppModel {
         prompts.removeAll { $0.id == id }
         let sent = PromptWaits.shared.finish(id, with: output)
         answerNotes[prompt.sessionID] = sent ? .sent(answer.line) : .late
-        AppLog.write("answers: \(sent ? "sent" : "too late for") \(prompt.kind.rawValue) \(id.uuidString.prefix(8))", to: "sessions.log")
+        AppLog.write("answers: \(sent ? "sent" : "too late for") \(prompt.kind.rawValue) \(id.uuidString.prefix(8)): \(answer.kindLine)", to: "sessions.log")
         return sent
     }
 

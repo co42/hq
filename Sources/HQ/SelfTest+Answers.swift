@@ -44,6 +44,10 @@ extension SelfTest {
     }
 
     static func answerChecks(_ model: AppModel) async {
+        check("sessions.log names which answer went, never its text",
+              PromptAnswer.approve(.default).kindLine == "approve default" && PromptAnswer.deny("keep out").kindLine == "deny with a reason"
+                && PromptAnswer.feedback("Smaller steps").kindLine == "feedback"
+                && PromptAnswer.answers(["Which?": .init(labels: ["A"])]).kindLine == "1 answer")
         let id = "a115e000-0000-4000-8000-000000000001"
         let question = #"{"questions":[{"question":"Which budget?","header":"Budget","multiSelect":false,"options":[{"label":"Per upload","description":"3 in all"},{"label":"Per part","description":"3 each"}]},{"question":"Which sizes?","header":"Size","multiSelect":true,"options":[{"label":"S","description":""},{"label":"L","description":""}]}]}"#
         _ = agent("hook", ["event": #"{"hook_event_name":"SessionStart","session_id":"\#(id)","cwd":"/tmp","source":"startup"}"#, "ghostty": "true"])
