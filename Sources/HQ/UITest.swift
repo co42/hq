@@ -354,14 +354,15 @@ struct Driver {
         await Driver.holdStill(seconds)
     }
 
-    /// `settle` for code with no driver: snapshots.
-    static func holdStill(_ seconds: Double) async {
+    /// `settle` for code with no driver: snapshots. `drawn`: still once each animation drew its last frame, its completion
+    /// yet to run, which a capture doesn't see (T-993).
+    static func holdStill(_ seconds: Double, drawn: Bool = false) async {
         let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        var last = Driver.stillness()
+        var last = Driver.stillness(drawn: drawn)
         var still = 0
         while Date.now < deadline {
             try? await Task.sleep(for: .milliseconds(8))
-            let next = Driver.stillness()
+            let next = Driver.stillness(drawn: drawn)
             if next == last, next != nil {
                 still += 1
                 if still >= 3 { return }
@@ -379,13 +380,23 @@ struct Driver {
         try? await Task.sleep(for: .seconds(seconds))
     }
 
+    /// Whether a finite animation still runs: a spinner's never ends, its count the largest float rather than infinity; with
+    /// `drawn`, one past its last frame doesn't either, though Core Animation hasn't taken it off yet (T-993).
+    static func moving(_ animation: CAAnimation, on layer: CALayer, drawn: Bool) -> Bool {
+        guard animation.repeatDuration == 0, animation.repeatCount < 1e6 else { return false }
+        guard drawn, animation.beginTime > 0 else { return true }
+        // A duration left at 0 takes its transaction's, 0.25 s unless set.
+        let end = animation.beginTime + (animation.duration > 0 ? animation.duration : 0.25) * Double(max(animation.repeatCount, 1)) * (animation.autoreverses ? 2 : 1)
+        return layer.convertTime(CACurrentMediaTime(), from: nil) < end + 0.017
+    }
+
     /// A print of every visible window's layers: nil while one runs a finite animation.
-    static func stillness() -> Int? {
+    static func stillness(drawn: Bool = false) -> Int? {
         var hasher = Hasher()
         func walk(_ layer: CALayer) -> Bool {
             // A text view's caret blinks for as long as it's edited.
             if layer.delegate is NSTextInsertionIndicator { return true }
-            if let keys = layer.animationKeys(), keys.contains(where: { layer.animation(forKey: $0).map { $0.repeatCount != .infinity && $0.repeatDuration == 0 } ?? false }) {
+            if let keys = layer.animationKeys(), keys.contains(where: { layer.animation(forKey: $0).map { moving($0, on: layer, drawn: drawn) } ?? false }) {
                 return false
             }
             hasher.combine(layer.position.x)

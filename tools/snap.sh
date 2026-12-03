@@ -1,8 +1,9 @@
 #!/bin/zsh
 # Snapshots of every page in light and dark, at 1504 and 756 pt wide, with seed data, on a fresh test store.
-# Usage: tools/snap.sh            all pages, the four passes side by side
+# Usage: tools/snap.sh            all pages, in eight passes side by side
 #        APP_SNAPSHOT_PAGES=sessions,settings tools/snap.sh
 #        SNAP_PASSES=1 tools/snap.sh   one process for all, one pass after another
+#        SNAP_PARTS=3 tools/snap.sh    each width and mode in three passes side by side (two by default)
 # Runs the binary directly: a foreground run (HQ_FOREGROUND=1) captures with screencapture, under your terminal's Screen Recording permission.
 # It runs beside your own HQ: a test run opens its window through Window › HQ. Exit code 1 when a page failed.
 set -u
@@ -17,13 +18,13 @@ source $tools/lock.zsh
 test_lock shared "tools/snap.sh${SNAP_DIR:+ SNAP_DIR=$SNAP_DIR}${APP_SNAPSHOT_PAGES:+ APP_SNAPSHOT_PAGES=$APP_SNAPSHOT_PAGES}"
 rm -rf $shots && mkdir -p $shots
 
-# One pass: its own store (seed data only fills an empty store), its widths and modes.
+# One pass: its own store (seed data only fills an empty store), its widths and modes, and which of its pages.
 pass() {
-  local name=$1 widths=$2 modes=$3 settings=$4
+  local name=$1 widths=$2 modes=$3 settings=$4 part=${5:-1/1}
   local store=$shots-$name.store
   rm -f $store $store-shm $store-wal
   # Saved window state is ignored, never deleted: it belongs to your own HQ too.
-  APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots APP_SNAPSHOT_WIDTHS=$widths APP_SNAPSHOT_MODES=$modes APP_SNAPSHOT_SETTINGS=$settings \
+  APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots APP_SNAPSHOT_WIDTHS=$widths APP_SNAPSHOT_MODES=$modes APP_SNAPSHOT_SETTINGS=$settings APP_SNAPSHOT_PART=$part \
     $tools/watchdog.sh $shots-$name.log $store 45 $app -ApplePersistenceIgnoreState YES >| $shots-$name.log 2>&1
 }
 
@@ -31,12 +32,16 @@ typeset -a pids names
 if [[ ${SNAP_PASSES:-4} == 1 || -n ${APP_KIT_GALLERY:-} ]]; then
   pass all ${APP_SNAPSHOT_WIDTHS:-1504,756} ${APP_SNAPSHOT_MODES:-light,dark} 1 & pids+=($!); names+=(all)
 else
-  # APP_SNAPSHOT_WIDTHS=1200,756: a pass per width it names (T-901).
+  # APP_SNAPSHOT_WIDTHS=1200,756: a pass per width it names (T-901). Each width and mode in SNAP_PARTS passes, every
+  # other page each: a page mostly waits for its sheet to open and its glass to settle, not for the CPU (T-993).
+  parts=${SNAP_PARTS:-2}
   for width in ${(s:,:)${APP_SNAPSHOT_WIDTHS:-1504,756}}; do
     for mode in light dark; do
       [[ -n ${APP_SNAPSHOT_MODES:-} && ,$APP_SNAPSHOT_MODES, != *,$mode,* ]] && continue
-      # Settings once, with the first pass.
-      pass $width-$mode $width $mode $(( ${#pids} == 0 )) & pids+=($!); names+=($width-$mode)
+      for part in {1..$parts}; do
+        # Settings once, with the first pass.
+        pass $width-$mode-$part $width $mode $(( ${#pids} == 0 )) $part/$parts & pids+=($!); names+=($width-$mode-$part)
+      done
     done
   done
 fi
