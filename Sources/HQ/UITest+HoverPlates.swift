@@ -209,10 +209,14 @@ extension UITest {
 
     /// The plate whose spot holds `point` (window coordinates), the smallest when spots nest.
     private static func plateView(at point: NSPoint, in window: NSWindow) -> HoverPlateView? {
-        HoverPlateView.all.allObjects
-            .filter { $0.window === window }
-            .compactMap { plate in plate.windowSpots.filter { $0.contains(point) }.map { (plate, $0.width * $0.height) }.min { $0.1 < $1.1 } }
-            .min { $0.1 < $1.1 }?.0
+        var best: (plate: HoverPlateView, area: CGFloat)?
+        for plate in HoverPlateView.all.allObjects where plate.window === window {
+            for spot: NSRect in plate.windowSpots where spot.contains(point) {
+                let area: CGFloat = spot.width * spot.height
+                if area < best?.area ?? .infinity { best = (plate, area) }
+            }
+        }
+        return best?.plate
     }
 
     /// Points at a control and leaves it: nil when its plate showed in `shape` and its fill, and went; else what was wrong.
