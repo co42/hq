@@ -36,6 +36,7 @@ struct KitGallery: View {
                             SessionFace(spec: sessions[0].face, size: Metric.faceRow).facePlate(Metric.faceRow)
                             TaskGlyph(status: .doing).hoverPlate(.circle, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset))
                             KeyLabel(key: "T-13").hoverPlate(.capsule)
+                            SessionStatePill(session: sessions[0], now: now, opens: true)
                             Chip(text: "Registry", icon: .project).hoverPlate(.chip)
                             KitIcon.link.image.frame(width: Metric.rowAction, height: Metric.rowAction).hoverPlate(.chip)
                             KitIcon.disclosure.image.frame(width: Metric.rowAction, height: Metric.rowAction).hoverPlate(.chip)

@@ -1195,11 +1195,10 @@ extension AppModel {
         }
     }
 
-    /// A click on a face: a running session comes forward in Ghostty, or its window on the prompt HQ holds; an ended one
-    /// asks before it resumes.
+    /// A click on a face: a running session comes forward in Ghostty, even with a prompt HQ holds (its state capsule
+    /// answers); an ended one asks before it resumes.
     func openFace(_ id: SessionItem.ID) {
         guard let item = session(id) else { return }
-        if item.isRunning, openAnswer(id) { return }
         guard !item.isRunning else { return open(id) }
         if Store.isOverridden {
             ghosttyLog.append("ask resume \(id)")
