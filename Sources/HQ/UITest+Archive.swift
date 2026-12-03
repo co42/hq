@@ -137,19 +137,21 @@ extension UITest {
         let big = SeedData.archiveIndex(stories: 2_000, now: .now)
         let searcher = ArchiveIndex.Searcher(big)
         // Five opens, their median judged: a loaded shard can hold one (T-519).
-        var opens: [Int] = []
+        var opens: [Int] = [], work: [Int] = []
         for round in 0..<5 {
             let one = await Stall.measure([{ model.archiveShown = ArchiveShown(index: big, searcher: searcher); model.open(.archive) }], gap: 1)
             opens.append(one.worst)
+            work.append(one.workWorst)
             guard round < 4 else { break }
             model.closeModal()
             await ui.until(2) { model.modal == nil }
         }
-        let open = Stall.Result(steps: opens)
+        let open = Stall.Result(steps: opens, work: work)
         let typing = await Stall.measure(["s", "st", "sto", "stor", "story 1", "story 19", "story 199", ""].map { text in { model.archiveQuery = text } })
         print("  perf: archive open \(open); typing \(typing)")
-        await check("the Archive opens with 10,000 archived tasks holding the main thread under 150 ms, the median of five (debug ×1.5)",
-                    open.median < Stall.budget(150), "\(open)")
+        // Judged in instructions, which the gate's other runs don't stretch; the clock only bounds it (T-989).
+        await check("the Archive opens with 10,000 archived tasks in under 2,000 million instructions, debug or not, and 300 ms of the clock, the median of five (debug ×1.5)",
+                    open.workMedian < 2_000 && open.median < Stall.budget(300), "\(open)")
         // As the list's search: a search that changes every card on screen lays them all out anew, SwiftUI's part (2026-11-16).
         await check("a keystroke in its search with 10,000 holds it under 100 ms, as the list's search (debug ×1.5)",
                     typing.worst < Stall.budget(100), "\(typing)")

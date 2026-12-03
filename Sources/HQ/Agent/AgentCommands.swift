@@ -508,7 +508,7 @@ enum AgentCommands {
         return task
     }
 
-    static let notMine = AgentCommand.Param(name: "not-mine", kind: .boolean, help: "a task this session isn't on, that the user named")
+    static let notMine = AgentCommand.Param(name: "not-mine", kind: .boolean, help: "a task this session isn't on, that the user named: changed this once")
 
     /// The task, when this session may change it: it's on it or on a task above it, or the user named it (--not-mine).
     /// A wrong key then fails, naming the task it hit. From a terminal, or a session HQ doesn't know, anything goes.
@@ -519,17 +519,30 @@ enum AgentCommands {
     }
 
     /// The check every command that changes a task goes through, a parent for a new subtask included; a needless --not-mine is told.
+    /// --not-mine changes the task once: only starting it (`move doing`) puts the session on it, and the note says so (T-992).
     static func own(_ task: TaskItem, _ args: Args, _ model: AppModel) throws {
         guard let session = args.string(sessionArg), model.session(session) != nil else { return }
-        let mine = ([task.id] + model.taskTree.ancestors(of: task.id)).contains { model.task($0)?.sessions.contains(session) == true }
+        let take = "`hq task move \(task.key) doing --not-mine` takes it"
         if try args.bool("not-mine") == true {
-            if mine { AgentRouter.warn("done: \(task.key) is yours already, so --not-mine wasn't needed") }
+            if on(task.id, session, model) {
+                AgentRouter.warn("done: \(task.key) is yours already, so --not-mine wasn't needed")
+            } else {
+                AgentRouter.afterward {
+                    guard let now = model.task(task.id), now.status != .done, !on(task.id, session, model) else { return }
+                    AgentRouter.warn("done, and this session still isn't on \(task.key): its next change needs --not-mine again. To work on it, \(take)")
+                }
+            }
             return
         }
-        guard mine else {
+        guard on(task.id, session, model) else {
             throw AgentError.notMine("\(task.key) is “\(task.title)”, a task this session isn't on. Check the key (`hq ls tasks`); "
-                + "if it's the one the user means, run again with --not-mine")
+                + "if it's the one the user means, run again with --not-mine. To work on it, \(take)")
         }
+    }
+
+    /// The session is on the task or on a task above it.
+    private static func on(_ id: Int, _ session: String, _ model: AppModel) -> Bool {
+        ([id] + model.taskTree.ancestors(of: id)).contains { model.task($0)?.sessions.contains(session) == true }
     }
 
     /// A notification by its id or the id's first characters, when this session sent or set it, or the user named it
