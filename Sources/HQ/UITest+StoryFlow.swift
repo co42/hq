@@ -165,7 +165,7 @@ extension UITest {
         // The cards hold still under a drag (2026-11-10): the middle of a card takes a dragged task, ringed (its menu
         // asks); its top edge shows a line in the gap above it, where the task would go.
         let targetRow = index(second.id)
-        if let card = outline.cardFrame(ofRow: targetRow) {
+        if let card = require("the target row's card", outline.cardFrame(ofRow: targetRow)) {
             let rects = (0..<outline.numberOfRows).map { outline.rect(ofRow: $0) }
             func proposal(at y: CGFloat, item: Any?, index: Int) -> (operation: NSDragOperation, onto: Bool, ring: Bool, line: CGRect?) {
                 let probe = FakeDrag(tasks: [first.id], source: outline, at: outline.convert(NSPoint(x: card.midX, y: y), to: nil))
@@ -261,7 +261,7 @@ extension UITest {
             await ui.settle(0.4)
             await check("in a task's window, ⇧← and ⇧↑ never take a subtask out of it", model.taskTree.parent(of: top) == goal.id && model.modal == .task(goal.id),
                   "parent \(String(describing: model.taskTree.parent(of: top)))")
-            if let added = model.addSubtask(to: third.id) {
+            if let added = require("a subtask added to the third story", model.addSubtask(to: third.id)) {
                 model.outlineFocus = .title(added.id, by: 0)
                 await ui.until(2) { (sheet.firstResponder as? NSTextView)?.editedTitle?.task == added.id }
                 await check("Add Subtask in a task's window edits the new subtask there, not on the page",
@@ -306,7 +306,7 @@ extension UITest {
             } else {
                 await check("a subtask's title and the window's description", false)
             }
-            if let fieldView = ui.find(FocusField.self, in: sheet.contentView) {
+            if let fieldView = require("the sheet's first field", ui.find(FocusField.self, in: sheet.contentView)) {
                 sheet.makeFirstResponder(fieldView)
                 await ui.settle(0.3)
                 if let editor = sheet.firstResponder as? NSTextView {

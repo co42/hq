@@ -79,7 +79,7 @@ extension UITest {
         await ui.click(ui.titlePoint(b))
         await tableCheck(ui, "a click on a title selects its row without editing", model.selectedTasks == [b] && !ui.isTyping, state())
         // A click on the selected row's status moves it on; the row stays selected.
-        if let cell = outline.view(atColumn: 1, row: outline.row(forItem: coordinator.node(.task(b))), makeIfNecessary: false) as? TaskCell {
+        if let cell = require("the selected row's cell", outline.view(atColumn: 1, row: outline.row(forItem: coordinator.node(.task(b))), makeIfNecessary: false) as? TaskCell) {
             let glyph = cell.glyph.convert(NSPoint(x: cell.glyph.bounds.midX, y: cell.glyph.bounds.midY), to: nil)
             await ui.click(glyph)
             await tableCheck(ui, "a click on a selected row's status moves it on and keeps the row selected",

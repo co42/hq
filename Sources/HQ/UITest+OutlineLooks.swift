@@ -155,7 +155,7 @@ extension UITest {
             let stack = TaskCell.stack(model, linkedTask, size: coordinator.size(of: linkedTask), description: false, folded: coordinator.showsProgress(linkedTask))
             await check("a task's links take no line of their own", height(linkedTask) == coordinator.gap(of: linkedTask) + stack.height, "\(height(linkedTask))")
             let linkedRow = outline.row(forItem: coordinator.node(.task(linkedTask)))
-            if let linkedCell = outline.view(atColumn: 1, row: linkedRow, makeIfNecessary: true) as? TaskCell {
+            if let linkedCell = require("the linked task's cell", outline.view(atColumn: 1, row: linkedRow, makeIfNecessary: true) as? TaskCell) {
                 linkedCell.layoutSubtreeIfNeeded()
                 await check("they sit at the end of its first line", !linkedCell.links.isHidden && !linkedCell.links.tokens.isEmpty
                       && abs(linkedCell.links.frame.midY - linkedCell.glyph.frame.midY) < 1 && linkedCell.links.frame.minX > linkedCell.key.frame.maxX,
@@ -190,7 +190,7 @@ extension UITest {
         model.toggleDescription(child)
         await ui.settle(0.5)
         await check("Show Description shows it", model.descriptionShownInOutline(child))
-        if let shownHost = cell.descriptionHost {
+        if let shownHost = require("the shown description's host", cell.descriptionHost) {
             await check("under the card's first line, from where the lines under it start", shownHost.frame.minY >= cell.glyph.frame.maxY
                   && shownHost.frame.minX == TaskCell.titleX, "\(shownHost.frame)")
         }

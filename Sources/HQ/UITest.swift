@@ -177,6 +177,23 @@ enum UITest {
         record(name, passed, passed ? "" : detail())
     }
 
+    /// What a check needs, found within `seconds`: a lookup that finds nothing records one FAIL naming it.
+    static func require<T>(_ what: String, within seconds: Double, _ find: () -> T?) async -> T? {
+        var found = find()
+        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
+        while found == nil && Date.now < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+            found = find()
+        }
+        return require(what, found)
+    }
+
+    /// What a check needs, already looked up: nil records one FAIL naming it.
+    static func require<T>(_ what: String, _ value: T?) -> T? {
+        if value == nil { record("\(group ?? "a group") finds \(what)", false, "not found") }
+        return value
+    }
+
     static func record(_ name: String, _ ok: Bool, _ detail: String = "") {
         count += 1
         if !ok { failures += 1 }
