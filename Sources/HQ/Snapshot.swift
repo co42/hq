@@ -56,40 +56,16 @@ enum Snapshot {
             SlackClipboard.testChange += 1
         }
         func reset(_ model: AppModel) {
-            model.closeModal()
-            model.showBlockControls = false
+            TestReset.page(model, mainWindow)
             // Each page on the same seed: a page that empties Needs You leaves it full for the next ones.
             SeedData.fill(model, now: seeded)
             // Its times read against the seed's clock, however long the pass has run.
             model.tick(seeded)
             model.installedClaude = nil
-            model.reopenOffer = nil
             if SeedData.large { SeedData.fillLarge(model, now: seeded) }
-            model.zoom = 1
-            model.search = ""
-            model.problem = nil
-            model.projectFilter = .all
-            model.projectsOpen = false
-            model.showSetup = false
-            model.showBacklog = false
-            model.showDone = false
-            model.wideNotes = false
-            model.taskSearch = ""
-            model.archiveQuery = ""
-            model.closedQuery = ""
-            model.archiveShown = nil
-            model.archiveSelection = nil
-            model.folded = []
-            model.fold = [:]
-            GridProbes.shared.remove(prefix: "story-")
-            model.prFilter = .active
-            model.pinnedOnly = false
-            model.expandedCards = []
-            model.openStacks = []
-            model.editingDescription = nil
+            for leak in TestReset.leaks(model, nil) { fail("the page before left \(leak)") }
             model.shownDescriptions = [44]
-            (mainWindow?.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
-            mainWindow?.makeFirstResponder(nil)
+            GridProbes.shared.remove(prefix: "story-")
             // A page's selected task would dim the next pages' cards.
             if let root = mainWindow?.contentView { views(TaskOutlineView.self, in: root).first?.deselectAll(nil) }
             // A page's drag over the sessions ends.
@@ -97,13 +73,6 @@ enum Snapshot {
                 views(SessionGrid.CardCollection.self, in: root).first?.draggingExited(nil)
                 for team in views(TeamCardView.self, in: root) { team.draggingExited(nil) }
             }
-            // A selected session keeps its team open, and the toolbar marks the selected section: nothing selected, as a click on nothing.
-            model.selectSection(nil)
-            model.parkedItems = [:]
-            model.openTeam = nil
-            model.prompts = []
-            model.answerNotes = [:]
-            model.unheld = [:]
             scroll(to: 0)
         }
         /// A prompt HQ holds for a seed session, as `hq hook --answer` makes one (T-976).

@@ -17,6 +17,7 @@ extension SelfTest {
             process.standardOutput = output
             process.standardError = FileHandle.nullDevice
             try? process.run()
+            TestReset.hooks.append(process)
             input.fileHandleForWriting.write(Data(event.utf8))
             try? input.fileHandleForWriting.close()
         }
