@@ -26,11 +26,12 @@ mode=default
 typeset -a order running
 started=$SECONDS
 # What else runs: every 2 s, the CPU of the processes outside this run's own, in cores; it excuses a slow run (T-993).
-# Its own are its children and its test copies, which `open` starts under launchd.
+# Its own are its children and its test copies, which `open` starts under launchd. The path goes in the environment: on
+# awk's command line, the leftover check below would find it.
 copy="${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ"
 ( while true; do
-    ps -A -o pid=,ppid=,%cpu=,comm= | awk -v root=$$ -v copy=$copy '{ parent[$1] = $2; cpu[$1] = $3
-        name = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9.]+ /, "", name); if (name == copy) mine[$1] = 1 }
+    ps -A -o pid=,ppid=,%cpu=,comm= | COPY=$copy awk -v root=$$ '{ parent[$1] = $2; cpu[$1] = $3
+        name = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9.]+ /, "", name); if (name == ENVIRON["COPY"]) mine[$1] = 1 }
       END { for (p in cpu) { q = p; while (q > 1 && q != root) q = parent[q]; if (q != root && !mine[p]) sum += cpu[p] } printf "%.2f\n", sum / 100 }'
     sleep 2
   done >| $logs/outside ) &
@@ -158,9 +159,16 @@ if [[ -z ${UITEST_ONLY:-}${APP_SNAPSHOT_PAGES:-} && $skip == ",," ]]; then
   done
 fi
 grep -h "^WARN  shard " $logs/uitest.log 2>/dev/null
-# Every tool quits its test copy, even on a failure: one still running is a leak to fix (T-715).
-left=(${(f)"$(pgrep -f "${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}/Contents/MacOS/HQ" 2>/dev/null)"})
-(( ${#left} )) && print "WARN  ${#left} test copies still run after the checks: pid ${left[*]}"
+# Every tool quits its test copy, even on a failure: one still running is a leak to fix (T-715). A hook a test left waiting
+# goes a moment after its copy: what still runs 2 s later is named, with its parent, age and command.
+left=(${(f)"$(pgrep -f $copy 2>/dev/null)"})
+if (( ${#left} )); then
+  sleep 2
+  now=(${(f)"$(pgrep -f $copy 2>/dev/null)"})
+  left=(${left:*now})
+  (( ${#left} )) && { print "WARN  test processes still run 2 s after the checks (${#left}):"
+    ps -o pid=,ppid=,etime=,command= -p ${(j:,:)left} | awk '{ printf "        pid %s, parent %s, running %s: ", $1, $2, $3; $1 = $2 = $3 = ""; sub(/^ +/, ""); print substr($0, 1, 160) }' }
+fi
 # The time budget starts once the lock is held: a wait for other runs isn't the gate's.
 print "TOTAL $(( SECONDS - started ))s ($mode)$( (( waited )) && print -n ", after ${waited}s waiting for the test lock")"
 

@@ -1,10 +1,10 @@
 #!/bin/zsh
 # Drives test copies of HQ with real key and mouse events (Sources/HQ/UITest.swift), each on a fresh store and vault in
 # /tmp. Exit code 0 when every check passed. It runs beside your own HQ, behind your windows.
-# Usage: tools/uitest.sh                        every group, in five test copies side by side, packed by their last times
+# Usage: tools/uitest.sh                        every group, in six test copies side by side, packed by their last times
 #        UITEST_ONLY=outlineKeys,modal tools/uitest.sh    those groups, in one test copy
 #        UITEST_REPEAT=5 UITEST_ONLY=modal tools/uitest.sh    five runs in a row under load, to the first failure
-#        UITEST_SHARDS=1 tools/uitest.sh        every group in one test copy, one after the other; =6 in six shards
+#        UITEST_SHARDS=1 tools/uitest.sh        every group in one test copy, one after the other; =5 in five shards
 #        UITEST_RUN=mine tools/uitest.sh        every group, its copies' files named /tmp/HQ-mine-<n>.*: beside another run
 #        HQ_FOREGROUND=1 tools/uitest.sh        in front, for the real clicks: one test copy (only one app can be in front)
 set -u
@@ -41,7 +41,7 @@ one() {
     --env UITEST_TIMES=${UITEST_TIMES:-0} --env UITEST_BESIDE=${UITEST_BESIDE:-0} --env HQ_MOTION=${HQ_MOTION:-0} $slow --stdout $log --stderr $log --args --uitest -ApplePersistenceIgnoreState YES
 }
 
-if [[ -n ${UITEST_ONLY:-} || ${UITEST_SHARDS:-5} == 1 || ${HQ_FOREGROUND:-0} == 1 ]]; then
+if [[ -n ${UITEST_ONLY:-} || ${UITEST_SHARDS:-6} == 1 || ${HQ_FOREGROUND:-0} == 1 ]]; then
   # UITEST_RUN=name: its own store, vault and log (/tmp/HQ-<name>.*), to run beside another.
   run=${UITEST_RUN:-ui}
   # UITEST_REPEAT=5: that many runs in a row, each beside busy loops on half the cores, with the gate's slowdown and clock
@@ -79,6 +79,7 @@ shards=(
   storyFlow,typingKeepsRows,pageSelection,lateChecks
   slackLinks,rowControls,foldedParentOpens,outlineDrops,sessionDrags
   pageFixes,taskLinks,copyAndRemind,severalTasks
+  performance,archiveWindow,headerHandOvers,outlineHeight
 )
 # With the group times of the last green run (check.sh saves them), the groups are packed longest first, each into the
 # shard with the least time so far (T-711). hoverPlates' drag never ends in a test copy and holds back alerts: it and
@@ -87,7 +88,7 @@ shards=(
 # (T-807); sessionDrags after markdownEditing, and severalTasks after sessionDrags, find the menu bar not yet redrawn (T-825).
 apart=(severalTasks:last storyFlow:last storyFlow:severalTasks markdownEditing:sessionDrags sessionDrags:severalTasks)
 times=$HOME/Library/Developer/HQ/uitest-times
-count=${UITEST_SHARDS:-5}
+count=${UITEST_SHARDS:-6}
 last=(hoverPlates pointerPlates textInView)
 if [[ -s $times ]] && (( count > 1 )); then
   typeset -A cost
