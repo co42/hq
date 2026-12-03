@@ -40,7 +40,6 @@ struct KitGallery: View {
                             TaskGlyph(status: .doing).hoverPlate(.circle, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset))
                             KeyLabel(key: "T-13").hoverPlate(.capsule)
                             SessionStatePill(session: sessions[0], now: now, opens: true)
-                            Chip(text: "Registry", icon: .project).hoverPlate(.chip)
                             KitIcon.link.image.frame(width: Metric.rowAction, height: Metric.rowAction).hoverPlate(.chip)
                             KitIcon.disclosure.image.frame(width: Metric.rowAction, height: Metric.rowAction).hoverPlate(.chip)
                             Button("Backlog", icon: KitIcon.showBacklog) {}.buttonStyle(HeaderButtonStyle())
@@ -98,8 +97,6 @@ struct KitGallery: View {
             }
             section("Tags, pills, chips") {
                 HStack(spacing: Space.sm) {
-                    Chip(text: "Registry", icon: .project)
-                    Chip(text: "#perf")
                     KeyLabel(key: "T-13")
                 }
             }

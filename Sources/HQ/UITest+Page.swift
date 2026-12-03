@@ -835,7 +835,7 @@ extension UITest {
         let cardsView = CardsView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
         ui.window.contentView?.addSubview(cardsView, positioned: .below, relativeTo: nil)
         defer { cardsView.removeFromSuperview() }
-        cardsView.show([CGRect(x: 20, y: 20, width: 300, height: 80)])
+        cardsView.show([CardShape(rect: CGRect(x: 20, y: 20, width: 300, height: 80), radius: Radius.card)])
         func cards() -> [(alpha: CGFloat, rim: Bool)] { cardsView.raised }
         func tells() -> String { cards().map { "\(String(format: "%.2f", $0.alpha))\($0.rim ? " rim" : "")" }.joined(separator: ", ") }
         await check("AppKit cards are frosted and lit", !cards().isEmpty && cards().allSatisfy { $0.alpha < 1 && $0.rim }, tells())

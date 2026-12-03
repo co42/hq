@@ -434,8 +434,6 @@ nonisolated enum Metric {
     static var blockBar: CGFloat { 64 * Zoom.factor }
     /// A Blocked task's reason, under its title.
     static var reasonLine: CGFloat { 18 * Zoom.factor }
-    /// The line of links under a task's title.
-    static var linksLine: CGFloat { 20 * Zoom.factor }
     /// Hover actions in a row: a 22 pt hit area each.
     static var rowAction: CGFloat { 22 * Zoom.factor }
     static var quickOpenWidth: CGFloat { 560 * Zoom.factor }

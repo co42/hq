@@ -180,8 +180,6 @@ nonisolated private struct GlyphMark: Shape {
 /// The task glyph for AppKit rows: the same Phosphor icons, tinted.
 class TaskGlyphView: NSView {
     var status = TaskStatus.todo { didSet { needsDisplay = true; setAccessibilityLabel(status.title) } }
-    /// Blocked shows over the status: a red disc with a bar; blocked by a task, a red ring with one.
-    var hold: TaskFlow.State? { didSet { if hold != oldValue { needsDisplay = true } } }
     /// White on a selected row.
     var onSelection = false { didSet { needsDisplay = true } }
 
@@ -218,17 +216,12 @@ class TaskGlyphView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let blocked = status != .done && (hold == .blocked || hold == .blockedBy)
         let icon: KitIcon, color: NSColor
-        if blocked {
-            (icon, color) = (hold == .blocked ? .blockedOn : .blocked, Ink.blockedNS)
-        } else {
-            switch status {
-            case .backlog: (icon, color) = (.pending, .secondaryLabelColor)
-            case .todo: (icon, color) = (.ring, .secondaryLabelColor)
-            case .doing: (icon, color) = (.halfRing, Ink.doingNS)
-            case .done: (icon, color) = (.checkPassed, Ink.doneNS)
-            }
+        switch status {
+        case .backlog: (icon, color) = (.pending, .secondaryLabelColor)
+        case .todo: (icon, color) = (.ring, .secondaryLabelColor)
+        case .doing: (icon, color) = (.halfRing, Ink.doingNS)
+        case .done: (icon, color) = (.checkPassed, Ink.doneNS)
         }
         icon.nsImage(box: Metric.glyphBox)?.tinted(onSelection ? .alternateSelectedControlTextColor : color).drawCentered(in: bounds)
     }

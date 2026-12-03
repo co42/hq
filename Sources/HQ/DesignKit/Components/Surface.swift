@@ -213,27 +213,6 @@ extension View {
     }
 }
 
-/// A card's own toggle, as a task card's description button: primary on a soft gray tile while on (T-458, T-1005).
-struct CardToggle: View {
-    let icon: KitIcon
-    let on: Bool
-    let help: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            icon.image(Metric.iconMark)
-                .foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
-                .background(on ? Ink.onFill : .clear, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PlateButtonStyle(shape: .chip))
-        .help(help)
-        .accessibilityLabel(on ? "Show Less" : "Show More")
-    }
-}
-
 /// The soft sky over the top of the page: a mesh of three colors that fades into the canvas.
 /// Its colors follow the day's state and change slowly; it never loops. The toolbar's and the
 /// section bar's glass refract it. Drawn once per mood on the CPU and stretched: SwiftUI's own rendering
@@ -571,11 +550,6 @@ final class CardsView: NSView {
     nonisolated override var isFlipped: Bool { true }
     override var wantsUpdateLayer: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    /// One raised card per rect, in this view's coordinates.
-    func show(_ rects: [CGRect]) {
-        show(rects.map { CardShape(rect: $0, radius: Radius.card) })
-    }
 
     /// The shapes, each on the layers it had: `animated`, they slide and fade with the rows around them; new ones fade in.
     func show(_ shapes: [CardShape], animated: Bool = false) {

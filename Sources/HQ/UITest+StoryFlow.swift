@@ -62,8 +62,7 @@ extension UITest {
         model.block(third.id, reason: "Waiting on a decision")
         await endUndoGroup(model)
         await ui.until(2) { cell(third.id)?.reason.isHidden == false }
-        await check("a Blocked task keeps its status glyph and shows its reason under its title", cell(third.id)?.glyph.hold == nil
-              && cell(third.id)?.reason.stringValue == "Waiting on a decision" && cell(third.id)?.reason.isHidden == false)
+        await check("a Blocked task keeps its status glyph and shows its reason under its title", cell(third.id)?.reason.stringValue == "Waiting on a decision" && cell(third.id)?.reason.isHidden == false)
         model.unblock(third.id)
         await endUndoGroup(model)
         // Blocked by a task: a chip per blocking task; no lines (2026-11-10).
@@ -74,8 +73,8 @@ extension UITest {
         // The chip shows once the card is laid out again, a frame after its key.
         await ui.until(2) { cell(third.id).map { $0.blockers.keys == "T-\(first.id)" && !$0.blockers.isHidden } ?? false }
         await check("a task blocked by another shows the other's key in a chip, its glyph still its status",
-              cell(third.id)?.glyph.hold == nil && cell(third.id)?.blockers.keys == "T-\(first.id)" && cell(third.id)?.blockers.isHidden == false,
-              cell(third.id).map { "keys \($0.blockers.keys) hidden \($0.blockers.isHidden) hold \(String(describing: $0.glyph.hold)) cell \($0.frame.integral) chip \($0.blockers.frame.integral)" } ?? "no cell")
+              cell(third.id)?.blockers.keys == "T-\(first.id)" && cell(third.id)?.blockers.isHidden == false,
+              cell(third.id).map { "keys \($0.blockers.keys) hidden \($0.blockers.isHidden) cell \($0.frame.integral) chip \($0.blockers.frame.integral)" } ?? "no cell")
         // After: no arrow; selected, what it comes after stays lit and the rest fades.
         model.addLink(second.id, .after, first.id)
         await endUndoGroup(model)

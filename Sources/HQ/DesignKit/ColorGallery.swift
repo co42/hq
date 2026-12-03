@@ -23,8 +23,6 @@ struct ColorGallery: View {
                 Text("On").kitType(.secondary).foregroundStyle(.secondary).frame(width: Metric.faceCard * 2, alignment: .leading)
                 Text("31").kitType(.callout).fontWeight(.medium).foregroundStyle(Ink.onText)
                     .padding(.horizontal, Space.sm).frame(height: Metric.chipHeight).background(Ink.on, in: Capsule())
-                CardToggle(icon: .storyFilterOn, on: true, help: "On") {}
-                CardToggle(icon: .storyFilter, on: false, help: "Off") {}
                 KitIcon.pinned.image(Metric.iconRow).foregroundStyle(.primary)
             }
             HStack(spacing: Space.md) {
