@@ -11,7 +11,8 @@
 set -euo pipefail
 here=${0:A:h}
 name="HQ"
-# HQ_BUILD_DIR and HQ_DEV_APP: a build folder and a test copy of your own, to build beside another run.
+# HQ_RUN=name, or HQ_BUILD_DIR and HQ_DEV_APP: a build folder and a test copy of your own, to build beside another run.
+source "$here/tools/lib.zsh"
 scratch="${HQ_BUILD_DIR:-$HOME/Library/Developer/$name/build}"
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
@@ -27,7 +28,6 @@ fi
 # A test copy's build waits while tools/check.sh runs: a new copy mid-run would mix two builds in one result, and a
 # build beside it slows the gate (tools/lock.zsh).
 if [[ " $* " == *" --dev "* ]]; then
-  source "$here/tools/lock.zsh"
   test_lock shared "build.sh $*${HQ_DEV_APP:+ HQ_DEV_APP=${HQ_DEV_APP/#$HOME/~}}"
 fi
 # Your HQ gets only a tree the release gate passed (its stamp); --force "why" installs another, out loud.
