@@ -5,7 +5,9 @@ import AppKit
 /// macOS throttled (HQ napped off screen) only waited for the CPU: its line says so, with no sample (T-995).
 final class HangWatch: @unchecked Sendable {
     nonisolated static let shared = HangWatch()
-    nonisolated static let limit: TimeInterval = 2
+    /// How long the main thread may stay silent, and how long its sample runs: shorter in the self-test.
+    nonisolated(unsafe) static var limit: TimeInterval = 2
+    nonisolated(unsafe) static var sampleSeconds = 2
     /// The hang samples kept: the oldest go.
     nonisolated static let kept = 10
     /// A throttled thread's highest priority (MAXPRI_THROTTLE): an app napped or in the background.
@@ -85,7 +87,7 @@ final class HangWatch: @unchecked Sendable {
         return (Double(info.pth_user_time + info.pth_system_time) / 1e9, info.pth_curpri)
     }
 
-    /// Two seconds of HQ's threads from sample(1), every 10 ms, written in the background: the main thread's stack while it hangs.
+    /// `sampleSeconds` of HQ's threads from sample(1), every 10 ms, written in the background: the main thread's stack while it hangs.
     nonisolated private static func sample(in folder: URL) -> (file: URL, process: Process)? {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let old = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
@@ -95,7 +97,7 @@ final class HangWatch: @unchecked Sendable {
         let file = folder.appending(path: "hang-\(stamp).txt")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
-        process.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "2", "10", "-mayDie", "-file", file.path]
+        process.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "\(sampleSeconds)", "10", "-mayDie", "-file", file.path]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return nil }
