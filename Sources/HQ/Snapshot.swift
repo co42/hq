@@ -865,11 +865,11 @@ enum Snapshot {
                 }
             }
 
-            // APP_SNAPSHOT_SETTINGS=0: a pass that leaves Settings to another.
+            // APP_SNAPSHOT_SETTINGS=0: a pass that leaves Settings to another. Settings in this pass's modes.
             if only == nil && env["APP_SNAPSHOT_SETTINGS"] != "0" || only?.contains("settings") == true {
                 openSettings()
                 await until { settingsWindow(besides: main) != nil }
-                for mode in ["light", "dark"] {
+                for mode in modes {
                     appearance(mode)
                     for tab in SettingsTab.allCases {
                         model.settingsTab = tab
@@ -930,18 +930,23 @@ enum Snapshot {
     /// Animations that repeat for ever (a card's breath at its peak, a face's sway, a spinner) held at one point, then drawn:
     /// a page draws the same every run.
     private static func holdRepeating() async {
+        var held = false
         func hold(_ layer: CALayer) {
             for key in layer.animationKeys() ?? [] {
                 guard let animation = layer.animation(forKey: key), animation.repeatCount == .infinity else { continue }
+                let end = animation.beginTime + animation.duration
+                guard layer.speed != 0 || layer.timeOffset != end else { continue }
                 layer.speed = 0
-                layer.timeOffset = animation.beginTime + animation.duration
+                layer.timeOffset = end
+                held = true
             }
             layer.sublayers?.forEach(hold)
         }
         for window in NSApp.windows where window.isVisible {
             if let layer = window.contentView?.superview?.layer ?? window.contentView?.layer { hold(layer) }
         }
-        await Driver.holdStill(2, drawn: true)
+        // Drawn again only when an animation was held: else the page is as ready() left it.
+        if held { await Driver.holdStill(2, drawn: true) }
     }
 
     private static func until(_ seconds: Double = 2, _ done: () -> Bool) async {

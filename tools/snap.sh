@@ -36,12 +36,13 @@ else
   # APP_SNAPSHOT_WIDTHS=1200,756: a pass per width it names (T-901). Each width and mode in SNAP_PARTS passes, every
   # other page each: a page mostly waits for its sheet to open and its glass to settle, not for the CPU (T-993).
   parts=${SNAP_PARTS:-2}
-  for width in ${(s:,:)${APP_SNAPSHOT_WIDTHS:-1504,756}}; do
+  widths=(${(s:,:)${APP_SNAPSHOT_WIDTHS:-1504,756}})
+  for width in $widths; do
     for mode in light dark; do
       [[ -n ${APP_SNAPSHOT_MODES:-} && ,$APP_SNAPSHOT_MODES, != *,$mode,* ]] && continue
       for part in {1..$parts}; do
-        # Settings once, with the first pass.
-        pass $width-$mode-$part $width $mode $(( ${#pids} == 0 )) $part/$parts & pids+=($!); names+=($width-$mode-$part)
+        # Settings in each mode once, with its first pass at the first width.
+        pass $width-$mode-$part $width $mode $(( width == widths[1] && part == 1 )) $part/$parts & pids+=($!); names+=($width-$mode-$part)
       done
     done
   done
