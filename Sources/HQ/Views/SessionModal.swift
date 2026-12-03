@@ -167,7 +167,7 @@ struct SessionModal: View {
                 if let prompt = model.prompt(of: session.id), prompt.kind == .question {
                     QuestionForm(prompt: prompt).id(prompt.id)
                 } else {
-                    if let question = session.question { MarkdownSurface(text: question).kitType(.title) }
+                    if let question = session.question { MarkdownSurface(text: question) }
                     ForEach(Array(session.options.enumerated()), id: \.offset) { index, option in
                         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                             Text("\(index + 1)").kitType(.meta).foregroundStyle(.secondary)
