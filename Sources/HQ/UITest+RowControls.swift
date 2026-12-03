@@ -1,0 +1,166 @@
+import AppKit
+import SwiftUI
+import HQKit
+
+extension UITest {
+    /// A row's description toggle sits after its title, the hover actions don't repeat it; the grip and the dot keep apart.
+    static func rowControls(_ model: AppModel, _ ui: Driver) async {
+        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return await check("the outline is on the page", false) }
+        model.folded = []
+        model.search = ""
+        guard let plain = model.addTask(status: .todo, title: "No description"),
+              let noted = model.addTask(status: .todo, title: "With a description", body: "Some words.") else { return await check("tasks for the toggle", false) }
+        await endUndoGroup(model)
+        await ui.settle(0.5)
+        func row(_ id: Int) async -> (row: OutlineRowView, cell: TaskCell, faces: FacesCell)? {
+            let index = outline.row(forItem: coordinator.node(.task(id)))
+            guard index >= 0 else { return nil }
+            ui.show(row: index, in: outline)
+            await ui.settle(0.2)
+            guard let row = outline.rowView(atRow: index, makeIfNecessary: false) as? OutlineRowView,
+                  let cell = outline.view(atColumn: 1, row: index, makeIfNecessary: false) as? TaskCell,
+                  let faces = outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? FacesCell else { return nil }
+            return (row, cell, faces)
+        }
+        guard let quiet = await row(plain.id), let full = await row(noted.id) else { return await check("the rows are on the page", false) }
+        // Nothing under the pointer (2026-11-10); a card with a description has its button in the corner (after the fourth preview).
+        func shown(_ cell: TaskCell) -> [String] {
+            cell.subviews.filter { !$0.isHidden && $0.frame.width > 0 }.map { "\(type(of: $0))" }.sorted()
+        }
+        func buttons(_ cell: TaskCell) -> [NSButton] { cell.subviews.compactMap { $0 as? NSButton }.filter { !$0.isHidden } }
+        await check("a card's only button at rest is its description button, when it has a description",
+              buttons(full.cell).map { $0 === full.cell.note } == [true] && buttons(quiet.cell).isEmpty,
+              (buttons(full.cell) + buttons(quiet.cell)).compactMap(\.toolTip).joined(separator: ", "))
+        let atRest = shown(quiet.cell)
+        let facesAtRest = quiet.faces.subviews.filter { !$0.isHidden }.count
+        quiet.row.onHover(true)
+        quiet.cell.layoutSubtreeIfNeeded()
+        quiet.faces.layoutSubtreeIfNeeded()
+        await check("nothing shows under the pointer", shown(quiet.cell) == atRest && quiet.faces.subviews.filter { !$0.isHidden }.count == facesAtRest,
+              "\(atRest) → \(shown(quiet.cell))")
+        quiet.row.onHover(false)
+        model.toggleDescription(noted.id)
+        await ui.settle(0.4)
+        _ = await row(noted.id)
+        func described() -> TaskCell? {
+            let index = outline.row(forItem: coordinator.node(.task(noted.id)))
+            return index < 0 ? nil : outline.view(atColumn: 1, row: index, makeIfNecessary: false) as? TaskCell
+        }
+        await check("Show Description shows it in the card", model.descriptionShownInOutline(noted.id) && described()?.descriptionHost != nil)
+        model.toggleDescription(noted.id)
+        await ui.settle(0.4)
+        await check("and hides it", !model.descriptionShownInOutline(noted.id))
+        // One face per row, the same open or folded: the task's own session, never a subtask's (T-346).
+        let ranked = model.byImportance(model.gridSessions)
+        if let top = ranked.first, let low = ranked.last, top.id != low.id, let sub = model.addSubtask(to: plain.id, title: "Under it") {
+            model.link(task: plain.id, session: low.id)
+            model.link(task: sub.id, session: top.id)
+            model.setFold(plain.id, .all)
+            await endUndoGroup(model)
+            await ui.settle(0.5)
+            let openRow = await row(plain.id)
+            let open = openRow?.faces.shownSession
+            model.setFold(plain.id, .hidden)
+            await ui.settle(0.5)
+            let foldedRow = await row(plain.id)
+            let folded = foldedRow?.faces.shownSession
+            await check("a task shows its own session's face, open or folded", open == low.id && folded == low.id, "open \(open ?? "-"), folded \(folded ?? "-")")
+            // Its parent's session too: every card shows its face (T-452).
+            model.setFold(plain.id, .all)
+            model.unlink(task: sub.id, session: top.id)
+            model.link(task: sub.id, session: low.id)
+            await endUndoGroup(model)
+            await ui.settle(0.5)
+            let subFace = await row(sub.id)?.faces.shownSession
+            await check("a subtask shows its session's face when it's its parent's too (T-452)", subFace == low.id, subFace ?? "none")
+            model.unlink(task: sub.id, session: low.id)
+            model.unlink(task: plain.id, session: low.id)
+            model.deleteTasks([sub.id])
+            await endUndoGroup(model)
+            await ui.settle(0.4)
+        } else {
+            await check("two sessions and a subtask for the face check", false)
+        }
+        // Rows hold still until AppKit ends a drag, also once the button is up: a drop elsewhere changes the model before the
+        // drag's end, and AppKit then closes its drop gap on the rows it had (T-353, a crash).
+        // The button as the test says, never the user's own mouse beside the run.
+        OutlineCoordinator.buttonDown = { false }
+        let rowsBefore = outline.numberOfRows
+        coordinator.dragBegan([plain.id])
+        let added = model.addTask(status: .todo, title: "Added mid-drag")
+        await ui.settle(0.8)
+        await check("rows hold still while a drag ends, the button up", outline.numberOfRows == rowsBefore && coordinator.dragged == [plain.id],
+              "\(rowsBefore) → \(outline.numberOfRows) rows, dragged \(coordinator.dragged)")
+        coordinator.dragEnded()
+        await ui.settle(0.6)
+        await check("and move once it ended", outline.numberOfRows > rowsBefore && added.map { outline.row(forItem: coordinator.node(.task($0.id))) >= 0 } == true)
+        // A drag whose end never comes lets the rows go 3 s after the button is up.
+        coordinator.dragBegan([plain.id])
+        AppLog.expected.append("a drag of [\(plain.id)] never ended")
+        if let late = model.addTask(status: .todo, title: "Added after a lost drag") {
+            await ui.wait(1)
+            let held = !coordinator.dragged.isEmpty
+            await ui.until(4) { coordinator.dragged.isEmpty }
+            await check("a drag that never ends holds the rows 3 s, no more",
+                        held && coordinator.dragged.isEmpty && outline.row(forItem: coordinator.node(.task(late.id))) >= 0 && AppLog.expected.isEmpty)
+            AppLog.expected = []
+            model.deleteTasks([late.id])
+        }
+        OutlineCoordinator.buttonDown = { NSEvent.pressedMouseButtons & 1 != 0 }
+        if let added { model.deleteTasks([added.id]) }
+        await endUndoGroup(model)
+        await ui.settle(0.4)
+        // A title being edited takes the row's width at once, also when the keyboard goes straight from another title (T-351).
+        coordinator.beginEditing(noted.id)
+        await ui.settle(0.3)
+        if let target = await row(plain.id) {
+            ui.window.makeFirstResponder(target.cell.title)
+            await ui.settle(0.3)
+            if let edited = await row(plain.id) {
+                let room = edited.cell.bounds.width - TaskCell.titleX
+                await check("a title edited straight after another takes the row's width", edited.cell.title.currentEditor() != nil
+                      && edited.cell.title.frame.width > room / 2, "\(edited.cell.title.frame.width) of \(room)")
+            }
+            // ⌥Return in a title being edited: no line break (T-780).
+            if let editor = (await row(plain.id))?.cell.title.currentEditor() as? NSTextView {
+                editor.doCommand(by: #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)))
+                await ui.settle(0.2)
+                await check("⌥Return in a title being edited puts no line break (T-780)", !editor.string.contains(where: \.isNewline), editor.string)
+            }
+        }
+        ui.window.makeFirstResponder(outline)
+        await ui.settle(0.3)
+        // Link… on a row: the link picker opens under it, in its own popover (T-298). The row is on screen, as when right-clicked.
+        _ = await row(plain.id)
+        model.showLinkPicker(plain.id)
+        await ui.settle(0.6)
+        func picker() -> NSView? { UITest.anchors["link-picker", default: []].compactMap(\.view).last { $0.window != nil && $0.window !== ui.window } }
+        await check("Link… on a task's row opens the link picker under it", picker() != nil && outline.selectedRowIndexes.count == 1,
+              "row \(outline.row(forItem: coordinator.node(.task(plain.id)))), \(UITest.anchors["link-picker", default: []].compactMap(\.view).count) pickers, selected \(outline.selectedRowIndexes.count), modal \(String(describing: model.modal))")
+        picker()?.window?.close()
+        await ui.settle(0.3)
+        // A reminder that links the task: its mark before the title, the title after it (T-311).
+        let reminder = model.remind("Look at it again", at: .now.addingTimeInterval(3600), links: [ModalRoute.task(plain.id).selectionKey])
+        await ui.until(3) {
+            let index = outline.row(forItem: coordinator.node(.task(plain.id)))
+            return index >= 0 && (outline.view(atColumn: 1, row: index, makeIfNecessary: false) as? TaskCell)?.reminderMark.isHidden == false
+        }
+        if let listed = await row(plain.id) {
+            let mark = listed.cell.reminderMark
+            // After the key, on the first line: before the title on a card, before the project on a story's header.
+            let cell = listed.cell
+            let placed = cell.stack.big ? abs(mark.frame.midY - cell.glyph.frame.midY) < 1 && (cell.project.isHidden || cell.project.frame.minX >= mark.frame.maxX)
+                : cell.title.frame.minX >= mark.frame.maxX
+            await check("a reminder that links a task shows after its key, on its first line", !mark.isHidden && mark.frame.minX >= cell.key.frame.maxX && placed
+                  && (mark.toolTip ?? "").contains("Look at it again"), "\(mark.isHidden) \(mark.frame) key \(cell.key.frame) title \(cell.title.frame)")
+        } else {
+            await check("the task's row for its reminder", false)
+        }
+        model.removeNotice(reminder.id)
+        await ui.settle(0.4)
+        if let listed = await row(plain.id) { await check("and leaves with the reminder", listed.cell.reminderMark.isHidden) }
+        model.deleteTasks([plain.id, noted.id])
+        await endUndoGroup(model)
+        await ui.settle(0.3)
+    }
+}

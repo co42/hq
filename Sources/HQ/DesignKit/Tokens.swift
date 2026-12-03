@@ -268,9 +268,8 @@ nonisolated enum Metric {
     static var iconRow: CGFloat { 14 * Zoom.factor }
     /// A card's marks (reminder, description, filter, chevron), pill icons and kind tiles.
     static var iconMark: CGFloat { 13 * Zoom.factor }
-    /// On a section's 24 pt tile, and on a pinned header's 18 pt one.
+    /// On a section's 24 pt tile.
     static var iconTile: CGFloat { 15 * Zoom.factor }
-    static var iconTileSmall: CGFloat { 11.5 * Zoom.factor }
     /// The native toolbar's and Settings' tabs: they don't zoom.
     static let iconToolbar: CGFloat = 18
     /// A toolbar item's glass, as the system draws it around New and Reminders: Projects draws its own to match (T-927).

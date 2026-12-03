@@ -60,18 +60,6 @@ enum FaceArt {
         ctx.restoreGState()
     }
 
-    /// The badge's disc at the bottom right, 30% of the face (at least 7 pt), ringed with the surface.
-    static func drawBadge(_ badge: Badge, in ctx: CGContext, rect: CGRect, ring: CGColor) {
-        let side = badgeSide(rect.width)
-        let disc = CGRect(x: rect.maxX - side + 2, y: rect.maxY - side + 2, width: side, height: side) // grid: ok drawn mark
-        ctx.saveGState()
-        ctx.setFillColor(ring)
-        ctx.fillEllipse(in: disc.insetBy(dx: -2, dy: -2))
-        ctx.setFillColor(color(badge))
-        ctx.fillEllipse(in: disc)
-        ctx.restoreGState()
-    }
-
     static func badgeSide(_ size: CGFloat) -> CGFloat { max(7, (size * 0.3).rounded()) }
 
     /// A working head sways from the chin, 8° each way, and nods down at each end; shoulders and background stay.
