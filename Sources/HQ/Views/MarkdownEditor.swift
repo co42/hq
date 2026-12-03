@@ -963,10 +963,6 @@ enum MarkdownLists {
     }
 }
 
-extension NSRange {
-    func shifted(by offset: Int) -> NSRange { NSRange(location: location + offset, length: length) }
-}
-
 extension Notification.Name {
     /// A markdown editor took or left the keyboard.
     static let editorKeyboard = Notification.Name("HQEditorKeyboard")

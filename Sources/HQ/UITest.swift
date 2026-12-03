@@ -710,21 +710,6 @@ struct Driver {
         await settle(0.3)
     }
 
-    /// A right-click, as the window gets it.
-    func rightClick(_ point: @autoclosure () async -> NSPoint?, line: Int = #line, file: String = #fileID) async {
-        guard let found = await appearing(point) else { return UITest.record("a click at \(file):\(line) finds what it clicks", false, "no anchor or point") }
-        let point = await steady(found, point)
-        func event(_ type: NSEvent.EventType) -> NSEvent? {
-            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                               pressure: type == .rightMouseDown ? 1 : 0)
-        }
-        guard let down = event(.rightMouseDown), let up = event(.rightMouseUp) else { return }
-        NSApp.postEvent(down, atStart: false)
-        NSApp.postEvent(up, atStart: false)
-        await settle(0.3)
-    }
-
     /// `held`: a repeat, as a key held down sends.
     func key(_ key: Key, _ flags: NSEvent.ModifierFlags = [], held: Bool = false) async {
         let arrows: NSEvent.ModifierFlags = [.up, .down, .left, .right].contains(key) ? [.numericPad, .function] : []
@@ -781,21 +766,6 @@ struct Driver {
             await key("[", .command)
         } else {
             await click(anchor("modal-back"), inSheet: true)
-        }
-    }
-
-    /// A click into a text view; a text view in a window that isn't key ignores it, so a background
-    /// run gives it the keyboard directly.
-    func focusText(_ point: @autoclosure () async -> NSPoint?, line: Int = #line, file: String = #fileID) async {
-        guard let point = await appearing(point) else { return UITest.record("a click at \(file):\(line) finds what it clicks", false, "no anchor or point") }
-        if window.isKeyWindow && NSApp.isActive {
-            await click(point)
-        } else if let text = hitView(point) as? NSTextView {
-            window.makeFirstResponder(text)
-            await settle()
-        } else if let field = hitView(point) as? NSTextField {
-            window.makeFirstResponder(field)
-            await settle()
         }
     }
 
