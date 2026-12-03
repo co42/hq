@@ -76,6 +76,10 @@ extension SelfTest {
         // A copy napped behind the user's windows would make every hold here a nap.
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "the hang checks")
         defer { ProcessInfo.processInfo.endActivity(activity) }
+        // The watch's own clock, shorter: the same path in a fifth of the time (T-1037).
+        let (limit, sampleSeconds) = (HangWatch.limit, HangWatch.sampleSeconds)
+        (HangWatch.limit, HangWatch.sampleSeconds) = (0.5, 1)
+        defer { (HangWatch.limit, HangWatch.sampleSeconds) = (limit, sampleSeconds) }
         AppLog.expected.append("main thread stalled")
         // Held until the watcher's sample(1) has sampled it and written, however long load delays it (T-969).
         let held = CACurrentMediaTime()
@@ -91,20 +95,20 @@ extension SelfTest {
         for _ in 0..<300 where seen?.sampler != nil && ended() == nil { try? await Task.sleep(for: .milliseconds(100)) }
         let stall = ended()
         let stack = stall?.sample.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" // io: ok the self-test
-        check("a main thread held past 2 s leaves a line in hangs.log and a sample of its stack (T-683)",
-              (stall?.seconds ?? 0) >= 2 && stack.contains("usleep"),
+        check("a main thread held past the hang limit leaves a line in hangs.log and a sample of its stack (T-683)",
+              (stall?.seconds ?? 0) >= HangWatch.limit && stack.contains("usleep"),
               "held \(heldFor) s, stalled \(String(describing: stall?.seconds)) s, \(stall?.sample?.path ?? "no sample")")
         // T-995: the watch waking late, as a napped app's coalesced timer does, while the main thread answers at once.
         let stalls = HangWatch.stalls.count
-        HangWatch.shared.oversleep(3)
-        try? await Task.sleep(for: .seconds(4.5))
-        check("the watch waking 3 s late, the main thread idle, is no stall (T-995)", HangWatch.stalls.count == stalls,
+        HangWatch.shared.oversleep(1)
+        try? await Task.sleep(for: .seconds(1.5))
+        check("the watch waking past the hang limit, the main thread idle, is no stall (T-995)", HangWatch.stalls.count == stalls,
               HangWatch.stalls.dropFirst(stalls).map { String(format: "%.1f s", $0.seconds) }.joined(separator: ", "))
         // A main thread macOS throttled, as App Nap does off screen, is a nap: no sample, and its line says so.
         AppLog.expected.append("main thread napped")
         setpriority(PRIO_DARWIN_THREAD, 0, PRIO_DARWIN_BG)
         let napped = HangWatch.stalls.count
-        usleep(2_600_000)
+        usleep(1_200_000)
         setpriority(PRIO_DARWIN_THREAD, 0, 0)
         for _ in 0..<30 where HangWatch.stalls.count == napped { try? await Task.sleep(for: .milliseconds(100)) }
         let nap = HangWatch.stalls.dropFirst(napped).first
@@ -376,7 +380,11 @@ extension SelfTest {
         check("a prompt cancelled before any answer leaves Working within seconds (T-371)",
               model.session(id)?.status.state == .idle && TurnWatch.ended == ended + 1, String(describing: model.session(id)?.status.state))
         check("and the watch stops when no session works", !TurnWatch.running || model.sessions.contains { $0.isRunning && $0.pid != nil && $0.status.state == .working })
-        // The real timer, not a call: Claude idle for a while with no Stop ends Working on its own.
+        // The real timer, not a call: Claude idle for a while with no Stop ends Working on its own. Its clock shorter (T-1037).
+        let (interval, grace) = (TurnWatch.interval, TurnWatch.grace)
+        (TurnWatch.interval, TurnWatch.grace) = (0.25, 0.5)
+        TurnWatch.stop()
+        defer { (TurnWatch.interval, TurnWatch.grace) = (interval, grace); TurnWatch.stop(); TurnWatch.update(model) }
         turnEvent("UserPromptSubmit", id, pid: pid, #","prompt":"once more""#)
         let last = model.session(id)?.status.since ?? .now
         claudeRecord(pid, session: id, status: "idle", at: last.addingTimeInterval(0.2))

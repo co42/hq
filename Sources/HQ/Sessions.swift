@@ -744,10 +744,13 @@ extension AppModel {
         return before != (item.model, item.effort, item.contextTokens)
     }
 
-    /// At most one read a second while Claude writes.
+    /// The time between two reads of a transcript while Claude writes: shorter in the self-test.
+    static var transcriptReadGap: TimeInterval = 1
+
+    /// At most one read every `transcriptReadGap` while Claude writes.
     private func transcriptChanged(_ id: String) {
         guard titleReads.insert(id).inserted else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.transcriptReadGap) { [weak self] in
             guard let self else { return }
             titleReads.remove(id)
             guard let item = session(id), item.isRunning, let path = item.transcriptPath else {

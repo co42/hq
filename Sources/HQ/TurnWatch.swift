@@ -19,6 +19,16 @@ enum TurnWatch {
 
     static var running: Bool { timer != nil }
 
+    /// How often it reads, and how long Claude says idle before Working ends: shorter in the self-test.
+    static var interval: TimeInterval = 2
+    static var grace: TimeInterval = 3
+
+    /// Stops the timer, for the self-test to start it again at another interval.
+    static func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
     private static func watched(_ item: SessionItem) -> Bool {
         guard item.isRunning, item.pid != nil else { return false }
         if case .waiting = item.status.state { return true }
@@ -29,10 +39,10 @@ enum TurnWatch {
     static func update(_ model: AppModel) {
         let watching = model.sessions.contains(where: watched)
         if watching, timer == nil {
-            let next = Timer(timeInterval: 2, repeats: true) { [weak model] _ in
+            let next = Timer(timeInterval: interval, repeats: true) { [weak model] _ in
                 MainActor.assumeIsolated { if let model { Task { await check(model) } } }
             }
-            next.tolerance = 0.5
+            next.tolerance = interval / 4
             RunLoop.main.add(next, forMode: .common)
             timer = next
         } else if !watching {
@@ -54,7 +64,7 @@ enum TurnWatch {
             var live = item.live
             let before = item.status.title
             if item.status.state == .working {
-                guard claude.status == "idle", live.claudeIdle(since: claude.since, now: now) else { continue }
+                guard claude.status == "idle", live.claudeIdle(since: claude.since, now: now, grace: grace) else { continue }
                 AppLog.write("\(item.id.prefix(8)) \(item.name): Claude idle since \(claude.since.formatted(.iso8601)) with no Stop, Working ends", to: "sessions.log")
                 ended += 1
             } else {

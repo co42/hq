@@ -7,11 +7,20 @@ extension UITest {
     /// Lets one event through, so AppKit closes the open Undo group as after any click or key:
     /// direct calls come with no events, and closing AppKit's group by hand makes it throw later.
     static func endUndoGroup(_ model: AppModel) async {
+        // Waits for that event to pass, then for the end of its run loop turn, which closes the group (T-1037).
+        final class Seen { var passed = false }
+        let seen = Seen(), tag = Int.random(in: 1..<Int(Int32.max))
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .applicationDefined) { event in
+            if event.data1 == tag { seen.passed = true }
+            return event
+        }
+        defer { monitor.map(NSEvent.removeMonitor) }
         if let event = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
-                                          windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0) {
+                                          windowNumber: 0, context: nil, subtype: 0, data1: tag, data2: 0) {
             NSApp.postEvent(event, atStart: false)
         }
-        try? await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<50 where !seen.passed { try? await Task.sleep(for: .milliseconds(2)) }
+        try? await Task.sleep(for: .milliseconds(5))
     }
 
     // MARK: Session grid

@@ -28,6 +28,8 @@ enum SelfTest {
             check("every KitIcon has its Phosphor SVG", missing.isEmpty, missing.joined(separator: ", "))
             menuBarChecks()
             oldStore()
+            // A transcript read again a tenth of a second after Claude writes, not a second (T-1037).
+            AppModel.transcriptReadGap = 0.1
             SeedData.fill(model, now: .now)
             let barMenu = NSHostingMenu(rootView: MenuBarMenu().environment(model))
             barMenu.update()
