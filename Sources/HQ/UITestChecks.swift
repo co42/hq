@@ -2507,8 +2507,14 @@ extension UITest {
             !coordinator.isBig(id) && abs(cardHeight() - rootHeight) < 0.5 && shape()?.radius == Radius.row && titleOnFirstLine()
                 && cell()?.title.font == KitType.titleStrong.nsFont
         }
-        await check("a top-level task with no subtasks is a one-line card: its title semibold on the glyph's line, a root card's height, a card's radius",
-                    oneLine(), "big \(coordinator.isBig(id)) height \(cardHeight()) radius \(String(describing: shape()?.radius)) font \(String(describing: cell()?.title.font))")
+        // Its content a card's padding in, as every card's on the page (2026-12-03, T-991).
+        func glyphX() -> CGFloat? { cell().map { outline.convert($0.glyph.frame, from: $0).minX } }
+        func padded() -> Bool {
+            guard row() >= 0, let card = outline.cardFrame(ofRow: row()), let x = outline.contentFrame(ofRow: row())?.minX else { return false }
+            return abs(x - card.minX - Metric.cardPadding) < 0.5
+        }
+        await check("a top-level task with no subtasks is a one-line card: its title semibold on the glyph's line, a root card's height, a card's radius, a card's padding",
+                    oneLine() && padded(), "big \(coordinator.isBig(id)) height \(cardHeight()) radius \(String(describing: shape()?.radius)) font \(String(describing: cell()?.title.font))")
         // What shows under its line keeps the root card's padding below it.
         func under(_ view: (TaskCell) -> NSView?) -> Bool {
             guard let cell = cell() else { return false }
@@ -2546,6 +2552,7 @@ extension UITest {
             _ = model.deleteTasks([next.id], tell: false)
             await ui.settle(0.3)
         }
+        let looseGlyph = glyphX()
         guard let step = model.addSubtask(to: id, title: "Its first step") else { return await check("a first subtask", false) }
         // A story's card: one line open, its progress under it folded, its padding the same on its four sides (T-962).
         func padding() -> [CGFloat] {
@@ -2561,6 +2568,9 @@ extension UITest {
                     coordinator.isBig(id) && abs(cardHeight() - openHeight) < 0.5 && titleOnFirstLine() && cell()?.storyHost == nil
                     && cell()?.title.font == KitType.storyTitle.nsFont && even() && bare(),
                     "height \(cardHeight()) padding \(padding()) progress \(String(describing: cell()?.storyHost?.frame)) shape \(String(describing: shape()))")
+        await check("its header on its tray's edges, its glyph where the one-line card's was",
+                    outline.cardsView.shapes.first { $0.key == "tray:\(id)" }?.rect.minX == outline.cardFrame(ofRow: row())?.minX
+                    && looseGlyph.flatMap { was in glyphX().map { abs($0 - was) < 0.5 } } == true, "glyph \(String(describing: glyphX())) was \(String(describing: looseGlyph))")
         await check("open, its glyph's tooltip says its progress", cell()?.glyph.toolTip?.hasSuffix("0 of 1 done") == true, "\(String(describing: cell()?.glyph.toolTip))")
         coordinator.toggleFold(id)
         await check("folded: its progress under its line, its padding even on its four sides, one tray and no card in it",
@@ -2633,11 +2643,11 @@ extension UITest {
             }
         }
         if let lent { model.unlink(lent.route, from: lent.task); await ui.settle(0.4) }
-        let blockPad = { (id: Int) in coordinator.plan.blocks.contains(id) ? (coordinator.plan.depth[id] == 0 ? Metric.storyTrayPadding : Metric.trayPadding) : 0 }
-        // Stories stand apart; one-line top-level cards follow each other a card's gap apart (2026-12-01, T-864).
+        // Stories stand apart; one-line top-level cards follow each other a card's gap apart (2026-12-01, T-864). A header
+        // sits at its tray's top, no padding above it (T-991).
         let topGap = coordinator.isBig(top[0]) || coordinator.isBig(top[1]) ? Metric.storyGap : Metric.taskGap
         await check("the first task sits at the list's top, a story a story's gap from the task before, a subtask a card's gap",
-              coordinator.gap(of: top[0]) == blockPad(top[0]) && coordinator.gap(of: top[1]) >= topGap + blockPad(top[1])
+              coordinator.gap(of: top[0]) == 0 && coordinator.gap(of: top[1]) >= topGap
               && coordinator.gap(of: child) >= Metric.taskGap && coordinator.gap(of: child) < Metric.storyGap,
               "\(height(top[0])) \(height(top[1])) \(height(child))")
         await storyCards(model, ui, outline, coordinator)
@@ -3429,10 +3439,10 @@ extension UITest {
         func storyCard(_ id: Int) -> NSRect? { outline.cardFrame(ofRow: index(id)) }
         func placed() -> Bool {
             guard let goalCard = storyCard(goal.id), let firstCard = storyCard(first.id), let partCard = storyCard(part.id) else { return false }
-            return firstCard.minX == goalCard.minX + Metric.subtaskIndent && partCard.minX >= firstCard.minX + Metric.subtaskIndent
-                && abs(goalCard.maxX - (outline.bounds.width - Metric.storyTrayPadding)) < 0.5 && abs(firstCard.maxX - goalCard.maxX) < 0.5
+            return abs(firstCard.minX - (goalCard.minX + Metric.storyTrayPadding + Metric.subtaskIndent)) < 0.5 && partCard.minX >= firstCard.minX + Metric.subtaskIndent
+                && abs(goalCard.maxX - outline.bounds.width) < 0.5 && abs(firstCard.maxX - (goalCard.maxX - Metric.storyTrayPadding)) < 0.5
         }
-        await check("a story's own subtasks sit a level in under its header, as a block's do; the cards reach the section's edge",
+        await check("a story's header on its tray's edges, its subtasks the tray's padding and a level in under it, as a block's do",
               placed(), "\(String(describing: storyCard(goal.id))) \(String(describing: storyCard(first.id))) \(String(describing: storyCard(part.id)))")
         await check("two trays and a raised card per task show behind the rows", outline.cardsView.shapes.filter { $0.kind == .tray }.count >= 2
               && outline.cardsView.shapes.contains { $0.kind == .card && abs($0.rect.minY - (storyCard(first.id)?.minY ?? -1)) < 0.5 })
