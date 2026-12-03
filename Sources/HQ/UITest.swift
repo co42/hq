@@ -359,6 +359,8 @@ struct Driver {
     static func holdStill(_ seconds: Double, drawn: Bool = false) async {
         let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
         var last = Driver.stillness(drawn: drawn)
+        var seen = Seen(drawn: drawn)
+        var why: String?
         var still = 0
         while Date.now < deadline {
             try? await Task.sleep(for: .milliseconds(8))
@@ -369,10 +371,75 @@ struct Driver {
             } else {
                 still = 0
                 last = next
+                let now = Seen(drawn: drawn)
+                why = now.moving ?? now.change(from: seen) ?? why
+                seen = now
             }
         }
         Driver.settledAtMost += 1
         Driver.settledAtMostSeconds += seconds
+        print(String(format: "  settle at its limit, %.2f s: ", seconds) + (why ?? "nothing seen moving"))
+    }
+
+    /// What `stillness` reads, layer by layer, to name what moved last when a settle hits its limit (T-993).
+    struct Seen {
+        struct Place: Equatable {
+            let position: CGPoint, size: CGSize, opacity: Float, hidden: Bool
+        }
+        private(set) var layers: [(layer: CALayer, place: Place)] = []
+        private(set) var windows: [(number: Int, frame: NSRect, alpha: CGFloat, name: String)] = []
+        /// The finite animation that runs, if one does.
+        private(set) var moving: String?
+
+        init(drawn: Bool) {
+            var layers: [(layer: CALayer, place: Place)] = []
+            var moving: String?
+            func walk(_ layer: CALayer) -> Bool {
+                if layer.delegate is NSTextInsertionIndicator { return true }
+                if let key = layer.animationKeys()?.first(where: { layer.animation(forKey: $0).map { Driver.moving($0, on: layer, drawn: drawn) } ?? false }) {
+                    moving = "\(layer.animation(forKey: key).map { "\(Swift.type(of: $0))" } ?? "an animation") \"\(key)\" on \(Seen.name(of: layer))"
+                    return false
+                }
+                layers.append((layer: layer, place: Place(position: layer.position, size: layer.bounds.size, opacity: layer.opacity, hidden: layer.isHidden)))
+                for sublayer in layer.sublayers ?? [] where !walk(sublayer) { return false }
+                return true
+            }
+            for window in NSApp.windows where window.isVisible {
+                windows.append((number: window.windowNumber, frame: window.frame, alpha: window.alphaValue, name: "\(Swift.type(of: window))"))
+                if let layer = (window.contentView?.superview ?? window.contentView)?.layer, !walk(layer) { break }
+            }
+            self.layers = layers
+            self.moving = moving
+        }
+
+        /// The first window or layer that differs from `old`, and how.
+        func change(from old: Seen) -> String? {
+            for window in windows {
+                guard let before = old.windows.first(where: { $0.number == window.number }) else { return "\(window.name) appeared" }
+                if before.frame != window.frame { return "\(window.name) moved \(before.frame) → \(window.frame)" }
+                if before.alpha != window.alpha { return "\(window.name) faded \(before.alpha) → \(window.alpha)" }
+            }
+            if let gone = old.windows.first(where: { window in !windows.contains { $0.number == window.number } }) { return "\(gone.name) went" }
+            let before = Dictionary(old.layers.map { (ObjectIdentifier($0.layer), $0.place) }, uniquingKeysWith: { first, _ in first })
+            for (layer, place) in layers {
+                guard let was = before[ObjectIdentifier(layer)] else { return "\(Self.name(of: layer)) appeared" }
+                guard was != place else { continue }
+                if was.position != place.position { return "\(Self.name(of: layer)) moved \(was.position) → \(place.position)" }
+                if was.size != place.size { return "\(Self.name(of: layer)) resized \(was.size) → \(place.size)" }
+                if was.opacity != place.opacity { return "\(Self.name(of: layer)) faded \(was.opacity) → \(place.opacity)" }
+                return "\(Self.name(of: layer)) \(place.hidden ? "hid" : "showed")"
+            }
+            let now = Set(layers.map { ObjectIdentifier($0.layer) })
+            return old.layers.first { !now.contains(ObjectIdentifier($0.layer)) }.map { "\(Self.name(of: $0.layer)) went" }
+        }
+
+        /// The view a layer draws for, its generic parameters cut: "CAShapeLayer in TaskOutlineView".
+        private static func name(of layer: CALayer) -> String {
+            var owner: CALayer? = layer
+            while let current = owner, !(current.delegate is NSView) { owner = current.superlayer }
+            let view = (owner?.delegate as? NSView).map { "\(Swift.type(of: $0))".split(separator: "<").first.map(String.init) ?? "" } ?? "no view"
+            return owner === layer ? view : "\(Swift.type(of: layer)) in \(view)"
+        }
     }
 
     /// A fixed wait, for what is measured in time: a tooltip's delay, the main thread's rest.
