@@ -1,5 +1,11 @@
 # Release notes
 
+## v21.1 · 2026-12-03 · Questions survive a restart (plugin 21.1)
+
+- A permission waiting while HQ quits or restarts is answered from the HQ that comes back: its hook waits for it, up to 10 minutes, and the terminal keeps its dialog. From the second restart after this install (hooks already waiting run the old code).
+- A permission offers what the terminal offers: Always Allow whenever Claude Code suggests one, folders included, with a line saying what it allows; Allow, Switch to Auto Mode, unless the session is in auto mode already.
+- An open team floats over the sections below again; Sessions' cards no longer show under a pinned header.
+
 ## v21 · 2026-12-03 · Answers from HQ (plugin 21)
 
 - A session's question, plan or permission is answered from its window in HQ, drawn as markdown (tables, code, mermaid diagrams): a tab per question with Review and Send Answers, each option's description and preview, several choices, Type something, a note; a plan approved, approved with edits asked first, or sent back with feedback; Allow, Always Allow, or Deny with a reason. The terminal still shows it; the first answer wins. Sessions started before this HQ are answered in their terminal, and their window says so.
