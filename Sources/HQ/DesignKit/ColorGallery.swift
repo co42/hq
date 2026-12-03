@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The gallery's colors (T-1005): each role by the one recipe, the marker's marks, the label hues, and the parts that
+/// The gallery's colors (T-1005): each role by the one recipe, on in gray, the marker's marks, the label hues, and the parts that
 /// carry them.
 struct ColorGallery: View {
     private let roles: [(name: String, role: Ink.Role)] = [
@@ -18,6 +18,14 @@ struct ColorGallery: View {
                     Text(item.name).kitType(.secondary).fontWeight(.medium).foregroundStyle(item.role.text)
                         .padding(.horizontal, Space.sm).frame(height: Metric.chipHeight).background(item.role.fill, in: Capsule())
                 }
+            }
+            HStack(spacing: Space.md) {
+                Text("On").kitType(.secondary).foregroundStyle(.secondary).frame(width: Metric.faceCard * 2, alignment: .leading)
+                Text("31").kitType(.callout).fontWeight(.medium).foregroundStyle(Ink.onText)
+                    .padding(.horizontal, Space.sm).frame(height: Metric.chipHeight).background(Ink.on, in: Capsule())
+                CardToggle(icon: .storyFilterOn, on: true, help: "On") {}
+                CardToggle(icon: .storyFilter, on: false, help: "Off") {}
+                KitIcon.pinned.image(Metric.iconRow).foregroundStyle(.primary)
             }
             HStack(spacing: Space.md) {
                 Text("Marker").kitType(.secondary).foregroundStyle(.secondary).frame(width: Metric.faceCard * 2, alignment: .leading)

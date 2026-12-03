@@ -172,7 +172,7 @@ private struct ItemRow: View, Equatable {
             Button(item.pinned ? "Unpin" : "Pin", icon: item.pinned ? .pinned : .pin) { model.setPinned(route, !item.pinned) }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .foregroundStyle(item.pinned ? AnyShapeStyle(Ink.accentText) : AnyShapeStyle(.secondary))
+                .foregroundStyle(item.pinned ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .frame(width: Metric.rowAction, height: Metric.rowAction)
                 .hoverPlate(.chip)
                 .opacity(item.pinned || hovering ? 1 : 0)
