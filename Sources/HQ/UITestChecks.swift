@@ -3131,8 +3131,10 @@ extension UITest {
             scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
             scroll.reflectScrolledClipView(scroll.contentView)
         } }, gap: 0.017)
-        print("  perf: big table open \(open.worst) ms; scroll \(glide)")
-        await check("a note with a 1,100-row table opens holding the main thread under 150 ms (debug ×1.5)", open.worst < Stall.budget(150), "\(open)")
+        print("  perf: big table open \(open); scroll \(glide)")
+        // Judged in instructions, which the gate's other runs don't stretch; the clock only bounds it (T-989).
+        await check("a note with a 1,100-row table opens in under 3,600 million instructions, debug or not, and 300 ms of the clock (debug ×1.5)",
+                    open.workWorst < 3_600 && open.worst < Stall.budget(300), "\(open)")
         await check("and scrolls 40 pt a frame within a frame, none over 50 ms (debug ×1.5)",
                     glide.median < Stall.budget(17) && glide.worst < Stall.budget(50), "\(glide)")
         model.closeModal()
@@ -3140,10 +3142,13 @@ extension UITest {
     }
 }
 
-/// How long the main thread went without a turn of its run loop after each step, in ms.
+/// How long the main thread went without a turn of its run loop after each step, in ms, and the work it did meanwhile.
 final class Stall {
     private var last = CACurrentMediaTime()
     private var worst = 0.0
+    /// The same hold in instructions retired: the work itself, which the gate's other runs neither stretch nor slow (T-989).
+    private var lastRetired = Stall.retired()
+    private var worstRetired: UInt64 = 0
 
     /// A budget in ms, held on a release build run alone; a debug build (check.sh --fast) has half again, and so has a
     /// run beside the snapshots and the self-test (check.sh sets UITEST_BESIDE), which share its CPU.
@@ -3159,11 +3164,18 @@ final class Stall {
 
     struct Result: CustomStringConvertible {
         let steps: [Int]
+        /// Each step's longest hold in millions of instructions.
+        var work: [Int] = []
         var worst: Int { steps.max() ?? 0 }
         var median: Int { steps.sorted()[steps.count / 2] }
+        var workWorst: Int { work.max() ?? 0 }
+        var workMedian: Int { work.isEmpty ? 0 : work.sorted()[work.count / 2] }
         /// Steps that held the main thread longer than two frames.
         var hitches: Int { steps.filter { $0 > 34 }.count }
-        var description: String { "worst \(worst) at step \(steps.firstIndex(of: worst).map { $0 + 1 } ?? 0), median \(median), \(hitches) of \(steps.count) over 34 ms" }
+        var description: String {
+            "worst \(worst) at step \(steps.firstIndex(of: worst).map { $0 + 1 } ?? 0), median \(median), \(hitches) of \(steps.count) over 34 ms"
+                + (work.isEmpty ? "" : "; work worst \(workWorst)M, median \(workMedian)M instructions")
+        }
     }
 
     static func measure(_ steps: [() -> Void], gap: Double = 0.08) async -> Result {
@@ -3171,24 +3183,38 @@ final class Stall {
         let timer = Timer(timeInterval: 0.002, repeats: true) { _ in MainActor.assumeIsolated { stall.tick() } }
         RunLoop.main.add(timer, forMode: .common)
         try? await Task.sleep(for: .seconds(0.05))
-        var results: [Int] = []
+        var results: [Int] = [], work: [Int] = []
         for step in steps {
             stall.worst = 0
+            stall.worstRetired = 0
             stall.last = CACurrentMediaTime()
+            stall.lastRetired = Self.retired()
             step()
             try? await Task.sleep(for: .seconds(gap))
             // A stall past the gap may wake this before the timer: counted up to now.
             stall.tick()
             results.append(Int(stall.worst * 1000))
+            work.append(Int(stall.worstRetired / 1_000_000))
         }
         timer.invalidate()
-        return Result(steps: results)
+        return Result(steps: results, work: work)
+    }
+
+    /// The instructions this process retired so far, all its threads; 0 when the system won't say.
+    private static func retired() -> UInt64 {
+        var usage = rusage_info_v6()
+        let read = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V6, $0) }
+        }
+        return read == 0 ? usage.ri_instructions : 0
     }
 
     private func tick() {
-        let now = CACurrentMediaTime()
+        let now = CACurrentMediaTime(), retired = Self.retired()
         worst = max(worst, now - last)
+        worstRetired = max(worstRetired, retired &- lastRetired)
         last = now
+        lastRetired = retired
     }
 }
 
