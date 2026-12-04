@@ -508,3 +508,11 @@ enum FaceMenu {
         show(menu, id, point, view)
     }
 }
+
+extension AppModel {
+    /// A session's menu; from a task's or a PR's faces, with a new session on it too.
+    func faceMenu(_ id: String, task: Int? = nil, pullRequest: GitHubItem? = nil) -> NSMenu? {
+        guard let session = session(id) else { return nil }
+        return NSHostingMenu(rootView: SessionMenu(session: session, task: task, pullRequest: pullRequest).environment(self))
+    }
+}

@@ -12,16 +12,6 @@ extension AppModel {
         return roots.filter { root in matches.contains(root.id) || tree.rows(under: root.id).contains { matches.contains($0.id) } }
     }
 
-    /// What a card shows: its session and role, its team, and the selection, the open team and blinking among them.
-    func cardContent(_ session: SessionItem, tree: SessionTree? = nil, open: SessionItem.ID?, selected: SessionItem.ID?, width: CGFloat) -> CardContent {
-        let tree = tree ?? sessionTree
-        let team = self.team(of: session.id, in: tree).map { TeamMember(session: $0.session, depth: $0.depth, role: role(named: $0.session.role)) }
-        let everyone = [session] + team.map(\.session)
-        return CardContent(session: session, role: role(named: session.role), team: team, open: open == session.id && !team.isEmpty,
-                           selected: everyone.contains { $0.id == selected } ? selected : nil,
-                           blinking: everyone.contains(where: blinks), trayRoom: SessionCard.trayRoom(width))
-    }
-
     /// Show or hide a team's sessions in its card: one team open at a time.
     func toggleTeam(_ id: SessionItem.ID) {
         if openTeam == id { return foldTeam() }
@@ -93,11 +83,5 @@ extension AppModel {
         } else {
             finish(alert.runModal())
         }
-    }
-
-    /// A session's menu; from a task's or a PR's faces, with a new session on it too.
-    func faceMenu(_ id: String, task: Int? = nil, pullRequest: GitHubItem? = nil) -> NSMenu? {
-        guard let session = session(id) else { return nil }
-        return NSHostingMenu(rootView: SessionMenu(session: session, task: task, pullRequest: pullRequest).environment(self))
     }
 }

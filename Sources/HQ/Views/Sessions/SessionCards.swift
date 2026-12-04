@@ -40,3 +40,15 @@ final class GridLink {
     weak var coordinator: SessionGrid.Coordinator?
     weak var team: TeamCardView?
 }
+
+extension AppModel {
+    /// What a card shows: its session and role, its team, and the selection, the open team and blinking among them.
+    func cardContent(_ session: SessionItem, tree: SessionTree? = nil, open: SessionItem.ID?, selected: SessionItem.ID?, width: CGFloat) -> CardContent {
+        let tree = tree ?? sessionTree
+        let team = self.team(of: session.id, in: tree).map { TeamMember(session: $0.session, depth: $0.depth, role: role(named: $0.session.role)) }
+        let everyone = [session] + team.map(\.session)
+        return CardContent(session: session, role: role(named: session.role), team: team, open: open == session.id && !team.isEmpty,
+                           selected: everyone.contains { $0.id == selected } ? selected : nil,
+                           blinking: everyone.contains(where: blinks), trayRoom: SessionCard.trayRoom(width))
+    }
+}
