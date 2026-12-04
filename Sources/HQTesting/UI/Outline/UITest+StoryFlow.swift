@@ -58,38 +58,26 @@ extension UITest {
         await check("a task blocked by another shows the other's key in a chip, its glyph still its status",
               ui.taskCell(third.id)?.blockers.keys == "T-\(first.id)" && ui.taskCell(third.id)?.blockers.isHidden == false,
               ui.taskCell(third.id).map { "keys \($0.blockers.keys) hidden \($0.blockers.isHidden) cell \($0.frame.integral) chip \($0.blockers.frame.integral)" } ?? "no cell")
-        // After: no arrow; selected, what it comes after stays lit and the rest fades.
+        // After: nothing fades on a selection (2026-12-04, T-1147, Co); the task's window lists what it comes after.
         model.addLink(second.id, .after, first.id)
         await endUndoGroup(model)
-        outline.deselectAll(nil)
-        await ui.settle(0.2)
-        // What fades is a card's content, its row; the cards' surfaces never fade (2026-11-11).
+        coordinator.select(second.id)
+        ui.window.makeFirstResponder(outline)
+        TestRun.keyWindow = true
+        coordinator.keyboardChanged()
+        await ui.settle(0.3)
         // Read on the page: a row out of view has no row view.
-        func dimmed(_ id: Int) -> Bool? {
+        func faded(_ id: Int) -> Bool? {
             ui.show(row: ui.row(id), in: outline)
             return ui.rowView(id).map { $0.alphaValue < 1 }
         }
-        let restAtRest = [first.id, second.id, third.id].allSatisfy { dimmed($0) == false }
-        coordinator.select(second.id)
-        ui.window.makeFirstResponder(outline)
-        await ui.settle(0.3)
-        if !ui.window.isKeyWindow {
-            // A background run's window is never key: as when the user is in another app, nothing fades.
-            await check("while HQ's window isn't key, a selection fades nothing", restAtRest && coordinator.lit() == nil
-                        && [first.id, second.id, third.id].allSatisfy { dimmed($0) != true },
-                        "rest \(restAtRest) lit \(String(describing: coordinator.lit())) dimmed \([first.id, second.id, third.id].map(dimmed)) key \(ui.window.isKeyWindow) keyboard \(outline.hasKeyboard)")
-            // Then as in the key window, to judge the fade it draws there.
-            TestRun.keyWindow = true
-            coordinator.keyboardChanged()
-            await ui.settle(0.3)
-        }
-        func lit() -> Set<Int> { coordinator.lit() ?? [] }
-        await check("selected, a task lights what it comes after, its parent and its subtasks; the rest fades",
-              restAtRest && lit().isSuperset(of: [second.id, first.id, goal.id, part.id]) && dimmed(first.id) == false && dimmed(third.id) == true,
-              "lit \(lit().sorted()), first \(String(describing: dimmed(first.id))), third \(String(describing: dimmed(third.id)))")
-        coordinator.select(third.id)
-        await ui.settle(0.3)
-        await check("selected, a blocked task lights what blocks it", coordinator.lit()?.contains(first.id) == true)
+        await check("selected, a task with an after link fades no other card", [goal.id, first.id, third.id, part.id].allSatisfy { faded($0) == false },
+                    "\([goal.id, first.id, third.id, part.id].map(faded))")
+        // A selected block's header: its ring on the tray, the tray's own fill under it.
+        func shape(_ key: String) -> CardShape? { outline.cardsView.shapes.first { $0.key == key } }
+        await check("selected, a block's header takes a ring, no fill of its own, over its tray painted as a card",
+                    shape("card:\(second.id)")?.kind == .ring && shape("card:\(second.id)")?.ring == .selected && shape("tray:\(second.id)")?.kind == .tray,
+                    "\(String(describing: shape("card:\(second.id)")))")
         TestRun.keyWindow = false
         coordinator.keyboardChanged()
         // A click on a blocking task's chip selects that task.

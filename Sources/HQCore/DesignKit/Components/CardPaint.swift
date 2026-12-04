@@ -24,13 +24,13 @@ struct CardPaint: Equatable {
 
     var frosted: Bool { opacity < 1 }
 
-    /// A raised card, a done task's flat card or a block's tray; `lifted` under the pointer; `solid` never frosted.
+    /// A raised card or a block's tray, painted alike (2026-12-04, T-1147, Co: the nesting and the shadow show the depth),
+    /// a done task's flat card, or a selected block header's ring, its edge alone; `lifted` under the pointer; `solid` never frosted.
     static func resolve(_ kind: CardShape.Kind = .card, ring: CardShape.Ring? = nil, lifted: Bool = false, solid: Bool = false,
                         look: Look = .shared) -> CardPaint {
-        let raised = kind == .card
+        let raised = kind == .card || kind == .tray
         let lit = raised ? look.lit : nil
-        let fill = ring == .drop ? Ink.dropCard : kind == .tray ? (look.cardOpacity < 1 ? Ink.trayFrosted : Ink.tray)
-            : kind == .flat ? Ink.doneCard : Ink.card
+        let fill = ring == .drop ? Ink.dropCard : kind == .ring ? Ink.clear : kind == .flat ? Ink.doneCard : Ink.card
         let ringed = ring == .selected || ring == .drop
         let far = !raised ? nil : lifted ? Shadow(color: Ink.shadowLifted, opacity: 1, radius: Metric.shadowLiftRadius, y: Metric.shadowLiftY)
             : lit.map { Shadow(color: Ink.shadowLit, opacity: min(1, $0), radius: Metric.shadowLitRadius, y: Metric.shadowLitY) }

@@ -141,7 +141,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     /// mermaid's base theme in HQ's look (T-469 item 7, T-509): boxes on the quiet fill with a quiet line, text in the
     /// label color, lines secondary, labels on the card's color.
     private static func theme(dark: Bool) -> [String: String] {
-        let card = hex(Ink.card.ns, dark: dark), fill = hex(Ink.tray.ns, dark: dark), line = hex(Ink.newCardLine.ns, dark: dark)
+        let card = hex(Ink.card.ns, dark: dark), fill = hex(Ink.quietFill.ns, dark: dark), line = hex(Ink.newCardLine.ns, dark: dark)
         let text = hex(Ink.primaryText.ns, dark: dark), quiet = hex(Ink.secondaryText.ns, dark: dark)
         return ["background": card, "mainBkg": fill, "primaryColor": fill, "secondaryColor": fill, "tertiaryColor": card,
                 "primaryBorderColor": line, "secondaryBorderColor": line, "tertiaryBorderColor": line, "nodeBorder": line,

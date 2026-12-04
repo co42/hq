@@ -26,7 +26,6 @@ extension OutlineCoordinator {
         RowMotion.stop(view)
         let task = snapshot.row(at: row)?.task
         view.gap = task.map(gap(of:)) ?? 0
-        view.alphaValue = task.map { outline?.lit?.contains($0) == false } == true ? Motion.dimmedOpacity : 1
         return view
     }
 
@@ -94,7 +93,7 @@ extension OutlineCoordinator {
         // A chip under a row unselects when the rows change; a click on a chip selects it again after.
         if model.modal == nil, model.selectedItem.flatMap(AppModel.section(ofItem:)) == .tasks { model.selectedItem = nil }
         if !selected.isEmpty { model.selectSection(.tasks) }
-        // The selected cards take their ring; what isn't related to them fades.
+        // The selected cards take their ring.
         outline.placeCards()
     }
 

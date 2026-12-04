@@ -92,11 +92,13 @@ enum Ink {
     static let content = Paint(Palette.canvas.ns)
     /// Raised cards: session cards, the PR, file and artifact cards, the lists: white, or an elevated gray in dark mode.
     static let card = Paint(Palette.card.ns)
+    /// Nothing: a selected block header's ring is its edge alone.
+    static let clear = Paint(.clear, color: .clear)
     /// A done task's card: flat, behind the open ones.
     static let doneCard = Paint(.appearances("doneCard", light: gray(1, 0.55), dark: NSColor(SRGB(hex: Palette.card.dark)).withAlphaComponent(0.5),
                                              darkHigh: NSColor(SRGB(hex: Palette.card.darkHigh)).withAlphaComponent(0.5)))
-    /// A block's tray: a task with subtasks, a shade under its cards.
-    static let tray = Paint(.appearances("tray", light: gray(0, 0.035), dark: gray(1, 0.035), lightHigh: gray(0, 0.08), darkHigh: gray(1, 0.09)))
+    /// A quiet fill on a card: a diagram's boxes, every other row of an expanded table.
+    static let quietFill = Paint(.appearances("quietFill", light: gray(0, 0.035), dark: gray(1, 0.035), lightHigh: gray(0, 0.08), darkHigh: gray(1, 0.09)))
     /// A card's edge: a hairline that is a highlight in dark mode.
     static let cardHairline = Paint(.appearances("hairline", light: gray(0, 0.07), dark: gray(1, 0.08), lightHigh: gray(0, 0.32), darkHigh: gray(1, 0.36)))
     /// The edge of the card a new task is typed in: dashed, a card not made yet (2026-11-10).
@@ -115,8 +117,6 @@ enum Ink {
     static let fallTop = Paint(.appearances("fallTop", light: gray(1, 0), dark: gray(1, 0.05)))
     static let fallBottom = Paint(.appearances("fallBottom", light: gray(0, 0.035), dark: gray(1, 0)))
     static let shadowLit = Paint(.appearances("shadowLit", light: NSColor(srgbRed: 0.16, green: 0.08, blue: 0.32, alpha: 0.14), dark: gray(0, 0.55)))
-    /// A frosted block's tray: a thin sheet over the sky.
-    static let trayFrosted = Paint(.appearances("trayFrosted", light: gray(1, 0.36), dark: gray(1, 0.05)))
 
     /// The tile behind a section's symbol: one quiet gray for every section, color staying for state (T-906).
     static let sectionTile = Paint(.tertiarySystemFill)

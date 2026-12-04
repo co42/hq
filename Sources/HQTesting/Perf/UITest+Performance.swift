@@ -29,12 +29,10 @@ extension UITest {
         }
         var bottom: CGFloat { max((scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height, 0) }
         func visibleRowsDrawn() -> Bool {
-            // Drawn: at full opacity, or faded with its card when the selection doesn't light it.
+            // Drawn: at full opacity.
             let rows = outline.rows(in: outline.visibleRect)
             return rows.length > 0 && (rows.location..<rows.location + rows.length).allSatisfy { row in
-                let task = outline.coordinator?.task(atRow: row)
-                let expected: CGFloat = task.map { outline.lit?.contains($0) == false } == true ? Motion.dimmedOpacity : 1
-                return abs((outline.rowView(atRow: row, makeIfNecessary: false)?.alphaValue ?? 0) - expected) < 0.01
+                abs((outline.rowView(atRow: row, makeIfNecessary: false)?.alphaValue ?? 0) - 1) < 0.01
             }
         }
 

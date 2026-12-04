@@ -34,8 +34,6 @@ enum Motion {
     static let tooltipMilliseconds = 100
     /// The outline's rows, cards and trays sliding to their new places after a change.
     static var rowsSeconds: TimeInterval { still ? 0 : 0.25 }
-    /// A selected task with blocked-by or after links: the content of unrelated cards fades to this, still readable (2026-11-11).
-    static let dimmedOpacity: CGFloat = 0.62
     /// A pressed control, a little smaller.
     static let pressedScale: CGFloat = 0.96
     /// A control that can't act now.

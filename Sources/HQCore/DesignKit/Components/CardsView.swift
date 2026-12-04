@@ -1,9 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// One shape behind the outline's rows: a raised card, a done task's flat card, or a block's tray.
+/// One shape behind the outline's rows: a raised card, a done task's flat card, a block's tray painted as a card
+/// (2026-12-04, T-1147), or a selected block header's ring, its edge alone.
 struct CardShape: Equatable {
-    enum Kind: Equatable { case card, flat, tray }
+    enum Kind: Equatable { case card, flat, tray, ring }
     /// A selected card's accent ring, as a session card's, thinner and lighter among several
     /// when the focus is elsewhere (`kept`, 2026-11-20, T-708); the card a dragged task would drop onto (2026-11-10).
     enum Ring: Equatable { case selected, kept, drop }
@@ -14,10 +15,6 @@ struct CardShape: Equatable {
     var ring: Ring?
     /// What its layers are kept by: a card that moves keeps its own and slides, no other card takes them.
     var key = ""
-    /// Unrelated to the selected tasks: faded (2026-11-10).
-    var dimmed = false
-    /// A tray on the page, a story's: the page's color under it, as under a card (T-1125); a tray inside it is a shade of it.
-    var onPage = false
 }
 
 /// Raised cards in AppKit, as Core Animation layers (DESIGN.md §12): the surface, its hairline, a contact and a far
@@ -26,13 +23,10 @@ struct CardShape: Equatable {
 final class CardsView: NSView {
     /// One card's layers: its far shadow, its body (fill, hairline, contact shadow), and the light on it while lit.
     private final class Card {
-        /// The far shadow, over the page's own color while the card isn't frosted: a done or faded card shows that
-        /// through it, never the sky. Fading dims its shadow only.
+        /// The far shadow, over the page's own color while the card isn't frosted: a done card shows that through it,
+        /// never the sky.
         let far = CALayer()
         let body = CALayer()
-        /// The far shadow's strength, and the card's fade (1, or `Motion.dimmedOpacity`): the shadow shows their product.
-        var farShadow: Float = 0
-        var fade: Float = 1
         /// Frosted: the far shadow cut out under the card, so the sky shows through it clean.
         let cut = CAShapeLayer()
         /// Lit: the light down its fill, and its rim along the top edge.
@@ -83,19 +77,16 @@ final class CardsView: NSView {
 
     /// Each raised card's fill alpha and whether its rim shows: the UI test reads them.
     var raised: [(alpha: CGFloat, rim: Bool)] {
-        shapes.enumerated().filter { $0.element.kind == .card }.compactMap { index, shape in
+        shapes.enumerated().filter { $0.element.kind == .card || $0.element.kind == .tray }.compactMap { index, shape in
             cards[shape.key.isEmpty ? "#\(index)" : shape.key].map { ($0.body.backgroundColor?.alpha ?? 0, !$0.rim.isHidden) }
         }
     }
 
-    /// The cards and the trays on the page (a story's) whose layers let what's under them through while they aren't
-    /// frosted; a tray inside another is a shade of it. The UI test reads them.
+    /// The cards and trays whose layers let what's under them through while they aren't frosted; a ring is its edge alone.
+    /// The UI test reads them.
     var seeThrough: [String] {
         guard Look.shared.cardOpacity == 1 else { return [] }
-        let trays = shapes.filter { $0.kind == .tray }.map(\.rect)
-        return shapes.enumerated().filter { _, shape in
-            shape.kind != .tray || !trays.contains { $0 != shape.rect && $0.contains(shape.rect) }
-        }.compactMap { index, shape in
+        return shapes.enumerated().filter { $0.element.kind != .ring }.compactMap { index, shape in
             let key = shape.key.isEmpty ? "#\(index)" : shape.key
             guard let card = cards[key] else { return nil }
             let ground = card.far.opacity == 1 && card.far.backgroundColor?.alpha == 1
@@ -170,18 +161,12 @@ final class CardsView: NSView {
             card.body.shadowRadius = Metric.shadowNearRadius
             card.body.shadowOffset = CGSize(width: 0, height: Metric.shadowNearY)
             CATransaction.commit()
-            let opacity: Float = shape.dimmed ? Float(Motion.dimmedOpacity) : 1
-            if card.body.opacity != opacity || fresh {
-                // Dimming fades on its own, also when the rows don't move.
+            if fresh {
+                // A new card fades in with the rows; one that came in without them moving shows at once.
                 CATransaction.begin()
-                // A card that just came in without the rows moving shows at once.
-                CATransaction.setDisableActions((fresh && !animated) || Motion.still)
-                if !animated { CATransaction.setAnimationDuration(Motion.appearSeconds) }
-                card.body.opacity = opacity
-                // The far layer fades in with a new card and never dims, its ground showing through a faded card.
+                CATransaction.setDisableActions(!animated || Motion.still)
+                card.body.opacity = 1
                 card.far.opacity = 1
-                card.fade = opacity
-                card.far.shadowOpacity = card.farShadow * opacity
                 CATransaction.commit()
             }
         }
@@ -253,15 +238,14 @@ final class CardsView: NSView {
             for (index, shape) in shapes.enumerated() {
                 let key = shape.key.isEmpty ? "#\(index)" : shape.key
                 guard let card = cards[key] else { continue }
-                // The ground: frosted cards let the sky through, and a tray inside a story is a shade of it.
+                // The ground: frosted cards let the sky through; a ring is its edge alone.
                 let paint = CardPaint.resolve(shape.kind, ring: shape.ring, look: look)
-                let ground = (shape.kind != .tray || shape.onPage) && look.cardOpacity == 1
+                let ground = shape.kind != .ring && look.cardOpacity == 1
                 guard painted[key] != Painted(paint: paint, ground: ground) else { continue }
                 painted[key] = Painted(paint: paint, ground: ground)
                 let far = paint.far ?? CardPaint.Shadow(color: Ink.shadowFar, opacity: 0, radius: Metric.shadowFarRadius, y: Metric.shadowFarY)
                 card.far.shadowColor = far.color.ns.cgColor
-                card.farShadow = Float(far.opacity)
-                card.far.shadowOpacity = card.farShadow * card.fade
+                card.far.shadowOpacity = Float(far.opacity)
                 card.far.shadowRadius = far.radius
                 card.far.shadowOffset = CGSize(width: 0, height: far.y)
                 card.far.mask = paint.frosted ? card.cut : nil
