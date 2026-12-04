@@ -5,11 +5,11 @@ import HQKit
 extension UITest {
     /// A row's description toggle sits after its title, the hover actions don't repeat it; the grip and the dot keep apart.
     static func rowControls(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return await check("the outline is on the page", false) }
+        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.folded = []
         model.search = ""
         guard let plain = model.addTask(status: .todo, title: "No description"),
-              let noted = model.addTask(status: .todo, title: "With a description", body: "Some words.") else { return await check("tasks for the toggle", false) }
+              let noted = model.addTask(status: .todo, title: "With a description", body: "Some words.") else { return fail("tasks for the toggle") }
         await endUndoGroup(model)
         await ui.settle(0.5)
         func row(_ id: Int) async -> (row: OutlineRowView, cell: TaskCell, faces: FacesCell)? {
@@ -22,7 +22,7 @@ extension UITest {
                   let faces = outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? FacesCell else { return nil }
             return (row, cell, faces)
         }
-        guard let quiet = await row(plain.id), let full = await row(noted.id) else { return await check("the rows are on the page", false) }
+        guard let quiet = await row(plain.id), let full = await row(noted.id) else { return fail("the rows are on the page") }
         // Nothing under the pointer (2026-11-10); a card with a description has its button in the corner (after the fourth preview).
         func shown(_ cell: TaskCell) -> [String] {
             cell.subviews.filter { !$0.isHidden && $0.frame.width > 0 }.map { "\(type(of: $0))" }.sorted()
@@ -79,7 +79,7 @@ extension UITest {
             await endUndoGroup(model)
             await ui.settle(0.4)
         } else {
-            await check("two sessions and a subtask for the face check", false)
+            fail("two sessions and a subtask for the face check")
         }
         // Rows hold still until AppKit ends a drag, also once the button is up: a drop elsewhere changes the model before the
         // drag's end, and AppKit then closes its drop gap on the rows it had (T-353, a crash).
@@ -154,7 +154,7 @@ extension UITest {
             await check("a reminder that links a task shows after its key, on its first line", !mark.isHidden && mark.frame.minX >= cell.key.frame.maxX && placed
                   && (mark.toolTip ?? "").contains("Look at it again"), "\(mark.isHidden) \(mark.frame) key \(cell.key.frame) title \(cell.title.frame)")
         } else {
-            await check("the task's row for its reminder", false)
+            fail("the task's row for its reminder")
         }
         model.removeNotice(reminder.id)
         await ui.settle(0.4)

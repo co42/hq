@@ -12,7 +12,7 @@ extension UITest {
         await ui.settle(0.8)
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
               let a = ids["A"], let a1 = ids["A1"], let b = ids["B"], let c = ids["C"], let d = ids["D"], let e = ids["E"] else {
-            return await check("the outline for drops", false)
+            return fail("the outline for drops")
         }
         let tree = { model.taskTree }
         // The Task menu acts on the selected row; a task goes to the backlog in its place, its subtasks still nested.

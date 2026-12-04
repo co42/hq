@@ -9,7 +9,7 @@ extension UITest {
     static func teams(_ model: AppModel, _ ui: Driver) async {
         guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
               let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
-            return await check("the seed's team on the grid", false)
+            return fail("the seed's team on the grid")
         }
         await cardsFollowRoots(model, ui, collection, grid, lead)
         await scenario(model, ui)
@@ -35,7 +35,7 @@ extension UITest {
         _ = model.placeSession(lead, at: SessionPlace(parent: nil))
         await ui.settle(0.3)
         guard let scroll = collection.superview?.enclosingScrollView, let section = ui.anchorFrame("page-section:\(next.rawValue)") else {
-            return await check("\(name): the page", false)
+            return fail("\(name): the page")
         }
         let foot = ui.window.contentLayoutRect.maxY, flipped = scroll.documentView?.isFlipped ?? true, by = foot + Space.xl - section.maxY
         func move(by: CGFloat) async {
@@ -55,14 +55,14 @@ extension UITest {
         await move(by: -by - Space.xxl)
         collection.scrollToVisible(collection.bounds)
         model.toggleTeam(lead)
-        guard let open = await openCard(ui) else { return await check(name, false, "no open card") }
+        guard let open = await openCard(ui) else { return fail(name, "no open card") }
         open.scrollToVisible(open.bounds)
         ui.window.layoutIfNeeded()
         await ui.settle(0.3)
         let card = open.convert(open.bounds, to: nil), bottom = collection.convert(collection.bounds, to: nil).minY
         let past = NSPoint(x: card.midX, y: (card.minY + bottom) / 2)
         guard bottom - card.minY > Space.lg, ui.anchorFrame("page-section:\(next.rawValue)")?.contains(past) == true else {
-            return await check(name, false, "card bottom \(Int(card.minY)), grid bottom \(Int(bottom)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
+            return fail(name, "card bottom \(Int(card.minY)), grid bottom \(Int(bottom)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
         }
         // Its part past the grid: Sessions' pinned header draws over its top, as over every card (§4).
         let over = drawnOver(open, in: NSRect(x: card.minX, y: card.minY, width: card.width, height: bottom - card.minY))
@@ -99,7 +99,7 @@ extension UITest {
         let name = "the pinned header's band hides the cards gone under the toolbar"
         let next = PageSection.allCases[PageSection.allCases.firstIndex(of: .sessions)! + 1]
         guard let scroll = collection.superview?.enclosingScrollView, let document = scroll.documentView,
-              let section = ui.anchorFrame("page-section:\(next.rawValue)") else { return await check("\(name): the page and its grid", false) }
+              let section = ui.anchorFrame("page-section:\(next.rawValue)") else { return fail("\(name): the page and its grid") }
         // The next section's top just past the toolbar's foot: its header pins, the cards' last row under the toolbar.
         let foot = ui.window.contentLayoutRect.maxY, by = foot + Space.sm - section.maxY
         let origin = scroll.contentView.bounds.origin.y
@@ -112,7 +112,7 @@ extension UITest {
         }
         let height = ui.window.frame.height, low = cardViews(collection).map { $0.convert($0.bounds, to: nil).minY }.min() ?? 0
         guard (ui.anchorFrame("page-section:\(next.rawValue)")?.maxY ?? 0) > foot, low > foot + 1, low < height - 1 else {
-            return await check(name, false, "cards' foot \(Int(low)), toolbar's foot \(Int(foot)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
+            return fail(name, "cards' foot \(Int(low)), toolbar's foot \(Int(foot)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
         }
         // Drawn at no opacity, whatever lies over them: a window capture would also judge the toolbar's live glass.
         let drawn = sequence(first: collection.layer) { $0?.superlayer }.compactMap { $0 }.reduce(Float(1)) { $0 * $1.opacity }
@@ -160,7 +160,7 @@ extension UITest {
     private static func cardsFollowRoots(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         for round in 1...3 {
             let loose = model.gridRoots.filter { $0.isRunning && $0.id != lead && model.team(of: $0.id).isEmpty }.map(\.id)
-            guard loose.count >= 2 else { return await check("two top-level sessions to move", false) }
+            guard loose.count >= 2 else { return fail("two top-level sessions to move") }
             model.setParent(loose[0], to: lead)
             model.setParent(loose[1], to: lead)
             await ui.settle(0.3)
@@ -189,16 +189,16 @@ extension UITest {
 
     private static func teamCard(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         let team = model.team(of: lead).map(\.session.id)
-        guard let rollout = model.gridRoots.first(where: { !$0.isRunning })?.id, let first = grid.ids.first else { return await check("the closed leader", false) }
+        guard let rollout = model.gridRoots.first(where: { !$0.isRunning })?.id, let first = grid.ids.first else { return fail("the closed leader") }
         await check("the grid shows the top-level sessions, a closed leader whose team runs among them",
                     grid.ids == model.gridRoots.map(\.id) && grid.ids.contains(rollout) && !team.contains { grid.ids.contains($0) },
                     "\(grid.ids.count) cards")
-        guard let leadCard = card(lead, collection, grid) else { return await check("the team's card", false) }
+        guard let leadCard = card(lead, collection, grid) else { return fail("the team's card") }
         await check("VoiceOver reads a team's card with its sessions and who needs the user",
                     leadCard.accessibilityLabel() == "registry: ready for more customers, idle, 4 sessions, 1 wants permission",
                     leadCard.accessibilityLabel() ?? "-")
         await ui.until { leadCard.tray != .zero }
-        guard let content = leadCard.content else { return await check("the team card's content", false) }
+        guard let content = leadCard.content else { return fail("the team card's content") }
         let spots = SessionCard.traySpots(content, in: leadCard.tray)
         // A narrow card shows the first faces and "+N", the one that needs the user among them (T-901).
         let asking = team[2]
@@ -208,7 +208,7 @@ extension UITest {
                     && spots.toggle.minX > spots.faces.last?.rect.maxX ?? 0, "\(spots.faces.count) faces of \(team.count)")
 
         // A small face focuses its terminal, as every face does; nothing is selected.
-        guard let askingFace = spots.faces.first(where: { $0.id == asking }) else { return await check("the asking session's face in the tray", false) }
+        guard let askingFace = spots.faces.first(where: { $0.id == asking }) else { return fail("the asking session's face in the tray") }
         model.selectSection(nil)
         let logged = model.ghosttyLog.count
         await press(collection, at: center(askingFace.rect, in: leadCard), ui)
@@ -237,7 +237,7 @@ extension UITest {
         let frames = (0..<collection.numberOfItems(inSection: 0)).compactMap { collection.item(at: IndexPath(item: $0, section: 0))?.view.frame }
         await press(collection, at: center(spots.toggle, in: leadCard), ui)
         await check("the toggle opens the team", model.openTeam == lead)
-        guard let open = await openCard(ui) else { return await check("the open team's card", false) }
+        guard let open = await openCard(ui) else { return fail("the open team's card") }
         let cardFrame = leadCard.convert(leadCard.bounds, to: nil), openFrame = open.convert(open.bounds, to: nil)
         await check("the open card starts where its card is, a row per session", abs(openFrame.minX - cardFrame.minX) < 1 && abs(openFrame.maxY - cardFrame.maxY) < 1
                     && abs(openFrame.width - cardFrame.width) < 1 && abs(openFrame.height - SessionCard.openHeight(rows: 4)) < 1, "\(openFrame) over \(cardFrame)")
@@ -251,7 +251,7 @@ extension UITest {
         }
 
         // Its rows: a click selects, a double-click opens, a face focuses.
-        guard let row = open.rowFrame(team[0]), let deep = open.rowFrame(team[1]) else { return await check("the open card's rows", false) }
+        guard let row = open.rowFrame(team[0]), let deep = open.rowFrame(team[1]) else { return fail("the open card's rows") }
         await press(open, at: center(row, in: open), ui)
         await check("a click on a row selects its session", model.selectedSession == team[0] && model.selectedSection == .sessions,
                     model.selectedSession ?? "-")
@@ -295,7 +295,7 @@ extension UITest {
             collection.scrollToVisible(collection.bounds)
             model.toggleTeam(lead)
             await ui.settle(0.4)
-            guard let last = await openCard(ui) else { return await check("the open card at the grid's end\(name)", false) }
+            guard let last = await openCard(ui) else { return fail("the open card at the grid's end\(name)") }
             last.scrollToVisible(last.bounds)
             ui.window.layoutIfNeeded()
             await ui.settle(0.3)
@@ -324,7 +324,7 @@ extension UITest {
         }
         model.openTeam = lead
         guard let open = await openCard(ui), let last = model.team(of: lead).last?.session.id, let row = open.rowFrame(last),
-              let scroll = open.enclosingScrollView, let document = scroll.documentView else { return await check("the open card in the page", false) }
+              let scroll = open.enclosingScrollView, let document = scroll.documentView else { return fail("the open card in the page") }
         await ui.until { document.bounds.contains(open.convert(row, to: document)) }
         open.scrollToVisible(row)
         ui.window.layoutIfNeeded()
@@ -385,7 +385,7 @@ extension UITest {
     private static func teamMenus(_ model: AppModel, _ ui: Driver, _ lead: String) async {
         let team = model.team(of: lead).map(\.session)
         guard let top = model.session(lead), let worker = team.first, let other = model.gridRoots.first(where: { $0.id != lead && $0.isRunning }) else {
-            return await check("a team and another session", false)
+            return fail("a team and another session")
         }
         func menu(_ session: SessionItem) -> NSMenu {
             let menu = NSHostingMenu(rootView: SessionMenu(session: session).environment(model))
@@ -462,7 +462,7 @@ extension UITest {
         let roots = grid.ids
         guard let index = roots.firstIndex(of: lead), let leadCard = card(lead, collection, grid),
               let loose = roots.first(where: { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }) else {
-            return await check("a team and a session to drop", false)
+            return fail("a team and a session to drop")
         }
         var titles: [String] = []
         var choice = ""
@@ -504,7 +504,7 @@ extension UITest {
 
         // A team's row dropped on another card: Move Under it, or Make Root.
         model.openTeam = lead
-        guard let open = await openCard(ui), let worker = team.last, let target = card(loose, collection, grid) else { return await check("the open team", false) }
+        guard let open = await openCard(ui), let worker = team.last, let target = card(loose, collection, grid) else { return fail("the open team") }
         let row = FakeDrag(session: worker, source: open, at: center(target.bounds, in: target))
         _ = propose(grid, collection, row, item: grid.ids.firstIndex(of: loose) ?? 0, operation: .on)
         choice = "Make Root"

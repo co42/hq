@@ -6,12 +6,12 @@ extension UITest {
     /// T-368: the editor looks like the rendered text and grows with it, continues lists, marks words, ticks checkboxes; a
     /// double-click edits at the spot, in the outline, the task's window and a note.
     static func markdownEditing(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return await check("the outline is on the page", false) }
+        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.closeModal()
         model.folded = []
         model.search = ""
         let body = "# Plan\n\nFirst line.\n\nSecond line.\n\n- one\n- [ ] two\n\n```\ncode\n```\n\nLast line."
-        guard let task = model.addTask(status: .todo, title: "Write it down", body: body) else { return await check("a task to describe", false) }
+        guard let task = model.addTask(status: .todo, title: "Write it down", body: body) else { return fail("a task to describe") }
         await endUndoGroup(model)
         model.shownDescriptions.insert(task.id)
         await ui.settle(0.6)
@@ -21,7 +21,7 @@ extension UITest {
         coordinator.editDescription(task.id)
         await ui.inEditor()
         guard let editor = ui.window.firstResponder as? MarkdownEditor.EditorTextView, let storage = editor.textStorage else {
-            return await check("the description's editor takes the keyboard", false, ui.responder)
+            return fail("the description's editor takes the keyboard", ui.responder)
         }
         // The window clearing its first focus as it shows, before any key or click, keeps the edit open (T-535).
         let takenBack = editor.focusTakenBack
@@ -145,7 +145,7 @@ extension UITest {
                 await check("and another unticks it", editor.string.contains("- [ ] two"), editor.string)
             }
         } else {
-            await check("the editor's text layout", false)
+            fail("the editor's text layout")
         }
         await ui.key(.escape)
         await ui.settle(0.6)
@@ -194,7 +194,7 @@ extension UITest {
                 await check("in the outline, the second of two quick clicks on a checkbox goes to the checkbox and edits nothing (T-573)",
                             coordinator.descriptionClick(double) != nil && model.editingDescription == nil, "editing \(String(describing: model.editingDescription))")
             } else {
-                await check("the outline's description shows its checkbox", false)
+                fail("the outline's description shows its checkbox")
             }
             if ui.canClickTables {
                 await ui.click(ui.anchor("checkbox:0"), count: 2)
@@ -208,7 +208,7 @@ extension UITest {
             model.setDescription(task.id, lines)
             await ui.settle(0.4)
         } else {
-            await check("the description shows under its row", false)
+            fail("the description shows under its row")
         }
         // In the task's window and in a note, the same.
         func catcher(_ view: NSView?) -> EditOnDoubleClick.CatcherView? {
@@ -246,7 +246,7 @@ extension UITest {
             }
             model.saveModalEdits()
         } else {
-            await check("the task's window shows its description", false)
+            fail("the task's window shows its description")
         }
         model.closeModal()
         await ui.settle(0.5)
@@ -260,7 +260,7 @@ extension UITest {
                                 card.width <= Metric.noteCard + 0.5 && abs(rendered.minX - card.minX - Metric.noteInset) <= 0.5
                                 && abs(card.maxX - rendered.maxX - Metric.noteInset) <= 0.5, "card \(card), text \(rendered)")
                 } else {
-                    await check("a note shows its card", false)
+                    fail("a note shows its card")
                 }
                 let swallowed = doubleClick(fourthOf: area, in: sheet)
                 await ui.settle(0.8)
@@ -302,7 +302,7 @@ extension UITest {
                             "\(narrow) → \(String(describing: frame("file-card")))")
                 model.showBlockControls = false
             } else {
-                await check("a note's window shows its text", false)
+                fail("a note's window shows its text")
             }
             model.closeModal()
             model.deleteFile(file.id)
@@ -319,7 +319,7 @@ extension UITest {
             field.doCommand(by: #selector(NSResponder.insertNewline(_:)))
             await check("New Task's description is the markdown editor: Return continues a list", field.string == "- one\n- ", field.string.debugDescription)
         } else {
-            await check("New Task's description is the markdown editor", false)
+            fail("New Task's description is the markdown editor")
         }
         model.closeModal()
         await ui.settle(0.4)

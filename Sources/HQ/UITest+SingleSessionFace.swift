@@ -6,7 +6,7 @@ extension UITest {
     /// With one session on the grid, a real click on its face focuses it, its card selected or not.
     static func singleSessionFace(_ model: AppModel, _ ui: Driver) async {
         guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
-              let only = grid.ids.first else { return await check("a session card", false) }
+              let only = grid.ids.first else { return fail("a session card") }
         // The others closed a moment, teams too: one card left.
         let others = model.sessions.filter { $0.id != only && $0.closedAt == nil }.map(\.id)
         func close(_ closed: Bool) { for id in others { if var item = model.session(id) { item.closedAt = closed ? .now : nil; model.put(item) } } }

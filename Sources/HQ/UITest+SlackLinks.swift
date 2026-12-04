@@ -57,7 +57,7 @@ extension UITest {
             await tableCheck(ui, "a click on the Slack link opens it in Slack", model.slackLog.count == opened + 1 && model.slackLog.last == url
                        && model.modal == nil, "\(model.slackLog)")
         } else {
-            await check("a link on a task's card", false, "no link on the card")
+            fail("a link on a task's card", "no link on the card")
         }
 
         // A link added from the CLI shows under the task's row at once, every kind (T-352): through the socket, as `hq` does it.
@@ -124,7 +124,7 @@ extension UITest {
 
         // Link… finds anything: typed words, ↓ to the next match, Return links it; the chip shows in the sheet.
         guard let target = model.addTask(status: .todo, title: "Slack link target"), let second = model.addTask(status: .todo, title: "Slack link second") else {
-            return await check("tasks to link", false)
+            return fail("tasks to link")
         }
         await endUndoGroup(model)
         await ui.settle(0.3)
