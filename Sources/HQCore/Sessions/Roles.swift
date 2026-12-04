@@ -11,7 +11,7 @@ extension AppModel {
 
     /// A new role, its name unique: "New Role", "New Role 2"…
     @discardableResult
-    func newRole(named name: String = "New Role", color: LabelColor? = nil, line: String = "", text: String = "") -> RoleItem {
+    func newRole(named name: String = "New Role", color: LabelColor? = nil, line: String = "", text: String = "", model: String? = nil, effort: String? = nil) -> RoleItem {
         let base = RoleItem.clean(name).isEmpty ? "New Role" : RoleItem.clean(name)
         var unique = base
         var count = 1
@@ -21,6 +21,7 @@ extension AppModel {
         }
         var role = RoleItem(name: unique, color: color ?? LabelColor.automatic(unique), line: line, text: text,
                             builtin: RoleItem.isShipped(unique), modified: .now)
+        (role.model, role.effort) = (model, effort)
         if let vault {
             do {
                 role = try vault.create(role)

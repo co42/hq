@@ -6,7 +6,7 @@ import HQKit
 extension AgentCommands {
     static let roleOutput = "{name, color, line, model, effort, builtin, changed, sessions: [session id], path}"
 
-    static func newSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func newSessionCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let pr = try args.string("pr").map { try pullRequest($0, option: "--pr") }
         let task = try args.string("task").map { try Self.task($0, model) }
         let caller = args.caller(model)
@@ -35,7 +35,6 @@ extension AgentCommands {
         }
         guard FileManager.default.fileExists(atPath: (directory as NSString).expandingTildeInPath) else { throw AgentError.notFound("no directory \(directory)") }
         let name = try args.required("name").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { throw AgentError.usage("give the session a name") }
         let message = args.string("message") ?? task.map { AppModel.taskPrompt($0) } ?? review.map(AppModel.reviewPrompt) ?? ""
         let window = model.windowTTY(forChildOf: parent?.id)
         let roleItem = model.role(named: role)
@@ -58,10 +57,10 @@ extension AgentCommands {
             started += ". HQ knows no clone of \(review.repo): it opened in \(directory), so the session may need to clone it (--cwd names a folder)"
         }
         json["started"] = started
-        return json
+        return .session(json)
     }
 
-    static func editSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func editSessionCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let session = try Self.session(args.required("session"), model, for: "<session>")
         let name = args.string("name")
         guard name != nil || args.string("parent") != nil else {
@@ -100,7 +99,7 @@ extension AgentCommands {
         }
         var json = model.session(session.id)?.agentJSON(model) ?? session.agentJSON(model)
         json["note"] = notes.joined(separator: "; ")
-        return json
+        return .session(json)
     }
 
     /// A role by its name, case ignored. Not found: the error lists the roles.
@@ -113,7 +112,7 @@ extension AgentCommands {
 
     // MARK: Roles
 
-    static func roleShowCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func roleShowCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let role = try findRole(args.required("role"), model)
         var json = role.agentJSON(model)
         json["body"] = role.text
@@ -124,26 +123,23 @@ extension AgentCommands {
         }
         // `text` is the role's, as `role edit --body` takes it: show then edit gives the same role back.
         json["text"] = role.text
-        json["printed"] = text.joined(separator: "\n")
-        return json
+        return AgentResult(json, text: text.joined(separator: "\n"), keys: [role.name])
     }
 
-    static func roleNewCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func roleNewCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let name = try roleName(args.required("name"))
         if let other = model.role(named: name) { throw AgentError.invalid("a role \(other.name) exists: hq role edit \(other.name) changes it") }
         let color = try roleColor(args)
         let run = try roleRun(args)
-        let role = model.newRole(named: name, color: color, line: oneLine(args.string("line") ?? ""), text: (args.string("body") ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
-        if run.model != nil || run.effort != nil {
-            model.changeRole(role.name) { item in (item.model, item.effort) = (run.model.flatMap { $0.isEmpty ? nil : $0 }, run.effort.flatMap { $0.isEmpty ? nil : $0 }) }
-        }
+        let role = model.newRole(named: name, color: color, line: oneLine(args.string("line") ?? ""), text: (args.string("body") ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+                                 model: run.model.flatMap { $0.isEmpty ? nil : $0 }, effort: run.effort.flatMap { $0.isEmpty ? nil : $0 })
         guard model.role(named: role.name) != nil else { throw AgentError.invalid("the role's note couldn't be written: HQ's log says why") }
         var json = role.agentJSON(model)
         json["text"] = "Made role \(role.summaryLine(model)). Sessions get its text with hq session new --role \(role.name)"
-        return json
+        return AgentResult(said: json)
     }
 
-    static func roleEditCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func roleEditCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let role = try findRole(args.required("role"), model)
         let name = try args.string("name").map(roleName)
         let color = try roleColor(args)
@@ -171,18 +167,18 @@ extension AgentCommands {
         var json = now.agentJSON(model)
         json["text"] = changed.isEmpty ? "Nothing changed: role \(now.name) has that already" : "Changed role \(now.name): " + changed.joined(separator: ", ")
             + (changed.contains("text") ? ". Its sessions get it when they next start, resume or compact" : "")
-        return json
+        return AgentResult(said: json)
     }
 
-    static func roleDeleteCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func roleDeleteCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let role = try findRole(args.required("role"), model)
         let users = model.sessions(withRole: role.name).count
         let kept = users == 0 ? "" : " \(users) open session\(users == 1 ? " has" : "s have") it: \(users == 1 ? "it keeps" : "they keep") the text \(users == 1 ? "it" : "they") started with."
-        guard args.confirmed else { return ["wouldDelete": role.name, "text": "Would delete role \(role.name): its note goes to the Trash.\(kept) Again with --yes to delete."] }
+        guard args.confirmed else { return AgentResult(said: ["wouldDelete": role.name, "text": "Would delete role \(role.name): its note goes to the Trash.\(kept) Again with --yes to delete."]) }
         if let stayed = model.deleteRole(role.name, tell: false) {
             throw AgentError.failed("Didn't delete role \(role.name): its note couldn't go to the Trash: \(stayed.reason)")
         }
-        return ["deleted": role.name, "text": "Deleted role \(role.name): its note is in the Trash.\(kept)"]
+        return AgentResult(said: ["deleted": role.name, "text": "Deleted role \(role.name): its note is in the Trash.\(kept)"])
     }
 
     /// --model and --effort: nil when not given, "" for none (Claude Code's own); an effort it doesn't take is refused.
@@ -280,10 +276,5 @@ extension RoleItem {
     }
 
     /// `Leader [indigo] · opus xhigh · ships with HQ, changed · 2 open sessions`.
-    func summaryLine(_ model: AppModel) -> String {
-        let users = model.sessions(withRole: name).count
-        let shipped = builtin ? " · ships with HQ" + (model.isChangedDefault(self) ? ", changed" : "") : ""
-        let run = [self.model, effort].compactMap(\.self).joined(separator: " ")
-        return "\(name) [\(color.rawValue)]\(run.isEmpty ? "" : " · " + run)\(shipped) · \(users == 0 ? "no" : "\(users)") open session\(users == 1 ? "" : "s")"
-    }
+    func summaryLine(_ model: AppModel) -> String { AgentText.role(agentJSON(model), withLine: false) }
 }

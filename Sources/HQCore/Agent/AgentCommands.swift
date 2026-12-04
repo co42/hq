@@ -5,21 +5,23 @@ import HQKit
 /// Each `run` is on the main actor with the app's model, like a button in the window.
 enum AgentCommands {
     static let all: [AgentCommand] = meta + context + tasks + projects + files + notices + sessions + roles + hook
+    /// What `hq help` lists: all but HQ's plumbing.
+    static let listed = all.filter { !$0.internal }
 
     static let meta: [AgentCommand] = [
         AgentCommand(name: "status", summary: "Show whether HQ runs, which build, and what needs the user.",
                      example: "hq status --json",
                      output: "{running, version, startedAt, waiting, sessions, tasks, files, artifacts}", readOnly: true) { _, model in
-            ["running": true, "version": AgentVersion.atLaunch, "startedAt": JSON.date(AgentVersion.launchedAt),
+            .fields(["running": true, "version": AgentVersion.atLaunch, "startedAt": JSON.date(AgentVersion.launchedAt),
              "waiting": model.waitingCount, "sessions": model.gridSessions.count,
-             "tasks": model.tasks.count, "files": model.files.count, "artifacts": model.artifacts.count]
+             "tasks": model.tasks.count, "files": model.files.count, "artifacts": model.artifacts.count])
         },
     ]
 
     /// The Claude session that runs a command: the CLI adds it from CLAUDE_CODE_SESSION_ID.
-    static let sessionArg = "_session"
+    static let sessionArg = CommandSpec.sessionArg
     /// The directory the CLI runs in.
-    static let cwdArg = "_cwd"
+    static let cwdArg = CommandSpec.cwdArg
 
     /// `--parent`: under another task, as its last subtask, or out to the top of the list it's in.
     static func moveUnder(_ id: Int, _ ref: String, _ model: AppModel) throws {
@@ -65,6 +67,13 @@ enum AgentCommands {
     /// The shapes `hq help` prints after JSON:, shared by the commands that return them.
     static let taskOutput = "{id, title, status, project, parent, tags, links, related, sessions, state, flow, blocked, blockedReason, blockedBy, after, modified, path}"
     static let fileOutput = "{name, title, path, modified, tasks}"
-    static let noticeOutput = "{id, state (ping, read, due, later, done), level, kind, text, at, due, when, read, source, links: [{kind, title, id | name | url}]}"
+    static let noticeOutput = "{id, state (ping, read, due, later, done), level, kind, text, at, due, when, read, source, count, links: [link]}"
+    static let linkOutput = "{kind, title, id | name | url, state, status, path}"
+    static let artifactOutput = "{url, title, published, tasks}"
+    static let prOutput = "{url, title, kind, state, repo, number, author, review, checks, reviewRequested, approved, updated, group, status, new}"
+    static let projectOutput = "{name, openTasks, folder, folders | folderGuess, repos, hidden, default}"
+    /// The shape each item word in an output names, as the self-test reads them.
+    static let itemOutputs = ["task": taskOutput, "file": fileOutput, "notification": noticeOutput, "reminder": noticeOutput, "session": sessionOutput,
+                              "link": linkOutput, "artifact": artifactOutput, "pr": prOutput, "project": projectOutput, "role": roleOutput]
     static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, continuedAs, role, parent, links, model, effort, context, backgroundTasks, keptRunning, thisSession}"
 }

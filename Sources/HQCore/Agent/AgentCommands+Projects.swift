@@ -12,7 +12,7 @@ extension AgentCommands {
                               .init(name: "add-repo", list: true, help: "repositories to add"),
                               .init(name: "remove-repo", list: true, help: "repositories to remove"),
                               .init(name: "rename", help: "its new name: every task, file, artifact and session that names it, archived tasks too; one in use merges")],
-                     example: "hq project edit Registry --add-folder ~/code/registry-bench --add-repo acme/image-sync", output: "{name, openTasks, folder, folders | folderGuess, repos, hidden}") { args, model in
+                     example: "hq project edit Registry --add-folder ~/code/registry-bench --add-repo acme/image-sync", output: projectOutput) { args, model in
             try editProjectCommand(args, model)
         },
         AgentCommand(name: "project delete", summary: "Delete a project: what names it moves to --into, else to Default; its folders and repositories go. Only when the user asks.",
@@ -29,23 +29,23 @@ extension AgentCommands {
             if try args.bool("all") == true { model.showAllProjects() } else {
                 for key in try projectKeys(args, model) where !model.projectFilter.shows(key) { model.toggleProject(key) }
             }
-            return projectsJSON(model)
+            return projectsResult(model)
         },
         AgentCommand(name: "project hide", summary: "Hide projects from HQ's page, its reminders and banners (the Projects menu): only when the user asks.",
                      params: [.init(name: "projects", required: true, positional: true, list: true, help: "project names, comma separated; Default for what matches no project")],
                      example: "hq project hide Jobs,Default", output: projectsOutput) { args, model in
             for key in try projectKeys(args, model) where model.projectFilter.shows(key) { model.toggleProject(key) }
-            return projectsJSON(model)
+            return projectsResult(model)
         },
         AgentCommand(name: "project only", summary: "Show only these projects on HQ's page (Only in the Projects filter): only when the user asks.",
                      params: [.init(name: "projects", required: true, positional: true, list: true, help: "project names, comma separated; Default for what matches no project")],
                      example: "hq project only HQ,Registry", output: projectsOutput) { args, model in
             model.projectFilter = ProjectFilter.only(Set(try projectKeys(args, model))).normalized(among: model.projectFilterKeys)
-            return projectsJSON(model)
+            return projectsResult(model)
         },
     ]
 
-    static let projectsOutput = "{projects: [{name, openTasks, folder | folderGuess, repos, hidden, default}]}"
+    static let projectsOutput = "{projects: [project]}"
 
     /// The projects `project show|hide|only` names, as the filter's keys; a name HQ doesn't know is refused.
     static func projectKeys(_ args: Args, _ model: AppModel) throws -> [String] {
@@ -59,11 +59,14 @@ extension AgentCommands {
         }
     }
 
-    static func projectsJSON(_ model: AppModel) -> JSONObject { ["projects": model.projectsListJSON] }
+    /// Every project after a change, a line each.
+    static func projectsResult(_ model: AppModel) -> AgentResult {
+        let projects = model.projectsListJSON
+        return AgentResult(["projects": projects], text: projects.map(AgentText.fields).joined(separator: "\n"), keys: projects.compactMap(AgentText.key))
+    }
 
-    static func editProjectCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func editProjectCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         var name = try args.required("project").trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { throw AgentError.usage("a project needs a name") }
         if let known = model.labelNames.project(named: name) { name = known }
         func list(_ key: String) -> [String]? {
             args.string(key).map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
@@ -95,10 +98,10 @@ extension AgentCommands {
             model.renameProject(name, to: rename)
             name = model.labelNames.project(named: rename) ?? rename
         }
-        return model.projectJSON(name)
+        return .fields(model.projectJSON(name))
     }
 
-    static func deleteProjectCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func deleteProjectCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let ref = try args.required("project").trimmingCharacters(in: .whitespaces)
         guard let name = model.labelNames.project(named: ref) else {
             throw AgentError.notFound("no project \(ref): \(model.allProjects.joined(separator: ", "))")
@@ -110,8 +113,8 @@ extension AgentCommands {
             return target
         }
         let text = "\(model.projectUseText(name)) move to \(into ?? model.defaultProjectName)"
-        guard args.confirmed else { return ["wouldDelete": name, "text": "Would delete \(name): \(text). Again with --yes to delete."] }
+        guard args.confirmed else { return AgentResult(said: ["wouldDelete": name, "text": "Would delete \(name): \(text). Again with --yes to delete."]) }
         model.deleteProject(name, into: into)
-        return projectsJSON(model)
+        return projectsResult(model)
     }
 }

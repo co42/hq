@@ -5,7 +5,7 @@ extension AgentCommands {
     static let roles: [AgentCommand] = [
         AgentCommand(name: "role show", summary: "Show a role: its color, its line, the text a session with it starts with, and the open sessions that have it.",
                      params: [.init(name: "role", required: true, positional: true, help: "its name, as hq ls roles lists it")],
-                     example: "hq role show Leader", output: roleOutput + "; body and text, the role's text as role edit --body takes it; printed, what hq prints", readOnly: true) { args, model in try roleShowCommand(args, model) },
+                     example: "hq role show Leader", output: roleOutput + "; body and text, the role's text as role edit --body takes it", readOnly: true) { args, model in try roleShowCommand(args, model) },
         AgentCommand(name: "role new", summary: "Make a role: a note in HQ's roles, its text what a session started with it gets, at start, on resume and after a compact.",
                      params: [.init(name: "name", required: true, positional: true, help: "its name, short: Reviewer"),
                               .init(name: "line", help: "one line: what a session with it does"),
@@ -27,7 +27,7 @@ extension AgentCommands {
                      example: "hq role edit Reviewer --line \"Reviews one PR\"", output: roleOutput + "; text") { args, model in try roleEditCommand(args, model) },
         AgentCommand(name: "role delete", summary: "Delete a role: its note goes to the Trash. Sessions that have it keep the text they started with.",
                      params: [.init(name: "role", required: true, positional: true, help: "its name")],
-                     example: "hq role delete Reviewer --yes", output: "{deleted: name}, or without --yes {wouldDelete: name}", destructive: true) { args, model in
+                     example: "hq role delete Reviewer --yes", output: "{deleted: name, text}, or without --yes {wouldDelete: name, text}", destructive: true) { args, model in
             try roleDeleteCommand(args, model)
         },
     ]

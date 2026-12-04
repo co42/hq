@@ -9,7 +9,7 @@ extension AgentCommands {
                               .init(name: "brief", kind: .boolean, help: "no description: its line, the tree and the links"),
                               .init(name: "body", kind: .boolean, help: "the description only")],
                      example: "hq task show T-12 --deep",
-                     output: "{id, title, status, project, parent, tags, links, state, flow, body, parents: [{id, status, title}], reminders: [notification], subtasks: [{id, status, title, depth, parent, flow, progress, body (--deep)}], progress, ready, blockedTasks: [{id, why}], linked: [{kind, title, id | name | url, state}]}; several tasks: {shown: [that]}",
+                     output: taskOutput + "; body, view, archived, parents: [{id, status, title}], reminders: [notification], subtasks: [{id, status, title, depth, parent, flow, progress, body (--deep)}], progress, ready, blockedTasks: [{id, why}], linked: [link]; several tasks: {shown: [that]}",
                      readOnly: true) { args, model in try showCommand(args, model) },
         AgentCommand(name: "task block", summary: "Mark a task Blocked: you or the user can't do it now. The reason is optional; it holds until task unblock.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"),
@@ -18,14 +18,14 @@ extension AgentCommands {
             let task = try ownTask(args, model)
             guard task.status != .done else { throw AgentError.invalid("\(task.key) is done: a done task can't be blocked") }
             model.block(task.id, reason: args.string("reason"))
-            return model.task(task.id)?.agentJSON(model) ?? [:]
+            return .task(model.task(task.id)?.agentJSON(model) ?? [:])
         },
         AgentCommand(name: "task unblock", summary: "Clear a task's Blocked. Links to the tasks it's blocked by stay: task unlink --blocked-by removes one.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"), notMine],
                      example: "hq task unblock T-12", output: taskOutput) { args, model in
             let task = try ownTask(args, model)
             model.unblock(task.id)
-            return model.task(task.id)?.agentJSON(model) ?? [:]
+            return .task(model.task(task.id)?.agentJSON(model) ?? [:])
         },
         AgentCommand(name: "task add", summary: "Create a task, first in the list; in the backlog with --status backlog, only when the user asks for the Backlog or later; "
                         + "under a task with --parent, its last subtask, in its project. Its line starts with its key; -q prints the key alone.",
@@ -41,7 +41,7 @@ extension AgentCommands {
         AgentCommand(name: "task archive", summary: "Archive a top-level task with every task under it, as Archive (⌃⌘A) does in HQ: out of the list and out of what HQ reads; "
                         + "hq task unarchive brings it back. Only when the user asks.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12, a top-level task"), notMine],
-                     example: "hq task archive T-12", output: "{id, title, status, project, tags, archived, note}") { args, model in try archiveCommand(args, model) },
+                     example: "hq task archive T-12", output: taskOutput + "; archived, note") { args, model in try archiveCommand(args, model) },
         AgentCommand(name: "task unarchive", summary: "Bring an archived story back, with its tasks, first in the list, as Unarchive does in HQ.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12, an archived story"), notMine],
                      example: "hq task unarchive T-12", output: "{id, title, status, project, tags, note}") { args, model in try unarchiveCommand(args, model) },
@@ -55,7 +55,7 @@ extension AgentCommands {
                               .init(name: "first", kind: .boolean, help: "first in its own list"),
                               .init(name: "last", kind: .boolean, help: "last in its own list"),
                               notMine],
-                     example: "hq task move T-12 --after T-34", output: taskOutput) { args, model in try moveCommand(args, model) },
+                     example: "hq task move T-12 --after T-34", output: taskOutput + "; note, next: what is still todo under its parent") { args, model in try moveCommand(args, model) },
         AgentCommand(name: "task edit", summary: "Change a task's title, description, project, tags or parent. Everything else stays. "
                         + "--section and --replace change one part of the description; --body alone replaces it all, and is refused when it changed since this session read it.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"),
@@ -79,15 +79,15 @@ extension AgentCommands {
                      example: "hq task tick T-12 \"At most 3 attempts\"", output: taskOutput + "; ticked: the item, done, total, text") { args, model in try tickCommand(args, model) },
         AgentCommand(name: "task delete", summary: "Delete a task and its subtasks, as Delete does in HQ: their notes go to the Trash. A note that won't go fails it, and nothing is deleted.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"), notMine],
-                     example: "hq task delete T-12 --yes", output: "{deleted: [keys]}, or without --yes {wouldDelete: [keys]}", destructive: true) { args, model in
+                     example: "hq task delete T-12 --yes", output: "{deleted: [keys], text}, or without --yes {wouldDelete: [keys], text}", destructive: true) { args, model in
             let task = try ownTask(args, model)
             let keys = model.taskTree.subtree(of: task.id).compactMap { model.task($0)?.key }
             let named = keys.joined(separator: ", ")
-            guard args.confirmed else { return ["wouldDelete": keys, "text": "Would delete \(named). Again with --yes to delete."] }
+            guard args.confirmed else { return AgentResult(said: ["wouldDelete": keys, "text": "Would delete \(named). Again with --yes to delete."]) }
             if let stayed = model.deleteTasks([task.id], tell: false) {
                 throw AgentError.failed("Didn't delete \(named): \(stayed.path) couldn't go to the Trash: \(stayed.reason) \(keys.count == 1 ? "The task stays" : "They all stay") in HQ.")
             }
-            return ["deleted": keys, "text": "Deleted \(named): \(keys.count == 1 ? "its note is" : "their notes are") in the Trash."]
+            return AgentResult(said: ["deleted": keys, "text": "Deleted \(named): \(keys.count == 1 ? "its note is" : "their notes are") in the Trash."])
         },
         AgentCommand(name: "task history", summary: "What sessions changed in a task through hq in the last 7 days, the latest first. task undo reverts the latest.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12")],
@@ -109,11 +109,11 @@ extension AgentCommands {
                     + TaskEdit.fields(change?.before, change?.after).joined(separator: ", ")
                     + (others > 0 ? " (and \(others) other task\(others == 1 ? "" : "s"))" : "")
             }
-            return ["edits": items, "text": lines.isEmpty ? "No change to T-\(id) through hq in the last 7 days." : lines.joined(separator: "\n")]
+            return AgentResult(said: ["edits": items, "text": lines.isEmpty ? "No change to T-\(id) through hq in the last 7 days." : lines.joined(separator: "\n")])
         },
         AgentCommand(name: "task undo", summary: "Undo the latest change hq made to a task: every task that command changed goes back as it was. Tasks it created or deleted stay so.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12")],
-                     example: "hq task undo T-12 --yes", output: "{reverted: [keys]}, or without --yes {wouldRevert: [keys]}", destructive: true) { args, model in
+                     example: "hq task undo T-12 --yes", output: "{reverted: [keys], text}, or without --yes {wouldRevert: [keys], text}", destructive: true) { args, model in
             let ref = try args.required("task")
             guard let id = TaskItem.key(ref) else { throw AgentError.usage("\(ref) isn't a task key: T-12") }
             guard let edit = TaskEditLog.shared.edits(of: id).last else {
@@ -133,10 +133,10 @@ extension AgentCommands {
             let what = "\(edit.command) by \(model.editor(edit)), \(edit.at.formatted(date: .abbreviated, time: .shortened))"
             let keys = reverted.map { "T-\($0.id)" }
             guard args.confirmed else {
-                return ["wouldRevert": keys, "text": "Would undo \(what):\n" + lines.joined(separator: "\n") + "\nAgain with --yes to undo."]
+                return AgentResult(said: ["wouldRevert": keys, "text": "Would undo \(what):\n" + lines.joined(separator: "\n") + "\nAgain with --yes to undo."])
             }
             model.revert(edit)
-            return ["reverted": keys, "text": "Undid \(what):\n" + lines.joined(separator: "\n")]
+            return AgentResult(said: ["reverted": keys, "text": "Undid \(what):\n" + lines.joined(separator: "\n")])
         },
         AgentCommand(name: "task link", summary: "Link a task to a PR or issue URL, any web page, another task, a session, a file or an artifact: it shows on the task's card. "
                         + "A claude.ai artifact HQ doesn't know yet is recorded as one. "
@@ -152,7 +152,7 @@ extension AgentCommands {
             } else {
                 try linkItem(try args.required("item"), to: task.id, model)
             }
-            return model.task(task.id)?.agentJSON(model) ?? [:]
+            return .task(model.task(task.id)?.agentJSON(model) ?? [:])
         },
         AgentCommand(name: "task unlink", summary: "Unlink what task link linked: a PR or issue URL, a task, a session, a file or an artifact; or --blocked-by T-34, --after T-34.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"),
@@ -166,13 +166,13 @@ extension AgentCommands {
                     throw AgentError.notFound("\(task.key) isn't \(link == .blockedBy ? "blocked by" : "after") T-\(other). `hq task show \(task.key)` shows its links")
                 }
                 model.removeLink(task.id, link, other)
-                return model.task(task.id)?.agentJSON(model) ?? [:]
+                return .task(model.task(task.id)?.agentJSON(model) ?? [:])
             }
             let ref = try args.required("item")
             let route = try item(ref, model)
             guard model.isLinked(route, to: task.id) else { throw AgentError.notFound("\(task.key) doesn't link \(ref). `hq task show \(task.key)` lists its links") }
             model.unlink(route, from: task.id)
-            return model.task(task.id)?.agentJSON(model) ?? [:]
+            return .task(model.task(task.id)?.agentJSON(model) ?? [:])
         },
     ]
 
@@ -255,7 +255,7 @@ extension AgentCommands {
         return json
     }
 
-    static func showCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func showCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let refs = try args.required("task").split(whereSeparator: { $0 == "," || $0 == " " }).map(String.init)
         let (body, brief, deep) = (try args.bool("body") == true, try args.bool("brief") == true, try args.bool("deep") == true)
         let view: String? = body ? "body" : brief ? "brief" : deep ? "deep" : nil
@@ -264,11 +264,12 @@ extension AgentCommands {
             if model.task(TaskItem.key(ref)) == nil, let id = TaskItem.key(ref), let archived = archivedShow(id, view: view) { return archived }
             return show(try task(ref, model), view: view, args, model)
         }
-        if shown.count == 1 { return shown[0] }
-        return ["shown": shown] as JSONObject
+        if shown.count == 1 { return AgentResult(shown[0], text: AgentText.taskShow(shown[0], several: false)) }
+        return AgentResult(["shown": shown], text: shown.map { AgentText.taskShow($0, several: true) }.joined(separator: "\n\n-----\n"),
+                           keys: shown.compactMap(AgentText.key))
     }
 
-    static func addCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func addCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let titled = TitleTags.split((try? args.required("title")) ?? "").tags.compactMap { word -> TaskStatus? in
             if case .status(let status) = model.titleWord(word) { status } else { nil }
         }.last
@@ -299,10 +300,10 @@ extension AgentCommands {
         }
         for route in routes { model.link(route, to: task.id) }
         noteRead(task.body, of: task.id, args)
-        return model.task(task.id)?.agentJSON(model) ?? task.agentJSON(model)
+        return .task(model.task(task.id)?.agentJSON(model) ?? task.agentJSON(model))
     }
 
-    static func moveCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func moveCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let raw = args.string("status")?.lowercased()
         try raw.map { try refuseReview($0, args) }
         let task = try ownTask(args, model)
@@ -329,7 +330,7 @@ extension AgentCommands {
                 + (todo.count > 8 ? "; and \(todo.count - 8) more" : "")
                 + ". Move each to doing as you start it: hq task move \(first.key) doing"
         }
-        return result
+        return .task(result)
     }
 
     /// `review`, a status HQ doesn't have: the session keeps the task doing and pings.
@@ -361,7 +362,7 @@ extension AgentCommands {
         }
     }
 
-    static func editCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func editCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let task = try ownTask(args, model)
         let body = try newBody(of: task, args, model)
         if let ref = args.string("parent")?.trimmingCharacters(in: .whitespaces) {
@@ -377,15 +378,15 @@ extension AgentCommands {
             task.tags = task.tags.filter { !removed.contains($0) } + added.filter { !task.tags.contains($0) }
         }
         if let title = args.string("title"), !title.isEmpty { model.setTitle(task.id, title) }
-        guard let after = model.task(task.id) else { return [:] }
+        guard let after = model.task(task.id) else { return .task([:]) }
         if let body { wrote(body, over: before.body, of: task.id, whole: args.string("section") == nil && args.string("replace") == nil, args) }
         var result = after.agentJSON(model)
         let changed = TaskEdit.fields(before, after)
         result["note"] = changed.isEmpty ? "Nothing changed: \(task.key) already reads so" : "Changed: " + changed.joined(separator: ", ")
-        return result
+        return .task(result)
     }
 
-    static func tickCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func tickCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let task = try ownTask(args, model)
         let tick = try PartialEdit.tick(try args.required("item"), in: task.body, checked: try args.bool("untick") != true, what: task.key)
         if tick.changed {
@@ -396,6 +397,6 @@ extension AgentCommands {
         let verb = try args.bool("untick") == true ? "cleared" : "ticked"
         result["ticked"] = ["item": tick.item, "done": tick.done, "total": tick.total] as JSONObject
         result["text"] = "\(task.key) \(tick.changed ? verb : "already \(verb)") “\(tick.item)”: \(tick.done) of \(tick.total) ticked"
-        return result
+        return AgentResult(said: result)
     }
 }
