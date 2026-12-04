@@ -95,8 +95,8 @@ extension UITest {
             await ui.click(await ui.steadyAnchor("copy-item"), inSheet: true)
             // An item with a link copies the link, as Copy Link does (T-619).
             let expected = model.link(of: route) ?? route.address ?? model.line(of: route)
-            await check("the modal's Copy copies the item's link or line: \(route.selectionKey.prefix(12))", Pasteboard.copied == expected,
-                  Pasteboard.copied ?? "nothing")
+            await check("the modal's Copy copies the item's link or line: \(route.selectionKey.prefix { $0 != ":" })", Pasteboard.copied == expected,
+                  "\(route.selectionKey): \(Pasteboard.copied ?? "nothing")")
             if case .session = route {
                 await ui.settle()
                 await check("a session's modal has no Remind Me…", ui.anchor("item-remind-me") == nil)

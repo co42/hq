@@ -22,7 +22,7 @@ extension UITest {
         let since = "Doing since " + threeDays.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         await ui.until { shown(story.id) == "3d" && shown(line.id) == "3d" }
         for (id, name) in [(story.id, "a story's header"), (line.id, "a one-line card")] {
-            await check("\(name) doing 3 days shows “3d”, its tooltip “\(since)”", shown(id) == "3d" && age(id)?.toolTip == since,
+            await check("\(name) doing 3 days shows “3d”, its tooltip “Doing since” and its day", shown(id) == "3d" && age(id)?.toolTip == since,
                         "\(shown(id) ?? "hidden") / \(age(id)?.toolTip ?? "no tooltip")")
             await check("\(name): in secondary, at its first line's end, left of its controls and right of the rest", cell(ui, id).map { cell in
                 let end = cell.bounds.width - 2 * Metric.cardEndControl
