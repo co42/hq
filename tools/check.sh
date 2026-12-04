@@ -84,7 +84,8 @@ step docs-lint tools/docs-lint.sh
 step selftest tools/selftest.sh
 # Beside the self-test and the snapshots, the UI test's timing budgets get half again (UITEST_BESIDE).
 step uitest env UITEST_BESIDE=1 tools/uitest.sh
-step snap env SNAP_ORDER=1 tools/snap.sh
+# The order pass (each page after the page before it, in one pass) at release only; every run checks each page's leaks.
+step snap env SNAP_ORDER=$( [[ $mode == release ]] && print 1 ) tools/snap.sh
 # The perf budgets measure the CPU of a test copy at rest: its own, so the runs beside it change it little.
 [[ $mode == release ]] && step perf tools/perf.sh --check
 collect
