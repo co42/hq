@@ -10,16 +10,8 @@ struct LabelColorMenu: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        let current = model.labelColor(kind, name)
-        let automatic = model.labelColors["\(kind.rawValue):\(name.lowercased())"] == nil
         Menu("Color") {
-            Toggle("Automatic", isOn: Binding(get: { automatic }, set: { _ in model.setLabelColor(nil, kind, name) }))
-            Divider()
-            ForEach(LabelColor.allCases) { color in
-                Toggle(isOn: Binding(get: { !automatic && current == color }, set: { _ in model.setLabelColor(color, kind, name) })) {
-                    Label { Text(color.title) } icon: { Image(nsImage: color.swatch) }
-                }
-            }
+            ColorChoices(current: model.ownLabelColor(kind, name), automatic: true) { model.setLabelColor($0, kind, name) }
         }
         if kind == .project {
             Button("Edit Project…") {
@@ -63,12 +55,7 @@ struct ProjectPicker: View {
                 .onInWindow { focused = true }
         } else {
             Menu {
-                Button("None") { set(nil) }.disabled(project == nil)
-                ForEach(model.projects, id: \.self) { name in
-                    Button(name) { set(name) }.disabled(name == project)
-                }
-                Divider()
-                Button("New Project…") { model.namingProject = id }
+                ProjectChoices(current: [project], set: set, newProject: { model.namingProject = id })
             } label: {
                 if let project {
                     LabelChip(text: project, color: model.labelColor(.project, project), icon: .project)

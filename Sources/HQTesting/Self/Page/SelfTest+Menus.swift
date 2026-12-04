@@ -18,6 +18,13 @@ extension SelfTest {
         } else {
             check("the seed has an open story with subtasks", false)
         }
+        // A project made in Settings › Projects, on no item yet, is a choice too (T-1067).
+        if let task = open.first {
+            model.setLinks("Settings Only", folders: [])
+            let titles = submenuTitles(TaskMenu(ids: [task.id]), model, "Project")
+            check("a task's Project menu lists a project made in Settings", titles.contains("Settings Only"), titles.joined(separator: " | "))
+            model.deleteProject("Settings Only", into: nil)
+        }
         // T-760: a Blocked task's reason is edited from its menu too.
         if let task = open.first {
             model.block(task.id, reason: "Menus")
@@ -82,12 +89,17 @@ extension SelfTest {
 
     /// Its titles, a separator as "—" and a submenu as "Title ▸"; `in` reads that submenu's.
     private static func menu(_ name: String, _ view: some View, _ model: AppModel, _ expected: [String], in submenu: String? = nil) {
+        let titles = submenuTitles(view, model, submenu)
+        check("\(name) in order", titles == expected, titles.joined(separator: " | "))
+    }
+
+    /// A menu's titles, or its submenu's.
+    private static func submenuTitles(_ view: some View, _ model: AppModel, _ submenu: String?) -> [String] {
         let menu = NSHostingMenu(rootView: view.environment(model))
         menu.update()
         let shown = submenu.map { title in menu.items.first { $0.title == title }?.submenu ?? NSMenu() } ?? menu
         shown.update()
-        let titles = shown.items.filter { !$0.isHidden }.map { $0.isSeparatorItem ? "—" : $0.hasSubmenu ? "\($0.title) ▸" : $0.title }
-        check("\(name) in order", titles == expected, titles.joined(separator: " | "))
+        return shown.items.filter { !$0.isHidden }.map { $0.isSeparatorItem ? "—" : $0.hasSubmenu ? "\($0.title) ▸" : $0.title }
     }
 
     /// The menu bar's Session menu has everything a running session's context menu has (DESIGN.md §18): Model ▸, Effort ▸
