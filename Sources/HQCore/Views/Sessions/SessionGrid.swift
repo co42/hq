@@ -73,7 +73,7 @@ struct SessionGrid: NSViewRepresentable {
     // MARK: Views
 
     /// The collection view in a plain view that reports its height to SwiftUI.
-    final class GridView: NSView {
+    final class GridView: FillingView {
         let collection = CardCollection()
         private let flow = NSCollectionViewFlowLayout()
         weak var coordinator: Coordinator? {
@@ -107,25 +107,13 @@ struct SessionGrid: NSViewRepresentable {
             collection.onKeyboard = { [weak self] has in self?.coordinator?.model.cardsKeyboard = has }
             addSubview(collection)
             addSubview(lineView)
+            filling = [collection, lineView]
         }
 
         /// Where a dragged session lands between cards, over them.
         let lineView = DropLineView()
 
         required init?(coder: NSCoder) { fatalError() }
-
-        // The cards fill the view whatever size their layout gave them: cards outside its frame take no clicks.
-        override func setFrameSize(_ newSize: NSSize) {
-            super.setFrameSize(newSize)
-            if collection.frame != bounds { collection.frame = bounds }
-            if lineView.frame != bounds { lineView.frame = bounds }
-        }
-
-        override func layout() {
-            super.layout()
-            if collection.frame != bounds { collection.frame = bounds }
-            if lineView.frame != bounds { lineView.frame = bounds }
-        }
 
         func layout(width: CGFloat) {
             flow.itemSize = NSSize(width: SessionGrid.itemWidth(width), height: Metric.card)
