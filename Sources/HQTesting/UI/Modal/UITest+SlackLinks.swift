@@ -130,7 +130,7 @@ extension UITest {
         await endUndoGroup(model)
         await ui.settle(0.3)
         if let field = editor() {
-            field.insertText("Answer Julien", replacementRange: NSRange(location: 0, length: field.string.utf16.count))
+            field.insertText("Answer Noor", replacementRange: NSRange(location: 0, length: field.string.utf16.count))
         }
         await ui.click(await ui.steadyAnchor("new-reminder-link-button"), inSheet: true)
         await ui.settle(0.6)
@@ -150,23 +150,23 @@ extension UITest {
         let count = model.notices.count
         await ui.click(await ui.steadyAnchor("new-reminder-add"), inSheet: true)
         await ui.until(2) { model.modal != .newReminder }
-        await check("Add Reminder keeps what Link… linked", model.notices.count == count + 1 && model.notices.last?.text == "Answer Julien"
+        await check("Add Reminder keeps what Link… linked", model.notices.count == count + 1 && model.notices.last?.text == "Answer Noor"
                    && model.notices.last?.links == [ModalRoute.task(target.id).selectionKey], "\(model.notices.last?.text ?? "none") \(model.notices.last?.links ?? [])")
         if let reminder = model.notices.last, model.notices.count == count + 1 { model.removeNotice(reminder.id) }
 
         // A Slack link pasted in the words of New Task… becomes its link; New Backlog Task… makes a backlog task.
         copy(nil)
         await open(.newTask(.backlog))
-        editor()?.insertText("Ping Julien \(url)", replacementRange: NSRange(location: 0, length: 0))
+        editor()?.insertText("Ping Noor \(url)", replacementRange: NSRange(location: 0, length: 0))
         await ui.settle(0.5)
         await check("a Slack link pasted in the title becomes the link, out of the words", ui.anchor("new-task-link:\(route.selectionKey)") != nil
-              && editor()?.string == "Ping Julien", editor()?.string ?? ui.responder)
+              && editor()?.string == "Ping Noor", editor()?.string ?? ui.responder)
         let beforeBacklog = Set(model.tasks.map(\.id))
         await ui.click(await ui.steadyAnchor("new-task-add"), inSheet: true)
         await ui.until(2) { model.modal == nil }
         await ui.settle(0.4)
         func pinged() -> TaskItem? { model.tasks.first { !beforeBacklog.contains($0.id) } }
-        await check("New Backlog Task… adds a backlog task, first in the list", pinged()?.title == "Ping Julien" && pinged()?.status == .backlog
+        await check("New Backlog Task… adds a backlog task, first in the list", pinged()?.title == "Ping Noor" && pinged()?.status == .backlog
               && pinged()?.links == [URL(string: url)!] && model.taskTree.top().first == pinged()?.id, "\(pinged()?.title ?? "none")")
         // T-772: `#` in its title lists what starts so, as a title in the list does; Return takes the first, Return again adds.
         await open(.newTask(.todo))
