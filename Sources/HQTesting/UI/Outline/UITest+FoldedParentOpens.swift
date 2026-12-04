@@ -110,7 +110,7 @@ extension UITest {
                   String(describing: order()))
             model.setDescription(parent.id, "")
             await endUndoGroup(model)
-            coordinator.select(subtasks[15])
+            coordinator.select([subtasks[15]])
             await ui.settle(0.3)
             await press(ui.taskCell(parent.id)?.filter)
             let expected = Set(subtasks.prefix(7) + [subtasks[12], subtasks[13], inner.id])

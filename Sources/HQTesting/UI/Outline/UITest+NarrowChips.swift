@@ -45,7 +45,7 @@ extension UITest {
         let ids = [card.id, story.id]
         await check("at 756 pt a card's and a story's title keep their width: tags hide, then the project, named in the title's tooltip",
                     ids.allSatisfy { cell($0) != nil } && cell(card.id)?.labels.isHidden == true && ids.flatMap(faults).isEmpty, ids.flatMap(faults).joined(separator: "; "))
-        coordinator.select(card.id, keyboard: false)
+        coordinator.select([card.id], keyboard: false)
         func shown(_ id: Int) -> String {
             let row = coordinator.row(of: id)
             let visible = outline.rows(in: outline.visibleRect)

@@ -324,9 +324,7 @@ extension AppModel {
     func revealSession(_ id: SessionItem.ID) {
         guard session(id) != nil else { return }
         closeModal()
-        let root = sessionTree.root(of: id)
-        openTeam = root == id ? nil : root
-        selectedSession = id
+        selectSession(id)
         selectSection(.sessions)
         scrollTarget = PageSection.id(.sessions)
     }

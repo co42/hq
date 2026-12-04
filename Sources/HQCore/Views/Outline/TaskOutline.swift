@@ -43,17 +43,6 @@ private struct OutlineHost: NSViewRepresentable {
 
     func updateNSView(_ container: OutlineContainer, context: Context) {
         context.coordinator.model = model
-        // A row's menu acts through the outline that shows it: the task's window's over the page's.
-        model.showLinkPicker = { id in OutlineCoordinator.owner(of: id)?.showLinkPicker(id) }
-        model.showHoldPicker = { id, kind in OutlineCoordinator.owner(of: id)?.showHoldPicker(id, kind) }
-        model.showNewProject = { ids in ids.first.flatMap(OutlineCoordinator.owner(of:))?.showNewProject(ids) }
-        model.foldTasks = { [weak model] ids, mode in
-            if let coordinator = ids.first.flatMap(OutlineCoordinator.owner(of:)) { coordinator.fold(ids, mode) } else { for id in ids { model?.setFold(id, mode) } }
-        }
-        model.filterStory = { [weak model] id in
-            if let coordinator = OutlineCoordinator.owner(of: id) { coordinator.toggleFilter(id) }
-            else if let model { model.setStoryFilter(id, !model.storyFilter.contains(id)) }
-        }
         // Read what the outline shows, so SwiftUI calls this again when it changes.
         _ = (model.tasks, model.sessions, model.search, model.taskSearch, model.showBacklog, model.showDone, model.shownDescriptions,
              model.folded, model.fold, model.storyFilter, model.editingDescription, model.descriptionEditorHeight, model.seen,

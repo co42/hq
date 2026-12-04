@@ -119,5 +119,19 @@ extension UITest {
         await ui.settle(0.6)
         model.deleteTasks([gone.id], tell: false)
         await check("a row that goes leaves no row view behind", outline.untrackedRowViews.isEmpty, "\(outline.untrackedRowViews.map(\.frame))")
+        // A row found off its place is a defect: put back by a reload, and outline.log says what was off (T-954).
+        let repairs = OutlineCoordinator.repairs
+        var shown: (id: Int, card: NSView)?
+        outline.enumerateAvailableRowViews { rowView, row in
+            if shown == nil, let id = coordinator.task(atRow: row), let card = rowView.view(atColumn: 1) as? TaskCell { shown = (id, card) }
+        }
+        guard let shown = require("a card on screen", shown) else { return }
+        AppLog.expected.append("outline: rows off their place after a change: T-\(shown.id) card hidden")
+        shown.card.isHidden = true
+        outline.verifyAtLayout()
+        await check("a row found off its place is put back, and outline.log names it",
+                    outline.brokenRows().isEmpty && OutlineCoordinator.repairs == repairs + 1 && AppLog.expected.isEmpty,
+                    "\(outline.brokenRows().prefix(2)), \(OutlineCoordinator.repairs - repairs) repairs, expected left \(AppLog.expected)")
+        AppLog.expected = []
     }
 }

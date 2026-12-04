@@ -68,12 +68,12 @@ struct PullRequestsSection: View {
         }
     }
 
+    private static let relative = RelativeDateTimeFormatter()
+
     /// "Updated just now", "Updated 3 minutes ago".
     static func updated(_ fetched: Date, now: Date) -> String {
         guard now.timeIntervalSince(fetched) >= 60 else { return "Updated just now" }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        return "Updated " + formatter.localizedString(for: fetched, relativeTo: now)
+        return "Updated " + relative.localizedString(for: fetched, relativeTo: now)
     }
 
     private var setupTitle: String {

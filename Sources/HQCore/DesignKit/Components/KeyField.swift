@@ -19,15 +19,14 @@ final class KeyField: NSTextField {
 
     /// A pill's width for a key.
     static func width(_ key: String, font: NSFont?) -> CGFloat {
-        ceil((key as NSString).size(withAttributes: [.font: font ?? KitType.key.nsFont]).width) + 2 * ChipStyle.padding
+        TextMeasure.width(key, font: font ?? KitType.key.nsFont) + 2 * ChipStyle.padding
     }
 
     override var intrinsicContentSize: NSSize { NSSize(width: Self.width(stringValue, font: font), height: ChipStyle.height) }
 
     override func draw(_ dirtyRect: NSRect) {
-        let pill = pill
         ChipStyle.fill.ns.setFill()
-        NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
+        pill.fillCapsule()
         super.draw(dirtyRect)
     }
 

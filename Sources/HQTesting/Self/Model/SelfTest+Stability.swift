@@ -185,6 +185,7 @@ extension SelfTest {
         }
         check("HQ's window lives on one Space, so activating HQ goes to it (T-380)",
               window.collectionBehavior.isDisjoint(with: [.canJoinAllSpaces, .moveToActiveSpace, .stationary]), "\(window.collectionBehavior.rawValue)")
+        check("HQ's alerts are set as its windows: they never hold Quit back", HQWindow.holds(Question(title: "Delete?", detail: "", line: "delete").alert.window))
     }
 
     /// T-373: the window reopens where it was for this screen setup; a frame off every screen leaves today's placement.

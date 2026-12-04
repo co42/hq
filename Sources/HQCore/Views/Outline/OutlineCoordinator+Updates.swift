@@ -38,8 +38,7 @@ extension OutlineCoordinator {
         }
         // Another section took the page's selection: the rows unselect, kept aside for when Tab comes back.
         if root == nil, model.selectedSection != .tasks, !outline.selectedRowIndexes.isEmpty {
-            parked = selectedIDs
-            parkedFocus = focus
+            model.parkedTasks = (selectedIDs, focus)
             outline.deselectAll(nil)
         }
 
@@ -72,14 +71,13 @@ extension OutlineCoordinator {
         if root == nil, model.sectionFocus == .tasks {
             model.sectionFocus = nil
             let first = snapshot.children(of: .header).lazy.compactMap(\.task).first
-            let back = parked.filter { row(of: $0) >= 0 }
-            let kept = parkedFocus
-            parked = []
-            parkedFocus = nil
+            let back = model.parkedTasks.ids.filter { row(of: $0) >= 0 }
+            let kept = model.parkedTasks.focus
+            model.parkedTasks = ([], nil)
             if !back.isEmpty {
                 DispatchQueue.main.async { [weak self] in self?.select(back, focus: kept); self?.tookKeyboard() }
             } else if let id = model.focusedTask.flatMap({ row(of: $0) >= 0 ? $0 : nil }) ?? first {
-                DispatchQueue.main.async { [weak self] in self?.select(id); self?.tookKeyboard() }
+                DispatchQueue.main.async { [weak self] in self?.select([id]); self?.tookKeyboard() }
             }
         }
         if let edit = pendingEdit {

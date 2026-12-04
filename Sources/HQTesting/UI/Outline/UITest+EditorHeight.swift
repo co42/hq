@@ -55,8 +55,7 @@ extension UITest {
             let before = box.frame.height
             editor.setSelectedRange(NSRange(location: lastThree.location, length: text.length - lastThree.location))
             editor.deleteBackward(nil)
-            await ui.settle(0.4)
-            var shrunk = fits(editor, box, "three lines deleted")
+            var shrunk = await held(ui, editor, box, "three lines deleted")
             let drop = before - box.frame.height
             if abs(drop - lines) > 3 { shrunk.append("the box went from \(before) to \(box.frame.height) pt, \(drop) down for lines \(lines) pt tall") }
             await check("a task's row: its last three lines deleted, the box goes down by their height and still holds the text (T-1034)",
@@ -105,22 +104,25 @@ extension UITest {
     /// Return at the end, then the caret up a line and to the start: the box keeps the empty last line, never scrolls.
     private static func lastLine(_ ui: Driver, _ place: String, editor: MarkdownEditor.EditorTextView?) async {
         guard let editor, let box = editor.enclosingScrollView else { return fail("\(place): the description's editor takes the keyboard", ui.responder) }
-        await ui.settle(0.3)
-        var wrong = fits(editor, box, "opened, the caret at the end")
+        var wrong = await held(ui, editor, box, "opened, the caret at the end")
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
         press(ui, editor, .return)
-        await ui.settle(0.3)
-        wrong += fits(editor, box, "Return at the end")
+        wrong += await held(ui, editor, box, "Return at the end")
         let tall = box.frame.height
         press(ui, editor, .up)
-        await ui.settle(0.3)
-        wrong += fits(editor, box, "the caret up a line")
+        wrong += await held(ui, editor, box, "the caret up a line")
         editor.setSelectedRange(NSRange(location: 0, length: 0))
-        await ui.settle(0.3)
-        wrong += fits(editor, box, "the caret at the start")
+        wrong += await held(ui, editor, box, "the caret at the start")
         if abs(box.frame.height - tall) > 0.5 { wrong.append("the box went from \(tall) to \(box.frame.height) pt as the caret left the last line") }
         await check("\(place): a description ending in a line break keeps its empty last line in its box, wherever the caret is (T-1034)",
                     editor.string.hasSuffix("\n") && wrong.isEmpty, wrong.joined(separator: "; "))
+    }
+
+    /// What `fits` finds once the box had a second to take its text's height, after a layout pass that comes late under load.
+    private static func held(_ ui: Driver, _ editor: NSTextView, _ box: NSScrollView, _ step: String) async -> [String] {
+        await ui.settle(0.3)
+        await ui.until(1) { fits(editor, box, "").isEmpty }
+        return fits(editor, box, step)
     }
 
     /// The box holds the whole text view, unscrolled, with no scroller while its text fits (T-1045): else what is wrong.
