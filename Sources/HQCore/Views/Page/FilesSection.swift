@@ -159,7 +159,6 @@ private struct ItemRow: View, Equatable {
     /// The session that made it.
     let maker: SessionItem?
     @Environment(AppModel.self) private var model
-    @State private var hovering = false
 
     /// Redrawn when its maker's face or name change, not at each of its tool calls.
     static func == (a: ItemRow, b: ItemRow) -> Bool { a.route == b.route && a.maker.map(SessionFace.Shown.init) == b.maker.map(SessionFace.Shown.init) }
@@ -167,51 +166,39 @@ private struct ItemRow: View, Equatable {
     var body: some View {
         let _ = PerfCount.count("item row body")
         let item = model.listed(route)
-        HStack(spacing: Space.sm) {
-            Group {
-                if let maker { SessionFace(maker, size: Metric.faceRow, badged: false) } else { EmptyFaceSlot(size: Metric.faceRow) }
-            }
-            .frame(width: Metric.faceRow, height: Metric.faceRow)
-            .uiTestAnchor("file-face:\(route.selectionKey)")
+        PageRow(route: route, section: .files, height: Metric.itemRow,
+                help: maker.map { "\(model.title(of: route))\n\($0.name)" } ?? model.title(of: route),
+                anchor: "item:\(route.selectionKey)", menu: { OutputMenu(route: route) }) { hovering in
             HStack(spacing: Space.sm) {
-                HStack(spacing: Space.xs) {
-                    ReminderMark(route: route)
-                    Text(model.title(of: route))
-                        .kitType(.title)
-                        .lineLimit(1)
+                Group {
+                    if let maker { SessionFace(maker, size: Metric.faceRow, badged: false) } else { EmptyFaceSlot(size: Metric.faceRow) }
                 }
-                HStack(spacing: Space.xs) {
-                    ProjectPicker(project: item.project, iconOnly: true) { model.setProject(of: route, $0) }
-                    ForEach(item.tags.prefix(2), id: \.self) { tag in
-                        LabelChip(text: tag, color: model.labelColor(.tag, tag), icon: .tag)
+                .frame(width: Metric.faceRow, height: Metric.faceRow)
+                .uiTestAnchor("file-face:\(route.selectionKey)")
+                HStack(spacing: Space.sm) {
+                    HStack(spacing: Space.xs) {
+                        ReminderMark(route: route)
+                        Text(model.title(of: route))
+                            .kitType(.title)
+                            .lineLimit(1)
                     }
+                    HStack(spacing: Space.xs) {
+                        ProjectPicker(project: item.project, iconOnly: true) { model.setProject(of: route, $0) }
+                        ForEach(item.tags.prefix(2), id: \.self) { tag in
+                            LabelChip(text: tag, color: model.labelColor(.tag, tag), icon: .tag)
+                        }
+                    }
+                    .fixedSize()
                 }
-                .fixedSize()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ItemDate(what: route.isFile ? "Changed" : "Published", date: item.date)
+                    .uiTestAnchor("date:\(route.selectionKey)")
+                RowIconButton(item.pinned ? "Unpin" : "Pin", icon: item.pinned ? .pinned : .pin, help: item.pinned ? "Unpin" : "Pin to the top",
+                              on: item.pinned) { model.setPinned(route, !item.pinned) }
+                    .opacity(item.pinned || hovering ? 1 : 0)
+                    .frame(width: Metric.rowKey, alignment: .trailing)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            ItemDate(what: route.isFile ? "Changed" : "Published", date: item.date)
-                .uiTestAnchor("date:\(route.selectionKey)")
-            Button(item.pinned ? "Unpin" : "Pin", icon: item.pinned ? .pinned : .pin) { model.setPinned(route, !item.pinned) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .foregroundStyle(item.pinned ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
-                .hoverPlate(.chip)
-                .opacity(item.pinned || hovering ? 1 : 0)
-                .help(item.pinned ? "Unpin" : "Pin to the top")
-                .frame(width: Metric.rowKey, alignment: .trailing)
         }
-        .padding(.horizontal, Space.sm)
-        .frame(height: Metric.itemRow)
-        .background(hovering ? Ink.hover.color : Color.clear, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
-        .selectOpen(route.selectionKey, in: .files) { model.open(route) }
-        .onDrag { DragItem.provider(route, line: model.line(of: route)) }
-        .onHover { hovering = $0 }
-        .animation(Motion.hover, value: hovering)
-        .help(maker.map { "\(model.title(of: route))\n\($0.name)" } ?? model.title(of: route))
-        .contextMenu { OutputMenu(route: route) }
-        .menuPicks()
-        .uiTestAnchor("item:\(route.selectionKey)")
     }
 
 }

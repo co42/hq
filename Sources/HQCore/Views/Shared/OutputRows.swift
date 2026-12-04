@@ -23,19 +23,13 @@ struct OutputRows: View {
                         Text(detail(route)).kitType(.secondary).foregroundStyle(.secondary).lineLimit(1)
                         if case .github(let url) = route { OpenOnGitHubButton(url: url) }
                         if let task, model.isLinked(route, to: task) {
-                            Button("Unlink", icon: .close) { model.unlink(route, from: task) }
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.borderless)
-                                .foregroundStyle(.secondary)
-                                .frame(width: Metric.rowAction, height: Metric.rowAction)
-                                .hoverPlate(.chip)
-                                .help("Unlink it from the task")
+                            RowIconButton("Unlink", icon: .close, help: "Unlink it from the task") { model.unlink(route, from: task) }
                         }
                     }
                     .kitType(.title)
                     .padding(.horizontal, Space.md)
                     .frame(height: Metric.boxRow)
-                .selectOpen(route.selectionKey) { model.open(route, push: true) }
+                .selectOpen(route, push: true)
                 .contextMenu { if let task { LinkMenu(route: route, task: task) } }
                 .uiTestAnchor("row:\(route.selectionKey)")
             }
