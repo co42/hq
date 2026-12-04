@@ -32,6 +32,8 @@ struct World {
     var windowPlace: (restore: @MainActor (NSWindow) -> Void, save: @MainActor (NSWindow) -> Void)
     /// HQ opens at login, or not.
     var loginItem: @MainActor (Bool) -> Void
+    /// Runs the plugin installer at this path and waits: Setup › Install.
+    var installPlugin: @MainActor (String) async -> Shell.Result
     /// HQ lives on the user's Mac: its menu bar icon, its setup checked, banner clicks, the terminal in front, the prompts
     /// the last HQ handed over and its launches in launch.log. A test copy's world does none of it.
     var watchesMac: Bool
@@ -154,6 +156,11 @@ struct World {
             } else {
                 try? SMAppService.mainApp.unregister()
             }
+        },
+        installPlugin: { script in
+            let home = URL.homeDirectory.path
+            let path = "\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+            return await Task.detached { Shell.run("/bin/zsh", [script], environment: ["PATH": path]) }.value
         },
         watchesMac: true,
         reopenWait: .seconds(10),

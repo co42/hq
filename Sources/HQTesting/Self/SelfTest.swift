@@ -80,6 +80,7 @@ enum SelfTest {
         Section("stability") { await stabilityChecks($0) },
         Section("storage") { _ in storageChecks() },
         Section("pluginVersion") { _ in pluginVersionChecks() },
+        Section("shell") { await shellChecks($0) },
         Section("model") { await modelChecks($0) },
         Section("undoSteps") { await undoStepChecks($0) },
         Section("answers") { await answerChecks($0) },

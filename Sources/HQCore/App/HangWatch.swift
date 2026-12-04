@@ -29,7 +29,7 @@ final class HangWatch: @unchecked Sendable {
     nonisolated func oversleep(_ seconds: TimeInterval) { lock.withLock { late = seconds } }
 
     func start() {
-        let folder = Store.isOverridden ? Store.directory : URL.libraryDirectory.appending(path: "Logs/HQ", directoryHint: .isDirectory)
+        let folder = Store.isOverridden ? Store.directory : AppLog.folder
         let main = pthread_mach_thread_np(pthread_self())
         Thread.detachNewThread { [self] in watch(main, samplesIn: folder) }
     }

@@ -86,7 +86,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
             Task {
                 try? await Task.sleep(for: limit)
                 guard race.continuation != nil else { return }
-                NSLog("HQ: a Mermaid diagram took over %@ to draw: the page is made again", "\(limit)")
+                AppLog.write("a Mermaid diagram took over \(limit) to draw: the page is made again", to: "web.log")
                 dropPage()
                 race.finish(.failed("It took too long to draw"))
             }
@@ -252,7 +252,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
 
     nonisolated func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         MainActor.assumeIsolated {
-            NSLog("HQ: the Mermaid page didn't load: %@", error.localizedDescription)
+            AppLog.write("the Mermaid page didn't load: \(error.localizedDescription)", to: "web.log")
             loadFailed = true
             finishLoading()
         }
@@ -261,7 +261,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     /// WebKit ended the page's process: the next diagram makes a new page.
     nonisolated func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         MainActor.assumeIsolated {
-            NSLog("HQ: the Mermaid page's web process ended: it's made again on the next diagram")
+            AppLog.write("the Mermaid page's web process ended: it's made again on the next diagram", to: "web.log")
             if webView === self.webView || webView === loadingView { dropPage() }
         }
     }
