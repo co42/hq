@@ -2,7 +2,7 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// The one page (DESIGN.md §4): the day's title, then its sections in the user's order, on a canvas with the sky at its
+/// The one page (DESIGN.md §4): its sections in the user's order, on a canvas with the sky at its
 /// top; the section bar sits in the toolbar.
 struct CockpitView: View {
     @Environment(AppModel.self) private var model
@@ -169,7 +169,7 @@ private struct PageStack: Layout {
     /// The room between two sections.
     static let gap = Space.xxl + Space.xs
 
-    /// Where a part sits, top to bottom; the title is 0.
+    /// Where a part sits, top to bottom.
     struct Place: LayoutValueKey {
         static let defaultValue = 0
     }
@@ -209,7 +209,6 @@ private struct PageStack: Layout {
     }
 }
 
-/// Where each section starts in the scroll view, unobserved, and the section in view, which the section bar observes.
 /// How far an open team's card reaches past the page's content: the page's end makes that room, and nothing else moves.
 @Observable final class PageEnd {
     /// The page's content, its coordinate space.
@@ -225,6 +224,7 @@ private struct PageStack: Layout {
     }
 }
 
+/// Where each section starts in the scroll view, unobserved, and the section in view, which the section bar observes.
 @Observable final class SectionTops {
     @ObservationIgnored var tops: [PageSection: CGFloat] = [:]
     /// The page scrolls and shows its end: the last section can't reach the line.

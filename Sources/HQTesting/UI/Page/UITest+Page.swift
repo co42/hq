@@ -19,6 +19,26 @@ extension UITest {
         let forms: [(ModalRoute, String)] = [(.start, "start-button"), (.newTask(.todo), "new-task-add"), (.newReminder, "new-reminder-add"),
                                              (.newFile, "new-file-create"), (.importArtifact, "import-add")]
         let frame = ui.window.frame
+        // A story's window open while the window narrows to a half screen: its subtasks' column narrows with it (T-779).
+        model.zoom = 1.15
+        ui.window.setContentSize(NSSize(width: 1200, height: 640)) // grid: ok the user's half screen
+        if let story = model.addTask(status: .todo, title: "A story to narrow"), model.addSubtask(to: story.id, title: "Its step, long enough to fill the column it is given") != nil {
+            model.open(.task(story.id))
+            await ui.settle(0.3)
+            ui.window.setContentSize(NSSize(width: 756, height: 640)) // grid: ok a half-laptop window
+            await ui.settle(0.3)
+            var seen = ""
+            await check("a story's window open as the window narrows keeps its subtasks inside it", seen) {
+                guard let sheet = ui.window.attachedSheet, let content = sheet.contentView, let list = ui.find(OutlineContainer.self, in: content) else { return false }
+                let column = list.convert(list.bounds, to: content)
+                seen = "subtasks \(column.minX)–\(column.maxX) in a \(content.bounds.width) pt sheet, in a \(ui.window.frame.width) pt window"
+                return column.minX >= -0.5 && column.maxX <= content.bounds.maxX + 0.5 && sheet.frame.width <= ui.window.frame.width + 0.5
+            }
+            await ui.closeModal()
+            model.deleteTasks(model.taskTree.subtree(of: story.id), tell: false)
+        } else {
+            fail("a story with a subtask")
+        }
         ui.window.setContentSize(NSSize(width: 756, height: 640)) // grid: ok a half-laptop window
         for zoom in [1.15, 1.5] as [CGFloat] {
             model.zoom = zoom
