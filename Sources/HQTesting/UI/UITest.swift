@@ -31,23 +31,46 @@ enum UITest {
         }
     }
 
+    /// Several groups run as one, on one reset.
+    static func steps(_ runs: (@MainActor (AppModel, Driver) async -> Void)...) -> @MainActor (AppModel, Driver) async -> Void {
+        { model, ui in for run in runs { await run(model, ui) } }
+    }
+
     /// Every group, in the order a copy runs them. tools/uitest.sh reads their names here.
     @MainActor static let groups: [UIGroup] = [
-        UIGroup("idle", idle), UIGroup("grid", grid), UIGroup("pageSelection", pageSelection), UIGroup("outlineKeys", outlineKeys),
-        UIGroup("outlineDrops", outlineDrops), UIGroup("outlineLooks", outlineLooks), UIGroup("modal", modal), UIGroup("performance", performance),
-        UIGroup("lateChecks", lateChecks), UIGroup("foldedParentOpens", foldedParentOpens), UIGroup("outlineHeight", outlineHeight),
-        UIGroup("disclosures", disclosures), UIGroup("singleSessionFace", singleSessionFace), UIGroup("prFaces", prFaces), UIGroup("newReminder", newReminder),
-        UIGroup("reminders", reminders), UIGroup("waitingFaces", waitingFaces), UIGroup("projectsButton", projectsButton), UIGroup("rowControls", rowControls),
-        UIGroup("typingKeepsRows", typingKeepsRows), UIGroup("menuBar", menuBar), UIGroup("copyAndRemind", copyAndRemind),
-        UIGroup("markdownEditing", markdownEditing), UIGroup("markdownWide", markdownWide), UIGroup("slackLinks", slackLinks), UIGroup("pageFixes", pageFixes),
-        UIGroup("look", look), UIGroup("headerHandOvers", headerHandOvers), UIGroup("rolesAndForms", rolesAndForms), UIGroup("modalEscape", modalEscape),
-        UIGroup("teams", teams), UIGroup("sessionDrags", sessionDrags), UIGroup("taskLinks", taskLinks), UIGroup("doingDays", doingDays),
-        UIGroup("archiveWindow", archiveWindow), UIGroup("quickOpenFocus", quickOpenFocus), UIGroup("answerForm", answerForm), UIGroup("answerScroll", answerScroll),
-        UIGroup("answerFace", answerFace), UIGroup("answerQuit", answerQuit), UIGroup("answerEscape", answerEscape), UIGroup("answerNext", answerNext),
-        UIGroup("answerOwn", answerOwn), UIGroup("webFind", webFind), UIGroup("fileFind", fileFind), UIGroup("webProcessEnds", webProcessEnds),
-        UIGroup("sectionOrder", sectionOrder), UIGroup("sessionRestarts", sessionRestarts),
-        UIGroup("reopenSessions", reopenSessions), UIGroup("rowsLand", moving: true, rowsLand), UIGroup("pointerPlates", pointerPlates),
-        UIGroup("severalTasks", severalTasks), UIGroup("textInView", textInView), UIGroup("editorHeight", editorHeight),
+        UIGroup("idle", idle), UIGroup("look", look), UIGroup("performance", performance), UIGroup("headerHandOvers", headerHandOvers),
+        // The outline.
+        UIGroup("outlineKeys", outlineKeys), UIGroup("outlineSections", outlineSections), UIGroup("outlineMoves", outlineMoves),
+        UIGroup("outlineDrops", outlineDrops), UIGroup("outlineLooks", outlineLooks), UIGroup("lateChecks", lateChecks),
+        UIGroup("foldedParentOpens", steps(foldedParentOpens, disclosures)), UIGroup("outlineHeight", outlineHeight), UIGroup("rowControls", rowControls),
+        UIGroup("typingKeepsRows", typingKeepsRows), UIGroup("copyAndRemind", copyAndRemind), UIGroup("doingDays", doingDays), UIGroup("severalTasks", severalTasks),
+        UIGroup("textInView", textInView), UIGroup("editorHeight", editorHeight), UIGroup("subtaskToBacklog", subtaskToBacklog),
+        UIGroup("linksOnSelectedCards", linksOnSelectedCards), UIGroup("plusOnePicks", plusOnePicks), UIGroup("longDescriptionScroll", longDescriptionScroll),
+        UIGroup("prChipMarks", prChipMarks), UIGroup("tipsWhileBehind", tipsWhileBehind), UIGroup("markdownEditing", markdownEditing), UIGroup("markdownWide", markdownWide),
+        // The page and its cards.
+        UIGroup("pageSelection", steps(pageSelection, singleSessionFace)), UIGroup("sectionOrder", sectionOrder), UIGroup("prFaces", prFaces),
+        UIGroup("waitingFaces", waitingFaces), UIGroup("stackPastFive", stackPastFive), UIGroup("waitingFoldLine", waitingFoldLine), UIGroup("narrowRows", narrowRows),
+        UIGroup("wideDateColumns", wideDateColumns), UIGroup("keysPastFive", keysPastFive), UIGroup("capsAtTwenty", capsAtTwenty), UIGroup("prPageStays", prPageStays),
+        UIGroup("zoomSteps", zoomSteps), UIGroup("linkRows", linkRows), UIGroup("pinnedHeaders", pinnedHeaders),
+        // The toolbar and the menu bar.
+        UIGroup("reminders", steps(reminders, newReminder)), UIGroup("projectsButton", projectsButton), UIGroup("menuBar", menuBar), UIGroup("quickOpenFocus", quickOpenFocus),
+        // The modal and the sheets.
+        UIGroup("modalEscape", steps(modal, modalEscape)), UIGroup("modalSelection", modalSelection), UIGroup("fileSheets", fileSheets),
+        UIGroup("escapeInForms", escapeInForms), UIGroup("sheetsFollowZoom", sheetsFollowZoom), UIGroup("slackLinks", slackLinks), UIGroup("archiveWindow", archiveWindow),
+        UIGroup("webFind", webFind), UIGroup("fileFind", fileFind), UIGroup("webProcessEnds", webProcessEnds),
+        // Sessions: the grid, teams, drags, forms and restarts.
+        UIGroup("grid", grid), UIGroup("filteredGridDrag", filteredGridDrag), UIGroup("gridHoldsUnderDrag", gridHoldsUnderDrag),
+        UIGroup("cardsFollowRoots", onTeam(cardsFollowRoots)), UIGroup("teamCard", onTeam(teamCard)), UIGroup("teamKeys", onTeam(teamKeys)),
+        UIGroup("teamDrops", onTeam(teamDrops)), UIGroup("pinnedOverCards", onTeam { model, ui, collection, _, _ in await pinnedOverCards(model, ui, collection) }),
+        UIGroup("openAfterPin", onTeam(openAfterPin)), UIGroup("openCardFits", onTeam { model, ui, _, _, lead in await openCardFits(model, ui, lead) }),
+        UIGroup("gridLines", onTeam(gridLines)), UIGroup("rowLines", onTeam(rowLines)), UIGroup("dropMenus", onTeam(dropMenus)), UIGroup("changedIDs", onTeam(changedIDs)),
+        UIGroup("moveKeys", onTeam(moveKeys)), UIGroup("toggleClicks", onTeam(toggleClicks)), UIGroup("wholeRings", onTeam(wholeRings)),
+        UIGroup("startForm", startForm), UIGroup("rolesModal", rolesModal), UIGroup("sessionTeam", sessionTeam), UIGroup("closedTeam", closedTeam),
+        UIGroup("closedAfterClear", closedAfterClear), UIGroup("sessionRestarts", steps(sessionRestarts, reopenSessions)),
+        UIGroup("answerForm", answerForm), UIGroup("answerScroll", answerScroll), UIGroup("answerFace", answerFace), UIGroup("answerQuit", answerQuit),
+        UIGroup("answerEscape", answerEscape), UIGroup("answerNext", answerNext), UIGroup("answerOwn", answerOwn),
+        // With motion, as the user sees it.
+        UIGroup("rowsLand", moving: true, rowsLand), UIGroup("pointerPlates", pointerPlates),
         // Under load, the groups after it found rows outside their outline (T-807).
         UIGroup("storyFlow", moving: true, last: 1, storyFlow),
         // The drag session it starts through AppKit never ends in a test copy, and holds back alerts.
