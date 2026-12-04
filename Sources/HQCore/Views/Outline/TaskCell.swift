@@ -178,19 +178,24 @@ final class TaskCell: NSTableCellView {
         self.coordinator = coordinator
         let changed = self.id == id && glyph.status != task.status
         self.id = id
-        title.task = id
-        title.delegate = coordinator
-        let size = coordinator.size(of: id)
-        let big = size == .big
-        title.font = (big ? KitType.storyTitle : size == .root ? KitType.titleStrong : KitType.title).nsFont
-        title.textColor = task.status == .done ? Ink.secondaryText.ns : Ink.primaryText.ns
-        // A title being edited keeps what's typed.
-        if title.currentEditor() == nil, title.stringValue != task.title { title.stringValue = task.title }
-        glyph.status = task.status
         let flow = model.taskFlow
-        let state = flow.state(id)
-        let open = flow.openBlockers(id)
-        blockers.show(open.compactMap { other in model.task(other).map { (id: other, title: $0.title) } })
+        let size = coordinator.size(of: id)
+        showUnder(task, model: model, coordinator: coordinator, size: size, flow: flow)
+        let open = showEnd(task, model: model, size: size, flow: flow)
+        showLine(task, model: model, coordinator: coordinator, size: size, flow: flow, changed: changed)
+        // Laid out again only when what the line places changed: most updates change nothing a row shows.
+        let placed = Placed(title: task.title, stack: stack, reminder: reminderNotice == nil, expandable: expandable, filterable: filterable,
+                            note: note.isHidden, age: age.stringValue, tally: progress.tally, links: links.tokens, blockers: open, project: project.labels,
+                            tags: labels.labels, key: task.key, keyWidth: keyWidth)
+        if placed != self.placed {
+            self.placed = placed
+            needsLayout = true
+        }
+    }
+
+    /// Under the first line: a Blocked reason, a folded story's progress, the description.
+    private func showUnder(_ task: TaskItem, model: AppModel, coordinator: OutlineCoordinator, size: Size, flow: TaskFlow) {
+        let id = task.id
         let because = Self.reason(model, id)
         reason.stringValue = because ?? ""
         reason.toolTip = because
@@ -198,27 +203,32 @@ final class TaskCell: NSTableCellView {
         stack = Self.stack(model, id, size: size, description: shownDescription, folded: coordinator.showsProgress(id))
         story.isHidden = !stack.story
         story.show(stack.story ? flow.tally(of: id) : TaskFlow.Tally())
-        if changed { glyph.pop() }
-        glyph.onPick = { [weak model] status in model?.setStatus(id, status) }
-        glyph.onNext = { [weak model] in model?.nextStatus([id]) }
-        glyph.toolTip = (state == .blocked ? "Blocked, " : state == .blockedBy ? "Blocked by \(blockers.keys), " : "")
-            + "\(task.status.title): click for the next status (⌘Return), ⌥-click to pick one"
-            // An open story's progress, which its card no longer shows (T-962).
-            + (big && !stack.story ? "\n" + flow.tally(of: id).summary : "")
-        // The project on a story's header; on a subtask only when it isn't its parent's: one mark per meaning.
-        let parent = model.taskTree.parent(of: id)
-        let own = task.project.flatMap { project in parent.map { model.project(ofTask: $0) != project } ?? true ? project : nil }
-        project.show(own, color: own.map { model.labelColor(.project, $0) })
-        project.projects = { [weak model] in model?.allProjects ?? [] }
-        project.onPick = { [weak model] choice in model?.setProject(id, choice) }
-        labels.labels = task.tags.map { LabelStripView.Label(text: $0, color: model.labelColor(.tag, $0), icon: LabelStripView.tagIcon) }
-        reminderNotice = model.reminder(for: .task(id))
-        if let notice = reminderNotice {
-            let mark = model.reminderMark(notice)
-            reminderMark.contentTintColor = mark.due ? Ink.attention.mark.ns : Ink.secondaryText.ns
-            reminderMark.toolTip = mark.help
+        // Its hosted view observes the model itself: made again only for another task (T-891).
+        if shownDescription {
+            let host = descriptionHost ?? HostedRoot(counter: "row host")
+            if descriptionHost == nil {
+                addSubview(host)
+                descriptionHost = host
+            }
+            host.show(id) { AnyView(DescriptionBlock(id: id, root: coordinator.root).environment(model)) }
+        } else if let descriptionHost {
+            descriptionHost.removeFromSuperview()
+            self.descriptionHost = nil
         }
-        reminderMark.isHidden = reminderNotice == nil
+    }
+
+    /// The first line's end: the tasks blocking it, its links, a block's progress, its days in doing and its controls. The
+    /// open blockers.
+    private func showEnd(_ task: TaskItem, model: AppModel, size: Size, flow: TaskFlow) -> [Int] {
+        let id = task.id
+        let open = flow.openBlockers(id)
+        blockers.show(open.compactMap { other in model.task(other).map { (id: other, title: $0.title) } })
+        links.show(LinkTokensView.tokens(model.outputs(ofTask: id).filter { $0.taskID == nil }, model: model))
+        // A block's progress, or a folded task's: every level under it.
+        progress.show(size != .big && !model.taskTree.children(of: id).isEmpty ? flow.tally(of: id) : TaskFlow.Tally())
+        let days = model.taskTree.parent(of: id) == nil ? task.daysDoing(at: model.today) ?? 0 : 0
+        age.stringValue = days > 0 ? "\(days)d" : ""
+        age.toolTip = days > 0 ? task.doing.map { "Doing since " + $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } : nil
         fold.isHidden = !expandable
         // An image set again measures the button again: only when it changes.
         if foldShown != self.open {
@@ -239,34 +249,43 @@ final class TaskCell: NSTableCellView {
         note.contentTintColor = shownDescription ? Ink.primaryText.ns : Ink.secondaryText.ns
         note.layer?.backgroundColor = shownDescription ? Ink.onFill.ns.cgColor : nil
         note.toolTip = shownDescription ? "Hide the description (⇧Return)" : "Show the description (⇧Return)"
-        links.show(LinkTokensView.tokens(model.outputs(ofTask: id).filter { $0.taskID == nil }, model: model))
-        // A block's progress, or a folded task's: every level under it.
-        progress.show(!big && !model.taskTree.children(of: id).isEmpty ? flow.tally(of: id) : TaskFlow.Tally())
-        let days = parent == nil ? task.daysDoing(at: model.today) ?? 0 : 0
-        age.stringValue = days > 0 ? "\(days)d" : ""
-        age.toolTip = days > 0 ? task.doing.map { "Doing since " + $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } : nil
+        return open
+    }
+
+    /// The first line's start: the status glyph, the key, a reminder, the title, then the project and tags.
+    private func showLine(_ task: TaskItem, model: AppModel, coordinator: OutlineCoordinator, size: Size, flow: TaskFlow, changed: Bool) {
+        let id = task.id
+        title.task = id
+        title.delegate = coordinator
+        title.font = (size == .big ? KitType.storyTitle : size == .root ? KitType.titleStrong : KitType.title).nsFont
+        title.textColor = task.status == .done ? Ink.secondaryText.ns : Ink.primaryText.ns
+        // A title being edited keeps what's typed.
+        if title.currentEditor() == nil, title.stringValue != task.title { title.stringValue = task.title }
+        glyph.status = task.status
+        if changed { glyph.pop() }
+        glyph.onPick = { [weak model] status in model?.setStatus(id, status) }
+        glyph.onNext = { [weak model] in model?.nextStatus([id]) }
+        let state = flow.state(id)
+        glyph.toolTip = (state == .blocked ? "Blocked, " : state == .blockedBy ? "Blocked by \(blockers.keys), " : "")
+            + "\(task.status.title): click for the next status (⌘Return), ⌥-click to pick one"
+            // An open story's progress, which its card no longer shows (T-962).
+            + (size == .big && !stack.story ? "\n" + flow.tally(of: id).summary : "")
         key.stringValue = task.key
         key.copied = model.line(of: .task(id))
-        // Its hosted view observes the model itself: made again only for another task (T-891).
-        if shownDescription {
-            let host = descriptionHost ?? HostedRoot(counter: "row host")
-            if descriptionHost == nil {
-                addSubview(host)
-                descriptionHost = host
-            }
-            host.show(id) { AnyView(DescriptionBlock(id: id, root: coordinator.root).environment(model)) }
-        } else if let descriptionHost {
-            descriptionHost.removeFromSuperview()
-            self.descriptionHost = nil
+        reminderNotice = model.reminder(for: .task(id))
+        if let notice = reminderNotice {
+            let mark = model.reminderMark(notice)
+            reminderMark.contentTintColor = mark.due ? Ink.attention.mark.ns : Ink.secondaryText.ns
+            reminderMark.toolTip = mark.help
         }
-        // Laid out again only when what the line places changed: most updates change nothing a row shows.
-        let placed = Placed(title: task.title, stack: stack, reminder: reminderNotice == nil, expandable: expandable, filterable: filterable,
-                            note: note.isHidden, age: age.stringValue, tally: progress.tally, links: links.tokens, blockers: open, project: project.labels,
-                            tags: labels.labels, key: task.key, keyWidth: keyWidth)
-        if placed != self.placed {
-            self.placed = placed
-            needsLayout = true
-        }
+        reminderMark.isHidden = reminderNotice == nil
+        // The project on a story's header; on a subtask only when it isn't its parent's: one mark per meaning.
+        let parent = model.taskTree.parent(of: id)
+        let own = task.project.flatMap { project in parent.map { model.project(ofTask: $0) != project } ?? true ? project : nil }
+        project.show(own, color: own.map { model.labelColor(.project, $0) })
+        project.projects = { [weak model] in model?.allProjects ?? [] }
+        project.onPick = { [weak model] choice in model?.setProject(id, choice) }
+        labels.labels = task.tags.map { LabelStripView.Label(text: $0, color: model.labelColor(.tag, $0), icon: LabelStripView.tagIcon) }
     }
 
     /// What the first line places, as last laid out.
@@ -326,24 +345,40 @@ final class TaskCell: NSTableCellView {
     override func layout() {
         super.layout()
         PerfCount.count("row layout")
-        let slot = Metric.glyphSlot
         let top = gap + Self.lineTop(stack.size)
-        let line = Metric.cardLine
-        func centered(_ height: CGFloat) -> CGFloat { top + (line - height) / 2 }
-        glyph.frame = NSRect(x: Self.faceSlot, y: centered(slot), width: slot, height: slot)
-        key.frame = NSRect(x: Self.titleX, y: centered(Metric.chipHeight), width: keyWidth, height: Metric.chipHeight)
+        let start = layoutStart(top)
+        let right = layoutEnd(top, from: start)
+        layoutTitle(top, from: start, to: right)
+        layoutUnder(top + Metric.cardLine)
+        plate.frame = bounds
+        plate.spots = plateSpots()
+    }
+
+    /// A height centered on the first line, whose top is `top`.
+    private func centered(_ height: CGFloat, _ top: CGFloat) -> CGFloat { top + (Metric.cardLine - height) / 2 }
+
+    /// The status glyph, the key and a reminder; where the title starts.
+    private func layoutStart(_ top: CGFloat) -> CGFloat {
+        let slot = Metric.glyphSlot
+        glyph.frame = NSRect(x: Self.faceSlot, y: centered(slot, top), width: slot, height: slot)
+        key.frame = NSRect(x: Self.titleX, y: centered(Metric.chipHeight, top), width: keyWidth, height: Metric.chipHeight)
         var x = key.frame.maxX + Space.sm
         if !reminderMark.isHidden {
-            reminderMark.frame = NSRect(x: x - Space.xs, y: centered(slot), width: slot, height: slot)
+            reminderMark.frame = NSRect(x: x - Space.xs, y: centered(slot, top), width: slot, height: slot)
             x += slot
         }
-        if expandable { fold.frame = NSRect(x: bounds.width - Metric.cardEndControl, y: top, width: Metric.cardEndControl, height: line) }
+        return x
+    }
+
+    /// The line's end, right to left: its controls, then the days in doing, a block's progress, the links and the blockers;
+    /// what doesn't fit beside the title's minimum from `x` hides. Where the end starts.
+    private func layoutEnd(_ top: CGFloat, from x: CGFloat) -> CGFloat {
         let side = Metric.cardEndControl
+        if expandable { fold.frame = NSRect(x: bounds.width - side, y: top, width: side, height: Metric.cardLine) }
         // Right to left: the chevron, a story's filter button, the description button (2026-11-12).
-        func endSlot(_ index: CGFloat) -> NSRect { NSRect(x: bounds.width - index * side - (index - 1) * Space.xs, y: centered(side), width: side, height: side) }
+        func endSlot(_ index: CGFloat) -> NSRect { NSRect(x: bounds.width - index * side - (index - 1) * Space.xs, y: centered(side, top), width: side, height: side) }
         if filterable { filter.frame = endSlot(2) }
         if !note.isHidden { note.frame = endSlot(filterable ? 3 : 2) }
-        // The line's end, right to left; what doesn't fit hides, the title truncating first.
         var right = bounds.width - endReserve
         let minimumTitle = Metric.titleMinimum
         func place(_ view: NSView, width: CGFloat, height: CGFloat) {
@@ -351,7 +386,7 @@ final class TaskCell: NSTableCellView {
             view.isHidden = !fits
             guard fits else { return }
             right -= width
-            view.frame = NSRect(x: right, y: centered(height), width: width, height: height)
+            view.frame = NSRect(x: right, y: centered(height, top), width: width, height: height)
             right -= Space.md
         }
         // The days in doing sit next to the end controls and hide first: they keep their room only while all else fits whole.
@@ -363,16 +398,22 @@ final class TaskCell: NSTableCellView {
         } else {
             age.isHidden = true
         }
-        place(progress, width: progress.started ? progress.naturalWidth : 0, height: line)
+        place(progress, width: progress.started ? progress.naturalWidth : 0, height: Metric.cardLine)
         links.compact = right - links.width(compact: false) - x < minimumTitle
-        place(links, width: links.tokens.isEmpty ? 0 : links.width(compact: links.compact), height: line)
+        place(links, width: links.tokens.isEmpty ? 0 : links.width(compact: links.compact), height: Metric.cardLine)
         let dropped = links.isHidden && !links.tokens.isEmpty
         if dropped != linksDropped, let id {
             linksDropped = dropped
             if dropped { AppLog.write("T-\(id): its links hide, \(Int(right - x)) pt left on its line\(isSelectedRow ? ", selected" : "")", to: "outline.log") }
         }
         place(blockers, width: blockers.naturalWidth, height: Metric.chipHeight + 1)
-        let chipY = centered(Metric.chipHeight)
+        return right
+    }
+
+    /// The title from `x`, then the project and tags as far as `right`.
+    private func layoutTitle(_ top: CGFloat, from x: CGFloat, to right: CGFloat) {
+        let minimumTitle = Metric.titleMinimum
+        let chipY = centered(Metric.chipHeight, top)
         let projectWidth = project.project == nil ? 0 : project.naturalWidth
         let tagsWidth = labels.naturalWidth
         let available = max(right - x, 40)
@@ -386,25 +427,28 @@ final class TaskCell: NSTableCellView {
         let roomForLabels = chipsFirst && labelsWidth > 0 ? min(labelsWidth + Space.sm, max(available - minimumTitle, 0)) : 0
         let titleWidth = editing ? min(max(natural, available - roomForLabels), available) : min(natural, available - roomForLabels)
         let titleHeight = ceil(title.intrinsicContentSize.height)
-        title.frame = NSRect(x: x, y: centered(titleHeight), width: max(titleWidth, 40), height: titleHeight)
-        x = title.frame.maxX + Space.sm
-        project.isHidden = projectWidth == 0 || right - x < projectWidth
-        var tagsX = x
+        title.frame = NSRect(x: x, y: centered(titleHeight, top), width: max(titleWidth, 40), height: titleHeight)
+        let after = title.frame.maxX + Space.sm
+        project.isHidden = projectWidth == 0 || right - after < projectWidth
+        var tagsX = after
         if !project.isHidden {
-            project.frame = NSRect(x: x, y: chipY, width: projectWidth, height: Metric.chipHeight)
+            project.frame = NSRect(x: after, y: chipY, width: projectWidth, height: Metric.chipHeight)
             tagsX = project.frame.maxX + Space.xs
         }
         labels.isHidden = tagsWidth == 0 || (projectWidth > 0 && project.isHidden) || right - tagsX < labels.firstWidth
         if !labels.isHidden { labels.frame = NSRect(x: tagsX, y: chipY, width: min(tagsWidth, right - tagsX), height: Metric.chipHeight) }
         title.toolTip = hiddenChipsTip(tagsShown: labels.isHidden ? 0 : labels.shownCount)
-        // Under the first line: a Blocked reason, a folded story's progress.
-        var below = top + line
+    }
+
+    /// Under the first line, from `below`: a Blocked reason, a folded story's progress, the description.
+    private func layoutUnder(_ below: CGFloat) {
+        var below = below
         let underX = Self.titleX
         reason.isHidden = !stack.reason
         reasonMark.isHidden = reason.isHidden
         if stack.reason {
             let height = ceil(reason.intrinsicContentSize.height)
-            let mark = slot - Space.xs
+            let mark = Metric.glyphSlot - Space.xs
             reasonMark.frame = NSRect(x: underX, y: below + (Metric.reasonLine - mark) / 2, width: mark, height: mark)
             reason.frame = NSRect(x: underX + mark + Space.xs, y: below + (Metric.reasonLine - height) / 2,
                                   width: max(bounds.width - underX - mark - Space.xs, 0), height: height)
@@ -419,8 +463,6 @@ final class TaskCell: NSTableCellView {
             descriptionHost.frame = NSRect(x: underX, y: start, width: max(bounds.width - underX, 0),
                                            height: max(bounds.height - start - stack.bottom, 0))
         }
-        plate.frame = bounds
-        plate.spots = plateSpots()
     }
 
     /// The whole title and the project and tags its line has no room for; none when all show.
