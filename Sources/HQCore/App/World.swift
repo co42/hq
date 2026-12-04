@@ -85,8 +85,8 @@ struct World {
         var runs: @MainActor (Int32) -> Bool
         /// A background session's handle, from `claude agents`.
         var backgroundHandle: @MainActor (SessionItem.ID, Int32?, @escaping @MainActor (String?) -> Void) -> Void
-        /// Its own model and effort, from its settings.
-        var defaults: @MainActor () -> (model: String?, effort: String?)
+        /// Its own model and effort, from its settings, read off the main thread.
+        var defaults: @MainActor (@escaping @MainActor (String?, String?) -> Void) -> Void
 
         static let live = ClaudeCode(
             session: { pid, answer in
@@ -112,7 +112,12 @@ struct World {
             backgroundHandle: { id, pid, answer in
                 Task { answer(await Task.detached { AppModel.backgroundHandle(of: id, pid: pid) }.value) }
             },
-            defaults: { ClaudeModel.defaults(settings: ClaudeModel.settingsPath) }
+            defaults: { answer in
+                Task {
+                    let read = await Task.detached { ClaudeModel.defaults(settings: ClaudeModel.settingsPath) }.value
+                    answer(read.model, read.effort)
+                }
+            }
         )
     }
 

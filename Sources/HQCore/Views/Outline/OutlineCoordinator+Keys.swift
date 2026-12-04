@@ -110,7 +110,6 @@ extension OutlineCoordinator {
     private func changeRows(hiding: [Int], _ change: () -> Void) {
         let selected = selectedIDs
         let keyboard = outlineHasResponder
-        outline?.slideCards()
         change()
         refresh()
         guard let hidden = selected.first(where: { row(of: $0) < 0 }),

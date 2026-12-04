@@ -37,7 +37,7 @@ enum RecordedWorld {
             runsOn: { _ in claudeRunsOnTTY },
             runs: { claudeRuns($0) },
             backgroundHandle: { _, _, _ in },
-            defaults: { (model: "opus", effort: "high") }
+            defaults: { answer in answer("opus", "high") }
         ),
         restart: { restarts += 1 },
         open: { opened.append($0.absoluteString) },

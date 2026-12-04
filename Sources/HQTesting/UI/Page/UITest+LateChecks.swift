@@ -21,7 +21,6 @@ extension UITest {
         await check("folded, Tasks shows its header and no rows", outline.row(forItem: header) >= 0 && outline.numberOfChildren(ofItem: header) == 0)
         if let added = require("a task added while folded", model.addTask(status: .todo, title: "Added while folded")) {
             model.show(newTask: added.id)
-            await ui.settle(0.5) // T-954: a change right after it leaves rows off their place
             await check("a task New Task… adds unfolds Tasks", !model.folded.contains(.tasks) && outline.numberOfChildren(ofItem: header) > 0)
             model.deleteTasks([added.id])
         }
@@ -33,7 +32,6 @@ extension UITest {
             let had = outline.isExpandable(coordinator.node(.task(parent.id)))
             model.deleteTasks([child.id])
             await endUndoGroup(model)
-            await ui.settle(0.5) // T-954
             await check("a task whose last subtask is deleted loses its chevron", had && !outline.isExpandable(coordinator.node(.task(parent.id))) && coordinator.snapshot.foldable.contains(parent.id) == false)
             model.deleteTasks([parent.id])
             await endUndoGroup(model)

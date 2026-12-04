@@ -112,15 +112,21 @@ final class TaskOutlineView: NSOutlineView {
     override func layout() {
         super.layout()
         placeCards()
+        motion.flush()
+        cardsMove = false
+        if verifying { checkRowsPlaced() }
     }
 
-    /// A task starts to fold or unfold: for as long as AppKit slides the rows, the cards and trays slide with them.
-    func slideCards() { slidingUntil = .now.addingTimeInterval(Motion.rowsSeconds) }
-    private var slidingUntil = Date.distantPast
+    /// Rows slide over their new places, drawn on top (T-954).
+    lazy var motion = RowMotion(outline: self)
+    /// The rows changed with motion: the cards and trays slide with them until the next layout.
+    var cardsMove = false
+    /// Rows changed: the next layout checks each is on its place.
+    var verifying = false
 
-    /// The cards and trays where the rows are; `animated` as a task folds or unfolds, so they slide with the rows.
-    func placeCards(animated: Bool = false) {
-        let animated = animated || Date.now < slidingUntil
+    /// The cards and trays where the rows are; while the rows move, they slide with them.
+    func placeCards() {
+        let animated = cardsMove
         if cards.frame != bounds { cards.frame = bounds }
         if subviews.first !== cards { addSubview(cards, positioned: .below, relativeTo: nil) }
         let lit = coordinator?.lit()
@@ -165,7 +171,7 @@ final class TaskOutlineView: NSOutlineView {
     /// Row views AppKit no longer tracks go once no change, fold, slide or drag holds them: a row moved half off the window's
     /// edge, its height noted in the same update, leaves its old view behind (T-960).
     func dropUntrackedRows() {
-        guard coordinator?.holdsRowViews == false, Date.now >= slidingUntil else { return }
+        guard coordinator?.holdsRowViews == false else { return }
         for row in untrackedRowViews { row.removeFromSuperview() }
     }
 
@@ -174,7 +180,7 @@ final class TaskOutlineView: NSOutlineView {
 
     /// The rows have the keyboard: a selected card's ring is the accent.
     var hasKeyboard: Bool {
-        guard let window, window.isKeyWindow else { return false }
+        guard let window, window.isKeyWindow || TestRun.keyWindow else { return false }
         return (window.firstResponder as? NSView).map { $0 === self || $0.isDescendant(of: self) } ?? false
     }
 

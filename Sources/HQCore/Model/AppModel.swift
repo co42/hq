@@ -133,10 +133,14 @@ final class AppModel {
     var prFilter = Prefs.prFilter.value {
         didSet { Prefs.prFilter.value = prFilter }
     }
-    /// Claude Code's own model and effort, which the Model and Effort pop-ups name: read as Start a Session and Roles open.
+    /// Claude Code's own model and effort, which the Model and Effort pop-ups name: read with its version, and as Start a
+    /// Session and Roles open.
     var claudeDefaults: (model: String?, effort: String?) = (nil, nil)
     func readClaudeDefaults() {
-        claudeDefaults = world.claude.defaults()
+        world.claude.defaults { [weak self] model, effort in
+            guard let self, claudeDefaults != (model, effort) else { return }
+            claudeDefaults = (model, effort)
+        }
     }
     /// Draft PRs in Reviews and Needs You: hidden by default, remembered (T-457).
     var reviewDrafts = Prefs.reviewDrafts.value {
