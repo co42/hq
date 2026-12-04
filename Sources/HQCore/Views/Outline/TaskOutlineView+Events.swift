@@ -127,6 +127,13 @@ extension TaskOutlineView {
         return resigned
     }
 
+    /// Leaving its window (a zoom makes the page again), it has the keyboard no more, with no resign and its coordinator
+    /// gone: a resign's report still waiting is lost with it (T-1140).
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil, window != nil { onLeave?() }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
     /// A dragged task's image: its card alone, as it looks (2026-11-10), not its row with the gap and tray around it; without
     /// `background`, its content alone (a row that goes fades as it, over its card's own fade).
     func cardImage(ofRow row: Int, background: Bool = true) -> NSImage? {

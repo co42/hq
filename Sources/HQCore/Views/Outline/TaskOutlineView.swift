@@ -6,6 +6,8 @@ import SwiftUI
 /// keys a row's title field doesn't take go to the coordinator.
 final class TaskOutlineView: NSTableView {
     weak var coordinator: OutlineCoordinator?
+    /// It left its window.
+    var onLeave: (() -> Void)?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 

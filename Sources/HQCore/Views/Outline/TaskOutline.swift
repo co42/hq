@@ -36,6 +36,8 @@ private struct OutlineHost: NSViewRepresentable {
         container.onRows = { [weak coordinator = context.coordinator] in coordinator?.reportHeight() }
         context.coordinator.onHeight = { [rows] value in if rows.height != value { rows.height = value } }
         context.coordinator.refresh()
+        // The page's: gone from the window, its rows and titles have the keyboard no more (T-1140).
+        if root == nil { container.outline.onLeave = { [weak model] in model?.outlineKeyboard = .none } }
         return container
     }
 
