@@ -83,3 +83,51 @@ import Testing
     let (shown, _) = Markdown.preview(text, lines: 10)
     #expect(Markdown.taskLines(shown) == Array(Markdown.taskLines(text).prefix(Markdown.taskLines(shown).count)))
 }
+
+// MARK: Blocks
+
+/// Each block as a line, its kind then its plain text; what it holds indented under it.
+private func outline(_ blocks: [MarkdownBlock]) -> [String] {
+    blocks.flatMap { block -> [String] in
+        switch block {
+        case .heading(let level, let text): ["h\(level) \(String(text.characters))"]
+        case .paragraph(let text): ["p \(String(text.characters))"]
+        case .list(let ordered, let start, let items):
+            [ordered ? "ol \(start)" : "ul"] + items.flatMap { item in outline(item.blocks).map { "  " + $0 } }
+        case .quote(let inner): ["quote"] + outline(inner).map { "  " + $0 }
+        case .code(let language, let text): ["code \(language ?? "-") \(text)"]
+        case .table(let alignments, let rows):
+            ["table \(alignments.map { "\($0)" }.joined(separator: " "))"] + rows.map { "  " + $0.map { String($0.characters) }.joined(separator: " | ") }
+        case .rule: ["rule"]
+        }
+    }
+}
+
+@Test(arguments: [
+    ("# Title\n\n## Sub", ["h1 Title", "h2 Sub"]),
+    ("one\ntwo", ["p one\ntwo"]),
+    ("a\n\n---\n\nb", ["p a", "rule", "p b"]),
+    ("```Swift\nlet a = 1\n```", ["code swift let a = 1"]),
+    ("```\nplain\n```", ["code - plain"]),
+    ("- a\n- b", ["ul", "  p a", "  p b"]),
+    ("3. three\n4. four", ["ol 3", "  p three", "  p four"]),
+    ("- a\n  1. b", ["ul", "  p a", "  ol 1", "    p b"]),
+    ("> one\n>\n> > two", ["quote", "  p one", "  quote", "    p two"]),
+    ("| A | B | C |\n|:--|:-:|--:|\n| 1 | 2 | 3 |\n| 4 |", ["table leading center trailing", "  A | B | C", "  1 | 2 | 3", "  4 |  | "]),
+] as [(String, [String])])
+func markdownBlocks(_ text: String, _ expected: [String]) {
+    #expect(outline(Markdown.blocks(text)) == expected)
+}
+
+@Test(arguments: [
+    ("\n# Retry **budget**\nMore", "Retry budget"),
+    ("```\ncode\n```", "code"),
+    ("- [ ] Ship [it](https://x.y) in `cli`", "Ship it in cli"),
+    ("2) [x] Done", "Done"),
+    ("> __Note__: see [[Plan]]", "Note: see Plan"),
+    ("---\ntitle: T\n---", "title: T"),
+    ("  \n\n", ""),
+] as [(String, String)])
+func markdownFirstLine(_ text: String, _ expected: String) {
+    #expect(Markdown.firstLine(text) == expected)
+}
