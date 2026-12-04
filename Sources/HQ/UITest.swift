@@ -234,9 +234,9 @@ enum UITest {
     private static var lastCheck = Date.now
     private static let showTimes = ProcessInfo.processInfo.environment["UITEST_TIMES"] == "1"
 
-    /// A click on an AppKit table: macOS hands it over only while HQ is the active app.
-    static func tableCheck(_ ui: Driver, _ name: String, _ ok: @autoclosure () -> Bool, _ detail: @autoclosure () -> String = "") async {
-        if ui.canClickTables { await check(name, ok(), detail()) } else { skip(name) }
+    /// A click a background run can't make: judged in front, skipped in the background, saying why.
+    static func tableCheck(_ ui: Driver, _ name: String, _ ok: @autoclosure () -> Bool, _ detail: @autoclosure () -> String = "", because reason: String) async {
+        if ui.canClickTables { await check(name, ok(), detail()) } else { skip(name, because: reason) }
     }
 
     /// Every clickable on screen sits inside each of its containers: one laid out past its container takes no clicks (T-207, T-255).
@@ -811,6 +811,9 @@ struct Driver {
 
     /// AppKit tables take synthetic clicks only in the active app.
     var canClickTables: Bool { NSApp.isActive }
+    /// Why a background run skips a click: it hands a click to a table alone, which may still drop it.
+    static let outsideTables = "a background click reaches only a table, and this spot is outside any (HQ_FOREGROUND=1 runs it)"
+    static let onTitle = "AppKit's table tracking selects no row for a synthetic click on a title in an inactive app (HQ_FOREGROUND=1 runs it)"
 
     var isTyping: Bool { window.firstResponder is NSText }
     var responder: String { window.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "none" }

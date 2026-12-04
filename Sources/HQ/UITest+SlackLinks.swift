@@ -54,7 +54,7 @@ extension UITest {
             let opened = model.slackLog.count
             await ui.click(token)
             await ui.settle(0.4)
-            await tableCheck(ui, "a click on the Slack link opens it in Slack", model.slackLog.count == opened + 1 && model.slackLog.last == url
+            await check("a click on the Slack link opens it in Slack", model.slackLog.count == opened + 1 && model.slackLog.last == url
                        && model.modal == nil, "\(model.slackLog)")
         } else {
             fail("a link on a task's card", "no link on the card")
@@ -144,7 +144,7 @@ extension UITest {
                   && ui.anchor("new-reminder-link:\(ModalRoute.task(target.id).selectionKey)") != nil,
                   "\(UITest.anchors.keys.filter { $0.hasPrefix("new-reminder-link:") })")
         } else {
-            await tableCheck(ui, "Link… lists the matches as the user types; ↓ and Return link the next one", false, "no popover")
+            fail("Link… lists the matches as the user types; ↓ and Return link the next one", "no popover")
         }
         let count = model.notices.count
         await ui.click(await ui.steadyAnchor("new-reminder-add"), inSheet: true)

@@ -76,7 +76,7 @@ extension UITest {
         FaceMenu.show = showMenu
         // A click opens it, on the press (2026-11-10).
         await ui.click(linkPoint())
-        await tableCheck(ui, "a click on a link on the card opens it", model.modal == .file(file.id), String(describing: model.modal))
+        await check("a click on a link on the card opens it", model.modal == .file(file.id), String(describing: model.modal))
         model.closeModal()
         await ui.settle(0.5)
         // Deleted while the task's modal lists it, the file leaves the list.
