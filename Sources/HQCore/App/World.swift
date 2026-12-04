@@ -38,6 +38,9 @@ struct World {
     /// HQ lives on the user's Mac: its menu bar icon, its setup checked, banner clicks, the terminal in front, the prompts
     /// the last HQ handed over and its launches in launch.log. A test copy's world does none of it.
     var watchesMac: Bool
+    /// A test copy in the background: it never activates nor orders a window front, its windows let clicks through as they
+    /// appear and show no tooltips over other apps.
+    var staysBehind: Bool
     /// How long Reopen All waits for a session to run before the ones under it open, in its window.
     var reopenWait: Duration
     /// The clipboard.
@@ -164,6 +167,7 @@ struct World {
             return await Task.detached { Shell.run("/bin/zsh", [script], environment: ["PATH": path]) }.value
         },
         watchesMac: true,
+        staysBehind: false,
         reopenWait: .seconds(10),
         pasteboard: .general,
         slackToken: (load: SlackToken.load, save: SlackToken.save),

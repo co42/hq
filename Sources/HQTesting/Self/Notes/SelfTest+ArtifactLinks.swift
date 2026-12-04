@@ -29,15 +29,15 @@ extension SelfTest {
         // Archive's, once, at the first read after the migration's mark is gone.
         model.changeTask(live.id, "Link") { $0.links = [shared] }
         await notesWritten(model)
-        let migrated = Prefs.defaults.bool(forKey: AppModel.archivedArtifactLinksKey)
-        Prefs.defaults.removeObject(forKey: AppModel.archivedArtifactLinksKey)
+        let migrated = Prefs.archivedArtifactLinksAdopted.value
+        Prefs.archivedArtifactLinksAdopted.value = false
         model.archivedArtifactLinksAdopted = false
         await vaultRead(model)
         check("a vault read turns a web link to a known artifact into its artifact link", model.task(live.id)?.links.isEmpty == true
               && model.outputs(ofTask: live.id) == [.artifact(page)], "\(model.task(live.id)?.links ?? [])")
         await expect("the Archive's migration turns an archived task's web link into its artifact link, its note without it, and marks it done",
                       model.artifacts.first { $0.id == page }?.tasks.contains(story.id) == true && links(vault.archivedURL(story.id)).isEmpty
-                        && Prefs.defaults.bool(forKey: AppModel.archivedArtifactLinksKey),
+                        && Prefs.archivedArtifactLinksAdopted.value,
                       "\(model.artifacts.first { $0.id == page }?.tasks ?? []) \(links(vault.archivedURL(story.id)))")
         check("the launch's own migration had run and marked itself done", migrated)
 

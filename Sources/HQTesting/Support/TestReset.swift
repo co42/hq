@@ -15,6 +15,7 @@ enum TestReset {
         window?.makeFirstResponder(nil)
         AppDelegate.shared?.quickOpenPanel.dismiss()
         NSApp.windows.filter { $0 !== window && $0.isVisible && $0.className.contains("Popover") }.forEach { $0.close() }
+        NSApp.windows.filter { $0.isVisible && Store.floats($0) }.forEach { $0.orderOut(nil) }
         model.closeModal()
         model.editingDescription = nil
         // An editor closed above asks the outline to select its row and scroll to it: the reset drops that too (T-1043).
@@ -92,6 +93,7 @@ enum TestReset {
         var left: [String] = []
         if let window, window.attachedSheet != nil { left.append("a sheet") }
         if NSApp.windows.contains(where: { $0 !== window && $0.isVisible && $0.className.contains("Popover") }) { left.append("a popover") }
+        if let list = NSApp.windows.first(where: { $0.isVisible && Store.floats($0) }) { left.append("\(type(of: list)) open") }
         if model.modal != nil { left.append("modal") }
         if !model.prompts.isEmpty { left.append("\(model.prompts.count) held prompts") }
         if !model.answerNotes.isEmpty { left.append("answerNotes") }

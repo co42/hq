@@ -36,7 +36,7 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
         for route in github.prefix(2) {
             guard case .github(let url) = route else { continue }
             let item = model.githubItem(url)
-            let mark = item.flatMap { PRMark.mark($0, waits: model.waitsForReview($0)) }
+            let mark = item.flatMap { PRMark.mark(model.standing($0)) }
             tokens.append(Token(routes: [route], icon: GitHubStateIcon.icon(url, item),
                                 tint: item.map(GitHubStateIcon.nsColor) ?? Ink.secondaryText.ns, text: model.shortTitle(of: route),
                                 mark: mark?.icon, markColor: mark?.color,

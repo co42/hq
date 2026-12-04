@@ -26,25 +26,25 @@ import Synchronization
         }
     }
 
-    var sky: Sky { didSet { save(sky.rawValue, Key.sky) } }
+    var sky: Sky { didSet { save(sky, Prefs.sky) } }
     /// Both parts of the sky.
-    var skyStrength: Double { didSet { save(skyStrength, Key.skyStrength) } }
+    var skyStrength: Double { didSet { save(skyStrength, Prefs.skyStrength) } }
     /// A card that needs the user, or failed, lights up from its face's side and glows.
-    var stateLight: Bool { didSet { save(stateLight, Key.stateLight) } }
-    var stateStrength: Double { didSet { save(stateStrength, Key.stateStrength) } }
+    var stateLight: Bool { didSet { save(stateLight, Prefs.stateLight) } }
+    var stateStrength: Double { didSet { save(stateStrength, Prefs.stateStrength) } }
     /// A card whose session or team works takes the accent from its face's side, without a glow.
-    var workingLight: Bool { didSet { save(workingLight, Key.workingLight) } }
-    var workingStrength: Double { didSet { save(workingStrength, Key.workingStrength) } }
+    var workingLight: Bool { didSet { save(workingLight, Prefs.workingLight) } }
+    var workingStrength: Double { didSet { save(workingStrength, Prefs.workingStrength) } }
     /// Cards catch light: a rim along their top edge, a faint fall of light down their fill, softer and deeper shadows.
-    var litCards: Bool { didSet { save(litCards, Key.litCards) } }
-    var litStrength: Double { didSet { save(litStrength, Key.litStrength) } }
+    var litCards: Bool { didSet { save(litCards, Prefs.litCards) } }
+    var litStrength: Double { didSet { save(litStrength, Prefs.litStrength) } }
     /// Cards and the outline's trays let the sky through.
-    var frosted: Bool { didSet { save(frosted, Key.frosted) } }
-    var frostStrength: Double { didSet { save(frostStrength, Key.frostStrength) } }
+    var frosted: Bool { didSet { save(frosted, Prefs.frosted) } }
+    var frostStrength: Double { didSet { save(frostStrength, Prefs.frostStrength) } }
     /// Section and kind tiles with a gloss, progress bars with light, a card's face with a soft shadow.
-    var richMarks: Bool { didSet { save(richMarks, Key.richMarks) } }
+    var richMarks: Bool { didSet { save(richMarks, Prefs.richMarks) } }
     /// Sessions' faces: animal heads (the default) or people (DESIGN.md §10).
-    var faces: FaceStyle { didSet { FaceChoice.style = faces; save(faces.rawValue, Key.faces) } }
+    var faces: FaceStyle { didSet { FaceChoice.style = faces; save(faces, Prefs.faces) } }
 
     /// Increase Contrast keeps cards solid and unlit: their edges carry them.
     private var plain: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
@@ -59,42 +59,24 @@ import Synchronization
     /// Counts the changes: a drawing made from the look keys on it.
     private(set) var revision = 0
 
-    private enum Key {
-        static let sky = "look.sky"
-        static let skyStrength = "look.skyStrength"
-        static let stateLight = "look.stateLight"
-        static let stateStrength = "look.stateStrength"
-        static let workingLight = "look.workingLight"
-        static let workingStrength = "look.workingStrength"
-        static let litCards = "look.litCards"
-        static let litStrength = "look.litStrength"
-        static let frosted = "look.frosted"
-        static let frostStrength = "look.frostStrength"
-        static let richMarks = "look.richMarks"
-        static let faces = "look.faces"
-    }
-
     private init() {
-        let defaults = Prefs.defaults
-        func strength(_ key: String, _ standard: Double) -> Double { Self.clamped(defaults.object(forKey: key) as? Double ?? standard) }
-        func on(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
-        sky = (defaults.string(forKey: Key.sky)).flatMap(Sky.init(rawValue:)) ?? .topAndBottom
-        skyStrength = strength(Key.skyStrength, 0.8)
-        stateLight = on(Key.stateLight)
-        stateStrength = strength(Key.stateStrength, 0.5)
-        workingLight = on(Key.workingLight)
-        workingStrength = strength(Key.workingStrength, 1.3)
-        litCards = on(Key.litCards)
-        litStrength = strength(Key.litStrength, 0.4)
-        frosted = defaults.object(forKey: Key.frosted) as? Bool ?? false
-        frostStrength = strength(Key.frostStrength, 1)
-        richMarks = defaults.object(forKey: Key.richMarks) as? Bool ?? false
-        faces = defaults.string(forKey: Key.faces).flatMap(FaceStyle.init(rawValue:)) ?? .animals
+        sky = Prefs.sky.value
+        skyStrength = Self.clamped(Prefs.skyStrength.value)
+        stateLight = Prefs.stateLight.value
+        stateStrength = Self.clamped(Prefs.stateStrength.value)
+        workingLight = Prefs.workingLight.value
+        workingStrength = Self.clamped(Prefs.workingStrength.value)
+        litCards = Prefs.litCards.value
+        litStrength = Self.clamped(Prefs.litStrength.value)
+        frosted = Prefs.frosted.value
+        frostStrength = Self.clamped(Prefs.frostStrength.value)
+        richMarks = Prefs.richMarks.value
+        faces = Prefs.faces.value
         FaceChoice.style = faces
     }
 
-    private func save(_ value: Any, _ key: String) {
-        Prefs.defaults.set(value, forKey: key)
+    private func save<Value>(_ value: Value, _ key: Prefs.Key<Value>) {
+        key.value = value
         revision += 1
         NotificationCenter.default.post(name: Self.changed, object: nil)
     }

@@ -1,5 +1,18 @@
 # Release notes
 
+## v21.4 · 2026-12-04 · v22 rework, part two: one seam to the outside, one card and chip (plugin 21.4)
+
+- Cards: a glowing card's edge and wash are the design's (35% edge, 8% wash). Frosted cards have no contact shadow, in the sessions grid as in the task list. Done and faded task cards sit on the page's color, never on the sky.
+- Chips: label, project, role, fact and blocker chips are the task list's chip: regular weight and a 12 pt mark.
+- Faces: people wear the animals' hats (the crown's gold rim, a shorter party hat). The otter's color is its fur's, so it stands on a deep pink.
+- Sessions: a session that compacts keeps its state instead of coming back Idle. A transcript interrupt without a time no longer idles a new turn. Changing a session's model, effort or role shows the Ghostty banner when Ghostty fails, as every other terminal action does.
+- Tasks: a status typed in a title (#done, #doing) follows the same rules as any other status change: done unblocks, doing takes a backlog parent to todo.
+- Pull requests: a commit status named for a review ("team-review", "require-code-review") is left out of a PR's checks: the PR's review status already shows it. A PR's window says what its row says (Waiting for you, Dismissed). Your own PR that also asks for your review (a team's request) is a review everywhere: "Review asked", and Dismiss shows only while it waits.
+- Web pages: GitHub's sign-in, SSO included, stays in HQ's view whatever host it goes through, and the line above the page says to sign in until GitHub's page shows. On an artifact, a link to another site opens in the browser instead of leaving the artifact.
+- Settings › Projects › Add repository reads a URL, owner/name.git and git@github.com:owner/name alike.
+- Under the hood: every Ghostty call, alert, banner, process, link and file HQ opens goes through one place, and test runs record them instead (the app asks "am I in a test" 13 times, from 76). HQKit holds the task and PR rules with their tests and reads no disk; the reads have a library of their own. Preferences are typed keys with their defaults in one file. One web view serves GitHub and artifacts, one runner every process HQ waits for. GitHub's and diagrams' lines go to HQ's logs.
+- Fixes: diagrams, note images and formatted lines are kept in capped caches, so memory no longer grows with use. The editor's T- and [[ list opens only while the editor has the keyboard. HQ's alerts never hold back Quit and show their tooltips while HQ is behind. `hq remind --at` reads its time against the clock it's given. Test copies never take your keyboard or draw over your windows.
+
 ## v21.3 · 2026-12-04 · v22 rework, part one: checks to trust, dead code out (plugin 21.3)
 
 - Spacing: every gap is on the 4-point scale. Rows sit 8 pt inside their card with 8 pt corners; header and window buttons are 8 pt apart. Chips and counts keep their width, so a full card shows what it did.

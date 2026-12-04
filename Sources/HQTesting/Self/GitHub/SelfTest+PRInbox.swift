@@ -33,6 +33,19 @@ extension SelfTest {
               && model.reviewText(approvedWaiting[0]) == "Waiting for you"
               && model.reviewHelp(approvedWaiting[0]) == "Approved by noor; your review is still asked",
               "\(active.count) of \(all.count), approved and waiting in Review: \(approvedWaiting.map { "#\($0.number) \(model.reviewText($0)) (\(model.reviewHelp($0)))" })")
+        // T-1066: a PR's window says what its row says.
+        if let waiting = approvedWaiting.first {
+            let key = "dismiss:\(waiting.url)", saved = model.seen[key]
+            let waitingLine = model.prSummary(waiting)
+            model.seen[key] = .now
+            let dismissedLine = model.prSummary(waiting), dismissedRow = model.reviewText(waiting)
+            model.seen[key] = saved
+            check("a PR's window says what its row says: Waiting for you, then Dismissed once dismissed",
+                  waitingLine.hasSuffix(" · Waiting for you") && dismissedRow == "Dismissed" && dismissedLine.hasSuffix(" · Dismissed"),
+                  "\(waitingLine) / \(dismissedLine)")
+        } else {
+            check("a PR's window says what its row says: Waiting for you, then Dismissed once dismissed", false, "no PR waits")
+        }
         // T-945: every pill's words fit whole beside its seal in the 176 pt column, at any window width; who asked for
         // changes is in the tooltip.
         let font = NSFont.systemFont(ofSize: KitType.secondary.nsFont.pointSize, weight: .semibold)

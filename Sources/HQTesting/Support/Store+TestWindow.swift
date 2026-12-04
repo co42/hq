@@ -21,21 +21,34 @@ extension Store {
         window.setFrame(NSRect(x: screen.maxX - width, y: screen.maxY - height, width: width, height: height), display: false)
     }
 
-    /// Windows go behind everyone else's as they appear and let clicks through, and an activation is undone at once.
+    /// Windows go behind everyone else's as they appear and let clicks through, nothing floats over the user's apps, and
+    /// an activation hands the focus straight back to the app that had it.
     static func keepInBackground() {
-        // The user's clicks go through a test window to their own, wherever it shows; the tests' events are posted in-process.
-        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
-            MainActor.assumeIsolated {
-                for window in NSApp.windows where !window.ignoresMouseEvents { window.ignoresMouseEvents = true }
-            }
-        }
         let center = NotificationCenter.default
+        // AppKit's own windows (a field's list, suggestions, an alert) let clicks through as soon as they show, the floating
+        // ones behind the user's windows.
+        center.addObserver(forName: NSApplication.didUpdateNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { NSApp.windows.forEach(keepBehind) }
+        }
+        center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { note in
+            let window = note.object as? NSWindow
+            MainActor.assumeIsolated { window.map(keepBehind) }
+        }
+        // The app the user was in, to hand the focus back to.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { if let app, app != .current { userApp = app } }
+        }
         center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 stolenFocus += 1
                 stolenFocusWhen.append("during \(TestRun.group ?? "launch"), key \(NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "none"), event \(NSApp.currentEvent.map { "\($0.type)" } ?? "none")")
-                NSApp.hide(nil)
-                NSApp.unhideWithoutActivation()
+                if let userApp {
+                    NSApp.yieldActivation(to: userApp)
+                    userApp.activate()
+                } else {
+                    NSApp.deactivate()
+                }
                 for window in NSApp.windows where window.isVisible { window.orderBack(nil) }
             }
         }
@@ -43,6 +56,24 @@ extension Store {
             let window = note.object as? NSWindow
             MainActor.assumeIsolated { window?.orderBack(nil) }
         }
+    }
+
+    /// The app the user was in last.
+    private static var userApp: NSRunningApplication?
+
+    /// AppKit's windows let clicks through (HQ's own are `HQWindow.apply`'s, which `WindowSweep` judges), and its lists,
+    /// suggestions and tooltips, which float over every app, go down to the user's windows' level, behind them.
+    private static func keepBehind(_ window: NSWindow) {
+        if !window.ignoresMouseEvents, !WindowSweep.isHQs(window) { window.ignoresMouseEvents = true }
+        guard window.isVisible, window.level > .normal, floats(window) else { return }
+        window.level = .normal
+        window.orderBack(nil)
+    }
+
+    /// AppKit's or SwiftUI's own window over every app: a field's completion list, suggestions, a tooltip.
+    static func floats(_ window: NSWindow) -> Bool {
+        let name = String(describing: type(of: window))
+        return ["Completion", "Suggestion", "ToolTip"].contains { name.contains($0) }
     }
 
     /// Beside a running HQ, SwiftUI doesn't open a test run's window at launch: Window › HQ does, so snapshots and tests

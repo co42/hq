@@ -137,7 +137,7 @@ extension SelfTest {
         model.folded = []
         model.dropSection(.files, onto: .sessions)
         check("a section dragged first leads the order, and it's remembered", model.sectionOrder == [.files, .sessions, .pullRequests, .tasks]
-              && Prefs.defaults.array(forKey: "page.order") as? [String] == ["files", "sessions", "pullRequests", "tasks"], "\(model.sectionOrder)")
+              && Prefs.defaults.array(forKey: Prefs.sectionOrder.name) as? [String] == ["files", "sessions", "pullRequests", "tasks"], "\(model.sectionOrder)")
         check("Tab follows the order, round the page", model.moveSection(from: .tasks, by: 1) == .files && model.moveSection(from: .files, by: -1) == .tasks,
               "\(String(describing: model.moveSection(from: .tasks, by: 1)))")
         model.sectionOrder = PageSection.allCases
@@ -145,6 +145,6 @@ extension SelfTest {
         check("dropped onto a section further down, it takes that one's place", model.sectionOrder == [.pullRequests, .tasks, .sessions, .files], "\(model.sectionOrder)")
         check("dropped onto itself, nothing moves", !model.dropSection(.tasks, onto: .tasks))
         model.sectionOrder = PageSection.allCases
-        check("Reset to Default brings the default order back", Prefs.defaults.array(forKey: "page.order") as? [String] == PageSection.allCases.map(\.rawValue))
+        check("Reset to Default brings the default order back", Prefs.defaults.array(forKey: Prefs.sectionOrder.name) as? [String] == PageSection.allCases.map(\.rawValue))
     }
 }

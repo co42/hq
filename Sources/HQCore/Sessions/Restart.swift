@@ -21,8 +21,8 @@ extension AppModel {
             put(item)
         }
         let older = outdatedSessions
-        guard let installed, !older.isEmpty, Prefs.defaults.string(forKey: "claude.notified") != installed else { return }
-        Prefs.defaults.set(installed, forKey: "claude.notified")
+        guard let installed, !older.isEmpty, Prefs.claudeNotified.value != installed else { return }
+        Prefs.claudeNotified.value = installed
         let runs = older.count == 1 ? "1 session runs" : "\(older.count) sessions run"
         // The model chip's tooltip says it, and Session › Restart Idle Sessions picks it up (T-893: no row).
         AppLog.write("Claude Code \(installed) is installed: \(runs) an older one", to: "sessions.log")

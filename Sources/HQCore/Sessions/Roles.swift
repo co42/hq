@@ -119,8 +119,7 @@ extension AppModel {
     /// Leader and Worker, each written once to the vault when its note is missing: one the user deleted stays deleted.
     func writeShippedRoles() {
         guard let vault else { return }
-        let key = "roles.shipped"
-        let before = Set(Prefs.defaults.stringArray(forKey: key) ?? [])
+        let before = Set(Prefs.shippedRoles.value)
         var written = before
         for shipped in RoleItem.defaults {
             let path = vault.rolesDirectory.appending(path: "\(shipped.name).md").path
@@ -135,7 +134,7 @@ extension AppModel {
             }
         }
         guard written != before else { return }
-        Prefs.defaults.set(written.sorted(), forKey: key)
+        Prefs.shippedRoles.value = written.sorted()
         sortRoles()
     }
 
