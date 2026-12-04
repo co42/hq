@@ -28,7 +28,7 @@ struct LabelChip: View {
             if icon == .tag || icon == nil {
                 LabelDot(color: color)
             } else if let icon {
-                icon.image(Metric.iconRow).foregroundStyle(color.text)
+                ChipStyle.mark(icon).foregroundStyle(color.text)
             }
             Text(text).lineLimit(1).foregroundStyle(.secondary)
         }
@@ -49,8 +49,7 @@ struct FactChip: View {
 
 private extension View {
     func labelCapsule() -> some View {
-        kitType(.secondary)
-            .fontWeight(.medium)
+        font(ChipStyle.font)
             .chipCapsule()
     }
 }

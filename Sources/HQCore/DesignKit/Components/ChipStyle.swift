@@ -19,6 +19,13 @@ enum ChipStyle {
     static var markSide: CGFloat { Metric.pillIcon }
     static let fill = Ink.neutralFill
     static let text = Ink.secondaryText
+    /// Regular, as the task list draws it (2026-12-04, T-1077, Co).
+    static var font: Font { KitType.secondary.font }
+    static var nsFont: NSFont { KitType.secondary.nsFont }
+    /// A symbol before the text in SwiftUI: drawn at the task list's mark size, centered in its slot.
+    static func mark(_ icon: KitIcon) -> some View {
+        icon.image(Metric.iconMark).frame(width: markSide, height: markSide)
+    }
 
     /// A chip's width around text `textWidth` wide; without its capsule, its mark and text alone.
     static func width(text textWidth: CGFloat, mark: Mark?, capsule: Bool = true, padding: CGFloat = padding) -> CGFloat {

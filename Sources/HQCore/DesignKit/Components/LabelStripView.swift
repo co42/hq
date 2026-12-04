@@ -18,7 +18,7 @@ class LabelStripView: NSView {
 
     nonisolated override var isFlipped: Bool { true }
 
-    private let font = KitType.secondary.nsFont
+    private let font = ChipStyle.nsFont
 
     /// A tag shows its color as a dot; a project as its tinted symbol.
     private func isTag(_ label: Label) -> Bool { label.icon === Self.tagIcon && label.color != nil }
