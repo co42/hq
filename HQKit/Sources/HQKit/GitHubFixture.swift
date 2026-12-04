@@ -177,7 +177,7 @@ public enum GitHubFixture {
           {"__typename": "CheckRun", "name": "bench / chunk-bridge", "conclusion": "TIMED_OUT", "status": "COMPLETED",
            "checkSuite": {"app": {"name": "GitHub Actions"}, "workflowRun": {"workflow": {"name": "Benchmarks"}}}},
           {"__typename": "StatusContext", "context": "deploy/preview", "state": "ERROR", "creator": {"login": "vercel[bot]"}},
-          {"__typename": "StatusContext", "context": "workloads-review", "state": "FAILURE", "creator": {"login": "reviewbot"}}
+          {"__typename": "StatusContext", "context": "team-review", "state": "FAILURE", "creator": {"login": "reviewbot"}}
         ]}}}}]}}
     }}
     """#.utf8)
