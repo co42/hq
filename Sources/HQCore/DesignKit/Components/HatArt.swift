@@ -51,9 +51,8 @@ enum HatArt {
     private static let chefPleat = SRGB(hex: 0xDADAE0)
     private static let crownRim = SRGB(hex: 0xA87A1E)
 
-    /// `hat` in `color`, its gem (a crown's) in the background's opposite. People's top hat, beret and party hat are
-    /// their own: taller, a longer stem, higher; and their crown has no rim.
-    static func draw(_ hat: Hat, color: SRGB, background: Int, detail: FaceArt.Detail, person: Bool = false, pen: GridPen) {
+    /// `hat` in `color`, its gem (a crown's) in the background's opposite.
+    static func draw(_ hat: Hat, color: SRGB, background: Int, detail: FaceArt.Detail, pen: GridPen) {
         let trim = color.luminance > 0.45 ? FacePalette.clothes[0] : FacePalette.white
         let features = detail >= .features, full = detail == .full
         switch hat {
@@ -70,18 +69,18 @@ enum HatArt {
             pen.fill(Paths.capDome, color)
             if features { pen.fill(Paths.capBackStrap, trim, alpha: 0.85) }
         case .topHat:
-            if person { pen.rect(13.6, 2.6, 12.8, 11.4, 1, color) } else { pen.rect(13.6, 3.4, 12.8, 10.6, 1, color) }
+            pen.rect(13.6, 3.4, 12.8, 10.6, 1, color)
             pen.rect(9, 13, 22, 3, 1.4, color)
             pen.rect(13.6, 10, 12.8, 2.2, 0, trim)
         case .beret:
             pen.fill(Paths.beret, color)
-            if person { pen.rect(19.4, 4.4, 1.6, 2.8, 0.6, color) } else { pen.rect(19.4, 4.6, 1.6, 2.6, 0.6, color) }
+            pen.rect(19.4, 4.6, 1.6, 2.6, 0.6, color)
         case .party:
-            pen.fill(person ? Paths.personParty : Paths.party, color)
-            if features { pen.fill(person ? Paths.personPartyBands : Paths.partyBands, trim) }
-            if person { pen.circle(20, 1.6, 1.6, FacePalette.gold) } else { pen.circle(20, 3.4, 1.5, FacePalette.gold) }
+            pen.fill(Paths.party, color)
+            if features { pen.fill(Paths.partyBands, trim) }
+            pen.circle(20, 3.4, 1.5, FacePalette.gold)
         case .crown:
-            if !person { pen.stroke(Paths.crown, crownRim, 1.8) }
+            pen.stroke(Paths.crown, crownRim, 1.8)
             pen.fill(Paths.crown, FacePalette.gold)
             if features { pen.circle(20, 11.6, 1, FacePalette.backgrounds[(background + 6) % FacePalette.backgrounds.count]) }
         case .flowerCrown:
@@ -144,8 +143,6 @@ enum HatArt {
         static let beret = GridPen.path("M8.8 13.4 Q11.8 6 22 6.8 Q30.6 7.6 31.4 12.6 Q21 17.2 8.8 13.4 Z")
         static let party = GridPen.path("M20 3.6 L25.6 15 L14.4 15 Z")
         static let partyBands = GridPen.path("M16.8 10 L23.2 10 L23.9 11.4 L16.1 11.4 Z M18.4 6.6 L21.6 6.6 L22.2 7.8 L17.8 7.8 Z")
-        static let personParty = GridPen.path("M20 1.4 L26.4 14.6 L13.6 14.6 Z")
-        static let personPartyBands = GridPen.path("M16.4 9.2 L23.6 9.2 L24.4 10.8 L15.6 10.8 Z M18.2 5.4 L21.8 5.4 L22.5 6.8 L17.5 6.8 Z")
         static let crown = GridPen.path("M11.6 14.6 L12.4 6.6 L16.2 10.6 L20 4.4 L23.8 10.6 L27.6 6.6 L28.4 14.6 Z")
         static let flowerVine = GridPen.path("M10.6 15.4 Q20 7.4 29.4 15.4")
         static let wizard = GridPen.path("M12.6 15.4 Q16.4 10.6 18.6 5.8 Q20.6 2 25.6 3.4 Q22.2 4.2 22.4 7.4 Q24.6 11.6 27.4 15.4 Z")
