@@ -61,7 +61,7 @@ extension UITest {
             await ui.settle(0.8)
         }
         await disclose(parent.id)
-        await check("a folded task opens from its chevron", outline.isItemExpanded(coordinator.node(.task(parent.id))) && model.fold[parent.id] == .all
+        await check("a folded task opens from its chevron", coordinator.snapshot.expandable.contains(parent.id) && model.fold[parent.id] == .all
               && subtasks.allSatisfy { ui.row($0) >= 0 })
         await fits("opened")
         await disclose(above.id)

@@ -28,7 +28,7 @@ struct OutlinePlan: Equatable {
 
     init(_ snapshot: OutlineSnapshot) {
         // A task's window: its subtasks at the top, as subtask cards; else the list's tasks, as stories.
-        func tasks(_ kinds: [OutlineNode.Kind]) -> [Int] { kinds.compactMap { kind -> Int? in if case .task(let id) = kind { id } else { nil } } }
+        func tasks(_ kinds: [OutlineRow]) -> [Int] { kinds.compactMap { kind -> Int? in if case .task(let id) = kind { id } else { nil } } }
         let scoped = tasks(snapshot.children(of: nil))
         let scopes: [(tops: [Int], depth: Int)] = scoped.isEmpty ? [(tasks(snapshot.children(of: .header)), 0)] : [(scoped, 1)]
         big = snapshot.stories

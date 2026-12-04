@@ -25,7 +25,7 @@ extension UITest {
             guard (selected + [coordinator.focus].compactMap(\.self)).allSatisfy({ ui.rowView($0, in: outline) != nil }) else { return false }
             var filled: Set<Int> = []
             outline.enumerateAvailableRowViews { view, row in
-                if let view = view as? OutlineRowView, view.focused, !view.isSelected, let id = (outline.item(atRow: row) as? OutlineNode)?.task { filled.insert(id) }
+                if let view = view as? OutlineRowView, view.focused, !view.isSelected, let id = outline.coordinator?.task(atRow: row) { filled.insert(id) }
             }
             // Rings and the fill show only while the rows have the keyboard in the key window (`TestRun.keyWindow` in a background run).
             guard outline.hasKeyboard else { return false }
@@ -185,9 +185,9 @@ extension UITest {
         await ui.settle(0.5)
         // Dropped together between cards: they land there, in their order, still selected.
         let info = FakeDrag(tasks: [b, c], source: outline)
-        let header = coordinator.node(.header)
-        let operation = coordinator.outlineView(outline, validateDrop: info, proposedItem: header, proposedChildIndex: 0)
-        let accepted = operation == .move && coordinator.outlineView(outline, acceptDrop: info, item: header, childIndex: 0)
+        let top = OutlineDrop(parent: .header, index: 0)
+        let operation = coordinator.validateDrop(info, at: top)
+        let accepted = operation == .move && coordinator.acceptDrop(info, at: top)
         coordinator.dragEnded()
         await ui.settle(0.5)
         await endUndoGroup(model)

@@ -49,7 +49,7 @@ extension OutlineCoordinator {
         guard let outline else { return }
         var changed = IndexSet()
         for row in 0..<outline.numberOfRows {
-            guard let id = (outline.item(atRow: row) as? OutlineNode)?.task else { continue }
+            guard let id = task(atRow: row) else { continue }
             if abs(outline.rect(ofRow: row).height - gap(of: id) - height(of: id)) > 0.5 { changed.insert(row) }
         }
         if !changed.isEmpty {

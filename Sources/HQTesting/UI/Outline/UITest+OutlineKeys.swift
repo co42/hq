@@ -308,7 +308,7 @@ extension UITest {
 
         // New Task (T-772): no card in the list; the header's + and N with nothing selected open New Task…, which adds first.
         await check("the list has no New Task card: only its header and its tasks", (0..<outline.numberOfRows).allSatisfy { row in
-            guard let kind = (outline.item(atRow: row) as? OutlineNode)?.kind else { return false }
+            guard let kind = outline.coordinator?.snapshot.row(at: row) else { return false }
             if case .task = kind { return true }
             return kind == .header
         })

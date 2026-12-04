@@ -9,7 +9,7 @@ extension OutlineCoordinator {
     /// that isn't shown yet is edited after the next update.
     func beginEditing(_ id: Int, caretAtEnd: Bool = true, caret: Int? = nil, at click: NSPoint? = nil, retry: Bool = true) {
         guard let outline else { return }
-        let row = outline.row(forItem: node(.task(id)))
+        let row = row(of: id)
         guard row >= 0 else {
             if retry { pendingEdit = (id, caretAtEnd) }
             return
@@ -131,12 +131,12 @@ extension OutlineCoordinator {
     /// The previous or next task row, across both lists.
     func neighbor(of id: Int, by offset: Int) -> Int? {
         guard let outline else { return nil }
-        let start = outline.row(forItem: node(.task(id)))
+        let start = row(of: id)
         // A task this outline doesn't show has no neighbor here.
         guard start >= 0 else { return nil }
         var row = start + offset
         while row >= 0 && row < outline.numberOfRows {
-            if let next = (outline.item(atRow: row) as? OutlineNode)?.task { return next }
+            if let next = task(atRow: row) { return next }
             row += offset
         }
         return nil
@@ -207,7 +207,7 @@ extension OutlineCoordinator {
     /// In a task's window, the new subtask's card comes under its last row.
     func newSubtaskBelow(_ id: Int) -> Bool {
         guard let outline, root != nil else { return false }
-        return outline.row(forItem: node(.task(id))) == outline.numberOfRows - 1
+        return row(of: id) == outline.numberOfRows - 1
     }
 
     /// ↑ from a task window's new subtask: its last subtask, selected.
