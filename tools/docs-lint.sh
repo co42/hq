@@ -120,6 +120,10 @@ retired=(
   'Tasks indigo' 'one quiet gray tile for every section (T-906)'
   'No Sessions Shown' 'the header line, Their projects are hidden · Show All (T-902)'
   'Nothing open. Add a task' 'the header line, Nothing open · Show the backlog (T-902)'
+  'tools/code-lint.sh' 'tools/lint.pl code'
+  'tools/grid-lint.sh' 'tools/lint.pl grid'
+  'tools/perf-lint.sh' 'tools/lint.pl perf'
+  'tools/io-lint.sh' 'tools/lint.pl io'
 )
 
 lint='
