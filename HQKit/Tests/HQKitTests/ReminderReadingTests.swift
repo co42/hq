@@ -108,3 +108,9 @@ func remindRefusesWhatItDoesntRead(_ text: String, _ word: String) {
     #expect(after.map(mornings.contains) == true)
     #expect(ReminderTime.parse("the day after tomorrow, or so") == nil)
 }
+
+@Test func remindWordierEnglishFromTheClockItIsGiven() {
+    // macOS has only the real clock: on another day the words are read right, or not at all.
+    #expect(["11-08 09:00", "nil"].contains(when("the day after tomorrow")))
+    #expect(["11-13 15:00", "nil"].contains(when("next friday at 3pm")))
+}
