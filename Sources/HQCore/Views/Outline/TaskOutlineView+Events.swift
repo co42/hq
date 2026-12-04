@@ -28,10 +28,7 @@ extension TaskOutlineView {
                 if ids.count == 1, let id = ids.first {
                     coordinator.reveal(id)
                 } else {
-                    let menu = NSMenu()
-                    for id in ids {
-                        menu.addItem(MenuAction.item(cutting: "T-\(id) " + (coordinator.model.task(id)?.title ?? "")) { [weak coordinator] in coordinator?.reveal(id) })
-                    }
+                    let menu = coordinator.model.pickMenu(ids.map(ModalRoute.task)) { [weak coordinator] route in route.taskID.map { coordinator?.reveal($0) } }
                     FaceMenu.show(menu, "blockers:\(ids.map(String.init).joined(separator: ","))", NSPoint(x: point.x, y: point.y + Space.md), self)
                 }
                 return takeRelease()
@@ -106,12 +103,8 @@ extension TaskOutlineView {
 
     /// Several links of a kind on a card: a menu of them; a pick opens it.
     private func pickMenu(_ routes: [ModalRoute]) -> NSMenu {
-        let menu = NSMenu()
-        guard let model = coordinator?.model else { return menu }
-        for route in routes {
-            menu.addItem(MenuAction.item(cutting: model.title(of: route), middle: route.isWeb) { model.open(route) })
-        }
-        return menu
+        guard let model = coordinator?.model else { return NSMenu() }
+        return model.pickMenu(routes) { [weak model] route in model?.open(route) }
     }
 
     override func becomeFirstResponder() -> Bool {
