@@ -251,3 +251,12 @@ func aSessionStartIsIdleButAfterACompaction(_ source: String, _ state: SessionSt
     try walk.send(HookFixture.sessionStart(source: source))
     #expect(walk.state == state)
 }
+
+@Test func liveStateRoundTrips() throws {
+    let since = Date(timeIntervalSinceReferenceDate: 1000.25)
+    let live = SessionLive(status: SessionStatus(state: .waiting(.plan), unread: true, since: since), beforeCompact: .working,
+                           tool: "Bash", options: ["Yes", "No"], questionCount: 2, lastMessage: "Done.")
+    let back = try JSONDecoder().decode(SessionLive.self, from: JSONEncoder().encode(live))
+    #expect(back == live)
+    #expect(String(decoding: try JSONEncoder().encode(SessionState.waiting(.plan)), as: UTF8.self) == "\"waiting:plan\"")
+}
