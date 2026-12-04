@@ -325,4 +325,122 @@ extension Driver {
 
     var sheetIsTyping: Bool { window.attachedSheet?.firstResponder is NSTextView }
     var sheetResponder: String { window.attachedSheet?.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "none" }
+
+    // MARK: The outline
+
+    /// The page's outline: the first in the window.
+    var outline: TaskOutlineView? { find(TaskOutlineView.self) }
+
+    /// A task's row in an outline, the page's by default; -1 when it shows none.
+    func row(_ id: Int, in table: TaskOutlineView? = nil) -> Int {
+        guard let table = table ?? outline, let coordinator = table.coordinator else { return -1 }
+        return table.row(forItem: coordinator.node(.task(id)))
+    }
+
+    /// A task's title cell, made when it's off screen unless `make` is false.
+    func taskCell(_ id: Int, in table: TaskOutlineView? = nil, make: Bool = true) -> TaskCell? {
+        cell(id, column: 1, in: table, make: make) as? TaskCell
+    }
+
+    /// A task's faces cell, made when it's off screen unless `make` is false.
+    func facesCell(_ id: Int, in table: TaskOutlineView? = nil, make: Bool = true) -> FacesCell? {
+        cell(id, column: 0, in: table, make: make) as? FacesCell
+    }
+
+    /// A task's row view, only when it's on screen unless `make` is true.
+    func rowView(_ id: Int, in table: TaskOutlineView? = nil, make: Bool = false) -> OutlineRowView? {
+        guard let table = table ?? outline else { return nil }
+        let row = row(id, in: table)
+        return row < 0 ? nil : table.rowView(atRow: row, makeIfNecessary: make) as? OutlineRowView
+    }
+
+    private func cell(_ id: Int, column: Int, in table: TaskOutlineView?, make: Bool) -> NSView? {
+        guard let table = table ?? outline else { return nil }
+        let row = row(id, in: table)
+        return row < 0 ? nil : table.view(atColumn: column, row: row, makeIfNecessary: make)
+    }
+
+    /// A drag dropped on an outline, the page's by default: on a task, or between rows under `parent` (nil: the top) at `index`.
+    @discardableResult
+    func drop(_ drag: FakeDrag, on id: Int?, index: Int = NSOutlineViewDropOnItemIndex, in table: TaskOutlineView? = nil) -> Bool {
+        guard let table = table ?? outline, let coordinator = table.coordinator else { return false }
+        return coordinator.outlineView(table, acceptDrop: drag, item: id.map { coordinator.node(.task($0)) }, childIndex: index)
+    }
+
+    // MARK: The session grid
+
+    /// The page's session grid and its coordinator.
+    var grid: (collection: SessionGrid.CardCollection, coordinator: SessionGrid.Coordinator)? {
+        guard let collection = find(SessionGrid.CardCollection.self), let coordinator = collection.delegate as? SessionGrid.Coordinator else { return nil }
+        return (collection, coordinator)
+    }
+
+    /// A drag dropped on the grid at `item`: on that card, or before it.
+    @discardableResult
+    func dropOnGrid(_ drag: FakeDrag, at item: Int, operation: NSCollectionView.DropOperation = .on) -> Bool {
+        guard let (collection, coordinator) = grid else { return false }
+        return coordinator.collectionView(collection, acceptDrop: drag, indexPath: IndexPath(item: item, section: 0), dropOperation: operation)
+    }
+
+    // MARK: Windows and events
+
+    /// A route's window opened, once its sheet holds still.
+    func open(_ route: ModalRoute) async {
+        model.open(route)
+        await until { window.attachedSheet != nil }
+        await settle(0.6)
+    }
+
+    /// The modal closed, once its sheet has gone.
+    func closeModal() async {
+        model.closeModal()
+        await until { window.attachedSheet == nil }
+        await settle(0.3)
+    }
+
+    /// A view of `type` in the open sheet.
+    func inSheet<T: NSView>(_ type: T.Type) -> T? { find(type, in: window.attachedSheet?.contentView) }
+
+    /// A key event for a window, the main one by default: arrows get the flags AppKit gives them.
+    func keyEvent(_ key: Key, _ flags: NSEvent.ModifierFlags = [], up: Bool = false, in target: NSWindow? = nil) -> NSEvent? {
+        let arrows: NSEvent.ModifierFlags = [.up, .down, .left, .right].contains(key) ? [.numericPad, .function] : []
+        return keyEvent(key.characters, flags.union(arrows), code: key.code, up: up, in: target)
+    }
+
+    func keyEvent(_ characters: String, _ flags: NSEvent.ModifierFlags = [], code: UInt16, up: Bool = false, in target: NSWindow? = nil) -> NSEvent? {
+        NSEvent.keyEvent(with: up ? .keyUp : .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                         windowNumber: (target ?? window).windowNumber, context: nil, characters: characters,
+                         charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
+    }
+
+    /// A mouse event at a point of a window, the main one by default.
+    func mouseEvent(_ type: NSEvent.EventType, at point: NSPoint, clicks: Int = 1, flags: NSEvent.ModifierFlags = [], in target: NSWindow? = nil) -> NSEvent? {
+        NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                           windowNumber: (target ?? window).windowNumber, context: nil, eventNumber: 0, clickCount: clicks,
+                           pressure: type == .leftMouseDown || type == .rightMouseDown ? 1 : 0)
+    }
+
+    /// The view that carries an anchor, in the main window or its sheet.
+    func anchorView(_ name: String) -> NSView? {
+        UITest.anchors[name, default: []].compactMap(\.view).last { $0.window != nil && ($0.window === window || $0.window === window.attachedSheet) }
+    }
+
+    /// The menu a face would show while `body` runs, with the session it's for, instead of showing it.
+    func capturingFaceMenu(_ body: () async -> Void) async -> (id: String, menu: NSMenu)? {
+        let show = FaceMenu.show
+        var shown: (id: String, menu: NSMenu)?
+        FaceMenu.show = { menu, id, _, _ in shown = (id, menu) }
+        await body()
+        FaceMenu.show = show
+        return shown
+    }
+
+    /// The last Undo, once it ran: the name it had.
+    @discardableResult
+    func undo() async -> String {
+        let name = model.undoManager?.undoActionName ?? "-"
+        model.undoManager?.undo()
+        await settle(0.3)
+        return name
+    }
 }

@@ -155,23 +155,13 @@ enum UITest {
     /// Passes as soon as `ok` holds: it's asked again until it does, at most `within` seconds, so a check needs no
     /// sleep before it. A check that something did *not* happen holds at once: `settle()` before it.
     static func check(_ name: String, _ ok: @autoclosure () -> Bool, _ detail: @autoclosure () -> String = "", within seconds: Double = 2) async {
-        var passed = ok()
-        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        while !passed && Date.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-            passed = ok()
-        }
+        let passed = await Driver.poll(within: seconds) { ok() ? true : nil } != nil
         record(name, passed, passed ? "" : detail())
     }
 
     /// `check` for a condition that awaits, such as a web page's answer.
     static func check(_ name: String, _ detail: @autoclosure () -> String = "", within seconds: Double = 2, _ ok: () async -> Bool) async {
-        var passed = await ok()
-        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        while !passed && Date.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-            passed = await ok()
-        }
+        let passed = await Driver.poll(within: seconds) { await ok() ? true : nil } != nil
         record(name, passed, passed ? "" : detail())
     }
 
@@ -182,13 +172,7 @@ enum UITest {
 
     /// What a check needs, found within `seconds`: a lookup that finds nothing records one FAIL naming it.
     static func require<T>(_ what: String, within seconds: Double, _ find: () -> T?) async -> T? {
-        var found = find()
-        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        while found == nil && Date.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-            found = find()
-        }
-        return require(what, found)
+        require(what, await Driver.poll(within: seconds, find))
     }
 
     /// What a check needs, already looked up: nil records one FAIL naming it.
