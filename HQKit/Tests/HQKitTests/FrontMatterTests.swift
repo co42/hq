@@ -36,6 +36,12 @@ struct FrontMatterCase: Sendable, CustomTestStringConvertible {
     // A fence with a byte order mark or a trailing space.
     FrontMatterCase(text: "\u{FEFF}---\ntitle: T\n--- \nBody", strings: ["title": "T"], body: "Body", roundTrips: false),
     FrontMatterCase(text: "--- \ntitle: T\n---\nBody", strings: ["title": "T"], body: "Body", roundTrips: false),
+    // YAML's other closing fence, and Windows line ends: written back as HQ writes them.
+    FrontMatterCase(text: "---\ntitle: T\n...\nBody", strings: ["title": "T"], body: "Body", roundTrips: false),
+    FrontMatterCase(text: "---\r\ntitle: T\r\ntags: [a]\r\n---\r\nBody\r\n", strings: ["title": "T"], lists: ["tags": ["a"]], body: "Body\n",
+                    roundTrips: false),
+    // Obsidian's old comma form.
+    FrontMatterCase(text: "---\ntags: a, \"b c\" # two\n---\nBody", lists: ["tags": ["a", "b c"]], body: "Body"),
     // No front matter: all body, a key in it read as nothing.
     FrontMatterCase(text: "No front matter", body: "No front matter"),
     FrontMatterCase(text: "tags: a, b", lists: ["tags": []], body: "tags: a, b"),
@@ -79,4 +85,15 @@ func frontMatterReads(_ note: FrontMatterCase) {
     var note = FrontMatter("---\nreason: |\n  one\n\n  two\nstatus: todo\n---\n")
     note.set("reason", "new")
     #expect(note.lines == ["reason: new", "status: todo"])
+}
+
+@Test func frontMatterSetsAFlagAndSaysWhatItHas() {
+    var note = FrontMatter("---\ntitle: T\naliases:\n  - pinned: no\n---\nBody\n")
+    #expect(note.has("title") && note.has("aliases") && !note.has("pinned") && !note.has("tit"))
+    note.set("pinned", flag: true)
+    #expect(note.lines.last == "pinned: true" && note.has("pinned"))
+    #expect(FrontMatter(note.text).string("pinned") == "true")
+    note.set("pinned", flag: false)
+    #expect(note.text == "---\ntitle: T\naliases:\n  - pinned: no\n---\nBody\n" && !note.has("pinned"))
+    #expect(!FrontMatter("title: T").has("title"))
 }
