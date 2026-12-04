@@ -16,6 +16,8 @@ struct CardShape: Equatable {
     var key = ""
     /// Unrelated to the selected tasks: faded (2026-11-10).
     var dimmed = false
+    /// A tray on the page, a story's: the page's color under it, as under a card (T-1125); a tray inside it is a shade of it.
+    var onPage = false
 }
 
 /// Raised cards in AppKit, as Core Animation layers (DESIGN.md §12): the surface, its hairline, a contact and a far
@@ -86,10 +88,14 @@ final class CardsView: NSView {
         }
     }
 
-    /// The cards, trays aside, whose layers let what's under them through while they aren't frosted: the UI test reads them.
+    /// The cards and the trays on the page (a story's) whose layers let what's under them through while they aren't
+    /// frosted; a tray inside another is a shade of it. The UI test reads them.
     var seeThrough: [String] {
         guard Look.shared.cardOpacity == 1 else { return [] }
-        return shapes.enumerated().filter { $0.element.kind != .tray }.compactMap { index, shape in
+        let trays = shapes.filter { $0.kind == .tray }.map(\.rect)
+        return shapes.enumerated().filter { _, shape in
+            shape.kind != .tray || !trays.contains { $0 != shape.rect && $0.contains(shape.rect) }
+        }.compactMap { index, shape in
             let key = shape.key.isEmpty ? "#\(index)" : shape.key
             guard let card = cards[key] else { return nil }
             let ground = card.far.opacity == 1 && card.far.backgroundColor?.alpha == 1
@@ -247,8 +253,9 @@ final class CardsView: NSView {
             for (index, shape) in shapes.enumerated() {
                 let key = shape.key.isEmpty ? "#\(index)" : shape.key
                 guard let card = cards[key] else { continue }
-                // The ground: frosted cards let the sky through, and a tray is a shade of what's under it.
-                let paint = CardPaint.resolve(shape.kind, ring: shape.ring, look: look), ground = shape.kind != .tray && look.cardOpacity == 1
+                // The ground: frosted cards let the sky through, and a tray inside a story is a shade of it.
+                let paint = CardPaint.resolve(shape.kind, ring: shape.ring, look: look)
+                let ground = (shape.kind != .tray || shape.onPage) && look.cardOpacity == 1
                 guard painted[key] != Painted(paint: paint, ground: ground) else { continue }
                 painted[key] = Painted(paint: paint, ground: ground)
                 let far = paint.far ?? CardPaint.Shadow(color: Ink.shadowFar, opacity: 0, radius: Metric.shadowFarRadius, y: Metric.shadowFarY)

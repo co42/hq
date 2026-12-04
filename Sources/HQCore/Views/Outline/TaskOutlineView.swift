@@ -221,7 +221,7 @@ final class TaskOutlineView: NSOutlineView {
                     inner = coordinator.model.taskTree.parent(of: block)
                 }
                 let tray = NSRect(x: edges.left, y: card.minY, width: max(cardsRight - edges.left - edges.right, 0), height: bottom - card.minY)
-                trays.append(CardShape(rect: tray, radius: top ? Radius.card : Radius.row + 2, kind: .tray, key: "tray:\(id)"))
+                trays.append(CardShape(rect: tray, radius: top ? Radius.card : Radius.row + 2, kind: .tray, key: "tray:\(id)", onPage: top))
                 // A block's header, a story's too, sits bare on its tray (T-991); a ring takes its part of the tray, all of it folded.
                 guard let ring else { continue }
                 let head = NSRect(x: tray.minX, y: tray.minY, width: tray.width, height: (last == row ? tray.maxY : card.maxY) - tray.minY)
