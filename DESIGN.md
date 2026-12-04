@@ -193,7 +193,7 @@ On the selected rows (several since 2026-11-20, T-568): the keys act on every se
 | ⇧↑ / ⇧↓ | move past the sibling shown above or below; past the first or last, out one level, above or below the parent; a held key stops at the first or last. Siblings the Backlog or Done toggle or a search hides are stepped over, so every press moves the row on screen (2026-11-16, T-479) |
 | ⌘Return | next status (Todo, Doing, Done, Todo…) |
 | B / ⇧B / A | Block… (or Unblock) / Blocked By… / After… (§7) |
-| Escape | among several, back to one task, the focused one; else unselect the task; in a task's window with nothing selected, close it |
+| Escape | among several, back to one task, the focused one; else unselect the task; in a task's window with nothing selected, close it (its title or a subtask's being edited: the edit ends first, the text kept; 2026-12-04, T-1150) |
 | Space, ⌘I, a double-click | open the task's window |
 | ⇧⌘B | move to the backlog / out of it, to todo, at any level; nothing moves (2026-11-16, T-471; in a task's window, the selected subtask, 2026-11-11) |
 | ⌥⌘Return | Start Session… |

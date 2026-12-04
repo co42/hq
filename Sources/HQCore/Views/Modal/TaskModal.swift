@@ -10,6 +10,8 @@ struct TaskModal: View {
     /// The subtasks' outline's width: the window's column.
     @State private var outlineWidth: CGFloat = 0
     @FocusState private var titleFocused: Bool
+    /// Escape in the title, which HQ's key handling takes before the header's Close.
+    @State private var titleEscape = UUID()
 
     var body: some View {
         if let task = model.task(id) {
@@ -31,6 +33,9 @@ struct TaskModal: View {
                         .onAppear { title = task.title }
                         .onChange(of: task.title) { if !titleFocused { title = task.title } }
                         .oneLine($title)
+                        // Escape ends the edit, the title kept, as a subtask's does; again, it closes the window.
+                        .escapeDrops(titleEscape, while: titleFocused) { titleFocused = false }
+                        .preference(key: OwnsEscape.self, value: titleFocused)
                         .uiTestAnchor("modal-title")
                 }
                 // A story's progress, as on its header.
