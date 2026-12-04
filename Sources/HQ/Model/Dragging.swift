@@ -106,3 +106,18 @@ extension ModalRoute {
         }
     }
 }
+
+extension DragItem {
+    /// A session on a drag: its id for HQ, its line for other apps.
+    static func session(_ id: String, line: String) -> NSPasteboardItem {
+        let item = NSPasteboardItem()
+        item.setString(id, forType: sessionType)
+        item.setString(line, forType: .string)
+        return item
+    }
+
+    /// The session a drag carries.
+    static func session(on pasteboard: NSPasteboard) -> String? {
+        pasteboard.pasteboardItems?.first?.string(forType: sessionType)
+    }
+}

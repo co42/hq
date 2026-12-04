@@ -494,3 +494,17 @@ extension AppModel {
         NSHostingMenu(rootView: LinkMenu(route: route, task: task).environment(self))
     }
 }
+
+/// A session's menu, from a click on its face anywhere (DESIGN.md §10).
+enum FaceMenu {
+    /// Shows it at a point in a view, or at the pointer with no view; the UI test records it instead.
+    static var show: (NSMenu, String, NSPoint, NSView?) -> Void = { menu, _, point, view in
+        if let view { menu.popUp(positioning: nil, at: point, in: view) } else { menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) }
+    }
+
+    /// Under the face clicked, its left edges lined up, as a task's faces show it; at the pointer without a view.
+    static func showUnder(_ view: NSView?, _ menu: NSMenu, _ id: String) {
+        let point = view.map { NSPoint(x: 0, y: $0.isFlipped ? $0.bounds.maxY + Space.xs : -Space.xs) } ?? .zero
+        show(menu, id, point, view)
+    }
+}
