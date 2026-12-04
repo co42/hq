@@ -317,9 +317,9 @@ extension UITest {
                 model.link(task: child, session: session.id)
                 await ui.settle(0.4)
                 faces.layoutSubtreeIfNeeded()
-                func face() -> NSView? { faces.subviews.first { $0 is FaceStackView } }
+                func face() -> NSView? { faces.subviews.first { $0 is FaceView } }
                 func facePoint() -> NSPoint { face().map { $0.convert(NSPoint(x: $0.bounds.midX, y: $0.bounds.midY), to: nil) } ?? .zero }
-                await check("the face shows at the card's start, before its status, and takes the click", ui.hitView(facePoint()) is FaceStackView
+                await check("the face shows at the card's start, before its status, and takes the click", ui.hitView(facePoint()) is FaceView
                       && (face().map { faces.convert($0.frame, to: outline).maxX <= cell.convert(cell.glyph.frame, to: outline).minX } ?? false),
                       String(describing: ui.hitView(facePoint()).map { type(of: $0) }))
                 let point = facePoint()

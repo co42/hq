@@ -238,9 +238,6 @@ public enum GitHubQuery {
         return first + others.prefix(linkedLimit - first.count)
     }
 
-    /// Points one poll may cost, by GitHub's formula (`points(_:)`): it measured 9 on 2026-12-01.
-    public static let pollBudget = 10
-
     /// The three searches, by their alias: review requests, the open PRs the user reviewed, their own open PRs.
     static let searches = [
         ("review", "is:pr is:open user-review-requested:@me archived:false"),
