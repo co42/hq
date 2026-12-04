@@ -388,7 +388,7 @@ final class TaskCell: NSTableCellView {
         let labelsWidth = projectWidth + tagsWidth + (projectWidth > 0 && tagsWidth > 0 ? Space.xs : 0)
         let editing = title.currentEditor() != nil
         let text = title.stringValue.isEmpty ? (title.placeholderString ?? "") : title.stringValue
-        let natural = ceil((text as NSString).size(withAttributes: [.font: title.font ?? KitType.title.nsFont]).width) + Space.sm
+        let natural = TextMeasure.width(text, font: title.font ?? KitType.title.nsFont) + Space.sm
         // At rest the title keeps its whole width first: the tags hide, then the project (T-968); selected, or edited, the
         // chips keep their room down to the title's minimum, so their clicks stay reachable.
         let chipsFirst = editing || isSelectedRow
@@ -450,11 +450,11 @@ final class TaskCell: NSTableCellView {
         spots.append(HoverPlateView.Spot.around(reminderMark, in: plate, .chip))
         if !project.labels.isEmpty { spots.append(HoverPlateView.Spot.around(project, in: plate, project.project == nil ? .chip : .capsule)) }
         if !blockers.isHidden {
-            for frame in blockers.chipFrames { spots.append(HoverPlateView.Spot(rect: plate.convert(frame, from: blockers), shape: .capsule)) }
+            for frame in blockers.hitFrames { spots.append(HoverPlateView.Spot(rect: plate.convert(frame, from: blockers), shape: .capsule)) }
         }
         if !links.isHidden {
             let height = Metric.rowAction
-            for frame in links.tokenFrames {
+            for frame in links.hitFrames {
                 let rect = NSRect(x: frame.minX, y: frame.midY - height / 2, width: frame.width, height: height)
                 spots.append(HoverPlateView.Spot(rect: plate.convert(rect, from: links), shape: .chip))
             }

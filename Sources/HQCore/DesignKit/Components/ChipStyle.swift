@@ -36,7 +36,7 @@ enum ChipStyle {
     static func draw(_ text: String, font: NSFont, mark: Mark?, in rect: NSRect, capsule: Bool = true, padding: CGFloat = padding) {
         if capsule {
             fill.ns.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
+            rect.fillCapsule()
         }
         var x = rect.minX + (capsule ? padding : 0)
         if let mark {
