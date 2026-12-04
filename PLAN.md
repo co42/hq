@@ -79,7 +79,7 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
   - `Probes/`: where test runs meet the app: `TestRun`'s flags, `LaunchHooks` (filled by `TestHooks.install()` before the app starts), the UI test's anchors, `PerfCount`, the grid probes and the results file;
 - `Sources/HQTesting`: the self-test, the UI test, snapshots, seed data, perf runs and the galleries, by area.
 
-  The model's logic lives in its domain folder, never in a view's file, and `Model/`, `Sessions/`, `Notes/`, `GitHub/` and `Agent/` name no view type. DesignKit's parts take values: none names `AppModel`, a session, role or waiting item, `Store` or `Prefs`. App code names no test code outside `Probes/`. `tools/lint.pl code` holds all three (2026-12-04, T-1049).
+  The model's logic lives in its domain folder, never in a view's file, and `Model/`, `Sessions/`, `Notes/`, `GitHub/` and `Agent/` name no view type. DesignKit's parts take values: none names `AppModel`, a session, role or waiting item, `Store` or `Prefs`. App code names no test code outside `Probes/`. `tools/lint.pl code` holds all three (2026-12-04, T-1049). Every preference is a typed key in `Prefs` (`Prefs.Key`: its name, its default, how it is stored; 2026-12-04, T-1077), the window's frame aside, one per screen arrangement.
 
 ## 5. Model
 

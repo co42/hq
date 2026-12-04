@@ -109,7 +109,7 @@ extension AppModel {
         panel.prompt = "Use This Vault"
         panel.message = "Choose your Obsidian vault. HQ keeps its tasks and files in its hq folder."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        Prefs.defaults.set(url.path, forKey: "vault.path")
+        Prefs.vaultPath.value = url.path
         vault = Vault(vault: url)
         vaultCache = Vault.Cache()
         startVault()

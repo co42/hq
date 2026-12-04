@@ -103,8 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             MenuBarIcon.shared.show(menu: NSHostingMenu(rootView: MenuBarMenu().environment(model)))
             // HQ opens at login, once set; Settings › General turns it off for good.
-            if !Prefs.defaults.bool(forKey: "login.registered") {
-                Prefs.defaults.set(true, forKey: "login.registered")
+            if !Prefs.loginRegistered.value {
+                Prefs.loginRegistered.value = true
                 model.world.loginItem(true)
             }
         }

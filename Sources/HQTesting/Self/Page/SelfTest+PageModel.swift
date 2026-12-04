@@ -92,7 +92,7 @@ extension SelfTest {
     private static func sessionRestartChecks(_ model: AppModel) async {
         let installed = RecordedWorld.claudeInstalled
         defer { RecordedWorld.claudeInstalled = installed }
-        Prefs.defaults.removeObject(forKey: "claude.notified")
+        Prefs.claudeNotified.value = nil
         func session(_ name: String, _ state: SessionState, pid: Int32, tty: String) -> String {
             let id = UUID().uuidString.lowercased()
             var item = SessionItem(id: id, customName: name, live: SessionLive(status: SessionStatus(state: state, since: .now)), cwd: "/tmp", repo: "restart", branch: "main",
@@ -107,7 +107,7 @@ extension SelfTest {
         let busy = session("Restart busy", .working, pid: 991_102, tty: "/dev/ttys902")
         defer {
             model.sessions.removeAll { [idle, busy].contains($0.id) }
-            Prefs.defaults.removeObject(forKey: "claude.notified")
+            Prefs.claudeNotified.value = nil
         }
         func menu(_ id: String) -> NSMenu? { model.session(id).map { UITest.menu(SessionMenu(session: $0), model) } }
         RecordedWorld.claudeInstalled = "2.1.325"

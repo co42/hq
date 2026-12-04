@@ -71,7 +71,7 @@ extension AppModel {
 
     /// The highest key HQ has seen on a task: a new task's key is above it, so a deleted one's never comes back (T-516).
     var givenHighestKey: Int {
-        get { Prefs.defaults.integer(forKey: "tasks.highestKey") }
-        set { if newValue > givenHighestKey { Prefs.defaults.set(newValue, forKey: "tasks.highestKey") } }
+        get { Prefs.givenHighestKey.value }
+        set { if newValue > givenHighestKey { Prefs.givenHighestKey.value = newValue } }
     }
 }
