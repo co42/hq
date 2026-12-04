@@ -147,65 +147,26 @@ nonisolated final class StillShapeLayer: CAShapeLayer {
     }
 }
 
-/// A face in a row of faces (`FaceStackView`): the ring that parts it from the face before, the face, and its badge.
-@MainActor final class FaceTile: StillLayer {
+/// One face: a flipped view around a `FaceLayer`, with its badge on its own layers, cut into the face by a ring of the
+/// content's color. Clicks go through it.
+class FaceView: NSView {
     let face = FaceLayer()
-    private let ring = StillShapeLayer()
     private let badgeRing = StillShapeLayer()
-    private let badge = StillShapeLayer()
-    private struct Shown: Equatable {
-        var face: FaceStackView.Face
-        var origin: CGPoint
-        var size: CGFloat
-        var ringed: Bool
-        var content: CGColor
-        var badge: CGColor?
-        var scale: CGFloat
-    }
-
-    /// What it shows: a row laid out again with nothing new leaves its layers alone.
-    private var shown: Shown?
-
-    nonisolated override init() { super.init() }
-
-    nonisolated override init(layer: Any) { super.init(layer: layer) }
-
-    nonisolated required init?(coder: NSCoder) { fatalError() }
-
-    /// `content`: the surface's color, for the rings; `badge`: the badge's color, when it has one.
-    func show(_ shown: FaceStackView.Face, at origin: CGPoint, size: CGFloat, ringed: Bool, content: CGColor, badge color: CGColor?, scale: CGFloat) {
-        let next = Shown(face: shown, origin: origin, size: size, ringed: ringed, content: content, badge: color, scale: scale)
-        guard next != self.shown else { return }
-        self.shown = next
-        if sublayers == nil { for layer in [ring, face, badgeRing, badge] { addSublayer(layer) } }
-        let rect = CGRect(x: 0, y: 0, width: size, height: size)
-        frame = CGRect(origin: origin, size: rect.size)
-        ring.isHidden = !ringed
-        ring.path = RoundedRectangle(cornerRadius: (size + 2) * FaceArt.corner, style: .continuous).path(in: rect.insetBy(dx: -1, dy: -1)).cgPath
-        ring.fillColor = content
-        face.frame = rect
-        face.show(shown.spec, size: size, ended: shown.ended, working: shown.working, scale: scale)
-        badgeRing.isHidden = color == nil
-        badge.isHidden = color == nil
-        let side = FaceArt.badgeSide(size)
-        let disc = CGRect(x: rect.maxX - side + 2, y: rect.maxY - side + 2, width: side, height: side) // grid: ok drawn mark
-        badgeRing.path = CGPath(ellipseIn: disc.insetBy(dx: -2, dy: -2), transform: nil)
-        badgeRing.fillColor = content
-        badge.path = CGPath(ellipseIn: disc, transform: nil)
-        badge.fillColor = color
-        for layer in [ring, badgeRing, badge] {
-            layer.frame = rect
-            layer.contentsScale = scale
-        }
-    }
-}
-
-/// One face for SwiftUI (`SessionFace`): a flipped view around a `FaceLayer`. Clicks go through it.
-final class FaceView: NSView {
-    let face = FaceLayer()
+    private let badgeDisc = StillShapeLayer()
     private var spec: FaceSpec?
     private var ended = false
     private var working = false
+    private var badge: FaceArt.Badge?
+    private struct BadgeShown: Equatable {
+        var size: CGFloat
+        var badge: FaceArt.Badge?
+        var ring: CGColor
+        var disc: CGColor?
+        var scale: CGFloat
+    }
+
+    /// What the badge's layers show: a view laid out again with nothing new leaves them alone.
+    private var badgeShown: BadgeShown?
 
     nonisolated override var isFlipped: Bool { true }
 
@@ -213,15 +174,20 @@ final class FaceView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.addSublayer(face)
+        for part in [badgeRing, badgeDisc] {
+            part.isHidden = true
+            layer?.addSublayer(part)
+        }
         setAccessibilityElement(false)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ spec: FaceSpec, ended: Bool, working: Bool) {
+    func show(_ spec: FaceSpec, ended: Bool, working: Bool, badge: FaceArt.Badge? = nil) {
         self.spec = spec
         self.ended = ended
         self.working = working
+        self.badge = badge
         update()
     }
 
@@ -235,6 +201,11 @@ final class FaceView: NSView {
         update()
     }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        update()
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil { face.resume() }
@@ -244,8 +215,32 @@ final class FaceView: NSView {
 
     private func update() {
         guard let spec, bounds.width > 0 else { return }
+        let size = min(bounds.width, bounds.height)
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         face.frame = bounds
-        face.show(spec, size: min(bounds.width, bounds.height), ended: ended, working: working,
-                  scale: window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2)
+        face.show(spec, size: size, ended: ended, working: working, scale: scale)
+        var ring: CGColor = .clear
+        var disc: CGColor?
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            ring = Ink.contentNS.cgColor
+            disc = badge.map { ($0 == .failed ? Ink.failedNS : Ink.needsYouNS).cgColor }
+        }
+        let next = BadgeShown(size: size, badge: badge, ring: ring, disc: disc, scale: scale)
+        guard next != badgeShown else { return }
+        badgeShown = next
+        badgeRing.isHidden = disc == nil
+        badgeDisc.isHidden = disc == nil
+        guard let disc else { return }
+        let rect = CGRect(x: 0, y: 0, width: size, height: size)
+        let side = FaceArt.badgeSide(size)
+        let circle = CGRect(x: rect.maxX - side + 2, y: rect.maxY - side + 2, width: side, height: side) // grid: ok drawn mark
+        badgeRing.path = CGPath(ellipseIn: circle.insetBy(dx: -2, dy: -2), transform: nil)
+        badgeRing.fillColor = ring
+        badgeDisc.path = CGPath(ellipseIn: circle, transform: nil)
+        badgeDisc.fillColor = disc
+        for part in [badgeRing, badgeDisc] {
+            part.frame = rect
+            part.contentsScale = scale
+        }
     }
 }

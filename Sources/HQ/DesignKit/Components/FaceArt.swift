@@ -76,10 +76,6 @@ enum FaceArt {
         return (date.timeIntervalSinceReferenceDate / Motion.faceSway + offset).truncatingRemainder(dividingBy: 1)
     }
 
-    static func color(_ badge: Badge) -> CGColor {
-        (badge == .failed ? Ink.failedNS : Ink.needsYouNS).cgColor
-    }
-
     static func squircle(_ size: CGFloat) -> CGPath {
         RoundedRectangle(cornerRadius: size * corner, style: .continuous)
             .path(in: CGRect(x: 0, y: 0, width: size, height: size)).cgPath

@@ -1287,13 +1287,13 @@ extension ModalRoute {
 /// session's menu, or offers to start one.
 final class FacesCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("faces-cell")
-    private let faces = FaceStackView()
+    private let face = TaskFace()
     let noSession = NoSessionFace()
     /// The face's plate under the pointer (DESIGN.md §12, Hover).
     let plate = HoverPlateView()
     private var start: () -> Void = {}
     /// The session whose face shows.
-    var shownSession: String? { faces.faces.first?.session }
+    private(set) var shownSession: String?
     /// Space above the task's card, and from its top to its first line.
     var gap: CGFloat = 0 { didSet { if gap != oldValue { needsLayout = true } } }
     var lineTop: CGFloat = 0 { didSet { if lineTop != oldValue { needsLayout = true } } }
@@ -1309,9 +1309,8 @@ final class FacesCell: NSTableCellView {
         super.init(frame: .zero)
         identifier = Self.id
         // One face, the session that matters most: the tooltip names them all.
-        faces.clickable = true
         addSubview(plate)
-        addSubview(faces)
+        addSubview(face)
         noSession.toolTip = "No session on this task: click to start one"
         noSession.setAccessibilityLabel("No session")
         noSession.isHidden = true
@@ -1322,23 +1321,25 @@ final class FacesCell: NSTableCellView {
 
     func show(model: AppModel, id: Int) {
         let sessions = Self.sessions(model, id)
-        faces.faces = sessions.map { session in
-            FaceStackView.Face(spec: session.face, badge: session.faceBadge, label: session.faceLabel,
-                               working: session.isWorking, ended: !session.isRunning, session: session.id)
+        shownSession = sessions.first?.id
+        if let first = sessions.first {
+            face.show(first.face, ended: !first.isRunning, working: first.isWorking, badge: first.faceBadge)
         }
         onMenu = { [weak model] session, point, view in
             if let menu = model?.faceMenu(session, task: id) { FaceMenu.show(menu, session, point, view) }
         }
-        faces.toolTip = sessions.isEmpty ? nil : (faces.toolTip.map { $0 + "\n" } ?? "") + "Click a face for its session's menu"
-        let menuPoint = { [weak self] in self.map { NSPoint(x: $0.faces.frame.minX, y: $0.faces.frame.maxY + Space.xs) } ?? .zero }
-        faces.press = { [weak self] in
+        let labels = sessions.map(\.faceLabel)
+        face.toolTip = sessions.isEmpty ? nil : (labels + ["Click a face for its session's menu"]).joined(separator: "\n")
+        face.setAccessibilityLabel(labels.joined(separator: "; "))
+        let menuPoint = { [weak self] in self.map { NSPoint(x: $0.face.frame.minX, y: $0.face.frame.maxY + Space.xs) } ?? .zero }
+        face.press = { [weak self] in
             guard let self, let first = sessions.first else { return }
             self.onMenu(first.id, menuPoint(), self)
         }
-        faces.faceActions = sessions.map { session in
+        face.faceActions = sessions.map { session in
             (name: "Menu for \(session.name)", run: { [weak self] in if let self { self.onMenu(session.id, menuPoint(), self) } })
         }
-        faces.isHidden = faces.faces.isEmpty
+        face.isHidden = sessions.isEmpty
         noSession.isHidden = !model.sessions(on: id, includeEnded: true).isEmpty
         start = { [weak model] in model?.beginStart(task: id) }
         needsLayout = true
@@ -1350,22 +1351,22 @@ final class FacesCell: NSTableCellView {
     override func layout() {
         super.layout()
         let side = Metric.faceRow
-        faces.frame = NSRect(x: 0, y: gap + lineTop + (Metric.cardLine - side) / 2, width: faces.contentWidth, height: side)
-        noSession.frame = NSRect(x: 0, y: faces.frame.minY, width: side, height: side)
+        face.frame = NSRect(x: 0, y: gap + lineTop + (Metric.cardLine - side) / 2, width: side, height: side)
+        noSession.frame = NSRect(x: 0, y: face.frame.minY, width: side, height: side)
         let outset = Metric.plateOutset
         plate.frame = bounds.insetBy(dx: -outset, dy: -outset)
-        let face = noSession.isHidden ? faces : noSession
-        plate.spots = face.isHidden ? [] : [HoverPlateView.Spot(rect: plate.convert(face.frame, from: self).insetBy(dx: -outset, dy: -outset), shape: .face(side))]
+        let shown: NSView = noSession.isHidden ? face : noSession
+        plate.spots = shown.isHidden ? [] : [HoverPlateView.Spot(rect: plate.convert(shown.frame, from: self).insetBy(dx: -outset, dy: -outset), shape: .face(side))]
     }
 
     /// The face shown, a session's or the plain avatar, in this cell.
-    var faceFrame: NSRect { (noSession.isHidden ? faces : noSession).frame }
+    var faceFrame: NSRect { (noSession.isHidden ? face : noSession).frame }
 
     /// The face takes the hit; the rest of the cell drags the card.
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         if !noSession.isHidden, noSession.frame.contains(local) { return noSession }
-        return !faces.isHidden && faces.frame.insetBy(dx: -Space.xs, dy: 0).contains(local) ? faces : nil
+        return !face.isHidden && face.frame.insetBy(dx: -Space.xs, dy: 0).contains(local) ? face : nil
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -1384,13 +1385,36 @@ final class FacesCell: NSTableCellView {
             FaceMenu.show(menu, "no-session", NSPoint(x: noSession.frame.minX, y: noSession.frame.maxY + Space.xs), self)
             return true
         }
-        guard !faces.isHidden, faces.frame.insetBy(dx: -Space.xs, dy: 0).contains(local),
-              let session = faces.session(at: faces.convert(event.locationInWindow, from: nil)) ?? faces.faces.first?.session else { return false }
-        onMenu(session, NSPoint(x: faces.frame.minX, y: faces.frame.maxY + Space.xs), self)
+        guard !face.isHidden, face.frame.insetBy(dx: -Space.xs, dy: 0).contains(local), let session = shownSession else { return false }
+        onMenu(session, NSPoint(x: face.frame.minX, y: face.frame.maxY + Space.xs), self)
         return true
     }
 
     @objc private func startSession() { start() }
+}
+
+/// A task's face in its cell: it takes the cell's click, first in an inactive window too, and VoiceOver presses it as a click.
+private final class TaskFace: FaceView {
+    /// VoiceOver's press: the first session's menu.
+    var press: (() -> Void)?
+    /// VoiceOver's other actions: each session's menu.
+    var faceActions: [(name: String, run: () -> Void)] = []
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        setAccessibilityElement(true)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func accessibilityRole() -> NSAccessibility.Role? { .button }
+    override func accessibilityPerformPress() -> Bool { press?(); return press != nil }
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        faceActions.isEmpty ? nil : faceActions.map { action in NSAccessibilityCustomAction(name: action.name) { action.run(); return true } }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 // MARK: Fields

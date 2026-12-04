@@ -172,7 +172,7 @@ private struct ItemRow: View, Equatable {
         let item = model.listed(route)
         HStack(spacing: Space.sm) {
             Group {
-                if let maker { SessionFace(maker, size: Metric.faceRow, badged: false) } else { FaceSlot(session: nil, size: Metric.faceRow) }
+                if let maker { SessionFace(maker, size: Metric.faceRow, badged: false) } else { EmptyFaceSlot(size: Metric.faceRow) }
             }
             .frame(width: Metric.faceRow, height: Metric.faceRow)
             .uiTestAnchor("file-face:\(route.selectionKey)")
