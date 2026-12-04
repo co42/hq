@@ -281,7 +281,7 @@ extension UITest {
         guard let firstCard = require("the first team's card", card(first, collection, grid)) else { return }
         await ui.click(center(firstCard.bounds, in: firstCard))
         await check("a click outside the open card folds it", model.openTeam == nil, model.openTeam ?? "none")
-        await tableCheck(ui, "and the card clicked is selected in the same click", model.selectedSession == first, model.selectedSession ?? "-")
+        await check("and the card clicked is selected in the same click", model.selectedSession == first, model.selectedSession ?? "-")
 
         // At the grid's end, it floats over the next section, whatever the sections' order (T-929).
         _ = model.placeSession(lead, at: SessionPlace(parent: nil))

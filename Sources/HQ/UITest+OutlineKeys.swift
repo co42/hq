@@ -77,13 +77,14 @@ extension UITest {
 
         // A click selects, a double-click edits.
         await ui.click(ui.titlePoint(b))
-        await tableCheck(ui, "a click on a title selects its row without editing", model.selectedTasks == [b] && !ui.isTyping, state())
+        await tableCheck(ui, "a click on a title selects its row without editing", model.selectedTasks == [b] && !ui.isTyping, state(), because: Driver.onTitle)
         // A click on the selected row's status moves it on; the row stays selected.
+        if !ui.canClickTables { coordinator.select(b) }
         if let cell = require("the selected row's cell", outline.view(atColumn: 1, row: outline.row(forItem: coordinator.node(.task(b))), makeIfNecessary: false) as? TaskCell) {
             let glyph = cell.glyph.convert(NSPoint(x: cell.glyph.bounds.midX, y: cell.glyph.bounds.midY), to: nil)
             await ui.click(glyph)
-            await tableCheck(ui, "a click on a selected row's status moves it on and keeps the row selected",
-                       model.task(b)?.status == .doing && model.selectedTasks == [b], "\(String(describing: model.task(b)?.status)) \(state())")
+            await check("a click on a selected row's status moves it on and keeps the row selected",
+                        model.task(b)?.status == .doing && model.selectedTasks == [b], "\(String(describing: model.task(b)?.status)) \(state())")
             model.setStatus(b, .todo)
             await ui.settle(0.2)
         }
@@ -503,14 +504,12 @@ extension UITest {
         } else {
             fail("the description shows under its row")
         }
-        if ui.canClickTables, let point = ui.descriptionPoint(b) {
+        if let point = require("the description's point", ui.descriptionPoint(b)) {
             await ui.click(point, count: 2)
             await ui.settle(0.6)
             await check("a real double-click on a description edits it", model.editingDescription == b && ui.isTyping, state())
             await ui.key(.escape)
             await ui.settle(0.4)
-        } else {
-            skip("a real double-click on a description edits it")
         }
         // A table in a description: a click on a cell's text is the card's, on its link the link's (T-460).
         let body = model.task(b)?.body ?? ""

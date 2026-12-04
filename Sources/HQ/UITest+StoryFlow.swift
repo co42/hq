@@ -133,7 +133,7 @@ extension UITest {
             await ui.until(2) { model.task(first.id)?.blocked == false }
             await check("B on a Blocked row unblocks it", model.task(first.id)?.blocked == false)
         } else {
-            await tableCheck(ui, "B on a row asks why, and Return blocks it", false, "no popover")
+            fail("B on a row asks why, and Return blocks it", "no popover")
         }
         // A task dropped on a task: the menu, then Add Below.
         let saved = OutlineCoordinator.pickDropChoice

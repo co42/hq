@@ -353,16 +353,14 @@ extension UITest {
         model.open(.task(child))
         await ui.settle(1)
         await check("+ shows after the tags in the modal", ui.anchor("tag-adder") != nil)
-        if let plus = ui.anchor("tag-adder"), ui.canClickTables {
+        if let plus = ui.anchor("tag-adder") {
             await ui.click(plus, inSheet: true)
             await ui.settle(0.5)
             await ui.type("fresh")
             await ui.key(.return)
             await ui.settle(0.5)
-            await tableCheck(ui, "+ after the tags adds one", model.task(child)?.tags.contains("fresh") == true, "\(model.task(child)?.tags ?? [])")
+            await check("+ after the tags adds one", model.task(child)?.tags.contains("fresh") == true, "\(model.task(child)?.tags ?? [])")
             await ui.key(.escape)
-        } else {
-            skip("+ after the tags adds one")
         }
         model.closeModal()
         model.shownDescriptions = []

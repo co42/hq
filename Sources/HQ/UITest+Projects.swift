@@ -139,11 +139,10 @@ extension UITest {
         let uncut = (long as NSString).size(withAttributes: [.font: KitType.titleStrong.nsFont]).width
         let original = ui.window.frame
         for width in [1504, 756] as [CGFloat] {
-            guard let screen = ui.window.screen?.visibleFrame, screen.width >= width else {
-                skip("New, Projects and Reminders keep their own glass at \(Int(width)) pt", because: "the screen is narrower")
-                continue
-            }
-            ui.window.setFrame(NSRect(x: max(screen.minX, min(original.minX, screen.maxX - width)), y: original.minY, width: width, height: original.height), display: true)
+            // Past a narrower screen's left edge if it must, as the snapshots: the toolbar lays out the same.
+            let screen = ui.window.screen?.visibleFrame ?? original
+            let x = screen.width >= width ? max(screen.minX, min(original.minX, screen.maxX - width)) : screen.maxX - width
+            ui.window.setFrame(NSRect(x: x, y: original.minY, width: width, height: original.height), display: true)
             await ui.until(2) { abs(model.windowSize.width - width) < 1 }
             var rest: (glyph: NSRect, gap: CGFloat)?
             for (name, filter) in states {

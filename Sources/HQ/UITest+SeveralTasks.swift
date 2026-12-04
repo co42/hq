@@ -105,14 +105,14 @@ extension UITest {
         // Clicks: ⌘-click adds and removes, ⇧-click a range, a plain click back to one.
         await ui.click(ui.titlePoint(b))
         await ui.click(ui.titlePoint(c), flags: .command)
-        await tableCheck(ui, "Command-click adds a task; the focus goes to it", model.selectedTasks == [b, c] && coordinator.focus == c && rings(selected: [b, c]), state())
+        await tableCheck(ui, "Command-click adds a task; the focus goes to it", model.selectedTasks == [b, c] && coordinator.focus == c && rings(selected: [b, c]), state(), because: Driver.onTitle)
         await ui.click(ui.titlePoint(b), flags: .command)
-        await tableCheck(ui, "Command-click on a selected task takes it out", model.selectedTasks == [c] && coordinator.focus == nil, state())
+        await tableCheck(ui, "Command-click on a selected task takes it out", model.selectedTasks == [c] && coordinator.focus == nil, state(), because: Driver.onTitle)
         await ui.click(ui.titlePoint(a))
         await ui.click(ui.titlePoint(b), flags: .shift)
-        await tableCheck(ui, "Shift-click selects the range", model.selectedTasks == [a, a1, a2, b] && coordinator.focus == b, state())
+        await tableCheck(ui, "Shift-click selects the range", model.selectedTasks == [a, a1, a2, b] && coordinator.focus == b, state(), because: Driver.onTitle)
         await ui.click(ui.titlePoint(a1))
-        await tableCheck(ui, "a plain click goes back to one task", model.selectedTasks == [a1] && coordinator.focus == nil && rings(selected: [a1]), state())
+        await tableCheck(ui, "a plain click goes back to one task", model.selectedTasks == [a1] && coordinator.focus == nil && rings(selected: [a1]), state(), because: Driver.onTitle)
 
         await severalUpdates(model, ui, outline, coordinator, ids, state)
         await severalDrag(model, ui, outline, coordinator, b, c, a)
