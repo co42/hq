@@ -204,8 +204,7 @@ enum AgentCLI {
         }
         let error = object["error"] as? JSONObject ?? [:]
         let code = error["code"] as? String ?? "error"
-        throw AgentError(code: code, message: error["message"] as? String ?? "unknown error",
-                         exit: ["usage": 2, "not_found": 3, "app_unavailable": 4, "app_outdated": 4, "not_mine": 5][code] ?? 1)
+        throw AgentError.coded(code, error["message"] as? String ?? "unknown error")
     }
 
     /// `session close`: its Claude gets a few seconds to quit. One still running asked about background work its transcript

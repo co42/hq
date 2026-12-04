@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import HQKit
 
 /// A Unix domain socket that only this Mac user can open. The app listens;
 /// the CLI connects, sends one JSON line, and reads one JSON line back.

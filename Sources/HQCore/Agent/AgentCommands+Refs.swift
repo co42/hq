@@ -37,10 +37,7 @@ extension AgentCommands {
     }
 
     static func item(_ ref: String, _ model: AppModel) throws -> ModalRoute {
-        if ref.uppercased().hasPrefix("T-"), let other = TaskItem.key(ref) {
-            guard model.task(other) != nil else { throw AgentError.notFound("no task \(ref). Run `hq ls tasks`") }
-            return .task(other)
-        }
+        if ref.uppercased().hasPrefix("T-"), TaskItem.key(ref) != nil { return .task(try task(ref, model).id) }
         if let artifact = model.artifacts.first(where: { $0.id.absoluteString == ref }) ?? AppModel.artifactURL(ref).flatMap({ url in
             model.artifacts.first { $0.id == url }
         }) {
@@ -49,14 +46,14 @@ extension AgentCommands {
         if let url = URL(string: ref), url.scheme == "https" || url.scheme == "http" {
             return GitHubLinks.isItem(ref) ? .github(ref) : SlackLink.isLink(ref) ? .slack(ref) : .web(ref)
         }
-        if let session = model.session(ref) ?? (ref.count >= 6 ? model.session(prefix: ref) : nil) { return .session(session.id) }
+        if let session = session(id: ref, model) { return .session(session.id) }
         if let file = file(ref, model) { return .file(file.id) }
         throw AgentError.notFound("nothing called \(ref). Use a URL, T-12, a session id, a note's name or an artifact URL; a branch or a path isn't a link: name it in the description")
     }
 
     /// A session that adds a task, starts it or ships it through hq shows on it; edits alone don't link it.
     static func link(_ id: Int, _ args: Args, _ model: AppModel) {
-        guard let session = args.string(sessionArg), model.session(session) != nil,
+        guard let session = args.caller(model)?.id,
               let task = model.task(id), !task.sessions.contains(session) else { return }
         model.link(task: id, session: session)
     }

@@ -22,7 +22,7 @@ extension AgentCommands {
             guard !text.isEmpty else { throw AgentError.usage("say what to remember") }
             let due = try remindTime(args.required("at"))
             let links = try linked(args, model) ?? []
-            let row = model.remind(text, at: due, source: model.session(args.string(sessionArg))?.id, links: links)
+            let row = model.remind(text, at: due, source: args.caller(model)?.id, links: links)
             return model.noticeJSON(row)
         },
         AgentCommand(name: "reminder done", summary: "Mark a reminder this session set done: it no longer needs the user. A ping that no longer holds ends with hq ping --clear.",
@@ -56,15 +56,8 @@ extension AgentCommands {
             throw AgentError.notFound(found.count > 1 ? "\(ref) starts several: give more of its id"
                                                       : "no ping or reminder \(ref). Run `hq ls reminders --all`")
         }
-        guard let session = args.string(sessionArg), model.session(session) != nil else { return row }
-        if try args.bool("not-mine") == true {
-            if row.source == session { AgentRouter.warn("done: “\(row.text)” is from this session already, so --not-mine wasn't needed") }
-            return row
-        }
-        guard row.source == session else {
-            throw AgentError.notMine("“\(row.text)” isn't from this session. Check the id (`hq ls reminders --all`); "
-                + "if it's the one the user means, run again with --not-mine")
-        }
+        try owns({ row.source == $0 }, "“\(row.text)” is from this session", refusal: "“\(row.text)” isn't from this session. "
+                 + "Check the id (`hq ls reminders --all`); if it's the one the user means, run again with --not-mine", args, model)
         return row
     }
 
@@ -82,7 +75,7 @@ extension AgentCommands {
 
     /// `hq ping` (T-893): this session waits on the user, its ping on it until they look; `--clear` ends it.
     private static func ping(_ args: Args, _ model: AppModel) throws -> Any {
-        let session = model.session(args.string(sessionArg))?.id
+        let session = args.caller(model)?.id
         if try args.bool("clear") == true {
             guard let session else { throw AgentError.usage("--clear ends this session's ping: run it from a Claude session") }
             let cleared = model.unreadPings(of: session).count

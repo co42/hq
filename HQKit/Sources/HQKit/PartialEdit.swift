@@ -1,29 +1,77 @@
 import Foundation
-import HQKit
 
 /// One part of a markdown text changed, every other byte kept: a `##` section, an exact text, a checkbox.
-enum PartialEdit {
+public enum PartialEdit {
     /// A checklist item: its line in the text, its box, its words.
-    struct Box {
-        var line: Int
-        var checked: Bool
-        var text: String
+    public struct Box: Sendable {
+        public var line: Int
+        public var checked: Bool
+        public var text: String
     }
 
     /// What `tick` did: the new text, the item, whether its box changed, and the tally after.
-    struct Tick {
-        var source: String
-        var item: String
-        var changed: Bool
-        var done: Int
-        var total: Int
+    public struct Tick: Sendable {
+        public var source: String
+        public var item: String
+        public var changed: Bool
+        public var done: Int
+        public var total: Int
     }
 
     // MARK: Sections
 
+    /// `task edit`'s and `file write`'s flags: a whole text, one section, one exact text, an addition at the end, or an
+    /// emptying. One rule for both commands.
+    public struct Request: Sendable {
+        public var body: String?
+        public var section: String?
+        public var replace: String?
+        public var with: String?
+        public var clear = false
+        public var append = false
+
+        public init(body: String? = nil, section: String? = nil, replace: String? = nil, with: String? = nil, clear: Bool = false, append: Bool = false) {
+            (self.body, self.section, self.replace, self.with, self.clear, self.append) = (body, section, replace, with, clear, append)
+        }
+
+        /// It writes the whole text: --body alone, or --clear without --section.
+        public var isWhole: Bool { section == nil && replace == nil && !append && (body != nil || clear) }
+
+        /// The new text, or nil when it asks for no change of the text; `what` names it in a refusal: "T-12's description".
+        public func apply(to source: String, what: String) throws -> String? {
+            guard section == nil || replace == nil else { throw AgentError.usage("--section or --replace: one at a time") }
+            guard with == nil || replace != nil else { throw AgentError.usage("--with goes with --replace \"the text to change\"") }
+            if append, section != nil || replace != nil || clear {
+                throw AgentError.usage("--append adds --body at the end: leave out --section, --replace and --clear")
+            }
+            if clear {
+                guard body == nil, replace == nil else { throw AgentError.usage("--clear empties: leave out --body and --replace") }
+                return try section.map { try PartialEdit.removing($0, from: source, what: what) } ?? ""
+            }
+            if let section {
+                guard let body else { throw AgentError.usage("--section \(section) needs --body: the section's new text (- reads stdin)") }
+                return try PartialEdit.section(section, in: source, with: body)
+            }
+            if let replace {
+                guard body == nil else { throw AgentError.usage("--replace changes one text and --body all of it: one at a time") }
+                guard let with else { throw AgentError.usage("--replace needs --with: what it becomes (\"\" removes it)") }
+                return try PartialEdit.replace(replace, with: with, in: source, what: what)
+            }
+            guard let body else {
+                if append { throw AgentError.usage("--append needs --body: the text to add (- reads stdin)") }
+                return nil
+            }
+            guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw AgentError.usage("--body is empty: give the text (- reads stdin), or empty it on purpose with --clear")
+            }
+            if append { return source.trimmingCharacters(in: .newlines) + "\n\n" + body.trimmingCharacters(in: .newlines) + "\n" }
+            return body
+        }
+    }
+
     /// The section under the heading called `name` (any level, up to the next heading as high) replaced by `text`, its
     /// heading kept; added at the end as a `##` section when there's none. An empty text is refused: `removing` takes one out.
-    static func section(_ name: String, in source: String, with text: String) throws -> String {
+    public static func section(_ name: String, in source: String, with text: String) throws -> String {
         let wanted = key(name)
         var body = text.trimmingCharacters(in: .newlines)
         // A text that starts with the section's own heading doesn't get it twice.
@@ -50,7 +98,7 @@ enum PartialEdit {
     }
 
     /// The text without the section called `name`, its heading included.
-    static func removing(_ name: String, from source: String, what: String) throws -> String {
+    public static func removing(_ name: String, from source: String, what: String) throws -> String {
         var lines = source.components(separatedBy: "\n")
         let headings = headings(lines)
         guard let start = headings.first(where: { key($0.title) == key(name) }) else {
@@ -65,7 +113,7 @@ enum PartialEdit {
     }
 
     /// The headings outside code blocks: line, level, title.
-    static func headings(_ lines: [String]) -> [(line: Int, level: Int, title: String)] {
+    public static func headings(_ lines: [String]) -> [(line: Int, level: Int, title: String)] {
         var found: [(line: Int, level: Int, title: String)] = []
         var fence: String?
         for (index, line) in lines.enumerated() {
@@ -94,7 +142,7 @@ enum PartialEdit {
     // MARK: Exact text
 
     /// `old` replaced by `new`, when `old` is in the text exactly once.
-    static func replace(_ old: String, with new: String, in source: String, what: String) throws -> String {
+    public static func replace(_ old: String, with new: String, in source: String, what: String) throws -> String {
         guard !old.isEmpty else { throw AgentError.usage("--replace is empty: give the exact text to change") }
         let count = source.components(separatedBy: old).count - 1
         if count == 0 {
@@ -114,7 +162,7 @@ enum PartialEdit {
     // MARK: Checkboxes
 
     /// The text's checklist items outside code, in order.
-    static func boxes(_ source: String) -> [Box] {
+    public static func boxes(_ source: String) -> [Box] {
         let lines = source.components(separatedBy: "\n")
         return Markdown.taskLines(source).compactMap { index in
             guard let match = lines[index].firstMatch(of: /^(?:\s*>)*\s*(?:[-*+]|\d+[.)])[ \t]+\[([ xX])\][ \t]+(.*)$/) else { return nil }
@@ -123,7 +171,7 @@ enum PartialEdit {
     }
 
     /// The one item whose words start with `start` ticked, or cleared.
-    static func tick(_ start: String, in source: String, checked: Bool, what: String) throws -> Tick {
+    public static func tick(_ start: String, in source: String, checked: Bool, what: String) throws -> Tick {
         let wanted = fold(start.replacing(/^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+/, with: ""))
         guard !wanted.isEmpty else { throw AgentError.usage("give the start of the item's text: hq task tick T-12 \"At most 3 attempts\"") }
         let all = boxes(source)

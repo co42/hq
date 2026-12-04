@@ -49,10 +49,7 @@ extension AgentCommands {
                 guard let date = NoteDate.parse(text) else { throw AgentError.usage("--date takes 2026-11-03") }
                 return date
             }
-            let task = try args.string("task").map { ref in
-                guard let task = model.task(TaskItem.key(ref)) else { throw AgentError.notFound("no task \(ref). Run `hq ls tasks`") }
-                return task.id
-            }
+            let task = try args.string("task").map { try AgentCommands.task($0, model).id }
             return model.importArtifact(url, title: title, published: date, task: task).agentJSON
         },
     ]
@@ -72,11 +69,8 @@ extension AgentCommands {
     }
 
     static func newFileCommand(_ args: Args, _ model: AppModel) throws -> Any {
-        let session = model.session(args.string(sessionArg))
-        let task = try args.string("task").map { ref in
-            guard let task = model.task(TaskItem.key(ref)) else { throw AgentError.notFound("no task \(ref)") }
-            return task.id
-        } ?? session.flatMap { model.tasks(of: $0.id).count == 1 ? model.tasks(of: $0.id)[0].id : nil }
+        let session = args.caller(model)
+        let task = try args.string("task").map { try Self.task($0, model).id } ?? session.flatMap { model.tasks(of: $0.id).count == 1 ? model.tasks(of: $0.id)[0].id : nil }
         // "2026-11-10 - Plan" is "Plan" of that day: the name gets one date.
         var title = try args.required("title").trimmingCharacters(in: .whitespacesAndNewlines)
         var date = Date.now
@@ -92,29 +86,11 @@ extension AgentCommands {
 
     static func writeFileCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let file = try findFile(args, model)
-        let current = model.fileBodyNow(file.id)
-        let text: String
-        if let old = args.string("replace") {
-            guard args.string("body") == nil, args.string("section") == nil else { throw AgentError.usage("--replace changes one text: leave out --body and --section") }
-            guard let new = args.string("with") else { throw AgentError.usage("--replace needs --with: what it becomes (\"\" removes it)") }
-            text = try PartialEdit.replace(old, with: new, in: current, what: file.name)
-        } else if try args.bool("clear") == true {
-            guard args.string("body") == nil, try args.bool("append") != true else { throw AgentError.usage("--clear empties: leave out --body and --append") }
-            text = try args.string("section").map { try PartialEdit.removing($0, from: current, what: file.name) } ?? ""
-        } else {
-            guard let body = args.string("body") else { throw AgentError.usage("give the text with --body (- reads stdin), or change one part with --replace \"old\" --with \"new\"") }
-            if let section = args.string("section") {
-                text = try PartialEdit.section(section, in: current, with: body)
-            } else if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                throw AgentError.usage("--body is empty: give the text (- reads stdin), or empty the note on purpose with --clear")
-            } else if try args.bool("append") == true {
-                text = current.trimmingCharacters(in: .newlines) + "\n\n" + body.trimmingCharacters(in: .newlines) + "\n"
-            } else {
-                text = body
-            }
+        guard let text = try args.partialEdit().apply(to: model.fileBodyNow(file.id), what: file.name) else {
+            throw AgentError.usage("give the text with --body (- reads stdin), or change one part with --replace \"old\" --with \"new\"")
         }
         model.saveFileBody(file.id, text)
-        if let session = args.string(sessionArg), model.session(session) != nil, !file.sessions.contains(session) {
+        if let session = args.caller(model)?.id, !file.sessions.contains(session) {
             model.changeFile(file.id, "Link Session") { $0.sessions.append(session) }
         }
         // As the next vault scan reads it: written now.

@@ -8,17 +8,13 @@ extension AgentCommands {
 
     static func newSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let pr = try args.string("pr").map { try pullRequest($0, option: "--pr") }
-        var task: TaskItem?
-        if let ref = args.string("task") {
-            guard let found = model.task(TaskItem.key(ref)) else { throw AgentError.notFound("no task \(ref). Run `hq ls tasks`") }
-            task = found
-        }
-        let caller = model.session(args.string(sessionArg))
+        let task = try args.string("task").map { try Self.task($0, model) }
+        let caller = args.caller(model)
         let beside = try args.bool("beside") == true
         if beside, args.string("parent") != nil { throw AgentError.usage("--beside and --parent each say where it goes: give one") }
         var parent: SessionItem?
         if let ref = args.string("parent") {
-            parent = try ref.trimmingCharacters(in: .whitespaces).lowercased() == "none" ? nil : findSession(ref, model, for: "--parent")
+            parent = try ref.trimmingCharacters(in: .whitespaces).lowercased() == "none" ? nil : Self.session(ref, model, for: "--parent")
         } else if beside {
             guard let caller else { throw AgentError.usage("--beside puts it at this session's level: run it from a Claude session, or give --parent") }
             parent = model.parentSession(of: caller.id)
@@ -27,7 +23,7 @@ extension AgentCommands {
         }
         let role = try args.string("role").map { try findRole($0, model).name }
         // A cleared id names the conversation before /clear, which --history starts with (T-1044).
-        let history = try args.string("history").map { try findSession($0, model, for: "--history", followingClear: false) }
+        let history = try args.string("history").map { try session($0, model, for: "--history", followingClear: false) }
         let review = pr.flatMap { model.githubItem($0) ?? .unfetched($0) }
         let repoFolder = review.flatMap { item in
             (model.project(ofRepo: item.repo).flatMap { model.links(of: $0).folder }.map { ($0 as NSString).expandingTildeInPath } ?? model.clone(of: item.repo))
@@ -66,7 +62,7 @@ extension AgentCommands {
     }
 
     static func editSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
-        let session = try findSession(args.required("session"), model, for: "<session>")
+        let session = try Self.session(args.required("session"), model, for: "<session>")
         let name = args.string("name")
         guard name != nil || args.string("parent") != nil else {
             throw AgentError.usage("say what to change: --name \"…\", or --parent <session> (--parent none: the top level). Example: hq session edit 41ccc6 --name \"T-14 Retry budget\"")
@@ -74,7 +70,7 @@ extension AgentCommands {
         // The move checked before anything changes.
         var move: SessionItem?? = nil
         if let ref = args.string("parent") {
-            let target = try ref.trimmingCharacters(in: .whitespaces).lowercased() == "none" ? nil : findSession(ref, model, for: "--parent")
+            let target = try ref.trimmingCharacters(in: .whitespaces).lowercased() == "none" ? nil : Self.session(ref, model, for: "--parent")
             if let target, !model.sessionTree.canMove(session.id, under: target.id) {
                 throw AgentError.invalid(target.id == session.id ? "a session can't go under itself"
                                          : "“\(target.name)” is in the team of “\(session.name)”: a session never goes under its own team")
@@ -105,26 +101,6 @@ extension AgentCommands {
         var json = model.session(session.id)?.agentJSON(model) ?? session.agentJSON(model)
         json["note"] = notes.joined(separator: "; ")
         return json
-    }
-
-    /// A session by its id, the start of it (6 characters or more), or its name. Not found: the error lists the open ones.
-    static func findSession(_ raw: String, _ model: AppModel, for option: String, followingClear: Bool = true) throws -> SessionItem {
-        let ref = raw.trimmingCharacters(in: .whitespaces)
-        if let found = model.session(ref) ?? (ref.count >= 6 ? model.session(prefix: ref) : nil) {
-            // The id of a conversation /clear ended names the session that goes on after it (T-1044).
-            guard followingClear, let live = model.continuing(found.id) else { return found }
-            AgentRouter.warn("\(found.id.prefix(8)) was cleared: “\(live.name)” goes on as \(live.id.prefix(8)), which this acts on")
-            return live
-        }
-        let named = model.sessions.filter { $0.name.caseInsensitiveCompare(ref) == .orderedSame }
-        let open = named.filter { $0.closedAt == nil }
-        if open.count == 1 { return open[0] }
-        if open.isEmpty, named.count == 1 { return named[0] }
-        let recent = model.gridSessions.sorted { model.lastActivity($0) > model.lastActivity($1) }
-        let some = recent.prefix(10).map { "\($0.id.prefix(8)) \($0.name)" }
-        let more = recent.count > some.count ? ", and \(recent.count - some.count) more" : ""
-        let which = named.count > 1 ? "\(named.count) sessions are named \(ref): give its id" : "no session \(ref)"
-        throw AgentError.notFound("\(option): \(which). Open sessions: " + (some.isEmpty ? "none" : some.joined(separator: "; ") + more) + " (hq ls sessions --tree)")
     }
 
     /// A role by its name, case ignored. Not found: the error lists the roles.

@@ -40,9 +40,12 @@ extension AgentCommands {
     }
 
     static func contextCommand(_ args: Args, _ model: AppModel) throws -> Any {
-        let id = args.string("session") ?? args.string(sessionArg)
-        guard let session = model.session(id) ?? (id.flatMap { $0.count >= 6 ? model.session(prefix: $0) : nil }) else {
-            throw AgentError.notFound("no session \(id ?? "here"). Run it inside a Claude session, or pass --session <id>")
+        let session: SessionItem
+        if let ref = args.string("session") {
+            session = try AgentCommands.session(ref, model, for: "--session")
+        } else {
+            guard let caller = args.caller(model) else { throw AgentError.notFound("no session here. Run it inside a Claude session, or pass --session <id>") }
+            session = caller
         }
         let key = model.projectLookup.session(session)
         if !model.projectFilter.shows(key) {
@@ -153,7 +156,7 @@ extension AgentCommands {
             let words = (args.string("search") ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
             var ids: [Int] = tree.outline()
             if let ref = args.string("parent") {
-                guard let parent = model.task(TaskItem.key(ref)) else { throw AgentError.notFound("no task \(ref). Run `hq ls tasks`") }
+                let parent = try task(ref, model)
                 ids = Array(tree.subtree(of: parent.id).dropFirst())
             }
             narrowed = !words.isEmpty || args.string("parent") != nil || args.string("project") != nil

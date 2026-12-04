@@ -42,12 +42,9 @@ extension AgentCommands {
             try unlinkSessionCommand(args, model)
         },
         AgentCommand(name: "session show", summary: "Show a session: its state, name, folder and the tasks it works on. Didn't start: HQ opened its tab but its Claude never reported, its command typed twice, in a minute (Not reporting: Claude runs there without HQ's hooks); hq session close removes it.",
-                     params: [.init(name: "session", required: true, positional: true, help: "its id, or the start of it (6 characters or more)")],
+                     params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name")],
                      example: "hq session show 5e55a1", output: sessionOutput, readOnly: true) { args, model in
-            let ref = try args.required("session").trimmingCharacters(in: .whitespaces)
-            guard let session = model.session(ref) ?? (ref.count >= 6 ? model.session(prefix: ref) : nil) else {
-                throw AgentError.notFound("no session \(ref). Run `hq ls sessions --all`")
-            }
+            let session = try AgentCommands.session(args.required("session"), model, for: "<session>", followingClear: false)
             var json = session.agentJSON(model)
             if session.id == args.string(sessionArg) { json["thisSession"] = true }
             if let live = model.continuing(session.id) {
