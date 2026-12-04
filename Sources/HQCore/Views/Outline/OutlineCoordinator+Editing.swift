@@ -48,9 +48,9 @@ extension OutlineCoordinator {
 
     /// Return, Tab, arrows, Escape: an outliner's keys in a title field.
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        deleting = selector == #selector(NSResponder.deleteBackward(_:)) || selector == #selector(NSResponder.deleteForward(_:))
         if selector.breaksLine { return true }
         guard let field = control as? TitleField, let id = field.task else { return false }
+        hashtags.command(selector)
         if chord(field, id) { return true }
         let flags = NSApp.currentEvent?.modifierFlags.intersection([.command, .shift, .option, .control]) ?? []
         switch selector {

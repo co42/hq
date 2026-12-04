@@ -80,9 +80,7 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     /// The rows selected when Tab left the tasks, and the focus among them.
     var parked: [Int] = []
     var parkedFocus: Int?
-    /// The completion list is opening, or the last key deleted: no new list.
-    var completing = false
-    var deleting = false
+    let hashtags = HashtagCompletion()
 
     init(model: AppModel, root: Int? = nil) {
         self.model = model

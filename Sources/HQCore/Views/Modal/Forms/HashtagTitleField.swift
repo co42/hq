@@ -39,33 +39,23 @@ struct HashtagTitleField: NSViewRepresentable {
 
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: HashtagTitleField
-        private var completing = false
-        private var deleting = false
+        private let hashtags = HashtagCompletion()
 
         init(_ parent: HashtagTitleField) { self.parent = parent }
 
         func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
             parent.text = field.stringValue
-            guard !completing, !deleting, let editor = notification.userInfo?["NSFieldEditor"] as? NSTextView,
-                  OutlineCoordinator.hashWord(in: editor) != nil else {
-                deleting = false
-                return
-            }
-            completing = true
-            editor.complete(nil)
-            completing = false
+            hashtags.textChanged(notification)
         }
 
         func control(_ control: NSControl, textView: NSTextView, completions words: [String], forPartialWordRange charRange: NSRange,
                      indexOfSelectedItem index: UnsafeMutablePointer<Int>) -> [String] {
-            guard let word = OutlineCoordinator.hashWord(in: textView), word.range == charRange else { return [] }
-            index.pointee = 0
-            return parent.model.titleCompletions(word.text)
+            hashtags.completions(textView, range: charRange, index: index, model: parent.model)
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            deleting = selector == #selector(NSResponder.deleteBackward(_:)) || selector == #selector(NSResponder.deleteForward(_:))
+            hashtags.command(selector)
             if selector.breaksLine { return true }
             switch selector {
             case #selector(NSResponder.insertNewline(_:)):
