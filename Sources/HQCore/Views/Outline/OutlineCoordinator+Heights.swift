@@ -63,13 +63,8 @@ extension OutlineCoordinator {
     /// A diagram finished drawing: description heights may have changed.
     func descriptionsChanged() {
         heights.removeAll()
-        // Mid-drag the gap's heights stay: the refresh after the drag notes the new ones. Mid-slide too: a second change
-        // over AppKit's slide leaves rows off their place (T-503, T-954).
+        // Mid-drag the gap's heights stay: the refresh after the drag notes the new ones.
         guard dragged.isEmpty else { return }
-        guard sliding == 0 else {
-            refreshAfterSlide = true
-            return noteSlideChange("a diagram")
-        }
         noteDescriptionHeights()
         refreshVisibleCells()
         reportHeight()

@@ -9,6 +9,8 @@ enum TestRun {
     static var selfTest: Bool { CommandLine.arguments.contains("--selftest") }
     /// The UI test group running, for what a test copy logs.
     static var group: String?
+    /// A UI test's background window counts as key: the outline's ring, focus fill and fade are judged without the focus.
+    static var keyWindow = false
     /// Pages are being captured: the clock stays on the seed's.
     static var snapshotting = false
     /// While a measure runs: the model's clock skips its tick, which refreshes every row (T-993).

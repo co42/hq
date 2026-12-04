@@ -39,6 +39,7 @@ extension OutlineCoordinator {
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
         let row = outlineView.makeView(withIdentifier: OutlineRowView.id, owner: nil) as? OutlineRowView ?? OutlineRowView()
         row.identifier = OutlineRowView.id
+        RowMotion.stop(row)
         row.gap = (item as? OutlineNode)?.task.map(gap(of:)) ?? 0
         let task = (item as? OutlineNode)?.task
         row.alphaValue = task.map { outline?.lit?.contains($0) == false } == true ? Motion.dimmedOpacity : 1
@@ -124,34 +125,24 @@ extension OutlineCoordinator {
 
     /// A task opened or folded: its tray comes or goes, the gaps around it change.
     private func replanRows() {
-        noteSlideChange("a fold")
         replan()
         guard remeasure, let outline else { return }
         remeasure = false
-        // The cards and trays slide with the rows AppKit animates.
-        outline.placeCards(animated: noteAllHeights())
+        noteAllHeights()
+        outline.placeCards()
         reportHeight()
     }
 
-    /// Every row's height noted again: sliding with this refresh's moves, or alone when nothing slides, at once while
-    /// rows still slide (T-503). Returns whether it animates.
-    @discardableResult
-    func noteAllHeights() -> Bool {
-        guard let outline else { return false }
-        let animated = slideStarted || (sliding == 0 && !landedAtOnce && onScreen)
-        Motion.appKit(still: !animated) { outline.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<outline.numberOfRows)) }
-        noteSlideChange(animated ? "heights" : "heights at once")
-        if animated { slide() }
-        return animated
-    }
-
-    func outlineViewItemWillExpand(_ notification: Notification) {
-        if !refreshing { outline?.slideCards() }
+    /// Every row's height noted again, at once: a refresh's rows slide over them as they slide over its moves (RowMotion).
+    func noteAllHeights() {
+        guard let outline else { return }
+        if !landedAtOnce, onScreen { rowsMove = true }
+        outline.cardsMove = rowsMove
+        Motion.appKit(still: true) { outline.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<outline.numberOfRows)) }
     }
 
     func outlineViewItemWillCollapse(_ notification: Notification) {
         guard let outline, let item = notification.userInfo?["NSObject"] as? OutlineNode else { return }
-        if !refreshing { outline.slideCards() }
         foldingSelection = outline.selectedRowIndexes.contains { row in
             var parent = outline.parent(forItem: outline.item(atRow: row))
             while let node = parent as? OutlineNode {

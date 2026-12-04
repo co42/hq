@@ -46,11 +46,9 @@ extension UITest {
         await check("at 756 pt a card's and a story's title keep their width: tags hide, then the project, named in the title's tooltip",
                     ids.allSatisfy { cell($0) != nil } && cell(card.id)?.labels.isHidden == true && ids.flatMap(faults).isEmpty, ids.flatMap(faults).joined(separator: "; "))
         coordinator.select(card.id, keyboard: false)
-        await ui.settle(0.3) // T-954: changes in a row leave rows off their place
         await check("selected, its project shows again beside its cut title", cell(card.id).map { !$0.project.isHidden } == true,
                     "\(String(describing: cell(card.id)?.title.frame))")
         outline.deselectAll(nil)
-        await ui.settle(0.3) // T-954
         await check("and hides again once it isn't", cell(card.id).map { $0.project.isHidden && $0.labels.isHidden } == true)
         _ = model.deleteTasks([story.id, card.id])
         await ui.settle(0.3)

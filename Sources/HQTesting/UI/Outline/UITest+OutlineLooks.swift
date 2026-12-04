@@ -109,7 +109,7 @@ extension UITest {
             let last = ui.row(step.id, in: outline)
             return last < 0 ? nil : outline.rect(ofRow: last).maxY + Metric.storyTrayPadding
         }
-        await check("its tray slides to its new size with its rows", outline.rowsInPlace && outline.cardsView.shapes.first { $0.key == "tray:\(id)" }
+        await check("its tray takes its new size with its rows", outline.brokenRows().isEmpty && outline.cardsView.shapes.first { $0.key == "tray:\(id)" }
                         .map { tray in trayFoot().map { abs(tray.rect.maxY - $0) < 0.5 } ?? false } == true,
                     within: 3)
         model.showDone = false
