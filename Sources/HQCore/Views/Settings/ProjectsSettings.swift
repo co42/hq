@@ -238,5 +238,6 @@ private struct DeleteProjectSheet: View {
         }
         .padding(Space.xl)
         .frame(width: Metric.settingsWidth * 0.8)
+        .hqWindow()
     }
 }

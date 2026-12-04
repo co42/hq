@@ -58,6 +58,7 @@ enum UITest {
             try? await Task.sleep(for: .seconds(0.5))
             if verbose { print("  responder: \(window.firstResponder.map { String(describing: type(of: $0)) } ?? "none"), active: \(NSApp.isActive), key: \(window.isKeyWindow), front: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")") }
             let ui = Driver(window: window, model: model)
+            WindowSweep.start()
             SeedData.fill(model, now: .now)
             // Seed tasks and files have no notes: each check makes its own in the test vault.
             model.tasks = []
@@ -121,6 +122,9 @@ enum UITest {
                 Driver.settledAtMostSeconds = 0
             }
             if Store.background { await check("the test copy never took the focus", Store.stolenFocus == 0, "activated \(Store.stolenFocus) times: \(Store.stolenFocusWhen.joined(separator: "; "))") }
+            print("  windows: \(WindowSweep.summary)")
+            await check("every window HQ showed is set as .hqWindow() sets it: Quit never held back, its tooltips while HQ is behind",
+                        WindowSweep.any && WindowSweep.misses.isEmpty, WindowSweep.summary)
 
             TestResults.end("uitest")
             SelfTest.finish(code: failures == 0 ? 0 : 1)
