@@ -103,7 +103,7 @@ private struct ReminderAdder: View {
         .frame(height: Metric.boxRow)
         .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
         .help("Return adds it")
-        .onAppear { typing = model.reminderShown == nil }
+        .onInWindow { typing = model.reminderShown == nil }
     }
 
     private func add() {
@@ -256,7 +256,7 @@ private struct ReminderEditRow: View {
         .padding(Space.sm)
         .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
         .help("Return or a click elsewhere saves, Escape cancels")
-        .onAppear { typing = true }
+        .onInWindow { typing = true }
         // The field let go (another field took the keys): the edit ends, unless the When picker has them.
         .onChange(of: typing) { _, now in if !now && !picking { finish() } }
         .onChange(of: picking) { _, now in if !now { typing = true } }

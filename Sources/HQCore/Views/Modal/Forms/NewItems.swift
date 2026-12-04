@@ -300,7 +300,7 @@ struct NewReminderForm: View {
             FormButtons(title: "Add Reminder", ready: !reminder.isEmpty, anchor: "new-reminder-add", add: add)
         }
         // The sheet may come up as HQ comes forward from another app: the keyboard goes in once it has the window.
-        .onAppear { DispatchQueue.main.async { typing = true } }
+        .onInWindow { typing = true }
         .onChange(of: text) { DraftWords.takeLink(from: &text, into: &links) }
         .onChange(of: links) { words.name(&text, after: links, in: model) }
         .onChange(of: links.lazy.compactMap(\.slackURL).first.flatMap { model.slackMessages[$0] }) { words.name(&text, after: links, in: model) }
@@ -337,7 +337,7 @@ struct NewFileForm: View {
         } buttons: {
             FormButtons(title: "Create", ready: !name.isEmpty, anchor: "new-file-create", add: add)
         }
-        .onAppear { DispatchQueue.main.async { typing = true } }
+        .onInWindow { typing = true }
     }
 
     private func add() {

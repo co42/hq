@@ -88,7 +88,7 @@ struct WhenPicker: View {
         }
         .padding(Space.md)
         .frame(width: Metric.pickerWidth)
-        .onAppear { typing = true }
+        .onInWindow { typing = true }
     }
 
     /// Return: the highlighted choice, or the calendar.
