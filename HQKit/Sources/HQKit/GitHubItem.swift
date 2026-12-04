@@ -27,6 +27,17 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
             self.text = text
             self.url = url
         }
+
+        /// A body's first line; nil when it says nothing.
+        static func firstLine(_ body: Any?) -> String? {
+            let line = (body as? String)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
+            return line?.isEmpty == false ? line : nil
+        }
+
+        /// A bot, by its account's type or its login.
+        static func isBot(_ login: String, type: Any?) -> Bool {
+            type as? String == "Bot" || login.hasSuffix("[bot]")
+        }
     }
 
     /// How many of its checks passed, failed and still run, every one counted.

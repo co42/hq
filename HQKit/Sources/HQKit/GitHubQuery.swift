@@ -311,9 +311,8 @@ public enum GitHubQuery {
     static func activity(_ kind: GitHubItem.Activity.Kind, _ node: [String: Any], at: Date) -> GitHubItem.Activity {
         let author = node["author"] as? [String: Any]
         let login = author?["login"] as? String ?? "ghost"
-        let line = (node["bodyText"] as? String)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
-        return GitHubItem.Activity(kind: kind, author: login, bot: author?["__typename"] as? String == "Bot" || login.hasSuffix("[bot]"),
-                                   at: at, text: line?.isEmpty == false ? line : nil, url: node["url"] as? String)
+        return GitHubItem.Activity(kind: kind, author: login, bot: GitHubItem.Activity.isBot(login, type: author?["__typename"]),
+                                   at: at, text: GitHubItem.Activity.firstLine(node["bodyText"]), url: node["url"] as? String)
     }
 
     static func checks(_ state: String?) -> GitHubItem.Checks {

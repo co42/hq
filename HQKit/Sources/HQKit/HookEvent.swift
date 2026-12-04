@@ -169,13 +169,8 @@ public struct PublishedArtifact: Sendable, Hashable {
     init?(input: [String: Any], response: Any?) {
         let action = input["action"] as? String ?? "publish"
         guard action == "publish", input["asset"] as? Bool != true else { return nil }
-        let text = response.flatMap { value -> String? in
-            if let string = value as? String { return string }
-            guard JSONSerialization.isValidJSONObject(value) else { return nil }
-            return (try? JSONSerialization.data(withJSONObject: value)).map { String(decoding: $0, as: UTF8.self) }
-        } ?? ""
         // The page it made or updated: never one it only read from (copied files and assets, the type it starts from).
-        let clean = text.replacingOccurrences(of: "\\/", with: "/")
+        let clean = HookEvent.text(response)
         let sources = Self.sources(in: input)
         let published = Self.publishedURL(in: clean).flatMap { sources.contains($0) ? nil : $0 }
         guard let url = published ?? (input["url"] as? String).flatMap(Self.firstURL)
@@ -186,29 +181,28 @@ public struct PublishedArtifact: Sendable, Hashable {
 
     /// Every claude.ai artifact link in a text, in order.
     static func urls(in text: String) -> [String] {
-        text.matches(of: #/https://claude\.ai/(?:[A-Za-z0-9_-]+/)*artifacts?/[A-Za-z0-9_-]+/#).map { String($0.output) }
+        text.matches(of: link).map { String($0.output) }
     }
 
     /// "Published <file> at <link>": the page a publish made or updated.
     static func publishedURL(in text: String) -> String? {
-        text.firstMatch(of: #/Published [^\n]*? at (https://claude\.ai/(?:[A-Za-z0-9_-]+/)*artifacts?/[A-Za-z0-9_-]+)/#).map { String($0.output.1) }
+        text.matches(of: link).first { match in
+            let line = text[..<match.range.lowerBound].split(separator: "\n", omittingEmptySubsequences: false).last ?? ""
+            return line.hasSuffix(" at ") && line.dropLast(4).contains("Published ")
+        }.map { String($0.output) }
     }
 
     /// Artifacts a publish only reads from: the ones its files and assets are copied from, the type it starts from.
     static func sources(in input: [String: Any]) -> Set<String> {
-        let text = ["files", "from_url", "type_url"].compactMap { input[$0] }.map { part -> String in
-            if let string = part as? String { return string }
-            guard JSONSerialization.isValidJSONObject(part), let data = try? JSONSerialization.data(withJSONObject: part) else { return "" }
-            return String(decoding: data, as: UTF8.self)
-        }.joined(separator: " ").replacingOccurrences(of: "\\/", with: "/")
-        return Set(urls(in: text))
+        Set(urls(in: ["files", "from_url", "type_url"].compactMap { input[$0] }.map(HookEvent.text).joined(separator: " ")))
+    }
+
+    static func firstURL(in text: String) -> String? {
+        text.firstMatch(of: link).map { String($0.output) }
     }
 
     /// claude.ai/artifact/…, claude.ai/code/artifact/…, claude.ai/public/artifacts/…
-    static func firstURL(in text: String) -> String? {
-        guard let range = text.range(of: #"https://claude\.ai/(?:[A-Za-z0-9_-]+/)*artifacts?/[A-Za-z0-9_-]+"#, options: .regularExpression) else { return nil }
-        return String(text[range])
-    }
+    nonisolated(unsafe) private static let link = #/https://claude\.ai/(?:[A-Za-z0-9_-]+/)*artifacts?/[A-Za-z0-9_-]+/#
 
     /// The page's own title: an HTML `<title>`, or a Markdown file's first heading.
     public static func title(ofPage path: String) -> String? {

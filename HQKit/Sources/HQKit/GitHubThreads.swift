@@ -49,8 +49,7 @@ public enum GitHubThreads {
     public static func comment(_ data: Data) -> (author: String, bot: Bool, text: String?, url: String?)? {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let user = json["user"] as? [String: Any], let login = user["login"] as? String else { return nil }
-        let line = (json["body"] as? String)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
-        return (login, user["type"] as? String == "Bot" || login.hasSuffix("[bot]"), line?.isEmpty == false ? line : nil, json["html_url"] as? String)
+        return (login, GitHubItem.Activity.isBot(login, type: user["type"]), GitHubItem.Activity.firstLine(json["body"]), json["html_url"] as? String)
     }
 
     /// `https://api.github.com/repos/acme/registry/pulls/418` → `https://github.com/acme/registry/pull/418`.

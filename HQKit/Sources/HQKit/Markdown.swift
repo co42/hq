@@ -93,17 +93,9 @@ public enum Markdown {
     /// outside code, addresses and links.
     static func linkNotes(_ text: String) -> String {
         guard text.contains("[[") || text.contains("T-") || text.contains(/\/[\w.-]+#\d/) else { return text }
-        var openFence: String?
+        var fences = Fences()
         return text.components(separatedBy: "\n").map { line in
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if let open = openFence {
-                if trimmed.hasPrefix(open) { openFence = nil }
-                return line
-            }
-            if let marker = fence(trimmed) {
-                openFence = marker
-                return line
-            }
+            if fences.isCode(line) { return line }
             // Between backticks is code: only the even parts are text.
             return line.components(separatedBy: "`").enumerated().map { index, part in
                 guard index.isMultiple(of: 2) else { return part }
@@ -135,10 +127,10 @@ public enum Markdown {
 
     nonisolated(unsafe) private static let notePattern = /\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]/
 
-    /// `T-12` as a word: not in an address (`/T-12`), a link's words or address (`[T-12]`, `(…T-12)`), or another word.
     /// A markdown link, `[words](address)`.
     private static let markdownLink = try! NSRegularExpression(pattern: #"!?\[[^\]\n]*\]\([^)\n]*\)"#)
 
+    /// `T-12` as a word: not in an address (`/T-12`), a link's words or address (`[T-12]`, `(…T-12)`), or another word.
     private static let taskKey = try! NSRegularExpression(pattern: #"(?<![\w\[/#:.=-])T-(\d+)\b(?![\]\w-])"#)
 
     /// `owner/repo#43` as a word: not in an address or a link's words or address. GitHub sends a PR's number on to its page.
@@ -152,10 +144,24 @@ public enum Markdown {
         return nil
     }
 
+    /// Follows code fences line by line.
+    struct Fences {
+        private var open: String?
+
+        /// True for a line in a code block, or one that opens or closes it.
+        mutating func isCode(_ line: String) -> Bool {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if let mark = open {
+                if trimmed.hasPrefix(mark) { open = nil }
+                return true
+            }
+            open = fence(trimmed)
+            return open != nil
+        }
+    }
+
     // MARK: Task lists
 
-    /// Lines of the source that are task list items, outside code, in document order: the n-th is
-    /// the n-th checkbox the viewer draws.
     /// The first line with words, without its markdown marks: a heading's `#`, a list's marker, a checkbox, emphasis.
     public static func firstLine(_ source: String) -> String {
         for raw in source.split(whereSeparator: \.isNewline) {
@@ -170,19 +176,12 @@ public enum Markdown {
         return ""
     }
 
+    /// Lines of the source that are task list items, outside code, in document order: the n-th is
+    /// the n-th checkbox the viewer draws.
     public static func taskLines(_ source: String) -> [Int] {
         var result: [Int] = []
-        var open: String?
-        for (index, line) in source.components(separatedBy: "\n").enumerated() {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if let marker = open {
-                if trimmed.hasPrefix(marker) { open = nil }
-                continue
-            }
-            if let marker = fence(trimmed) {
-                open = marker
-                continue
-            }
+        var fences = Fences()
+        for (index, line) in source.components(separatedBy: "\n").enumerated() where !fences.isCode(line) {
             if line.firstMatch(of: taskPattern) != nil { result.append(index) }
         }
         return result
@@ -210,16 +209,12 @@ public enum Markdown {
         guard all.count > limit else { return (source, 0) }
         // Each block's last line: a run of lines up to a blank one, a fence whole.
         var ends: [Int] = []
-        var fenceMark: String?
+        var fences = Fences()
         var open = false
         for (index, line) in all.enumerated() {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if let mark = fenceMark {
-                if trimmed.hasPrefix(mark) { fenceMark = nil }
-            } else if let mark = fence(trimmed) {
-                fenceMark = mark
+            if fences.isCode(line) {
                 open = true
-            } else if trimmed.isEmpty {
+            } else if line.trimmingCharacters(in: .whitespaces).isEmpty {
                 if open { ends.append(index - 1) }
                 open = false
                 continue
