@@ -1,4 +1,5 @@
 import AppKit
+import HQKit
 import WebKit
 
 /// Draws Mermaid diagrams with the bundled mermaid.js in a hidden web view, as PDF images that views show natively.
@@ -16,8 +17,9 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     /// A failure is shown this long before the diagram is tried again.
     static var failureLasts: TimeInterval = 60
 
-    private var cache: [String: Result] = [:]
-    private var failures: [String: (message: String, at: Date)] = [:]
+    /// The last 100 diagrams drawn, and failed.
+    private var cache = CappedCache<String, Result>(limit: 100)
+    private var failures = CappedCache<String, (message: String, at: Date)>(limit: 100)
     private var webView: WKWebView?
     private var loaded: CheckedContinuation<Void, Never>?
     private var loading: Task<WKWebView?, Never>?

@@ -35,9 +35,9 @@ struct MarkdownImage: View {
     }
 }
 
-/// Images read once, scaled to at most 2,000 pixels, off the main thread.
+/// Images read once, scaled to at most 2,000 pixels, off the main thread; the last 20 stay read.
 enum MarkdownImages {
-    private static var cache: [URL: NSImage] = [:]
+    private static var cache = CappedCache<URL, NSImage>(limit: 20)
 
     static func load(_ url: URL, vault: URL?) async -> NSImage? {
         if let cached = cache[url] { return cached }

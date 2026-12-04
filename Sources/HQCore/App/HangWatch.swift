@@ -12,7 +12,7 @@ final class HangWatch: @unchecked Sendable {
     nonisolated static let kept = 10
     /// A throttled thread's highest priority (MAXPRI_THROTTLE): an app napped or in the background.
     nonisolated static let throttled: Int32 = 4
-    /// The stalls seen, for the self-test: how long each held, its sample and the sample(1) writing it, and whether napped.
+    /// The stalls seen, kept only in the self-test: how long each held, its sample and the sample(1) writing it, whether napped.
     static var stalls: [(seconds: Double, sample: URL?, sampler: Process?, napped: Bool)] = []
 
     private let lock = NSLock()
@@ -70,7 +70,7 @@ final class HangWatch: @unchecked Sendable {
             : "main thread stalled \(held) s (\(how)); its stack: \(stall.sample?.path ?? "no sample")"
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
-                Self.stalls.append((seconds, stall.sample, stall.sampler, napped))
+                if TestRun.selfTest { Self.stalls.append((seconds, stall.sample, stall.sampler, napped)) }
                 AppLog.write(line, to: "hangs.log")
             }
         }
