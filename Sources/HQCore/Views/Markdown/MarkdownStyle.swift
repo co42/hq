@@ -69,7 +69,7 @@ enum MarkdownStyle {
         var titleLine: NSRange?
         let text = storage.string as NSString
         let body = lineHeight(.body), code = lineHeight(.code)
-        var inFence = false
+        var fences = MarkdownSyntax.Fences()
         var previous: Kind?
         var blanks: [NSRange] = []
         // A list item whose marker differs from the last one at its indent (`-` then `1.`) starts a new list: a block's gap.
@@ -104,11 +104,12 @@ enum MarkdownStyle {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             var kind: Kind
             var indent: CGFloat = 0
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                kind = inFence ? .fenceClose : .fenceOpen
-                inFence.toggle()
-            } else if inFence {
-                kind = .code
+            if let part = fences.line(line) {
+                kind = switch part {
+                case .open: .fenceOpen
+                case .code: .code
+                case .close: .fenceClose
+                }
             } else if trimmed.isEmpty {
                 blanks.append(enclosing)
                 return
@@ -118,7 +119,7 @@ enum MarkdownStyle {
                 if kind == .title { titleLine = enclosing }
             } else if rule.firstMatch(in: line, range: whole) != nil {
                 kind = .rule
-            } else if let marker = item.firstMatch(in: line, range: whole) {
+            } else if let marker = MarkdownSyntax.listItem.firstMatch(in: line, range: whole) {
                 kind = .item
                 indent = width((line as NSString).substring(to: NSMaxRange(marker.range)))
                 let depth = marker.range(at: 1).length
@@ -127,7 +128,7 @@ enum MarkdownStyle {
                 newList = markers[depth].map { $0 != sign } ?? false
                 markers[depth] = sign
                 markers = markers.filter { $0.key <= depth }
-            } else if let marker = quote.firstMatch(in: line, range: whole) {
+            } else if let marker = MarkdownSyntax.quote.firstMatch(in: line, range: whole) {
                 kind = marker.range(at: 2).length == 0 ? .quoteBlank : .quote
                 indent = width((line as NSString).substring(to: NSMaxRange(marker.range(at: 1))))
             } else if let previous, [.item, .itemText].contains(previous), blanks.isEmpty || line.hasPrefix("  ") {
@@ -171,20 +172,12 @@ enum MarkdownStyle {
     }
 
     static let headingLine = pattern(#"^(#{1,6}[ \t]+)(.*)$"#)
-    /// A list item's marker, its checkbox included: indent, marker, spaces, `[ ]`.
-    static let item = pattern(#"^([ \t]*)(?:([-*+])|(\d{1,9})([.)]))([ \t]+)(\[[ xX]\][ \t]+)?"#)
-    static let checkbox = pattern(#"^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(\[[ xX]\])"#)
-    static let doneItem = pattern(#"^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[xX]\][ \t]+(.*)$"#)
-    static let quote = pattern(#"^([ \t]*>[ \t]?)(.*)$"#)
     static let rule = pattern(#"^[ \t]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$"#)
     static let inlineCodeSpan = pattern(#"(`)([^`\n]+)(`)"#)
     static let strong = pattern(#"(\*\*|__)(?=\S)([^\n]*?\S)\1"#)
     static let emphasis = pattern(#"(?<![*_\w])([*_])(?=[^\s*_])([^\n*_]*?[^\s*_])\1(?![*_\w])"#)
     static let link = pattern(#"(\[)([^\]\n]+)(\]\([^)\s]*\))"#)
     static let wiki = pattern(#"(\[\[)([^\]\n]+)(\]\])"#)
-    static let highlight = pattern(#"(==)(?=\S)([^\n=]*?\S)(==)"#)
-    static let taskKey = pattern(#"(?<![\w\[/#:.=-])T-\d+\b(?![\]\w-])"#)
-    static let gitHubReference = Markdown.gitHubReference
     static let address = pattern(#"(?<![(<\w])https?://[^\s)>\]]+"#)
 
     /// Styles the whole text again: cheap enough on every keystroke for any note HQ keeps (a self-test times it). With
@@ -198,22 +191,11 @@ enum MarkdownStyle {
         guard text.length > 0 else { return }
         // Fenced code first: nothing else styles it.
         var fenced = IndexSet()
-        var fence: Int?
-        text.enumerateSubstrings(in: all, options: .byLines) { line, range, enclosing, _ in
-            let trimmed = (line ?? "").trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                storage.addAttributes([.font: code, .foregroundColor: Ink.quietMark.ns], range: range)
-                if let start = fence {
-                    fenced.insert(integersIn: start..<NSMaxRange(enclosing))
-                    fence = nil
-                } else {
-                    fence = enclosing.location
-                }
-            } else if fence != nil {
-                storage.addAttributes([.font: code, .foregroundColor: Ink.secondaryText.ns], range: range)
-            }
+        for (contents, enclosing, part) in MarkdownSyntax.fenceLines(text) {
+            guard let part else { continue }
+            fenced.insert(integersIn: enclosing.location..<NSMaxRange(enclosing))
+            storage.addAttributes([.font: code, .foregroundColor: part == .code ? Ink.secondaryText.ns : Ink.quietMark.ns], range: contents)
         }
-        if let start = fence { fenced.insert(integersIn: start..<text.length) }
         let titleLine = space(storage, title: title)
         func each(_ regex: NSRegularExpression, _ body: (NSTextCheckingResult) -> Void) {
             regex.enumerateMatches(in: storage.string, range: all) { match, _, _ in
@@ -236,13 +218,17 @@ enum MarkdownStyle {
             if level >= 5 { storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: line) }
             quiet(marks)
         }
-        each(item) { match in
-            let marker = NSRange(location: match.range(at: 1).location + match.range(at: 1).length,
-                                 length: NSMaxRange(match.range) - NSMaxRange(match.range(at: 1)))
+        each(MarkdownSyntax.listItem) { match in
+            let marker = NSRange(location: NSMaxRange(match.range(at: 1)), length: NSMaxRange(match.range(at: 5)) - NSMaxRange(match.range(at: 1)))
             storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: marker)
         }
-        each(doneItem) { match in storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: match.range(at: 1)) }
-        each(quote) { match in
+        // A box the viewer draws as a checkbox: one with words after it, also in a quote.
+        each(MarkdownSyntax.task) { match in
+            let box = match.range(at: 2)
+            storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: NSRange(location: box.location - 1, length: 3))
+            if text.substring(with: box) != " " { storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: match.range(at: 3)) }
+        }
+        each(MarkdownSyntax.quote) { match in
             quiet(match.range(at: 1))
             storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: match.range(at: 2))
         }
@@ -268,9 +254,9 @@ enum MarkdownStyle {
             quiet(match.range(at: 3))
         }
         each(address) { match in storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range) }
-        each(taskKey) { match in storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range) }
-        each(gitHubReference) { match in storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range) }
-        each(highlight) { match in
+        each(MarkdownSyntax.taskKey) { match in storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range) }
+        each(MarkdownSyntax.gitHubReference) { match in storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range) }
+        each(MarkdownSyntax.highlight) { match in
             storage.addAttribute(.backgroundColor, value: Ink.highlight.ns, range: match.range(at: 2))
             quiet(match.range(at: 1))
             quiet(match.range(at: 3))
@@ -281,15 +267,5 @@ enum MarkdownStyle {
             quiet(match.range(at: 1))
             quiet(match.range(at: 3))
         }
-    }
-
-    /// The line at a location is inside a code fence.
-    static func inFence(_ text: NSString, at location: Int) -> Bool {
-        var inside = false
-        text.enumerateSubstrings(in: NSRange(location: 0, length: min(location, text.length)), options: .byLines) { line, _, _, _ in
-            let trimmed = (line ?? "").trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") { inside.toggle() }
-        }
-        return inside
     }
 }

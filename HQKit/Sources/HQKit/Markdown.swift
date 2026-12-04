@@ -12,6 +12,12 @@ public indirect enum MarkdownBlock: Sendable, Equatable {
     /// The first row is the header.
     case table(alignments: [MarkdownAlignment], rows: [[AttributedString]])
     case rule
+    /// A paragraph that is only an image, `![alt](url)` or `![[picture.png]]`.
+    case image(url: URL, alt: String)
+    /// A paragraph that is only `![[Note]]`: the note, to open.
+    case embed(note: String)
+    /// An Obsidian callout, `> [!note] Title`: its kind's name, its title, `-` folded or `+` foldable, its blocks.
+    case callout(kind: String, title: String, fold: String, blocks: [MarkdownBlock])
 }
 
 public struct MarkdownListItem: Sendable, Equatable {
@@ -69,9 +75,35 @@ public enum Markdown {
                     return item
                 })
             case .quote(let inner): return .quote(number(inner, &counter))
+            case .callout(let kind, let title, let fold, let inner): return .callout(kind: kind, title: title, fold: fold, blocks: number(inner, &counter))
             default: return block
             }
         }
+    }
+
+    /// A paragraph that is one image alone, or `![[Note]]`.
+    static func picture(_ text: AttributedString) -> MarkdownBlock? {
+        let runs = text.runs.filter { !String(text[$0.range].characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard runs.count == 1, let url = runs[0].imageURL else { return nil }
+        if let name = noteName(url), !imageExtensions.contains((name as NSString).pathExtension.lowercased()) { return .embed(note: name) }
+        return .image(url: url, alt: String(text[runs[0].range].characters))
+    }
+
+    private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "tif", "tiff", "bmp"]
+
+    /// A quote whose first line is `[!kind] Title`: a callout, the rest of its text and blocks inside.
+    static func callout(_ blocks: [MarkdownBlock]) -> MarkdownBlock? {
+        guard case .paragraph(let text)? = blocks.first else { return nil }
+        let plain = String(text.characters)
+        let first = plain.prefix { $0 != "\n" }
+        guard let match = first.wholeMatch(of: /\[!(\w+)\]([+-]?)[ \t]*(.*)/) else { return nil }
+        var inside: [MarkdownBlock] = []
+        if first.count < plain.count {
+            let rest = AttributedString(text[text.characters.index(text.startIndex, offsetBy: first.count + 1)...])
+            if !String(rest.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { inside.append(picture(rest) ?? .paragraph(rest)) }
+        }
+        inside += blocks.dropFirst()
+        return .callout(kind: String(match.1), title: String(match.3), fold: String(match.2), blocks: inside)
     }
 
     /// The name of the note a `hq-note:` URL points to.
@@ -93,7 +125,7 @@ public enum Markdown {
     /// outside code, addresses and links.
     static func linkNotes(_ text: String) -> String {
         guard text.contains("[[") || text.contains("T-") || text.contains(/\/[\w.-]+#\d/) else { return text }
-        var fences = Fences()
+        var fences = MarkdownSyntax.Fences()
         return text.components(separatedBy: "\n").map { line in
             if fences.isCode(line) { return line }
             // Between backticks is code: only the even parts are text.
@@ -111,9 +143,9 @@ public enum Markdown {
                 var from = 0
                 func keys(_ range: NSRange) -> String {
                     let words = text.substring(with: range)
-                    let tasks = taskKey.stringByReplacingMatches(in: words, range: NSRange(location: 0, length: range.length),
+                    let tasks = MarkdownSyntax.taskKey.stringByReplacingMatches(in: words, range: NSRange(location: 0, length: range.length),
                                                                  withTemplate: "[T-$1](\(taskScheme):$1)")
-                    return gitHubReference.stringByReplacingMatches(in: tasks, range: NSRange(location: 0, length: (tasks as NSString).length),
+                    return MarkdownSyntax.gitHubReference.stringByReplacingMatches(in: tasks, range: NSRange(location: 0, length: (tasks as NSString).length),
                                                                     withTemplate: "[$1/$2#$3](https://github.com/$1/$2/issues/$3)")
                 }
                 for link in markdownLink.matches(in: notes, range: NSRange(location: 0, length: text.length)) {
@@ -130,34 +162,9 @@ public enum Markdown {
     /// A markdown link, `[words](address)`.
     private static let markdownLink = try! NSRegularExpression(pattern: #"!?\[[^\]\n]*\]\([^)\n]*\)"#)
 
-    /// `T-12` as a word: not in an address (`/T-12`), a link's words or address (`[T-12]`, `(…T-12)`), or another word.
-    private static let taskKey = try! NSRegularExpression(pattern: #"(?<![\w\[/#:.=-])T-(\d+)\b(?![\]\w-])"#)
-
-    /// `owner/repo#43` as a word: not in an address or a link's words or address. GitHub sends a PR's number on to its page.
-    public static let gitHubReference = try! NSRegularExpression(pattern: #"(?<![\w\[/#:.=@-])([A-Za-z0-9][A-Za-z0-9-]*)/([A-Za-z0-9._-]+)#(\d+)\b(?![\]\w-])"#)
-
-    /// The fence a line opens or closes (```` ``` ```` or `~~~`), else nil.
-    static func fence(_ trimmed: String) -> String? {
-        for mark in ["```", "~~~"] where trimmed.hasPrefix(mark) {
-            return String(trimmed.prefix { $0 == mark.first })
-        }
-        return nil
-    }
-
-    /// Follows code fences line by line.
-    struct Fences {
-        private var open: String?
-
-        /// True for a line in a code block, or one that opens or closes it.
-        mutating func isCode(_ line: String) -> Bool {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if let mark = open {
-                if trimmed.hasPrefix(mark) { open = nil }
-                return true
-            }
-            open = fence(trimmed)
-            return open != nil
-        }
+    /// A pattern's match in one line.
+    private static func match(_ pattern: NSRegularExpression, _ line: String) -> NSTextCheckingResult? {
+        pattern.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length))
     }
 
     // MARK: Task lists
@@ -180,9 +187,9 @@ public enum Markdown {
     /// the n-th checkbox the viewer draws.
     public static func taskLines(_ source: String) -> [Int] {
         var result: [Int] = []
-        var fences = Fences()
+        var fences = MarkdownSyntax.Fences()
         for (index, line) in source.components(separatedBy: "\n").enumerated() where !fences.isCode(line) {
-            if line.firstMatch(of: taskPattern) != nil { result.append(index) }
+            if match(MarkdownSyntax.task, line) != nil { result.append(index) }
         }
         return result
     }
@@ -193,10 +200,8 @@ public enum Markdown {
         guard tasks.indices.contains(index) else { return nil }
         var lines = source.components(separatedBy: "\n")
         let line = lines[tasks[index]]
-        guard let match = line.firstMatch(of: taskPattern) else { return nil }
-        let box = match.output.2
-        let mark = box == " " ? "x" : " "
-        lines[tasks[index]] = line.replacingCharacters(in: box.startIndex..<box.endIndex, with: mark)
+        guard let found = match(MarkdownSyntax.task, line), let box = Range(found.range(at: 2), in: line) else { return nil }
+        lines[tasks[index]] = line.replacingCharacters(in: box, with: line[box] == " " ? "x" : " ")
         return lines.joined(separator: "\n")
     }
 
@@ -209,7 +214,7 @@ public enum Markdown {
         guard all.count > limit else { return (source, 0) }
         // Each block's last line: a run of lines up to a blank one, a fence whole.
         var ends: [Int] = []
-        var fences = Fences()
+        var fences = MarkdownSyntax.Fences()
         var open = false
         for (index, line) in all.enumerated() {
             if fences.isCode(line) {
@@ -230,15 +235,16 @@ public enum Markdown {
             kept = Array(all[...last])
         } else {
             let first = all[0].trimmingCharacters(in: .whitespaces)
-            if let mark = fence(first) {
-                let close = all.dropFirst().firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix(mark) } ?? all.count - 1
+            if let mark = MarkdownSyntax.Fences.fence(first) {
+                var fences = MarkdownSyntax.Fences()
+                let close = all.indices.first { fences.line(all[$0]) == .close } ?? all.count - 1
                 if first.dropFirst(mark.count).trimmingCharacters(in: .whitespaces) == "mermaid" {
                     kept = Array(all[...close])
                 } else {
                     kept = Array(all[..<(limit - 1)]) + [mark]
                     closed = 1
                 }
-            } else if let item = all[1...limit].lastIndex(where: { $0.firstMatch(of: itemPattern) != nil }), all[0].firstMatch(of: itemPattern) != nil {
+            } else if let item = all[1...limit].lastIndex(where: { match(MarkdownSyntax.listItem, $0) != nil }), match(MarkdownSyntax.listItem, all[0]) != nil {
                 kept = Array(all[..<item])
             } else {
                 kept = Array(all[..<limit])
@@ -246,12 +252,6 @@ public enum Markdown {
         }
         return (kept.joined(separator: "\n"), max(all.count - (kept.count - closed), 0))
     }
-
-    /// A list item's first line.
-    nonisolated(unsafe) private static let itemPattern = /^\s*(?:[-*+]|\d+[.)])[ \t]/
-
-    /// `- [ ] text`, `1. [x] text`, also inside quotes; group 2 is the box's one character.
-    nonisolated(unsafe) private static let taskPattern = /^((?:\s*>)*\s*(?:[-*+]|\d+[.)])[ \t]+)\[([ xX])\][ \t]+\S/
 }
 
 /// One block while the runs are gathered: its kind, identity and children, or its text.
@@ -283,7 +283,7 @@ private final class Node {
             var start = 1
             if case .listItem(let ordinal) = children.first?.kind { start = ordinal }
             return .list(ordered: kind == .orderedList, start: start, items: children.map(\.item))
-        case .blockQuote: return .quote(blocks)
+        case .blockQuote: return Markdown.callout(blocks) ?? .quote(blocks)
         case .codeBlock(let language):
             var code = String(text.characters)
             if code.hasSuffix("\n") { code.removeLast() }
@@ -308,18 +308,18 @@ private final class Node {
         case .listItem: return item.blocks.first
         default:
             // A paragraph, or a block Foundation adds later: its text, or its children.
-            return children.isEmpty ? .paragraph(text) : blocks.first
+            return children.isEmpty ? Markdown.picture(text) ?? .paragraph(text) : blocks.first
         }
     }
 
-    /// A list item; a leading `[ ]` or `[x]` makes it a task.
+    /// A list item; a leading `[ ]` or `[x]` and a space or tab makes it a task.
     var item: MarkdownListItem {
         var blocks = blocks
         var checked: Bool?
         if case .paragraph(var first) = blocks.first {
             let head = String(first.characters.prefix(4))
-            if head == "[ ] " || head.lowercased() == "[x] " {
-                checked = head != "[ ] "
+            if head.count == 4, ["[ ]", "[x]", "[X]"].contains(head.prefix(3)), head.last == " " || head.last == "\t" {
+                checked = head.prefix(3) != "[ ]"
                 first.removeSubrange(first.startIndex..<first.index(first.startIndex, offsetByCharacters: 4))
                 blocks[0] = .paragraph(first)
             }

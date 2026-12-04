@@ -115,13 +115,9 @@ public enum PartialEdit {
     /// The headings outside code blocks: line, level, title.
     public static func headings(_ lines: [String]) -> [(line: Int, level: Int, title: String)] {
         var found: [(line: Int, level: Int, title: String)] = []
-        var fence: String?
-        for (index, line) in lines.enumerated() {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            for mark in ["```", "~~~"] where trimmed.hasPrefix(mark) {
-                fence = fence == nil ? mark : (fence == mark ? nil : fence)
-            }
-            guard fence == nil, !trimmed.hasPrefix("```"), !trimmed.hasPrefix("~~~"), let heading = heading(line) else { continue }
+        var fences = MarkdownSyntax.Fences()
+        for (index, line) in lines.enumerated() where !fences.isCode(line) {
+            guard let heading = heading(line) else { continue }
             found.append((index, heading.level, heading.title))
         }
         return found
@@ -165,8 +161,10 @@ public enum PartialEdit {
     public static func boxes(_ source: String) -> [Box] {
         let lines = source.components(separatedBy: "\n")
         return Markdown.taskLines(source).compactMap { index in
-            guard let match = lines[index].firstMatch(of: /^(?:\s*>)*\s*(?:[-*+]|\d+[.)])[ \t]+\[([ xX])\][ \t]+(.*)$/) else { return nil }
-            return Box(line: index, checked: match.output.1 != " ", text: String(match.output.2).trimmingCharacters(in: .whitespaces))
+            let line = lines[index]
+            guard let match = MarkdownSyntax.task.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+                  let box = Range(match.range(at: 2), in: line), let words = Range(match.range(at: 3), in: line) else { return nil }
+            return Box(line: index, checked: line[box] != " ", text: String(line[words]).trimmingCharacters(in: .whitespaces))
         }
     }
 
