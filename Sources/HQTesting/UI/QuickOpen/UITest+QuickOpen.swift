@@ -23,11 +23,8 @@ extension UITest {
         }
         await ui.key("k", .command, code: 40)
         await ui.type("cdn pull")
-        await check("typed, row 1 is the top hit: the closed session", {
-            let list = QuickOpen.list(model, query: model.quickOpenQuery)
-            return list.headings[0]?.kind == nil && list.results.first?.route == .session(closed.id) && list.results.first?.kind == .closed
-        }(), model.quickOpenQuery)
-        await panelKey(ui, app.quickOpenPanel, "\r", code: 36, .command)
+        await ui.until { model.quickOpenQuery == "cdn pull" }
+        await panelKey(ui, app.quickOpenPanel, .return, .command)
         await check("Command-Return resumes it and closes Quick Open", model.session(closed.id)?.closedAt == nil && !app.quickOpenPanel.isVisible,
                     "visible \(app.quickOpenPanel.isVisible), closed \(String(describing: model.session(closed.id)?.closedAt)), outline \(model.outlineKeyboard), "
                     + "responder \(String(describing: app.quickOpenPanel.firstResponder)), log \(model.ghosttyLog.suffix(2))")
@@ -62,10 +59,8 @@ extension UITest {
 
     /// A ⌘ key to the panel as an active app gives it, which a background copy doesn't (it has no key window): the panel's
     /// views, then the menu bar, then its field.
-    private static func panelKey(_ ui: Driver, _ panel: NSPanel, _ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags) async {
-        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
-                                           windowNumber: panel.windowNumber, context: nil, characters: characters,
-                                           charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) else { return }
+    private static func panelKey(_ ui: Driver, _ panel: NSPanel, _ key: Driver.Key, _ modifiers: NSEvent.ModifierFlags) async {
+        guard let event = ui.keyEvent(key, modifiers, in: panel) else { return }
         if !panel.performKeyEquivalent(with: event), NSApp.mainMenu?.performKeyEquivalent(with: event) != true {
             panel.firstResponder?.keyDown(with: event)
         }

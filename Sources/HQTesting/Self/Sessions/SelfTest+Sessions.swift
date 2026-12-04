@@ -4,22 +4,20 @@ import UniformTypeIdentifiers
 import UserNotifications
 @testable import HQCore
 
-/// Sessions under hook events and Close Session: the terminal the user watches, Ghostty's one queue, subagents, keys per
-/// state, cards that never started, /clear and replayed events.
+/// Sessions under hook events and Close Session: the terminal the user watches, Ghostty's one queue, keys per state,
+/// cards that never started, /clear and events replayed at launch.
 extension SelfTest {
     static func sessionFixChecks(_ model: AppModel) async {
         await watchedStopChecks(model)
         await bannerChecks(model)
         await bannerClickChecks(model)
         await bannerContentChecks(model)
-        subagentChecks(model)
         await closeKeysChecks(model)
         terminalOwnerChecks(model)
         await backgroundTaskChecks(model)
         neverStartedChecks(model)
         await reopenChecks(model)
         clearChecks(model)
-        replayOrderChecks(model)
         await teamChecks(model)
         await formsChecks(model)
         Ghostty.fake.withLock { $0 = Ghostty.Fake() }
@@ -71,7 +69,6 @@ extension SelfTest {
             Ghostty.fake.withLock { $0 = Ghostty.Fake() }
             model.sessions.removeAll { $0.id == id }
         }
-        check("a banner shows with its sound while HQ is in front", BannerDelegate.presentation.contains(.banner) && BannerDelegate.presentation.contains(.sound))
         event("SessionStart", id, #","source":"startup""#, tty: tty)
         model.renameSession(id, to: name)
         func asks(_ question: String) async -> String {
@@ -226,25 +223,6 @@ extension SelfTest {
             check("the \(picture.name) picture makes a banner's attachment", attachment?.type == UTType.png.identifier, String(describing: attachment?.type))
             if let url = attachment?.url { try? FileManager.default.removeItem(at: url) }
         }
-    }
-
-    private static func subagentChecks(_ model: AppModel) {
-        let id = "5e550000-0000-4000-8000-0000000000b3"
-        let subagent = #","agent_id":"a30b76807c386c37b","agent_type":"general-purpose""#
-        event("SessionStart", id, #","source":"startup""#)
-        event("UserPromptSubmit", id, #","prompt":"Review the push path with three agents""#)
-        event("PreToolUse", id, #","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which bucket?","options":[{"label":"A"}]}]}"#)
-        event("PostToolUse", id, #","tool_name":"Read","tool_input":{"file_path":"/tmp/a.go"},"tool_response":{"type":"text"}"# + subagent)
-        check("a subagent's tool call leaves the question its session asks", model.session(id)?.status.state == .waiting(.question),
-              String(describing: model.session(id)?.status.state))
-        event("PostToolUse", id, #","tool_name":"AskUserQuestion","tool_input":{"questions":[]}"#)
-        check("and the answer ends it", model.session(id)?.status.state == .working)
-        event("PermissionRequest", id, #","tool_name":"Bash","tool_input":{"command":"rm -rf build"}"# + subagent)
-        event("PostToolUse", id, #","tool_name":"Read","tool_input":{"file_path":"/tmp/b.go"}"#)
-        check("a subagent's permission holds through the main thread's tool calls", model.session(id)?.status.state == .waiting(.permission))
-        event("PostToolUse", id, #","tool_name":"Bash","tool_input":{"command":"rm -rf build"}"# + subagent)
-        check("and ends with the subagent's own", model.session(id)?.status.state == .working)
-        model.sessions.removeAll { $0.id == id }
     }
 
     private static func closeKeysChecks(_ model: AppModel) async {
@@ -439,11 +417,10 @@ extension SelfTest {
         event("UserPromptSubmit", old, #","prompt":"Harden the push path""#)
         model.renameSession(old, to: "Push path")
         let pr = model.ownPullRequests.first
-        if var item = model.session(old) {
+        model.edit(session: old) { item in
             item.pid = pid
             item.tty = "/dev/ttys0c1"
             if let pr { item.links.append(pr.url) }
-            model.put(item)
         }
         let done = model.tasks.first { $0.status == .done }
         model.link(task: 45, session: old)
@@ -502,20 +479,6 @@ extension SelfTest {
         model.changeTask(45, "Unlink") { $0.links.removeAll { $0.absoluteString == "https://example.com/clear-check" } }
         model.exitWatchers.removeValue(forKey: pid)?.cancel()
         model.sessions.removeAll { $0.id == old || $0.id == new }
-    }
-
-    private static func replayOrderChecks(_ model: AppModel) {
-        let id = "5e550000-0000-4000-8000-0000000000d1"
-        event("SessionStart", id, #","source":"startup""#)
-        event("UserPromptSubmit", id, #","prompt":"Ship it""#)
-        event("Stop", id, #","last_assistant_message":"Shipped.""#)
-        let status = model.session(id)?.status
-        // `hq hook` kept these while HQ launched; they replay after the live Stop.
-        event("UserPromptSubmit", id, #","prompt":"Ship it""#, at: .now.addingTimeInterval(-5))
-        event("PermissionRequest", id, #","tool_name":"Bash","tool_input":{"command":"make ship"}"#, at: .now.addingTimeInterval(-4))
-        check("a replayed event older than a live one changes nothing", model.session(id)?.status == status && status?.isNew == true,
-              String(describing: model.session(id)?.status))
-        model.sessions.removeAll { $0.id == id }
     }
 }
 

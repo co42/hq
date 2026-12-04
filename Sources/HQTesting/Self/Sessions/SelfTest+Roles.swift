@@ -10,12 +10,7 @@ extension SelfTest {
         let folder = vault.rolesDirectory
         func url(_ name: String) -> URL { folder.appending(path: "\(name).md") }
         func note(_ name: String) -> FrontMatter? { (try? String(contentsOf: url(name), encoding: .utf8)).map { FrontMatter($0) } }
-        func rescan() async {
-            for _ in 0..<150 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
-            model.rescanVault()
-            for _ in 0..<150 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
-        }
-        await rescan()
+        await vaultRead(model)
         let leader = RoleItem.defaults[0]
         check("Leader and Worker are written to hq/roles/ when missing, with their color, line and text",
               note("Leader")?.string("color") == "indigo" && note("Leader")?.string("line") == leader.line && note("Leader")?.body == leader.text + "\n"
@@ -25,13 +20,13 @@ extension SelfTest {
 
         // A note of the user's is a role; an edit in Obsidian reads again.
         try? "---\ncolor: pink\nline: Reviews one pull request.\naliases: [critic]\n---\nRead the diff.\n".write(to: url("Reviewer"), atomically: true, encoding: .utf8)
-        await rescan()
+        await vaultRead(model)
         await expect("a note in hq/roles/ is a role: its name, color, line and text",
                      model.role(named: "Reviewer").map { $0.color == .pink && $0.line == "Reviews one pull request." && $0.text == "Read the diff." && !$0.builtin } == true,
                      "\(String(describing: model.role(named: "Reviewer")))")
         try? "---\ncolor: pink\nline: Reviews one PR, never pushes.\naliases: [critic]\n---\nRead the diff.\n".write(to: url("Reviewer"), atomically: true, encoding: .utf8)
         try? FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(5)], ofItemAtPath: url("Reviewer").path)
-        await rescan()
+        await vaultRead(model)
         await expect("a role changed in Obsidian reads again", model.role(named: "Reviewer")?.line == "Reviews one PR, never pushes.")
 
         // Each change writes the note; HQ owns only color and line.
@@ -50,7 +45,7 @@ extension SelfTest {
         check("a rename renames the note and the role of the sessions that have it", note("Reviewer") == nil && note("Critic")?.list("aliases") == ["critic"]
               && model.role(named: "Reviewer") == nil && model.role(named: "Critic") != nil && model.session(reviewing)?.role == "Critic",
               "\(model.roles.map(\.name)) \(String(describing: model.session(reviewing)?.role))")
-        await rescan()
+        await vaultRead(model)
         check("a vault read after it finds the one note", model.roles.filter { ["reviewer", "critic"].contains($0.name.lowercased()) }.map(\.name) == ["Critic"],
               "\(model.roles.map(\.name))")
         await undoStep(model)
@@ -69,7 +64,7 @@ extension SelfTest {
         model.deleteRole("Reviewer")
         check("Delete moves the role's note to the Trash; its sessions keep the name, not the chip", note("Reviewer") == nil && model.role(named: "Reviewer") == nil
               && model.session(reviewing)?.role == "Reviewer")
-        await rescan()
+        await vaultRead(model)
         check("and a vault read doesn't bring it back", model.role(named: "Reviewer") == nil)
         model.undoManager?.undo()
         await expect("Undo brings the note back, with the chip", note("Reviewer")?.body == "Read the whole diff.\n" && model.role(named: "Reviewer") != nil)
@@ -88,7 +83,7 @@ extension SelfTest {
 
         // Written once: a shipped role the user deleted stays deleted.
         try? FileManager.default.removeItem(at: url("Worker"))
-        await rescan()
+        await vaultRead(model)
         model.writeShippedRoles()
         check("a shipped role is written once: deleted, it isn't written again", note("Worker") == nil && model.role(named: "Worker") == nil,
               "\(model.roles.map(\.name))")

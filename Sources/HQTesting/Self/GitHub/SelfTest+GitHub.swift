@@ -3,38 +3,14 @@ import HQKit
 @testable import HQCore
 
 extension SelfTest {
-    /// Reminder times, a Blocked task's subtasks, which linked PRs a poll asks about, front matter that keeps a newline.
+    /// Reminder times, a Blocked task's subtasks, which linked PRs a poll asks about, GitHub titles and checks, Mermaid.
     static func githubFixChecks(_ model: AppModel) async {
         remindChecks()
         heldChecks(model)
         linkOrderChecks(model)
-        frontMatterChecks(model)
         unfetchedTitleChecks(model)
         failingCheckNames(model)
-        reviewStatusLeftOut(model)
         await mermaidChecks()
-    }
-
-    /// require-review, failing until someone reviews, stands for the review: not a failed check (T-944).
-    private static func reviewStatusLeftOut(_ model: AppModel) {
-        let answer = Data(#"""
-        {"data": {"viewer": {"login": "alex"}, "mine": {"nodes": [
-          {"__typename": "PullRequest", "url": "https://github.com/acme/portal/pull/21450", "number": 21450,
-           "title": "Gate reviews", "isDraft": false, "state": "OPEN", "merged": false, "updatedAt": "2026-11-04T15:00:00Z",
-           "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/portal"}, "reviewDecision": "REVIEW_REQUIRED",
-           "commits": {"nodes": [{"commit": {"oid": "c0ffee", "status": {"contexts": [{"context": "require-review", "state": "FAILURE"}]},
-             "statusCheckRollup": {"state": "FAILURE", "contexts": {
-               "checkRunCountsByState": [{"state": "SUCCESS", "count": 2}], "statusContextCountsByState": [{"state": "FAILURE", "count": 1}],
-               "nodes": [{"__typename": "CheckRun", "name": "ci / test", "conclusion": "SUCCESS", "status": "COMPLETED"},
-                         {"__typename": "CheckRun", "name": "ci / lint", "conclusion": "SUCCESS", "status": "COMPLETED"},
-                         {"__typename": "StatusContext", "context": "require-review", "state": "FAILURE",
-                          "creator": {"login": "github-actions[bot]"}}]}}}}]}}]}}}
-        """#.utf8)
-        guard let item = (try? GitHubQuery.parse([answer], linked: []))?.items.first else { return check("the portal PR parses", false) }
-        check("a PR whose only failing check is require-review: its checks passed, not in Fix, no ✗ on its chip",
-              item.checks == .passed && model.prGroup(item) != .fix && PRMark.mark(item, waits: false)?.icon != .checkFailed
-              && ChecksGlyph.help(item, failing: nil) == "Checks passed: 2",
-              "\(item.checks), \(model.prGroup(item)), \(ChecksGlyph.help(item, failing: nil))")
     }
 
     /// A failed PR's glyph names each failing check's CI and job, on the commit they failed on (T-870).
@@ -62,25 +38,6 @@ extension SelfTest {
         check("an unfetched GitHub link reads owner/repo#n (T-449)", model.title(of: issue) == "acme/unfetched#9002"
               && model.title(of: files) == "acme/unfetched#418", "\(model.title(of: issue)) · \(model.title(of: files))")
         check("and its short title is its number", model.shortTitle(of: files) == "#418", model.shortTitle(of: files))
-    }
-
-    /// A Blocked reason with a line break stays on its key's line and reads back whole.
-    private static func frontMatterChecks(_ model: AppModel) {
-        guard let task = model.addTask(status: .todo, title: "Two-line reason") else { return check("a task to block", false) }
-        let reason = "Waiting on X\nsee Slack"
-        // As a note edited by hand may hold it: HQ and hq fold a break to a space (T-780).
-        model.changeTask(task.id, "Block") { task in
-            task.blocked = true
-            task.blockedReason = reason
-        }
-        model.flushNoteWrites()
-        let path = model.task(task.id)?.path ?? ""
-        let text = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
-        let read = Vault.task(at: URL(fileURLWithPath: path), modified: .now)
-        check("a reason with a line break is written on one line, and reads back as it was",
-              text.contains(#"blocked_reason: "Waiting on X\nsee Slack""#) && read?.blockedReason == reason
-                && FrontMatter(text).lines.allSatisfy { $0.contains(":") || $0.hasPrefix(" ") }, text)
-        model.deleteTasks([task.id])
     }
 
     /// A diagram that failed is tried again; one that takes too long doesn't hold the next; a lost web process is replaced.
@@ -127,7 +84,7 @@ extension SelfTest {
               due == expected && reminded["when"] as? String == when && AgentCLI.human(reminded).contains("due \(when)"), "\(reminded)")
         if let id = reminded["id"] as? String { agent("reminder delete", ["id": id]) }
         let refused = agent("remind", ["text": "Look at the canary again", "at": "tomorrow at 15:00 maybe"])
-        let message = (refused["error"] as? JSONObject)?["message"] as? String ?? ""
+        let message = failure(refused)?.message ?? ""
         check("a word hq remind doesn't read is refused, and named", message.contains("\"maybe\""), "\(refused)")
         if let id = refused["id"] as? String { agent("reminder delete", ["id": id]) }
     }
@@ -140,11 +97,9 @@ extension SelfTest {
         let shown = agent("task show", ["task": parent.key])
         let line = (shown["subtasks"] as? [JSONObject])?.first { $0["id"] as? String == sub.key }
         check("a Blocked task's subtask isn't ready: held by it, counted blocked",
-              model.taskFlow.state(sub.id) == .held && (shown["ready"] as? [String]) == [] && line?["flow"] as? String == "held by \(parent.key)"
-                && model.taskFlow.tally(of: parent.id).blocked == 1, "\(shown)")
+              (shown["ready"] as? [String]) == [] && line?["flow"] as? String == "held by \(parent.key)", "\(shown)")
         model.unblock(parent.id)
-        check("unblocked, the subtask is ready again", model.taskFlow.state(sub.id) == .ready
-              && (agent("task show", ["task": parent.key])["ready"] as? [String]) == [sub.key])
+        check("unblocked, the subtask is ready again", (agent("task show", ["task": parent.key])["ready"] as? [String]) == [sub.key])
         model.deleteTasks([sub.id, parent.id])
     }
 

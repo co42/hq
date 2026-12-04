@@ -35,7 +35,7 @@ extension SelfTest {
             lock(file.path, true)
             AppLog.expected.append("trash: \(file.path ?? "-") stayed")
             let failed = agent("file delete", ["file": file.id, "yes": "true"])
-            check("file delete fails when its note stays, and the file stays", (failed["error"] as? JSONObject)?["code"] as? String == "failed"
+            check("file delete fails when its note stays, and the file stays", failure(failed)?.code == "failed"
                   && model.file(file.id) != nil, "\(failed)")
             lock(file.path, false)
             model.deleteFile(file.id)

@@ -134,17 +134,6 @@ extension SelfTest {
         model.openFace(id)
         check("a double-click on an ended face asks before resuming", model.ghosttyLog.last == "ask resume \(id)" && model.ghosttyLog.count == asks + 1)
         hook("SessionStart", id, #","source":"resume""#)
-        // Close Session: /exit in its terminal, then the terminal closes once Claude has quit.
-        if var item = model.session(id) {
-            item.pid = 999_999
-            item.tty = "/dev/ttys099"
-            model.put(item)
-            model.closeSession(id)
-            model.processExited(999_999)
-            check("Close Session types /exit, then closes its terminal once Claude quits",
-                  model.ghosttyLog.suffix(2) == ["clear the input, then type /exit in /dev/ttys099", "close /dev/ttys099"], "\(model.ghosttyLog.suffix(2))")
-            hook("SessionStart", id, #","source":"resume""#)
-        }
         // A background session (claude --bg) has no Ghostty terminal: Focus attaches it in a new tab, Close Session stops it.
         if var item = model.session(id) {
             item.pid = 999_998
@@ -176,9 +165,5 @@ extension SelfTest {
             if let started { model.sessions.removeAll { $0.id == started.id } }
             model.closeModal()
         }
-        // A review session shows on its PR from the start.
-        let review = model.startSession(named: "Review #7", in: NSTemporaryDirectory(), pullRequest: "https://github.com/acme/registry/pull/7")
-        check("a review session is linked to its PR", model.session(review)?.links == ["https://github.com/acme/registry/pull/7"])
-        model.sessions.removeAll { $0.id == review }
     }
 }

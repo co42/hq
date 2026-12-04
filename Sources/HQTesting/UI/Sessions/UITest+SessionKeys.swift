@@ -140,7 +140,7 @@ extension UITest {
                     && order().firstIndex(of: rows[0]).map { order().indices.contains($0 + 1) && order()[$0 + 1] == lead } == true && undoName(model) == "Move Up",
                     "\(undoName(model)), \(order().map { $0.prefix(4) })")
         await endUndoGroup(model)
-        model.undoManager?.undo()
+        await ui.undo()
         await ui.until { model.session(rows[0])?.parent == lead }
 
         // The Session menu: the moves with their keys while the cards have the keyboard, and acting on the selected card.
@@ -157,13 +157,13 @@ extension UITest {
         }
         await check("meanwhile the Task menu, not opened, has no ⇧ arrow", taskArrows().isEmpty, taskArrows().joined(separator: ", "))
         // ⇧↑ in a text field after the outline had the keyboard: a key equivalent goes first, and no stale Task › Move Up takes it.
-        if let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator, let content = ui.window.contentView,
+        if let outline = ui.outline, let content = ui.window.contentView,
            let above = model.addTask(status: .todo, title: "Above"), let task = model.addTask(status: .todo, title: "Selected") {
             let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 200, height: 24))
             content.addSubview(field)
             defer { field.removeFromSuperview(); model.deleteTasks([above.id, task.id]) }
-            await ui.until { outline.row(forItem: coordinator.node(.task(task.id))) >= 0 }
-            outline.selectRowIndexes([outline.row(forItem: coordinator.node(.task(task.id)))], byExtendingSelection: false)
+            await ui.until { ui.row(task.id) >= 0 }
+            outline.selectRowIndexes([ui.row(task.id)], byExtendingSelection: false)
             ui.window.makeFirstResponder(outline)
             await ui.until { MenuState.shared.outlineKeyboard == .rows }
             ui.window.makeFirstResponder(field)
@@ -175,7 +175,7 @@ extension UITest {
             ui.window.makeFirstResponder(collection)
             grid.select(id)
         } else {
-            fail("a task row for ⇧↑ in a text field", "outline \(ui.find(TaskOutlineView.self) != nil), tasks \(model.taskTree.top().count)")
+            fail("a task row for ⇧↑ in a text field", "outline \(ui.outline != nil), tasks \(model.taskTree.top().count)")
         }
         await endUndoGroup(model)
         if let menu = sessionMenu(), let down = menu.items.firstIndex(where: { $0.title == "Move Down" }) { menu.performActionForItem(at: down) }
@@ -257,9 +257,8 @@ extension UITest {
 
     /// A press and release on the view the window would hand them to: the open team's card, else the grid under a card.
     private static func click(_ point: NSPoint, count: Int, _ ui: Driver, _ collection: NSCollectionView) async {
-        guard let hit = ui.hitView(point), let down = ui.mouseDown(point, clicks: count),
-              let up = NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                          windowNumber: ui.window.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 0) else { return }
+        guard let hit = ui.hitView(point), let down = ui.mouseEvent(.leftMouseDown, at: point, clicks: count),
+              let up = ui.mouseEvent(.leftMouseUp, at: point, clicks: count) else { return }
         let view: NSView = hit is TeamCardView ? hit : collection
         // A collection view tracks the press up to its release: the release waits in the queue.
         NSApp.postEvent(up, atStart: false)

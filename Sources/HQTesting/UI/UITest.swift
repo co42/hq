@@ -17,8 +17,42 @@ enum UITest {
     /// The views the test clicks, by name.
     static var anchors: [String: [WeakView]] { UIAnchors.anchors }
     static func ownProbes(in view: NSView) -> [String] { UIAnchors.ownProbes(in: view) }
-    /// The groups that run with motion, as the user sees it: cards slide and rows fade only then.
-    static let moving: Set<String> = ["storyFlow", "rowsLand"]
+    /// A group of checks: its name for UITEST_ONLY and the results, and how it runs.
+    struct UIGroup {
+        let name: String
+        /// With motion, as the user sees it: cards slide and rows fade only then.
+        var moving = false
+        /// Runs after the others in its copy, the higher the later: it leaves what no reset clears.
+        var last = 0
+        let run: @MainActor (AppModel, Driver) async -> Void
+
+        init(_ name: String, moving: Bool = false, last: Int = 0, _ run: @escaping @MainActor (AppModel, Driver) async -> Void) {
+            (self.name, self.moving, self.last, self.run) = (name, moving, last, run)
+        }
+    }
+
+    /// Every group, in the order a copy runs them. tools/uitest.sh reads their names here.
+    @MainActor static let groups: [UIGroup] = [
+        UIGroup("idle", idle), UIGroup("grid", grid), UIGroup("pageSelection", pageSelection), UIGroup("outlineKeys", outlineKeys),
+        UIGroup("outlineDrops", outlineDrops), UIGroup("outlineLooks", outlineLooks), UIGroup("modal", modal), UIGroup("performance", performance),
+        UIGroup("lateChecks", lateChecks), UIGroup("foldedParentOpens", foldedParentOpens), UIGroup("outlineHeight", outlineHeight),
+        UIGroup("disclosures", disclosures), UIGroup("singleSessionFace", singleSessionFace), UIGroup("prFaces", prFaces), UIGroup("newReminder", newReminder),
+        UIGroup("reminders", reminders), UIGroup("waitingFaces", waitingFaces), UIGroup("projectsButton", projectsButton), UIGroup("rowControls", rowControls),
+        UIGroup("typingKeepsRows", typingKeepsRows), UIGroup("menuBar", menuBar), UIGroup("copyAndRemind", copyAndRemind),
+        UIGroup("markdownEditing", markdownEditing), UIGroup("markdownWide", markdownWide), UIGroup("slackLinks", slackLinks), UIGroup("pageFixes", pageFixes),
+        UIGroup("look", look), UIGroup("headerHandOvers", headerHandOvers), UIGroup("rolesAndForms", rolesAndForms), UIGroup("modalEscape", modalEscape),
+        UIGroup("teams", teams), UIGroup("sessionDrags", sessionDrags), UIGroup("taskLinks", taskLinks), UIGroup("doingDays", doingDays),
+        UIGroup("archiveWindow", archiveWindow), UIGroup("quickOpenFocus", quickOpenFocus), UIGroup("answerForm", answerForm), UIGroup("answerScroll", answerScroll),
+        UIGroup("answerFace", answerFace), UIGroup("answerQuit", answerQuit), UIGroup("answerEscape", answerEscape), UIGroup("answerNext", answerNext),
+        UIGroup("answerOwn", answerOwn), UIGroup("webFind", webFind), UIGroup("fileFind", fileFind), UIGroup("webProcessEnds", webProcessEnds),
+        UIGroup("sectionOrder", sectionOrder), UIGroup("sessionRestarts", sessionRestarts),
+        UIGroup("reopenSessions", reopenSessions), UIGroup("rowsLand", moving: true, rowsLand), UIGroup("pointerPlates", pointerPlates),
+        UIGroup("severalTasks", severalTasks), UIGroup("textInView", textInView), UIGroup("editorHeight", editorHeight),
+        // Under load, the groups after it found rows outside their outline (T-807).
+        UIGroup("storyFlow", moving: true, last: 1, storyFlow),
+        // The drag session it starts through AppKit never ends in a test copy, and holds back alerts.
+        UIGroup("hoverPlates", last: 2, hoverPlates),
+    ].enumerated().sorted { ($0.element.last, $0.offset) < ($1.element.last, $1.offset) }.map(\.element)
     /// UITEST_VERBOSE=1: where each click lands.
     static let verbose = ProcessInfo.processInfo.environment["UITEST_VERBOSE"] == "1"
     private static var failures = 0
@@ -69,41 +103,11 @@ enum UITest {
             let only = ProcessInfo.processInfo.environment["UITEST_ONLY"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
             // UITEST_EXCEPT=a,b runs every other group: the shard that takes what no other names.
             let except = Set((ProcessInfo.processInfo.environment["UITEST_EXCEPT"] ?? "").split(separator: ",").map(String.init))
-            let groups: [(String, @MainActor (AppModel, Driver) async -> Void)] = [
-                ("idle", idle), ("grid", grid), ("pageSelection", pageSelection), ("outlineKeys", outlineKeys), ("outlineDrops", outlineDrops),
-                ("outlineLooks", outlineLooks), ("modal", modal), ("performance", performance), ("lateChecks", lateChecks),
-                ("foldedParentOpens", foldedParentOpens), ("outlineHeight", outlineHeight), ("disclosures", disclosures), ("singleSessionFace", singleSessionFace), ("prFaces", prFaces), ("newReminder", newReminder), ("reminders", reminders), ("waitingFaces", waitingFaces), ("projectsButton", projectsButton), ("rowControls", rowControls), ("typingKeepsRows", typingKeepsRows), ("menuBar", menuBar), ("copyAndRemind", copyAndRemind), ("markdownEditing", markdownEditing), ("markdownWide", markdownWide),
-                ("slackLinks", slackLinks),
-                ("pageFixes", pageFixes),
-                ("look", look), ("headerHandOvers", headerHandOvers),
-                ("rolesAndForms", rolesAndForms), ("modalEscape", modalEscape),
-                ("teams", teams),
-                ("sessionDrags", sessionDrags),
-                ("taskLinks", taskLinks),
-                ("doingDays", doingDays),
-                ("archiveWindow", archiveWindow),
-                ("quickOpenFocus", quickOpenFocus),
-                ("answerForm", answerForm),
-                ("answerScroll", answerScroll), ("answerFace", answerFace), ("answerQuit", answerQuit), ("answerEscape", answerEscape), ("answerNext", answerNext), ("answerOwn", answerOwn),
-                ("webFind", webFind), ("fileFind", fileFind), ("webProcessEnds", webProcessEnds),
-                ("sessionStarts", sessionStarts),
-                ("sectionOrder", sectionOrder),
-                ("sessionRestarts", sessionRestarts),
-                ("reopenSessions", reopenSessions),
-                // Last in its copy but for hoverPlates' last shard: under load, the groups after it found rows outside their outline (T-807).
-                ("storyFlow", storyFlow),
-                ("rowsLand", rowsLand),
-                // Last in its copy: the drag session it starts through AppKit never ends in a test copy, and holds back alerts.
-                ("hoverPlates", hoverPlates),
-                ("pointerPlates", pointerPlates),
-                ("severalTasks", severalTasks),
-                ("textInView", textInView),
-                ("editorHeight", editorHeight),
-            ]
             let still = Motion.still
-            for (name, run) in groups where only?.contains(name) ?? !except.contains(name) {
+            for entry in groups where only?.contains(entry.name) ?? !except.contains(entry.name) {
+                let (name, run) = (entry.name, entry.run)
                 let start = Date.now
-                Motion.still = still && !UITest.moving.contains(name)
+                Motion.still = still && !entry.moving
                 group = name
                 await scenario(model, ui)
                 let logged = AppLog.written["outline.log", default: 0]
@@ -162,23 +166,13 @@ enum UITest {
     /// Passes as soon as `ok` holds: it's asked again until it does, at most `within` seconds, so a check needs no
     /// sleep before it. A check that something did *not* happen holds at once: `settle()` before it.
     static func check(_ name: String, _ ok: @autoclosure () -> Bool, _ detail: @autoclosure () -> String = "", within seconds: Double = 2) async {
-        var passed = ok()
-        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        while !passed && Date.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-            passed = ok()
-        }
+        let passed = await Driver.poll(within: seconds) { ok() ? true : nil } != nil
         record(name, passed, passed ? "" : detail())
     }
 
     /// `check` for a condition that awaits, such as a web page's answer.
     static func check(_ name: String, _ detail: @autoclosure () -> String = "", within seconds: Double = 2, _ ok: () async -> Bool) async {
-        var passed = await ok()
-        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        while !passed && Date.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-            passed = await ok()
-        }
+        let passed = await Driver.poll(within: seconds) { await ok() ? true : nil } != nil
         record(name, passed, passed ? "" : detail())
     }
 
@@ -189,13 +183,7 @@ enum UITest {
 
     /// What a check needs, found within `seconds`: a lookup that finds nothing records one FAIL naming it.
     static func require<T>(_ what: String, within seconds: Double, _ find: () -> T?) async -> T? {
-        var found = find()
-        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        while found == nil && Date.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-            found = find()
-        }
-        return require(what, found)
+        require(what, await Driver.poll(within: seconds, find))
     }
 
     /// What a check needs, already looked up: nil records one FAIL naming it.

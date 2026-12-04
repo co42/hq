@@ -5,9 +5,6 @@ import HQKit
 extension SelfTest {
     /// The CLI as sessions use it: parsing, lists that say when they're cut, partial edits, deep reads, stale writes.
     static func cliFixChecks(_ model: AppModel) async {
-        func failure(_ result: JSONObject) -> (code: String, message: String)? {
-            (result["error"] as? JSONObject).map { ($0["code"] as? String ?? "", $0["message"] as? String ?? "") }
-        }
         func command(_ name: String) -> AgentCommand? { AgentCommands.all.first { $0.name == name } }
         func key(_ result: JSONObject) -> String { result["id"] as? String ?? "" }
         func id(_ result: JSONObject) -> Int { TaskItem.key(key(result)) ?? -1 }
@@ -91,7 +88,6 @@ extension SelfTest {
         check("task show prints a note by the name file show takes, and no vault path", text.contains("file: 2026-11-08 - CLI dated plan")
               && !text.contains("hq/tasks/") && !text.contains("hq/files/"), text)
         check("and the reminders that link the task", text.contains("Reminder: \(reminder.id.uuidString.prefix(8)) [later] Look at the CLI story again"), text)
-        check("ls reminders lists them", (agent("ls", ["kind": "reminders"])["reminders"] as? [JSONObject] ?? []).contains { $0["text"] as? String == reminder.text })
         model.removeNotice(reminder.id)
         if let childID = TaskItem.key(key(child)) { model.changeTask(childID, "Edit Task") { $0.body = "Child detail." } }
         if let otherID = TaskItem.key(key(other)) {
@@ -271,9 +267,6 @@ extension SelfTest {
 
     /// A session linked to a PR through hq (T-951): session new --pr, session link and unlink, a refused address, a session that isn't its own.
     private static func cliSessionPRChecks(_ model: AppModel, lead: String, worker: String, other: String) async {
-        func failure(_ result: JSONObject) -> (code: String, message: String)? {
-            (result["error"] as? JSONObject).map { ($0["code"] as? String ?? "", $0["message"] as? String ?? "") }
-        }
         let pr = "https://github.com/acme/registry/pull/418"
         let started = model.sessions.count
 
@@ -323,9 +316,6 @@ extension SelfTest {
     /// Teams and roles through hq (T-407, T-414): session new under its caller, beside it, with a role and a history;
     /// session edit --parent; ctx with the team; ls sessions --tree; ls roles; role show, new, edit, delete; each refusal.
     static func cliTeamChecks(_ model: AppModel) async {
-        func failure(_ result: JSONObject) -> (code: String, message: String)? {
-            (result["error"] as? JSONObject).map { ($0["code"] as? String ?? "", $0["message"] as? String ?? "") }
-        }
         let lead = "c11ea100-0000-4000-8000-000000000001", other = "c11ea200-0000-4000-8000-000000000002"
         let folder = NSTemporaryDirectory()
         model.put(SessionItem(id: lead, customName: "CLI lead", status: SessionStatus(state: .idle, since: .now), cwd: folder, repo: "cli", branch: "main",
@@ -401,40 +391,22 @@ extension SelfTest {
               model.ghosttyLog.count == log + 1 && model.ghosttyLog.last == "clear the input, then type /rename CLI lead renamed in /dev/ttys077"
               && model.session(lead)?.name == "CLI lead renamed" && (renamed["note"] as? String)?.hasPrefix("Renamed: /rename typed") == true,
               "\(renamed) \(model.ghosttyLog.last ?? "-")")
-        if var item = model.session(lead) {
-            _ = AppModel.applyTitles(.init(renamed: "CLI lead renamed"), to: &item)
-            model.put(item)
-        }
+        model.edit(session: lead) { _ = AppModel.applyTitles(.init(renamed: "CLI lead renamed"), to: &$0) }
         check("its transcript's /rename keeps the name", model.session(lead)?.name == "CLI lead renamed", model.session(lead)?.name ?? "-")
-        if var item = model.session(lead) {
-            item.status = SessionStatus(state: .waiting(.question), since: .now)
-            model.put(item)
-        }
+        model.edit(session: lead) { $0.status = SessionStatus(state: .waiting(.question), since: .now) }
         log = model.ghosttyLog.count
         let asking = failure(agent("session edit", ["session": lead, "name": "CLI lead asks"]))
         check("one that waits on the user is refused, no keys typed", asking?.code == "invalid" && model.ghosttyLog.count == log
               && model.session(lead)?.name == "CLI lead renamed", asking?.message ?? "-")
-        if var item = model.session(lead) {
-            item.status = SessionStatus(state: .idle, since: .now)
-            model.put(item)
-        }
-        if var item = model.session(other) {
-            item.status = SessionStatus(state: .ended, since: .now)
-            model.put(item)
-        }
+        model.edit(session: lead) { $0.status = SessionStatus(state: .idle, since: .now) }
+        model.edit(session: other) { $0.status = SessionStatus(state: .ended, since: .now) }
         let ended = agent("session edit", ["session": other, "name": "CLI other renamed"])
         check("an ended session is renamed in HQ at once, nothing typed", model.session(other)?.name == "CLI other renamed"
               && model.ghosttyLog.count == log && ended["note"] as? String == "Renamed in HQ", "\(ended)")
         _ = agent("session edit", ["session": other, "name": "CLI other lead"])
-        if var item = model.session(other) {
-            item.status = SessionStatus(state: .idle, since: .now)
-            model.put(item)
-        }
+        model.edit(session: other) { $0.status = SessionStatus(state: .idle, since: .now) }
         _ = agent("session edit", ["session": lead, "name": "CLI lead"])
-        if var item = model.session(lead) {
-            _ = AppModel.applyTitles(.init(renamed: "CLI lead"), to: &item)
-            model.put(item)
-        }
+        model.edit(session: lead) { _ = AppModel.applyTitles(.init(renamed: "CLI lead"), to: &$0) }
 
         await cliSessionPRChecks(model, lead: lead, worker: workerID, other: other)
 

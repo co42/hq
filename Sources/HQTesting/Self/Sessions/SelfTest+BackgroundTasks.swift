@@ -66,10 +66,7 @@ extension SelfTest {
         // Restart Session asks the same.
         let leads = transcript + ".lead"
         try? (launches.joined(separator: "\n") + "\n").write(toFile: leads, atomically: true, encoding: .utf8)
-        if var item = model.session(lead) {
-            item.transcriptPath = leads
-            model.put(item)
-        }
+        model.edit(session: lead) { $0.transcriptPath = leads }
         model.readSessionFiles(lead, transcript: leads)
         await expect("its lead counts the same transcript's tasks", model.runningBackgroundTasks(lead) == 2)
         model.restartSession(lead)
@@ -79,30 +76,23 @@ extension SelfTest {
         await expect("Restart Anyway types /exit, then 1", model.ghosttyLog.suffix(2) == ["restart: clear the input, then type /exit in /dev/ttys071",
                                                                                        "press 1 in /dev/ttys071"], "\(model.ghosttyLog.suffix(2))")
         model.sessionRestarts[999_701] = nil
-        if var item = model.session(lead) {
-            item.restarting = false
-            model.put(item)
-        }
+        model.edit(session: lead) { $0.restarting = false }
 
         // hq session close: refused with the count, --force closes it; the net from hq presses Esc and says so.
-        if var item = model.session(worker) {
+        model.edit(session: worker) { item in
             item.status = SessionStatus(state: .idle, since: .now)
             item.pid = 999_702
             item.closedAt = nil
-            model.put(item)
         }
         model.readSessionFiles(worker, transcript: transcript)
         await expect("a resumed session reads on from where its Claude quit: what it stopped isn't running", model.backgroundTasks[worker] == 0)
         try? (launches[0] + "\n").write(toFile: transcript + ".2", atomically: true, encoding: .utf8)
-        if var item = model.session(worker) {
-            item.transcriptPath = transcript + ".2"
-            model.put(item)
-        }
+        model.edit(session: worker) { $0.transcriptPath = transcript + ".2" }
         model.readSessionFiles(worker, transcript: transcript + ".2")
         await expect("and counts what it starts", model.runningBackgroundTasks(worker) == 1)
         log = model.ghosttyLog.count
         let refused = agent("session close", ["session": String(worker.prefix(8)), "_session": lead])
-        let message = (refused["error"] as? JSONObject)?["message"] as? String ?? ""
+        let message = failure(refused)?.message ?? ""
         check("hq session close refuses one with background tasks, with the count and --force, and types nothing",
               message == "“T-12 Worker” (\(worker.prefix(8))) has 1 background task running: closing it stops it. hq session close \(worker.prefix(8)) --force closes it anyway"
               && model.ghosttyLog.count == log, message)
@@ -121,10 +111,7 @@ extension SelfTest {
         check("session show says so: what the waiting command reads", shown["keptRunning"] as? Bool == true, "\(shown)")
 
         // Close Team: one question for all, naming the ones with background tasks; each closes as if forced.
-        if var item = model.session(lead) {
-            item.restarting = false
-            model.put(item)
-        }
+        model.edit(session: lead) { $0.restarting = false }
         log = model.ghosttyLog.count
         model.closeTeam(lead)
         check("Close Team asks once, naming the one with background tasks",

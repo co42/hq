@@ -21,7 +21,6 @@ extension UITest {
             let point = ui.anchor("pr-face:\(pr.number)")
             let hit = point.flatMap { ui.hitView($0) }
             await ui.click(point)
-            await ui.settle(0.3)
             shown?.menu.update()
             let titles = shown?.menu.items.first { $0.title == "Start" }?.submenu?.items.map(\.title) ?? []
             await check("a click on a PR's face in \(group) shows its session's menu under the face, not Start Session",
@@ -29,7 +28,7 @@ extension UITest {
                   "shown \(shown?.id ?? "-"), first \(first ?? "-"), hit \(hit.map { String(describing: type(of: $0)) } ?? "-"), \(String(describing: model.modal))")
             await check("its menu starts another session on the PR", titles.contains { $0.hasPrefix("Another Session on \(pr.reference)") },
                   titles.joined(separator: ", "))
-            if model.modal != nil { model.closeModal(); await ui.settle(0.5) }
+            if model.modal != nil { await ui.closeModal() }
             if var item = model.session(ended.id) { item.links.removeAll { $0 == pr.url }; model.put(item) }
         }
     }

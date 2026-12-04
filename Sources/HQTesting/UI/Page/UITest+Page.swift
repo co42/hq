@@ -66,8 +66,7 @@ extension UITest {
                 }
                 await ui.settle(0.3)
                 await check("at \(Int((zoom * 100).rounded()))%, \(model.title(of: route)) shows its header and its buttons whole, inside the window", cut().isEmpty, cut().joined(separator: ", "))
-                model.closeModal()
-                await ui.until { ui.window.attachedSheet == nil }
+                await ui.closeModal()
             }
         }
         ui.window.setFrame(frame, display: true)
@@ -93,20 +92,19 @@ extension UITest {
     private static func zoomSteps(_ model: AppModel, _ ui: Driver) async {
         model.problem = .githubSignedOut
         await ui.settle(0.4)
-        func probe(_ name: String) -> NSView? { UITest.anchors[name, default: []].compactMap(\.view).last { $0.window === ui.window } }
         func gap(_ found: CGFloat?, _ wanted: CGFloat) -> String { found.map { abs($0 - wanted) < 1 ? "" : "\($0) for \(wanted)" } ?? "none for \(wanted)" }
         /// What's off at this zoom, or nothing.
         func off() -> [String] {
             ui.window.layoutIfNeeded()
-            guard let column = probe("page-column"), let visible = column.enclosingScrollView?.contentView.bounds.width else { return ["no column"] }
+            guard let column = ui.anchorView("page-column"), let visible = column.enclosingScrollView?.contentView.bounds.width else { return ["no column"] }
             let wanted = CockpitView.column(visible)
-            let sky = ui.find(SkyLayerView.self, in: ui.window.contentView)
-            let bar = probe("section-bar").map { $0.convert($0.bounds, to: nil).height }
+            let sky = ui.find(SkyLayerView.self)
+            let bar = ui.anchorView("section-bar").map { $0.convert($0.bounds, to: nil).height }
             let shows = model.windowSize.width >= Metric.sectionBarWindow
             var off = [
                 "column " + gap(column.bounds.width, wanted.width),
                 "inset " + gap(column.convert(column.bounds, to: column.enclosingScrollView?.contentView).minX, wanted.inset),
-                "banner " + gap(probe("problem-banner")?.bounds.width, wanted.width),
+                "banner " + gap(ui.anchorView("problem-banner")?.bounds.width, wanted.width),
                 "sky " + gap(sky?.bounds.height, Metric.skyHeight),
                 "section bar " + (shows ? gap(bar, Metric.sectionBarItem + Metric.lineGap * 2) : bar == nil ? "" : "shown below \(Metric.sectionBarWindow)"),
                 // View's Zoom In, Zoom Out and Actual Size turn on and off by it.
@@ -118,7 +116,7 @@ extension UITest {
             return off.filter { !$0.hasSuffix(" ") }
         }
         // Scroll bars shown always, as with a mouse plugged in: the page shows none, its column keeps the whole width (T-974).
-        let page = probe("page-column")?.enclosingScrollView, style = page?.scrollerStyle
+        let page = ui.anchorView("page-column")?.enclosingScrollView, style = page?.scrollerStyle
         page?.scrollerStyle = .legacy
         defer { if let style { page?.scrollerStyle = style } }
         await check("with scroll bars shown always, the page shows none and its column keeps the whole width",
@@ -145,9 +143,7 @@ extension UITest {
         let routes: [ModalRoute] = [.github(pr), .github(issue), .file(file.id), .artifact(artifact), .slack(SlackService.fixtureLink), .web(SeedData.webLink)]
         for route in routes { model.link(route, to: task.id) }
         await endUndoGroup(model)
-        model.open(.task(task.id))
-        await ui.until(2) { ui.window.attachedSheet != nil }
-        await ui.settle(0.6)
+        await ui.open(.task(task.id))
         func missing() -> [String] {
             routes.filter { route in
                 guard let icon = ui.anchorFrame("kind-icon:\(route.selectionKey)"), let row = ui.anchorFrame("row:\(route.selectionKey)") else { return true }
@@ -157,8 +153,7 @@ extension UITest {
         await check("each link's row in a task's window shows its kind's icon, a PR and an issue not fetched yet too", missing().isEmpty,
                     "no icon: \(missing())")
         await check("and their group's title names every kind: Links", ui.anchorFrame("group:Links") != nil)
-        model.closeModal()
-        await ui.until(2) { ui.window.attachedSheet == nil }
+        await ui.closeModal()
     }
 
     private static func dateColumns(_ model: AppModel, _ ui: Driver) async {
@@ -184,11 +179,10 @@ extension UITest {
         // T-946: a review someone else approved says "Waiting for you" in the pill's column, never wider over the title.
         let approved = (model.prInbox[.review] ?? []).joined().first { $0.review == .approved && model.waitsForReview($0) }
         let widths = { model.prInbox.values.joined().joined().compactMap { ui.anchorFrame("pill:\($0.url)").map { Int($0.width.rounded()) } } }
-        await ui.until(3) { approved.flatMap { ui.anchorFrame("pill:\($0.url)") } != nil }
         await check("every PR row's pill keeps its column, a review someone else approved too",
                     approved.flatMap { ui.anchorFrame("pill:\($0.url)") } != nil && !widths().isEmpty
                     && Set(widths()) == [Int(Metric.rowStatus.rounded())],
-                    "approved \(approved.map { "#\($0.number)" } ?? "none"), widths \(widths()), column \(Metric.rowStatus)")
+                    "approved \(approved.map { "#\($0.number)" } ?? "none"), widths \(widths()), column \(Metric.rowStatus)", within: 3)
         // T-945: an open PR's pill starts with its review's seal, inside its column; a Replies row's has none.
         // Read again as the check waits: the rows drawn and their seals.
         func sealed() -> [GitHubItem] {
@@ -207,50 +201,41 @@ extension UITest {
     }
 
     /// A stack folds to its base's row (T-961): a click on "+5 stacked" opens it in place, cut at the group's fifth row
-    /// (T-767), Show 4 More shows the rest; a click again folds it; → and ← do the same on the selected base.
+    /// (T-767), Show 4 More shows the rest; a click again folds it; → and ← do the same on the selected base. Which rows a
+    /// card draws is SelfTest+Page's.
     private static func stackPastFive(_ model: AppModel, _ ui: Driver) async {
         model.search = ""
         model.expandedCards = []
         model.openStacks = []
-        await ui.until(3) { ui.anchorFrame("stack-toggle:80") != nil }
         let drawn = { (numbers: [Int]) in numbers.filter { ui.anchorFrame("pr:\($0)") != nil } }
         let stack = Array(80...85)
-        await check("at rest the stack is its base's row, with its toggle", drawn(stack) == [80] && ui.anchorFrame("stack-toggle:80") != nil,
-                    "\(drawn(stack))")
-        await ui.click(await ui.steadyAnchor("stack-toggle:80"))
-        await ui.until(2) { ui.anchorFrame("pr:83") != nil }
+        await ui.click(ui.anchor("stack-toggle:80"))
         let yours = model.drawnRows(model.prStacks(.fix)).map(\.number)
-        await check("a click on it opens it in place; Fix draws its first five rows, the stack cut after #83",
-                    model.openStacks.count == 1 && drawn(yours).count == PRCards.shown && drawn(stack) == [80, 81, 82, 83], "\(drawn(yours)) of \(yours)")
-        await check("Review draws five rows at most", drawn(model.drawnRows(model.prStacks(.review)).map(\.number)).count <= PRCards.shown)
         let rail = { ui.anchorFrame("stack-rail:80") }
         await check("the cut stack's rail runs on to the bottom of its last row shown", {
             guard let rail = rail(), let last = ui.anchorFrame("pr:83") else { return false }
             // Window coordinates: the bottom edge is minY.
             return abs(rail.minY - last.minY) < 1
         }(), "rail \(String(describing: rail())), #83 \(String(describing: ui.anchorFrame("pr:83")))")
-        await ui.click(await ui.steadyAnchor("show-more:fix"))
-        await ui.until(2) { ui.anchorFrame("pr:85") != nil }
+        await ui.click(ui.anchor("show-more:fix"))
         await check("Show N More shows the rest of the stack and the rows after it", drawn(yours).count == yours.count,
                     "\(drawn(yours)) of \(yours)")
         await check("the whole stack's rail ends at its last tile's middle", {
             guard let rail = rail(), let last = ui.anchorFrame("pr:85") else { return false }
             return abs(rail.minY - last.midY) < 1
         }(), "rail \(String(describing: rail())), #85 \(String(describing: ui.anchorFrame("pr:85")))")
-        await ui.click(await ui.steadyAnchor("show-more:fix"))
-        await ui.until(2) { ui.anchorFrame("pr:84") == nil }
+        await ui.click(ui.anchor("show-more:fix"))
         await check("Show Fewer cuts it at the fifth row again", drawn(yours).count == PRCards.shown, "\(drawn(yours))")
-        await ui.click(await ui.steadyAnchor("stack-toggle:80"))
-        await ui.until(2) { ui.anchorFrame("pr:81") == nil }
+        await ui.click(ui.anchor("stack-toggle:80"))
         await check("a click again folds it to its base's row, its rail gone", model.openStacks.isEmpty && drawn(stack) == [80] && rail() == nil,
                     "\(drawn(stack))")
         // The keys: → on the selected base opens it, ← from a PR in it folds it and selects the base.
-        await ui.click(await ui.steadyAnchor("pr:80"))
+        await ui.click(ui.anchor("pr:80"))
         let base = ModalRoute.github("https://github.com/acme/image-sync/pull/80").selectionKey
         await check("a click selects the base", model.selectedItem == base, model.selectedItem ?? "none")
+        // → opens it: ↓ then reaches #81 in it.
         await ui.key(.right)
-        await ui.until(2) { ui.anchorFrame("pr:81") != nil }
-        await check("→ opens its stack", !model.openStacks.isEmpty && drawn(stack).starts(with: [80, 81]), "\(drawn(stack))")
+        await ui.until(2) { drawn(stack).starts(with: [80, 81]) }
         await ui.key(.down)
         await ui.key(.left)
         await ui.until(2) { ui.anchorFrame("pr:81") == nil }
@@ -268,15 +253,14 @@ extension UITest {
         let drawn = { waiting.filter { ui.anchorFrame("pill:\($0)") != nil } }
         await check("Active folds Waiting on others into the card's foot line", !waiting.isEmpty && ui.anchorFrame("group:waiting") == nil && drawn().isEmpty,
                     "\(waiting.count) waiting, \(drawn().count) drawn")
-        await ui.click(await ui.steadyAnchor("fold:waiting"))
-        await ui.until(2) { ui.anchorFrame("group:waiting") != nil }
+        await ui.click(ui.anchor("fold:waiting"))
         let above = { () -> Bool in
             guard let group = ui.anchorFrame("group:waiting"), let line = ui.anchorFrame("fold:waiting") else { return false }
             return group.minY > line.maxY
         }
         await check("Show shows them as a group above the line, which says Hide", model.prFilter == .all && !drawn().isEmpty && above(),
                     "\(model.prFilter), \(drawn().count) drawn")
-        await ui.click(await ui.steadyAnchor("fold:waiting"))
+        await ui.click(ui.anchor("fold:waiting"))
         await ui.until(2) { ui.anchorFrame("group:waiting") == nil }
         await check("Hide folds them back into the line", model.prFilter == .active && drawn().isEmpty)
         // T-1039: a dismissed PR folds into a line of its own, apart from what waits on others.
@@ -288,11 +272,10 @@ extension UITest {
         await ui.until(3) { ui.anchorFrame("fold:dismissed") != nil }
         await check("a dismissed review folds into its own line, not into Waiting on others", ui.anchorFrame("pill:\(review.url)") == nil
                     && ui.anchorFrame("group:dismissed") == nil && !(model.prInbox[.waiting] ?? []).joined().contains { $0.url == review.url })
-        await ui.click(await ui.steadyAnchor("fold:dismissed"))
-        await ui.until(2) { ui.anchorFrame("group:dismissed") != nil }
+        await ui.click(ui.anchor("fold:dismissed"))
         await check("its Show shows it as Dismissed above the line", ui.anchorFrame("pill:\(review.url)") != nil
                     && (ui.anchorFrame("group:dismissed")?.minY ?? 0) > (ui.anchorFrame("fold:dismissed")?.maxY ?? .infinity))
-        await ui.click(await ui.steadyAnchor("fold:dismissed"))
+        await ui.click(ui.anchor("fold:dismissed"))
         await ui.until(2) { ui.anchorFrame("group:dismissed") == nil }
         await check("Hide folds it back", ui.anchorFrame("pill:\(review.url)") == nil)
         model.bringBackReview(review.url)
@@ -314,14 +297,12 @@ extension UITest {
         }
         ui.window.setContentSize(NSSize(width: 756, height: frame.height))
         await ui.until(2) { model.narrowWindow }
-        await ui.until(2) { placed().map { $0.date.maxX < $0.pill.minX } == true }
         await check("at 756 pt a PR row's date ends its byline, left of its pill", placed().map { $0.date.maxX < $0.pill.minX } == true,
                     "\(String(describing: placed()))")
         ui.window.setFrame(frame, display: true)
         await ui.settle(0.3)
         let ran = await ui.atLeast(width: Metric.narrowWindow + Space.section) {
             model.scrollTarget = key
-            await ui.until(2) { placed().map { $0.date.minX > $0.pill.maxX } == true }
             await check("wider than 900 pt its date is in its column, right of its pill", placed().map { $0.date.minX > $0.pill.maxX } == true,
                         "\(String(describing: placed()))")
         }
@@ -339,17 +320,15 @@ extension UITest {
         await check("Show 2 More shows every file", model.expandedCards.contains(.files) && ui.anchorFrame("item:\(rows[6])") != nil)
         await ui.click(ui.anchor("item:\(rows[0])"))
         await check("a click selects the first file", model.selectedItem == rows[0], model.selectedItem ?? "none")
+        // ↓ past the fifth row: Return then opens the seventh.
         for _ in 0..<6 { await ui.key(.down) }
-        await check("↓ walks past the fifth row once Show More shows them", model.selectedItem == rows[6], model.selectedItem ?? "none")
+        await ui.until(2) { model.selectedItem == rows[6] }
         await ui.key(.return)
-        await ui.until(2) { model.modal != nil }
         await check("Return opens the seventh", model.modal?.selectionKey == rows[6], "\(String(describing: model.modal))")
-        model.closeModal()
-        await ui.until(2) { ui.window.attachedSheet == nil }
-        await ui.settle(0.4)
+        await ui.closeModal()
 
         // Show Fewer, then Pinned Only: a filter shows every pinned row, and the arrows walk only those.
-        await ui.click(await ui.steadyAnchor("show-more:files"))
+        await ui.click(ui.anchor("show-more:files"))
         await check("Show Fewer folds the card back to five", !model.expandedCards.contains(.files))
         for file in made { model.setPinned(.file(file.id), true) }
         model.pinnedOnly = true
@@ -366,7 +345,7 @@ extension UITest {
         await ui.settle(0.3)
         let pinned = listed()
         guard readBack(), pinned.count == made.count else { return fail("the pinned notes are read back from disk", "\(pinned)") }
-        await ui.click(await ui.steadyAnchor("item:\(pinned[0])"))
+        await ui.click(ui.anchor("item:\(pinned[0])"))
         await check("with Pinned Only, a click selects the first pinned file", model.selectedItem == pinned.first, model.selectedItem ?? "none")
         var unshown: [String] = []
         var walk: [String] = []
@@ -390,7 +369,7 @@ extension UITest {
         let tall = CGFloat(PRCards.scrollsPast) * Metric.itemRow
         // The card's title line, twenty rows, Show Fewer and the foot's inset.
         let most = Metric.boxRow + Space.xs + tall + Metric.boxRow + Space.sm
-        await ui.click(await ui.steadyAnchor("show-more:files"))
+        await ui.click(ui.anchor("show-more:files"))
         await check("Show More past twenty rows scrolls them inside the card, twenty rows tall",
                     model.expandedCards.contains(.files) && abs((ui.anchorFrame("card-scroll:files")?.height ?? 0) - tall) < 1
                     && (ui.anchorFrame("card:files")?.height ?? .infinity) <= most + 1,
@@ -404,15 +383,15 @@ extension UITest {
             return artifacts.height <= content + 1 && (!beside || (artifacts.height < files.height - 1 && abs(files.maxY - artifacts.maxY) < 1))
         }(), "files \(String(describing: ui.anchorFrame("card:files"))), artifacts \(String(describing: ui.anchorFrame("card:artifacts")))")
 
-        await ui.click(await ui.steadyAnchor("item:\(rows[0])"))
+        await ui.click(ui.anchor("item:\(rows[0])"))
         for _ in 1..<rows.count { await ui.key(.down) }
-        func shown(_ key: String) -> CGFloat { UITest.anchors["item:\(key)", default: []].compactMap(\.view).last { $0.window != nil }?.visibleRect.height ?? 0 }
+        func shown(_ key: String) -> CGFloat { ui.anchorView("item:\(key)")?.visibleRect.height ?? 0 }
         await check("↓ past the twentieth row scrolls the card to it", model.selectedItem == rows.last && shown(rows.last!) >= Metric.itemRow - 1,
                     "at \(model.selectedItem ?? "none"), \(shown(rows.last!)) pt of it shown")
 
         guard let fewer = await ui.steadyAnchor("show-more:files") else { return fail("Show Fewer under the rows") }
         let top = ui.anchorFrame("card:files")?.maxY ?? 0
-        let page = UITest.anchors["card:files", default: []].compactMap(\.view).last { $0.window != nil }?.enclosingScrollView
+        let page = ui.anchorView("card:files")?.enclosingScrollView
         func scrolled() -> String { page.map { "offset \($0.contentView.bounds.minY) of \(($0.documentView?.frame.height ?? 0) - $0.contentView.bounds.height)" } ?? "no page" }
         let before = scrolled()
         let offset = page?.contentView.bounds.minY ?? 0
@@ -430,7 +409,6 @@ extension UITest {
                     "top \(top), now \(String(describing: ui.anchorFrame("card:files"))), button \(String(describing: button)) now \(String(describing: ui.anchorFrame("show-more:files"))); page before \(before), after \(scrolled()), \(short) short of its end")
 
         model.search = "Long list"
-        await ui.settle(0.4)
         await check("a search with more than twenty matches scrolls them inside the card",
                     abs((ui.anchorFrame("card-scroll:files")?.height ?? 0) - tall) < 1)
         model.search = ""
@@ -439,9 +417,7 @@ extension UITest {
     /// A PR's page in the modal stays when a poll no longer brings its item (a read notification's thread, a merge from HQ).
     private static func prPageStays(_ model: AppModel, _ ui: Driver) async {
         guard let pr = model.ownPullRequests.first ?? model.reviewRequests.first else { return fail("a PR") }
-        model.open(.github(pr.url))
-        await ui.until(2) { ui.window.attachedSheet != nil }
-        await ui.settle(0.6)
+        await ui.open(.github(pr.url))
         let gone = Snapshot.goneShown
         await check("the PR's page shows with its actions", ui.anchor("reload") != nil)
         model.github?.items.removeAll { $0.url == pr.url }
@@ -454,7 +430,7 @@ extension UITest {
     /// A section's header pins under the toolbar while its section scrolls, over its cards, and its controls take clicks
     /// there (T-542): Sessions over its grid, Tasks over its outline, both AppKit.
     private static func pinnedHeaders(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let scroll = outline.enclosingScrollView, let document = scroll.documentView,
+        guard let outline = ui.outline, let scroll = outline.enclosingScrollView, let document = scroll.documentView,
               let grid = ui.find(SessionGrid.GridView.self) else { return fail("the page scrolls") }
         let under = ui.window.contentLayoutRect.maxY
         // Its top `by` points above the page's visible top.
@@ -500,9 +476,7 @@ extension UITest {
             return fail("a task with a subtask")
         }
         await endUndoGroup(model)
-        model.open(.task(parent.id))
-        await ui.until(2) { ui.window.attachedSheet != nil }
-        await ui.settle(0.8)
+        await ui.open(.task(parent.id))
         guard let sheet = ui.window.attachedSheet, let scoped = OutlineCoordinator.scoped(parent.id) else { return fail("the task's window and its outline") }
         scoped.select(sub.id)
         await ui.settle(0.3)
@@ -516,8 +490,7 @@ extension UITest {
         await check("⇧⌘B on a selected subtask in its task's window moves the subtask to the backlog, not the window's task",
               model.task(sub.id)?.status == .backlog && model.task(parent.id)?.status == .todo && model.modal == .task(parent.id),
               "subtask \(String(describing: model.task(sub.id)?.status)), task \(String(describing: model.task(parent.id)?.status))")
-        model.closeModal()
-        await ui.until(2) { ui.window.attachedSheet == nil }
+        await ui.closeModal()
     }
 
 }

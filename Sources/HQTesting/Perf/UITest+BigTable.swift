@@ -31,7 +31,6 @@ extension UITest {
                     open.workWorst < Stall.work(5_200) && open.worst < Stall.budget(700), "\(open)")
         await check("and a 40 pt scroll step runs under 52 million instructions at the median and on average, none over 500 ms of the clock",
                     glide.workMedian < Stall.work(52) && glide.workMean < Stall.work(52) && glide.worst < Stall.budget(500), "\(glide)")
-        model.closeModal()
-        await ui.settle(0.3)
+        await ui.closeModal()
     }
 }

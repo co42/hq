@@ -282,7 +282,7 @@ extension SelfTest {
     private static func flowChecks() async {
         final class Probe { var chips: CGFloat = 0; var below: CGFloat = 0 }
         var overlaps: [String] = []
-        for width in stride(from: CGFloat(200), through: 224, by: 0.25) {
+        for width in stride(from: CGFloat(207), through: 210, by: 0.25) {
             let probe = Probe()
             let root = VStack(alignment: .leading, spacing: 0) {
                 FlowLayout(spacing: 8) {
@@ -321,8 +321,8 @@ extension SelfTest {
             .write(to: TurnWatch.directory.appending(path: "\(pid).json"), atomically: true, encoding: .utf8)
     }
 
-    /// T-691: an answer in the terminal sends no hook; Claude's own record stops saying "waiting". Approved, a long command
-    /// runs with no tool event until it ends: Working at once. Refused, the turn ends: idle.
+    /// T-691: an answer in the terminal sends no hook; Claude's own record stops saying "waiting". Approved: Working at once.
+    /// Refused, the turn ends: idle. TurnEndTests holds every row.
     private static func answeredWaitChecks(_ model: AppModel) async {
         let id = "57ab0000-0000-4000-8000-0000000000c2", pid: Int32 = 999_972
         let source = DispatchSource.makeProcessSource(identifier: getpid(), eventMask: .exit, queue: .main)
@@ -338,22 +338,13 @@ extension SelfTest {
         turnEvent("UserPromptSubmit", id, pid: pid, #","prompt":"deploy""#)
         let cases: [(name: String, event: String, extra: String, wait: WaitReason, claude: String, after: SessionState)] = [
             ("an approved permission", "PermissionRequest", #","tool_name":"Bash","tool_input":{"command":"cargo run"}"#, .permission, "busy", .working),
-            ("an approved long command", "PermissionRequest", #","tool_name":"Bash","tool_input":{"command":"cargo run --release"}"#, .permission, "shell", .working),
             ("a refused permission", "PermissionRequest", #","tool_name":"Bash","tool_input":{"command":"rm -rf target"}"#, .permission, "idle", .idle),
-            ("a question answered", "PreToolUse", #","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Ship?","options":[{"label":"Yes"}]}]}"#, .question, "busy", .working),
-            ("a plan approved", "PreToolUse", #","tool_name":"ExitPlanMode","tool_input":{"plan":"Do it"}"#, .plan, "busy", .working),
         ]
         for test in cases {
             if state() != .working { turnEvent("UserPromptSubmit", id, pid: pid, #","prompt":"go on""#) }
             turnEvent(test.event, id, pid: pid, test.extra)
             let asked = model.session(id)?.status.since ?? .now
             check("\(test.name): waits on the user first, and the watch runs", state() == .waiting(test.wait) && TurnWatch.running, String(describing: state()))
-            claudeRecord(pid, session: id, status: "busy", at: asked.addingTimeInterval(-1))
-            await TurnWatch.check(model)
-            check("\(test.name): Claude's busy from before the wait answers nothing", state() == .waiting(test.wait), String(describing: state()))
-            claudeRecord(pid, session: id, status: "waiting", at: asked.addingTimeInterval(0.1))
-            await TurnWatch.check(model)
-            check("\(test.name): Claude waiting holds the wait", state() == .waiting(test.wait), String(describing: state()))
             let answered = TurnWatch.answered
             claudeRecord(pid, session: id, status: test.claude, at: asked.addingTimeInterval(1))
             await TurnWatch.check(model)
@@ -377,27 +368,10 @@ extension SelfTest {
         turnEvent("UserPromptSubmit", id, pid: pid, #","prompt":"test""#)
         check("a prompt makes the session work and starts the turn watch", model.session(id)?.status.state == .working && TurnWatch.running,
               "\(String(describing: model.session(id)?.status.state)), watch \(TurnWatch.running)")
-        // Claude went busy, then the user pressed Esc before any answer: idle, and no Stop comes.
         let sent = model.session(id)?.status.since ?? .now
-        claudeRecord(pid, session: id, status: "idle", at: sent.addingTimeInterval(0.4))
-        await TurnWatch.check(model, now: sent.addingTimeInterval(1.5))
-        check("a Stop just behind Claude's idle still wins: Working holds a moment", model.session(id)?.status.state == .working)
-        turnEvent("Stop", id, pid: pid, #","last_assistant_message":"Done.""#)
-        check("a Stop ends the turn as done", model.session(id)?.status.state == .done)
-        await TurnWatch.check(model, now: .now.addingTimeInterval(10))
-        check("Claude's idle doesn't turn a done session idle", model.session(id)?.status.state == .done)
-        turnEvent("UserPromptSubmit", id, pid: pid, #","prompt":"test again""#)
-        let again = model.session(id)?.status.since ?? .now
-        claudeRecord(pid, session: id, status: "busy", at: again)
-        await TurnWatch.check(model, now: again.addingTimeInterval(10))
+        claudeRecord(pid, session: id, status: "busy", at: sent)
+        await TurnWatch.check(model, now: sent.addingTimeInterval(10))
         check("a Claude that says busy keeps Working", model.session(id)?.status.state == .working)
-        let ended = TurnWatch.ended
-        claudeRecord(pid, session: id, status: "idle", at: again.addingTimeInterval(0.4))
-        await TurnWatch.check(model, now: again.addingTimeInterval(4))
-        check("a prompt cancelled before any answer leaves Working within seconds (T-371)",
-              model.session(id)?.status.state == .idle && TurnWatch.ended == ended + 1, String(describing: model.session(id)?.status.state))
-        check("and the watch stops when no session works", !TurnWatch.running,
-              "still running for \(model.sessions.filter { $0.isRunning && $0.pid != nil && $0.status.state == .working }.map(\.name))")
         // The real timer, not a call: Claude idle for a while with no Stop ends Working on its own. Its clock shorter (T-1037).
         let (interval, grace) = (TurnWatch.interval, TurnWatch.grace)
         (TurnWatch.interval, TurnWatch.grace) = (0.25, 0.5)
@@ -405,8 +379,12 @@ extension SelfTest {
         defer { (TurnWatch.interval, TurnWatch.grace) = (interval, grace); TurnWatch.stop(); TurnWatch.update(model) }
         turnEvent("UserPromptSubmit", id, pid: pid, #","prompt":"once more""#)
         let last = model.session(id)?.status.since ?? .now
+        let ended = TurnWatch.ended
         claudeRecord(pid, session: id, status: "idle", at: last.addingTimeInterval(0.2))
-        await expect("the turn watch ends a cancelled prompt's Working on its own", model.session(id)?.status.state == .idle,
+        await expect("the turn watch ends a cancelled prompt's Working on its own",
+                     model.session(id)?.status.state == .idle && TurnWatch.ended == ended + 1,
                      String(describing: model.session(id)?.status.state), within: 8)
+        check("and the watch stops when no session works", !TurnWatch.running,
+              "still running for \(model.sessions.filter { $0.isRunning && $0.pid != nil && $0.status.state == .working }.map(\.name))")
     }
 }

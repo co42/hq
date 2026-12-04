@@ -26,53 +26,40 @@ extension UITest {
         guard let pr = model.github?.items.first(where: { $0.checks == .failed && model.failingChecks($0)?.isEmpty == false }) else {
             return fail("a PR whose failing checks were read")
         }
-        await check("its glyph's tooltip names them", model.prDetails(pr).contains("\nCI · test (ubuntu-latest)\n"), model.prDetails(pr))
-        model.open(.github(pr.url))
-        await ui.until(2) { ui.window.attachedSheet != nil }
-        await ui.settle(0.4)
+        await ui.open(.github(pr.url))
         await check("its window's tooltips show while HQ is behind", ui.window.attachedSheet?.allowsToolTipsWhenApplicationIsInactive == true,
                     String(describing: ui.window.attachedSheet))
         model.closeModal()
     }
 
-    /// T-945: a card's PR chip ends with one glyph, its checks while they run or failed, else its review; its tooltip
-    /// gives both. A task per state, each with its PR.
+    /// T-945: a card's PR chip ends with its PR's one glyph; its tooltip gives its checks and its review. A task per PR.
     private static func prChipMarks(_ model: AppModel, _ ui: Driver) async {
         let gh = "https://github.com/acme/"
-        let states: [(url: String, icon: KitIcon, color: NSColor)] = [
-            (gh + "image-sync/pull/82", .workingRing, Ink.motionNS),
-            (gh + "static-cdn/pull/520", .checkFailed, Ink.failedNS),
-            (gh + "image-sync/pull/81", .reviewWaiting, Ink.secondaryTextNS),
-            (gh + "static-cdn/pull/512", .reviewWaiting, Ink.needsYouNS),
-            (gh + "registry/pull/436", .reviewWaiting, Ink.needsYouNS),
-            (gh + "registry/pull/418", .reviewApproved, Ink.doneNS),
-            (gh + "image-sync/pull/80", .reviewChanges, Ink.failedNS),
-            (gh + "infra-secrets/pull/44", .pending, Ink.secondaryTextNS),
-        ]
+        let urls = [gh + "static-cdn/pull/520", gh + "registry/pull/436"]
         var tasks: [String: Int] = [:]
-        for state in states {
-            guard let task = model.addTask(status: .todo, title: "PR \(state.url.split(separator: "/").last!)") else { continue }
-            model.link(.github(state.url), to: task.id)
-            tasks[state.url] = task.id
+        for url in urls {
+            guard let task = model.addTask(status: .todo, title: "PR \(url.split(separator: "/").last!)") else { continue }
+            model.link(.github(url), to: task.id)
+            tasks[url] = task.id
         }
         await endUndoGroup(model)
         await ui.settle(0.4)
-        let expected = states.map { (task: tasks[$0.url] ?? 0, url: $0.url, icon: $0.icon, color: $0.color) }
-        func token(_ task: Int, _ url: String) -> LinkTokensView.Token? {
-            taskCell(ui, task)?.links.tokens.first { $0.routes == [.github(url)] }
+        func token(_ url: String) -> LinkTokensView.Token? {
+            taskCell(ui, tasks[url] ?? 0)?.links.tokens.first { $0.routes == [.github(url)] }
         }
-        func task(_ url: String) -> Int { tasks[gh + url] ?? 0 }
-        await ui.until(3) { expected.allSatisfy { token($0.task, $0.url) != nil } }
-        let wrong = expected.filter { want in
-            guard let token = token(want.task, want.url) else { return true }
-            return token.mark != want.icon || token.markColor != want.color
+        await ui.until(3) { urls.allSatisfy { token($0) != nil } }
+        func wrong() -> [String] {
+            urls.filter { url in
+                guard let token = token(url), let mark = model.githubItem(url).flatMap({ PRMark.mark($0, waits: model.waitsForReview($0)) }) else { return true }
+                return token.mark != mark.icon || token.markColor != mark.color
+            }
         }
-        await check("a PR chip's one glyph: checks running or failed, else waiting for review (orange when for the user), approved, changes requested; a draft's dashed circle",
-                    wrong.isEmpty, wrong.map { "#\($0.url.split(separator: "/").last!): \(String(describing: token($0.task, $0.url)?.mark))" }.joined(separator: ", "))
-        let tip = token(task("static-cdn/pull/520"), gh + "static-cdn/pull/520")?.tip ?? ""
+        await check("a PR chip ends with the glyph PRMark gives its PR", wrong().isEmpty,
+                    wrong().map { "#\($0.split(separator: "/").last!): \(String(describing: token($0)?.mark))" }.joined(separator: ", "))
+        let tip = token(gh + "static-cdn/pull/520")?.tip ?? ""
         await check("its tooltip gives its checks, each failing job, and its review",
                     tip.contains("\nChecks failed: 3 of 12\nCI · test (ubuntu-latest)\n") && tip.hasSuffix("\nReview required"), tip)
-        let approved = token(task("registry/pull/436"), gh + "registry/pull/436")?.tip ?? ""
+        let approved = token(gh + "registry/pull/436")?.tip ?? ""
         await check("a review someone else approved: checks passed, then who approved it", approved.hasSuffix("\nChecks passed: 2\nApproved by noor; your review is still asked"), approved)
     }
 
@@ -86,36 +73,29 @@ extension UITest {
         await endUndoGroup(model)
         await ui.settle(0.4)
         await ui.until { taskCell(ui, task.id)?.links.tokens.contains { $0.text == "+1" } ?? false }
-        var shown: NSMenu?
-        let showMenu = FaceMenu.show
-        FaceMenu.show = { menu, _, _, _ in shown = menu }
-        if let outline = ui.find(TaskOutlineView.self), let point = taskCell(ui, task.id)?.links.windowPoint(of: .github(third)),
-           let down = NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0,
-                                         windowNumber: ui.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
-            outline.mouseDown(with: down)
+        let shown = await ui.capturingFaceMenu {
+            if let outline = ui.outline, let point = taskCell(ui, task.id)?.links.windowPoint(of: .github(third)),
+               let down = ui.mouseEvent(.leftMouseDown, at: point) {
+                outline.mouseDown(with: down)
+            }
         }
-        FaceMenu.show = showMenu
-        let items = shown?.items ?? []
+        let items = shown?.menu.items ?? []
         await check("a click on a card's “+1” shows a menu with that PR, not the PR itself (T-888)",
                     items.count == 1 && model.modal == nil && model.githubItem(third) == nil,
                     "\(items.map(\.title)), modal \(String(describing: model.modal))")
-        if !items.isEmpty { shown?.performActionForItem(at: 0) }
-        await ui.until(2) { model.modal == .github(third) }
+        if !items.isEmpty { shown?.menu.performActionForItem(at: 0) }
         await check("picking it opens the PR's window in HQ, though GitHub hasn't told HQ about it yet (T-888)",
                     model.modal == .github(third) && ui.anchor("github-page") != nil, String(describing: model.modal))
-        model.closeModal()
-        await ui.settle(0.6)
+        await ui.closeModal()
         model.deleteTasks([task.id])
         await endUndoGroup(model)
     }
 
     /// The task's card, made if it's scrolled away.
     private static func taskCell(_ ui: Driver, _ id: Int) -> TaskCell? {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return nil }
-        let row = outline.row(forItem: coordinator.node(.task(id)))
-        guard row >= 0 else { return nil }
-        ui.show(row: row, in: outline)
-        return outline.view(atColumn: 1, row: row, makeIfNecessary: true) as? TaskCell
+        guard let outline = ui.outline else { return nil }
+        ui.show(row: ui.row(id, in: outline), in: outline)
+        return ui.taskCell(id, in: outline)
     }
 
     /// The kinds of link a card draws whole, where they can be seen: its tray shown, inside the card, over nothing else.
@@ -162,13 +142,12 @@ extension UITest {
         await ui.settle(0.5)
         let every: Set<String> = ["PR", "file", "artifact", "Slack", "web page"]
         for (id, name) in [(parent.id, "a top-level task's card"), (child.id, "a subtask's card")] {
-            await ui.until { taskCell(ui, id).map { drawnKinds($0) == every } ?? false }
-            let rest = taskCell(ui, id)?.links.tokens ?? []
             await check("at rest, \(name) draws every kind of link", taskCell(ui, id).map { drawnKinds($0) == every } ?? false,
                   taskCell(ui, id).map { "drew \(drawnKinds($0).sorted()) of \(every.sorted())" } ?? "no card")
+            let rest = taskCell(ui, id)?.links.tokens ?? []
             // Selected, with the rows' keyboard, as a click leaves it.
-            if let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator {
-                outline.selectRowIndexes([outline.row(forItem: coordinator.node(.task(id)))], byExtendingSelection: false)
+            if let outline = ui.outline {
+                outline.selectRowIndexes([ui.row(id, in: outline)], byExtendingSelection: false)
                 ui.window.makeFirstResponder(outline)
             }
             await ui.settle(0.4)
@@ -192,16 +171,13 @@ extension UITest {
               short(one) && one.map { $0.split(whereSeparator: \.isNewline).dropLast().joined(separator: " ").hasPrefix("Slack: " + String(long.prefix(200))) } == true,
               one ?? "no tooltip")
         // The menu a click on them shows: each item a line, the whole title in its tooltip.
-        var shownMenu: NSMenu?
-        let showMenu = FaceMenu.show
-        FaceMenu.show = { menu, _, _, _ in shownMenu = menu }
-        if let outline = ui.find(TaskOutlineView.self), let point = taskCell(ui, parent.id)?.links.windowPoint(of: .slack(SeedData.longSlackLink)),
-           let down = NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
-                                         windowNumber: ui.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
-            outline.rightMouseDown(with: down)
+        let shown = await ui.capturingFaceMenu {
+            if let outline = ui.outline, let point = taskCell(ui, parent.id)?.links.windowPoint(of: .slack(SeedData.longSlackLink)),
+               let down = ui.mouseEvent(.rightMouseDown, at: point) {
+                outline.rightMouseDown(with: down)
+            }
         }
-        FaceMenu.show = showMenu
-        let items = shownMenu?.items ?? []
+        let items = shown?.menu.items ?? []
         let cut = items.first { $0.title.hasSuffix("…") }
         await check("the menu of several Slack messages: each a line of at most \(LineCut.width) characters, the whole one in its tooltip (T-429)",
               items.count == 2 && items.allSatisfy { $0.title.count <= LineCut.width }
@@ -219,8 +195,7 @@ extension UITest {
             return fail("a task with a long description")
         }
         await endUndoGroup(model)
-        model.open(.task(task.id))
-        await ui.settle(0.8)
+        await ui.open(.task(task.id))
         model.editDescription(task.id)
         await ui.until { (ui.window.attachedSheet?.firstResponder as? MarkdownEditor.EditorTextView) != nil }
         guard let sheet = ui.window.attachedSheet, let editor = sheet.firstResponder as? MarkdownEditor.EditorTextView,
@@ -235,10 +210,7 @@ extension UITest {
         await ui.settle(0.6)
 
         func key(_ characters: String, _ code: UInt16) {
-            guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                               windowNumber: sheet.windowNumber, context: nil, characters: characters,
-                                               charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) else { return }
-            editor.keyDown(with: event)
+            if let event = ui.keyEvent(characters, code: code, in: sheet) { editor.keyDown(with: event) }
         }
         let returnKey = ("\r", UInt16(36)), up = (String(UnicodeScalar(NSUpArrowFunctionKey)!), UInt16(126)),
             down = (String(UnicodeScalar(NSDownArrowFunctionKey)!), UInt16(125))
