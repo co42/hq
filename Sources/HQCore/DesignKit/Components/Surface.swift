@@ -23,7 +23,7 @@ struct SurfaceModifier: ViewModifier {
                 SurfaceBody(shape: shape, glow: glow, breathing: breathing, lifted: lifted, tint: tint, wash: wash, solid: solid)
             }
             .overlay {
-                shape.strokeBorder(glow.map { AnyShapeStyle($0.opacity(0.55)) } ?? AnyShapeStyle(Ink.cardHairline.color), lineWidth: 1)
+                shape.strokeBorder(glow.map { AnyShapeStyle($0.opacity(Recipe.edge)) } ?? AnyShapeStyle(Ink.cardHairline.color), lineWidth: 1)
                     .allowsHitTesting(false)
             }
     }
@@ -81,7 +81,7 @@ private struct SurfaceBody: View {
                 ], startPoint: .top, endPoint: .bottom), lineWidth: 1)
             }
             if let glow {
-                if let light { shape.fill(Self.lit(glow, light, reach: 0.8)) } else { shape.fill(glow.opacity(0.07)) }
+                if let light { shape.fill(Self.lit(glow, light, reach: 0.8)) } else { shape.fill(glow.opacity(Recipe.wash)) }
             } else if let wash, look.workingLight {
                 // The working light: as the light of a card that needs the user, without its glow.
                 shape.fill(Self.lit(wash, look.workingStrength, reach: 0.8))
