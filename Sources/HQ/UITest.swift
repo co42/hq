@@ -167,9 +167,6 @@ enum UITest {
         // The seed filled the model again: its page state goes too.
         TestReset.page(model, ui.window)
         if let outline = ui.find(TaskOutlineView.self) { outline.deselectAll(nil) }
-        if let scroll = ui.find(TaskOutlineView.self)?.enclosingScrollView ?? ui.window.contentView.flatMap({ ui.find(NSScrollView.self, in: $0) }) {
-            scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
-        }
         await ui.settle(1)
         let left = TestReset.leaks(model, ui.window)
         await check("before \(group ?? "a group"), the reset left nothing behind", left.isEmpty, left.joined(separator: ", "), within: 0)
