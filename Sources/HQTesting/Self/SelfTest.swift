@@ -50,9 +50,9 @@ enum SelfTest {
             let appMenu = (NSApp.mainMenu?.items.first?.submenu?.items ?? []).filter { !$0.isSeparatorItem }.map(\.title)
             let quit = appMenu.firstIndex { $0.hasPrefix("Quit") }
             check("the HQ menu has Restart HQ right above Quit HQ (T-336)", quit.map { $0 > 0 && appMenu[$0 - 1] == "Restart HQ" } ?? false, "\(appMenu)")
-            let restarts = model.restarts
+            let restarts = RecordedWorld.restarts
             model.restart()
-            check("Restart HQ in a test run is only counted", model.restarts == restarts + 1)
+            check("Restart HQ in a test run is only counted", RecordedWorld.restarts == restarts + 1)
             await noticeChecks(model)
             await faceChecks(model)
             projectChecks(model)

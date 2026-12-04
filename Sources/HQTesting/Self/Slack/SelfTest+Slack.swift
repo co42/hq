@@ -23,7 +23,7 @@ extension SelfTest {
         check("hq task show lists it as a Slack link", shown.contains { $0["kind"] as? String == "slack" && $0["url"] as? String == url }, "\(shown)")
         let modal = model.modal
         model.open(route)
-        check("opening it goes to Slack, not a sheet", model.slackLog.last == url && model.modal == modal)
+        check("opening it goes to Slack, not a sheet", RecordedWorld.opened.last == url && model.modal == modal)
         let other = "https://example.slack.com/archives/C0EXAMPLE2/p1762500000000200"
         check("a Slack link not read yet is named by its kind", model.title(of: .slack(other)) == "Slack message" && model.shortTitle(of: .slack(other)) == "Slack"
               && model.title(of: .slack("https://example.slack.com/archives/C0EXAMPLE2")) == "Slack channel")
@@ -41,22 +41,19 @@ extension SelfTest {
         await expect("and removing it forgets the account", model.slackAccount == nil)
 
         // The clipboard, as a test run keeps it: its Slack link comes every time, until × drops that copy (T-333).
-        SlackClipboard.testText = "see \(url)"
-        SlackClipboard.testChange += 1
+        RecordedWorld.clipboard("see \(url)")
         let first = await model.copiedSlackLink()
         let again = await model.copiedSlackLink()
         model.dropCopiedLink(url)
         let dropped = await model.copiedSlackLink()
-        SlackClipboard.testChange += 1
+        RecordedWorld.clipboard("see \(url)")
         let copiedAgain = await model.copiedSlackLink()
         check("a copied Slack link comes every time, until × drops that copy; copied again, it comes again",
               first == url && again == url && dropped == nil && copiedAgain == url, "\([first, again, dropped, copiedAgain])")
-        SlackClipboard.testText = "https://github.com/acme/registry/pull/77"
-        SlackClipboard.testChange += 1
+        RecordedWorld.clipboard("https://github.com/acme/registry/pull/77")
         let notSlack = await model.copiedSlackLink()
         check("and nothing else on the clipboard comes", notSlack == nil)
-        SlackClipboard.testText = nil
-        SlackClipboard.testChange += 1
+        RecordedWorld.clipboard(nil)
         check("a task or reminder made from a Slack link is named after its message", model.name(fromSlack: url) == "Can you check the eu-west upload retries before Monday?"
               && model.name(fromSlack: other) == "Slack message")
 

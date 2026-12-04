@@ -1,3 +1,5 @@
+import AppKit
+import HQKit
 import Synchronization
 @testable import HQCore
 
@@ -35,9 +37,42 @@ enum RecordedWorld {
             runsOn: { _ in claudeRunsOnTTY },
             runs: { claudeRuns($0) },
             backgroundHandle: { _, _, _ in },
-            defaults: { ("opus", "high") }
-        )
+            defaults: { (model: "opus", effort: "high") }
+        ),
+        restart: { restarts += 1 },
+        open: { opened.append($0.absoluteString) },
+        pasteboard: NSPasteboard(name: NSPasteboard.Name("io.github.co42.hq.test.\(getpid())")),
+        slackToken: (load: { slackToken }, save: { slackToken = $0 }),
+        // HQ_GITHUB=cache: a perf run on copies of the user's data shows their last answer; HQ_GITHUB=live asks GitHub.
+        github: github,
+        // HQ_WEB=1 lets the pages reach github.com and claude.ai.
+        githubPage: githubPage,
+        artifactPage: artifactPage
     )
+
+    private static let environment = ProcessInfo.processInfo.environment
+    private static let web = environment["HQ_WEB"] == "1"
+    private static let githubPage: ((GitHubItem) -> String)? = web ? nil : { SeedData.githubPage($0) }
+    private static let artifactPage: ((ArtifactItem) -> String)? = web ? nil : { SeedData.artifactPage($0) }
+    private static var github: World.GitHubSource {
+        switch environment["HQ_GITHUB"] {
+        case "live": .live
+        case "cache": .cache
+        default: .none
+        }
+    }
+
+    /// How many times HQ would have restarted.
+    static var restarts = 0
+    /// The links HQ would have opened in their apps.
+    static var opened: [String] = []
+    static var slackToken: String?
+
+    /// The test copy's clipboard holds `text`, as a copy elsewhere leaves it; nil empties it.
+    static func clipboard(_ text: String?) {
+        world.pasteboard.clearContents()
+        if let text { world.pasteboard.setString(text, forType: .string) }
+    }
 
     /// Claude's records: the session each pid runs.
     static var claudeSessions: [Int32: String] = [:]

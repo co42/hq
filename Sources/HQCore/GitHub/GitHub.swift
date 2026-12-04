@@ -31,20 +31,17 @@ final class GitHubService {
         didSet { model?.githubPolling = polling }
     }
     private var observers: [NSObjectProtocol] = []
-    /// Test runs and `HQ_GITHUB=fixtures`. A preview asks GitHub, read-only, with `HQ_GITHUB=live` (tools/preview.sh): its
-    /// cache stays in its own store's folder.
-    static var usesFixtures: Bool { !asksGitHub }
-
-    static var asksGitHub: Bool {
-        let mode = ProcessInfo.processInfo.environment["HQ_GITHUB"]
-        return mode == "live" || (!Store.isOverridden && mode != "fixtures")
-    }
+    /// GitHub is asked: not in a test copy, unless its world says so.
+    private var asks = false
 
     init(model: AppModel) {
         self.model = model
+        switch model.world.github {
+        case .none: return
         // A perf run on copies of the user's data (tools/perf.sh): their last answer, never asked again.
-        if ProcessInfo.processInfo.environment["HQ_GITHUB"] == "cache", Store.isOverridden { model.github = Self.loadCache(); return }
-        if Self.usesFixtures { return }
+        case .cache: model.github = Self.loadCache(); return
+        case .live: asks = true
+        }
         model.github = Self.loadCache()
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -71,27 +68,12 @@ final class GitHubService {
         }
     }
 
-    /// The fixture's poll, its dates moved to now (seed data and test runs).
-    static func fixture(now: Date = .now) -> GitHubSnapshot? {
-        guard var snapshot = try? GitHubQuery.parse([GitHubFixture.poll], linked: GitHubFixture.linked, now: now) else { return nil }
-        let shift = now.timeIntervalSince(GitHubFixture.reference)
-        snapshot.items = snapshot.items.map { item in
-            var moved = item
-            moved.updatedAt += shift
-            moved.lastCommitAt = moved.lastCommitAt.map { $0 + shift }
-            moved.myReviewAt = moved.myReviewAt.map { $0 + shift }
-            moved.reviewRequestedAt = moved.reviewRequestedAt.map { $0 + shift }
-            return moved
-        }
-        return snapshot
-    }
-
     // MARK: Polling
 
     /// Polls now, then every two minutes while HQ's window is on screen, in front or beside another app, and every five
     /// otherwise; slower after errors (T-366: the user keeps HQ beside Ghostty).
     func poll() {
-        guard !Self.usesFixtures, searched, !polling else { return }
+        guard asks, searched, !polling else { return }
         polling = true
         lastAttempt = .now
         timer?.cancel()
@@ -116,7 +98,7 @@ final class GitHubService {
 
     /// In 5 s, unless GitHub fails or limits: then the back-off's retry stands.
     func pollSoon() {
-        guard !Self.usesFixtures, failures == 0 || tokenFailures > 0, (limitedUntil ?? .distantPast) <= .now else { return }
+        guard asks, failures == 0 || tokenFailures > 0, (limitedUntil ?? .distantPast) <= .now else { return }
         timer?.cancel()
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(5))

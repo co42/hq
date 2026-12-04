@@ -18,6 +18,28 @@ struct World {
     /// A banner HQ leaves out, and why: nothing to do in the user's HQ.
     var leftOut: @MainActor (AppModel.Banner, String) -> Void
     var claude: ClaudeCode
+    /// HQ quits, and opens again once this process is gone.
+    var restart: @MainActor () -> Void
+    /// A link handed to the app it belongs to.
+    var open: @MainActor (URL) -> Void
+    /// The clipboard.
+    var pasteboard: NSPasteboard
+    /// Slack's user token, kept in the Keychain; nil or empty removes it.
+    var slackToken: (load: @MainActor () -> String?, save: @MainActor (String?) -> Void)
+    /// Where the PRs and issues come from.
+    var github: GitHubSource
+    /// A PR's or an artifact's page shown in place of the web's; nil asks the web.
+    var githubPage: ((GitHubItem) -> String)?
+    var artifactPage: ((ArtifactItem) -> String)?
+
+    enum GitHubSource {
+        /// Polled.
+        case live
+        /// The last answer the store's folder keeps, never asked again.
+        case cache
+        /// None asked: what the store has.
+        case none
+    }
 
     /// Claude Code on this Mac: its records of the sessions it runs, and its processes.
     struct ClaudeCode {
@@ -91,7 +113,14 @@ struct World {
         },
         post: { banner, line in AppModel.notify(banner, line: line) },
         leftOut: { _, _ in },
-        claude: .live
+        claude: .live,
+        restart: { AppModel.relaunch() },
+        open: { NSWorkspace.shared.open($0) },
+        pasteboard: .general,
+        slackToken: (load: SlackToken.load, save: SlackToken.save),
+        github: .live,
+        githubPage: nil,
+        artifactPage: nil
     )
 }
 
