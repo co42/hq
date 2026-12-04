@@ -139,7 +139,6 @@ final class CardsView: NSView {
             card.shape(shape.rect.size, radius: shape.radius)
             card.body.shadowRadius = Metric.shadowNearRadius
             card.body.shadowOffset = CGSize(width: 0, height: Metric.shadowNearY)
-            card.body.borderWidth = shape.ring == .selected || shape.ring == .drop ? Metric.selectionRing : shape.ring == .kept ? Metric.keptRing : 1
             CATransaction.commit()
             let opacity: Float = shape.dimmed ? Float(Motion.dimmedOpacity) : 1
             if card.body.opacity != opacity || fresh {
@@ -189,16 +188,13 @@ final class CardsView: NSView {
     }
 
     /// What each card was painted with: a card resized, moved or unchanged keeps its colors (T-891).
-    private struct Paint: Equatable {
-        var kind: CardShape.Kind
-        var ring: CardShape.Ring?
-        var lit: Double?
-        var opacity: Double
-        /// The accent the rings take: Settings › Appearance may change it.
-        var accent: NSColor
+    private struct Painted: Equatable {
+        let paint: CardPaint
+        /// The page's own color under the card: a done or faded card shows it through, never the sky.
+        let ground: Bool
     }
 
-    private var painted: [String: Paint] = [:]
+    private var painted: [String: Painted] = [:]
 
     /// A color, resolved in the current appearance, its alpha scaled.
     private static func scaled(_ color: NSColor, _ factor: Double) -> CGColor {
@@ -211,37 +207,31 @@ final class CardsView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let look = Look.shared
-        let lit = look.lit
-        let opacity = look.cardOpacity
-        let accent = Ink.accent.ns
         effectiveAppearance.performAsCurrentDrawingAppearance {
             for (index, shape) in shapes.enumerated() {
                 let key = shape.key.isEmpty ? "#\(index)" : shape.key
                 guard let card = cards[key] else { continue }
-                let paint = Paint(kind: shape.kind, ring: shape.ring, lit: lit, opacity: opacity, accent: accent)
-                guard painted[key] != paint else { continue }
-                painted[key] = paint
-                let raised = shape.kind == .card
-                let frosted = raised && opacity < 1 && shape.ring != .drop
-                card.far.shadowColor = (lit == nil ? Ink.shadowFar.ns : Ink.shadowLit.ns).cgColor
-                card.farShadow = raised ? Float(min(1, lit ?? 1)) : 0
-                card.far.shadowOpacity = card.farShadow * card.fade
-                card.far.shadowRadius = lit == nil ? Metric.shadowFarRadius : Metric.shadowLitRadius
-                card.far.shadowOffset = CGSize(width: 0, height: lit == nil ? Metric.shadowFarY : Metric.shadowLitY)
-                card.far.mask = frosted ? card.cut : nil
                 // The ground: frosted cards let the sky through, and a tray is a shade of what's under it.
-                card.far.backgroundColor = shape.kind == .tray || opacity < 1 ? nil : Ink.content.ns.cgColor
-                let fill = shape.ring == .drop ? Ink.dropCard.ns : shape.kind == .tray ? (opacity < 1 ? Ink.trayFrosted.ns : Ink.tray.ns)
-                    : shape.kind == .flat ? Ink.doneCard.ns : Ink.card.ns
-                card.body.backgroundColor = frosted ? Self.scaled(fill, opacity) : fill.cgColor
-                card.body.borderColor = (shape.ring == .selected || shape.ring == .drop ? Ink.accent.ns : shape.ring == .kept ? Ink.keptRing.ns : Ink.cardHairline.ns).cgColor
+                let paint = CardPaint.resolve(shape.kind, ring: shape.ring, look: look), ground = shape.kind != .tray && look.cardOpacity == 1
+                guard painted[key] != Painted(paint: paint, ground: ground) else { continue }
+                painted[key] = Painted(paint: paint, ground: ground)
+                let far = paint.far ?? CardPaint.Shadow(color: Ink.shadowFar, opacity: 0, radius: Metric.shadowFarRadius, y: Metric.shadowFarY)
+                card.far.shadowColor = far.color.ns.cgColor
+                card.farShadow = Float(far.opacity)
+                card.far.shadowOpacity = card.farShadow * card.fade
+                card.far.shadowRadius = far.radius
+                card.far.shadowOffset = CGSize(width: 0, height: far.y)
+                card.far.mask = paint.frosted ? card.cut : nil
+                card.far.backgroundColor = ground ? Ink.content.ns.cgColor : nil
+                card.body.backgroundColor = paint.frosted ? Self.scaled(paint.fill.ns, paint.opacity) : paint.fill.ns.cgColor
+                card.body.borderColor = paint.edge.ns.cgColor
+                card.body.borderWidth = paint.edgeWidth
                 card.body.shadowColor = Ink.shadowNear.ns.cgColor
                 // A see-through card would show its contact shadow under it.
-                card.body.shadowOpacity = raised && !frosted ? 1 : 0
-                let light = raised ? lit : nil
-                card.fall.isHidden = light == nil
-                card.rim.isHidden = light == nil
-                if let light {
+                card.body.shadowOpacity = paint.near && !paint.frosted ? 1 : 0
+                card.fall.isHidden = paint.light == nil
+                card.rim.isHidden = paint.light == nil
+                if let light = paint.light {
                     card.fall.colors = [Self.scaled(Ink.fallTop.ns, light),
                                         Self.scaled(Ink.fallBottom.ns, light)]
                     card.rim.strokeColor = Self.scaled(Ink.rim.ns, 0.8 * light)

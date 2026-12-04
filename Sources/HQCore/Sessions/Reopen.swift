@@ -12,8 +12,6 @@ nonisolated struct ReopenOffer: Codable, Equatable, Sendable {
 extension AppModel {
     /// How long the offer stays.
     static let reopenKept: TimeInterval = 24 * 3600
-    /// How long Reopen All waits for a session to run before the ones under it open, in its window.
-    static var reopenWait: Duration { Store.isOverridden ? .milliseconds(300) : .seconds(10) }
 
     /// At launch: the sessions it closed join an offer made in the last 24 h, or start one.
     func offerReopen(_ gone: [SessionItem.ID]) {
@@ -59,7 +57,7 @@ extension AppModel {
                 for item in level { self.resume(item.id) }
                 guard depth < levels.keys.max() ?? 0 else { break }
                 let started = Date.now
-                while level.contains(where: { self.session($0.id)?.isRunning != true }), Date.now.timeIntervalSince(started) < Self.reopenWait.seconds {
+                while level.contains(where: { self.session($0.id)?.isRunning != true }), Date.now.timeIntervalSince(started) < self.world.reopenWait.seconds {
                     try? await Task.sleep(for: .milliseconds(200))
                 }
             }

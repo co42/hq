@@ -42,7 +42,7 @@ final class HostedRoot: NSView {
         if let shown, shown.zoom == zoom, (shown.key as? Key) == key { return false }
         shown = (key, zoom)
         PerfCount.count(counter)
-        host.rootView = AnyView(view().uiTestAnchors())
+        host.rootView = AnyView(view().uiTestAnchors().environment(\.openURL, World.links))
         return true
     }
 }

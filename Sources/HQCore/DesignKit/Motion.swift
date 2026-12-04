@@ -36,6 +36,10 @@ enum Motion {
     static var rowsSeconds: TimeInterval { still ? 0 : 0.25 }
     /// A selected task with blocked-by or after links: the content of unrelated cards fades to this, still readable (2026-11-11).
     static let dimmedOpacity: CGFloat = 0.62
+    /// A pressed control, a little smaller.
+    static let pressedScale: CGFloat = 0.96
+    /// A control that can't act now.
+    static let disabledOpacity: CGFloat = 0.45
     /// "Copied" on what a click copied (Copy Link, a task's key), in seconds.
     static let copiedSeconds: TimeInterval = 1.5
 

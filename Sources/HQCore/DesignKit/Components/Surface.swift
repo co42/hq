@@ -18,12 +18,13 @@ struct SurfaceModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let paint = CardPaint.resolve(lifted: lifted, solid: solid)
         content
             .background {
-                SurfaceBody(shape: shape, glow: glow, breathing: breathing, lifted: lifted, tint: tint, wash: wash, solid: solid)
+                SurfaceBody(shape: shape, paint: paint, glow: glow, breathing: breathing, lifted: lifted, tint: tint, wash: wash, solid: solid)
             }
             .overlay {
-                shape.strokeBorder(glow.map { AnyShapeStyle($0.opacity(0.55)) } ?? AnyShapeStyle(Ink.cardHairline.color), lineWidth: 1)
+                shape.strokeBorder(glow.map { AnyShapeStyle($0.opacity(Recipe.edge)) } ?? AnyShapeStyle(paint.edge.color), lineWidth: paint.edgeWidth)
                     .allowsHitTesting(false)
             }
     }
@@ -31,6 +32,7 @@ struct SurfaceModifier: ViewModifier {
 
 private struct SurfaceBody: View {
     let shape: RoundedRectangle
+    let paint: CardPaint
     let glow: Color?
     let breathing: Bool
     let lifted: Bool
@@ -48,8 +50,7 @@ private struct SurfaceBody: View {
             // The breath crossfades on the render server from the glow held to the glow at its peak.
             ZStack {
                 halo(base(glow, light), glow, Self.hold, light)
-                BreathingGlow(key: [shape.cornerSize.width, glow, light, lifted, tint, wash, solid, Look.shared.cardOpacity, Look.shared.lit,
-                                    Look.shared.workingLight, Look.shared.workingStrength] as [AnyHashable?],
+                BreathingGlow(key: [shape.cornerSize.width, glow, lifted, tint, wash, solid, Look.shared.revision] as [AnyHashable?],
                               peak: AnyView(halo(base(glow, light), glow, Self.peak, light)))
             }
         } else if let glow {
@@ -68,11 +69,10 @@ private struct SurfaceBody: View {
 
     private func base(_ glow: Color?, _ light: Double?) -> some View {
         let look = Look.shared
-        let opacity = solid ? 1 : look.cardOpacity
         return ZStack {
-            shadows(look.lit, frosted: opacity < 1)
-            if opacity < 1 { shape.fill(Ink.card.color.opacity(opacity)) }
-            if let lit = look.lit {
+            shadows()
+            if paint.frosted { shape.fill(paint.fill.color.opacity(paint.opacity)) }
+            if let lit = paint.light {
                 // The light falls down its fill, and catches its top edge just inside the hairline.
                 shape.fill(LinearGradient(colors: [Ink.fallTop.color.opacity(min(1, lit)), Ink.fallBottom.color.opacity(min(1, lit))], startPoint: .top, endPoint: .bottom))
                 shape.inset(by: 1).strokeBorder(LinearGradient(stops: [
@@ -81,7 +81,7 @@ private struct SurfaceBody: View {
                 ], startPoint: .top, endPoint: .bottom), lineWidth: 1)
             }
             if let glow {
-                if let light { shape.fill(Self.lit(glow, light, reach: 0.8)) } else { shape.fill(glow.opacity(0.07)) }
+                if let light { shape.fill(Self.lit(glow, light, reach: 0.8)) } else { shape.fill(glow.opacity(Recipe.wash)) }
             } else if let wash, look.workingLight {
                 // The working light: as the light of a card that needs the user, without its glow.
                 shape.fill(Self.lit(wash, look.workingStrength, reach: 0.8))
@@ -93,15 +93,12 @@ private struct SurfaceBody: View {
 
     /// The card's fill with its contact and far shadows; frosted, the shadows only, cut out under the card so the sky
     /// shows through it clean.
-    @ViewBuilder private func shadows(_ lit: Double?, frosted: Bool) -> some View {
-        let far = lifted ? Ink.shadowLifted.color : lit.map { Ink.shadowLit.color.opacity(min(1, $0)) } ?? Ink.shadowFar.color
-        let radius = lifted ? Metric.shadowLiftRadius : lit == nil ? Metric.shadowFarRadius : Metric.shadowLitRadius
-        let y = lifted ? Metric.shadowLiftY : lit == nil ? Metric.shadowFarY : Metric.shadowLitY
-        let casting = shape.fill(Ink.card)
-            .shadow(color: Ink.shadowNear.color, radius: Metric.shadowNearRadius, y: Metric.shadowNearY)
-            .shadow(color: far, radius: radius, y: y)
+    @ViewBuilder private func shadows() -> some View {
+        let casting = shape.fill(paint.fill)
+            .shadow(color: paint.near ? Ink.shadowNear.color : .clear, radius: Metric.shadowNearRadius, y: Metric.shadowNearY)
+            .shadow(color: paint.far.map { $0.color.color.opacity($0.opacity) } ?? .clear, radius: paint.far?.radius ?? 0, y: paint.far?.y ?? 0)
             .animation(Motion.lift, value: lifted)
-        if frosted {
+        if paint.frosted {
             ZStack {
                 casting
                 shape.fill(.black).blendMode(.destinationOut)

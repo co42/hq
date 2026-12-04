@@ -13,7 +13,8 @@ struct BreathingGlow: NSViewRepresentable {
 
     func updateNSView(_ view: BreathingView, context: Context) {
         let scheme = context.environment.colorScheme
-        view.show([key, scheme] as [AnyHashable]) { AnyView(peak.environment(\.colorScheme, scheme)) }
+        // Increase Contrast turns the look's lit and frosted cards off.
+        view.show([key, scheme, context.environment.colorSchemeContrast] as [AnyHashable]) { AnyView(peak.environment(\.colorScheme, scheme)) }
     }
 }
 

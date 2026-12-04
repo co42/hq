@@ -37,8 +37,8 @@ extension AppModel {
         case .session(let id): open(id)
         case .task(let id): openInObsidian(task(id)?.path)
         case .file(let id): openInObsidian(file(id)?.path)
-        case .artifact(let url): NSWorkspace.shared.open(url)
-        case .github(let url): if let link = URL(string: url) { NSWorkspace.shared.open(link) }
+        case .artifact(let url): world.open(url)
+        case .github(let url): if let link = URL(string: url) { world.open(link) }
         default: break
         }
     }

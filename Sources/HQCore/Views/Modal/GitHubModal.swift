@@ -127,7 +127,7 @@ struct GitHubModal: View {
             } actions: {
                 Button("Try Again") { model.artifactReloads += 1 }
                     .uiTestAnchor("page-try-again")
-                Button("Open on GitHub") { NSWorkspace.shared.open(url) }
+                Button("Open on GitHub") { model.world.open(url) }
             }
             .background(Ink.editor)
         }
