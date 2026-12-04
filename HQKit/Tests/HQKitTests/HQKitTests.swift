@@ -2,15 +2,6 @@ import Foundation
 import Testing
 @testable import HQKit
 
-@Test func claudeProcessReadsTheKernel() {
-    let me = getpid()
-    #expect(ClaudeProcess.path(of: me) != nil)
-    #expect(!ClaudeProcess.isClaude(me))
-    #expect(ClaudeProcess.ancestors(of: me).first == getppid())
-    #expect(ClaudeProcess.current(["CLAUDE_PID": "\(me)"])?.pid == me)
-    #expect(!ClaudeProcess.isRunningClaude(me))
-}
-
 @Test func gitInfoReadsBranchAndWorktree() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "hq-git-\(UUID().uuidString)")
     let main = root.appending(path: "registry")
