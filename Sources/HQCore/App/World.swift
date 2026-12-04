@@ -12,8 +12,10 @@ struct World {
     /// An alert, on `window` as a sheet when there is one; `answer` gets whether its first button was chosen, and never
     /// comes for an alert nobody answers.
     var ask: @MainActor (Question, NSWindow?, @escaping @MainActor (Bool) -> Void) -> Void
-    /// A line a test copy records for what HQ would have shown the user, and nothing in the user's HQ.
-    var record: @MainActor (String) -> Void
+    /// A macOS banner with its sound; the line says it in notices.log.
+    var post: @MainActor (AppModel.Banner, String) -> Void
+    /// A banner HQ leaves out, and why: nothing to do in the user's HQ.
+    var leftOut: @MainActor (AppModel.Banner, String) -> Void
 
     static let live = World(
         terminal: { action, answer in
@@ -40,7 +42,8 @@ struct World {
                 finish(alert.runModal())
             }
         },
-        record: { _ in }
+        post: { banner, line in AppModel.notify(banner, line: line) },
+        leftOut: { _, _ in }
     )
 }
 

@@ -3,7 +3,7 @@ import Synchronization
 
 /// A test copy's outside world: what HQ would have done, recorded in `log` and answered at once, never done.
 enum RecordedWorld {
-    /// Each terminal action's line, and each line HQ records instead of showing the user, in order.
+    /// Each terminal action's line, alert and banner, in order.
     static var log: [String] = []
     /// Every terminal action fails, as an unreachable Ghostty.
     static var fails = false
@@ -22,8 +22,16 @@ enum RecordedWorld {
             // A confirmation of what the check asked for goes ahead; any other alert stays unanswered.
             if question.line.hasPrefix("confirm ") { answer(true) }
         },
-        record: { log.append($0) }
+        post: { banner, line in
+            banners.append(banner)
+            AppLog.write("banner shown: \(line)", to: "notices.log")
+            log.append("banner \(banner.title): \(banner.body) → \(banner.opens)")
+        },
+        leftOut: { banner, why in log.append("no banner \(banner.title): \(why)") }
     )
+
+    /// The banners posted, in order.
+    static var banners: [AppModel.Banner] = []
 
     private static func answer(_ action: TerminalAction, _ done: @MainActor (Result<TerminalOutcome, Ghostty.Failure>) -> Void) {
         log.append(action.line)
@@ -51,6 +59,11 @@ extension AppModel {
     var ghosttyFails: Bool {
         get { RecordedWorld.fails }
         set { RecordedWorld.fails = newValue }
+    }
+
+    static var bannersPosted: [Banner] {
+        get { RecordedWorld.banners }
+        set { RecordedWorld.banners = newValue }
     }
 }
 
