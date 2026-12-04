@@ -261,8 +261,8 @@ extension SessionGrid {
         }
 
         func menu(for path: IndexPath) -> NSMenu? {
-            guard ids.indices.contains(path.item), let session = contents[ids[path.item]]?.session else { return nil }
-            return NSHostingMenu(rootView: SessionMenu(session: session).environment(model))
+            guard ids.indices.contains(path.item) else { return nil }
+            return model.faceMenu(ids[path.item])
         }
 
         /// A card's face focuses its session's terminal, or offers to resume it; the card's menu is a right-click.
