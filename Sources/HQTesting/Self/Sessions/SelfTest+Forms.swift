@@ -12,7 +12,7 @@ extension SelfTest {
         let folder = NSTemporaryDirectory() + "forms-lead"
         for (id, name, role) in [(lead, "Forms lead", "Leader"), (worker, "Forms worker", "Worker"), (helper, "Forms helper", "Worker"),
                                  (loner, "Forms loner", nil)] {
-            var item = SessionItem(id: id, customName: name, status: SessionStatus(state: .idle, since: .now), cwd: id == lead ? folder : NSTemporaryDirectory(),
+            var item = SessionItem(id: id, customName: name, live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: id == lead ? folder : NSTemporaryDirectory(),
                                    repo: "forms", branch: "main", started: .now, order: model.nextGridOrder)
             item.role = role
             model.put(item)

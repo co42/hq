@@ -117,7 +117,7 @@ extension SelfTest {
         let ids = (0..<400).map { String(format: "7e1e0000-0000-4000-8000-%012d", 867_000 + $0) }
         var many = sessions
         for (index, id) in ids.enumerated() {
-            many.append(SessionItem(id: id, customName: "Load \(index)", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp/load-\(index % 9)",
+            many.append(SessionItem(id: id, customName: "Load \(index)", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: "/tmp/load-\(index % 9)",
                                     repo: "load", branch: "main", started: .now, order: Double(index)))
         }
         model.sessions = many

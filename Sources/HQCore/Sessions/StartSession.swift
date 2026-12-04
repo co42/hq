@@ -70,7 +70,7 @@ extension AppModel {
 
     /// A session HQ starts, before Claude reports it: at the end of the grid, with a face no open session shares.
     private func newSession(_ id: SessionItem.ID, named name: String, in directory: String) -> SessionItem {
-        var item = SessionItem(id: id, customName: name, status: SessionStatus(state: .idle, since: .now), cwd: directory,
+        var item = SessionItem(id: id, customName: name, live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: directory,
                                repo: "", branch: "", origin: nil, started: .now, order: nextGridOrder)
         readSessionFiles(id, git: directory)
         item.faceSalt = faceSalt(for: id)

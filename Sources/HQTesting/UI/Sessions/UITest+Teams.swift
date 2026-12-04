@@ -307,7 +307,7 @@ extension UITest {
         // A big team, last on the grid: its card reaches past the page's end, and past the window's.
         for index in 0..<12 {
             model.put(SessionItem(id: String(format: "7ea70000-0000-4000-8000-%012d", index), customName: "Team row \(index + 1)",
-                                  status: SessionStatus(state: .idle, since: .now), cwd: NSTemporaryDirectory(), repo: "team", branch: "row-\(index + 1)",
+                                  live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: NSTemporaryDirectory(), repo: "team", branch: "row-\(index + 1)",
                                   started: .now, tty: "/dev/ttys2\(index + 10)", order: Double(index + 10), parent: lead))
         }
         model.openTeam = lead
