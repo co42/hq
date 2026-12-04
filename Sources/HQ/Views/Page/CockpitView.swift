@@ -30,7 +30,7 @@ struct CockpitView: View {
                 .toolbar {
                     CockpitToolbar(tops: tops, sections: model.wideWindow, zoom: zoom) { section in
                         tops.hold(section)
-                        withAnimation(Motion.glide) { scroller.scrollTo(SectionTop.id(section), anchor: .top) }
+                        withAnimation(Motion.glide) { scroller.scrollTo(PageSection.id(section), anchor: .top) }
                     }
                 }
         }
@@ -294,11 +294,9 @@ struct SectionTop: ViewModifier {
     let section: PageSection
     let tops: SectionTops
 
-    static func id(_ section: PageSection) -> String { "section:\(section.rawValue)" }
-
     func body(content: Content) -> some View {
         content
-            .id(Self.id(section))
+            .id(PageSection.id(section))
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { top in
                 tops.tops[section] = top
                 tops.update()

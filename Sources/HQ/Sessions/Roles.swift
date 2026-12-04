@@ -328,6 +328,18 @@ extension AppModel {
         openTeam = root == id ? nil : root
         selectedSession = id
         selectSection(.sessions)
-        scrollTarget = SectionTop.id(.sessions)
+        scrollTarget = PageSection.id(.sessions)
     }
+}
+
+/// A role's name, line or text while the Roles modal edits it in place.
+struct RoleEdit: Hashable {
+    enum Field: Hashable { case name, line, text }
+    var role: String
+    var field: Field
+    /// The value when the edit began: unchanged, nothing is written.
+    var base: String
+    var text: String
+    /// A New Role's first name: its text is edited next.
+    var fresh = false
 }

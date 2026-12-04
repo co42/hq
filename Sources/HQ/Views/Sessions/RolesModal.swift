@@ -2,18 +2,6 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// A role's name, line or text while the Roles modal edits it in place.
-struct RoleEdit: Hashable {
-    enum Field: Hashable { case name, line, text }
-    var role: String
-    var field: Field
-    /// The value when the edit began: unchanged, nothing is written.
-    var base: String
-    var text: String
-    /// A New Role's first name: its text is edited next.
-    var fresh = false
-}
-
 /// What has the keyboard in Roles: the page, whose keys pick a role, or the name or line being edited.
 enum RolesFocus: Hashable { case page, field }
 
