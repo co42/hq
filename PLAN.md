@@ -251,7 +251,7 @@ hq/
   HQKit/Tests/       unit tests and GitHub fixtures
   plugin/            .claude-plugin/plugin.json, hooks/, skills/, bin/hq
   .claude-plugin/marketplace.json
-  tools/             check.sh (every check), snap.sh, selftest.sh, uitest.sh, lint.pl, docs-lint.sh, shots.sh (the snapshots' layout and order checks), perf.sh, launch.sh, install-plugin.sh, lib.zsh (the test lock and HQ_RUN)
+  tools/             check.sh (every check), gate-report.sh (its summary), snap.sh, selftest.sh, uitest.sh, lint.pl, docs-lint.sh, shots.sh (the snapshots' layout and order checks), perf.sh, launch.sh, install-plugin.sh, lib.zsh (the test lock and HQ_RUN)
 ```
 
 ## 12. AppKit inside SwiftUI, Swift 6 at AppKit's edges
