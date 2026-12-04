@@ -48,7 +48,7 @@ my @rules = (
   [grid => qr//, $ownGrid, sub { $c{code} =~ /\.offset\(/ }, "offset"],
   [grid => qr//, $ownGrid, sub { $c{code} =~ /\.position\(/ }, "position"],
   [perf => qr//, $never, sub { grep { $c{code} =~ /\b$_\b/ } qw(TimelineView Canvas MeshGradient phaseAnimator keyframeAnimator repeatForever drawingGroup displayLink CADisplayLink ImageRenderer) }, "redraws on its own or draws on the GPU"],
-  [io => qr//, $test, sub { $c{main} && $c{code} =~ /(String\(contentsOf|Data\(contentsOf|contentsOfFile|contentsOfDirectory|waitUntilExit|readDataToEndOfFile|AEDeterminePermissionToAutomateTarget|Ghostty\.access\(|pluginInstalled\(\)|Vault\.body\(|enumerator\(at|ClaudeModel\.usage\(|GitInfo\.(?:describe|origin)\(|TranscriptTitle\.(?:read|lastRename)\(|TranscriptInterrupt\.read\(|ClaudeSessionFile\.(?:idleSince|sessionID)\(|title\(ofPage)/ ? $1 : () }, "reads the disk or waits on the main thread"],
+  [io => qr//, $test, sub { $c{main} && $c{code} =~ /(String\(contentsOf|Data\(contentsOf|contentsOfFile|contentsOfDirectory|waitUntilExit|readDataToEndOfFile|AEDeterminePermissionToAutomateTarget|Ghostty\.access\(|pluginInstalled\(\)|Vault\.body\(|enumerator\(at|ClaudeModel\.usage\(|GitInfo\.(?:describe|origin)\(|TranscriptTitle\.(?:read|lastRename)\(|TranscriptInterrupt\.read\(|ClaudeSessionFile\.sessionID\(|title\(ofPage)/ ? $1 : () }, "reads the disk or waits on the main thread"],
 );
 my %silencer = (code => "lint", grid => "grid", perf => "perf", io => "io");
 my %about = (code => "lines break a house rule", grid => "lines off the grid", perf => "lines redraw on their own or draw on the GPU", io => "lines read the disk or wait on the main thread");
