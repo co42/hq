@@ -68,14 +68,14 @@ extension UITest {
         let moved = PageSection.allCases.filter { $0 != .sessions }
         for sections in [PageSection.allCases, [moved[0], .sessions] + moved.dropFirst()] {
             model.sectionOrder = sections
-            await ui.settle(0.4)
+            await Driver.holdStill(1, drawn: true)
             // Moved, only Sessions arriving: its leaving, drawn over the next one, is the first order's.
             for (from, to) in zip(sections, sections.dropFirst()) where sections == PageSection.allCases || to == .sessions {
                 let name = "\(from.rawValue)'s pinned header handing over to \(to.rawValue)'s shows nothing scrolled past over them"
                 // Its top a point before it meets the pinned header, then up a point at a time until it's pinned.
                 guard let top = ui.anchorFrame("page-section:\(to.rawValue)")?.maxY else { await check(name, false, "no section"); continue }
                 move(by: line - header - 1 - top)
-                await ui.settle(0.3)
+                await Driver.holdStill(1, drawn: true)
                 // Who waits breathes on its own glass in the toolbar: left out.
                 let faces = ui.anchorFrame("waiting").map { CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height).insetBy(dx: -2, dy: -2) }
                 guard !UITest.skipHidden(name) else { continue }
@@ -88,7 +88,7 @@ extension UITest {
                 let steps = Int(header) + 3
                 for step in 1...steps {
                     move(by: 1)
-                    await ui.settle(0.05)
+                    await Driver.holdStill(0.2, drawn: true)
                     locked = locked || Snapshot.screenHidden
                     guard let pixels = await capture.pixels(except: faces) else { missed += 1; continue }
                     let count = base.differing(pixels)
@@ -815,7 +815,7 @@ extension UITest {
 
         // At rest the toolbar draws nothing of its own: just above and below its foot, the same sky (T-800).
         look.sky = .topAndBottom
-        await ui.settle(0.5)
+        await Driver.holdStill(0.5, drawn: true)
         let foot = ui.window.frame.height - ui.window.contentLayoutRect.maxY
         let footName = "at rest the toolbar's foot shows no edge over the sky"
         let image = Snapshot.screenHidden ? nil : await Snapshot.grab(ui.window)
