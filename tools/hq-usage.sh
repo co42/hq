@@ -8,6 +8,10 @@ since=$(date -v-7d +%Y-%m-%d)
 [[ ${1:-} == --since && -n ${2:-} ]] && since=$2
 files=(${(f)"$(find ~/.claude/projects -name '*.jsonl' -newermt $since 2>/dev/null)"})
 (( ${#files} )) || { print "No transcript since $since."; exit 0 }
+# The commands hq has, from its help: the test copy's with HQ_RUN or HQ_APP (tools/lib.zsh), else the hq on PATH.
+source "${0:A:h}/lib.zsh"
+hq=${HQ_APP:+$HQ_APP/Contents/MacOS/HQ}
+known=$("${hq:-hq}" help --json | jq -c '[.commands[].name]')
 
 # Each Bash call that ran hq, and each tool result with an hq or jq error, keyed by the call's id.
 extract='
@@ -32,10 +36,13 @@ report='
   def call: calls[0] // . | short;
   # The invocation an error is about: the one with its task key or flag, else the first.
   def call($line): [$line | scan("T-[0-9]+|--[a-z-]+")] as $t | ([calls[] | select(. as $c | any($t[]; . as $k | $c | contains($k)))][0] // calls[0] // "") | short;
-  def name: [scan("(?:^|[^A-Za-z0-9_./-])hq\\s+([a-z-]+)(?:\\s+([a-z-]+))?")][]
-    | select(.[0] | IN("ctx", "status", "ls", "task", "file", "project", "notification", "session", "artifact", "notify", "ping", "remind", "help", "hook", "link", "tag", "show"))
-    | if (.[0] | IN("task", "file", "project", "notification", "session", "artifact")) and .[1] != null then "\(.[0]) \(.[1])" else .[0] end;
-  def cause: gsub("T-[0-9]+"; "T-n") | gsub("“[^”]*”"; "“…”") | gsub("\\b[0-9A-F]{8}\\b"; "<id>") | gsub("https?://\\S+"; "<url>") | .[0:120];
+  # A command by its name in hq help, one hq no longer has by its first word.
+  ($commands | map(split(" ")[0]) + ["help", "hook", "version"]) as $words
+  | ($commands | map(select(contains(" ")) | split(" ")[0]) | unique) as $groups
+  | def name: [scan("(?:^|[^A-Za-z0-9_./-])hq\\s+([a-z][a-z-]*)(?:\\s+([a-z][a-z-]*))?")][]
+    | if (.[0] | IN($groups[])) and .[1] != null and ("\(.[0]) \(.[1])" | IN($commands[])) then "\(.[0]) \(.[1])"
+      elif (.[0] | IN($words[])) then .[0] else "\(.[0]) (no command)" end;
+  def cause: gsub("[0-9]+(\\.[0-9]+)*(-[a-z]+)? \\([0-9]{12}\\)"; "<version>") | gsub("T-[0-9]+"; "T-n") | gsub("“[^”]*”"; "“…”") | gsub("\\b[0-9A-F]{8}\\b"; "<id>") | gsub("https?://\\S+"; "<url>") | .[0:120];
   (map(select(.k == "use")) | INDEX(.id)) as $uses
   | (map(select(.k == "use"))) as $calls
   | [.[] | select(.k == "res" and $uses[.id] != null) | . + {cmd: $uses[.id].cmd, sid: $uses[.id].sid}] as $failed
@@ -50,4 +57,4 @@ report='
     ([$calls[] | .cmd | name] | group_by(.) | map({name: .[0], n: length}) | sort_by(-.n)[] | "| \(.name) | \(.n) |")'
 
 for file in $files; do jq -c --arg since $since "$extract" $file 2>/dev/null || true; done \
-  | jq -rs --arg since $since "$report"
+  | jq -rs --arg since $since --argjson commands $known "$report"

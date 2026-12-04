@@ -82,7 +82,7 @@ private struct Row<Trailing: View>: View {
     }
 
     private func titleLine(open: Bool?) -> some View {
-        HStack(alignment: .center, spacing: pinned ? Space.sm : Space.sm + 2) {
+        HStack(alignment: .center, spacing: Space.sm) {
             if let tile {
                 SectionTile(icon: tile, size: pinned ? Metric.pinnedTile : Metric.sectionTile)
             }
@@ -95,7 +95,7 @@ private struct Row<Trailing: View>: View {
                     .kitType(.meta)
                     .fontWeight(.medium)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, Space.sm - 1)
+                    .padding(.horizontal, Metric.pillPadding)
                     .frame(height: Metric.chipHeight)
                     .background(Ink.chipFill, in: Capsule())
                     .contentTransition(.numericText())
@@ -338,14 +338,14 @@ struct ModalBox<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
-            .padding(rows ? Space.xs + 2 : 0)
+            .padding(rows ? Space.sm : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
             .surface()
     }
 }
 
 /// A row's hover and selection in a card, as the outline draws them: `Radius.row`, concentric with the card's corners
-/// when the row sits `Space.xs + 2` in. The accent selection while its list has the keyboard, the quiet one otherwise.
+/// when the row sits `Space.sm` in. The accent selection while its list has the keyboard, the quiet one otherwise.
 struct RowHighlight: ViewModifier {
     let selected: Bool
     let hovering: Bool

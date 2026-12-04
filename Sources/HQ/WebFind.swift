@@ -86,9 +86,26 @@ final class WebFind: PageSearcher {
     private func call(_ frame: Frame, _ op: String, query: String, current: Int = -1) async -> Int? {
         let arguments: [String: Any] = ["id": frame.id, "op": op, "query": query, "current": current, "limit": PageFind.limit,
                                         "all": Ink.findMatchCSS, "shown": Ink.findCurrentCSS]
-        let script = "const S = window.__hqFind; return S && S.id === id ? S.run(op, query, current, limit, all, shown) : null"
+        // Its count, and the repaint flash it set (0 for none).
+        let script = """
+            const S = window.__hqFind;
+            if (!S || S.id !== id) return null;
+            const flashes = S.flashes, count = S.run(op, query, current, limit, all, shown);
+            return [count, S.flashes === flashes ? 0 : S.flashes];
+            """
         let answer = try? await web?.callAsyncJavaScript(script, arguments: arguments, in: frame.info, contentWorld: Self.world)
-        return (answer as? NSNumber)?.intValue
+        guard let reply = (answer as? [NSNumber])?.map(\.intValue), reply.count == 2 else { return nil }
+        if reply[1] > 0 { unflash(frame, reply[1]) }
+        return reply[0]
+    }
+
+    /// Takes a frame's repaint flash off once WebKit has drawn it: a clock can't tell when WebKit draws, and a flash taken
+    /// off before it drew repaints nothing (T-1070).
+    private func unflash(_ frame: Frame, _ flash: Int) {
+        let script = "window.__hqFind?.id === '\(frame.id)' && window.__hqFind.unflash(\(flash))"
+        web?.afterDrawn(in: frame.info, Self.world) { [weak web] in
+            web?.evaluateJavaScript(script, in: frame.info, in: Self.world, completionHandler: nil)
+        }
     }
 
     /// Brings a frame's match into the middle of what shows, clear of the find bar: the frame scrolls it into its own
@@ -168,6 +185,16 @@ final class WebFind: PageSearcher {
         return (all, current)
     }
 
+    /// Whether a frame still holds its repaint flash: for the UI test.
+    func flashing() async -> Bool {
+        let script = "const S = window.__hqFind; return S && S.id === id && S.flash ? S.flash.cssRules.length : 0"
+        for frame in frames {
+            let answer = try? await web?.callAsyncJavaScript(script, arguments: ["id": frame.id], in: frame.info, contentWorld: Self.world)
+            if ((answer as? NSNumber)?.intValue ?? 0) > 0 { return true }
+        }
+        return false
+    }
+
     private static let world = WKContentWorld.world(name: "hq-find")
 
     /// A frame's document says hello with its id.
@@ -191,7 +218,7 @@ final class WebFind: PageSearcher {
           S.supersede = () => { S.gen++; };
           const unmark = () => { try { CSS.highlights.delete("hq-find"); CSS.highlights.delete("hq-find-current"); } catch (e) {} };
           // Repaints the whole view: WebKit leaves the edges of a removed mark painted where text sits between pixels. The
-          // page's background, nudged by an alpha no eye sees, for a frame.
+          // page's background, nudged by an alpha no eye sees, until WebKit has drawn it.
           const repaint = () => {
             const root = document.documentElement, own = getComputedStyle(root);
             const html = own.backgroundColor !== "rgba(0, 0, 0, 0)" || own.backgroundImage !== "none" || !document.body;
@@ -200,11 +227,12 @@ final class WebFind: PageSearcher {
             const [r, g, b, a = 1] = color.match(/[\\d.]+/g).map(Number);
             try {
               if (!S.flash) { S.flash = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, S.flash]; }
-              const flash = ++S.flashes;
+              ++S.flashes;
               S.flash.replaceSync(`${html ? "html" : "body"} { background-color: rgba(${r}, ${g}, ${b}, ${a > 0.5 ? a - 0.002 : a + 0.002}) !important }`);
-              later().then(() => { if (S.flashes === flash) S.flash.replaceSync(""); });
             } catch (e) {}
           };
+          // Off once WebKit has drawn it: HQ calls it after the view's next presentation.
+          S.unflash = flash => { if (S.flashes === flash && S.flash) S.flash.replaceSync(""); };
           const find = (query, limit) => {
             const shown = new Map();
             const visible = el => {
@@ -342,4 +370,19 @@ final class WebFind: PageSearcher {
           window.webkit.messageHandlers.hqFind.postMessage(S.id);
         })();
         """
+}
+
+extension WKWebView {
+    /// Calls `then` once WebKit has drawn what the page holds now: two animation frames in `frame`, which wait while the
+    /// page draws nothing, then the view's next presentation; never when the page goes first.
+    func afterDrawn(in frame: WKFrameInfo? = nil, _ world: WKContentWorld = .page, then: @escaping @MainActor () -> Void) {
+        let framed = "await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); return 1"
+        callAsyncJavaScript(framed, arguments: [:], in: frame, in: world) { [weak self] result in
+            guard case .success = result, let self else { return }
+            let presented = Selector(("_doAfterNextPresentationUpdate:"))
+            guard responds(to: presented) else { return then() }
+            let done: @MainActor @convention(block) () -> Void = { then() }
+            perform(presented, with: unsafeBitCast(done, to: AnyObject.self))
+        }
+    }
 }

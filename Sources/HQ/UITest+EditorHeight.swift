@@ -11,7 +11,7 @@ extension UITest {
             + "> Keep the budget per upload: a push of 40 layers must not retry 40 x 3 times."
         guard let longer = model.addTask(status: .todo, title: "A longer description", body: long),
               let task = model.addTask(status: .todo, title: "Ends on a line break", body: "First line.\n\nSecond line.") else {
-            return await check("tasks to describe", false)
+            return fail("tasks to describe")
         }
         await endUndoGroup(model)
         defer { model.deleteTasks([longer.id, task.id]) }
@@ -54,7 +54,7 @@ extension UITest {
             await check("a task's row: its last three lines deleted, the box goes down by their height and still holds the text (T-1034)",
                         editor.string.hasSuffix("retry_budget = 3") && shrunk.isEmpty, shrunk.joined(separator: "; "))
         } else {
-            await check("a task's row: the longer description's editor takes the keyboard", false, ui.responder)
+            fail("a task's row: the longer description's editor takes the keyboard", ui.responder)
         }
         await endRow(model, ui)
 
@@ -99,7 +99,7 @@ extension UITest {
 
     /// Return at the end, then the caret up a line and to the start: the box keeps the empty last line, never scrolls.
     private static func lastLine(_ ui: Driver, _ place: String, editor: MarkdownEditor.EditorTextView?) async {
-        guard let editor, let box = editor.enclosingScrollView else { return await check("\(place): the description's editor takes the keyboard", false, ui.responder) }
+        guard let editor, let box = editor.enclosingScrollView else { return fail("\(place): the description's editor takes the keyboard", ui.responder) }
         await ui.settle(0.3)
         var wrong = fits(editor, box, "opened, the caret at the end")
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))

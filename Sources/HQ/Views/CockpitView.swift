@@ -321,7 +321,7 @@ private struct SectionBar: View {
             HStack(spacing: Metric.lineGap) {
                 ForEach(model.sectionOrder, id: \.self) { section in
                     Button { go(section) } label: {
-                        HStack(spacing: Space.xs + 2) {
+                        HStack(spacing: Space.xs) {
                             section.icon.image(Metric.iconRow)
                                 .foregroundStyle(current == section ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                             Text(section.shortTitle)

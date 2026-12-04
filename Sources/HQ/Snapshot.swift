@@ -63,7 +63,7 @@ enum Snapshot {
             model.tick(seeded)
             model.installedClaude = nil
             if SeedData.large { SeedData.fillLarge(model, now: seeded) }
-            for leak in TestReset.leaks(model, nil) { fail("the page before left \(leak)") }
+            for leak in TestReset.leaks(model, mainWindow) { fail("the page before left \(leak)") }
             model.shownDescriptions = [44]
             GridProbes.shared.remove(prefix: "story-")
             // A page's selected task would dim the next pages' cards.
@@ -73,7 +73,6 @@ enum Snapshot {
                 views(SessionGrid.CardCollection.self, in: root).first?.draggingExited(nil)
                 for team in views(TeamCardView.self, in: root) { team.draggingExited(nil) }
             }
-            scroll(to: 0)
         }
         /// A prompt HQ holds for a seed session, as `hq hook --answer` makes one (T-976).
         func hold(_ model: AppModel, _ session: String, _ tool: String, _ input: [String: Any], suggestions: [[String: Any]]? = nil) {
@@ -831,6 +830,10 @@ enum Snapshot {
                             model.closeModal()
                             await until { main.attachedSheet == nil }
                         }
+                        // Reset, then held still: what the page still leaves, such as an edit's late scroll or a fold, fails it (T-1043).
+                        TestReset.page(model, main)
+                        await ready()
+                        for leak in TestReset.leaks(model, main) { fail("\(path): its reset leaves \(leak)") }
                     }
                 }
             }
