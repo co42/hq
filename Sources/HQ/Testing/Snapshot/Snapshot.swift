@@ -14,7 +14,7 @@ import WebKit
 /// APP_KIT_GALLERY=1 captures gallery-<mode>.png instead.
 enum Snapshot {
     /// Pages are being captured: the clock stays on the seed's.
-    static private(set) var running = false
+    static var running: Bool { TestRun.snapshotting }
     /// The two half-screen sizes HQ is designed for (DESIGN.md §3).
     static let sizes: [CGSize] = [CGSize(width: 1504, height: 1662), CGSize(width: 756, height: 950)] // grid: ok real half-screen sizes
         .filter { size in widths.map { $0.contains(Int(size.width)) } ?? true } + (widths ?? []).filter { $0 != 1504 && $0 != 756 }.map { CGSize(width: $0, height: 950) } // grid: ok the 756 snapshot's height
@@ -64,7 +64,7 @@ enum Snapshot {
         // APP_SNAPSHOT_PART=2/3: every third page from the second, for passes side by side.
         let part: [Int] = (env["APP_SNAPSHOT_PART"] ?? "1/1").split(separator: "/").compactMap { Int($0) }
         let (first, every) = part.count == 2 && part[1] > 0 ? (part[0] - 1, part[1]) : (0, 1)
-        running = true
+        TestRun.snapshotting = true
         Task {
             // A sleeping display gives a capture nothing.
             var activity: IOPMAssertionID = 0
@@ -183,7 +183,7 @@ enum Snapshot {
     }
 
     /// Pages that showed This Item Is Gone: a page that names an item the seed doesn't have.
-    static var goneShown = 0
+    static var goneShown: Int { TestRun.goneShown }
     private static var failures = 0
 
     /// A page that isn't what it says, by its PNG: the run ends with exit code 1.

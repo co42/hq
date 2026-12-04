@@ -7,7 +7,7 @@ import SwiftUI
 ///   APP_STORE=/tmp/HQ-self.store HQ --selftest     (tools/selftest.sh)
 ///   HQ_OLD_STORE=<copy of a store>                  also checks that an older store opens
 enum SelfTest {
-    static var requested: Bool { CommandLine.arguments.contains("--selftest") }
+    static var requested: Bool { TestRun.selfTest }
     /// Read by AppDelegate.applicationWillTerminate.
     static var exitCode: Int32 = 0
     private static var failures = 0

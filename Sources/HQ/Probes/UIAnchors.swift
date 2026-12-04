@@ -2,7 +2,8 @@ import AppKit
 import HQKit
 import SwiftUI
 
-extension UITest {
+/// The UI test's anchors, registered by the views as they draw.
+enum UIAnchors {
     /// The views the test clicks.
     /// Every probe by name: a sheet on its way out may still hold one beside the live window's.
     static var anchors: [String: [WeakView]] = [:]
@@ -42,7 +43,7 @@ private struct UITestAnchor: ViewModifier {
     let name: String
 
     func body(content: Content) -> some View {
-        if UITest.requested {
+        if TestRun.uiTest {
             content.modifier(SpotAnchor(name: name))
         } else {
             content
@@ -52,7 +53,7 @@ private struct UITestAnchor: ViewModifier {
 
 private struct UITestAnchors: ViewModifier {
     func body(content: Content) -> some View {
-        if UITest.requested {
+        if TestRun.uiTest {
             content.modifier(AnchorGroup.Root())
         } else {
             content
@@ -116,18 +117,18 @@ final class AnchorGroup {
 
     func put(_ token: Token, _ spot: Spot) {
         let key = ObjectIdentifier(token)
-        if let old = spots[key], old.name != spot.name { UITest.unregister(old.name, token) }
+        if let old = spots[key], old.name != spot.name { UIAnchors.unregister(old.name, token) }
         spots[key] = spot
         token.last = spot
         views[key]?.frame = spot.frame
-        UITest.register(spot.name, self, token)
+        UIAnchors.register(spot.name, self, token)
     }
 
     func drop(_ token: Token) {
         let key = ObjectIdentifier(token)
         guard let spot = spots.removeValue(forKey: key) else { return }
         views.removeValue(forKey: key)?.removeFromSuperview()
-        UITest.unregister(spot.name, token)
+        UIAnchors.unregister(spot.name, token)
     }
 
     func holds(_ token: Token) -> Bool { spots[ObjectIdentifier(token)] != nil }
@@ -182,9 +183,9 @@ private struct AnchorView: NSViewRepresentable {
 
     func updateNSView(_ view: Probe, context: Context) {
         // A row reused for another item: its probe answers only to the new name.
-        if view.name != name { UITest.unregister(view.name, view) }
+        if view.name != name { UIAnchors.unregister(view.name, view) }
         view.name = name
-        UITest.register(name, view)
+        UIAnchors.register(name, view)
     }
 
     /// The anchors under `view` that made an AppKit view of their own: none under a group.
@@ -197,7 +198,7 @@ private struct AnchorView: NSViewRepresentable {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if window != nil { UITest.register(name, self) }
+            if window != nil { UIAnchors.register(name, self) }
         }
     }
 }

@@ -7,9 +7,15 @@ import SwiftUI
 /// never reach Ghostty. Prints PASS or FAIL per check and quits with 0 or 1.
 ///   tools/uitest.sh   (APP_STORE and HQ_VAULT in /tmp, then HQ --uitest)
 enum UITest {
-    static let requested = CommandLine.arguments.contains("--uitest")
+    static var requested: Bool { TestRun.uiTest }
     /// The group running, for what a test copy logs.
-    static var group: String?
+    static var group: String? {
+        get { TestRun.group }
+        set { TestRun.group = newValue }
+    }
+    /// The views the test clicks, by name.
+    static var anchors: [String: [WeakView]] { UIAnchors.anchors }
+    static func ownProbes(in view: NSView) -> [String] { UIAnchors.ownProbes(in: view) }
     /// The groups that run with motion, as the user sees it: cards slide and rows fade only then.
     static let moving: Set<String> = ["storyFlow", "rowsLand"]
     /// UITEST_VERBOSE=1: where each click lands.

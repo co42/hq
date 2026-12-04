@@ -57,7 +57,7 @@ struct Pixels {
     }
 }
 
-/// The layout rules, for views marked with .gridArea and .gridProbe (DesignKit/Grid.swift):
+/// The layout rules, for views marked with .gridArea and .gridProbe (Probes/GridProbes.swift):
 ///   1. Every view starts on a whole or half point across, so edges stay sharp.
 ///      (Heights of text have fractions, so y is checked through the gaps in rule 5.)
 ///   2. A probe starts a multiple of the unit (4 pt) from its area's leading edge.

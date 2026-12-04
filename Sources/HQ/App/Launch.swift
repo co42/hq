@@ -12,7 +12,8 @@ enum Main {
         UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": Motion.tooltipMilliseconds])
         // Test and snapshot runs wait on what shows: nothing slides or fades.
         let env = ProcessInfo.processInfo.environment
-        Motion.still = (UITest.requested || SelfTest.requested || env["APP_SNAPSHOT"] != nil) && env["HQ_MOTION"] != "1"
+        Motion.still = (TestRun.uiTest || TestRun.selfTest || env["APP_SNAPSHOT"] != nil) && env["HQ_MOTION"] != "1"
+        TestHooks.install() // lint: ok the one place test code joins the app
         HQApp.main()
     }
 

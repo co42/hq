@@ -77,7 +77,7 @@ final class Stall {
     private var last = CACurrentMediaTime()
     private var worst = 0.0
     /// While a measure runs: the model's clock skips its tick, which refreshes every row (T-993).
-    static private(set) var measuring = false
+    static var measuring: Bool { TestRun.measuring }
 
     /// A budget in ms, held on a release build run alone; a debug build (check.sh --fast) has half again, and a run
     /// beside others the slowdown its waits get (UITEST_SLOWDOWN), as they share its CPU.
@@ -121,8 +121,8 @@ final class Stall {
         // After the store's first prune, 10 s after launch, which refreshes the page.
         for _ in 0..<150 where LaunchLog.times["pruned"] == nil { try? await Task.sleep(for: .milliseconds(100)) }
         let stall = Stall()
-        measuring = true
-        defer { measuring = false }
+        TestRun.measuring = true
+        defer { TestRun.measuring = false }
         let timer = Timer(timeInterval: 0.002, repeats: true) { _ in MainActor.assumeIsolated { stall.tick() } }
         RunLoop.main.add(timer, forMode: .common)
         try? await Task.sleep(for: .seconds(0.05))
