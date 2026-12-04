@@ -104,6 +104,7 @@ struct World {
             alert.messageText = question.title
             alert.informativeText = question.detail
             for button in question.buttons { alert.addButton(withTitle: button) }
+            HQWindow.apply(alert.window)
             let finish = { (response: NSApplication.ModalResponse) in answer(response == .alertFirstButtonReturn) }
             if let window = window.map({ $0.attachedSheet ?? $0 }) {
                 alert.beginSheetModal(for: window, completionHandler: finish)
