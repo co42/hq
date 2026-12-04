@@ -66,7 +66,8 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
 ```
 
 - `HQKit` (its own package, so its tests build in seconds without the app): no UI. Task statuses, the task tree and its operations, the vault migration planner, front matter, markdown blocks and checkbox toggling, face specs (people and animals) and their palette, GitHub parsing and link rules, hook events and the session state machine.
-- `Sources/HQ`: the app, a folder per concern:
+- Four targets, each with `.defaultIsolation(MainActor.self)`: `HQCore`, the app as a library; `HQTesting`, its tests (`@testable import HQCore`); `HQ`, the user's app, whose main is `HQLaunch.run()` and holds no test code; `HQDev`, the test copy, which calls `TestHooks.install()` first. `./build.sh` builds `HQ`, `./build.sh --dev` builds `HQDev` with `-enable-testing` (2026-12-04, T-1049).
+- `Sources/HQCore`: the app, a folder per concern:
   - `App/`: launch, the delegate, menus, the window, setup;
   - `Model/`: `AppModel`, its store and items, dragging;
   - `Sessions/`: hook events, Ghostty, starting, closing and restarting sessions, roles, answers;
@@ -75,7 +76,7 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
   - `Views/<Area>/`: `Page` (`CockpitView`), `Outline` (`TaskOutline`, an `NSOutlineView`), `Sessions` (`SessionGrid`, an `NSCollectionView`), `Modal` (`ModalHost`, the sheet and its kinds), `Markdown`, `Settings`, `QuickOpen`, `Archive`, `Shared`;
   - `DesignKit/`: tokens and parts;
   - `Probes/`: where test runs meet the app: `TestRun`'s flags, `LaunchHooks` (filled by `TestHooks.install()` before the app starts), the UI test's anchors, `PerfCount`, the grid probes and the results file;
-  - `Testing/`: the self-test, the UI test, snapshots, seed data, perf runs and the galleries, by area.
+- `Sources/HQTesting`: the self-test, the UI test, snapshots, seed data, perf runs and the galleries, by area.
 
   The model's logic lives in its domain folder, never in a view's file, and `Model/`, `Sessions/`, `Notes/`, `GitHub/` and `Agent/` name no view type. DesignKit's parts take values: none names `AppModel`, a session, role or waiting item, `Store` or `Prefs`. App code names no test code outside `Probes/`. `tools/lint.pl code` holds all three (2026-12-04, T-1049).
 
@@ -255,7 +256,8 @@ hq/
   CLAUDE.md  PLAN.md  DESIGN.md  ITERATION.md  RELEASE_NOTES.md  README.md
   Package.swift  build.sh  Info.plist.in
   Icon/              AppIcon.icon (Icon Composer); compiled into Resources/ (not in git)
-  Sources/HQ/        the app, a folder per concern (§4), its tests in Testing/
+  Sources/HQCore/    the app, a folder per concern (§4)
+  Sources/HQTesting/ its tests; Sources/HQ/ and Sources/HQDev/ the mains of the user's app and the test copy
   HQKit/            its own package (swift test --package-path HQKit), no UI: model rules, front matter, markdown, faces, GitHub parsing, hook events, state machine
   Vendor/mermaid/    mermaid.js 11.17.2 and its MIT license, copied into the bundle by build.sh
   Vendor/phosphor/   the Phosphor icons KitIcon names (bold, fill) and their MIT license, compiled into DesignKit/PhosphorIcons.swift by tools/vendor-phosphor.sh

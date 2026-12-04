@@ -1,0 +1,3 @@
+import HQCore
+
+HQLaunch.run()

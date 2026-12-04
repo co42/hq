@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# HQ's code rules, one table over one walk of Sources/HQ. Four lints, each with its own silencer:
+# HQ's code rules, one table over one walk of Sources. Four lints, each with its own silencer:
 # - code: views use DesignKit's tokens and parts, and the house rules review held by hand (CLAUDE.md, Rules; DESIGN.md §9, §12);
 # - grid: spacing on the 4 pt grid, no view nudged with offset or position (DESIGN.md, Layout);
 # - perf: nothing that redraws every frame or draws through SwiftUI's GPU renderer (DESIGN.md §12, Motion);
@@ -12,12 +12,12 @@ use File::Find;
 use FindBin;
 
 my $root = "$FindBin::Bin/..";
-my $src = "Sources/HQ";
-# Test code: the self-test, the UI test, snapshots, the seed, perf runs and galleries, all under Testing/.
-my $test = qr{/Testing/};
+my $src = "Sources";
+# Test code: the self-test, the UI test, snapshots, the seed, perf runs and galleries, all in HQTesting, and HQDev, the test copy's main.
+my $test = qr{^Sources/HQ(?:Testing|Dev)/};
 my $kit = qr{/DesignKit/};
 # The model's folders: no view type named there.
-my $domain = qr{^Sources/HQ/(?:Model|Sessions|Notes|GitHub|Agent)/};
+my $domain = qr{^Sources/HQCore/(?:Model|Sessions|Notes|GitHub|Agent)/};
 # The token files and the faces' own 40-unit art draw on their own grid.
 my $ownGrid = qr{/(?:Theme|GridProbes|Ink|Metric|Motion|Scale)\.swift$|Art\.swift$};
 my $never = qr{^$};
