@@ -51,27 +51,17 @@ extension AppModel {
         let name = session(terminal.session)?.name ?? String(terminal.session.prefix(8))
         AppLog.write("\(terminal.session.prefix(8)) \(name): typed nothing in \(terminal.tty), "
                      + (runs.map { "its Claude runs \($0.prefix(8))" } ?? "\(terminal.claimedBy?.prefix(8) ?? "?") claims it too"), to: "clicks.log")
-        if Store.isOverridden { return world.record("not its terminal \(terminal.session) on \(terminal.tty)") }
         guard !quietly else { return }
         let runner = other.flatMap { session($0)?.name }.map { "“\($0)”" } ?? "another session"
         offerFocus(terminal.session, title: "“\(name)” doesn't run in its terminal",
-                   detail: "The Claude on that terminal runs \(runner), so HQ typed nothing there. Focus shows that terminal.")
+                   detail: "The Claude on that terminal runs \(runner), so HQ typed nothing there. Focus shows that terminal.",
+                   line: "not its terminal \(terminal.session) on \(terminal.tty)")
     }
 
     /// An alert that types nothing: Focus opens the session's terminal, if the user wants it.
-    func offerFocus(_ id: SessionItem.ID, title: String, detail: String) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = detail
-        alert.addButton(withTitle: "Focus")
-        alert.addButton(withTitle: "Cancel")
-        let finish = { [weak self] (response: NSApplication.ModalResponse) in
-            if response == .alertFirstButtonReturn { self?.open(id) }
-        }
-        if let window = window.map({ $0.attachedSheet ?? $0 }) {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+    func offerFocus(_ id: SessionItem.ID, title: String, detail: String, line: String) {
+        ask(Question(title: title, detail: detail, buttons: ["Focus", "Cancel"], line: line)) { [weak self] yes in
+            if yes { self?.open(id) }
         }
     }
 

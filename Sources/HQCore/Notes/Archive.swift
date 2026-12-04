@@ -166,29 +166,16 @@ extension AppModel {
     func archiveAllDone() {
         let stories = doneStories
         guard !stories.isEmpty else {
-            let alert = NSAlert()
-            alert.messageText = "No Done Story to Archive"
-            alert.informativeText = "A story goes once it's done with every task under it done."
-            if let window = window.map({ $0.attachedSheet ?? $0 }) { alert.beginSheetModal(for: window) } else { alert.runModal() }
-            return
+            return ask(Question(title: "No Done Story to Archive", detail: "A story goes once it's done with every task under it done.",
+                                line: "no done story to archive"))
         }
         let count = stories.count == 1 ? "1 done story" : "\(stories.count) done stories"
-        if Store.isOverridden {
-            world.record("confirm archive all done, \(stories.count)")
-            return archive(stories)
-        }
-        let alert = NSAlert()
-        alert.messageText = "Archive \(count)?"
-        alert.informativeText = "Each leaves Tasks for the Archive with every task under it. Undo (⌘Z) brings them back."
-        alert.addButton(withTitle: stories.count == 1 ? "Archive 1 Story" : "Archive \(stories.count) Stories")
-        alert.addButton(withTitle: "Cancel")
-        let finish = { (response: NSApplication.ModalResponse) in
-            if response == .alertFirstButtonReturn { self.archive(stories) }
-        }
-        if let window = window.map({ $0.attachedSheet ?? $0 }) {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+        let question = Question(title: "Archive \(count)?",
+                                detail: "Each leaves Tasks for the Archive with every task under it. Undo (⌘Z) brings them back.",
+                                buttons: [stories.count == 1 ? "Archive 1 Story" : "Archive \(stories.count) Stories", "Cancel"],
+                                line: "confirm archive all done, \(stories.count)")
+        ask(question) { [weak self] yes in
+            if yes { self?.archive(stories) }
         }
     }
 }

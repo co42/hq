@@ -58,9 +58,9 @@ extension AppModel {
 
     /// A session waiting on the user: Return could answer its prompt, so nothing is typed; its terminal, if they want it.
     private func askToAnswerFirst(_ item: SessionItem) {
-        if Store.isOverridden { return world.record("ask answer first \(item.id)") }
         offerFocus(item.id, title: "“\(item.name)” waits on you",
-                   detail: "\(item.reason ?? item.status.title). Closing it now would type into that prompt: answer it or press Esc in its terminal, then close it.")
+                   detail: "\(item.reason ?? item.status.title). Closing it now would type into that prompt: answer it or press Esc in its terminal, then close it.",
+                   line: "ask answer first \(item.id)")
     }
 
     // MARK: Background tasks (T-830)
@@ -108,29 +108,18 @@ extension AppModel {
     func askToStopBackground(_ item: SessionItem, running: Int?, restart: Bool) {
         let id = item.id
         let verb = restart ? "Restart" : "Close"
-        let yes = { [weak self] in
-            guard let self else { return }
-            if running == nil { return answerBackgroundQuestion(id, stop: true, restart: restart) }
-            if restart { restartSession(id, force: true) } else { closeSession(id, force: true) }
-        }
-        let no = { [weak self] in if running == nil { self?.answerBackgroundQuestion(id, stop: false, restart: restart) } }
-        if Store.isOverridden {
-            return world.record("ask \(verb.lowercased()) anyway \(id): \(running.map(BackgroundTasks.phrase) ?? "still running")")
-        }
-        let alert = NSAlert()
-        alert.messageText = running.map { "“\(item.name)” has \(BackgroundTasks.phrase($0)) running. \(verb) anyway?" }
-            ?? "“\(item.name)” is still running background work. \(verb) anyway?"
         let quits = restart ? "Its Claude stops them as it quits, then resumes its conversation." : "Its Claude stops them as it quits; its conversation stays, to resume."
-        alert.informativeText = running == nil
-            ? "Its Claude didn't quit: it asks before stopping its background work. \(verb) Anyway stops it; Cancel leaves it running."
-            : quits
-        alert.addButton(withTitle: "\(verb) Anyway")
-        alert.addButton(withTitle: "Cancel")
-        let finish = { (response: NSApplication.ModalResponse) in response == .alertFirstButtonReturn ? yes() : no() }
-        if let window = window.map({ $0.attachedSheet ?? $0 }) {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+        let question = Question(
+            title: running.map { "“\(item.name)” has \(BackgroundTasks.phrase($0)) running. \(verb) anyway?" }
+                ?? "“\(item.name)” is still running background work. \(verb) anyway?",
+            detail: running == nil ? "Its Claude didn't quit: it asks before stopping its background work. \(verb) Anyway stops it; Cancel leaves it running." : quits,
+            buttons: ["\(verb) Anyway", "Cancel"],
+            line: "ask \(verb.lowercased()) anyway \(id): \(running.map(BackgroundTasks.phrase) ?? "still running")")
+        ask(question) { [weak self] yes in
+            guard let self else { return }
+            if running == nil { return answerBackgroundQuestion(id, stop: yes, restart: restart) }
+            guard yes else { return }
+            if restart { restartSession(id, force: true) } else { closeSession(id, force: true) }
         }
     }
 

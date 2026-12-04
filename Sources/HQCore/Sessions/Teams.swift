@@ -62,26 +62,14 @@ extension AppModel {
         let waiting = open.filter { if case .waiting = $0.status.state { true } else { false } }
         let closing = open.filter { item in !waiting.contains { $0.id == item.id } }
         let tasks = backgroundSentence(closing, "closing")
-        let close = { [weak self] in
-            for item in closing.reversed() { self?.closeSession(item.id, force: true) }
-        }
-        if Store.isOverridden {
-            world.record("confirm close team \(id), \(open.count) sessions" + tasks)
-            return close()
-        }
-        let alert = NSAlert()
-        alert.messageText = "Close “\(top.name)” and its team, \(open.count) session\(open.count == 1 ? "" : "s")?"
-        alert.informativeText = "Each one quits its Claude and closes its terminal; they go to Closed Sessions, where Resume brings each back."
-            + (waiting.isEmpty ? "" : " \(waiting.count == 1 ? "One waits" : "\(waiting.count) wait") on you and stay\(waiting.count == 1 ? "s" : "") open: answer \(waiting.count == 1 ? "it" : "them") first.") + tasks
-        alert.addButton(withTitle: "Close \(open.count) Session\(open.count == 1 ? "" : "s")")
-        alert.addButton(withTitle: "Cancel")
-        let finish = { (response: NSApplication.ModalResponse) in
-            if response == .alertFirstButtonReturn { close() }
-        }
-        if let window = window.map({ $0.attachedSheet ?? $0 }) {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+        let question = Question(
+            title: "Close “\(top.name)” and its team, \(open.count) session\(open.count == 1 ? "" : "s")?",
+            detail: "Each one quits its Claude and closes its terminal; they go to Closed Sessions, where Resume brings each back."
+                + (waiting.isEmpty ? "" : " \(waiting.count == 1 ? "One waits" : "\(waiting.count) wait") on you and stay\(waiting.count == 1 ? "s" : "") open: answer \(waiting.count == 1 ? "it" : "them") first.") + tasks,
+            buttons: ["Close \(open.count) Session\(open.count == 1 ? "" : "s")", "Cancel"],
+            line: "confirm close team \(id), \(open.count) sessions" + tasks)
+        ask(question) { [weak self] yes in
+            if yes { for item in closing.reversed() { self?.closeSession(item.id, force: true) } }
         }
     }
 }

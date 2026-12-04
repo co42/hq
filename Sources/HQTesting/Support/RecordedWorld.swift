@@ -17,6 +17,11 @@ enum RecordedWorld {
             fake.asked += 1
             return fake.focused
         }) },
+        ask: { question, _, answer in
+            log.append(question.line)
+            // A confirmation of what the check asked for goes ahead; any other alert stays unanswered.
+            if question.line.hasPrefix("confirm ") { answer(true) }
+        },
         record: { log.append($0) }
     )
 

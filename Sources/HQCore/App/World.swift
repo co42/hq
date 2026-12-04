@@ -9,6 +9,9 @@ struct World {
     var ghosttyInFront: @MainActor () -> Bool
     /// The tty of the terminal focused in Ghostty's front window, answered on the main actor.
     var focusedTTY: @MainActor (@escaping @MainActor (String?) -> Void) -> Void
+    /// An alert, on `window` as a sheet when there is one; `answer` gets whether its first button was chosen, and never
+    /// comes for an alert nobody answers.
+    var ask: @MainActor (Question, NSWindow?, @escaping @MainActor (Bool) -> Void) -> Void
     /// A line a test copy records for what HQ would have shown the user, and nothing in the user's HQ.
     var record: @MainActor (String) -> Void
 
@@ -25,6 +28,35 @@ struct World {
         focusedTTY: { answer in
             Task { answer(await Task.detached { try? Ghostty.focusedTTY() }.value) }
         },
+        ask: { question, window, answer in
+            let alert = NSAlert()
+            alert.messageText = question.title
+            alert.informativeText = question.detail
+            for button in question.buttons { alert.addButton(withTitle: button) }
+            let finish = { (response: NSApplication.ModalResponse) in answer(response == .alertFirstButtonReturn) }
+            if let window = window.map({ $0.attachedSheet ?? $0 }) {
+                alert.beginSheetModal(for: window, completionHandler: finish)
+            } else {
+                finish(alert.runModal())
+            }
+        },
         record: { _ in }
     )
+}
+
+/// What HQ asks the user in an alert.
+struct Question {
+    var title: String
+    var detail: String
+    /// The first is the default; one only tells.
+    var buttons = ["OK"]
+    /// The question in a few words: what a test copy records.
+    var line: String
+}
+
+extension AppModel {
+    /// An alert on HQ's window; `then` gets whether its first button was chosen.
+    func ask(_ question: Question, then: @escaping @MainActor (Bool) -> Void = { _ in }) {
+        world.ask(question, window, then)
+    }
 }

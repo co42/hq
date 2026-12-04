@@ -143,22 +143,14 @@ extension AppModel {
         guard !idle.isEmpty, let installedClaude else { return }
         let busy = outdatedSessions.count - idle.count
         let tasks = backgroundSentence(idle, "restarting")
-        let restart = { [weak self] in for item in idle { self?.restartSession(item.id, force: true) } }
-        if Store.isOverridden {
-            world.record("confirm restart \(idle.count) idle, \(busy) busy" + tasks)
-            return restart()
-        }
-        let alert = NSAlert()
-        alert.messageText = "Restart \(idle.count) idle session\(idle.count == 1 ? "" : "s") on Claude Code \(installedClaude)?"
-        alert.informativeText = "Each quits and resumes in its own tab, its conversation kept; text left unsent in its input is cleared."
-            + (busy == 0 ? "" : " The \(busy) working or waiting one\(busy == 1 ? " keeps" : "s keep") running until you restart \(busy == 1 ? "it" : "them").") + tasks
-        alert.addButton(withTitle: "Restart \(idle.count) Session\(idle.count == 1 ? "" : "s")")
-        alert.addButton(withTitle: "Cancel")
-        let finish = { (response: NSApplication.ModalResponse) in if response == .alertFirstButtonReturn { restart() } }
-        if let window = window.map({ $0.attachedSheet ?? $0 }) {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+        let question = Question(
+            title: "Restart \(idle.count) idle session\(idle.count == 1 ? "" : "s") on Claude Code \(installedClaude)?",
+            detail: "Each quits and resumes in its own tab, its conversation kept; text left unsent in its input is cleared."
+                + (busy == 0 ? "" : " The \(busy) working or waiting one\(busy == 1 ? " keeps" : "s keep") running until you restart \(busy == 1 ? "it" : "them").") + tasks,
+            buttons: ["Restart \(idle.count) Session\(idle.count == 1 ? "" : "s")", "Cancel"],
+            line: "confirm restart \(idle.count) idle, \(busy) busy" + tasks)
+        ask(question) { [weak self] yes in
+            if yes { for item in idle { self?.restartSession(item.id, force: true) } }
         }
     }
 }

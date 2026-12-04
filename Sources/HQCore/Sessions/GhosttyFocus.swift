@@ -44,22 +44,10 @@ extension AppModel {
     func openFace(_ id: SessionItem.ID) {
         guard let item = session(id) else { return }
         guard !item.isRunning else { return open(id) }
-        if Store.isOverridden {
-            world.record("ask resume \(id)")
-            return
-        }
-        let alert = NSAlert()
-        alert.messageText = "Resume “\(item.name)”?"
-        alert.informativeText = "It ended \(Elapsed.short(from: item.status.since, to: .now)) ago. Resume opens a Ghostty tab running claude --resume in \(item.cwd)."
-        alert.addButton(withTitle: "Resume")
-        alert.addButton(withTitle: "Cancel")
-        let finish = { [weak self] (response: NSApplication.ModalResponse) in
-            if response == .alertFirstButtonReturn { self?.open(id) }
-        }
-        if let window = window.map({ $0.attachedSheet ?? $0 }) {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+        ask(Question(title: "Resume “\(item.name)”?",
+                     detail: "It ended \(Elapsed.short(from: item.status.since, to: .now)) ago. Resume opens a Ghostty tab running claude --resume in \(item.cwd).",
+                     buttons: ["Resume", "Cancel"], line: "ask resume \(id)")) { [weak self] yes in
+            if yes { self?.open(id) }
         }
     }
 
