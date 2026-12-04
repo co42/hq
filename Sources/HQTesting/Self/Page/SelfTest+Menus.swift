@@ -85,10 +85,18 @@ extension SelfTest {
         if let role = model.roles.first(where: { !model.isChangedDefault($0) }) {
             menu("a role's menu", RoleMenu(role: role), model, ["Edit", "Open in Obsidian", "—", "Rename", "Color ▸", "—", "Copy", "—", "Delete"])
         }
+        if let task = model.tasks.first {
+            let linked = model.remind("Menu reminder", at: model.now, links: [ModalRoute.task(task.id).selectionKey])
+            let bare = model.remind("Bare reminder", at: model.now)
+            menu("a reminder's menu", ReminderMenu(notice: linked), model, ["Open", "Edit…", "—", "Done", "Later ▸", "—", "Copy", "—", "Delete"])
+            menu("a reminder on nothing: no Open", ReminderMenu(notice: bare), model, ["Edit…", "—", "Done", "Later ▸", "—", "Copy", "—", "Delete"])
+            model.removeNotice(linked.id)
+            model.removeNotice(bare.id)
+        }
     }
 
     /// Its titles, a separator as "—" and a submenu as "Title ▸"; `in` reads that submenu's.
-    private static func menu(_ name: String, _ view: some View, _ model: AppModel, _ expected: [String], in submenu: String? = nil) {
+    static func menu(_ name: String, _ view: some View, _ model: AppModel, _ expected: [String], in submenu: String? = nil) {
         let titles = submenuTitles(view, model, submenu)
         check("\(name) in order", titles == expected, titles.joined(separator: " | "))
     }

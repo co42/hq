@@ -148,7 +148,7 @@ private struct ReminderRow: View {
             if NSApp.currentEvent?.clickCount == 2 { edit() } else { model.reminderEditing = nil }
         }
         .onHover { hovering = $0 }
-        .contextMenu { menu(routes) }
+        .contextMenu { ReminderMenu(notice: notice) }
         .help(MarkdownLine.plain(notice.text))
         .uiTestAnchor("reminder:\(notice.id.uuidString)")
     }
@@ -173,7 +173,7 @@ private struct ReminderRow: View {
                 .frame(width: Metric.rowAction, height: Metric.rowAction)
                 .hoverPlate(.chip)
                 .help("Edit it")
-            Menu { menu(notice.links.compactMap(ModalRoute.init(key:))) } label: { Label("More", icon: .more) }
+            Menu { ReminderMenu(notice: notice) } label: { Label("More", icon: .more) }
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .frame(width: Metric.rowAction, height: Metric.rowAction)
@@ -185,28 +185,6 @@ private struct ReminderRow: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, Space.xs)
         .surface(radius: Radius.control, lifted: true, solid: true)
-    }
-
-    @ViewBuilder
-    private func menu(_ routes: [ModalRoute]) -> some View {
-        if let first = routes.first { Button("Open") { open(first) } }
-        Button("Edit…", action: edit)
-        Divider()
-        Button("Done") { model.setDone(notice.id, true) }
-        Menu("Later") {
-            ForEach(ReminderTime.Preset.available(now: model.now), id: \.self) { preset in
-                Button(preset.title) { model.snooze(notice.id, until: ReminderTime.date(preset, now: model.now)) }
-            }
-        }
-        Divider()
-        Button("Copy") { Pasteboard.copy(notice.text) }
-        Divider()
-        Button("Delete") { model.removeNotice(notice.id) }
-    }
-
-    private func open(_ route: ModalRoute) {
-        model.remindersShown = false
-        model.open(route)
     }
 }
 
