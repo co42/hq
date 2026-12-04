@@ -8,7 +8,9 @@ extension SelfTest {
     static func menuChecks(_ model: AppModel) {
         let tree = model.taskTree
         let open = model.tasks.filter { $0.status != .done && !$0.blocked }
-        if let story = open.first(where: { tree.parent(of: $0.id) == nil && !tree.children(of: $0.id).isEmpty }) {
+        let made = open.contains { tree.parent(of: $0.id) == nil && !tree.children(of: $0.id).isEmpty } ? nil
+            : model.addTask(status: .todo, title: "A story for its menu").map { story in model.addSubtask(to: story.id, title: "Its step"); return story }
+        if let story = made ?? open.first(where: { tree.parent(of: $0.id) == nil && !tree.children(of: $0.id).isEmpty }) {
             menu("a task's menu", TaskMenu(ids: [story.id]), model, ["Open", "Open in Obsidian", "Start Session…", "Add Subtask", "—", "Status ▸", "Project ▸",
                  "Links ▸", "—", "Show ▸", "Remind Me…", "Copy", "—", "Archive", "Delete"])
             menu("its Show menu", TaskMenu(ids: [story.id]), model, ["Description", "Subtasks", "Only Blocked and Doing"], in: "Show")
