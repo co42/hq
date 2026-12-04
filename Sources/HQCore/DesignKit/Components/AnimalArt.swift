@@ -146,7 +146,7 @@ enum AnimalArt {
     private static func eyes(_ eyes: Eyes?, detail: FaceArt.Detail, in ctx: CGContext) {
         guard let eyes else { return }
         let radius = (detail == .silhouette ? 1.7 : detail == .features ? 1.45 : 1.3) * eyes.size
-        func disc(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ color: RGB) {
+        func disc(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ color: SRGB) {
             ctx.setFillColor(FaceArt.cg(color))
             ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
         }
@@ -260,7 +260,7 @@ enum AnimalArt {
             let angle = CGFloat(step) / 32 * 2 * .pi
             return CGPoint(x: rx * cos(angle), y: ry * sin(angle)).applying(turn)
         }
-        return [Shape(kind: .fill(path), color: FaceArt.cg(RGB(color)), opt: opt, points: points, area: .pi * rx * ry)]
+        return [Shape(kind: .fill(path), color: FaceArt.cg(SRGB(hex: color)), opt: opt, points: points, area: .pi * rx * ry)]
     }
 
     private static func C(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ color: UInt32, _ opt: Opt = .plain) -> [Shape] {
@@ -277,7 +277,7 @@ enum AnimalArt {
 
     private static func P(_ d: String, _ color: UInt32, _ opt: Opt = .plain) -> [Shape] {
         let (path, points) = parse(d)
-        return [Shape(kind: .fill(path), color: FaceArt.cg(RGB(color)), opt: opt, points: points, area: area(points))]
+        return [Shape(kind: .fill(path), color: FaceArt.cg(SRGB(hex: color)), opt: opt, points: points, area: area(points))]
     }
 
     private static func P2(_ d: String, _ color: UInt32, _ opt: Opt = .plain) -> [Shape] {
@@ -287,7 +287,7 @@ enum AnimalArt {
 
     private static func L(_ d: String, _ color: UInt32, _ width: CGFloat, _ opt: Opt = .plain) -> [Shape] {
         let (path, points) = parse(d)
-        return [Shape(kind: .stroke(path, width: width), color: FaceArt.cg(RGB(color)), opt: opt, points: points, area: 0)]
+        return [Shape(kind: .stroke(path, width: width), color: FaceArt.cg(SRGB(hex: color)), opt: opt, points: points, area: 0)]
     }
 
     private static func L2(_ d: String, _ color: UInt32, _ width: CGFloat, _ opt: Opt = .plain) -> [Shape] {
@@ -651,21 +651,21 @@ enum AnimalArt {
         let detail: FaceArt.Detail
         let minimum: CGFloat
 
-        private static let pink = RGB(0xF59ABF)
-        private static let yellow = RGB(0xF6D04D)
-        private static let cream = RGB(0xFFF4D6)
-        private static let leaf = RGB(0x5FA35A)
-        private static let pirate = RGB(0x24242A)
-        private static let bone = RGB(0xF4F1EA)
-        private static let mic = RGB(0x26262B)
-        private static let chefEdge = RGB(0xCFCFD6)
-        private static let chefPleat = RGB(0xDADAE0)
-        private static let crownRim = RGB(0xA87A1E)
+        private static let pink = SRGB(hex: 0xF59ABF)
+        private static let yellow = SRGB(hex: 0xF6D04D)
+        private static let cream = SRGB(hex: 0xFFF4D6)
+        private static let leaf = SRGB(hex: 0x5FA35A)
+        private static let pirate = SRGB(hex: 0x24242A)
+        private static let bone = SRGB(hex: 0xF4F1EA)
+        private static let mic = SRGB(hex: 0x26262B)
+        private static let chefEdge = SRGB(hex: 0xCFCFD6)
+        private static let chefPleat = SRGB(hex: 0xDADAE0)
+        private static let crownRim = SRGB(hex: 0xA87A1E)
 
-        private var hat: RGB { FacePalette.clothes[face.propColor] }
+        private var hat: SRGB { FacePalette.clothes[face.propColor] }
         /// A detail on a hat: dark on a light hat, light on a dark one.
-        private var trim: RGB { hat.luminance > 0.45 ? FacePalette.clothes[0] : FacePalette.white }
-        private var gem: RGB { FacePalette.backgrounds[(face.background + 6) % FacePalette.backgrounds.count] }
+        private var trim: SRGB { hat.luminance > 0.45 ? FacePalette.clothes[0] : FacePalette.white }
+        private var gem: SRGB { FacePalette.backgrounds[(face.background + 6) % FacePalette.backgrounds.count] }
         private var features: Bool { detail >= .features }
         private var full: Bool { detail == .full }
 
@@ -867,15 +867,15 @@ enum AnimalArt {
 
         // MARK: Drawing
 
-        private func fill(_ d: String, _ color: RGB, alpha: CGFloat = 1) { fill(AnimalArt.parse(d).0, color, alpha: alpha) }
+        private func fill(_ d: String, _ color: SRGB, alpha: CGFloat = 1) { fill(AnimalArt.parse(d).0, color, alpha: alpha) }
 
-        private func fill(_ path: CGPath, _ color: RGB, alpha: CGFloat = 1) {
+        private func fill(_ path: CGPath, _ color: SRGB, alpha: CGFloat = 1) {
             ctx.addPath(path)
             ctx.setFillColor(FaceArt.cg(color, alpha))
             ctx.fillPath()
         }
 
-        private func stroke(_ path: CGPath, _ color: RGB, _ width: CGFloat, alpha: CGFloat = 1) {
+        private func stroke(_ path: CGPath, _ color: SRGB, _ width: CGFloat, alpha: CGFloat = 1) {
             ctx.addPath(path)
             ctx.setStrokeColor(FaceArt.cg(color, alpha))
             ctx.setLineWidth(max(width, minimum))
@@ -884,12 +884,12 @@ enum AnimalArt {
             ctx.strokePath()
         }
 
-        private func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ color: RGB) {
+        private func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ color: SRGB) {
             let radius = min(r, w / 2, h / 2)
             fill(CGPath(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerWidth: radius, cornerHeight: radius, transform: nil), color)
         }
 
-        private func circle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ color: RGB) {
+        private func circle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ color: SRGB) {
             fill(CGPath(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2), transform: nil), color)
         }
 

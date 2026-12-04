@@ -81,7 +81,7 @@ enum FaceArt {
             .path(in: CGRect(x: 0, y: 0, width: size, height: size)).cgPath
     }
 
-    static func cg(_ rgb: RGB, _ alpha: CGFloat = 1) -> CGColor {
+    static func cg(_ rgb: SRGB, _ alpha: CGFloat = 1) -> CGColor {
         CGColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: alpha)
     }
 
@@ -101,13 +101,13 @@ private struct Painter {
     let detail: FaceArt.Detail
     let scale: CGFloat
 
-    private var skin: RGB { FacePalette.skins[spec.skin] }
-    private var hair: RGB { FacePalette.hair[spec.hairColor] }
-    private var ink: RGB { FacePalette.ink(on: spec.skin) }
+    private var skin: SRGB { FacePalette.skins[spec.skin] }
+    private var hair: SRGB { FacePalette.hair[spec.hairColor] }
+    private var ink: SRGB { FacePalette.ink(on: spec.skin) }
     private var lightInk: Bool { ink == FacePalette.inkLight }
-    private var hat: RGB { FacePalette.clothes[spec.headwearColor] }
+    private var hat: SRGB { FacePalette.clothes[spec.headwearColor] }
     /// A detail on a hat: dark on a light hat, light on a dark one.
-    private var hatDetail: RGB { hat.luminance > 0.45 ? FacePalette.clothes[0] : FacePalette.white }
+    private var hatDetail: SRGB { hat.luminance > 0.45 ? FacePalette.clothes[0] : FacePalette.white }
     /// Strokes stay at least 1 pt wide on screen (1.25 pt for silhouettes).
     private func stroke(_ grid: CGFloat) -> CGFloat {
         max(grid, (detail == .silhouette ? 1.25 : 1) / scale)
@@ -592,7 +592,7 @@ private struct Painter {
 
     // MARK: Drawing
 
-    private func fill(_ shape: CGPath, _ color: RGB, alpha: CGFloat = 1) {
+    private func fill(_ shape: CGPath, _ color: SRGB, alpha: CGFloat = 1) {
         fill(shape, FaceArt.cg(color, alpha))
     }
 
@@ -602,7 +602,7 @@ private struct Painter {
         ctx.fillPath()
     }
 
-    private func strokePath(_ shape: CGPath, _ color: RGB, width: CGFloat, alpha: CGFloat = 1) {
+    private func strokePath(_ shape: CGPath, _ color: SRGB, width: CGFloat, alpha: CGFloat = 1) {
         ctx.addPath(shape)
         ctx.setStrokeColor(FaceArt.cg(color, alpha))
         ctx.setLineWidth(width)

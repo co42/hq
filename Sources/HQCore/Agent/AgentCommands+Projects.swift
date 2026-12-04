@@ -78,8 +78,8 @@ extension AgentCommands {
         }
         func repos(_ key: String) throws -> [String]? {
             guard let names = list(key) else { return nil }
-            if let bad = names.first(where: { AppModel.repoName($0).isEmpty }) { throw AgentError.usage("\(bad) isn't owner/name") }
-            return names.map(AppModel.repoName)
+            if let bad = names.first(where: { GitHubRef.repository($0) == nil }) { throw AgentError.usage("\(bad) isn't owner/name") }
+            return names.compactMap(GitHubRef.repository)
         }
         let links = model.links(of: name)
         var nextFolders = try folders("folder") ?? links.folders

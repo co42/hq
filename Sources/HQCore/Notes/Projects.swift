@@ -60,20 +60,9 @@ extension AppModel {
         if let folder { links.folders = folder.map { [($0 as NSString).abbreviatingWithTildeInPath] }?.filter { !$0.isEmpty } ?? [] }
         if let repos {
             var seen = Set<String>()
-            links.repos = repos.map(Self.repoName).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+            links.repos = repos.compactMap(GitHubRef.repository).filter { seen.insert($0.lowercased()).inserted }
         }
         projectLinks[Self.projectKey(name)] = StoredProject(name: projects.first { Self.projectKey($0) == Self.projectKey(name) } ?? name, links: links)
-    }
-
-    /// `owner/name` from what the user types or pastes: a GitHub URL, `owner/name.git`, spaces.
-    static func repoName(_ text: String) -> String {
-        var name = text.trimmingCharacters(in: .whitespaces)
-        for prefix in ["https://github.com/", "http://github.com/", "github.com/", "git@github.com:"] where name.hasPrefix(prefix) {
-            name.removeFirst(prefix.count)
-        }
-        if name.hasSuffix(".git") { name.removeLast(4) }
-        let parts = name.split(separator: "/").prefix(2)
-        return parts.count == 2 ? parts.joined(separator: "/") : ""
     }
 
     /// The project a GitHub repository belongs to.

@@ -254,7 +254,7 @@ extension UITest {
             + " optional region. The platform picks a cloud provider and cloud region there that offers the instance.</p><p>Optional and deprecated:"
             + " <code>vendor</code> with a cloud region (<code>vendor=\"aws\", region=\"us-east-1\"</code>) gives a <code>FutureWarning</code>."
             + " <code>vendor</code> without a cloud region, or a cloud region without vendor, fails.</p><p>Docstrings show the new way first, and"
-            + " endpoint URL examples use the <code>xxx.endpoints.huggingface.cloud</code> form.</p>"
+            + " endpoint URL examples use the <code>xxx.endpoints.example.cloud</code> form.</p>"
         return "<!doctype html><meta charset='utf-8'><style>body { margin: 0; background: #0d1117; color: #e6edf3; font: 16px/1.5 -apple-system, sans-serif }"
             + " header { position: sticky; top: 0; height: 60px; background: #010409; z-index: 1 } main { width: 600px; padding: 16px 32px }"
             + " code { font: 85% ui-monospace, monospace; padding: .2em .4em; background: rgba(101, 108, 118, .2); border-radius: 6px }"

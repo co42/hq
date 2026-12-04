@@ -11,7 +11,7 @@ extension AppModel {
         let flow = TaskFlow(tasks.map {
             TaskFlow.Node(id: $0.id, parent: $0.parent, done: $0.status == .done, doing: $0.status == .doing,
                           later: $0.status == .backlog, blocked: $0.blocked, blockedBy: $0.blockedBy, after: $0.after)
-        })
+        }, tree: taskTree)
         flowCache = (tasksVersion, flow)
         return flow
     }

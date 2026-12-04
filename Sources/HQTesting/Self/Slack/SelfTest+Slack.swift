@@ -17,7 +17,7 @@ extension SelfTest {
         let linked = agent("task link", ["task": task.key, "item": url])
         check("hq task link links a Slack message, named after it: who, where, its first line", linked["error"] == nil
               && model.outputs(ofTask: task.id).contains(route)
-              && model.title(of: route) == "Julien in #registry: Can you check the eu-west upload retries before Monday?" && model.shortTitle(of: route) == "#registry",
+              && model.title(of: route) == "Noor in #registry: Can you check the eu-west upload retries before Monday?" && model.shortTitle(of: route) == "#registry",
               "\(linked) · \(model.title(of: route)) · \(model.shortTitle(of: route))")
         let shown = (agent("task show", ["task": task.key])["linked"] as? [JSONObject]) ?? []
         check("hq task show lists it as a Slack link", shown.contains { $0["kind"] as? String == "slack" && $0["url"] as? String == url }, "\(shown)")
@@ -30,7 +30,7 @@ extension SelfTest {
         model.unlink(route, from: task.id)
         check("and unlinks", !model.isLinked(route, to: task.id))
 
-        let reminder = agent("remind", ["text": "Answer Julien", "at": "in 2h", "link": url])
+        let reminder = agent("remind", ["text": "Answer Noor", "at": "in 2h", "link": url])
         let reminded = model.notices.last
         check("hq remind --link takes a Slack link", reminder["error"] == nil && reminded?.links == [route.selectionKey], "\(reminder)")
         if let reminded { model.removeNotice(reminded.id) }
