@@ -54,16 +54,6 @@ public enum GitHubThreads {
 
     /// `https://api.github.com/repos/acme/registry/pulls/418` → `https://github.com/acme/registry/pull/418`.
     public static func page(_ api: String) -> String? {
-        guard let range = api.range(of: "https://api.github.com/repos/") else { return nil }
-        let parts = api[range.upperBound...].split(separator: "/")
-        guard parts.count == 4, ["pulls", "issues"].contains(parts[2]) else { return nil }
-        return "https://github.com/\(parts[0])/\(parts[1])/\(parts[2] == "pulls" ? "pull" : "issues")/\(parts[3])"
-    }
-
-    /// "registry #418" from its page.
-    public static func reference(_ url: String) -> String? {
-        let parts = url.split(separator: "/")
-        guard parts.count >= 6, let number = Int(parts[5]) else { return nil }
-        return "\(parts[3]) #\(number)"
+        GitHubRef(api: api)?.url
     }
 }

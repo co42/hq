@@ -15,9 +15,6 @@ public enum ItemLine {
 
     /// "PR" or "Issue", and `owner/repo#418`, from a GitHub address; nil for any other page.
     public static func github(_ url: String) -> (kind: String, key: String)? {
-        guard let address = URL(string: url), address.host() == "github.com" else { return nil }
-        let parts = address.pathComponents.filter { $0 != "/" }
-        guard parts.count >= 4, let number = Int(parts[3]), ["pull", "issues"].contains(parts[2]) else { return nil }
-        return (parts[2] == "pull" ? "PR" : "Issue", "\(parts[0])/\(parts[1])#\(number)")
+        GitHubRef(url: url).map { ($0.kind == .pullRequest ? "PR" : "Issue", $0.key) }
     }
 }
