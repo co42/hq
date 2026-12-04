@@ -31,9 +31,8 @@ struct MarkdownSurface: View {
     /// The note's find: its matches marked (T-922).
     var find: MarkdownFind?
     @Environment(AppModel.self) private var model
-    /// The editor's text height, and the rendered text's: the editor opens as tall as what it replaces, then grows.
-    @State private var editorHeight: CGFloat = 0
-    @State private var renderedHeight: CGFloat = 0
+    /// The rendered text.s width: the editor opens at it, as tall as its text (T-1045).
+    @State private var renderedWidth: CGFloat = 0
     /// The pointer is over a note's card: Widen or Narrow shows in its corner.
     @State private var hovering = false
 
@@ -85,7 +84,7 @@ struct MarkdownSurface: View {
             } else if !isEmpty {
                 viewer
                     .background { if let editing, catchesDoubleClick { EditOnDoubleClick { point in editing.begin(point) } } }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { renderedHeight = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { renderedWidth = $0 }
                     .uiTestAnchor(anchors.text ?? "markdown-text")
             }
         }
@@ -105,21 +104,17 @@ struct MarkdownSurface: View {
     @ViewBuilder
     private func editor(_ editing: MarkdownEditing) -> some View {
         let editor = MarkdownEditor(text: editing.draft, focusOnAppear: true, caretPoint: model.editorCaret, title: hasTitle,
-                                    onHeight: { height in
-                                        editorHeight = height
-                                        editing.box?.wrappedValue = height
-                                    },
+                                    grows: true, width: renderedWidth, onHeight: editing.box.map { box in { box.wrappedValue = $0 } },
                                     maxHeight: editing.box == nil ? .infinity : Metric.editorMaximum,
                                     onCommit: editing.commit, onCancel: editing.cancel, onEnd: editing.end, onTab: editing.tab,
                                     completions: model.markdownCompletions)
             .onAppear { model.editorCaret = nil }
-            .onDisappear { editorHeight = 0 }
             .uiTestAnchor(anchors.editor ?? "markdown-editor")
         if let box = editing.box {
-            // In a row: as tall as its text up to its tallest, the row measuring it from the model.
-            editor.frame(height: MarkdownEditor.box(box.wrappedValue))
+            // In a row: the row measures it from the model, a pass after the editor; its text from the top meanwhile.
+            editor.frame(height: MarkdownEditor.box(box.wrappedValue), alignment: .top)
         } else {
-            editor.frame(height: max(editorHeight > 0 ? editorHeight : renderedHeight, MarkdownStyle.lineHeight(.body)))
+            editor
         }
     }
 }

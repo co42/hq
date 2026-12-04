@@ -15,9 +15,14 @@ struct MarkdownEditor: NSViewRepresentable {
     var title = false
     /// Around the text: none where it replaces rendered markdown in place, a box's padding elsewhere.
     var inset: CGFloat = 0
-    /// The text's height as it changes: the box grows with it.
+    /// The box follows its text, up to `maxHeight`, and never scrolls inside before (T-378): SwiftUI takes its height from
+    /// the editor. Else its frame sizes it, a form's field.
+    var grows = false
+    /// The width it opens at, the rendered text's: its first height is its text's (T-1045).
+    var width: CGFloat = 0
+    /// The box's height as its text changes, for a row that sizes itself by it.
     var onHeight: ((CGFloat) -> Void)?
-    /// The box's tallest: up to it the box grows with its text and never scrolls inside (T-378).
+    /// The box's tallest.
     var maxHeight: CGFloat = .infinity
     var onCommit: () -> Void = {}
     var onCancel: () -> Void = {}
@@ -52,8 +57,10 @@ struct MarkdownEditor: NSViewRepresentable {
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.documentView = editor
-        scroll.grows = onHeight != nil
-        scroll.maxHeight = onHeight == nil ? .infinity : maxHeight
+        scroll.grows = grows
+        scroll.maxHeight = maxHeight
+        scroll.onHeight = onHeight
+        if width > 0 { scroll.setFrameSize(NSSize(width: width, height: 0)) }
         editor.delegate = context.coordinator
         editor.coordinator = context.coordinator
         editor.isRichText = false
@@ -79,7 +86,10 @@ struct MarkdownEditor: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
-        (scroll as? EditorScrollView)?.maxHeight = maxHeight
+        if let box = scroll as? EditorScrollView {
+            box.maxHeight = maxHeight
+            box.onHeight = onHeight
+        }
         guard let editor = scroll.documentView as? NSTextView, editor.string != text, !context.coordinator.typing else { return }
         editor.string = text
         context.coordinator.restyle(editor)
@@ -89,8 +99,6 @@ struct MarkdownEditor: NSViewRepresentable {
         var parent: MarkdownEditor
         var typing = false
         private var ended = false
-        /// The text's height, as last told to the box.
-        private(set) var reported: CGFloat = 0
 
         init(_ parent: MarkdownEditor) {
             self.parent = parent
@@ -117,26 +125,11 @@ struct MarkdownEditor: NSViewRepresentable {
             return source(kind, (textView.string as NSString).substring(with: charRange))
         }
 
-        /// Styles the text and tells the box its height.
+        /// Styles the text; its box takes its new height.
         func restyle(_ editor: NSTextView) {
             if let storage = editor.textStorage { MarkdownStyle.apply(to: storage, title: parent.title) }
             editor.typingAttributes = MarkdownStyle.base
-            reportHeight(editor)
-        }
-
-        func textViewDidChangeSelection(_ notification: Notification) {
-            if let editor = notification.object as? NSTextView { reportHeight(editor) }
-        }
-
-        /// The text's height as the text view lays it out: the empty line after a final line break too, wherever the caret is (T-1034).
-        func reportHeight(_ editor: NSTextView) {
-            guard let onHeight = parent.onHeight, let layout = editor.layoutManager, let container = editor.textContainer else { return }
-            layout.ensureLayout(for: container)
-            let height = ceil(layout.usedRect(for: container).height + editor.textContainerInset.height * 2)
-            guard abs(height - reported) >= 1 else { return }
-            reported = height
-            // Never while SwiftUI updates the view.
-            DispatchQueue.main.async { onHeight(height) }
+            (editor.enclosingScrollView as? EditorScrollView)?.measure()
         }
 
         func textDidEndEditing(_ notification: Notification) {
@@ -185,18 +178,45 @@ struct MarkdownEditor: NSViewRepresentable {
         }
     }
 
-    /// As tall as its text, it hands the scroll wheel to the page around it.
+    /// The editor's box: it owns the text's height and, growing, is as tall as its text up to its tallest, with no scroller
+    /// until the text is taller (T-523, T-1045); it hands the scroll wheel to the page around it.
     final class EditorScrollView: NSScrollView {
-        /// Its box follows the text's height, up to `maxHeight`.
-        var grows = false { didSet { scrollsInside = !(grows && maxHeight == .infinity) } }
-        var maxHeight: CGFloat = .infinity { didSet { scrollsInside = !(grows && maxHeight == .infinity) } }
+        var grows = false { didSet { showScroller() } }
+        var maxHeight: CGFloat = .infinity { didSet { if maxHeight != oldValue { showScroller(); invalidateIntrinsicContentSize() } } }
+        /// The text's height, as the text view last laid it out.
+        private(set) var textHeight: CGFloat = 0
+        /// Told the box's new height, a pass later: a row that sizes itself by it.
+        var onHeight: ((CGFloat) -> Void)?
         /// A caret the page shows once the box has grown to its text.
         var pendingCaret: NSRange?
-        /// Growing with no tallest, it never scrolls inside: no scroller, even while its height catches up with the text (T-523).
-        private var scrollsInside = true { didSet { hasVerticalScroller = scrollsInside } }
+
+        /// The box for its text: a line at least, its tallest at most.
+        var fittingHeight: CGFloat { min(max(textHeight, MarkdownStyle.lineHeight(.body)), maxHeight) }
+
+        override var intrinsicContentSize: NSSize {
+            grows ? NSSize(width: NSView.noIntrinsicMetric, height: fittingHeight) : super.intrinsicContentSize
+        }
+
+        /// Measures the text again, once it has a width; a new height resizes the box.
+        func measure() {
+            guard grows, let editor = documentView as? EditorTextView, editor.frame.width > 0, let container = editor.textContainer else { return }
+            editor.layoutManager?.ensureLayout(for: container)
+            let height = editor.textHeight
+            guard height != textHeight else { return }
+            textHeight = height
+            showScroller()
+            invalidateIntrinsicContentSize()
+            // Never while SwiftUI updates the view.
+            if let onHeight { DispatchQueue.main.async { [fittingHeight] in onHeight(fittingHeight) } }
+        }
+
+        private func showScroller() {
+            let shows = !grows || textHeight > maxHeight + 0.5
+            if hasVerticalScroller != shows { hasVerticalScroller = shows }
+        }
 
         override func scrollWheel(with event: NSEvent) {
-            if scrollsInside, let document = documentView, document.frame.height > contentView.bounds.height + 0.5 {
+            if hasVerticalScroller, let document = documentView, document.frame.height > contentView.bounds.height + 0.5 {
                 super.scrollWheel(with: event)
             } else {
                 nextResponder?.scrollWheel(with: event)
@@ -311,12 +331,12 @@ struct MarkdownEditor: NSViewRepresentable {
         /// box never scrolls inside before it grows and the page never scrolls to where the caret was (T-378). A box of its own
         /// height: after it scrolls inside, so its caret's line never sits in a part the page cuts off (T-778).
         override func scrollRangeToVisible(_ range: NSRange) {
-            guard let box = enclosingScrollView as? EditorScrollView, box.grows, box.enclosingScrollView != nil, let coordinator else {
+            guard let box = enclosingScrollView as? EditorScrollView, box.grows, box.enclosingScrollView != nil else {
                 super.scrollRangeToVisible(range)
                 showInPage(range)
                 return
             }
-            if coordinator.reported > box.maxHeight + 0.5 {
+            if box.textHeight > box.maxHeight + 0.5 {
                 super.scrollRangeToVisible(range)
             } else if box.contentView.bounds.origin.y != 0 {
                 box.contentView.scroll(to: .zero)
@@ -332,8 +352,14 @@ struct MarkdownEditor: NSViewRepresentable {
 
         /// The box is as tall as its text, or as its tallest.
         var boxFits: Bool {
-            guard let box = enclosingScrollView as? EditorScrollView, let coordinator else { return true }
-            return box.frame.height + 0.5 >= min(coordinator.reported, box.maxHeight)
+            guard let box = enclosingScrollView as? EditorScrollView else { return true }
+            return box.frame.height + 0.5 >= min(box.textHeight, box.maxHeight)
+        }
+
+        /// Its text's height as laid out, in whole points: the empty line after a final line break too (T-1034).
+        var textHeight: CGFloat {
+            guard let layout = layoutManager, let container = textContainer else { return 0 }
+            return ceil(layout.usedRect(for: container).height + textContainerInset.height * 2)
         }
 
         /// The page around the box scrolls the caret's line into view, no further.
@@ -352,14 +378,11 @@ struct MarkdownEditor: NSViewRepresentable {
         /// The editor is wider or narrower: its lines wrap again, and its box follows.
         override func setFrameSize(_ newSize: NSSize) {
             let widthChanged = abs(newSize.width - frame.width) > 0.5
-            var size = newSize
+            let box = enclosingScrollView as? EditorScrollView
             // In a box that follows its text, its text's whole points: filling a box a pixel taller for a moment (a fractional
             // page offset) left it past the box once the box came back, a scroller showing (T-1080).
-            if let box = enclosingScrollView as? EditorScrollView, box.grows, let layout = layoutManager, let container = textContainer {
-                size.height = ceil(layout.usedRect(for: container).height + textContainerInset.height * 2)
-            }
-            super.setFrameSize(size)
-            if widthChanged { coordinator?.reportHeight(self) }
+            super.setFrameSize(box?.grows == true ? NSSize(width: newSize.width, height: textHeight) : newSize)
+            if widthChanged { box?.measure() }
         }
 
         /// At its box's top: AppKit sets it on whole pixels, a fraction of a point above, and its last line ran past the box (T-1034).
