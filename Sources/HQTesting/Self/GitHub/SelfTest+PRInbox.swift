@@ -35,7 +35,7 @@ extension SelfTest {
               "\(active.count) of \(all.count), approved and waiting in Review: \(approvedWaiting.map { "#\($0.number) \(model.reviewText($0)) (\(model.reviewHelp($0)))" })")
         // T-1066: a PR's window says what its row says.
         if let waiting = approvedWaiting.first {
-            let key = "dismiss:\(waiting.url)", saved = model.seen[key]
+            let key = SeenKey.dismissed(waiting.url), saved = model.seen[key]
             let waitingLine = model.prSummary(waiting)
             model.seen[key] = .now
             let dismissedLine = model.prSummary(waiting), dismissedRow = model.reviewText(waiting)

@@ -67,7 +67,7 @@ final class AppModel {
     var slackError: String?
 
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
-    var seen: [String: Date] = [:] { didSet { saveAttentionSoon(); syncMenuSoon() } }
+    var seen: [SeenKey: Date] = [:] { didSet { saveAttentionSoon(); syncMenuSoon() } }
     /// The notification center's rows, and what it remembers (`reminders.json`).
     var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; applyPings(); saveNoticesSoon(); syncMenuSoon() } }
     var notices: [Notice] {
