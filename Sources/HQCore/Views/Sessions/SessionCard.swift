@@ -429,14 +429,15 @@ struct SessionStatePill: View {
 
     private var needsYou: Bool { (session.isRunning && session.waitsOnUser) || session.startTrouble != nil }
     private var failed: Bool { session.status.state == .failed || session.startTrouble != nil }
-    private var neutral: AnyShapeStyle { tall ? AnyShapeStyle(Ink.labelFill) : AnyShapeStyle(Ink.chipFill) }
-
-    private var tone: (text: AnyShapeStyle, fill: AnyShapeStyle) {
-        if needsYou { return failed ? (AnyShapeStyle(Ink.failedText), AnyShapeStyle(Ink.failedFill)) : (AnyShapeStyle(Ink.needsYouText), AnyShapeStyle(Ink.needsYouFill)) }
-        if session.status.isNew { return (AnyShapeStyle(.primary), neutral) }
-        if session.status.state == .working || session.status.state == .compacting { return (AnyShapeStyle(Ink.motion.text), AnyShapeStyle(Ink.motion.fill)) }
-        return (AnyShapeStyle(.secondary), neutral)
+    private var tone: StatePill.Tone {
+        if needsYou { return failed ? .failed : .needsYou }
+        if session.status.isNew { return .plain }
+        if session.status.state == .working || session.status.state == .compacting { return .motion }
+        return .quiet
     }
+
+    /// In the window's header, a neutral capsule takes the label fill.
+    private var fill: AnyShapeStyle { tall && tone.isNeutral ? AnyShapeStyle(Ink.labelFill) : tone.fill }
 
     /// "Asks · 11m", or "Asks" untimed.
     static func words(_ session: SessionItem, now: Date, timed: Bool = true) -> String {
@@ -462,36 +463,10 @@ struct SessionStatePill: View {
         .padding(.leading, Space.xs)
         .padding(.trailing, Space.sm)
         .frame(height: tall ? Metric.statePill + Space.xs : Metric.statePill)
-        .background(tone.fill, in: Capsule())
+        .background(fill, in: Capsule())
         .hoverPlate(.capsule, over: true, shown: opens)
         .fixedSize()
         .help(Self.help(session, now: now) + (opens ? "\nClick to open its window" : ""))
-    }
-}
-
-extension SessionItem {
-    /// Its capsule's word (T-964): "Asks", "Permission", "Plan ready", "Pinged", "Working"; the sentence is `stateWords`.
-    var stateShort: String {
-        if startTrouble == nil, !restarting, isRunning, !showsPinged, status.state == .waiting(.permission) { return "Permission" }
-        return stateWords == "Asks a question" ? "Asks" : stateWords
-    }
-
-    /// When its state began: when it ended for a closed one.
-    var stateSince: Date { isRunning ? status.since : closedAt ?? status.since }
-
-    /// "Working", "Asks a question", "Wants permission", "Done": its whole state, for tooltips and menus; the
-    /// capsule says `stateShort`.
-    var stateWords: String {
-        if let startTrouble { return startTrouble.title }
-        if restarting { return "Restarting" }
-        guard isRunning else { return "Ended" }
-        if showsPinged { return "Pinged" }
-        return status.state == .waiting(.question) ? "Asks a question" : status.title
-    }
-
-    /// Its capsule says Pinged (T-893): at its prompt with a ping the user hasn't seen; a working one keeps Working and glows.
-    var showsPinged: Bool {
-        isRunning && ping != nil && startTrouble == nil && !restarting && !status.needsYou && ![.working, .compacting].contains(status.state)
     }
 }
 

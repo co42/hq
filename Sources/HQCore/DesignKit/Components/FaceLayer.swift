@@ -3,16 +3,6 @@ import HQKit
 import QuartzCore
 import SwiftUI
 
-/// A layer whose changes show at once: no implicit animations.
-nonisolated class StillLayer: CALayer {
-    override func action(forKey event: String) -> (any CAAction)? { nil }
-}
-
-/// A shape layer whose changes show at once.
-nonisolated final class StillShapeLayer: CAShapeLayer {
-    override func action(forKey event: String) -> (any CAAction)? { nil }
-}
-
 /// A face as Core Animation layers, in a flipped view. Still, it's one image; working, its head's parts sway on the
 /// render server, so HQ draws nothing per frame.
 @MainActor final class FaceLayer: StillLayer {

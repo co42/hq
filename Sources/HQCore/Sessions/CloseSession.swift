@@ -29,35 +29,20 @@ extension AppModel {
         let interrupting = item.status.state == .working || item.status.state == .compacting
         keptRunning.remove(id)
         if known == nil, let pid = item.pid, let tty { expectExit(pid, closing: tty) }
-        if Store.isOverridden {
-            ghosttyLog.append(known.map { "claude stop \($0)" } ?? "\(interrupting ? "escape, then " : "")clear the input, then type /exit in \(tty ?? "no terminal")")
-            if known == nil, let pid = item.pid, let tty { afterExit(id, pid: pid, tty: tty, force: force, quietly: quietly) }
-            return
-        }
-        Task {
-            let result = await Task.detached { () -> Result<Closed, Ghostty.Failure> in
-                do throws(Ghostty.Failure) {
-                    if known == nil, let tty, try Ghostty.type("/exit", tty: tty, interrupting: interrupting, clearing: true) { return .success(.exited) }
-                    guard let handle = known ?? Self.backgroundHandle(of: id, pid: item.pid) else { return .success(.unreachable) }
-                    return .success(Self.claude(item.pid, ["stop", handle]) == nil ? .unreachable : .stopped(handle))
-                } catch {
-                    return .failure(error)
-                }
-            }.value
-            AppLog.write("close \(item.name) on \(tty ?? "no terminal"): \(result)", to: "clicks.log")
-            if (try? result.get()) != .exited, let pid = item.pid { closingTerminals.removeValue(forKey: pid) }
-            ghostty {
-                switch try result.get() {
-                case .exited: if let pid = item.pid, let tty { self.afterExit(id, pid: pid, tty: tty, force: force, quietly: quietly) }
-                case .stopped(let handle): self.backgroundHandles[id] = handle
-                // From hq (quietly), nothing opens in front of the user: the log says it.
-                case .unreachable: if !quietly, self.modal != .session(id) { self.open(.session(id)) }
-                }
+        perform(.exit(session: id, pid: item.pid, tty: tty, interrupting: interrupting, background: known), of: item) { [weak self] outcome in
+            guard let self else { return }
+            if outcome != .closed(.exited), let pid = item.pid { closingTerminals.removeValue(forKey: pid) }
+            guard case .closed(let closed) = outcome else { return }
+            switch closed {
+            case .exited: if let pid = item.pid, let tty { afterExit(id, pid: pid, tty: tty, force: force, quietly: quietly) }
+            case .stopped(let handle): backgroundHandles[id] = handle
+            // From hq (quietly), nothing opens in front of the user: the log says it.
+            case .unreachable: if !quietly, modal != .session(id) { open(.session(id)) }
             }
         }
     }
 
-    private enum Closed: Equatable, Sendable { case exited, stopped(String), unreachable }
+    enum Closed: Equatable, Sendable { case exited, stopped(String), unreachable }
 
     /// How long a closed session's terminal waits for its Claude to quit before it stays open for good.
     static var exitWait: Duration = .seconds(15)
@@ -73,9 +58,9 @@ extension AppModel {
 
     /// A session waiting on the user: Return could answer its prompt, so nothing is typed; its terminal, if they want it.
     private func askToAnswerFirst(_ item: SessionItem) {
-        if Store.isOverridden { return ghosttyLog.append("ask answer first \(item.id)") }
         offerFocus(item.id, title: "“\(item.name)” waits on you",
-                   detail: "\(item.reason ?? item.status.title). Closing it now would type into that prompt: answer it or press Esc in its terminal, then close it.")
+                   detail: "\(item.reason ?? item.status.title). Closing it now would type into that prompt: answer it or press Esc in its terminal, then close it.",
+                   line: "ask answer first \(item.id)")
     }
 
     // MARK: Background tasks (T-830)
@@ -108,11 +93,11 @@ extension AppModel {
             try? await Task.sleep(for: force ? Self.answerWait : Self.quitWait)
             guard let self, let item = session(id), item.pid == pid, Self.claudeRuns(pid) else { return }
             AppLog.write("\(id.prefix(8)) \(item.name): still running after /exit\(force ? ", answering 1" : quietly ? ", Esc" : ", asking")", to: "sessions.log")
-            if force { return press(.text("1"), tty: tty) }
+            if force { return perform(.press(.text("1"), tty: tty)) }
             if quietly {
                 keptRunning.insert(id)
                 closingTerminals[pid] = nil
-                return press(.escape, tty: tty)
+                return perform(.press(.escape, tty: tty))
             }
             askToStopBackground(item, running: nil, restart: restart)
         }
@@ -123,29 +108,18 @@ extension AppModel {
     func askToStopBackground(_ item: SessionItem, running: Int?, restart: Bool) {
         let id = item.id
         let verb = restart ? "Restart" : "Close"
-        let yes = { [weak self] in
-            guard let self else { return }
-            if running == nil { return answerBackgroundQuestion(id, stop: true, restart: restart) }
-            if restart { restartSession(id, force: true) } else { closeSession(id, force: true) }
-        }
-        let no = { [weak self] in if running == nil { self?.answerBackgroundQuestion(id, stop: false, restart: restart) } }
-        if Store.isOverridden {
-            return ghosttyLog.append("ask \(verb.lowercased()) anyway \(id): \(running.map(BackgroundTasks.phrase) ?? "still running")")
-        }
-        let alert = NSAlert()
-        alert.messageText = running.map { "“\(item.name)” has \(BackgroundTasks.phrase($0)) running. \(verb) anyway?" }
-            ?? "“\(item.name)” is still running background work. \(verb) anyway?"
         let quits = restart ? "Its Claude stops them as it quits, then resumes its conversation." : "Its Claude stops them as it quits; its conversation stays, to resume."
-        alert.informativeText = running == nil
-            ? "Its Claude didn't quit: it asks before stopping its background work. \(verb) Anyway stops it; Cancel leaves it running."
-            : quits
-        alert.addButton(withTitle: "\(verb) Anyway")
-        alert.addButton(withTitle: "Cancel")
-        let finish = { (response: NSApplication.ModalResponse) in response == .alertFirstButtonReturn ? yes() : no() }
-        if let window = window.map({ $0.attachedSheet ?? $0 }) {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+        let question = Question(
+            title: running.map { "“\(item.name)” has \(BackgroundTasks.phrase($0)) running. \(verb) anyway?" }
+                ?? "“\(item.name)” is still running background work. \(verb) anyway?",
+            detail: running == nil ? "Its Claude didn't quit: it asks before stopping its background work. \(verb) Anyway stops it; Cancel leaves it running." : quits,
+            buttons: ["\(verb) Anyway", "Cancel"],
+            line: "ask \(verb.lowercased()) anyway \(id): \(running.map(BackgroundTasks.phrase) ?? "still running")")
+        ask(question) { [weak self] yes in
+            guard let self else { return }
+            if running == nil { return answerBackgroundQuestion(id, stop: yes, restart: restart) }
+            guard yes else { return }
+            if restart { restartSession(id, force: true) } else { closeSession(id, force: true) }
         }
     }
 
@@ -170,20 +144,7 @@ extension AppModel {
         } else {
             closingTerminals[pid] = nil
         }
-        press(stop ? .text("1") : .escape, tty: tty)
-    }
-
-    /// A key in a session's terminal, without Return.
-    private func press(_ key: Ghostty.Key, tty: String) {
-        let name = switch key { case .text(let text): text; case .escape: "escape" }
-        if Store.isOverridden { return ghosttyLog.append("press \(name) in \(tty)") }
-        Task {
-            let result = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
-                do throws(Ghostty.Failure) { return .success(try Ghostty.press(key, tty: tty)) } catch { return .failure(error) }
-            }.value
-            AppLog.write("press \(name) in \(tty): \(result)", to: "clicks.log")
-            ghostty { _ = try result.get() }
-        }
+        perform(.press(stop ? .text("1") : .escape, tty: tty))
     }
 
     /// A card whose Claude isn't running: one that never reported has nothing to resume and goes; an ended one leaves the grid.
@@ -222,7 +183,7 @@ extension AppModel {
     }
 
     /// What `claude` printed, run as the session's own Claude (else the one on the user's path); nil when it failed.
-    nonisolated private static func claude(_ pid: Int32?, _ arguments: [String]) -> Data? {
+    nonisolated static func claude(_ pid: Int32?, _ arguments: [String]) -> Data? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: pid.flatMap(ClaudeProcess.path(of:)) ?? URL.homeDirectory.appending(path: ".local/bin/claude").path)
         process.arguments = arguments

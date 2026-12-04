@@ -115,13 +115,10 @@ extension AppModel {
     /// Delete that left its note: the item stays, and an alert says why. `place` is where it stays: "Tasks".
     func tellNoteStayed(_ name: String, _ stayed: NoteStayed, stays place: String, several: Bool = false) {
         NSSound.beep()
-        if Store.isOverridden { return ghosttyLog.append("note stayed \(name): \(stayed.reason)") }
-        let alert = NSAlert()
-        alert.messageText = "\(name) \(several ? "weren't" : "wasn't") deleted"
-        alert.informativeText = several
-            ? "A note couldn't go to the Trash: \(stayed.reason) They all stay in \(place)."
-            : "Its note couldn't go to the Trash: \(stayed.reason) It stays in \(place)."
-        if let window = window.map({ $0.attachedSheet ?? $0 }) { alert.beginSheetModal(for: window) } else { alert.runModal() }
+        ask(Question(title: "\(name) \(several ? "weren't" : "wasn't") deleted",
+                     detail: several ? "A note couldn't go to the Trash: \(stayed.reason) They all stay in \(place)."
+                         : "Its note couldn't go to the Trash: \(stayed.reason) It stays in \(place).",
+                     line: "note stayed \(name): \(stayed.reason)"))
     }
 }
 

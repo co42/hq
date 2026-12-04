@@ -4,7 +4,11 @@ import SwiftUI
 /// Test code's part of the launch: fills `LaunchHooks` before the app starts.
 public enum TestHooks {
     public static func install() {
-        LaunchHooks.launched = { UITest.runIfRequested(model: $0) }
+        LaunchHooks.launched = { model in
+            // The recorded Ghostty answers whatever HQ asks.
+            model.setup.ghosttyAllowed = true
+            UITest.runIfRequested(model: model)
+        }
         LaunchHooks.windowAdopted = { PerfOpen.start($0) }
         LaunchHooks.rootTask = { model, openSettings in
             SeedData.insertIfRequested(into: model)
@@ -15,5 +19,6 @@ public enum TestHooks {
         LaunchHooks.exitCode = { SelfTest.exitCode }
         LaunchHooks.githubPage = SeedData.githubPage
         LaunchHooks.artifactPage = SeedData.artifactPage
+        LaunchHooks.world = RecordedWorld.world
     }
 }

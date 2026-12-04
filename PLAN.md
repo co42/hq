@@ -25,7 +25,7 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
 | Store | SwiftData in `~/Library/Application Support/HQ/`: sessions, artifacts and seen records. Beside it as JSON: GitHub's last answer, and `reminders.json` (pings and reminders, when the user last looked at who waits, review banner keys). Live session state stays in memory |
 | Vault | `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Notes`; hq's folder is `hq/` with `tasks/` and `files/`. Front matter read and written line by line (`HQKit.FrontMatter`), so other keys keep their text |
 | Claude plugin | `plugin/` in this repo, installed globally through a local marketplace: hooks and skills. `Bash(hq:*)` allowed in `~/.claude/settings.json` |
-| Ghostty | AppleScript in-process (`NSAppleScript`), every script on one serial queue off the main thread, each Apple event given 3 s (a new tab 10 s): a busy or hung Ghostty fails the call and never holds HQ. Automation permission |
+| Ghostty | AppleScript in-process (`NSAppleScript`), every script on one serial queue off the main thread, each Apple event given 3 s (a new tab 10 s): a busy or hung Ghostty fails the call and never holds HQ. Automation permission. What a session does in its terminal is one `TerminalAction` (type, press, exit, close, focus, new tab) through `AppModel.perform`: clicks.log says what it came to, a failure shows the Ghostty banner; a test copy's `World` records its line instead (2026-12-04, T-1074) |
 | GitHub | GraphQL with the token from `gh auth token`, a few aliased queries per poll sent together, read-only |
 | Artifacts | claude.ai links captured from hooks, shown live in a web view with HQ's own claude.ai sign-in |
 | Signing | Apple Development certificate, installed to `/Applications/HQ.app` |
@@ -274,7 +274,7 @@ Clicks that land nowhere, rows that vanish and crashes at these seams came back 
 | Where | Do | Because |
 |---|---|---|
 | An AppKit view hosted in the page (the outline, the session grid) | its container sets its frame in `layout`; never edge constraints | constraints stopped following the container: rows past an opened fold took no clicks (T-207) |
-| An AppKit view hosted only to measure or reach the window (`ClipWidth`, `WindowAccessor`, `noInitialFocus`) | its `hitTest` returns nil | a click on the page's empty space hit it, not the page (T-535) |
+| An AppKit view hosted only to measure or reach the window (`ClipWidth`, `WindowAccessor`, `.hqWindow()`) | its `hitTest` returns nil | a click on the page's empty space hit it, not the page (T-535) |
 | A SwiftUI view hosted in an AppKit view (`HostCell`, `BreathingView`, a task card's story and description, a session card, the open team's card) | through DesignKit's `HostedRoot` (`tools/lint.pl` flags `NSHostingView(` elsewhere): its root set again only when the caller's key (every `Look` value it draws with, the task, the card's content) or the zoom changed, counted, with its UI test anchors; the outline's updates past 12 in one turn wait for the next, logged | each set invalidates the window's constraints, mid-layout when SwiftUI updates; AppKit throws once a layout passes more of those than the window has views (T-971) |
 | A table or collection inside SwiftUI's scroll view | its `enclosingScrollView` is nil; no scroll view of its own | it laid itself out to the page's scroll view and put cards past the edge (T-255) |
 | A control that acts on the press | AppKit takes the mouseDown and its release | a SwiftUI ancestor saw the mouseUp and unselected the row (b75d851) |

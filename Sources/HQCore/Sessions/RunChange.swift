@@ -25,11 +25,7 @@ extension AppModel {
         if let effort { item.effort = effort }
         item.runChangedAt = .now
         put(item)
-        if Store.isOverridden { return ghosttyLog.append("clear the input, then type \(command) in \(tty)") }
-        Task.detached {
-            let typed = (try? Ghostty.type(command, tty: tty, clearing: true)) ?? false
-            await MainActor.run { AppLog.write("\(command) in \(tty): \(typed ? "typed" : "no terminal")", to: "clicks.log") }
-        }
+        perform(.type(command, tty: tty), of: item)
     }
 
     /// Role ▸ (T-666): its role changed, and one line typed in its terminal while it waits for its next message, saying so
@@ -45,11 +41,7 @@ extension AppModel {
         item.role = name
         put(item)
         let message = Self.roleMessage(to: name, from: old)
-        if Store.isOverridden { return ghosttyLog.append("clear the input, then type \(message) in \(tty)") }
-        Task.detached {
-            let typed = (try? Ghostty.type(message, tty: tty, clearing: true)) ?? false
-            await MainActor.run { AppLog.write("role \(name ?? "none") in \(tty): \(typed ? "typed" : "no terminal")", to: "clicks.log") }
-        }
+        perform(.type(message, tty: tty), of: item)
     }
 
     /// One line: Return in Claude's input sends, so a second line would go as another message.

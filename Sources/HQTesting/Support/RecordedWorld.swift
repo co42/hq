@@ -1,0 +1,66 @@
+import Synchronization
+@testable import HQCore
+
+/// A test copy's outside world: what HQ would have done, recorded in `log` and answered at once, never done.
+enum RecordedWorld {
+    /// Each terminal action's line, and each line HQ records instead of showing the user, in order.
+    static var log: [String] = []
+    /// Every terminal action fails, as an unreachable Ghostty.
+    static var fails = false
+    /// The tty a new tab gets, nil by default.
+    static var newTabTTY: String?
+
+    static let world = World(
+        terminal: answer,
+        ghosttyInFront: { Ghostty.fake.withLock { $0.front } },
+        focusedTTY: { answer in answer(Ghostty.fake.withLock { fake in
+            fake.asked += 1
+            return fake.focused
+        }) },
+        ask: { question, _, answer in
+            log.append(question.line)
+            // A confirmation of what the check asked for goes ahead; any other alert stays unanswered.
+            if question.line.hasPrefix("confirm ") { answer(true) }
+        },
+        record: { log.append($0) }
+    )
+
+    private static func answer(_ action: TerminalAction, _ done: @MainActor (Result<TerminalOutcome, Ghostty.Failure>) -> Void) {
+        log.append(action.line)
+        done(fails ? .failure(.timedOut) : .success(outcome(action)))
+    }
+
+    /// What the terminal answers: typed, a session's own terminal reached, a tab that shows a background session.
+    private static func outcome(_ action: TerminalAction) -> TerminalOutcome {
+        switch action {
+        case .newTab: .opened(newTabTTY.map { Ghostty.Opened(tty: $0, waited: 0, atPrompt: true) })
+        case .exit(_, _, _, _, let background): .closed(background.map(AppModel.Closed.stopped) ?? .exited)
+        case .focus(_, _, _, let tty, let background): .reached(background.map { .shown(handle: $0, tty: tty) } ?? .terminal)
+        default: .done(true)
+        }
+    }
+}
+
+extension AppModel {
+    /// What HQ would have done outside: `RecordedWorld.log`.
+    var ghosttyLog: [String] {
+        get { RecordedWorld.log }
+        set { RecordedWorld.log = newValue }
+    }
+
+    var ghosttyFails: Bool {
+        get { RecordedWorld.fails }
+        set { RecordedWorld.fails = newValue }
+    }
+}
+
+extension Ghostty {
+    /// What the test copy's Ghostty says: in front or not, the tty it says is focused, and how often it was asked.
+    struct Fake: Sendable {
+        var front = false
+        var focused: String?
+        var asked = 0
+    }
+
+    static let fake = Mutex(Fake())
+}
