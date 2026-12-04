@@ -29,7 +29,7 @@ extension UITest {
               placed(), "\(String(describing: storyCard(goal.id))) \(String(describing: storyCard(first.id))) \(String(describing: storyCard(part.id)))")
         await check("two trays and a raised card per task show behind the rows", outline.cardsView.shapes.filter { $0.kind == .tray }.count >= 2
               && outline.cardsView.shapes.contains { $0.kind == .card && abs($0.rect.minY - (storyCard(first.id)?.minY ?? -1)) < 0.5 })
-        await check("open, the goal's header is one line: its subtasks show its progress (T-962)", ui.taskCell(goal.id)?.storyHost == nil && ui.taskCell(first.id)?.storyHost == nil)
+        await check("open, the goal's header is one line: its subtasks show its progress (T-962)", ui.taskCell(goal.id)?.story.isHidden == true && ui.taskCell(first.id)?.story.isHidden == true)
         // A block in a block: each card and tray sits its tray's padding inside it, on the right as on the left (T-445).
         if let piece = model.addSubtask(to: part.id, title: "A piece of the part") {
             await endUndoGroup(model)
@@ -61,7 +61,7 @@ extension UITest {
         // After: nothing fades on a selection (2026-12-04, T-1147, Co); the task's window lists what it comes after.
         model.addLink(second.id, .after, first.id)
         await endUndoGroup(model)
-        coordinator.select(second.id)
+        coordinator.select([second.id])
         ui.window.makeFirstResponder(outline)
         TestRun.keyWindow = true
         coordinator.keyboardChanged()
@@ -88,7 +88,7 @@ extension UITest {
             fail("a click on a blocking task's chip selects it", "no chip")
         }
         // Keys: B asks for a reason, Return blocks; B again unblocks.
-        coordinator.select(first.id)
+        coordinator.select([first.id])
         await ui.settle(0.2)
         await ui.key("b")
         if let field = await ui.found({ ui.popoverWindow("hold-reason")?.firstResponder as? NSTextView }) {
@@ -152,7 +152,7 @@ extension UITest {
         }
         // ↓ on the list's last task: nothing under it to go to (T-772), it stays selected.
         if let lastTask = (0..<outline.numberOfRows).reversed().lazy.compactMap({ outline.coordinator?.task(atRow: $0) }).first {
-            coordinator.select(lastTask)
+            coordinator.select([lastTask])
             await ui.settle(0.3)
             await ui.key(.down)
             await ui.settle(0.4)
@@ -179,7 +179,7 @@ extension UITest {
         model.setStoryFilter(goal.id, true)
         await endUndoGroup(model)
         await ui.settle(0.6)
-        coordinator.select(third.id)
+        coordinator.select([third.id])
         await ui.settle(0.3)
         await ui.key("n")
         await check("N beside a doing subtask of a filtered story: its filter goes off, the new task shows, its title edited",

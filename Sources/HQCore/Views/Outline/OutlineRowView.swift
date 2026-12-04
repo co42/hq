@@ -82,7 +82,7 @@ final class OutlineRowView: NSTableRowView {
     /// Text keeps its colors on a selected row.
     override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
 
-    /// Headers, the filter bar and empty lines take the whole row.
+    /// The header and the loading line take the whole row.
     private func spanCells() {
         for case let cell as HostCell in subviews where cell.frame != bounds { cell.frame = bounds }
     }

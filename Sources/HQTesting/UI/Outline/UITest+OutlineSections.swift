@@ -13,7 +13,7 @@ extension UITest {
         await ui.settle(0.8)
         let rows = { ui.window.firstResponder === outline }
         let state = { "selected \(model.selectedTasks) focused \(String(describing: model.focusedTask)) responder \(ui.responder)" }
-        coordinator.select(b)
+        coordinator.select([b])
         ui.window.makeFirstResponder(outline)
         await ui.settle(0.3)
         await check("the outline shows A, B, a new task and C, B selected", tops(model) == [a, b, new, c] && model.selectedTasks == [b] && rows(), state())
@@ -71,7 +71,7 @@ extension UITest {
             }
         }
         model.sectionOrder = PageSection.allCases
-        coordinator.select(new)
+        coordinator.select([new])
         await ui.settle(0.3)
         if let page, let scrolled { page.scroll(to: scrolled) }
         await ui.settle(0.3)

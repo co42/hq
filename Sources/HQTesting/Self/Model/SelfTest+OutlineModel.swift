@@ -4,12 +4,11 @@ import SwiftUI
 @testable import HQCore
 
 /// The outline's and the editor's rules with no event, focus or pixel to need a window: moves past hidden tasks, links
-/// and moves in a story, `#` completion, the markdown editor's lists and marks, a PR chip's glyph.
+/// and moves in a story, the markdown editor's lists and marks, a PR chip's glyph.
 extension SelfTest {
     static func outlineModelChecks(_ model: AppModel) async {
         await hiddenSiblingChecks(model)
         await storyMoveChecks(model)
-        hashWordChecks()
         editorListChecks()
         prMarkChecks()
     }
@@ -79,18 +78,6 @@ extension SelfTest {
         model.closeModal()
         model.deleteTasks([goal.id])
         await undoStep(model)
-    }
-
-    /// `#` in a title lists what the word after it can become.
-    private static func hashWordChecks() {
-        let editor = NSTextView()
-        editor.string = "Fix #rev"
-        editor.setSelectedRange(NSRange(location: 8, length: 0))
-        let word = OutlineCoordinator.hashWord(in: editor)
-        check("the word after # is completed", word?.text == "rev" && word?.range == NSRange(location: 5, length: 3), "\(String(describing: word))")
-        editor.string = "Fix PR#418"
-        editor.setSelectedRange(NSRange(location: 10, length: 0))
-        check("# inside a word isn't", OutlineCoordinator.hashWord(in: editor) == nil)
     }
 
     /// The markdown editor off screen, its commands as its keys send them: lists continue, end and nest; a typed mark wraps

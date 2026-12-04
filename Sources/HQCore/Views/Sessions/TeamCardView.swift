@@ -134,8 +134,8 @@ final class TeamCardView: NSView, NSDraggingSource {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        guard let model, let id = spot(at: convert(event.locationInWindow, from: nil))?.id, let session = model.session(id) else { return nil }
-        return NSHostingMenu(rootView: SessionMenu(session: session).environment(model))
+        guard let id = spot(at: convert(event.locationInWindow, from: nil))?.id else { return nil }
+        return model?.faceMenu(id)
     }
 
     /// A press anywhere outside the card folds it; a menu opened from it isn't outside.

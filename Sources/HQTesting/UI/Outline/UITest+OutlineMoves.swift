@@ -14,7 +14,7 @@ extension UITest {
         let tree = { model.taskTree }
         let rows = { ui.window.firstResponder === outline }
         let state = { "selected \(model.selectedTasks) focused \(String(describing: model.focusedTask)) responder \(ui.responder)" }
-        coordinator.select(new)
+        coordinator.select([new])
         ui.window.makeFirstResponder(outline)
         await ui.settle(0.3)
         await check("the outline shows A, B, a new task and C, the new task selected", tops(model) == [a, b, new, c] && model.selectedTasks == [new] && rows(), state())
@@ -50,7 +50,7 @@ extension UITest {
         let base = shape()
         for (kind, id, key, then, flags, held) in twice {
             let before = tops(model)
-            coordinator.select(id)
+            coordinator.select([id])
             await ui.settle(0.3)
             await ui.key(key, .shift)
             await ui.key(then, flags, held: held)
@@ -86,7 +86,7 @@ extension UITest {
         await ui.key(.escape)
         await ui.settle(0.3)
         // An empty task moved from its title stays, still edited, until the edit ends.
-        coordinator.select(new)
+        coordinator.select([new])
         await ui.key("n")
         await ui.settle(0.5)
         let blank = model.focusedTask
@@ -102,7 +102,7 @@ extension UITest {
         // The same keys at once, no pause for the rows to settle: an empty task moved and left while its rows still move
         // (T-372, a crash placing the cards).
         for leave in [Driver.Key.escape, .down, .up] {
-            coordinator.select(new)
+            coordinator.select([new])
             await ui.key("n")
             await ui.settle(0.3)
             let quick = model.focusedTask

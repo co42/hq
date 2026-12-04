@@ -90,36 +90,13 @@ struct HoldPicker: View {
     }
 }
 
-/// A top-level task's progress on its header: its subtasks by state in a bar, then how many are done, doing and blocked;
-/// ready, the rest, needs no mark (2026-11-11).
-struct StorySummary: View {
-    let id: Int
-    @Environment(AppModel.self) private var model
+/// A story's progress in the task window, drawn as its folded header draws it.
+struct StoryProgress: NSViewRepresentable {
+    let tally: TaskFlow.Tally
 
-    var body: some View {
-        let tally = model.taskFlow.tally(of: id)
-        HStack(spacing: Space.md) {
-            StoryBar(tally: tally).frame(width: Metric.storyBar, height: Metric.storyBarHeight)
-            Text("\(Text("\(tally.done)").bold().foregroundStyle(.primary)) of \(Text("\(tally.total)").bold().foregroundStyle(.primary)) done")
-                .foregroundStyle(.secondary)
-                .font(KitType.callout.font)
-                .monospacedDigit()
-            if tally.doing > 0 { count(tally.doing, "doing", Ink.motion.mark.color) }
-            if tally.blocked > 0 { count(tally.blocked, "blocked", Ink.danger.mark.color) }
-            Spacer(minLength: 0)
-        }
-        .frame(maxHeight: .infinity)
-        .help(tally.help)
-    }
+    func makeNSView(context: Context) -> BlockProgressView { BlockProgressView(.story) }
 
-    private func count(_ number: Int, _ word: String, _ color: Color) -> some View {
-        HStack(spacing: Space.xs) {
-            Circle().fill(color).frame(width: Space.sm, height: Space.sm)
-            Text("\(number) \(word)")
-        }
-        .font(KitType.meta.font)
-        .foregroundStyle(.secondary)
-    }
+    func updateNSView(_ view: BlockProgressView, context: Context) { view.show(tally) }
 }
 
 extension TaskFlow.Tally {
@@ -131,25 +108,6 @@ extension TaskFlow.Tally {
     /// "2 done, 1 doing, 1 blocked, 2 to do, 1 in the backlog": a progress bar's tooltip.
     var help: String {
         "\(done) done, \(doing) doing, \(blocked) blocked, \(ready + waiting) to do" + (later > 0 ? ", \(later) in the backlog" : "")
-    }
-}
-
-/// A story's subtasks by state, as one bar: done, doing, blocked, then the rest.
-struct StoryBar: View {
-    let tally: TaskFlow.Tally
-
-    var body: some View {
-        GeometryReader { geometry in
-            let total = max(CGFloat(tally.total), 1)
-            HStack(spacing: 0) {
-                Rectangle().fill(Ink.success.mark.color.markFill).frame(width: geometry.size.width * CGFloat(tally.done) / total)
-                Rectangle().fill(Ink.motion.mark.color.markFill).frame(width: geometry.size.width * CGFloat(tally.doing) / total)
-                Rectangle().fill(Ink.danger.mark.color.markFill).frame(width: geometry.size.width * CGFloat(tally.blocked) / total)
-                Spacer(minLength: 0)
-            }
-        }
-        .background(Ink.neutralFill)
-        .clipShape(Capsule())
     }
 }
 
