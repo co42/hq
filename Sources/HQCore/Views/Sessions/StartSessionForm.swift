@@ -11,16 +11,16 @@ struct StartSessionForm: View {
         if let draft = model.startDraft {
             FormLayout(padding: Space.xxl) {
                 VStack(alignment: .leading, spacing: Space.lg) {
-                    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.lg, verticalSpacing: Space.md) {
+                    Grid.form {
                         GridRow {
-                            label("Name")
+                            FormLabel("Name")
                             TextField("Session name", text: Binding(get: { draft.name }, set: { model.startDraft?.name = $0 }))
                                 .textFieldStyle(.roundedBorder)
                                 .onSubmit { model.startFromDraft() }
                                 .uiTestAnchor("start-name")
                         }
                         GridRow {
-                            label("Folder")
+                            FormLabel("Folder")
                             Picker("Folder", selection: Binding(get: { draft.folder }, set: { value in
                                 if value == Self.other { choose() } else { model.startDraft?.folder = value }
                             })) {
@@ -33,14 +33,14 @@ struct StartSessionForm: View {
                             .frame(width: Metric.startPicker, alignment: .leading)
                         }
                         GridRow {
-                            label("Role")
+                            FormLabel("Role")
                             HStack(spacing: Space.md) {
                                 rolePicker(draft)
                                 hint(model.role(named: draft.role).map { $0.line.isEmpty ? "No line yet." : $0.line } ?? "No role: its first message says what to do.")
                             }
                         }
                         GridRow {
-                            label("Model")
+                            FormLabel("Model")
                             HStack(spacing: Space.md) {
                                 ModelPickers(model: draft.model, effort: draft.effort, anchor: "start") { picked, effort in
                                     model.startDraft?.model = picked
@@ -52,7 +52,7 @@ struct StartSessionForm: View {
                             }
                         }
                         GridRow {
-                            label("Parent")
+                            FormLabel("Parent")
                             HStack(spacing: Space.md) {
                                 sessionPicker("Parent", none: "None: at the top level", selection: draft.parent,
                                               sessions: model.sessionRows.map(\.session).filter(\.isRunning), anchor: "start-parent") { model.setStartParent($0) }
@@ -60,7 +60,7 @@ struct StartSessionForm: View {
                             }
                         }
                         GridRow {
-                            label("History")
+                            FormLabel("History")
                             HStack(spacing: Space.md) {
                                 sessionPicker("History", none: "None", selection: draft.history, sessions: model.sessionRows.map(\.session),
                                               anchor: "start-history") { model.startDraft?.history = $0 }
@@ -72,23 +72,17 @@ struct StartSessionForm: View {
                         Text("First message").kitType(.groupLabel).foregroundStyle(.secondary)
                         MarkdownField(text: Binding(get: { model.startDraft?.message ?? "" }, set: { model.startDraft?.message = $0 }),
                                       focusOnAppear: true, minHeight: Metric.messageEditor,
-                                      submit: { model.startFromDraft() }, cancel: { model.closeModal() })
+                                      submit: { model.startFromDraft() }, cancel: { model.back() })
                             .uiTestAnchor("start-message")
                         Text("Sent as the first prompt, after HQ’s line and its role’s text; the task stays as it is.")
                             .kitType(.secondary).foregroundStyle(.secondary)
                     }
                 }
             } buttons: {
-                HStack {
-                    Spacer()
-                    Button("Cancel") { model.closeModal() }
-                    Button("Start") { model.startFromDraft() }
-                        .mainButton()
-                        .keyboardShortcut(.return, modifiers: .command)
-                        .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .help(model.windowTTY(forChildOf: draft.parent).flatMap { _ in model.session(draft.parent) }
-                            .map { "Start the session in \($0.name)’s Ghostty window (⌘Return)" } ?? "Start the session in a new Ghostty tab (⌘Return)")
-                        .uiTestAnchor("start-button")
+                FormButtons(title: "Start", ready: !draft.name.trimmingCharacters(in: .whitespaces).isEmpty, anchor: "start-button",
+                            help: model.windowTTY(forChildOf: draft.parent).flatMap { _ in model.session(draft.parent) }
+                                .map { "Start the session in \($0.name)’s Ghostty window (⌘Return)" } ?? "Start the session in a new Ghostty tab (⌘Return)") {
+                    model.startFromDraft()
                 }
             }
             .frame(maxWidth: Metric.pageWidth)
@@ -98,10 +92,6 @@ struct StartSessionForm: View {
 
     /// A pop-up's tag for its last item: Choose… a folder, Edit Roles….
     private static let other = "\u{0}other"
-
-    private func label(_ text: String) -> some View {
-        Text(text).kitType(.callout).foregroundStyle(.secondary).frame(width: Metric.propertyLabel, alignment: .leading)
-    }
 
     private func hint(_ text: String) -> some View {
         Text(text).kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).help(text)

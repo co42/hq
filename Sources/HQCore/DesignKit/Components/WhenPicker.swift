@@ -110,3 +110,58 @@ struct WhenPicker: View {
         .pickerLine(highlighted: highlighted)
     }
 }
+
+/// A button that opens the When picker under it: a form's (its time in words), a line's (brief, quiet) or a row's icon.
+struct WhenButton: View {
+    enum Style { case form, brief, briefIcon, icon }
+
+    /// The time it shows and the picker starts on; none: tomorrow's.
+    let date: Date?
+    let now: Date
+    var style = Style.form
+    let help: String
+    let anchor: String
+    /// Whether the picker shows, when its view needs to know.
+    var shown: Binding<Bool>?
+    let pick: (Date) -> Void
+    @State private var own = false
+
+    private var picking: Bool {
+        get { shown?.wrappedValue ?? own }
+        nonmutating set { if let shown { shown.wrappedValue = newValue } else { own = newValue } }
+    }
+
+    var body: some View {
+        button
+            .help(help)
+            .popover(isPresented: Binding(get: { picking }, set: { picking = $0 }), arrowEdge: .bottom) {
+                WhenPicker(now: now, current: date) { picked in
+                    picking = false
+                    pick(picked)
+                }
+            }
+            .uiTestAnchor(anchor)
+    }
+
+    @ViewBuilder
+    private var button: some View {
+        switch style {
+        case .form:
+            Button { picking = true } label: { Label(ReminderTime.describe(date ?? now, now: now), icon: .later) }
+                .fixedSize()
+        case .brief, .briefIcon:
+            Button { picking = true } label: {
+                if style == .briefIcon { Label(ReminderTime.brief(date ?? now, now: now), icon: .later).labelStyle(.titleAndIcon) } else { Text(ReminderTime.brief(date ?? now, now: now)) }
+            }
+            .buttonStyle(.borderless)
+            .kitType(.meta)
+            .foregroundStyle(.secondary)
+            .fixedSize()
+            .hoverPlate(.chip)
+        case .icon:
+            Button("When", icon: .later) { picking = true }
+                .frame(width: Metric.rowAction, height: Metric.rowAction)
+                .hoverPlate(.chip)
+        }
+    }
+}
