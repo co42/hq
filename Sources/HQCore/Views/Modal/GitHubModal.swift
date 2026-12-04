@@ -110,3 +110,26 @@ extension GitHubItem {
     }
 }
 
+
+/// A PR window's actions: Reload, Remind Me…, Copy, Next Review while Reviews lists another PR (T-456) else Open on GitHub,
+/// then ⋯. One HQ hasn't read from GitHub yet (T-888) has its page's alone.
+struct GitHubActions: View {
+    let url: String
+    let item: GitHubItem?
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ReloadButton(page: url)
+        if item != nil { RemindMeButton(route: .github(url)) }
+        CopyItemButton(route: .github(url))
+        if item != nil, let next = model.nextReview(after: url) {
+            Button("Next Review") { model.goToNextReview(from: url) }
+                .mainButton()
+                .help("Open the next PR of Reviews: \(model.title(of: .github(next.url)))")
+                .uiTestAnchor("next-review")
+        } else {
+            OpenOutsideButton(title: "Open on GitHub", help: "Open it on github.com", url: url, anchor: "github-main-action")
+        }
+        if let item { ModalMore(anchor: "github-more") { PullRequestMenu(item: item) } }
+    }
+}

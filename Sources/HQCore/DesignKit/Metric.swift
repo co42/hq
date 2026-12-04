@@ -220,6 +220,16 @@ nonisolated enum Metric {
     /// The modal: this share of the window's content, at least `modalMin`.
     static let modalShare: CGFloat = 0.88
     static var modalMin: CGSize { zoomed(720, 520) }
+    /// What the modal may take of a window this big: all of it, `modalMin` before the window is measured (T-544).
+    static func modalRoom(window: CGSize) -> CGSize {
+        CGSize(width: window.width > 0 ? window.width : modalMin.width, height: window.height > 0 ? window.height : modalMin.height)
+    }
+    /// An item's modal in a window this big: `modalShare` of it, at least `modalMin`, never past the window.
+    static func modalSize(window: CGSize) -> CGSize {
+        let room = modalRoom(window: window)
+        return CGSize(width: min(room.width, max(modalMin.width, (room.width * modalShare).rounded())),
+                      height: min(room.height, max(modalMin.height, (room.height * modalShare).rounded())))
+    }
     /// New Reminder…: what, its links, when, then its buttons.
     static var reminderSheet: CGSize { zoomed(560, 240) }
     /// New Task…: the title, a description, the list, the project and the links, then its buttons.

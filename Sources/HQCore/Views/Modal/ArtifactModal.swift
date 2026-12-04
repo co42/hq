@@ -39,3 +39,19 @@ extension AppModel {
         return "Published by \(name) · \(date)"
     }
 }
+
+/// An artifact window's actions: Reload, Remind Me…, Copy, Open in Browser, then ⋯; none once it's removed from HQ.
+struct ArtifactActions: View {
+    let url: URL
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.artifacts.contains(where: { $0.id == url }) {
+            ReloadButton(page: url.absoluteString)
+            RemindMeButton(route: .artifact(url))
+            CopyItemButton(route: .artifact(url))
+            OpenOutsideButton(title: "Open in Browser", help: "Open the artifact in the browser", url: url.absoluteString, anchor: "artifact-main-action")
+            ModalMore(anchor: "artifact-more") { OutputMenu(route: .artifact(url)) }
+        }
+    }
+}
