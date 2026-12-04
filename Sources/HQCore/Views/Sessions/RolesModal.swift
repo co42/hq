@@ -253,7 +253,7 @@ private struct RoleDetail: View {
             .uiTestAnchor("role-field")
     }
 
-    /// The text on its card; a double-click or ⌘E turns it into the editor in place, Escape or ⌘Return saves; its checkboxes
+    /// The text on its card; a double-click or ⌘E turns it into the editor in place, Escape, ⌘Return or leaving saves; its checkboxes
     /// tick (T-469 item 8).
     private func text(_ edit: RoleEdit?) -> some View {
         MarkdownSurface(text: role.text, look: .compact, placeholder: "What a session with this role should know and do. Double-click to write it.",
@@ -264,7 +264,8 @@ private struct RoleDetail: View {
                                                      model.editorCaret = point
                                                      model.beginRoleEdit(.text)
                                                  },
-                                                 done: { model.finishRoleEdit() }),
+                                                 done: { model.finishRoleEdit() },
+                                                 end: { if model.roleEdit?.field == .text { model.commitRoleEdit() } }),
                         anchors: MarkdownAnchors(text: "role-text", editor: "role-editor"))
     }
 

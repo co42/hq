@@ -232,6 +232,18 @@ extension UITest {
                                 text.string.contains("_Line four_.") && model.modal == .file(file.id), text.string)
                     await check("a note's editor grows with its text, with no scroll bar of its own (T-523)",
                                 text.enclosingScrollView?.hasVerticalScroller == false, "scroller \(String(describing: text.enclosingScrollView?.verticalScroller))")
+                    // Leaving it saves and ends it, as a task description's (T-1150).
+                    await leaveEditor(ui)
+                    await check("leaving a note's editor saves it and ends the edit",
+                                model.editingFile == nil && model.fileBody(file.id)?.contains("_Line four_.") == true,
+                                "editing \(String(describing: model.editingFile))")
+                    // Cancel, a real click, still drops what was typed.
+                    model.beginFileEdit(file.id)
+                    await ui.until { (sheet.firstResponder as? NSTextView)?.isEditable == true }
+                    await typeInSheet(ui, " Dropped.")
+                    await ui.click(ui.anchor("file-cancel"), inSheet: true)
+                    await check("Cancel drops a note's changes", model.editingFile == nil && model.fileBody(file.id)?.contains("Dropped.") == false,
+                                model.fileBody(file.id) ?? "no body")
                 }
                 model.editingFile = nil
                 await ui.settle(0.5)
