@@ -31,4 +31,6 @@ enum LaunchHooks {
     static var exitCode: () -> Int32 = { 0 }
     /// The outside world a test copy records instead of reaching.
     static var world = World.live
+    /// PerfCount counts and times the page's work.
+    static var countsWork = false
 }

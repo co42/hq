@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// The launch in launch.log: the build, and the app whose open event started it (the Dock, a banner, a login item…).
     func applicationWillFinishLaunching(_ notification: Notification) {
-        guard !Store.isOverridden else { return }
+        guard model.world.watchesMac else { return }
         let sender = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         AppLog.write("launched \(Bundle.main.bundlePath) \(version), opened by \(sender.map(HQLaunch.process) ?? "no open event"), parent \(HQLaunch.process(getppid()))",
@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model?.awaitsHandOver = false
         }
         // The plugin, Ghostty access and the vault: the setup sheet until all three are ready.
-        if !Store.isOverridden {
+        if model.world.watchesMac {
             model.checkSetup(showSheet: true)
             NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
@@ -105,18 +105,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // HQ opens at login, once set; Settings › General turns it off for good.
             if !Prefs.defaults.bool(forKey: "login.registered") {
                 Prefs.defaults.set(true, forKey: "login.registered")
-                if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
+                model.world.loginItem(true)
             }
         }
         // Started from a terminal, the process is not a foreground app yet.
         NSApp.setActivationPolicy(Store.background ? .accessory : .regular)
-        openTestWindowIfMissing()
         LaunchHooks.launched(model)
-        if Store.background {
-            Store.keepInBackground()
-        } else {
-            NSApp.activate()
-        }
+        if !Store.background { NSApp.activate() }
         model.syncMenu()
         editorObserver = NotificationCenter.default.addObserver(forName: .editorKeyboard, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.model.syncMenu() }
@@ -124,20 +119,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let event = self?.handleKey(event) else { return nil }
             return Store.background ? Self.viewsFirst(event) : event
-        }
-    }
-
-    /// Beside a running HQ, SwiftUI doesn't open a test run's window at launch: Window › HQ does,
-    /// so snapshots and tests run while the user's HQ stays open.
-    private func openTestWindowIfMissing() {
-        guard Store.isOverridden else { return }
-        Task {
-            try? await Task.sleep(for: .seconds(1))
-            guard model.window == nil else { return }
-            let items = NSApp.mainMenu?.items.flatMap { $0.submenu?.items ?? [] } ?? []
-            if let item = items.first(where: { $0.title == "HQ" && $0.action != nil }), let action = item.action {
-                NSApp.sendAction(action, to: item.target, from: item)
-            }
         }
     }
 
@@ -190,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.saveSessionsNow()
         model.waitForSessionSave()
         model.flushNoteWrites()
-        if !Store.isOverridden, let mainWindow { WindowFrame.save(mainWindow) }
+        if let mainWindow { model.world.windowPlace.save(mainWindow) }
         Prefs.forget()
         AppLog.flush()
         if TestRun.selfTest || TestRun.uiTest { exit(LaunchHooks.exitCode()) }
@@ -216,20 +197,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.window = window
         LaunchHooks.windowAdopted(model)
         window.delegate = self
-        if Store.isOverridden {
-            Store.moveToTestScreen(window)
-        } else {
-            WindowFrame.restore(window)
-        }
+        model.world.windowPlace.restore(window)
     }
 
     func windowDidMove(_ notification: Notification) { keepFrame(notification) }
     func windowDidEndLiveResize(_ notification: Notification) { keepFrame(notification) }
 
-    /// Where the user puts the window is where it reopens (T-373); test runs keep their own place.
+    /// Where the user puts the window is where it reopens (T-373).
     private func keepFrame(_ notification: Notification) {
-        guard !Store.isOverridden, let window = notification.object as? NSWindow, window === mainWindow else { return }
-        WindowFrame.save(window)
+        guard let window = notification.object as? NSWindow, window === mainWindow else { return }
+        model.world.windowPlace.save(window)
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

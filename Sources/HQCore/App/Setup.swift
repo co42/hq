@@ -23,7 +23,7 @@ extension AppModel {
         case .notRunning: break
         }
         setup.vaultPath = vault?.root.deletingLastPathComponent().path
-        guard !Store.isOverridden else { return }
+        guard world.watchesMac else { return }
         if !setup.pluginInstalled {
             problem = .pluginMissing
         } else if access == .denied {

@@ -5,6 +5,8 @@ enum Pasteboard {
     static var copied: String?
     /// The clipboard: the user's, or a test copy's own.
     static var board: NSPasteboard { World.current.pasteboard }
+    /// The board is the user's.
+    static var isUsers: Bool { board == .general }
 
     static func copy(_ text: String) {
         copied = text

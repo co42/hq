@@ -5,7 +5,7 @@ import HQKit
 @MainActor
 enum PerfCount {
     /// Test copies only: read once, a count costs nothing else.
-    private static let enabled = Store.isOverridden
+    private static let enabled = LaunchHooks.countsWork
     private(set) static var counts: [String: Int] = [:]
     private(set) static var times: [String: Double] = [:]
 

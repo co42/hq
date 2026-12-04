@@ -399,7 +399,7 @@ final class AppModel {
     var unheld: [String: UnheldWhy] = [:]
     /// The first seconds after launch, a prompt the last HQ held may come back from its hook: no line sends it to its
     /// terminal yet. Test runs set it themselves.
-    var awaitsHandOver = !Store.isOverridden
+    var awaitsHandOver = World.current.watchesMac
     /// The answer form on screen: its keys, taken before the views (App.swift, handleKey).
     @ObservationIgnored var answerKeys: AnswerKeys?
     var setup = SetupStatus()
@@ -582,7 +582,7 @@ final class AppModel {
         gitHubService = GitHubService(model: self)
         slackService = SlackService(model: self)
         watchGhosttyFocus()
-        if !Store.isOverridden {
+        if world.watchesMac {
             bannerDelegate.model = self
             UNUserNotificationCenter.current().delegate = bannerDelegate
         }

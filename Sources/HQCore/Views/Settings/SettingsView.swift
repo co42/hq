@@ -90,8 +90,7 @@ struct GeneralSettings: View {
             Toggle("Open HQ at login", isOn: $openAtLogin)
                 .controlSize(.mini)
                 .onChange(of: openAtLogin) { _, on in
-                    guard !Store.isOverridden else { return }
-                    try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+                    model.world.loginItem(on)
                 }
         }
         Section {
