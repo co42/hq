@@ -152,8 +152,10 @@ extension SelfTest {
         let waits = model.waitingCount
         let redrawn = Flag()
         withObservationTracking { _ = model.waitingCount } onChange: { redrawn.on = true }
-        model.notices.append(Notice(kind: .session, source: ids[2], text: "A new ping", at: .now))
-        check("with projects hidden, a new ping redraws who waits, one more in its count", redrawn.on && model.waitingCount >= waits,
+        // From a session no unread ping already counts.
+        guard let quiet = require("a load session with no unread ping", ids.first { id in !model.notices.contains { $0.source == id && $0.readAt == nil } }) else { return }
+        model.notices.append(Notice(kind: .session, source: quiet, text: "A new ping", at: .now))
+        check("with projects hidden, a new ping redraws who waits, one more in its count", redrawn.on && model.waitingCount == waits + 1,
               "redrawn \(redrawn.on), \(waits) → \(model.waitingCount)")
     }
 

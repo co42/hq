@@ -282,7 +282,9 @@ extension SelfTest {
         let keys = ["send key \"escape\"", "send key \"c\" modifiers \"control\"", "input text \"/exit\"", "send key \"enter\""].map { script.range(of: $0)?.lowerBound }
         check("Close Session's keys: Escape while it works, then Control-C to empty Claude's input, then /exit and Return, in that order",
               keys.allSatisfy { $0 != nil } && keys.compactMap(\.self) == keys.compactMap(\.self).sorted(), script)
-        await expect("a /exit that didn't take never closes the terminal later", model.closingTerminals[pid] == nil)
+        await expect("a /exit that didn't take stops waiting for Claude to quit", model.closingTerminals[pid] == nil)
+        model.processExited(pid)
+        check("a /exit that didn't take never closes the terminal later", !model.ghosttyLog.contains("close \(tty)"), "\(model.ghosttyLog.suffix(2))")
         AppModel.exitWait = wait
         model.sessions.removeAll { $0.id == id }
     }

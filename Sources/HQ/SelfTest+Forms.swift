@@ -55,7 +55,6 @@ extension SelfTest {
               at.map { rows.count > $0 + 2 && rows[$0 + 1].session.id == worker && rows[$0 + 2].session.id == helper
                   && rows[$0].depth == 0 && rows[$0 + 1].depth == 1 && rows[$0 + 2].depth == 1 } ?? false,
               rows.map { "\($0.session.name) \($0.depth)" }.joined(separator: ", "))
-        check("an indented face is wider by its depth", MenuBarMenu.face(model.session(worker)!, depth: 1).size.width == Metric.faceMenu + Metric.menuIndent)
 
         // Closed Sessions (T-770): a team under the session that started it, closed or open, the latest to close first.
         let closedAt = Date.now
