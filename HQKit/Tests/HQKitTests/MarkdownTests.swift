@@ -125,6 +125,8 @@ func markdownBlocks(_ text: String, _ expected: [String]) {
     ("- [ ] Ship [it](https://x.y) in `cli`", "Ship it in cli"),
     ("2) [x] Done", "Done"),
     ("> __Note__: see [[Plan]]", "Note: see Plan"),
+    // A labeled wiki link reads as its label, as Obsidian shows it (T-1094).
+    ("Next: [[T-12|the story]] and [[Plan]]", "Next: the story and Plan"),
     ("---\ntitle: T\n---", "title: T"),
     ("  \n\n", ""),
 ] as [(String, String)])

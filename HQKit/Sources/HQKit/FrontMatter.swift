@@ -6,16 +6,24 @@ import Foundation
 public struct FrontMatter: Sendable, Equatable {
     /// The lines between the `---` fences.
     public private(set) var lines: [String]
+    /// Its line ends read as `\n`.
     public var body: String
+    /// The note's own form, written back as it came: a byte order mark, its fences as typed, its line ends.
+    private var mark = false
+    private var open = "---", close = "---"
+    private var newline = "\n"
 
     public init(_ text: String) {
-        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+        var normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+        newline = text.contains("\r\n") ? "\r\n" : "\n"
+        if normalized.unicodeScalars.first == "\u{FEFF}" {
+            mark = true
+            normalized = String(normalized.unicodeScalars.dropFirst())
+        }
         var all = normalized.components(separatedBy: "\n")
-        // A byte order mark before the fence, or spaces after one, don't hide the front matter.
+        // Spaces after a fence don't hide the front matter.
         func fence(_ line: String, _ marks: [String]) -> Bool {
-            var line = Substring(line)
-            if line.unicodeScalars.first == "\u{FEFF}" { line = Substring(line.unicodeScalars.dropFirst()) }
-            return marks.contains { line.hasPrefix($0) && line.dropFirst($0.count).allSatisfy(\.isWhitespace) }
+            marks.contains { line.hasPrefix($0) && line.dropFirst($0.count).allSatisfy(\.isWhitespace) }
         }
         guard let first = all.first, fence(first, ["---"]), let end = all.dropFirst().firstIndex(where: { fence($0, ["---", "..."]) }) else {
             lines = []
@@ -23,6 +31,7 @@ public struct FrontMatter: Sendable, Equatable {
             return
         }
         lines = Array(all[1..<end])
+        (open, close) = (first, all[end])
         all.removeSubrange(0...end)
         body = all.joined(separator: "\n")
     }
@@ -32,10 +41,12 @@ public struct FrontMatter: Sendable, Equatable {
         self.body = body
     }
 
-    /// The note again: fences, front matter, body, its blank lines kept.
+    /// The note again: fences, front matter, body, its blank lines kept, in the note's own form.
     public var text: String {
-        lines.isEmpty ? body : (["---"] + lines + ["---"]).joined(separator: "\n") + "\n" + body
+        let note = lines.isEmpty ? body : ([open] + lines + [close]).joined(separator: "\n") + "\n" + body
+        return (mark ? "\u{FEFF}" : "") + (newline == "\n" ? note : note.replacingOccurrences(of: "\n", with: newline))
     }
+
 
     // MARK: Reading
 

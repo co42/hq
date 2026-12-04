@@ -1,14 +1,12 @@
 import Testing
 @testable import HQKit
 
-/// A note as Obsidian, the user or HQ writes it: what it reads, its body, and whether it comes back as it was.
+/// A note as Obsidian, the user or HQ writes it: what it reads, its body; it comes back as it was.
 struct FrontMatterCase: Sendable, CustomTestStringConvertible {
     var text: String
     var strings: [String: String] = [:]
     var lists: [String: [String]] = [:]
     var body: String
-    /// False when the fences are written back plain.
-    var roundTrips = true
 
     var testDescription: String { String(text.prefix(48)).debugDescription }
 }
@@ -34,16 +32,16 @@ struct FrontMatterCase: Sendable, CustomTestStringConvertible {
     FrontMatterCase(text: "---\nkeep: |\n  one\n  two\nstrip: |-\n  one\n\n  three\nfold: >-\n  one\n  two\n\n  three\nnext: x\n---\n",
                     strings: ["keep": "one\ntwo\n", "strip": "one\n\nthree", "fold": "one two\nthree", "next": "x"], body: ""),
     // A fence with a byte order mark or a trailing space.
-    FrontMatterCase(text: "\u{FEFF}---\ntitle: T\n--- \nBody", strings: ["title": "T"], body: "Body", roundTrips: false),
-    FrontMatterCase(text: "--- \ntitle: T\n---\nBody", strings: ["title": "T"], body: "Body", roundTrips: false),
-    // YAML's other closing fence, and Windows line ends: written back as HQ writes them.
-    FrontMatterCase(text: "---\ntitle: T\n...\nBody", strings: ["title": "T"], body: "Body", roundTrips: false),
-    FrontMatterCase(text: "---\r\ntitle: T\r\ntags: [a]\r\n---\r\nBody\r\n", strings: ["title": "T"], lists: ["tags": ["a"]], body: "Body\n",
-                    roundTrips: false),
+    FrontMatterCase(text: "\u{FEFF}---\ntitle: T\n--- \nBody", strings: ["title": "T"], body: "Body"),
+    FrontMatterCase(text: "--- \ntitle: T\n---\nBody", strings: ["title": "T"], body: "Body"),
+    // YAML's other closing fence, and Windows line ends.
+    FrontMatterCase(text: "---\ntitle: T\n...\nBody", strings: ["title": "T"], body: "Body"),
+    FrontMatterCase(text: "---\r\ntitle: T\r\ntags: [a]\r\n---\r\nBody\r\n", strings: ["title": "T"], lists: ["tags": ["a"]], body: "Body\n"),
     // Obsidian's old comma form.
     FrontMatterCase(text: "---\ntags: a, \"b c\" # two\n---\nBody", lists: ["tags": ["a", "b c"]], body: "Body"),
     // No front matter: all body, a key in it read as nothing.
     FrontMatterCase(text: "No front matter", body: "No front matter"),
+    FrontMatterCase(text: "\u{FEFF}No front matter\r\n", body: "No front matter\n"),
     FrontMatterCase(text: "tags: a, b", lists: ["tags": []], body: "tags: a, b"),
 ])
 func frontMatterReads(_ note: FrontMatterCase) {
@@ -53,7 +51,7 @@ func frontMatterReads(_ note: FrontMatterCase) {
     let lists = note.lists.filter { read.list($0.key) != $0.value }.map { "\($0.key): \(read.list($0.key))" }
     #expect(lists.isEmpty, "\(lists)")
     #expect(read.body == note.body)
-    if note.roundTrips { #expect(read.text == note.text) }
+    #expect(read.text == note.text)
 }
 
 @Test func frontMatterWritesOnlyItsKeys() {
@@ -69,6 +67,18 @@ func frontMatterReads(_ note: FrontMatterCase) {
     var bare = FrontMatter(lines: [], body: "Hello")
     bare.set("title", "T")
     #expect(bare.text == "---\ntitle: T\n---\nHello")
+}
+
+/// A key HQ writes changes that key alone: the note's byte order mark, fences and line ends stay its own (T-1093).
+@Test func frontMatterWritesAKeyInTheNotesOwnForm() {
+    var note = FrontMatter("\u{FEFF}--- \r\ntitle: T\r\n...\r\nBody\r\n\r\nMore\r\n")
+    note.set("status", "doing")
+    #expect(note.text == "\u{FEFF}--- \r\ntitle: T\r\nstatus: doing\r\n...\r\nBody\r\n\r\nMore\r\n")
+    note.body = "New body\nTwo lines\n"
+    #expect(note.text == "\u{FEFF}--- \r\ntitle: T\r\nstatus: doing\r\n...\r\nNew body\r\nTwo lines\r\n")
+    var bare = FrontMatter("\u{FEFF}Hello\r\n")
+    bare.set("title", "T")
+    #expect(bare.text == "\u{FEFF}---\r\ntitle: T\r\n---\r\nHello\r\n")
 }
 
 @Test func frontMatterKeepsANewlineOnItsKeysLine() {
