@@ -142,10 +142,6 @@ final class GlyphButton: TaskGlyphView {
         }
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func isAccessibilityElement() -> Bool { true }
-    override func accessibilityRole() -> NSAccessibility.Role? { .popUpButton }
-    override func accessibilityHelp() -> String? { "Changes the task’s status" }
-    override func accessibilityPerformPress() -> Bool { showMenu(); return true }
 
     /// The statuses with their glyphs, the current one checked, under the glyph.
     func showMenu() {
@@ -187,7 +183,6 @@ final class BlockProgressView: NSView {
         guard tally != self.tally else { return }
         self.tally = tally
         toolTip = tally.help
-        setAccessibilityLabel(toolTip)
         needsDisplay = true
     }
 
@@ -239,8 +234,6 @@ final class BlockProgressView: NSView {
         count.draw(at: NSPoint(x: x, y: (bounds.height - count.size().height) / 2))
     }
 
-    override func isAccessibilityElement() -> Bool { started }
-    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
@@ -344,9 +337,6 @@ final class BlockersView: NSView, NSViewToolTipOwner {
         return ""
     }
 
-    override func isAccessibilityElement() -> Bool { !chips.isEmpty }
-    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
-    override func accessibilityLabel() -> String? { "Blocked by " + keys }
 }
 
 /// The project and tags after a title: colored chips, whole, as many as fit.
@@ -435,9 +425,6 @@ class LabelStripView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func isAccessibilityElement() -> Bool { !labels.isEmpty }
-    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
-    override func accessibilityLabel() -> String? { "Tags: " + labels.map(\.text).joined(separator: ", ") }
 }
 
 /// The task's project as its chip, or a quiet project icon when the task is in none: a click picks the project.
@@ -462,9 +449,6 @@ final class ProjectButton: LabelStripView {
         }
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func accessibilityRole() -> NSAccessibility.Role? { .popUpButton }
-    override func accessibilityLabel() -> String? { "Project: \(project ?? "none")" }
-    override func accessibilityPerformPress() -> Bool { showMenu(); return true }
 
     /// None, the projects, the current one checked, then New Project…, under the chip.
     func showMenu() {
@@ -545,8 +529,6 @@ final class KeyField: NSTextField {
         let flash = flashes
         textColor = Ink.accentNS
         toolTip = "Copied"
-        NSAccessibility.post(element: self, notification: .announcementRequested,
-                             userInfo: [.announcement: "Copied \(stringValue)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.copiedSeconds) { [weak self] in
             guard let self, self.flashes == flash else { return }
             self.textColor = Ink.secondaryTextNS
@@ -699,7 +681,6 @@ final class TaskCell: NSTableCellView {
         title.cell?.wraps = false
         title.allowsExpansionToolTips = true
         title.placeholderString = "New task"
-        title.setAccessibilityLabel("Task title")
         textField = title
         reminderMark.isBordered = false
         reminderMark.image = KitIcon.reminder.nsImage(.mark)
@@ -723,7 +704,6 @@ final class TaskCell: NSTableCellView {
         filter.layer?.cornerRadius = Radius.chip
         key.font = KitType.key.nsFont
         key.textColor = Ink.secondaryTextNS
-        key.setAccessibilityLabel("Copy the task's line")
         age.font = KitType.meta.nsFont
         age.textColor = Ink.secondaryTextNS
         reason.font = KitType.secondary.nsFont
@@ -796,7 +776,6 @@ final class TaskCell: NSTableCellView {
             let mark = model.reminderMark(notice)
             reminderMark.contentTintColor = mark.due ? Ink.needsYouNS : Ink.secondaryTextNS
             reminderMark.toolTip = mark.help
-            reminderMark.setAccessibilityLabel(mark.help)
         }
         reminderMark.isHidden = reminderNotice == nil
         fold.isHidden = !expandable
@@ -806,7 +785,6 @@ final class TaskCell: NSTableCellView {
             fold.image = (self.open ? KitIcon.disclosed : KitIcon.disclosure).nsImage(.mark)
         }
         fold.toolTip = self.open ? "Hide its subtasks (←)" : "Show its subtasks (→)"
-        fold.setAccessibilityLabel(fold.toolTip ?? "")
         let filtered = model.storyFilter.contains(id)
         filter.isHidden = !filterable
         if filterShown != filtered {
@@ -816,19 +794,16 @@ final class TaskCell: NSTableCellView {
         filter.contentTintColor = filtered ? Ink.textNS : Ink.secondaryTextNS
         filter.layer?.backgroundColor = filtered ? Ink.onFillNS.cgColor : nil
         filter.toolTip = filtered ? "Showing only its Blocked and doing tasks: click to show all" : "Show only its Blocked and doing tasks"
-        filter.setAccessibilityLabel(filter.toolTip ?? "")
         note.isHidden = task.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         note.contentTintColor = shownDescription ? Ink.textNS : Ink.secondaryTextNS
         note.layer?.backgroundColor = shownDescription ? Ink.onFillNS.cgColor : nil
         note.toolTip = shownDescription ? "Hide the description (⇧Return)" : "Show the description (⇧Return)"
-        note.setAccessibilityLabel(note.toolTip ?? "")
         links.show(LinkTokensView.tokens(model.outputs(ofTask: id).filter { $0.taskID == nil }, model: model))
         // A block's progress, or a folded task's: every level under it.
         progress.show(!big && !model.taskTree.children(of: id).isEmpty ? flow.tally(of: id) : TaskFlow.Tally())
         let days = parent == nil ? task.daysDoing(at: model.today) ?? 0 : 0
         age.stringValue = days > 0 ? "\(days)d" : ""
         age.toolTip = days > 0 ? task.doing.map { "Doing since " + $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } : nil
-        age.setAccessibilityLabel(age.toolTip)
         key.stringValue = task.key
         key.copied = model.line(of: .task(id))
         if shownDescription {
@@ -873,34 +848,6 @@ final class TaskCell: NSTableCellView {
     private var placed: Placed?
     private var foldShown: Bool?
     private var filterShown: Bool?
-
-    /// What VoiceOver reads, made when it asks: its key and title, status, project, tags and subtasks done.
-    override func accessibilityLabel() -> String? {
-        guard let id, let model, let task = model.task(id) else { return nil }
-        let below = model.taskTree.subtree(of: id).filter { $0 != id }.compactMap { model.task($0) }
-        var spoken = ["\(task.key) \(task.title)", task.status.title]
-        if let project = task.project ?? model.project(ofTask: id) { spoken.append("project \(project)") }
-        if !task.tags.isEmpty { spoken.append("tags " + task.tags.joined(separator: ", ")) }
-        if !below.isEmpty { spoken.append("\(below.filter { $0.status == .done }.count) of \(below.count) subtasks done") }
-        return spoken.joined(separator: ", ")
-    }
-
-    /// The row's commands, for VoiceOver: what the menu has.
-    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-        guard let id, let model else { return nil }
-        let actions: [(String, () -> Void)] = [
-            ("Open", { model.open(.task(id)) }),
-            ("Next Status", { model.nextStatus([id]) }),
-            ("Show or Hide Description", { model.toggleDescription(id) }),
-            ("Add Subtask", { [weak self] in self?.addSubtask() }),
-            ("Remind Me…", { model.beginReminder(about: .task(id)) }),
-            (model.task(id)?.status == .backlog ? "Move Out of the Backlog" : "Move to Backlog", { model.toggleBacklog([id]) }),
-            ("Archive", { model.archive([id]) }),
-            ("Start Session…", { model.beginStart(task: id) }),
-            ("Delete", { model.deleteTasks([id]) }),
-        ]
-        return actions.map { name, run in NSAccessibilityCustomAction(name: name) { run(); return true } }
-    }
 
     /// A column as wide as the list's longest key, so sibling titles share their left edge (2026-11-11).
     var keyWidth: CGFloat {
@@ -1094,10 +1041,6 @@ final class TaskCell: NSTableCellView {
         model?.toggleDescription(id)
     }
     @objc private func showReminder() { if let reminderNotice { model?.showReminder(reminderNotice) } }
-    private func addSubtask() {
-        guard let id, let added = model?.addSubtask(to: id) else { return }
-        coordinator?.beginEditing(added.id)
-    }
 }
 
 /// A task's links at its card's line end, in one family (2026-11-10): a PR or an issue its state's icon, its number and,
@@ -1261,9 +1204,6 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
         return ""
     }
 
-    override func isAccessibilityElement() -> Bool { !tokens.isEmpty }
-    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
-    override func accessibilityLabel() -> String? { "Links: " + tokens.map(\.help).joined(separator: "; ") }
 }
 
 extension NSMenuItem {
@@ -1312,7 +1252,6 @@ final class FacesCell: NSTableCellView {
         addSubview(plate)
         addSubview(face)
         noSession.toolTip = "No session on this task: click to start one"
-        noSession.setAccessibilityLabel("No session")
         noSession.isHidden = true
         addSubview(noSession)
     }
@@ -1328,17 +1267,7 @@ final class FacesCell: NSTableCellView {
         onMenu = { [weak model] session, point, view in
             if let menu = model?.faceMenu(session, task: id) { FaceMenu.show(menu, session, point, view) }
         }
-        let labels = sessions.map(\.faceLabel)
-        face.toolTip = sessions.isEmpty ? nil : (labels + ["Click a face for its session's menu"]).joined(separator: "\n")
-        face.setAccessibilityLabel(labels.joined(separator: "; "))
-        let menuPoint = { [weak self] in self.map { NSPoint(x: $0.face.frame.minX, y: $0.face.frame.maxY + Space.xs) } ?? .zero }
-        face.press = { [weak self] in
-            guard let self, let first = sessions.first else { return }
-            self.onMenu(first.id, menuPoint(), self)
-        }
-        face.faceActions = sessions.map { session in
-            (name: "Menu for \(session.name)", run: { [weak self] in if let self { self.onMenu(session.id, menuPoint(), self) } })
-        }
+        face.toolTip = sessions.isEmpty ? nil : (sessions.map(\.faceLabel) + ["Click a face for its session's menu"]).joined(separator: "\n")
         face.isHidden = sessions.isEmpty
         noSession.isHidden = !model.sessions(on: id, includeEnded: true).isEmpty
         start = { [weak model] in model?.beginStart(task: id) }
@@ -1393,26 +1322,8 @@ final class FacesCell: NSTableCellView {
     @objc private func startSession() { start() }
 }
 
-/// A task's face in its cell: it takes the cell's click, first in an inactive window too, and VoiceOver presses it as a click.
+/// A task's face in its cell: it takes the cell's click, first in an inactive window too.
 private final class TaskFace: FaceView {
-    /// VoiceOver's press: the first session's menu.
-    var press: (() -> Void)?
-    /// VoiceOver's other actions: each session's menu.
-    var faceActions: [(name: String, run: () -> Void)] = []
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        setAccessibilityElement(true)
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func accessibilityRole() -> NSAccessibility.Role? { .button }
-    override func accessibilityPerformPress() -> Bool { press?(); return press != nil }
-    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-        faceActions.isEmpty ? nil : faceActions.map { action in NSAccessibilityCustomAction(name: action.name) { action.run(); return true } }
-    }
-
     override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -1502,11 +1413,9 @@ private struct TaskToggles: View {
         let done = model.tasks.filter { $0.status == .done }.count
         Toggle(isOn: $model.showBacklog) { HeaderIcon(icon: .showBacklog, count: backlog) }
             .help("Backlog: show the \(backlog) backlog tasks where they sit (⌃⌘B)")
-            .accessibilityLabel("Show Backlog")
             .uiTestAnchor("toggle:backlog")
         Toggle(isOn: $model.showDone) { HeaderIcon(icon: .showDone, count: done) }
             .help("Done: show the \(done) done tasks where they sit")
-            .accessibilityLabel("Show Done")
             .uiTestAnchor("toggle:done")
         // The Archive (T-471): no count, it only grows. A menu on a click: show it, or archive every done story (T-537).
         Menu {
@@ -1514,11 +1423,9 @@ private struct TaskToggles: View {
             Button("Archive All Done…") { model.archiveAllDone() }
         } label: { HeaderIcon(icon: .archive) }
             .help("Archive: show the stories done and put away (⇧⌘A), or archive every done one")
-            .accessibilityLabel("Archive")
             .uiTestAnchor("archive-button")
         Button { model.beginTask(.todo) } label: { HeaderIcon(icon: .new) }
             .help("New Task: add a task at the top of the list (⌘N)")
-            .accessibilityLabel("New Task")
             .uiTestAnchor("new-task-button")
     }
 }
@@ -1589,7 +1496,7 @@ struct DescriptionBlock: View {
     private func editor(_ on: Bool) -> MarkdownEditing {
         MarkdownEditing(isOn: on,
                         draft: Binding(get: { model.outlineDraft?.text ?? "" }, set: { if model.outlineDraft?.id == id { model.outlineDraft?.text = $0 } }),
-                        label: "Description", begin: { _ in },
+                        begin: { _ in },
                         commit: { save(then: .row(id)) }, cancel: { save(then: .row(id)) }, end: { save(then: .left(id)) },
                         tab: { backward in save(then: .title(id, by: backward ? 0 : 1)) },
                         box: Binding(get: { model.descriptionEditorHeight }, set: { model.descriptionEditorHeight = $0 }))
@@ -1649,10 +1556,10 @@ struct OutputChip: View {
         case .github(let url):
             GitHubStateIcon(url: url, item: model.githubItem(url))
         // Kinds are quiet: color is for state (T-1005).
-        case .file: KitIcon.fileTile.image.foregroundStyle(.secondary).accessibilityLabel("File")
-        case .artifact: KitIcon.artifact.image.foregroundStyle(.secondary).accessibilityLabel("Artifact")
-        case .web: KitIcon.link.image.foregroundStyle(.secondary).accessibilityLabel("Web page")
-        case .slack: KitIcon.slack.image.foregroundStyle(.secondary).accessibilityLabel("Slack")
+        case .file: KitIcon.fileTile.image.foregroundStyle(.secondary)
+        case .artifact: KitIcon.artifact.image.foregroundStyle(.secondary)
+        case .web: KitIcon.link.image.foregroundStyle(.secondary)
+        case .slack: KitIcon.slack.image.foregroundStyle(.secondary)
         case .task(let id): if let task = model.task(id) { TaskGlyph(status: task.status) }
         default: EmptyView()
         }

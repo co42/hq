@@ -714,7 +714,6 @@ struct SessionGrid: NSViewRepresentable {
             collection.setDraggingSourceOperationMask(.move, forLocal: true)
             collection.setDraggingSourceOperationMask(.copy, forLocal: false)  // Into another app (Ghostty): its line, as a task gives (T-348)
             collection.register(NoGap.self, forSupplementaryViewOfKind: NSCollectionView.elementKindInterItemGapIndicator, withIdentifier: NoGap.id)
-            collection.setAccessibilityLabel("Sessions")
             collection.onKey = { [weak self] event in self?.coordinator?.key(event) ?? false }
             collection.onMenu = { [weak self] point in self?.coordinator?.menu(at: point) }
             collection.onDoubleClick = { [weak self] path in self?.coordinator?.doubleClicked(at: path) }
@@ -903,20 +902,11 @@ struct SessionGrid: NSViewRepresentable {
             // An update that changes nothing the card shows leaves it alone.
             guard host.show(CardKey(content: content, now: now), {
                 AnyView(SessionCard(resting, now: now) { [weak card] in card?.parts[$0] = $1 }
-                    .accessibilityHidden(true)
                     .uiTestAnchor("card:\(id)"))
             }) else { return }
             Self.renders += 1
             card.content = content
             host.isHidden = content.open
-            card.setAccessibilityLabel(SessionCard.spoken(content))
-            card.selected = content.selected == id
-            card.press = { [weak model] in model?.open(.session(id)) }
-            var actions: [(name: String, run: () -> Void)] = [(content.session.isRunning ? "Focus" : "Resume", { [weak model] in model?.open(id) })]
-            if !content.team.isEmpty {
-                actions.append((content.open ? "Hide Its Sessions" : "Show Its Sessions", { [weak model] in model?.toggleTeam(id) }))
-            }
-            card.actions = actions
         }
     }
 
@@ -964,9 +954,6 @@ struct SessionGrid: NSViewRepresentable {
             }
         }
 
-        var press: () -> Void = {}
-        var actions: [(name: String, run: () -> Void)] = []
-        var selected = false
         var content: CardContent?
         /// Where its tray and state capsule sit in the card, as SwiftUI laid them out.
         var parts: [SessionCard.Part: CGRect] = [:]
@@ -974,14 +961,6 @@ struct SessionGrid: NSViewRepresentable {
 
         /// Its session's state capsule, as SwiftUI laid it out.
         var stateCapsule: CGRect? { content.flatMap { parts[.state($0.session.id)] } }
-
-        override func isAccessibilityElement() -> Bool { true }
-        override func accessibilityRole() -> NSAccessibility.Role? { .button }
-        override func isAccessibilitySelected() -> Bool { selected }
-        override func accessibilityPerformPress() -> Bool { press(); return true }
-        override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-            actions.map { action in NSAccessibilityCustomAction(name: action.name) { action.run(); return true } }
-        }
 
         nonisolated override var isFlipped: Bool { true }
 

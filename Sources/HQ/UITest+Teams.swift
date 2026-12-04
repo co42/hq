@@ -194,9 +194,6 @@ extension UITest {
                     grid.ids == model.gridRoots.map(\.id) && grid.ids.contains(rollout) && !team.contains { grid.ids.contains($0) },
                     "\(grid.ids.count) cards")
         guard let leadCard = card(lead, collection, grid) else { return fail("the team's card") }
-        await check("VoiceOver reads a team's card with its sessions and who needs the user",
-                    leadCard.accessibilityLabel() == "registry: ready for more customers, idle, 4 sessions, 1 wants permission",
-                    leadCard.accessibilityLabel() ?? "-")
         await ui.until { leadCard.tray != .zero }
         guard let content = leadCard.content else { return fail("the team card's content") }
         let spots = SessionCard.traySpots(content, in: leadCard.tray)
