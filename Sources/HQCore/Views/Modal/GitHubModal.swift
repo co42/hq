@@ -43,7 +43,7 @@ struct GitHubModal: View {
         }
     }
 
-    /// Its state pill, its summary and its checks' glyph.
+    /// Its state, its author and branch, its row's pill and its checks' glyph.
     @ViewBuilder private var state: some View {
         HStack(spacing: Space.xs) {
             GitHubStateIcon(item: item)
@@ -55,46 +55,22 @@ struct GitHubModal: View {
         .fixedSize()
         Text(model.prSummary(item))
             .kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-        if item.kind == .pullRequest, item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
+        if item.kind == .pullRequest {
+            PRPill(standing: model.standing(item)).fixedSize().uiTestAnchor("window-pill")
+            if item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
+        }
     }
 
-    /// Its tasks and sessions, and Link to add one.
+    /// Its tasks and sessions, and Link… to link it to a task.
     private var linked: some View {
         HStack(spacing: Space.sm) {
-            ForEach(model.tasks(linking: item.url)) { task in
-                Button { model.open(.task(task.id), push: true) } label: {
-                    HStack(spacing: Space.xs) {
-                        TaskGlyph(status: task.status)
-                        KeyLabel(key: task.key)
-                        Text(task.title).lineLimit(1)
-                    }
-                    .kitType(.callout)
-                    .frame(maxWidth: Metric.linkedTaskMax)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PlateButtonStyle(shape: .chip, outset: Metric.keyPlate))
-                .help("Open \(task.key) \(task.title)")
-            }
+            LinkedTaskChips(route: .github(item.url))
             ForEach(model.sessions(onPullRequest: item)) { session in
                 SessionFace(session, size: Metric.faceChip + Space.xs)
             }
-            Menu {
-                Menu("Link to Task") {
-                    ForEach(model.taskTree.outline().filter { model.task($0)?.status.isOpen == true }.compactMap { model.task($0) }) { task in
-                        Button("\(task.key) \(task.title)") { if let url = URL(string: item.url) { model.link(task: task.id, url: url) } }
-                    }
-                }
-                Menu("Link to Session") {
-                    ForEach(model.gridSessions) { session in
-                        Button(session.name) { model.link(pullRequest: item.url, session: session.id) }
-                    }
-                }
-            } label: {
-                Label("Link", icon: .link)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("Link it to a task or a session")
+            LinkToTaskButton(route: .github(item.url))
+                .buttonStyle(.borderless)
+                .kitType(.callout)
         }
     }
 }

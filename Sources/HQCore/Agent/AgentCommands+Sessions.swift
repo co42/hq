@@ -28,7 +28,7 @@ extension AgentCommands {
                      example: "hq session edit 41ccc6 --name \"T-14 Retry budget\"", output: sessionOutput + "; note") { args, model in
             try editSessionCommand(args, model)
         },
-        AgentCommand(name: "session link", summary: "Link this session to a GitHub PR, as Link to Session… does in HQ: its face shows on the PR's row. "
+        AgentCommand(name: "session link", summary: "Link this session to a GitHub PR, as Link to Session in a PR's menu does in HQ: its face shows on the PR's row. "
                         + "--session links one you started or one of theirs. Anything but a PR address is refused.",
                      params: [.init(name: "url", required: true, positional: true, help: "the PR: https://github.com/owner/repo/pull/123"),
                               .init(name: "session", help: "its id (6 characters or more) or name: a session under this one (default: this session)")],

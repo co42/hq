@@ -224,9 +224,7 @@ private struct ReminderChips: View {
                         .help("Open \(model.title(of: route))")
                 }
                 if routes.count > 2 {
-                    Menu("+\(routes.count - 2)") {
-                        ForEach(routes.dropFirst(2), id: \.self) { route in Button(model.title(of: route)) { open(route) } }
-                    }
+                    Menu("+\(routes.count - 2)") { PickMenu(routes: Array(routes.dropFirst(2)), open: open) }
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .kitType(.meta)

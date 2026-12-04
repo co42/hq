@@ -50,3 +50,19 @@ struct OutputChip: View {
         }
     }
 }
+
+/// A project's chip in its color, as the task list and the item windows show it.
+struct ProjectChip: View {
+    let name: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View { LabelChip(text: name, color: model.labelColor(.project, name), icon: .project) }
+}
+
+/// A tag's chip, its color as a dot.
+struct TagChip: View {
+    let name: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View { LabelChip(text: name, color: model.labelColor(.tag, name), icon: .tag) }
+}

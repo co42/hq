@@ -33,18 +33,18 @@ extension SelfTest {
               && model.reviewText(approvedWaiting[0]) == "Waiting for you"
               && model.reviewHelp(approvedWaiting[0]) == "Approved by noor; your review is still asked",
               "\(active.count) of \(all.count), approved and waiting in Review: \(approvedWaiting.map { "#\($0.number) \(model.reviewText($0)) (\(model.reviewHelp($0)))" })")
-        // T-1066: a PR's window says what its row says.
+        // T-1066, T-1150: a PR's window shows its row's pill, after its author and branch.
         if let waiting = approvedWaiting.first {
             let key = SeenKey.dismissed(waiting.url), saved = model.seen[key]
-            let waitingLine = model.prSummary(waiting)
+            let waitingPill = model.standing(waiting).words
             model.seen[key] = .now
-            let dismissedLine = model.prSummary(waiting), dismissedRow = model.reviewText(waiting)
+            let dismissedPill = model.standing(waiting).words
             model.seen[key] = saved
-            check("a PR's window says what its row says: Waiting for you, then Dismissed once dismissed",
-                  waitingLine.hasSuffix(" · Waiting for you") && dismissedRow == "Dismissed" && dismissedLine.hasSuffix(" · Dismissed"),
-                  "\(waitingLine) / \(dismissedLine)")
+            check("a PR's window shows its row's pill: Waiting for you, then Dismissed once dismissed; its line the author and branch",
+                  waitingPill == "Waiting for you" && dismissedPill == "Dismissed" && !model.prSummary(waiting).contains("Waiting"),
+                  "\(waitingPill) / \(dismissedPill) / \(model.prSummary(waiting))")
         } else {
-            check("a PR's window says what its row says: Waiting for you, then Dismissed once dismissed", false, "no PR waits")
+            check("a PR's window shows its row's pill: Waiting for you, then Dismissed once dismissed; its line the author and branch", false, "no PR waits")
         }
         // T-945: every pill's words fit whole beside its seal in the 176 pt column, at any window width; who asked for
         // changes is in the tooltip.
