@@ -37,21 +37,12 @@ struct PickList<Item: Hashable, Row: View>: View {
                         .id(position)
                         .uiTestAnchor(rowAnchor(item))
                     }
-                    if items.isEmpty { SearchEmpty(text: empty) }
+                    if items.isEmpty { Text(empty).kitType(.callout).foregroundStyle(.secondary).padding(Space.xs) }
                 }
                 .uiTestAnchors()
             }
             .onChange(of: index) { scroller.scrollTo(index) }
         }
         .frame(height: Metric.linkPicker)
-    }
-}
-
-/// The line a search shows when nothing matches.
-struct SearchEmpty: View {
-    let text: String
-
-    var body: some View {
-        Text(text).kitType(.callout).foregroundStyle(.secondary).padding(Space.xs)
     }
 }

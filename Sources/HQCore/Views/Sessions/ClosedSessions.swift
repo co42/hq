@@ -34,7 +34,13 @@ struct ClosedSessionsModal: View {
                     }
                 }
             }
-            ModalGroup(title: "Closed in the last 14 days") { list(shown.groups) }
+            if shown.groups.isEmpty, !model.closedQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                SearchEmpty(what: "No closed session", query: model.closedQuery)
+                    .surface()
+                    .uiTestAnchor("closed-none")
+            } else {
+                ModalGroup(title: "Closed in the last 14 days") { list(shown.groups) }
+            }
         }
         .onChange(of: model.closedQuery) { toggled = [] }
         .preference(key: OwnsEscape.self, value: true)
@@ -43,20 +49,8 @@ struct ClosedSessionsModal: View {
     /// The big search field, the keyboard in it: every word, in a session's name, tasks, role or folder.
     private func field(count: Int, found: Int) -> some View {
         @Bindable var model = model
-        return HStack(spacing: Space.sm) {
-            KitIcon.search.image.foregroundStyle(.secondary)
-            QuickOpenField(text: $model.closedQuery, prompt: count > 0 ? "Search \(count) closed session\(count == 1 ? "" : "s")" : "Search Closed Sessions") { command in
-                if command == .cancel { if model.closedQuery.isEmpty { model.closeModal() } else { model.closedQuery = "" } }
-            }
-            .uiTestAnchor("closed-search")
-            Text(model.closedQuery.isEmpty ? "names, tasks, roles, folders" : "\(found) of \(count)")
-                .kitType(.meta)
-                .foregroundStyle(.tertiary)
-                .monospacedDigit()
-        }
-        .padding(.horizontal, Space.md)
-        .frame(height: Metric.archiveField)
-        .surface(radius: Radius.row)
+        return ModalSearchField(text: $model.closedQuery, prompt: count > 0 ? "Search \(count) closed session\(count == 1 ? "" : "s")" : "Search Closed Sessions",
+                                hint: "names, tasks, roles, folders", found: found, total: count, anchor: "closed-search")
     }
 
     /// Each team's top session, then its closed sessions behind "12 closed sessions"; a search opens the teams it found in.
@@ -73,8 +67,7 @@ struct ClosedSessionsModal: View {
                 }
             }
             if groups.isEmpty {
-                let typed = model.closedQuery.trimmingCharacters(in: .whitespaces)
-                Text(typed.isEmpty ? "None." : "No closed session has “\(typed)”").kitType(.callout).foregroundStyle(.secondary)
+                Text("None.").kitType(.callout).foregroundStyle(.secondary)
                     .padding(.horizontal, Space.md).frame(height: Metric.boxRow)
             }
         }

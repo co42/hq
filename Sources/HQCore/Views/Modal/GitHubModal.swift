@@ -43,7 +43,7 @@ struct GitHubModal: View {
         }
     }
 
-    /// Its state pill, its summary and its checks' glyph.
+    /// Its state, its author and branch, its row's pill and its checks' glyph.
     @ViewBuilder private var state: some View {
         HStack(spacing: Space.xs) {
             GitHubStateIcon(item: item)
@@ -55,7 +55,10 @@ struct GitHubModal: View {
         .fixedSize()
         Text(model.prSummary(item))
             .kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-        if item.kind == .pullRequest, item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
+        if item.kind == .pullRequest {
+            PRPill(standing: model.standing(item)).fixedSize().uiTestAnchor("window-pill")
+            if item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
+        }
     }
 
     /// Its tasks and sessions, and Link to add one.

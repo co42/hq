@@ -451,6 +451,7 @@ extension UITest {
         await ui.open(.github(pr.url))
         let gone = Snapshot.goneShown
         await check("the PR's page shows with its actions", ui.anchor("reload") != nil)
+        await check("its window shows its row's pill (T-1150)", pr.kind != .pullRequest || ui.anchor("window-pill") != nil)
         model.github?.items.removeAll { $0.url == pr.url }
         await ui.settle(0.6)
         await check("a poll that drops it leaves its page, never This Item Is Gone",
