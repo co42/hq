@@ -2,24 +2,8 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// The inbox's groups (DESIGN.md §6, T-868): what the user does next with each PR; Replies, a mention or a reply on
-/// something outside the others, while it's new (T-893).
-enum PRGroupKind: String, CaseIterable {
-    case replies, review, fix, merge, waitingReview, waiting, drafts, dismissed
-
-    var title: String {
-        switch self {
-        case .replies: "Replies"
-        case .review: "Review"
-        case .fix: "Fix"
-        case .merge: "Merge"
-        case .waitingReview: "Waiting for review"
-        case .waiting: "Waiting on others"
-        case .drafts: "Drafts"
-        case .dismissed: "Dismissed"
-        }
-    }
-
+/// An inbox group's color and card; the group itself is HQKit's (`PRStanding.group`).
+extension PRGroupKind {
     var color: Color {
         switch self {
         case .replies: Ink.accent.color
@@ -65,16 +49,8 @@ extension AppModel {
         return items.filter { "\($0.title) \($0.reference) \($0.author)".localizedStandardContains(search) }
     }
 
-    /// Which group of the inbox a PR goes in (T-868): one dismissed, Dismissed, a draft too (T-1039); a draft, Drafts; one
-    /// the user reviews, Review while it waits for them, else Waiting on others; one of theirs, Fix for changes requested or
-    /// failed checks, Merge once approved, its checks running too (T-959), else Waiting for review (T-936).
-    func prGroup(_ item: GitHubItem) -> PRGroupKind {
-        if dismissed(item) { return .dismissed }
-        if item.state == .draft { return .drafts }
-        if !item.mine || item.reviewRequested { return waitsForReview(item) ? .review : .waiting }
-        if item.review == .changesRequested || item.checks == .failed { return .fix }
-        return item.review == .approved ? .merge : .waitingReview
-    }
+    /// Which group of the inbox a PR goes in (T-868).
+    func prGroup(_ item: GitHubItem) -> PRGroupKind { standing(item).group }
 
     /// The inbox, every group: Active folds Waiting on others into a line, as drafts are (T-961).
     var prInbox: [PRGroupKind: [[GitHubItem]]] { prInbox(searched: true) }
@@ -85,7 +61,7 @@ extension AppModel {
     func prInbox(searched narrow: Bool) -> [PRGroupKind: [[GitHubItem]]] {
         let pick = { (items: [GitHubItem]) in narrow ? self.searched(items) : items }
         let stacks = GitHubItem.stacks(pick(reviewRequests)) + GitHubItem.stacks(pick(ownPullRequests(under: .all)))
-        func date(_ item: GitHubItem) -> Date { item.mine && !item.reviewRequested ? item.updatedAt : item.reviewAskedAt }
+        func date(_ item: GitHubItem) -> Date { item.role == .mine ? item.updatedAt : item.reviewAskedAt }
         var groups: [PRGroupKind: [(Int, [GitHubItem])]] = [:]
         var order = 0
         for stack in stacks {
@@ -157,9 +133,8 @@ extension AppModel {
     /// alone in its group (T-961).
     func prStackedOn(_ item: GitHubItem) -> Int? {
         guard let base = item.baseBranch else { return nil }
-        let own = { (pr: GitHubItem) in pr.mine && !pr.reviewRequested }
         return github?.items.first { pr in
-            pr.repo == item.repo && pr.headBranch == base && pr.url != item.url && own(pr) == own(item)
+            pr.repo == item.repo && pr.headBranch == base && pr.url != item.url && (pr.role == .mine) == (item.role == .mine)
                 && pr.kind == .pullRequest && (pr.state == .open || pr.state == .draft)
         }?.number
     }
@@ -253,41 +228,5 @@ extension AppModel {
         guard let stack else { return false }
         toggleStack(stack[0].url)
         return true
-    }
-}
-
-extension GitHubItem {
-    /// "Waiting for you", "Approved by you", "You asked for changes", "Reviewed", "Draft", "Approved by noor".
-    static func reviewText(_ item: GitHubItem, waits: Bool) -> String {
-        func by(_ what: String) -> String { item.reviewers.isEmpty ? what : "\(what) by \(item.reviewers.joined(separator: ", "))" }
-        // A Replies row: someone else's PR, or an issue (T-893).
-        if item.kind == .issue || !(item.mine || item.reviewRequested || item.reviewedByMe) {
-            switch item.state {
-            case .open: return "Open"
-            case .draft: return "Draft"
-            case .merged: return "Merged"
-            case .closed: return "Closed"
-            }
-        }
-        if item.reviewRequested || item.reviewedByMe {
-            if waits { return "Waiting for you" }
-            if item.myReview == .approved { return "Approved by you" }
-            if item.review == .approved { return by("Approved") }
-            if item.myReview == .changesRequested { return "You asked for changes" }
-            return "Reviewed"
-        }
-        if item.state == .draft { return "Draft" }
-        switch item.review {
-        case .approved: return by("Approved")
-        case .changesRequested: return "Changes requested"
-        case .required, .none: return "Review required"
-        }
-    }
-
-    /// A PR's date (T-939): for one the user reviews, when their review was asked, else when they reviewed it; else its
-    /// last update.
-    static func date(_ item: GitHubItem) -> (what: String, at: Date) {
-        if item.mine { return ("Updated", item.updatedAt) }
-        return item.reviewRequestedAt.map { ("Review asked", $0) } ?? item.myReviewAt.map { ("Reviewed", $0) } ?? ("Updated", item.updatedAt)
     }
 }

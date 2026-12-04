@@ -64,17 +64,9 @@ struct GitHubModal: View {
         .padding(.vertical, Metric.lineGap)
         .background(Ink.neutralFill, in: Capsule())
         .fixedSize()
-        Text(summary)
+        Text(model.prSummary(item))
             .kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         if item.kind == .pullRequest, item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
-    }
-
-    /// "noor · retry-budget · Approved by anna": the modal's title names it, its checks' glyph follows (T-870).
-    private var summary: String {
-        var parts = [item.author]
-        if let branch = item.headBranch { parts.append(branch) }
-        if item.kind == .pullRequest { parts.append(reviewText) }
-        return parts.joined(separator: " · ")
     }
 
     /// Its tasks and sessions, and Link to add one.
@@ -130,15 +122,6 @@ struct GitHubModal: View {
                 Button("Open on GitHub") { model.world.open(url) }
             }
             .background(Ink.editor)
-        }
-    }
-
-    private var reviewText: String {
-        if item.state == .draft { return "Draft" }
-        switch item.review {
-        case .approved: return "Approved" + (item.reviewers.isEmpty ? "" : " by \(item.reviewers.joined(separator: ", "))")
-        case .changesRequested: return "Changes requested" + (item.reviewers.isEmpty ? "" : " by \(item.reviewers.joined(separator: ", "))")
-        case .required, .none: return "Review required"
         }
     }
 }
