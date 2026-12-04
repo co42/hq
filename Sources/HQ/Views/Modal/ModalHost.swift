@@ -94,7 +94,7 @@ struct ModalHost: View {
 
     private var gone: some View {
         ContentUnavailableView("This Item Is Gone", icon: .trash)
-            .onAppear { Snapshot.goneShown += 1 }
+            .onAppear { TestRun.goneShown += 1 }
     }
 }
 

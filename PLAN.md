@@ -74,10 +74,10 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
   - `GitHub/`, `Slack/`, `Web/` (web views, Mermaid, find), `Agent/` (CLI and socket);
   - `Views/<Area>/`: `Page` (`CockpitView`), `Outline` (`TaskOutline`, an `NSOutlineView`), `Sessions` (`SessionGrid`, an `NSCollectionView`), `Modal` (`ModalHost`, the sheet and its kinds), `Markdown`, `Settings`, `QuickOpen`, `Archive`, `Shared`;
   - `DesignKit/`: tokens and parts;
-  - `Probes/`: the hooks test runs read in the app;
+  - `Probes/`: where test runs meet the app: `TestRun`'s flags, `LaunchHooks` (filled by `TestHooks.install()` before the app starts), the UI test's anchors, `PerfCount`, the grid probes and the results file;
   - `Testing/`: the self-test, the UI test, snapshots, seed data, perf runs and the galleries, by area.
 
-  The model's logic lives in its domain folder, never in a view's file, and `Model/`, `Sessions/`, `Notes/`, `GitHub/` and `Agent/` name no view type. DesignKit's parts take values: none names `AppModel`, a session, role or waiting item, `Store` or `Prefs`. `tools/lint.pl code` holds both (2026-12-04, T-1049).
+  The model's logic lives in its domain folder, never in a view's file, and `Model/`, `Sessions/`, `Notes/`, `GitHub/` and `Agent/` name no view type. DesignKit's parts take values: none names `AppModel`, a session, role or waiting item, `Store` or `Prefs`. App code names no test code outside `Probes/`. `tools/lint.pl code` holds all three (2026-12-04, T-1049).
 
 ## 5. Model
 

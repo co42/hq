@@ -109,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // Started from a terminal, the process is not a foreground app yet.
         NSApp.setActivationPolicy(Store.background ? .accessory : .regular)
         openTestWindowIfMissing()
-        UITest.runIfRequested(model: model)
+        LaunchHooks.launched(model)
         if Store.background {
             Store.keepInBackground()
         } else {
@@ -191,7 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !Store.isOverridden, let mainWindow { WindowFrame.save(mainWindow) }
         Prefs.forget()
         AppLog.flush()
-        if SelfTest.requested || UITest.requested { exit(SelfTest.exitCode) }
+        if TestRun.selfTest || TestRun.uiTest { exit(LaunchHooks.exitCode()) }
     }
 
     func toggleQuickOpen() {
@@ -212,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         mainWindow = window
         LaunchLog.mark("window")
         model.window = window
-        PerfOpen.start(model)
+        LaunchHooks.windowAdopted(model)
         window.delegate = self
         if Store.isOverridden {
             Store.moveToTestScreen(window)

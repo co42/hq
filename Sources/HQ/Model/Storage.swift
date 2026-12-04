@@ -240,7 +240,7 @@ final class Storage {
     /// SwiftData's change history, which HQ never reads: what's older than an hour goes, in the background, 10 s after
     /// launch (1 s in the UI test, whose perf checks wait for it) and every 6 hours.
     func pruneHistoryRegularly() {
-        let container = container, first: Double = UITest.requested ? 1 : 10
+        let container = container, first: Double = TestRun.uiTest ? 1 : 10
         Task.detached(priority: .utility) {
             try? await Task.sleep(for: .seconds(first))
             while !Task.isCancelled {

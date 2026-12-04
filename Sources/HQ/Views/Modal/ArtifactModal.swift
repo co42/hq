@@ -64,7 +64,7 @@ struct ArtifactReader: View {
     /// Test runs show a stand-in, unless HQ_WEB=1 lets them reach claude.ai.
     private static func standIn(_ artifact: ArtifactItem) -> String? {
         guard Store.isOverridden, ProcessInfo.processInfo.environment["HQ_WEB"] != "1" else { return nil }
-        return SeedData.artifactPage(artifact)
+        return LaunchHooks.artifactPage(artifact)
     }
 }
 

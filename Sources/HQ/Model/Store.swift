@@ -41,7 +41,7 @@ enum Store {
         center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 stolenFocus += 1
-                stolenFocusWhen.append("during \(UITest.group ?? "launch"), key \(NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "none"), event \(NSApp.currentEvent.map { "\($0.type)" } ?? "none")")
+                stolenFocusWhen.append("during \(TestRun.group ?? "launch"), key \(NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "none"), event \(NSApp.currentEvent.map { "\($0.type)" } ?? "none")")
                 NSApp.hide(nil)
                 NSApp.unhideWithoutActivation()
                 for window in NSApp.windows where window.isVisible { window.orderBack(nil) }

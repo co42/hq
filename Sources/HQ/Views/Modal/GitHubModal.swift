@@ -145,7 +145,7 @@ struct GitHubModal: View {
     /// Test runs show a stand-in, unless HQ_WEB=1 lets them reach github.com.
     private static func standIn(_ item: GitHubItem) -> String? {
         guard Store.isOverridden, ProcessInfo.processInfo.environment["HQ_WEB"] != "1" else { return nil }
-        return SeedData.githubPage(item)
+        return LaunchHooks.githubPage(item)
     }
 }
 

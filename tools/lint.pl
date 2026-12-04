@@ -19,7 +19,7 @@ my $kit = qr{/DesignKit/};
 # The model's folders: no view type named there.
 my $domain = qr{^Sources/HQ/(?:Model|Sessions|Notes|GitHub|Agent)/};
 # The token files and the faces' own 40-unit art draw on their own grid.
-my $ownGrid = qr{/(?:Theme|Grid|Ink|Metric|Motion|Scale)\.swift$|Art\.swift$};
+my $ownGrid = qr{/(?:Theme|GridProbes|Ink|Metric|Motion|Scale)\.swift$|Art\.swift$};
 my $never = qr{^$};
 # Where a spacing or a size goes: padding, spacing, width, height and corner radius arguments.
 my $label = qr/(?:\.padding\((?:\.\w+|\[[^\]]*\])?,?\s*|(?<![\w.])(?:spacing|(?:min|max|ideal)(?:Width|Height)|width|height|cornerRadius):\s*)/;
@@ -49,6 +49,7 @@ my @rules = (
   [code => qr//, qr{$kit|$test}, sub { /\bInk\.hoverFill\b/ && !/Radius\.row/ }, "a hover fill on a control: use .hoverPlate"],
   [code => $kit, $never, sub { $c{code} =~ /\b(AppModel|SessionItem|RoleItem|WaitingItem)\b|\b((?:Store|Prefs)\.)/ ? ($1 // $2) : () }, "the model in DesignKit: a part takes values"],
   [code => $domain, $never, sub { my @v = grep { $viewTypes{$_} } $c{code} =~ /\b([A-Z]\w+)\b/g; @v ? @v : () }, "a view type in the model's folders"],
+  [code => qr//, qr{/Probes/|$test}, sub { $c{code} =~ /\b(UITest|SelfTest|Snapshot|SeedData|PerfOpen|PerfPage|KitGallery|TestHooks)\b/ ? $1 : () }, "test code in the app: it joins through Probes/"],
   [code => qr//, $never, sub { $c{code} =~ /\b(?:NS|set|is)?[Aa]ccessibility(?!DisplayShouldIncreaseContrast|HighContrast)\w*/ }, "VoiceOver code: HQ has none (DESIGN.md §19)"],
   [grid => qr//, $ownGrid, \&Lint::offGrid, "off grid"],
   [grid => qr//, $ownGrid, \&Lint::offScale, "off the spacing scale"],
