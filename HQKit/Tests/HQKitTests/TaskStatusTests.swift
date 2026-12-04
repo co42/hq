@@ -43,3 +43,24 @@ func titleTags(_ text: String, _ title: String, _ tags: [String]) {
     let all = TaskShow(backlog: true, done: true)
     #expect(TaskStatus.allCases.allSatisfy { !all.hides($0, openBelow: false) })
 }
+
+// MARK: Note dates
+
+/// A date as notes write it reads back as its day and minute, in local time.
+@Test(arguments: [
+    ("2026-11-04", "2026-11-04", "2026-11-04T00:00"),
+    ("2026-11-04T16:20", "2026-11-04", "2026-11-04T16:20"),
+    ("2026-11-04 16:20", "2026-11-04", "2026-11-04T16:20"),
+    (" 2026-11-04T16:20:59 ", "2026-11-04", "2026-11-04T16:20"),
+    ("2026-11-04T16", "2026-11-04", "2026-11-04T00:00"),
+] as [(String, String, String)])
+func noteDatesRead(_ text: String, _ day: String, _ minute: String) throws {
+    let date = try #require(NoteDate.parse(text))
+    #expect(NoteDate.day(date) == day && NoteDate.minute(date) == minute)
+    #expect(NoteDate.parse(NoteDate.minute(date)) == date)
+}
+
+@Test(arguments: ["", "2026-11", "today", "T16:20", "04/11/2026"])
+func noteDatesRefuse(_ text: String) {
+    #expect(NoteDate.parse(text) == nil)
+}
