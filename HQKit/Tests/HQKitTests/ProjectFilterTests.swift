@@ -46,8 +46,13 @@ private let keys = ["hq", "registry", "jobs", ProjectFilter.defaultKey]
     #expect(ProjectPlace.project(ofRepo: "", in: places) == nil)
 }
 
-@Test func filterRoundTripsAsJSON() throws {
-    let filter = ProjectFilter.only(["hq", ProjectFilter.defaultKey])
-    let data = try JSONEncoder().encode(filter)
-    #expect(try JSONDecoder().decode(ProjectFilter.self, from: data) == filter)
+/// The filter as Settings stored it: a renamed case would drop the user's choice.
+@Test(arguments: [
+    (#"{"all":{}}"#, ProjectFilter.all),
+    (#"{"hiding":{"_0":["shop"]}}"#, .hiding(["shop"])),
+    (#"{"only":{"_0":["hq",""]}}"#, .only(["hq", ProjectFilter.defaultKey])),
+])
+func filterReadsWhatWasStored(_ json: String, _ filter: ProjectFilter) throws {
+    #expect(try JSONDecoder().decode(ProjectFilter.self, from: Data(json.utf8)) == filter)
+    #expect(try JSONDecoder().decode(ProjectFilter.self, from: JSONEncoder().encode(filter)) == filter)
 }

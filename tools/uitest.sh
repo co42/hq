@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Drives test copies of HQ with real key and mouse events (Sources/HQ/Testing/UI/UITest.swift), each on a fresh store and vault in
+# Drives test copies of HQ with real key and mouse events (Sources/HQTesting/UI/UITest.swift), each on a fresh store and vault in
 # /tmp. Exit code 0 when every check passed. It runs beside your own HQ, behind your windows.
 # Usage: tools/uitest.sh                        every group, in six test copies side by side, packed by their last times
 #        UITEST_ONLY=outlineKeys,modal tools/uitest.sh    those groups, in one test copy
@@ -84,7 +84,7 @@ fi
 times=$HOME/Library/Developer/HQ/uitest-times
 count=${UITEST_SHARDS:-6}
 typeset -A cost
-for name in ${(f)"$(grep -oE 'UIGroup\("[a-zA-Z]+"' $tools/../Sources/HQ/Testing/UI/UITest.swift | cut -d'"' -f2)"}; do cost[$name]=1; done
+for name in ${(f)"$(grep -oE 'UIGroup\("[a-zA-Z]+"' $tools/../Sources/HQTesting/UI/UITest.swift | cut -d'"' -f2)"}; do cost[$name]=1; done
 [[ -s $times ]] && while read -r name secs; do (( ${+cost[$name]} )) && cost[$name]=$secs; done < $times
 typeset -a shards
 if (( count > 1 )); then

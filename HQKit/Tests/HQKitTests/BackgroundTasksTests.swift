@@ -32,20 +32,20 @@ private let lines = [
 }
 
 @Test func backgroundTasksReadOnlyWholeNewLines() throws {
-    let path = NSTemporaryDirectory() + "transcript-\(UUID().uuidString).jsonl"
-    defer { try? FileManager.default.removeItem(atPath: path) }
-    try (lines[0] + "\n" + lines[1].prefix(30)).write(toFile: path, atomically: true, encoding: .utf8)
-    var tasks = BackgroundTasks()
-    tasks.read(path: path)
-    #expect(tasks.running == 1)
-    #expect(tasks.offset == UInt64(lines[0].utf8.count + 1))
-    try (lines[0] + "\n" + lines[1] + "\n").write(toFile: path, atomically: true, encoding: .utf8)
-    tasks.read(path: path)
-    #expect(tasks.launched == ["bkokex8jp", "bd6kqf7fg"])
-    // Rewritten shorter: read again from its start.
-    try (lines[2] + "\n").write(toFile: path, atomically: true, encoding: .utf8)
-    tasks.read(path: path)
-    #expect(tasks.launched == ["b6emd4t3y"])
-    tasks.read(path: path + ".none")
-    #expect(tasks.running == 1)
+    try Scratch.with { scratch in
+        let path = try scratch.file(lines[0] + "\n" + lines[1].prefix(30), ext: "jsonl")
+        var tasks = BackgroundTasks()
+        tasks.read(path: path)
+        #expect(tasks.running == 1)
+        #expect(tasks.offset == UInt64(lines[0].utf8.count + 1))
+        try (lines[0] + "\n" + lines[1] + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        tasks.read(path: path)
+        #expect(tasks.launched == ["bkokex8jp", "bd6kqf7fg"])
+        // Rewritten shorter: read again from its start.
+        try (lines[2] + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        tasks.read(path: path)
+        #expect(tasks.launched == ["b6emd4t3y"])
+        tasks.read(path: path + ".none")
+        #expect(tasks.running == 1)
+    }
 }

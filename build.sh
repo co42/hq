@@ -40,7 +40,11 @@ if [[ " $* " != *" --dev "* ]]; then
     exit 1
   fi
 fi
-build=(swift build -c $config --package-path "$here")
+# The test copy is HQDev: HQCore built for @testable, with HQTesting. Your HQ is HQ alone: no test code in it.
+product=HQ
+[[ " $* " == *" --dev "* ]] && product=HQDev
+build=(swift build -c $config --package-path "$here" --product $product)
+[[ $product == HQDev ]] && build+=(-Xswiftc -enable-testing)
 # A test copy's build yields the CPU to your apps (nice 10): as fast on a free machine.
 [[ " $* " == *" --dev "* ]] && build=(nice -n 10 $build)
 # The release test copy compiles file by file, in parallel: 60 s cold against 180 s for one whole module. Your HQ keeps
@@ -67,7 +71,7 @@ codes=($pipestatus)
 set -e
 # A failed build fails, though an older binary is still there (a cloned build folder).
 (( codes[1] == 0 )) || { echo "build failed: swift build exited ${codes[1]}"; exit 1; }
-bin="$scratch/$config/$name"
+bin="$scratch/$config/$product"
 [[ -x "$bin" ]] || { echo "build failed"; exit 1; }
 # swift build can report success while an edited file failed to compile: a second build shows its errors. With none,
 # the newer files only had their dates bumped (a checkout, a merge) and SwiftPM had nothing to relink.

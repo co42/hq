@@ -82,13 +82,6 @@ public struct SRGB: Hashable, Sendable {
     static func gamma(_ c: Double) -> Double { c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1 / 2.4) - 0.055 }
 }
 
-/// The faces' name for it, until the app's face art says SRGB.
-public typealias RGB = SRGB
-
-extension SRGB {
-    public init(_ hex: UInt32) { self.init(hex: hex) }
-}
-
 /// A color as lightness, chroma and hue in Oklab's polar form: lightness as the eye sees it.
 public struct Oklch: Hashable, Sendable {
     public var lightness: Double

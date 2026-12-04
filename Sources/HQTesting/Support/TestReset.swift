@@ -1,0 +1,113 @@
+import AppKit
+@testable import HQCore
+
+/// The page's state back to its defaults, for each UI group (`UITest.scenario`) and each snapshot page (`Snapshot.reset`), before its seed.
+@MainActor
+enum TestReset {
+    /// The hook processes test runs started (`SelfTest.Waiter`), still running or not.
+    nonisolated(unsafe) static var hooks: [Process] = []
+
+    /// No sheet, editor, search, selection, filter, held prompt or waiting hook; the seed itself is the caller's.
+    static func page(_ model: AppModel, _ window: NSWindow?) {
+        for window in [window?.attachedSheet, window].compactMap(\.self) {
+            (window.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        }
+        window?.makeFirstResponder(nil)
+        AppDelegate.shared?.quickOpenPanel.dismiss()
+        NSApp.windows.filter { $0 !== window && $0.isVisible && $0.className.contains("Popover") }.forEach { $0.close() }
+        model.closeModal()
+        model.editingDescription = nil
+        // An editor closed above asks the outline to select its row and scroll to it: the reset drops that too (T-1043).
+        model.outlineFocus = nil
+        model.showSetup = false
+        model.showBlockControls = false
+        model.search = ""
+        model.taskSearch = ""
+        model.filesSearch = ""
+        // A modal's search and an edit in progress stay in the model after the modal closes.
+        model.closedQuery = ""
+        model.archiveQuery = ""
+        model.quickOpenQuery = ""
+        model.renamingSession = nil
+        model.roleEdit = nil
+        model.reminderEditing = nil
+        model.escapeDrops = nil
+        model.reopenOffer = nil
+        model.problem = nil
+        model.zoom = 1
+        model.showBacklog = false
+        model.showDone = false
+        model.wideNotes = false
+        model.projectFilter = .all
+        model.projectsOpen = false
+        model.archiveShown = nil
+        model.archiveSelection = nil
+        model.folded = []
+        model.fold = [:]
+        model.storyFilter = []
+        model.sectionOrder = PageSection.allCases
+        model.pinnedOnly = false
+        model.expandedCards = []
+        model.openStacks = []
+        model.prFilter = .active
+        model.shownDescriptions = []
+        model.selectSection(nil)
+        model.selectedTasks = []
+        model.selectedSession = nil
+        model.selectedItem = nil
+        model.focusedTask = nil
+        model.openTeam = nil
+        model.parkedItems = [:]
+        model.remindersShown = false
+        model.reminderShown = nil
+        // A held prompt lets its hook go; a hook still running after that is stopped.
+        for prompt in model.prompts { model.dropPrompt(prompt.id, why: "test reset") }
+        model.answerNotes = [:]
+        model.unheld = [:]
+        for hook in hooks where hook.isRunning { hook.terminate() }
+        hooks = []
+        AppLog.expected = []
+        SlackClipboard.testText = nil
+        SlackClipboard.testChange += 1
+        model.undoManager?.removeAllActions()
+        if let scroll = pageScroll(window) {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+    }
+
+    /// The page's scroll view: the one with the tallest content.
+    static func pageScroll(_ window: NSWindow?) -> NSScrollView? {
+        func all(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
+        return window?.contentView.flatMap { all($0).max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) } }
+    }
+
+    /// How far the page is scrolled down from its top.
+    static func scrolled(_ window: NSWindow?) -> CGFloat {
+        pageScroll(window).map { $0.contentView.bounds.minY + $0.contentView.contentInsets.top } ?? 0
+    }
+
+    /// What the reset didn't clear: each names a field or window off its default.
+    static func leaks(_ model: AppModel, _ window: NSWindow?) -> [String] {
+        var left: [String] = []
+        if let window, window.attachedSheet != nil { left.append("a sheet") }
+        if NSApp.windows.contains(where: { $0 !== window && $0.isVisible && $0.className.contains("Popover") }) { left.append("a popover") }
+        if model.modal != nil { left.append("modal") }
+        if !model.prompts.isEmpty { left.append("\(model.prompts.count) held prompts") }
+        if !model.answerNotes.isEmpty { left.append("answerNotes") }
+        if hooks.contains(where: \.isRunning) { left.append("a running hook") }
+        if !AppLog.expected.isEmpty { left.append("AppLog.expected \(AppLog.expected)") }
+        if model.outlineFocus != nil { left.append("outlineFocus") }
+        if !model.folded.isEmpty { left.append("folded \(PageSection.allCases.filter(model.folded.contains).map(\.rawValue).joined(separator: ", "))") }
+        if case let down = scrolled(window), down > 0.5 { left.append("the page scrolled \(Int(down)) pt down") }
+        if model.projectFilter != .all { left.append("projectFilter") }
+        if model.projectsOpen { left.append("projectsOpen") }
+        if model.wideNotes { left.append("wideNotes") }
+        if model.archiveShown != nil { left.append("archiveShown") }
+        if model.showBlockControls { left.append("showBlockControls") }
+        if !model.search.isEmpty || !model.taskSearch.isEmpty || !model.filesSearch.isEmpty { left.append("a search") }
+        if model.renamingSession != nil || model.roleEdit != nil || model.reminderEditing != nil || model.editingDescription != nil { left.append("an edit") }
+        if !model.selectedTasks.isEmpty || model.selectedSession != nil || model.selectedItem != nil { left.append("a selection") }
+        return left
+    }
+}

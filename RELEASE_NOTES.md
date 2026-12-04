@@ -58,7 +58,7 @@
 - A doing top-level task shows how long it has been doing, "3d" at the end of its card's line, "Doing since Mon 30 Nov" under the pointer; nothing on its first day. HQ keeps the date in the note's `doing:` key, set when the task moves to doing, in HQ or through `hq`.
 - Pull Requests under Active shows your PRs that wait for a review, in a gray Waiting for Review group after Merge; the reviews you gave stay under All. A review someone else approved that still asks for yours stays in Review, "Waiting for you"; who approved it is in its tooltip.
 - A PR's state is one mark wherever it shows: on a task's PR chip, its checks while they run or failed, else its review as a seal (gray waiting, orange waiting for you, green approved, red changes requested); the same seal starts each pill in Pull Requests. Hovering either gives the checks and the review in words. A pill with changes requested says just "Changes requested".
-- `require-moon-landing-review` is left out of a PR's checks, as `workloads-review` is: it stands for the review.
+- A status that stands for a review, failing until someone reviews, is left out of a PR's checks, as one pending until then is: the PR's review status already says it.
 - Sessions link themselves to a PR: `hq session new … --pr <url>` (in the PR repo's clone, as Start Review Session), `hq session link <url>` and `hq session unlink <url>`.
 - Dates leave the bylines: PR, file and artifact rows show "9m", "3h" or "2d" in one column, the same place in each card; the full date and what it is under the pointer ("Review asked Mon 30 Nov at 14:02").
 - The plugin has HQ's version, and `./build.sh` updates it when it differs, or reinstalls it when its files changed under the same version; Settings › Claude says which version is installed when it isn't HQ's.
@@ -91,7 +91,7 @@
 ## v19.3 · 2026-11-25 · Quieter pull requests (plugin 0.13.5)
 
 - Dismiss works on your own PRs: it takes one out of Yours until it changes (a new commit, or a review or comment by someone else). Yours has a filter pop-up, as Reviews does: Not Dismissed, or All to see them again, with Bring Back. View › Yours does the same.
-- A PR waiting on the `workloads-review` check no longer reads "Checks running" until someone reviews: that check stands for the review, which the PR's status already shows.
+- A PR waiting on a check that stands for a review no longer reads "Checks running" until someone reviews: that check stands for the review, which the PR's status already shows.
 - Fixes: `hq task edit` and `hq file write` refuse an empty `--body` instead of wiping a section or the whole text; `--clear` takes a section out, or empties the text, on purpose (plugin 0.13.5).
 
 ## v19.2 · 2026-11-25 · Deleted stays deleted
@@ -465,7 +465,7 @@ A stability release.
 ## v11 · 2026-11-09
 
 **Slack**
-- A Slack message, thread or channel links to a task or a reminder as a pull request does: paste it in **Link…**. Under a task it's a chip with the channel at rest ("#registry"), and "Julien in #registry: its first line" under the pointer. A double-click opens it as a click on a Slack link does: in the Slack app, at the message, the thread or the channel.
+- A Slack message, thread or channel links to a task or a reminder as a pull request does: paste it in **Link…**. Under a task it's a chip with the channel at rest ("#registry"), and "Noor in #registry: its first line" under the pointer. A double-click opens it as a click on a Slack link does: in the Slack app, at the message, the thread or the channel.
 - **Settings › Slack**: paste a user token, kept in the Keychain. HQ reads a linked message once to name it. It never writes to Slack and follows no conversation.
 - Copy a message's link in Slack, then **New Task…** or **New Reminder…**: it comes with the link, named after the message. That copy comes to each new one until you remove it with ×.
 
