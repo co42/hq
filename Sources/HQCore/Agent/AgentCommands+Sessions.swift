@@ -50,7 +50,7 @@ extension AgentCommands {
             if let live = model.continuing(session.id) {
                 AgentRouter.warn("\(session.id.prefix(8)) was cleared: “\(live.name)” goes on as \(live.id.prefix(8))")
             }
-            return json
+            return .session(json)
         },
         AgentCommand(name: "session close", summary: "Close a session you started, or one of theirs, as Close Session does in HQ: its input emptied, /exit typed in its "
                         + "terminal, the terminal closed once Claude quits. Its conversation stays for session resume. One that waits on the user is refused, "

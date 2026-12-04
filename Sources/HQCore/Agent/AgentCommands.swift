@@ -10,9 +10,9 @@ enum AgentCommands {
         AgentCommand(name: "status", summary: "Show whether HQ runs, which build, and what needs the user.",
                      example: "hq status --json",
                      output: "{running, version, startedAt, waiting, sessions, tasks, files, artifacts}", readOnly: true) { _, model in
-            ["running": true, "version": AgentVersion.atLaunch, "startedAt": JSON.date(AgentVersion.launchedAt),
+            .fields(["running": true, "version": AgentVersion.atLaunch, "startedAt": JSON.date(AgentVersion.launchedAt),
              "waiting": model.waitingCount, "sessions": model.gridSessions.count,
-             "tasks": model.tasks.count, "files": model.files.count, "artifacts": model.artifacts.count]
+             "tasks": model.tasks.count, "files": model.files.count, "artifacts": model.artifacts.count])
         },
     ]
 
@@ -65,6 +65,13 @@ enum AgentCommands {
     /// The shapes `hq help` prints after JSON:, shared by the commands that return them.
     static let taskOutput = "{id, title, status, project, parent, tags, links, related, sessions, state, flow, blocked, blockedReason, blockedBy, after, modified, path}"
     static let fileOutput = "{name, title, path, modified, tasks}"
-    static let noticeOutput = "{id, state (ping, read, due, later, done), level, kind, text, at, due, when, read, source, links: [{kind, title, id | name | url}]}"
+    static let noticeOutput = "{id, state (ping, read, due, later, done), level, kind, text, at, due, when, read, source, count, links: [link]}"
+    static let linkOutput = "{kind, title, id | name | url, state, status, path}"
+    static let artifactOutput = "{url, title, published, tasks}"
+    static let prOutput = "{url, title, kind, state, repo, number, author, review, checks, reviewRequested, approved, updated, group, status, new}"
+    static let projectOutput = "{name, openTasks, folder, folders | folderGuess, repos, hidden, default}"
+    /// The shape each item word in an output names, as the self-test reads them.
+    static let itemOutputs = ["task": taskOutput, "file": fileOutput, "notification": noticeOutput, "reminder": noticeOutput, "session": sessionOutput,
+                              "link": linkOutput, "artifact": artifactOutput, "pr": prOutput, "project": projectOutput, "role": roleOutput]
     static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, continuedAs, role, parent, links, model, effort, context, backgroundTasks, keptRunning, thisSession}"
 }

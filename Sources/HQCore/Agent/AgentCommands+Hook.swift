@@ -16,25 +16,25 @@ extension AgentCommands {
             guard let json = args.string("event"),
                   var event = HookEvent(json: Data(json.utf8), pid: args.string("pid").flatMap(Int32.init),
                                         tty: args.string("tty"), inGhostty: try args.bool("ghostty")) else {
-                return ["received": false]
+                return AgentResult(["received": false], text: "")
             }
             event.at = args.string("at").flatMap { try? Date($0, strategy: .iso8601) }
             let answers = try args.bool("answer") == true
             // Asked again after a restart: the session's state is already the store's, only the prompt comes back.
             if answers, try args.bool("again") == true {
-                return model.openPrompt(Data(json.utf8), for: event, again: true).map { ["received": true, "wait": $0.uuidString] } ?? ["received": true]
+                return AgentResult(model.openPrompt(Data(json.utf8), for: event, again: true).map { ["received": true, "wait": $0.uuidString] } ?? ["received": true], text: "")
             }
             model.receive(event)
             // SessionStart's stdout reaches Claude: a short note on what it works on.
-            if event.name == .sessionStart { return ["received": true, "context": model.startContext(event.sessionID)] }
+            if event.name == .sessionStart { return AgentResult(["received": true, "context": model.startContext(event.sessionID)], text: "") }
             if answers, event.at == nil, let id = model.openPrompt(Data(json.utf8), for: event) {
                 model.unheld[event.sessionID] = nil
-                return ["received": true, "wait": id.uuidString]
+                return AgentResult(["received": true, "wait": id.uuidString], text: "")
             }
             if event.name == .permissionRequest, model.session(event.sessionID)?.status.needsYou == true {
                 model.unheld[event.sessionID] = event.at != nil ? .wasOff : answers ? .cantAnswer : .oldHook
             }
-            return ["received": true]
+            return AgentResult(["received": true], text: "")
         },
     ]
 }

@@ -3,7 +3,7 @@ import HQKit
 
 // A team's sessions closed and resumed from hq (T-450): only the sessions under the caller, at any depth.
 extension AgentCommands {
-    static func closeSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func closeSessionCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let session = try sessionUnderCaller(args, model, "close")
         let short = session.id.prefix(8)
         guard session.closedAt == nil else {
@@ -38,10 +38,10 @@ extension AgentCommands {
         json["note"] = note
         // The command waits for it to quit: Claude may still ask about background work its transcript didn't show.
         if typesExit, !force, model.session(session.id)?.isRunning == true { json["quitting"] = true }
-        return json
+        return .session(json)
     }
 
-    static func clearSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func clearSessionCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let session = try sessionUnderCaller(args, model, "clear")
         if let blocked = model.promptBlocked(session) {
             throw AgentError.invalid("“\(session.name)” (\(session.id.prefix(8))) can't be cleared now: \(blocked)")
@@ -53,10 +53,10 @@ extension AgentCommands {
             + "role, team and tasks not done: message it by its name as before, and give it its next task. Its old id still names it"
         // The command waits for the new id, which comes with its next SessionStart (T-1044).
         json["clearing"] = true
-        return json
+        return .session(json)
     }
 
-    static func resumeSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func resumeSessionCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         // A conversation /clear ended resumes as itself.
         let session = try sessionUnderCaller(args, model, "resume", followingClear: false)
         let short = session.id.prefix(8)
@@ -71,7 +71,7 @@ extension AgentCommands {
         var json = (model.session(session.id) ?? session).agentJSON(model)
         json["note"] = "Resuming “\(session.name)”: claude --resume in a new tab of " + (window == nil ? "Ghostty's front window" : "its parent's Ghostty window")
             + ", its place in your team kept" + (model.role(named: session.role).map { ", its \($0.name) text sent again" } ?? "")
-        return json
+        return .session(json)
     }
 
     /// The <session> close and resume act on: one the calling session started, or one of theirs, at any depth. Anything

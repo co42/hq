@@ -78,11 +78,12 @@ extension SelfTest {
         let calendar = Calendar.current
         let expected = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: .now))
             .flatMap { calendar.date(bySettingHour: 15, minute: 0, second: 0, of: $0) }
-        let reminded = agent("remind", ["text": "Look at the canary again", "at": "tomorrow at 15:00"])
+        let remindReply = agentReply("remind", ["text": "Look at the canary again", "at": "tomorrow at 15:00"])
+        let reminded = remindReply["result"] as? JSONObject ?? [:]
         let due = (reminded["due"] as? String).flatMap { try? Date($0, strategy: .iso8601) }
         let when = expected.map(ReminderTime.full) ?? "-"
         check("hq remind --at \"tomorrow at 15:00\" is tomorrow at 15:00, and its reply says so",
-              due == expected && reminded["when"] as? String == when && AgentCLI.human(reminded).contains("due \(when)"), "\(reminded)")
+              due == expected && reminded["when"] as? String == when && (remindReply["text"] as? String ?? "").contains("due \(when)"), "\(reminded)")
         if let id = reminded["id"] as? String { agent("reminder delete", ["id": id]) }
         let refused = agent("remind", ["text": "Look at the canary again", "at": "tomorrow at 15:00 maybe"])
         let message = failure(refused)?.message ?? ""

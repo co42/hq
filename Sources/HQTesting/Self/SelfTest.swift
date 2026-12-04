@@ -13,6 +13,8 @@ enum SelfTest {
     static var exitCode: Int32 = 0
     private static var failures = 0
     private static var count = 0
+    /// The keys each command returned in this section, held to the shape `hq help` gives it after the section.
+    private static var returned: [String: Set<String>] = [:]
 
     /// A section of checks: its name for SELFTEST_ONLY and the results, and its run.
     struct Section {
@@ -123,6 +125,7 @@ enum SelfTest {
             for _ in 0..<150 where model.vaultLoading { try? await Task.sleep(for: .milliseconds(20)) }
         }
         await section.run(model)
+        shapeChecks(section.name)
         if reset {
             let left = TestReset.leaks(model, model.window)
             if !left.isEmpty { print("LEFT \(section.name): \(left.joined(separator: ", "))") }
@@ -170,12 +173,37 @@ enum SelfTest {
         return object["result"] as? JSONObject ?? object
     }
 
+    /// What hq prints for a command, and what -q prints (nil: the same lines).
+    static func agentText(_ command: String, _ args: [String: String]) -> (text: String, keys: [String]?) {
+        let reply = agentReply(command, args)
+        return (reply["text"] as? String ?? "", reply["keys"] as? [String])
+    }
+
     /// The whole reply, warnings included, as the socket makes it: what the call reads from disk first, then the call (T-471).
     static func agentReply(_ command: String, _ args: [String: String]) -> JSONObject {
         let request = JSON.data(["command": command, "args": args])
         let done = AgentPrepare.run(request)
         defer { done?() }
-        return (try? JSONSerialization.jsonObject(with: AgentRouter.handle(request))) as? JSONObject ?? [:]
+        let reply = (try? JSONSerialization.jsonObject(with: AgentRouter.handle(request))) as? JSONObject ?? [:]
+        if reply["ok"] as? Bool == true, let result = reply["result"] as? JSONObject {
+            let nested = result.values.flatMap { ($0 as? [JSONObject] ?? []).flatMap(\.keys) }
+            returned[command, default: []].formUnion(Array(result.keys) + nested)
+        }
+        return reply
+    }
+
+    /// Every key a command returned, and every key of the items in its lists, is named in its `hq help` shape.
+    private static func shapeChecks(_ section: String) {
+        defer { returned = [:] }
+        let drift = returned.keys.sorted().compactMap { name -> String? in
+            guard let command = AgentCommands.all.first(where: { $0.name == name }), name != "hook" else { return nil }
+            let words = command.output.matches(of: /[A-Za-z]+/).map { String($0.output) }
+            let items = words.compactMap { AgentCommands.itemOutputs[$0] }.flatMap { $0.matches(of: /[A-Za-z]+/).map { String($0.output) } }
+            let named = Set(words + items + (name == "ls" ? AgentCommands.listKinds : []))
+            let missing = returned[name, default: []].subtracting(named)
+            return missing.isEmpty ? nil : "\(name): \(missing.sorted().joined(separator: ", "))"
+        }
+        if !returned.isEmpty { check("every key a command returns in \(section) is in the shape hq help gives it", drift.isEmpty, drift.joined(separator: "; ")) }
     }
 
     /// A refused call's error: its code and message.

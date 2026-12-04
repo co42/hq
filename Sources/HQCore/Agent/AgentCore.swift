@@ -35,7 +35,7 @@ struct AgentCommand {
     var readOnly = false
     /// Removes data or cannot be undone. Without --yes it only reports what it would do.
     var destructive = false
-    var run: (Args, AppModel) throws -> Any
+    var run: (Args, AppModel) throws -> AgentResult
 
     /// A key a request may carry: a param, --yes when destructive, and the session and folder the CLI adds.
     func takes(_ key: String) -> Bool {
@@ -135,7 +135,9 @@ enum AgentRouter {
                 model.undoManager?.enableUndoRegistration()
             }
             let before = command.readOnly || name == "hook" ? nil : model.tasks
-            reply = ["ok": true, "result": try command.run(args, model)]
+            let result = try command.run(args, model)
+            reply = ["ok": true, "result": result.json, "text": result.text]
+            if let keys = result.keys { reply["keys"] = keys }
             for check in checks { check() }
             if let before {
                 TaskEditLog.shared.record(command: name, session: args.string(AgentCommands.sessionArg), before: before, after: model.tasks)

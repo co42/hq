@@ -188,18 +188,14 @@ enum AgentCLI {
             for line in object["warnings"] as? [String] ?? [] { note("note: " + line) }
         }
         if object["ok"] as? Bool == true {
-            var result = object["result"] ?? [:]
-            if command.name == "session close", let closing = result as? JSONObject, closing["quitting"] as? Bool == true {
-                result = try awaitQuit(closing, values)
+            var result = AgentResult(reply: object)
+            if command.name == "session close", result.json["quitting"] as? Bool == true {
+                result = .session(try awaitQuit(result.json, values))
             }
-            if command.name == "session clear", let clearing = result as? JSONObject, clearing["clearing"] as? Bool == true {
-                result = awaitClear(clearing) { showSession($0, values) }
+            if command.name == "session clear", result.json["clearing"] as? Bool == true {
+                result = .session(awaitClear(result.json) { showSession($0, values) })
             }
-            if parsed.quiet, let keys = keys(result) {
-                print(keys)
-            } else {
-                print(json ? JSON.string(result) : human(result))
-            }
+            print(json ? JSON.string(result.json) : parsed.quiet ? result.keys?.joined(separator: "\n") ?? result.text : result.text)
             return 0
         }
         let error = object["error"] as? JSONObject ?? [:]
@@ -407,171 +403,6 @@ enum AgentCLI {
     }
 
     // MARK: Output
-
-    /// Short plain lines: what sessions read most. --json has every field. A result's `note` and `next` follow on their own lines.
-    static func human(_ result: Any) -> String {
-        var text = plain(result)
-        if let note = (result as? JSONObject)?["note"] as? String { text += "\n" + note }
-        if let next = (result as? JSONObject)?["next"] as? String { text += "\n" + next }
-        return text
-    }
-
-    /// `-q`: the key of what a command made or showed, one per line for a list.
-    static func keys(_ result: Any) -> String? {
-        func key(_ object: JSONObject) -> String? { object["id"] as? String ?? object["name"] as? String ?? object["url"] as? String }
-        guard let object = result as? JSONObject else { return nil }
-        if object["total"] != nil, let items = object.values.first(where: { $0 is [JSONObject] }) as? [JSONObject] {
-            return items.compactMap(key).joined(separator: "\n")
-        }
-        if let shown = object["shown"] as? [JSONObject] { return shown.compactMap(key).joined(separator: "\n") }
-        return key(object)
-    }
-
-    private static func plain(_ result: Any) -> String {
-        guard let object = result as? JSONObject else { return "\(result)" }
-        if let line = notice(object) { return line }
-        // A command whose `text` is its item's own (`role show`) prints its view from `printed`.
-        if let printed = object["printed"] as? String { return printed }
-        // A command with a text form (`ctx`) prints that.
-        if let text = object["text"] as? String { return text }
-        // A list (`ls`) carries its total, and says when it's cut.
-        if let total = object["total"] as? Int, let items = object.values.first(where: { $0 is [JSONObject] }) as? [JSONObject] {
-            var text = items.isEmpty ? "(none)" : items.map(line).joined(separator: "\n")
-            if let next = object["nextOffset"] as? Int {
-                text += "\n\(items.count) of \(total): --limit \(max(100, (total + 99) / 100 * 100)), or --offset \(next) for the next"
-            }
-            return text
-        }
-        if let shown = object["shown"] as? [JSONObject] {
-            return shown.map { show($0, several: true) }.joined(separator: "\n\n-----\n")
-        }
-        if object["subtasks"] is [JSONObject] || object["view"] != nil || object["body"] is String { return show(object, several: false) }
-        return line(object)
-    }
-
-    /// `task show`: its line, the tasks it's part of, its reminders, its text, the tree under it, what's linked. No paths.
-    private static func show(_ object: JSONObject, several: Bool) -> String {
-        var rest = object
-        for key in ["body", "parents", "subtasks", "linked", "progress", "ready", "blockedTasks", "reminders", "view"] { rest[key] = nil }
-        let body = object["body"] as? String ?? ""
-        if object["view"] as? String == "body" { return several ? line(rest) + "\n" + body : body }
-        var text = line(rest)
-        for parent in object["parents"] as? [JSONObject] ?? [] { text += "\nPart of: " + brief(parent) }
-        for reminder in object["reminders"] as? [JSONObject] ?? [] { text += "\nReminder: " + (notice(reminder) ?? "") }
-        if !body.isEmpty { text += "\n\n" + body }
-        let subtasks = object["subtasks"] as? [JSONObject] ?? []
-        if !subtasks.isEmpty {
-            // The tree under it, indented, with each block's progress and what holds each task; --deep adds open ones' text.
-            text += "\n\nSubtasks" + ((object["progress"] as? String).map { " (\($0))" } ?? "") + ":\n"
-            text += subtasks.map { sub in
-                let indent = String(repeating: "  ", count: max(1, sub["depth"] as? Int ?? 1))
-                let marks = [sub["progress"] as? String, sub["flow"] as? String].compactMap { $0 }
-                var line = indent + brief(sub) + (marks.isEmpty ? "" : " · " + marks.joined(separator: " · "))
-                if let body = sub["body"] as? String, !body.isEmpty {
-                    line += "\n" + body.components(separatedBy: "\n").map { $0.isEmpty ? "" : indent + "    " + $0 }.joined(separator: "\n") + "\n"
-                }
-                return line
-            }.joined(separator: "\n")
-            if let ready = object["ready"] as? [String], !ready.isEmpty { text += "\n\nReady: " + ready.joined(separator: ", ") }
-            if let blocked = object["blockedTasks"] as? [JSONObject], !blocked.isEmpty {
-                text += "\nBlocked: " + blocked.map { "\($0["id"] as? String ?? "") (\($0["why"] as? String ?? ""))" }.joined(separator: "; ")
-            }
-        }
-        let linked = object["linked"] as? [JSONObject] ?? []
-        if !linked.isEmpty { text += "\n\nLinked:\n" + linked.map { "  " + link($0) }.joined(separator: "\n") }
-        return text
-    }
-
-    /// `T-62 [todo] Registry Release`.
-    private static func brief(_ task: JSONObject) -> String {
-        "\(task["id"] as? String ?? "") [\(task["status"] as? String ?? "")] \(task["title"] as? String ?? "")"
-    }
-
-    /// `pr: Retry budget [open] · https://github.com/…`, `task: T-34 [todo] Title`, `file: 2026-11-04 - Push plan`: the
-    /// name or URL each command takes.
-    private static func link(_ item: JSONObject) -> String {
-        let kind = item["kind"] as? String ?? "link"
-        if kind == "task" { return "task: " + brief(item) }
-        if kind == "file" { return "file: " + (item["name"] as? String ?? item["title"] as? String ?? "") }
-        let title: String? = item["title"] as? String
-        let state: String = (item["state"] as? String).map { " [\($0)]" } ?? ""
-        var place = ""
-        if let url = item["url"] as? String, url != title {
-            place = " · \(url)"
-        } else if kind == "session", let id = item["id"] as? String {
-            place = " · \(id.prefix(8))"
-        }
-        return "\(kind): \(title ?? "")\(state)\(place)"
-    }
-
-    /// `3F2A9C1B [later] Check the canary · due Saturday 7 November, 18:00`: a reminder or a ping, with the id its commands take.
-    private static func notice(_ object: JSONObject) -> String? {
-        guard ["session", "reminder"].contains(object["kind"] as? String ?? ""), let state = object["state"] as? String,
-              ["ping", "read", "due", "later", "done"].contains(state), let text = object["text"] as? String else { return nil }
-        let id = (object["id"] as? String).map { "\($0.prefix(8)) " } ?? ""
-        let due = (object["when"] as? String ?? object["due"] as? String).map { " · due \($0)" } ?? ""
-        return "\(id)[\(state)] \(text)\(due)"
-    }
-
-    /// One line per item, short enough for a card: `T-4 [doing] Title #ui · HQ`. `--json` has every field.
-    private static func line(_ object: JSONObject) -> String {
-        if let notice = notice(object) { return notice }
-        let tags = (object["tags"] as? [String]).flatMap { $0.isEmpty ? nil : " " + $0.map { "#\($0)" }.joined(separator: " ") } ?? ""
-        let title = object["title"] as? String ?? object["name"] as? String ?? ""
-        if let id = object["id"] as? String, id.hasPrefix("T-"), let status = object["status"] as? String {
-            let project = (object["project"] as? String).map { " · \($0)" } ?? ""
-            let flow = (object["flow"] as? String).map { " · \($0)" } ?? ""
-            return "\(id) [\(status)] \(title)\(tags)\(project)\(flow)"
-        }
-        if let id = object["id"] as? String, let state = object["state"] as? String {
-            // A session: its state, name, role, why it waits, and its folder; in a tree, indented under its parent.
-            let indent = String(repeating: "  ", count: object["depth"] as? Int ?? 0)
-            let role = (object["role"] as? String).map { " · \($0)" } ?? ""
-            let reason = (object["reason"] as? String).map { " · \($0)" } ?? ""
-            let folder = (object["cwd"] as? String).flatMap { $0.isEmpty ? nil : " · " + ($0 as NSString).abbreviatingWithTildeInPath } ?? ""
-            // What it runs on: "claude-opus-5-5 xhigh 442k" (T-446, T-475).
-            let run = [object["model"] as? String, object["effort"] as? String, (object["context"] as? Int).map(ClaudeModel.shortTokens)].compactMap(\.self)
-            let runs = run.isEmpty ? "" : " · " + run.joined(separator: " ")
-            let me = object["thisSession"] as? Bool == true ? " · this session" : ""
-            // A closed one says so: hq session resume brings it back.
-            return "\(indent)\(id.prefix(8)) [\(object["closed"] as? Bool == true ? "closed" : state)] \(title)\(role)\(runs)\(reason)\(folder)\(me)"
-        }
-        if let name = object["name"] as? String, let color = object["color"] as? String, let line = object["line"] as? String {
-            // A role: its name, color, line, and how many open sessions have it.
-            let users = (object["sessions"] as? [Any])?.count ?? 0
-            let shipped = object["builtin"] as? Bool == true ? " · ships with HQ" + (object["changed"] as? Bool == true ? ", changed" : "") : ""
-            let run = [object["model"] as? String, object["effort"] as? String].compactMap(\.self).joined(separator: " ")
-            return "\(name) [\(color)]\(line.isEmpty ? "" : " \(line)")\(run.isEmpty ? "" : " · " + run)\(shipped) · \(users == 0 ? "no" : "\(users)") open session\(users == 1 ? "" : "s")"
-        }
-        if let url = object["url"] as? String, let state = object["state"] as? String, let number = object["number"] as? Int {
-            // "Reviews: Waiting for you", "Yours: Approved by noor".
-            let card = (object["group"] as? String).map { " · \(PRGroupKind(rawValue: $0)?.title ?? $0): \(object["status"] as? String ?? "")" } ?? ""
-            let new = (object["new"] as? Int).map { " · \($0) new" } ?? ""
-            return "#\(number) [\(state)] \(title)\(card)\(new) · \(url)"
-        }
-        if object["status"] == nil, object["url"] == nil, let path = object["path"] as? String {
-            return "\(object["name"] as? String ?? (path as NSString).lastPathComponent)\(tags)"
-        }
-        if let url = object["url"] as? String { return "\(title)\(tags) · \(url)" }
-        return fields(object)
-    }
-
-    private static func fields(_ object: JSONObject) -> String {
-        let first = ["id", "title", "name"]
-        return object.keys.sorted { a, b in
-            (first.firstIndex(of: a) ?? 9, a) < (first.firstIndex(of: b) ?? 9, b)
-        }
-        .map { key in
-            let value = object[key]
-            // JSON booleans arrive as NSNumber; show them as yes and no.
-            if let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() {
-                return "\(key): \(number.boolValue ? "yes" : "no")"
-            }
-            if let list = value as? [Any] { return "\(key): " + list.map { "\($0)" }.joined(separator: ", ") }
-            return "\(key): \(value.map { "\($0)" } ?? "")"
-        }
-        .joined(separator: "  ")
-    }
 
     /// One line on stderr that doesn't stop the command.
     private static func note(_ line: String) {

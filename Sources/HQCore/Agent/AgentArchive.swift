@@ -34,7 +34,7 @@ nonisolated enum AgentArchive {
 }
 
 extension AgentCommands {
-    static func archiveCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func archiveCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let task = try ownTask(args, model)
         if let parent = model.taskTree.ancestors(of: task.id).last {
             throw AgentError.usage("\(task.key) is a subtask: a story goes to the Archive whole, hq task archive T-\(parent)")
@@ -44,10 +44,10 @@ extension AgentCommands {
         model.archive([task.id])
         result["archived"] = JSON.date(.now)
         result["note"] = "Archived\(count > 0 ? " with its \(count) task\(count == 1 ? "" : "s")" : ""): out of the list. hq task unarchive \(task.key) brings it back"
-        return result
+        return .task(result)
     }
 
-    static func unarchiveCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func unarchiveCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let ref = try args.required("task")
         guard let id = TaskItem.key(ref) else { throw AgentError.usage("\(ref) isn't a task key: T-12") }
         if model.task(id) != nil { throw AgentError.invalid("T-\(id) isn't archived: it's in the list") }
@@ -63,7 +63,7 @@ extension AgentCommands {
         var result: JSONObject = ["id": "T-\(id)", "title": note.title, "status": note.status.rawValue, "tags": note.tags]
         if let project = note.project { result["project"] = project }
         result["note"] = "Back first in the list, with its tasks"
-        return result
+        return .task(result)
     }
 
     /// `ls tasks --archived`: the archived stories, the newest archived first; with --search, those with every word in

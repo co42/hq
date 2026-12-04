@@ -47,8 +47,8 @@ extension SelfTest {
         // Lists say when they're cut, and refuse a filter that doesn't apply.
         runRows([
             CLIRow("hq status gives the build that runs", "status", [:], .reply { ($0["version"] as? String).map { !$0.isEmpty } == true && $0["startedAt"] != nil }),
-            CLIRow("a cut list says so on its last line", "ls", ["kind": "tasks", "limit": "1"], .reply { cut in cut["nextOffset"] as? Int == 1
-                && AgentCLI.human(cut).components(separatedBy: "\n").last?.hasPrefix("1 of \(cut["total"] as? Int ?? 0): --limit") == true }),
+            CLIRow("a cut list says so on its last line", "ls", ["kind": "tasks", "limit": "1"], .printed { cut, text in cut["nextOffset"] as? Int == 1
+                && text.components(separatedBy: "\n").last?.hasPrefix("1 of \(cut["total"] as? Int ?? 0): --limit") == true }),
             CLIRow("--tag on sessions is refused", "ls", ["kind": "sessions", "tag": "hq"], .refused(code: "usage")),
             CLIRow("so is --here on tasks", "ls", ["kind": "tasks", "here": "true"], .refused(code: "usage")),
         ])
@@ -82,7 +82,8 @@ extension SelfTest {
         let linked = agent("task add", ["title": "CLI linked", "link": "https://github.com/acme/registry/pull/9,\(key(story))"])
         let linkedShow = agent("task show", ["task": key(linked)])
         check("task add --link links what it names", (linkedShow["linked"] as? [JSONObject])?.count == 2, "\(linkedShow["linked"] ?? "none")")
-        check("-q prints the key alone", AgentCLI.keys(linked) == key(linked) && AgentCLI.keys(listed) == "\(key(child))\n\(key(other))")
+        let quiet = (agentText("task show", ["task": key(linked)]).keys, agentText("ls", ["kind": "tasks", "parent": key(story)]).keys)
+        check("-q prints the key alone", quiet.0 == [key(linked)] && quiet.1 == [key(child), key(other)], "\(quiet)")
         let before = model.tasks.count
         check("a link that names nothing creates no task", failure(agent("task add", ["title": "CLI bad link", "link": "nothing-called-this"]))?.code == "not_found"
               && model.tasks.count == before)
@@ -107,7 +108,7 @@ extension SelfTest {
         // task show: names, not paths; its reminders; several at once; deep, brief, body.
         agent("task link", ["task": key(story), "item": "2026-11-08 - CLI dated plan"])
         let reminder = model.remind("Look at the CLI story again", at: .now.addingTimeInterval(3600), links: [ModalRoute.task(id(story)).selectionKey])
-        let text = AgentCLI.human(agent("task show", ["task": key(story)]))
+        let text = agentText("task show", ["task": key(story)]).text
         check("task show prints a note by the name file show takes, and no vault path", text.contains("file: 2026-11-08 - CLI dated plan")
               && !text.contains("hq/tasks/") && !text.contains("hq/files/"), text)
         check("and the reminders that link the task", text.contains("Reminder: \(reminder.id.uuidString.prefix(8)) [later] Look at the CLI story again"), text)
@@ -126,7 +127,7 @@ extension SelfTest {
             CLIRow("--brief leaves the description out", "task show", ["task": key(story), "brief": "true"], .reply { $0["body"] == nil && $0["subtasks"] != nil }),
             CLIRow("--body prints the description only", "task show", ["task": key(story), "body": "true"], .text { $0 == "The goal." }),
             CLIRow("task show takes several tasks", "task show", ["task": "\(key(story)),\(key(child))"],
-                   .reply { ($0["shown"] as? [JSONObject])?.count == 2 && AgentCLI.human($0).contains("\n-----\n") }),
+                   .printed { ($0["shown"] as? [JSONObject])?.count == 2 && $1.contains("\n-----\n") }),
         ])
 
         // Partial edits: a box, a section, an exact text.
@@ -462,17 +463,18 @@ extension SelfTest {
               && !workerText.contains("Other open sessions:\n  CLI lead"), workerText)
 
         // ls sessions --tree.
-        let tree = agent("ls", ["kind": "sessions", "tree": "true"])
+        let treeReply = agentReply("ls", ["kind": "sessions", "tree": "true"])
+        let tree = treeReply["result"] as? JSONObject ?? [:]
         let rows = (tree["sessions"] as? [JSONObject] ?? []).map { ($0["id"] as? String ?? "", $0["depth"] as? Int ?? -1) }
         let at = rows.firstIndex { $0.0 == lead }
         check("ls sessions --tree lists each team under its top session, with depths", at.map { rows.indices.contains($0 + 1) && rows[$0 + 1] == (workerID, 1) && rows[$0].1 == 0 } == true
-              && AgentCLI.human(tree).contains("\n  \(workerID.prefix(8)) [Idle] CLI worker · Worker"), "\(rows.suffix(6))")
+              && (treeReply["text"] as? String ?? "").contains("\n  \(workerID.prefix(8)) [Idle] CLI worker · Worker"), "\(rows.suffix(6))")
         // ls roles; role show, new, edit, delete.
         runRows([
             CLIRow("--tree is for sessions only", "ls", ["kind": "tasks", "tree": "true"], .refused(code: "usage")),
-            CLIRow("ls roles lists them, shipped ones first, with how many open sessions have each", "ls", ["kind": "roles"], .reply {
+            CLIRow("ls roles lists them, shipped ones first, with how many open sessions have each", "ls", ["kind": "roles"], .printed {
                 ($0["roles"] as? [JSONObject])?.prefix(2).compactMap { $0["name"] as? String } == ["Leader", "Worker"]
-                    && AgentCLI.human($0).hasPrefix("Leader [indigo] Leads a story and keeps its task tree small and current. Never writes the code. · opus xhigh · ships with HQ · ")
+                    && $1.hasPrefix("Leader [indigo] Leads a story and keeps its task tree small and current. Never writes the code. · opus xhigh · ships with HQ · ")
             }),
             CLIRow("role show prints its line, its text and who uses it", "role show", ["role": "worker"], .text {
                 $0.hasPrefix("Worker [brown] · opus high · ships with HQ · ") && $0.contains(RoleItem.workerText)
@@ -491,9 +493,9 @@ extension SelfTest {
         let written = "Read the diff.\n\n- Say what to fix, with the line."
         _ = agent("role edit", ["role": "CLI Critic", "body": written])
         runRows([
-            CLIRow("role show --json's text is what role edit --body wrote: show then edit gives the role back", "role show", ["role": "CLI Critic"], .reply {
+            CLIRow("role show --json's text is what role edit --body wrote: show then edit gives the role back", "role show", ["role": "CLI Critic"], .printed {
                 $0["text"] as? String == written && $0["body"] as? String == written
-                    && AgentCLI.human($0).hasPrefix("CLI Critic [pink]") && AgentCLI.human($0).contains(written)
+                    && $1.hasPrefix("CLI Critic [pink]") && $1.contains(written)
             }),
             CLIRow("role edit with nothing to change is refused", "role edit", ["role": "CLI Critic"], .refused(code: "usage")),
             CLIRow("so is a name another role has", "role edit", ["role": "CLI Critic", "name": "Leader"], .refused(code: "invalid")),
