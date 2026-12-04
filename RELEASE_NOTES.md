@@ -1,5 +1,18 @@
 # Release notes
 
+## v21.5 · 2026-12-04 · v22 rework, part three: the list as one table, one undo, storage off the main thread (plugin 21.5)
+
+- Task list: a change lands at once and its motion is drawn on top: rows that move slide, a new row fades in, a deleted one fades out and the gap closes. Rows no longer land low after a change, nor show another task's card until the list redraws. A move by keys and a drop still land without motion. ⌘I in a subtask's title inside a task's window opens it, as on its row.
+- Cards: a story with subtasks, folded or open, sits on the page's color, so the light at the top and bottom of the window no longer shows through it.
+- Sessions: while you drag a session card, the grid holds still until the drag ends, as the task list does. Start a Session and Roles read Claude Code's default model and effort in the background, kept current, instead of reading its settings as they open.
+- Undo: undoing a project's rename, merge or delete keeps the sessions and reminders made since. Undoing a session's move, rename, new face or link, or a reminder's Done, Later or edit, puts back only what it changed.
+- Descriptions and notes: the editor opens at its text's height, with no scroll bar while the text fits. The editor and the viewer read Markdown alike: a code block closes only on its own fence, so a "~~~" or "``` swift" line inside one stays code; a quoted task ticks and shows as one; a box with no words is plain text.
+- Notes: writing a key into a note keeps its byte-order mark, its front matter's fences as typed and its Windows line ends.
+- First lines: a GitHub comment's first line is its first line with words, and a [[T-12|label]] link reads as its label.
+- For sessions (`hq`): an argument or command the running HQ doesn't know is refused with "restart HQ" (the version warning is gone). A negative --limit or --offset, `task add --status review` and `task move review` are refused. A session id prefix needs 6 characters. `session edit --name` on a working session renames it in HQ at once and types /rename at its next prompt. `session show` and `ctx --session` take a name, and their not-found error lists the open sessions. `project show|hide|only|delete --yes` print a line per project. `role show --json` drops `printed`. A request HQ took is never sent twice. `hook` leaves the help overview.
+- Under the hood: sessions, artifacts, read marks, reminders, GitHub and Slack are JSON files saved off the main thread (876 KB in place of a 5 MB database). At its first launch HQ imports them from the old store once, and leaves the old store in place. Every edit of a task, file, artifact, session or reminder goes through one undo pipeline. The task list is a flat table whose rows and fold come from the model, and it shares its drag, menu and drop rules with the session grid. Each `hq` command returns its own text. The tests are 14.5k lines, from 16.6k.
+- Fixes: after a zoom while the task list had the keyboard, a click on a session card gives the Session menu its ⇧ arrows back, so ⇧↑ moves the card, never a task. Going back to a question in the answer form, where text was typed in Type something and then an option was picked, keeps the option.
+
 ## v21.4 · 2026-12-04 · v22 rework, part two: one seam to the outside, one card and chip (plugin 21.4)
 
 - Cards: a glowing card's edge and wash are the design's (35% edge, 8% wash). Frosted cards have no contact shadow, in the sessions grid as in the task list. Done and faded task cards sit on the page's color, never on the sky.
