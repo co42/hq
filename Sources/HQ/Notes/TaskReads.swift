@@ -1,0 +1,83 @@
+import AppKit
+import HQKit
+
+extension AppModel {
+    // MARK: Reading tasks
+
+    var taskTree: TaskTree {
+        // Reading the tasks makes SwiftUI views that use the tree follow them.
+        _ = tasks.count
+        if let cached = treeCache, cached.version == tasksVersion { return cached.tree }
+        let tree = TaskTree(tasks.map(\.node))
+        treeCache = (tasksVersion, tree)
+        return tree
+    }
+
+    func task(_ id: Int?) -> TaskItem? {
+        guard let id else { return nil }
+        if let index = taskIndex[id], tasks.indices.contains(index), tasks[index].id == id { return tasks[index] }
+        return tasks.first { $0.id == id }
+    }
+
+    /// Projects in use, for the Project pop-up and the Backlog filter.
+    var projects: [String] {
+        var names: [String] = tasks.compactMap(\.project)
+        names += files.compactMap(\.project)
+        names += artifacts.compactMap(\.project)
+        names += sessions.compactMap(\.project)
+        return Array(Set(names)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    var allTags: [String] {
+        var names: [String] = tasks.flatMap(\.tags)
+        names += files.flatMap(\.tags)
+        names += artifacts.flatMap(\.tags)
+        return Array(Set(names)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    // MARK: Label colors
+
+    enum LabelKind: String { case tag, project }
+
+    func labelColor(_ kind: LabelKind, _ name: String) -> LabelColor {
+        labelColors["\(kind.rawValue):\(name.lowercased())"].flatMap(LabelColor.init(stored:)) ?? .automatic(name)
+    }
+
+    /// The user's pick; nil goes back to the color the name gives.
+    func setLabelColor(_ color: LabelColor?, _ kind: LabelKind, _ name: String) {
+        labelColors["\(kind.rawValue):\(name.lowercased())"] = color?.rawValue
+    }
+
+    /// Colors picked before labels gave up their status hues (T-1005), stored again as the nearest hue left.
+    func migrateLabelColors() {
+        let migrated = labelColors.mapValues { LabelColor(stored: $0)?.rawValue ?? $0 }
+        guard migrated != labelColors else { return }
+        AppLog.write("label colors: \(migrated.filter { labelColors[$0.key] != $0.value }.count) moved to the nearest label hue", to: "store.log")
+        labelColors = migrated
+    }
+
+    /// What `#word` in a title means: a status, an existing project, else a tag (T-220: `#bug` is a tag).
+    enum TitleWord: Equatable { case status(TaskStatus), project(String), tag(String) }
+
+    func titleWord(_ word: String) -> TitleWord {
+        if let status = TaskStatus(rawValue: word.lowercased()) { return .status(status) }
+        let key = Self.projectKey(word)
+        if let project = projects.first(where: { Self.projectKey($0) == key }) { return .project(project) }
+        return .tag(word)
+    }
+
+    /// Projects match `#word` without case, spaces or dashes: `#machineidentities`, `#machine-identities`.
+    nonisolated static func projectKey(_ name: String) -> String {
+        name.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+
+    /// The words to complete after `#` in a title: statuses, projects, tags.
+    func titleCompletions(_ partial: String) -> [String] {
+        let words = TaskStatus.allCases.map(\.rawValue) + projects.map { $0.replacingOccurrences(of: " ", with: "-") } + allTags
+        var seen = Set<String>()
+        return words.filter { word in
+            (partial.isEmpty || word.lowercased().hasPrefix(partial.lowercased())) && word.lowercased() != partial.lowercased()
+                && seen.insert(word.lowercased()).inserted
+        }
+    }
+}
