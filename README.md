@@ -115,8 +115,8 @@ Roles are notes in `<vault>/hq/roles/`: a color, one line, and the text a sessio
 
 ```
 HQKit/          its own package, the model, no UI: task tree, statuses, front matter, GitHub parsing, hook events
-Sources/HQ      the app: CockpitView, SessionGrid (NSCollectionView), TaskOutline (NSOutlineView),
-                ModalHost, DesignKit/ (tokens and parts), Agent/ (the CLI and its socket)
+Sources/HQ      the app, a folder per concern (PLAN.md §4): App, Model, Sessions, Notes, GitHub,
+                Slack, Web, Agent, Views/<Area>, DesignKit (tokens and parts), Probes; its tests in Testing/
 plugin/         the Claude Code plugin: hooks and skills
 tools/          snapshots, tests and lints
 ```
