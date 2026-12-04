@@ -6,8 +6,12 @@ import UserNotifications
 extension AppModel {
     // MARK: Banner clicks
 
-    /// Where each banner click went, for the self-test.
+    /// Where each banner click went, recorded only for the self-test.
     static var bannerOpened: [String] = []
+
+    private static func opened(_ what: String) {
+        if TestRun.selfTest { bannerOpened.append(what) }
+    }
 
     /// A banner clicked (T-690, T-893): a session's terminal for a session that waits or pinged (HQ stays behind, its
     /// pings read); a review's PR window; a reminder, the Reminders popover on it; a closed session's ping, its window.
@@ -20,11 +24,11 @@ extension AppModel {
         if let sessionID, let item = session(sessionID), item.isRunning {
             if let notice { markRead(notice.id, by: "a click on its banner") }
             if openAnswer(sessionID) {
-                Self.bannerOpened.append("answer \(sessionID)")
+                Self.opened("answer \(sessionID)")
                 return AppLog.write("banner click: on the main thread after \(ms(reached - clicked)) ms, \(item.name)'s answer form", to: "window.log")
             }
             open(sessionID)
-            Self.bannerOpened.append("terminal \(sessionID)")
+            Self.opened("terminal \(sessionID)")
             return AppLog.write("banner click: on the main thread after \(ms(reached - clicked)) ms, focusing \(item.name)'s terminal", to: "window.log")
         }
         if !Store.background { NSApp.activate() }
@@ -34,18 +38,18 @@ extension AppModel {
             let url = String(opens.dropFirst(7))
             open(.github(url))
             what = "its PR"
-            Self.bannerOpened.append("review \(url)")
+            Self.opened("review \(url)")
         } else if let notice, notice.kind == .reminder {
             showReminders(on: notice.id)
             what = "the reminders"
-            Self.bannerOpened.append("reminders \(notice.id.uuidString)")
+            Self.opened("reminders \(notice.id.uuidString)")
         } else if let sessionID, session(sessionID) != nil {
             open(.session(sessionID))
             what = "its window"
-            Self.bannerOpened.append("window \(sessionID)")
+            Self.opened("window \(sessionID)")
         } else {
             what = "HQ"
-            Self.bannerOpened.append("HQ \(opens ?? "-")")
+            Self.opened("HQ \(opens ?? "-")")
         }
         AppLog.write("banner click: on the main thread after \(ms(reached - clicked)) ms, activated in \(ms(activated - reached)) ms, \(what)", to: "window.log")
     }

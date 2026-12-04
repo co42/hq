@@ -68,10 +68,10 @@ extension AppModel {
         pluginError = nil
         let script = Bundle.main.resourceURL?.appending(path: "Plugin/install.sh").path ?? ""
         Task {
-            let result = await Task.detached { Self.run("/bin/zsh", [script]) }.value
+            let result = await world.installPlugin(script)
             pluginInstalling = false
-            if result.status != 0 {
-                pluginError = result.output.split(separator: "\n").last.map(String.init) ?? "The installer failed"
+            if !result.ok {
+                pluginError = (result.out + result.err).split(separator: "\n").last.map(String.init) ?? "The installer failed"
             }
             checkSetup()
         }
@@ -136,22 +136,6 @@ extension AppModel {
             self.problem = nil
             world.reveal(movedAside.map { URL(fileURLWithPath: $0) })
         }
-    }
-
-    nonisolated private static func run(_ tool: String, _ arguments: [String]) -> (status: Int32, output: String) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.arguments = arguments
-        let home = URL.homeDirectory.path
-        process.environment = ProcessInfo.processInfo.environment.merging(
-            ["PATH": "\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"]) { _, new in new }
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        do { try process.run() } catch { return (1, error.localizedDescription) }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 }
 
