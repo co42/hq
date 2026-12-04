@@ -222,25 +222,21 @@ private struct ArchiveCard: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 0) {
+        HoverActions {
             Button("Unarchive", icon: .unarchive) { model.unarchiveFromWindow(match.story.id) }
                 .labelStyle(.titleAndIcon)
                 .padding(.horizontal, Space.xs)
                 .frame(height: Metric.rowAction)
+                .hoverPlate(.chip)
                 .help("Bring it back to Tasks, first in the list (⌃⌘A)")
                 .uiTestAnchor("unarchive:\(match.story.id)")
             Menu { ArchivedMenu(id: match.story.id) } label: { Label("More", icon: .more) }
-                .labelStyle(.iconOnly)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
+                .rowAction()
                 .help("More")
         }
-        .buttonStyle(.borderless)
         .kitType(.meta)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, Space.xs)
-        .surface(radius: Radius.control, lifted: true, solid: true)
     }
 
 }

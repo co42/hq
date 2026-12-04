@@ -160,8 +160,7 @@ struct WhenButton: View {
             .hoverPlate(.chip)
         case .icon:
             Button("When", icon: .later) { picking = true }
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
-                .hoverPlate(.chip)
+                .rowAction()
         }
     }
 }

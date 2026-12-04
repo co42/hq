@@ -32,18 +32,15 @@ struct FindBar: View {
                 .uiTestAnchor("find-status")
             HStack(spacing: 0) {
                 Button("Previous", icon: .findPrevious, size: Metric.iconRow) { find.previous() }
-                    .frame(width: Metric.rowAction, height: Metric.rowAction)
-                    .hoverPlate(.chip)
+                    .rowAction()
                     .help("Previous match (⇧⌘G)")
                     .disabled(find.count == 0)
                 Button("Next", icon: .findNext, size: Metric.iconRow) { find.next() }
-                    .frame(width: Metric.rowAction, height: Metric.rowAction)
-                    .hoverPlate(.chip)
+                    .rowAction()
                     .help("Next match (⌘G)")
                     .disabled(find.count == 0)
                 Button("Close", icon: .close, size: Metric.iconRow) { find.close() }
-                    .frame(width: Metric.rowAction, height: Metric.rowAction)
-                    .hoverPlate(.chip)
+                    .rowAction()
                     .keyboardShortcut(.cancelAction)
                     .help("Close the find bar (Escape)")
                     .uiTestAnchor("find-done")

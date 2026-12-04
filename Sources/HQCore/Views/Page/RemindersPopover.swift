@@ -161,30 +161,22 @@ private struct ReminderRow: View {
     private var time: String { ReminderTime.brief(notice.dueAt ?? notice.at, now: model.now) }
 
     private var actions: some View {
-        HStack(spacing: 0) {
+        HoverActions {
             Button("Done", icon: .markRead) { model.setDone(notice.id, true) }
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
-                .hoverPlate(.chip)
+                .rowAction()
                 .help("Mark it done")
                 .uiTestAnchor("reminder-done:\(notice.id.uuidString)")
             WhenButton(date: notice.dueAt, now: model.now, style: .icon, help: "Change when it comes back",
                        anchor: "reminder-when:\(notice.id.uuidString)") { model.snooze(notice.id, until: $0) }
             Button("Edit", icon: .edit, action: edit)
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
-                .hoverPlate(.chip)
+                .rowAction()
                 .help("Edit it")
             Menu { ReminderMenu(notice: notice) } label: { Label("More", icon: .more) }
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
-                .hoverPlate(.chip)
+                .rowAction()
                 .help("More")
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, Space.xs)
-        .surface(radius: Radius.control, lifted: true, solid: true)
     }
 }
 

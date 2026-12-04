@@ -87,13 +87,7 @@ private struct Row<Trailing: View>: View {
                 .kitType(pinned ? .section : .sectionTitle)
                 .foregroundStyle(open == false ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             if let count {
-                Text(count)
-                    .kitType(.meta)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Metric.pillPadding)
-                    .frame(height: Metric.chipHeight)
-                    .background(Ink.chipFill, in: Capsule())
+                CountPill(count)
                     .contentTransition(.numericText())
             }
             if let open, !pinned {
