@@ -467,21 +467,3 @@ private struct CopyButton: View {
         .uiTestAnchor(anchor)
     }
 }
-
-extension AppModel {
-    /// The PRs and issues open in the modal or under it: the poll keeps asking for them.
-    var modalGitHubURLs: [String] {
-        ([modal].compactMap(\.self) + modalStack).compactMap { if case .github(let url) = $0 { url } else { nil } }
-    }
-
-    /// Edit (⌘E) on a file: its markdown in the editor.
-    func beginFileEdit(_ id: FileItem.ID) {
-        guard let body = fileBody(id) else {
-            Task { await loadFileBody(id); if fileBody(id) != nil { beginFileEdit(id) } }
-            return
-        }
-        fileDraftBase = body
-        fileDraft = fileDraftBase
-        editingFile = id
-    }
-}

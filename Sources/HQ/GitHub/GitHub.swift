@@ -456,3 +456,10 @@ extension AppModel {
         put(item)
     }
 }
+
+extension AppModel {
+    /// The PRs and issues open in the modal or under it: the poll keeps asking for them.
+    var modalGitHubURLs: [String] {
+        ([modal].compactMap(\.self) + modalStack).compactMap { if case .github(let url) = $0 { url } else { nil } }
+    }
+}
