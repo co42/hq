@@ -82,10 +82,8 @@ nonisolated enum ClaudeRecords {
     private static let read = Mutex<(holds: Int, records: [Int32: String])>((0, [:]))
 
     /// The session each running Claude says it runs, for the commands that type into one. Returns what lets them go.
-    static func prepare(_ request: Data) -> (@Sendable () -> Void)? {
-        guard let object = try? JSONSerialization.jsonObject(with: request) as? [String: Any],
-              let name = object["command"] as? String else { return nil }
-        let args = object["args"] as? [String: String] ?? [:]
+    static func prepare(_ request: AgentRequest) -> (@Sendable () -> Void)? {
+        let name = request.command, args = request.args
         guard ["session close", "session clear"].contains(name) || (name == "session edit" && args["name"] != nil) else { return nil }
         let directory = TurnWatch.directory
         let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []

@@ -116,7 +116,7 @@ extension SelfTest {
             let linked = (shown["linked"] as? [JSONObject])?.compactMap { $0["url"] as? String }
             check("task show carries its parents, subtasks and links", parents == [task.key] && subtasks == [leaf.key]
                   && linked == ["https://github.com/acme/registry/pull/9"], "\(shown)")
-            let text = AgentCLI.human(shown)
+            let text = agentText("task show", ["task": middle.key]).text
             check("and prints them", text.contains("\nPart of: \(task.key) [") && text.contains("Subtasks (") && text.contains("\n  \(leaf.key) [")
                   && text.contains("Linked:\n  ") && text.contains("pull/9"), text)
             model.deleteTasks([middle.id])

@@ -24,7 +24,7 @@ extension AgentCommands {
                               .init(name: "limit", kind: .integer, help: "at most this many (default 50; tasks with --project, --parent or --search: all)"),
                               .init(name: "offset", kind: .integer, help: "skip this many, for the next page")],
                      example: "hq ls tasks --parent T-12",
-                     output: "{<kind>: [item], total, nextOffset (when cut)}; a task {id, title, status, project, parent, tags, links, sessions, state, flow, blocked, blockedBy, after}, a session {id, name, state, since, cwd, branch, tasks, role, parent, links, model, effort, context, thisSession, depth (--tree)}, a file {name, title, path, modified, tasks}, a reminder {id, state, kind, text, at, due, when, read, source, links}, a role {name, color, line, builtin, changed, sessions}",
+                     output: "{<kind>: [item], total, nextOffset (when cut)}; an item: a task, an archived story {id, title, status, project, tags, flow, archived, tasks, found}, a session and its depth (--tree), a pr, a file, an artifact, a project, a reminder or a role",
                      readOnly: true) { args, model in try listCommand(args, model) },
     ]
 
@@ -39,7 +39,7 @@ extension AgentCommands {
         return start
     }
 
-    static func contextCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func contextCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let session: SessionItem
         if let ref = args.string("session") {
             session = try AgentCommands.session(ref, model, for: "--session")
@@ -104,13 +104,13 @@ extension AgentCommands {
                                 "files": files.prefix(10).map(\.agentJSON), "artifacts": artifacts.prefix(10).map(\.agentJSON),
                                 "sessions": others.map { $0.agentJSON(model) }]
         json.merge(team.json) { _, new in new }
-        return json
+        return AgentResult(said: json)
     }
 
     /// What `hq ls` lists.
     static let listKinds = ["sessions", "tasks", "prs", "files", "artifacts", "projects", "reminders", "roles"]
 
-    static func listCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func listCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let kind = args.string("kind") ?? "sessions"
         guard listKinds.contains(kind) else {
             let hint = kind == "folders" ? " (a project has the folder: hq ls projects)" : ""
@@ -199,9 +199,16 @@ extension AgentCommands {
         }
         let limit = try args.int("limit", default: narrowed ? Int.max : 50)
         let offset = try args.int("offset", default: 0)
-        let page = items.dropFirst(offset).prefix(limit)
-        var result: JSONObject = [kind: Array(page), "total": items.count]
-        if offset + page.count < items.count { result["nextOffset"] = offset + page.count }
-        return result
+        let line: @MainActor (JSONObject) -> String = switch kind {
+        case "sessions": AgentText.session
+        case "tasks": AgentText.task
+        case "prs": AgentText.pullRequest
+        case "files": AgentText.file
+        case "artifacts": AgentText.artifact
+        case "reminders": AgentText.notice
+        case "roles": { AgentText.role($0) }
+        default: AgentText.fields
+        }
+        return .list(kind, Array(items.dropFirst(offset).prefix(limit)), total: items.count, offset: offset, line: line)
     }
 }

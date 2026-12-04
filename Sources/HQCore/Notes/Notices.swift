@@ -1,4 +1,5 @@
 import AppKit
+import HQFiles
 import HQKit
 import UniformTypeIdentifiers
 import UserNotifications
@@ -89,49 +90,46 @@ extension AppModel {
 
     /// Read or not, done or not. The Reminders popover's selection goes on to the next row.
     func setDone(_ id: Notice.ID, _ done: Bool, by: String = "the reminders") {
-        guard let index = notices.firstIndex(where: { $0.id == id }), (notices[index].readAt != nil) != done else { return }
-        let before = notices[index]
+        guard let before = notices.first(where: { $0.id == id }), (before.readAt != nil) != done else { return }
         if done, before.kind == .session {
             AppLog.write("ping read by \(by): \(noticeLogName(before))", to: "notices.log")
         }
-        notices[index].readAt = done ? .now : nil
-        // Dealt with before its time: it doesn't come back.
-        if done { notices[index].dueAt = nil }
         let name = before.kind == .reminder ? (done ? "Complete Reminder" : "Uncomplete Reminder") : (done ? "Mark Read" : "Mark Unread")
-        registerUndo(name) { model in
-            if let index = model.notices.firstIndex(where: { $0.id == id }) { model.notices[index] = before }
+        changeNotice(id, name) { notice in
+            notice.readAt = done ? .now : nil
+            // Dealt with before its time: it doesn't come back.
+            if done { notice.dueAt = nil }
         }
         scheduleDue()
     }
 
     /// When on a reminder: away until `date`, then due again.
     func snooze(_ id: Notice.ID, until date: Date) {
-        guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
-        let before = notices[index]
-        notices[index].dueAt = date
-        notices[index].readAt = nil
-        registerUndo("Later") { model in
-            if let index = model.notices.firstIndex(where: { $0.id == id }) { model.notices[index] = before }
+        changeNotice(id, "Later") { notice in
+            notice.dueAt = date
+            notice.readAt = nil
         }
         scheduleDue()
     }
 
     /// A reminder's words and time. No time, or one that has passed: it's due now.
     func editReminder(_ id: Notice.ID, text: String, due: Date?) {
-        guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
-        let before = notices[index]
-        notices[index].text = text
-        notices[index].readAt = nil
-        if let due, due > .now {
-            notices[index].dueAt = due
-        } else if notices[index].dueAt != nil {
-            notices[index].dueAt = nil
-            notices[index].at = .now
-        }
-        registerUndo("Edit Reminder") { model in
-            if let index = model.notices.firstIndex(where: { $0.id == id }) { model.notices[index] = before }
+        changeNotice(id, "Edit Reminder") { notice in
+            notice.text = text
+            notice.readAt = nil
+            if let due, due > .now {
+                notice.dueAt = due
+            } else if notice.dueAt != nil {
+                notice.dueAt = nil
+                notice.at = .now
+            }
         }
         scheduleDue()
+    }
+
+    /// The user's edit of one reminder or ping, one Undo step.
+    func changeNotice(_ id: Notice.ID, _ action: String, _ change: (inout Notice) -> Void) {
+        edit(\.notices, id, action, change)
     }
 
     func removeNotice(_ id: Notice.ID) {
@@ -168,15 +166,19 @@ extension AppModel {
     static let noticesFile = "reminders.json"
 
     func loadNotices() {
-        let url = Store.directory.appending(path: Self.noticesFile)
         // No file: nothing yet. A file that doesn't decode, whole or a row of it, goes aside before HQ saves over it.
-        if let data = try? Data(contentsOf: url) { // io: ok HQ's own file, once at launch
-            let store = try? Self.noticeDecoder.decode(NoticeStore.self, from: data)
-            if store == nil || store?.dropped ?? 0 > 0 {
-                if let aside = Store.moveAside(url) { movedAside.append(aside.path) }
-                problem = .movedAside
-            }
-            if let store { noticeStore = store }
+        var aside: URL?
+        switch storage.reminders.read() {
+        case .missing: break
+        case .read(let store):
+            if store.dropped > 0 { aside = JSONFile<NoticeStore>.moveAside(storage.reminders.url) }
+            noticeStore = store
+        case .unreadable(let moved, _): aside = moved
+        }
+        if let aside {
+            AppLog.write("moved \(Self.noticesFile) aside to \(aside.lastPathComponent): HQ couldn't read all of it", to: "store.log")
+            movedAside.append(aside.path)
+            problem = .movedAside
         }
         // Read pings and done reminders go after two weeks.
         let cutoff = Date.now.addingTimeInterval(-14 * 86_400)
@@ -187,26 +189,9 @@ extension AppModel {
         fireDue()
     }
 
-    func saveNoticesSoon() {
-        guard noticeSave == nil else { return }
-        noticeSave = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
-            guard let self else { return }
-            self.noticeSave = nil
-            self.saveNoticesNow()
-        }
-    }
-
-    /// Writes `reminders.json` now: a second after a change, and at quit.
+    /// At quit: `reminders.json` as it is, written with the rest (`Storage.flush`).
     func saveNoticesNow() {
-        noticeSave?.cancel()
-        noticeSave = nil
-        let url = Store.directory.appending(path: Self.noticesFile)
-        do {
-            try Self.noticeEncoder.encode(noticeStore).write(to: url, options: .atomic)
-        } catch {
-            AppLog.write("couldn't save the reminders: \(error.localizedDescription)", to: "store.log")
-        }
+        storage.reminders.save(noticeStore)
     }
 
     nonisolated static let noticeEncoder: JSONEncoder = {

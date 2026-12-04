@@ -42,8 +42,6 @@ extension AppModel {
 struct ExpandedBlockView: View {
     let block: ExpandedBlock
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
-    @State private var diagram: MermaidRenderer.Result?
 
     var body: some View {
         Group {
@@ -52,17 +50,18 @@ struct ExpandedBlockView: View {
                 ExpandedTable(layout: layout)
                     .uiTestAnchor("expanded-table")
             case .diagram(let source):
-                switch MermaidRenderer.shared.cached(source, dark: scheme == .dark) ?? diagram {
-                case .image(let image):
-                    ExpandedDiagram(image: image, zoom: model.diagramZoom)
-                        .uiTestAnchor("expanded-diagram")
-                case .failed(let message):
-                    Text("Couldn’t draw this diagram: \(message)").kitType(.secondary).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                case nil:
-                    LoadingLine(title: "Drawing the diagram…")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .task(id: "\(scheme)\n\(source)") { diagram = await MermaidRenderer.shared.render(source, dark: scheme == .dark) }
+                MermaidResult(source: source) { result in
+                    switch result {
+                    case .image(let image):
+                        ExpandedDiagram(image: image, zoom: model.diagramZoom)
+                            .uiTestAnchor("expanded-diagram")
+                    case .failed(let message):
+                        Text("Couldn’t draw this diagram: \(message)").kitType(.secondary).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    case nil:
+                        LoadingLine(title: "Drawing the diagram…")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
             case .image(let image):
                 ExpandedDiagram(image: image, zoom: model.diagramZoom)

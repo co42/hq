@@ -7,40 +7,21 @@ import HQKit
 
 typealias JSONObject = [String: Any]
 
-/// One thing an agent can do. Names are "<noun> <verb>": "task add".
+/// One thing an agent can do: its spec (HQKit), which the CLI and its help read, and what it does in the app.
+@dynamicMemberLookup
 struct AgentCommand {
-    struct Param {
-        enum Kind: String { case string, integer, boolean }
-        var name: String
-        var kind: Kind = .string
-        var required = false
-        /// Given without its --name, right after the command: `task show T-12`.
-        var positional = false
-        /// Comma-separated: given twice, the values join.
-        var list = false
-        /// The values it takes, when they are few: `hq help --json` gives them as its `enum`.
-        var values: [String] = []
-        /// Taken only with these values of the command's first positional: `ls`'s `--search` with `tasks`.
-        var onlyWith: [String] = []
-        var help: String
+    typealias Param = CommandSpec.Param
+    var spec: CommandSpec
+    var run: (Args, AppModel) throws -> AgentResult
+
+    init(name: String, summary: String, params: [Param] = [], example: String, output: String = "", readOnly: Bool = false,
+         destructive: Bool = false, internal: Bool = false, run: @escaping (Args, AppModel) throws -> AgentResult) {
+        spec = CommandSpec(name: name, summary: summary, params: params, example: example, output: output, readOnly: readOnly,
+                           destructive: destructive, internal: `internal`)
+        self.run = run
     }
 
-    var name: String
-    var summary: String
-    var params: [Param] = []
-    var example: String
-    /// The shape of its `--json` result, for `hq help <command>`.
-    var output = ""
-    /// Only reads. Agents may run it without asking.
-    var readOnly = false
-    /// Removes data or cannot be undone. Without --yes it only reports what it would do.
-    var destructive = false
-    var run: (Args, AppModel) throws -> Any
-
-    /// A key a request may carry: a param, --yes when destructive, and the session and folder the CLI adds.
-    func takes(_ key: String) -> Bool {
-        params.contains { $0.name == key } || (destructive && key == "yes") || key == AgentCommands.sessionArg || key == AgentCommands.cwdArg
-    }
+    subscript<Value>(dynamicMember path: KeyPath<CommandSpec, Value>) -> Value { spec[keyPath: path] }
 }
 
 /// The values a command was called with, checked against its params.
@@ -81,10 +62,29 @@ struct Args {
     var confirmed: Bool { (try? bool("yes")) == true }
 }
 
+/// One line on the socket, `{"command": "task add", "args": {"title": "Dedup"}}`, read once where it arrives.
+nonisolated struct AgentRequest: Sendable {
+    var command: String
+    var args: [String: String]
+
+    init(command: String, args: [String: String] = [:]) {
+        self.command = command
+        self.args = args
+    }
+
+    /// Nil when it isn't one.
+    init?(_ data: Data) {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let command = object["command"] as? String else { return nil }
+        self.init(command: command, args: object["args"] as? [String: String] ?? [:])
+    }
+
+    var data: Data { JSON.data(["command": command, "args": args]) }
+}
+
 /// What a request reads from disk on the socket's thread before it runs on the main actor: the Archive (T-471) and
 /// Claude's records (T-979). Returns what lets them go once the reply is sent.
 nonisolated enum AgentPrepare {
-    static func run(_ request: Data) -> (@Sendable () -> Void)? {
+    static func run(_ request: AgentRequest) -> (@Sendable () -> Void)? {
         let archive = AgentArchive.prepare(request), records = ClaudeRecords.prepare(request)
         guard archive != nil || records != nil else { return nil }
         return { archive?(); records?() }
@@ -106,20 +106,20 @@ enum AgentRouter {
 
     static func afterward(_ check: @escaping () -> Void) { checks.append(check) }
 
-    /// A request is {"command": "task add", "args": {"title": "Dedup"}}.
-    static func handle(_ request: Data) -> Data {
+    /// Runs one request; nil, a line that isn't one, is refused.
+    static func handle(_ request: AgentRequest?) -> Data {
         var reply: JSONObject
         warnings = []
         checks = []
         do {
-            guard let object = try JSONSerialization.jsonObject(with: request) as? JSONObject,
-                  let name = object["command"] as? String else { throw AgentError.usage("bad request") }
+            guard let request else { throw AgentError.usage("bad request") }
+            let name = request.command
             guard let command = AgentCommands.all.first(where: { $0.name == name }) else {
                 throw AgentError.outdated("HQ \(AgentVersion.atLaunch) has no command \"\(name)\": this hq is newer than the HQ that runs. Ask the user to restart HQ")
             }
-            let values = object["args"] as? [String: String] ?? [:]
+            let values = request.args
             // The CLI checked them against its own table: one this HQ doesn't know comes from a newer hq.
-            if let unknown = values.keys.sorted().first(where: { !command.takes($0) }) {
+            if let unknown = values.keys.sorted().first(where: { !command.spec.takes($0) }) {
                 throw AgentError.outdated("HQ \(AgentVersion.atLaunch) has no --\(unknown) for \(name): this hq is newer than the HQ that runs. Ask the user to restart HQ")
             }
             guard let model else { throw AgentError.unavailable("the app is still starting. Try again") }
@@ -129,13 +129,16 @@ enum AgentRouter {
             // would undo them along with their own.
             model.undoManager?.disableUndoRegistration()
             // What Claude changes turns blue for the user; reads change nothing.
-            model.actor = command.readOnly || name == "hook" ? nil : (args.string(AgentCommands.sessionArg) ?? "claude")
+            let changes = !command.readOnly && !command.internal
+            model.actor = changes ? (args.string(AgentCommands.sessionArg) ?? "claude") : nil
             defer {
                 model.actor = nil
                 model.undoManager?.enableUndoRegistration()
             }
-            let before = command.readOnly || name == "hook" ? nil : model.tasks
-            reply = ["ok": true, "result": try command.run(args, model)]
+            let before = changes ? model.tasks : nil
+            let result = try command.run(args, model)
+            reply = ["ok": true, "result": result.json, "text": result.text]
+            if let keys = result.keys { reply["keys"] = keys }
             for check in checks { check() }
             if let before {
                 TaskEditLog.shared.record(command: name, session: args.string(AgentCommands.sessionArg), before: before, after: model.tasks)

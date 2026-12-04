@@ -83,12 +83,13 @@ extension SelfTest {
               && (context["team"] as? [JSONObject])?.contains { $0["id"] as? String == worker && $0["closed"] as? Bool == true && $0["closedAt"] != nil } == true, text)
 
         // ls sessions --tree --all: closed ones in their teams; without --all, not there.
-        let all = agent("ls", ["kind": "sessions", "tree": "true", "all": "true"])
+        let allReply = agentReply("ls", ["kind": "sessions", "tree": "true", "all": "true"])
+        let all = allReply["result"] as? JSONObject ?? [:]
         let rows = (all["sessions"] as? [JSONObject] ?? []).map { ($0["id"] as? String ?? "", $0["depth"] as? Int ?? -1) }
         let at = rows.firstIndex { $0.0 == lead }
         check("ls sessions --tree --all shows closed ones in their teams, marked closed",
               at.map { rows.indices.contains($0 + 2) && rows[$0 + 1] == (worker, 1) && rows[$0 + 2] == (helper, 2) } == true
-              && AgentCLI.human(all).contains("\n  \(worker.prefix(8)) [closed] Life worker · Worker"), "\(rows.filter { $0.0.hasPrefix("c1") })")
+              && (allReply["text"] as? String ?? "").contains("\n  \(worker.prefix(8)) [closed] Life worker · Worker"), "\(rows.filter { $0.0.hasPrefix("c1") })")
         let open = (agent("ls", ["kind": "sessions", "tree": "true"])["sessions"] as? [JSONObject] ?? []).compactMap { $0["id"] as? String }
         check("and without --all, only the open ones", !open.contains(worker) && open.contains(asking))
 

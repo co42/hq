@@ -10,15 +10,20 @@ import HQKit
 nonisolated enum AgentSocket {
     /// Nothing listens on the socket: HQ isn't running.
     static let notRunning = "not running"
+    /// What a request reads off the main thread before it runs, and what lets it go after.
+    typealias Prepare = @Sendable (AgentRequest) -> (@Sendable () -> Void)?
+    /// Runs a request on the main actor; nil, a line that isn't one.
+    typealias Handle = @MainActor @Sendable (AgentRequest?) -> Data
 
-    static var path: String {
+    /// Where this process finds the socket, its folder made once.
+    static let path: String = {
         let env = ProcessInfo.processInfo.environment
         if let path = env["APP_AGENT_SOCKET"], !path.isEmpty { return path }
         if let store = env["APP_STORE"], !store.isEmpty { return store + ".sock" }
         let dir = URL.applicationSupportDirectory.appending(path: "HQ", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appending(path: "agent.sock").path
-    }
+    }()
 
     static func address(_ path: String) throws -> sockaddr_un {
         var address = sockaddr_un()
@@ -40,8 +45,7 @@ nonisolated enum AgentSocket {
     /// request's own thread, for what it reads off the main thread (the Archive), and returns what lets it go; `handle`
     /// then runs on the main actor. The socket is watched: gone, or replaced by one nobody answers on, it's bound again.
     @discardableResult
-    static func listen(prepare: @escaping @Sendable (Data) -> (@Sendable () -> Void)? = { _ in nil },
-                       handle: @escaping @MainActor @Sendable (Data) -> Data) -> Bool {
+    static func listen(prepare: @escaping Prepare = { _ in nil }, handle: @escaping Handle) -> Bool {
         // The build that runs, fixed now: `hq` compares it with its own.
         _ = (AgentVersion.atLaunch, AgentVersion.launchedAt)
         let path = self.path
@@ -56,7 +60,7 @@ nonisolated enum AgentSocket {
 
     /// The version of the HQ that answers `status` on `path` within a second, if one does.
     static func answer(on path: String) -> String? {
-        guard let reply = try? exchange(JSON.data(["command": "status", "args": [String: String]()]), timeout: 1, path: path),
+        guard let reply = try? exchange(AgentRequest(command: "status").data, timeout: 1, path: path),
               let object = try? JSONSerialization.jsonObject(with: reply) as? JSONObject,
               let result = object["result"] as? JSONObject else { return nil }
         return result["version"] as? String ?? "an HQ"
@@ -66,8 +70,7 @@ nonisolated enum AgentSocket {
     nonisolated(unsafe) private static var server: Int32 = -1
 
     /// Binds `path` afresh and accepts on it; the bound file's inode, nil when it couldn't.
-    private static func bind(_ path: String, prepare: @escaping @Sendable (Data) -> (@Sendable () -> Void)?,
-                             handle: @escaping @MainActor @Sendable (Data) -> Data) -> ino_t? {
+    private static func bind(_ path: String, prepare: @escaping Prepare, handle: @escaping Handle) -> ino_t? {
         unlink(path)
         let fresh = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fresh >= 0, var address = try? address(path) else { return nil }
@@ -99,8 +102,7 @@ nonisolated enum AgentSocket {
 
     /// Every 5 s: the socket file gone, or another in its place that nobody answers on, is bound again; one another HQ
     /// answers on stays its own, said once.
-    private static func watch(_ path: String, inode: ino_t, prepare: @escaping @Sendable (Data) -> (@Sendable () -> Void)?,
-                              handle: @escaping @MainActor @Sendable (Data) -> Data) {
+    private static func watch(_ path: String, inode: ino_t, prepare: @escaping Prepare, handle: @escaping Handle) {
         var inode = inode
         var told = false
         while true {
@@ -125,12 +127,11 @@ nonisolated enum AgentSocket {
         DispatchQueue.main.async { MainActor.assumeIsolated { AppLog.write(line, to: "sessions.log") } }
     }
 
-    private static func serve(_ client: Int32, prepare: @Sendable (Data) -> (@Sendable () -> Void)?,
-                              handle: @escaping @MainActor @Sendable (Data) -> Data) {
-        var timeout = timeval(tv_sec: 5, tv_usec: 0)
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-        let request = readLine(client)
-        let done = prepare(request)
+    private static func serve(_ client: Int32, prepare: Prepare, handle: @escaping Handle) {
+        timeouts(client, receive: 5)
+        var lines = LineReader(socket: client)
+        let request = lines.next().flatMap(AgentRequest.init)
+        let done = request.flatMap(prepare)
         defer { done?() }
         // `hq hook --answer`: its wait is claimed on the main thread with the reply, before any answer can come.
         let (reply, claimed) = DispatchQueue.main.sync {
@@ -177,11 +178,6 @@ nonisolated enum AgentSocket {
     /// How long `send` waits for an HQ it started to listen.
     static let launchWait: TimeInterval = 10
 
-    /// One try, no launch, short timeouts: for `hq hook`.
-    static func sendOnce(_ request: Data, timeout seconds: Int) throws -> Data {
-        try exchange(request, timeout: seconds)
-    }
-
     /// What a hook waiting on HQ got.
     enum Waited {
         /// The decision to print for Claude Code.
@@ -194,27 +190,17 @@ nonisolated enum AgentSocket {
 
     /// `hq hook --answer`: the reply within `first` seconds, then, when it says to wait, the answer with no timeout.
     static func waitForAnswer(_ request: Data, first seconds: Int) throws -> Waited {
-        let client = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard client >= 0 else { throw AgentError.unavailable("no socket") }
+        let client = try connect(path, timeout: seconds)
         defer { close(client) }
-        var address = try address(path)
-        let connected = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(client, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        guard connected == 0 else { throw AgentError.unavailable(notRunning) }
-        var timeout = timeval(tv_sec: seconds, tv_usec: 0)
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         write(client, request + Data("\n".utf8))
         var lines = LineReader(socket: client)
         guard let first = lines.next(), PromptWaits.waitID(in: first) != nil else { return .nothing }
-        var forever = timeval(tv_sec: 0, tv_usec: 0)
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &forever, socklen_t(MemoryLayout<timeval>.size))
+        timeouts(client, receive: 0)
         guard let answer = lines.next() else { return .nothing }
         return answer.isEmpty ? .handedOver : .answer(answer)
     }
 
-    /// Lines from a socket, keeping what came after a line for the next.
+    /// Lines from a socket, keeping what came after a line for the next; at its end, what's left without a newline.
     private struct LineReader {
         let socket: Int32
         var pending = Data()
@@ -228,26 +214,22 @@ nonisolated enum AgentSocket {
                     return Data(line)
                 }
                 let count = read(socket, &buffer, buffer.count)
-                if count <= 0 { return nil }
+                if count <= 0 {
+                    defer { pending = Data() }
+                    return pending.isEmpty ? nil : pending
+                }
                 pending.append(buffer, count: count)
             }
         }
     }
 
-    private static func exchange(_ request: Data, timeout seconds: Int = 30, path: String = path) throws -> Data {
-        let client = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard client >= 0 else { throw AgentError.unavailable("no socket") }
+    /// One request and its reply line, no launch; `hq hook` gives it a second.
+    static func exchange(_ request: Data, timeout seconds: Int = 30, path: String = path) throws -> Data {
+        let client = try connect(path, timeout: seconds)
         defer { close(client) }
-        var address = try address(path)
-        let connected = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(client, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        guard connected == 0 else { throw AgentError.unavailable(notRunning) }
-        var timeout = timeval(tv_sec: seconds, tv_usec: 0)
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         write(client, request + Data("\n".utf8))
-        let reply = readLine(client)
+        var lines = LineReader(socket: client)
+        let reply = lines.next() ?? Data()
         guard !reply.isEmpty else {
             throw AgentError.unavailable("HQ took the request but sent no answer within \(seconds) s: it may be busy. `hq status` says whether it answers")
         }
@@ -280,16 +262,29 @@ nonisolated enum AgentSocket {
 
     // MARK: Bytes
 
-    private static func readLine(_ socket: Int32) -> Data {
-        var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 65_536)
-        while true {
-            let count = read(socket, &buffer, buffer.count)
-            if count <= 0 { break }
-            data.append(buffer, count: count)
-            if buffer[count - 1] == UInt8(ascii: "\n") { break }
+    /// A socket connected to `path`, reads and writes timing out after `seconds`; nothing listening is `notRunning`.
+    private static func connect(_ path: String, timeout seconds: Int) throws -> Int32 {
+        let client = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard client >= 0 else { throw AgentError.unavailable("no socket") }
+        var address = try address(path)
+        let connected = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(client, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
-        return data
+        guard connected == 0 else {
+            close(client)
+            throw AgentError.unavailable(notRunning)
+        }
+        timeouts(client, receive: seconds, send: seconds)
+        return client
+    }
+
+    /// A socket's read and write timeouts, in seconds; 0 waits forever.
+    private static func timeouts(_ socket: Int32, receive: Int, send: Int? = nil) {
+        var time = timeval(tv_sec: receive, tv_usec: 0)
+        setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &time, socklen_t(MemoryLayout<timeval>.size))
+        guard let send else { return }
+        time = timeval(tv_sec: send, tv_usec: 0)
+        setsockopt(socket, SOL_SOCKET, SO_SNDTIMEO, &time, socklen_t(MemoryLayout<timeval>.size))
     }
 
     private static func write(_ socket: Int32, _ data: Data) {

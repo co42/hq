@@ -33,3 +33,14 @@ results_verdict() {
     END { if (!n) { print label " FAIL no check judged"; exit 1 }
           printf "%s %s%d checks%s\n", label, f ? "FAIL " f " of " : "PASS ", n, s ? ", " s " skipped" : ""; exit f > 0 }' $2
 }
+
+# copy_store <store>: copies of your HQ's store for a test copy's, in <store>.d: its JSON files, and v21's HQ.store at <store>
+# while there's no sessions.json yet, which the test copy imports.
+copy_store() {
+  local support="$HOME/Library/Application Support/HQ" file
+  mkdir -p $1.d
+  for file in sessions.json artifacts.json seen.json reminders.json github.json; do
+    [[ -f $support/$file ]] && cp $support/$file $1.d/
+  done
+  [[ -f $support/sessions.json ]] || sqlite3 $support/HQ.store ".backup $1"
+}

@@ -12,6 +12,7 @@ extension SelfTest {
             case fields([String: Any])                                              // result fields, equal as JSON
             case reply((JSONObject) -> Bool)
             case text((String) -> Bool)                                             // what hq prints
+            case printed((JSONObject, String) -> Bool)                              // the result and what hq prints
             case parsed([String: String])                                           // what argv parses to
         }
         var name: String
@@ -64,8 +65,11 @@ extension SelfTest {
             return (error == nil && values.allSatisfy { (result[$0.key] as? NSObject)?.isEqual($0.value) == true }, error == nil ? shown : seen)
         case .reply(let judge): return (judge(result), seen)
         case .text(let judge):
-            let text = AgentCLI.human(result)
+            let text = reply["text"] as? String ?? ""
             return (judge(text), text)
+        case .printed(let judge):
+            let text = reply["text"] as? String ?? ""
+            return (judge(result, text), "\(result) · \(text)")
         case .parsed: return (false, "a parse row without argv")
         }
     }
@@ -73,7 +77,7 @@ extension SelfTest {
     private static func parsed(_ row: CLIRow, _ argv: [String]) -> (Bool, String) {
         guard let command = AgentCommands.all.first(where: { $0.name == row.command }) else { return (false, "no command \(row.command)") }
         do {
-            let values = try AgentCLI.parse(argv, for: command).values
+            let values = try command.spec.parse(argv).values
             guard case .parsed(let want) = row.expect else { return (false, "parsed: \(values)") }
             return (want.allSatisfy { values[$0.key] == $0.value }, "\(values)")
         } catch {

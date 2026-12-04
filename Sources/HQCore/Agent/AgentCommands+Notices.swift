@@ -19,11 +19,10 @@ extension AgentCommands {
                               .init(name: "task", list: true, help: "T-12: the task it is about, the same as --link T-12")],
                      example: "hq remind \"Check the canary\" --at \"in 2h\" --task T-12", output: noticeOutput) { args, model in
             let text = try args.required("text").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { throw AgentError.usage("say what to remember") }
             let due = try remindTime(args.required("at"))
             let links = try linked(args, model) ?? []
             let row = model.remind(text, at: due, source: args.caller(model)?.id, links: links)
-            return model.noticeJSON(row)
+            return .notice(model.noticeJSON(row))
         },
         AgentCommand(name: "reminder done", summary: "Mark a reminder this session set done: it no longer needs the user. A ping that no longer holds ends with hq ping --clear.",
                      params: [.init(name: "id", required: true, positional: true, help: "its id from hq remind or hq ls reminders; its first 8 characters do"),
@@ -37,16 +36,16 @@ extension AgentCommands {
 
     /// A notification by its id or the id's first characters, when this session sent or set it, or the user named it
     /// (--not-mine). From a terminal, or a session HQ doesn't know, anything goes.
-    private static func reminderDone(_ args: Args, _ model: AppModel) throws -> Any {
+    private static func reminderDone(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let row = try ownNotice(args, model)
         model.setDone(row.id, true, by: "hq reminder done")
-        return model.noticeJSON(model.notices.first { $0.id == row.id } ?? row)
+        return .notice(model.noticeJSON(model.notices.first { $0.id == row.id } ?? row))
     }
 
-    private static func reminderDelete(_ args: Args, _ model: AppModel) throws -> Any {
+    private static func reminderDelete(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let row = try ownNotice(args, model)
         model.removeNotice(row.id)
-        return ["deleted": row.id.uuidString, "text": row.text] as JSONObject
+        return AgentResult(said: ["deleted": row.id.uuidString, "text": row.text])
     }
 
     private static func ownNotice(_ args: Args, _ model: AppModel) throws -> Notice {
@@ -74,13 +73,13 @@ extension AgentCommands {
     }
 
     /// `hq ping` (T-893): this session waits on the user, its ping on it until they look; `--clear` ends it.
-    private static func ping(_ args: Args, _ model: AppModel) throws -> Any {
+    private static func ping(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let session = args.caller(model)?.id
         if try args.bool("clear") == true {
             guard let session else { throw AgentError.usage("--clear ends this session's ping: run it from a Claude session") }
             let cleared = model.unreadPings(of: session).count
             model.readPings(of: session, by: "hq ping --clear")
-            return ["cleared": cleared] as JSONObject
+            return .fields(["cleared": cleared])
         }
         let text = (args.string("text") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw AgentError.usage("say what is ready and what the user should do") }
@@ -96,7 +95,7 @@ extension AgentCommands {
         if !model.projectFilter.shows(key) {
             AgentRouter.warn("\(model.projectName(ofKey: key)) is hidden in HQ's Projects menu: the user sees this once they show it")
         }
-        return model.noticeJSON(row)
+        return .notice(model.noticeJSON(row))
     }
 
     /// A notification's `--link` and `--task`, as selection keys; nil when neither is given.

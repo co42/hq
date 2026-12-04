@@ -33,7 +33,7 @@ final class AppModel {
             lookupCache = nil
             if keepsStructure { keepsStructure = false } else { sessionsStructure += 1 }
             syncMenuSoon()
-            saveSessionsSoon()
+            storage.save(sessions: sessions)
             holdAwakeWhileWorking()
         }
     }
@@ -51,8 +51,8 @@ final class AppModel {
     var files: [FileItem] = [] { didSet { outputsCache = nil; lookupCache = nil; persistFiles(from: oldValue) } }
     /// The roles a session can start with: notes in <vault>/hq/roles/, Leader and Worker first.
     var roles: [RoleItem] = [] { didSet { if roles.map(\.name) != oldValue.map(\.name) { syncMenu() } } }
-    /// Pages Claude published, captured from its hooks. Saved at once.
-    var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; if artifacts != oldValue { storage?.save(artifacts) } } }
+    /// Pages Claude published, captured from its hooks. Saved a second after a change.
+    var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; if artifacts != oldValue { storage.save(artifacts: artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
     var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; githubIndex = nil; syncMenuSoon() } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
@@ -67,9 +67,9 @@ final class AppModel {
     var slackError: String?
 
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
-    var seen: [SeenKey: Date] = [:] { didSet { saveAttentionSoon(); syncMenuSoon() } }
+    var seen: [SeenKey: Date] = [:] { didSet { storage.save(seen: seen); syncMenuSoon() } }
     /// The pings and reminders, and what HQ remembers of them (`reminders.json`).
-    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; applyPings(); saveNoticesSoon(); syncMenuSoon() } }
+    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; applyPings(); storage.reminders.save(noticeStore); syncMenuSoon() } }
     var notices: [Notice] {
         get { noticeStore.notices }
         set { noticeStore.notices = newValue }
@@ -423,7 +423,7 @@ final class AppModel {
     @ObservationIgnored private var clock: AnyCancellable?
     /// Held while a session works: macOS doesn't nap HQ, so its commands and hooks are answered with the screen locked (T-1033).
     @ObservationIgnored private(set) var workActivity: NSObjectProtocol?
-    @ObservationIgnored let storage: Storage?
+    @ObservationIgnored let storage = Storage()
     @ObservationIgnored var exitWatchers: [Int32: DispatchSourceProcess] = [:]
     /// Close Session's terminals, by their Claude's pid: they close when it exits.
     @ObservationIgnored var closingTerminals: [Int32: String] = [:]
@@ -443,9 +443,6 @@ final class AppModel {
     @ObservationIgnored var heldTools: [String: SessionItem.HeldTool] = [:]
     /// Sessions whose transcript changed, read again in a moment.
     @ObservationIgnored var titleReads: Set<String> = []
-    @ObservationIgnored var sessionSave: Task<Void, Never>?
-    @ObservationIgnored var attentionSave: Task<Void, Never>?
-    @ObservationIgnored var noticeSave: Task<Void, Never>?
     /// Wakes when the next reminder or row put Later is due.
     @ObservationIgnored var dueTimer: Task<Void, Never>?
     @ObservationIgnored let bannerDelegate = BannerDelegate()
@@ -540,19 +537,14 @@ final class AppModel {
     init() {
         // The faces' style, read before any face is drawn.
         FaceChoice.style = Look.shared.faces
-        do {
-            storage = try Storage(url: Store.url)
-        } catch {
-            // A store that doesn't open goes aside and HQ starts on a fresh one: hooks rebuild the sessions.
-            AppLog.write("couldn't open the store: \(error)", to: "store.log")
-            if let aside = Store.moveAside(Store.url) { movedAside.append(aside.path) }
-            storage = try? Storage(url: Store.url)
+        let stored = storage.load()
+        sessions = stored.sessions
+        artifacts = stored.artifacts
+        seen = stored.seen
+        if !stored.aside.isEmpty {
+            movedAside += stored.aside
             problem = .movedAside
         }
-        sessions = storage?.sessions() ?? []
-        artifacts = storage?.artifacts() ?? []
-        seen = storage?.seen() ?? [:]
-        storage?.pruneHistoryRegularly()
         TaskEditLog.shared.load()
         loadNotices()
         // A test run starts on its own empty preferences (Prefs): zoom 1, nothing folded.

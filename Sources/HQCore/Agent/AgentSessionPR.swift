@@ -3,23 +3,23 @@ import HQKit
 
 // A session linked to a PR from the shell (T-951): `session link`, `session unlink`, `session new --pr`.
 extension AgentCommands {
-    static func linkSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func linkSessionCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let url = try pullRequest(args.required("url"), option: "<url>")
         let session = try sessionForPR(args, model, "link")
         let short = session.id.prefix(8)
         var json = session.agentJSON(model)
         if session.links.contains(url) {
             json["note"] = "Nothing changed: “\(session.name)” (\(short)) is linked to \(url) already"
-            return json
+            return .session(json)
         }
         model.link(pullRequest: url, session: session.id)
         if model.githubItem(url) == nil { model.pollGitHubSoon() }
         json = model.session(session.id)?.agentJSON(model) ?? json
         json["note"] = "Linked “\(session.name)” (\(short)) to \(url): its face shows on the PR's row"
-        return json
+        return .session(json)
     }
 
-    static func unlinkSessionCommand(_ args: Args, _ model: AppModel) throws -> Any {
+    static func unlinkSessionCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         let url = try pullRequest(args.required("url"), option: "<url>")
         let session = try sessionForPR(args, model, "unlink")
         let short = session.id.prefix(8)
@@ -31,7 +31,7 @@ extension AgentCommands {
         model.unlink(pullRequest: url, session: session.id)
         var json = model.session(session.id)?.agentJSON(model) ?? session.agentJSON(model)
         json["note"] = "Unlinked “\(session.name)” (\(short)) from \(url)"
-        return json
+        return .session(json)
     }
 
     /// A PR's address from what the user or a session gave; an issue, another site or a typo is refused, saying why.

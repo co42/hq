@@ -123,14 +123,14 @@ extension UITest {
                     editor.string.hasSuffix("\n") && wrong.isEmpty, wrong.joined(separator: "; "))
     }
 
-    /// The box holds the whole text view, unscrolled, with no scroller: else what is wrong.
+    /// The box holds the whole text view, unscrolled, with no scroller while its text fits (T-1045): else what is wrong.
     private static func fits(_ editor: NSTextView, _ box: NSScrollView, _ step: String) -> [String] {
         var wrong: [String] = []
         let shown = box.contentView.bounds
         if abs(shown.height - editor.frame.height) > 0.5 { wrong.append("\(step): box \(shown.height), text \(editor.frame.height) pt") }
         if editor.frame.maxY > shown.maxY + 0.01 { wrong.append("\(step): the text reaches \(editor.frame.maxY), past the box's \(shown.maxY) pt") }
         if abs(shown.origin.y) > 0.5 { wrong.append("\(step): scrolled \(shown.origin.y) pt") }
-        if box.hasVerticalScroller, box.verticalScroller?.isHidden == false, box.scrollerStyle == .legacy { wrong.append("\(step): a scroller shows") }
+        if box.hasVerticalScroller { wrong.append("\(step): a scroller is on, which shows the moment the box is a fraction short") }
         return wrong
     }
 

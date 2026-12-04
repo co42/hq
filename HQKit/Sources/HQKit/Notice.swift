@@ -63,6 +63,14 @@ public struct Notice: Codable, Hashable, Identifiable, Sendable {
     public func isUnreadPing(now: Date) -> Bool { kind == .session && unread(now: now) }
 }
 
+extension Notice: Editable {
+    /// What the user changes of a reminder or ping: done or read, its time, words and project.
+    public static var editFields: [ItemField<Notice>] {
+        [ItemField("text", \.text), ItemField("at", \.at), ItemField("readAt", \.readAt), ItemField("dueAt", \.dueAt),
+         ItemField("project", \.project), ItemField("links", \.links)]
+    }
+}
+
 /// What `reminders.json` keeps: reminders and pings (T-893).
 public struct NoticeStore: Codable, Sendable {
     public var notices: [Notice]

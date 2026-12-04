@@ -167,25 +167,4 @@ extension AppModel {
         offerReopen(gone)
         TurnWatch.update(self)
     }
-
-    /// Saves a second after the last change: hook events come in bursts.
-    func saveSessionsSoon() {
-        guard sessionSave == nil else { return }
-        sessionSave = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
-            self?.saveSessionsNow()
-        }
-    }
-
-    /// Off the main thread (T-683); `waitForSessionSave` waits for it.
-    func saveSessionsNow() {
-        sessionSave?.cancel()
-        sessionSave = nil
-        storage?.saveInBackground(sessions)
-    }
-
-    /// HQ quits, or a check reads the store: the session saves under way land first.
-    func waitForSessionSave() {
-        storage?.waitForSaves()
-    }
 }

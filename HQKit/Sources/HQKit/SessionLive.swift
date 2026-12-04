@@ -276,3 +276,22 @@ public struct SessionLive: Sendable, Hashable {
         waiter = nil
     }
 }
+
+// Stored in sessions.json: a state as its key.
+extension SessionState: Codable {
+    public init(from decoder: Decoder) throws {
+        let key = try decoder.singleValueContainer().decode(String.self)
+        guard let state = SessionState(key: key) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no state \(key)"))
+        }
+        self = state
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(key)
+    }
+}
+
+extension SessionStatus: Codable {}
+extension SessionLive: Codable {}
