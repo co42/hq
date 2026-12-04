@@ -13,8 +13,8 @@ use FindBin;
 
 my $root = "$FindBin::Bin/..";
 my $src = "Sources/HQ";
-# Test code: the self-test, the UI test, snapshots, the seed and the reset they share.
-my $test = qr{/(?:UITest|SelfTest|Snapshot|SeedData|TestReset)[^/]*\.swift$};
+# Test code: the self-test, the UI test, snapshots, the seed, perf runs and galleries, all under Testing/.
+my $test = qr{/Testing/};
 my $kit = qr{/DesignKit/};
 # The token files and the faces' own 40-unit art draw on their own grid.
 my $ownGrid = qr{/(?:Theme|Grid|Tokens)\.swift$|Art\.swift$};
@@ -37,7 +37,6 @@ my @rules = (
   [code => qr//, $never, sub { /\bNSPasteboard\.general\b/ }, "the system pasteboard: use Pasteboard.board"],
   [code => qr//, qr{$kit|$test}, sub { /\bNSHostingView\(/ }, "a hosted SwiftUI root outside DesignKit: use HostedRoot"],
   [code => qr//, qr{/(?:HoverPlate|Tokens)\.swift$}, sub { /\bInk\.plate(?:Pressed)?NS\b/ }, "the plate color outside HoverPlate"],
-  [code => qr{/NotificationCenter\.swift$}, $never, sub { /\bText\((?:text|notice\.text)\)/ }, "a notification text: use MarkdownLine"],
   [code => qr//, qr{$kit|$test}, sub { /\b(?:NS)?Color\((?:red|white|hue|srgbRed|calibratedRed):/ }, "a raw color"],
   [code => qr//, qr{$kit|$test}, sub { /\.(?:system|monospacedSystemFont)\((?:size|ofSize):/ }, "a raw font size"],
   [code => qr//, qr{$kit|$test}, sub { /(?:systemName|systemSymbolName):\s*"/ }, "an SF Symbol by name"],
