@@ -489,3 +489,28 @@ extension AppModel {
         }
     }
 }
+
+extension AppModel {
+    /// What a project holds now, as the filter resolves it: open tasks and open sessions.
+    func projectCounts(_ key: String) -> (tasks: Int, sessions: Int) {
+        let lookup = projectLookup
+        return (tasks.count { $0.status != .done && lookup.task($0.id) == key }, gridSessions.count { lookup.session($0) == key })
+    }
+
+    /// Another project with the same folder, which matching then gives to the first by name.
+    func otherProject(withFolder folder: String, than project: String) -> String? {
+        allProjects.first { $0 != project && links(of: $0).folders.contains(folder) }
+    }
+
+    /// "Now in Registry: 31 open tasks · 4 sessions · 6 pull requests · 2 files · 1 artifact".
+    func projectNowLine(_ key: String) -> String {
+        let lookup = projectLookup
+        let tasks = tasks.count { $0.status != .done && lookup.task($0.id) == key }
+        let sessions = gridSessions.count { lookup.session($0) == key }
+        let prs = (github?.items ?? []).count { $0.kind == .pullRequest && ($0.state == .open || $0.state == .draft) && lookup.pullRequest($0) == key }
+        let files = files.count { lookup.file($0) == key }, artifacts = artifacts.count { lookup.artifact($0) == key }
+        func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+        return "Now in \(projectName(ofKey: key)): " + [count(tasks, "open task"), count(sessions, "session"), count(prs, "pull request"),
+                                                      count(files, "file"), count(artifacts, "artifact")].joined(separator: " · ")
+    }
+}
