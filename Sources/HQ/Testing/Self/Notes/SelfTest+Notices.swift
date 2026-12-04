@@ -37,7 +37,7 @@ extension SelfTest {
                 pushed.items[index].lastCommitAt = .now.addingTimeInterval(60)
                 model.github = pushed
                 check("a new commit brings a dismissed one back, orange", model.waitingReviews.contains { $0.url == review.url } && model.waitsForReview(pushed.items[index])
-                      && model.reviewText(pushed.items[index]) == PRRow.reviewText(pushed.items[index], waits: true))
+                      && model.reviewText(pushed.items[index]) == GitHubItem.reviewText(pushed.items[index], waits: true))
             }
             model.github = saved
             model.undoManager?.undo()

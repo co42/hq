@@ -58,7 +58,7 @@ extension AppModel {
 
     /// A PR row's review status, "Dismissed" for one that waits but was dismissed.
     func reviewText(_ item: GitHubItem) -> String {
-        isDismissed(item) ? "Dismissed" : PRRow.reviewText(item, waits: waitsForReview(item))
+        isDismissed(item) ? "Dismissed" : GitHubItem.reviewText(item, waits: waitsForReview(item))
     }
 
     /// The review's line in a PR's tooltip: who approved a review that still waits for the user (T-946), who asked for

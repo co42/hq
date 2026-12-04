@@ -108,9 +108,9 @@ extension AppModel {
         item.kind == .pullRequest && (item.state == .open || item.state == .draft) && (item.mine || item.reviewRequested || item.reviewedByMe)
     }
 
-    /// A PR row's date column (T-939): a Replies row's latest word, "Mentioned you" or "Replied", else `PRRow.date`.
+    /// A PR row's date column (T-939): a Replies row's latest word, "Mentioned you" or "Replied", else `GitHubItem.date`.
     func prDate(_ item: GitHubItem) -> (what: String, at: Date) {
-        guard !inInbox(item), let thread = githubThread(item.url), thread.asksTheUser else { return PRRow.date(item) }
+        guard !inInbox(item), let thread = githubThread(item.url), thread.asksTheUser else { return GitHubItem.date(item) }
         return (thread.reason == "comment" ? "Replied" : "Mentioned you", newActivity(item).last?.at ?? thread.updatedAt)
     }
 }
