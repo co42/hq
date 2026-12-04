@@ -152,3 +152,173 @@ extension AppModel {
         writeNote(path) { try vault.saveBody(body, at: path) }
     }
 }
+
+extension AppModel {
+    func setFileLabels(_ id: FileItem.ID, project: String?? = nil, tags: [String]? = nil, pinned: Bool? = nil) {
+        changeFile(id, pinned != nil ? (pinned! ? "Pin" : "Unpin") : tags != nil ? "Change Tags" : "Set Project") { file in
+            if let project { file.project = project.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } }
+            if let tags { file.tags = Self.cleanTags(tags) }
+            if let pinned { file.pinned = pinned }
+        }
+    }
+
+    func setArtifactLabels(_ id: URL, project: String?? = nil, tags: [String]? = nil, pinned: Bool? = nil) {
+        guard let index = artifacts.firstIndex(where: { $0.id == id }) else { return }
+        let old = artifacts[index]
+        var new = old
+        if let project { new.project = project.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } }
+        if let tags { new.tags = Self.cleanTags(tags) }
+        if let pinned { new.pinned = pinned }
+        guard new != old else { return }
+        artifacts[index] = new
+        registerUndo(pinned != nil ? (pinned! ? "Pin" : "Unpin") : tags != nil ? "Change Tags" : "Set Project") { model in
+            if let index = model.artifacts.firstIndex(where: { $0.id == id }) { model.artifacts[index] = old }
+        }
+    }
+
+    /// Tags without `#`, blanks or repeats.
+    static func cleanTags(_ tags: [String]) -> [String] {
+        var seen = Set<String>()
+        return tags.map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "") }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+}
+
+extension AppModel {
+    /// The page's search, the section's or Pinned Only narrows Files and Artifacts.
+    var filesFiltered: Bool { !search.isEmpty || !filesSearch.isEmpty || pinnedOnly }
+
+    /// New File… (⌃⌘N): its own small sheet, over what's open, as New Task….
+    func beginNewFile() {
+        guard modal != .newFile else { return }
+        showWindow()
+        open(.newFile, push: modal != nil)
+    }
+
+    /// File › Import Artifact…: its own small sheet, over what's open.
+    func beginImport() {
+        guard modal != .importArtifact else { return }
+        showWindow()
+        open(.importArtifact, push: modal != nil)
+    }
+
+    /// A new note by its title, opened in its modal to write in: over the item New File… was asked from, else from the page,
+    /// its row selected there.
+    func newFile(title: String) {
+        guard let file = addFile(title: title, project: shownProject) else { return }
+        pinnedOnly = false
+        filesSearch = ""
+        if modal == nil { show(onPage: .file(file.id)) }
+        open(.file(file.id), push: modal != nil)
+        beginFileEdit(file.id)
+    }
+
+    /// An artifact Import Artifact… added: from the page, its row selected and in view.
+    func show(imported artifact: ArtifactItem) {
+        guard modal == nil else { return }
+        pinnedOnly = pinnedOnly && artifact.pinned
+        show(onPage: .artifact(artifact.id))
+    }
+
+    /// A file's or an artifact's row selected: Files and Artifacts unfolds and the page brings the row into view.
+    private func show(onPage route: ModalRoute) {
+        folded.remove(.files)
+        selectedItem = route.selectionKey
+        selectSection(.files)
+        scrollTarget = route.selectionKey
+    }
+
+    /// A claude.ai artifact's link, without its share key and fragment; nil for anything else.
+    nonisolated static func artifactURL(_ raw: String) -> URL? {
+        guard var parts = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)), parts.scheme == "https",
+              parts.host == "claude.ai", parts.path.contains("/artifact/") else { return nil }
+        parts.query = nil
+        parts.fragment = nil
+        return parts.url
+    }
+
+    /// Adds an artifact HQ didn't capture; the same link again renames it, dates it and links the task.
+    @discardableResult
+    func importArtifact(_ url: URL, title: String, published: Date? = nil, task: Int? = nil) -> ArtifactItem {
+        if let index = artifacts.firstIndex(where: { $0.id == url }) {
+            if !title.isEmpty { artifacts[index].title = title }
+            if let published { artifacts[index].published = published }
+            if let task, !artifacts[index].tasks.contains(task) { artifacts[index].tasks.append(task) }
+            return artifacts[index]
+        }
+        var artifact = ArtifactItem(id: url, title: title.isEmpty ? url.lastPathComponent : title, session: nil,
+                                    published: published ?? .now, tasks: task.map { [$0] } ?? [])
+        artifact.project = project(ofTask: task)
+        artifacts.append(artifact)
+        adoptArtifactLinks(only: [url])
+        return artifacts.first { $0.id == url } ?? artifact
+    }
+
+    /// What a file's or an artifact's row shows.
+    struct ListedItem {
+        var project: String?
+        var tags: [String] = []
+        var pinned = false
+        var date = Date.distantPast
+    }
+
+    func listed(_ route: ModalRoute) -> ListedItem {
+        switch route {
+        case .file(let id):
+            guard let file = file(id) else { return ListedItem() }
+            return ListedItem(project: file.project, tags: file.tags, pinned: file.pinned, date: file.modified)
+        case .artifact(let url):
+            guard let artifact = artifacts.first(where: { $0.id == url }) else { return ListedItem() }
+            return ListedItem(project: artifact.project, tags: artifact.tags, pinned: artifact.pinned, date: artifact.published)
+        default:
+            return ListedItem()
+        }
+    }
+
+    /// Files for the section: pinned first, then the newest; the searches and Pinned Only apply, and the put away leave.
+    var listedFiles: [FileItem] { fileLists.kept }
+
+    var listedArtifacts: [ArtifactItem] { artifactLists.kept }
+
+    /// A card's files, the searches and Pinned Only applied: those it lists, and those put away, which its foot shows (T-1040).
+    var fileLists: (kept: [FileItem], away: [FileItem]) {
+        let away = putAway
+        let items = inShownProjects(files) { $0.file($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
+            && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) }
+            .sorted { ($0.pinned ? 1 : 0, $0.modified) > ($1.pinned ? 1 : 0, $1.modified) }
+        return (items.filter { !away($0.tasks, $0.pinned) }, items.filter { away($0.tasks, $0.pinned) })
+    }
+
+    var artifactLists: (kept: [ArtifactItem], away: [ArtifactItem]) {
+        let away = putAway
+        let items = inShownProjects(artifacts) { $0.artifact($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
+            && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) }
+            .sorted { ($0.pinned ? 1 : 0, $0.published) > ($1.pinned ? 1 : 0, $1.published) }
+        return (items.filter { !away($0.tasks, $0.pinned) }, items.filter { away($0.tasks, $0.pinned) })
+    }
+
+    /// Put away (T-776): a file or an artifact whose tasks have all left the list, archived or deleted, leaves the card's
+    /// rows for its foot, "22 archived · Show" (T-1040). Pinned ones and ones with no task stay; a search finds every one;
+    /// nothing leaves before the vault's first read.
+    var putAway: (_ tasks: [Int], _ pinned: Bool) -> Bool {
+        guard search.isEmpty, filesSearch.isEmpty, !vaultLoading else { return { _, _ in false } }
+        let listed = Set(tasks.map(\.id))
+        return { ids, pinned in !pinned && !ids.isEmpty && !ids.contains(where: listed.contains) }
+    }
+
+    func setProject(of route: ModalRoute, _ project: String?) {
+        switch route {
+        case .file(let id): setFileLabels(id, project: .some(project))
+        case .artifact(let url): setArtifactLabels(url, project: .some(project))
+        default: break
+        }
+    }
+
+    func setPinned(_ route: ModalRoute, _ pinned: Bool) {
+        switch route {
+        case .file(let id): setFileLabels(id, pinned: pinned)
+        case .artifact(let url): setArtifactLabels(url, pinned: pinned)
+        default: break
+        }
+    }
+}
