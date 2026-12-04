@@ -50,6 +50,8 @@ struct SessionGrid: NSViewRepresentable {
         context.coordinator.link = link
         link.coordinator = context.coordinator
         context.coordinator.apply(sessions, width: width, now: model.now, selected: model.selectedSession, open: model.openTeam)
+        // Through the model, not the coordinator: a zoom makes the page again, the coordinator going first (T-1140).
+        grid.collection.onKeyboard = { [weak model] has in model?.cardsKeyboard = has }
         return grid
     }
 
@@ -104,7 +106,6 @@ struct SessionGrid: NSViewRepresentable {
             collection.onEmptyClick = { [weak self] in self?.coordinator?.model.selectSection(nil) }
             collection.onDragLeft = { [weak self] in self?.coordinator?.dragEnded() }
             collection.onCopy = { [weak self] in self?.coordinator?.copySelection() }
-            collection.onKeyboard = { [weak self] has in self?.coordinator?.model.cardsKeyboard = has }
             addSubview(collection)
             addSubview(lineView)
             filling = [collection, lineView]
@@ -170,6 +171,12 @@ struct SessionGrid: NSViewRepresentable {
             let gave = super.resignFirstResponder()
             if gave { onKeyboard?(false) }
             return gave
+        }
+
+        /// Leaving its window (a zoom makes the page again), it has the keyboard no more, with no resignFirstResponder (T-1140).
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow == nil, window?.firstResponder === self { onKeyboard?(false) }
+            super.viewWillMove(toWindow: newWindow)
         }
 
         override func draggingExited(_ sender: NSDraggingInfo?) {

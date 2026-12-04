@@ -99,6 +99,48 @@ extension UITest {
                         model.zoom == zoom && off().isEmpty, "zoom \(model.zoom): \(off().joined(separator: ", "))")
         }
         model.problem = nil
+        await zoomKeepsKeyboard(model, ui)
+    }
+
+    /// A zoom makes the page's views again: the task list's and the cards' keyboard state leave with the view that had it,
+    /// so the Task and Session menus never both hold the ⇧ arrows (T-1140).
+    private static func zoomKeepsKeyboard(_ model: AppModel, _ ui: Driver) async {
+        let moves = ["Move Up", "Move Down", "Indent", "Outdent"]
+        func state() -> String {
+            "Task menu \(shiftArrows("Task")), Session menu \(shiftArrows("Session", opened: true)); list \(model.outlineKeyboard), cards \(model.cardsKeyboard), first responder \(ui.responder)"
+        }
+        /// The arrows are on the menu of the view with the keyboard: the cards' Session menu or the list's Task menu, never both.
+        func arrows(on owner: String) -> Bool {
+            let session = shiftArrows("Session", opened: true), task = shiftArrows("Task")
+            return owner == "Session" ? Set(session).isSuperset(of: moves) && task.isEmpty : session.isEmpty && Set(task).isSuperset(of: moves.dropLast())
+        }
+        guard let outline = ui.outline else { return fail("the task list") }
+        ui.window.makeFirstResponder(outline)
+        await ui.until { model.outlineKeyboard == .rows }
+        chooseView(model, "Zoom In")
+        await ui.settle(0.4)
+        guard let cards = ui.find(SessionGrid.CardCollection.self) else { return fail("the session cards") }
+        ui.window.makeFirstResponder(cards)
+        await check("View › Zoom In while the task list has the keyboard, then the cards take it: the Session menu has the ⇧ arrows, the Task menu none",
+                    arrows(on: "Session"), state())
+        chooseView(model, "Actual Size")
+        await ui.settle(0.4)
+        guard let list = ui.outline else { return fail("the task list after a zoom") }
+        ui.window.makeFirstResponder(list)
+        await check("View › Actual Size while the cards have the keyboard, then the task list takes it: the Task menu has the ⇧ arrows, the Session menu none",
+                    arrows(on: "Task"), state())
+    }
+
+    /// The items of the menu titled `title` on ⇧ and an arrow; `opened`, brought up to date first, as when the user opens it.
+    private static func shiftArrows(_ title: String, opened: Bool = false) -> [String] {
+        guard let menu = NSApp.mainMenu?.items.first(where: { $0.title == title })?.submenu else { return [] }
+        if opened {
+            menu.delegate?.menuNeedsUpdate?(menu)
+            menu.update()
+        }
+        let arrows: Set<Int> = [NSUpArrowFunctionKey, NSDownArrowFunctionKey, NSRightArrowFunctionKey, NSLeftArrowFunctionKey]
+        return menu.items.filter { $0.keyEquivalentModifierMask == .shift && $0.keyEquivalent.unicodeScalars.first.map { arrows.contains(Int($0.value)) } == true }
+            .map(\.title)
     }
 
     /// A task's window lists every kind of link under one title, each with its kind's icon: a PR or an issue GitHub
