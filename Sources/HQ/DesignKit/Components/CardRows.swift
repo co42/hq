@@ -82,3 +82,50 @@ private struct OverlayScroller: NSViewRepresentable {
         }
     }
 }
+
+/// Opens a PR or an issue in the browser.
+struct OpenOnGitHubButton: View {
+    let url: String
+
+    var body: some View {
+        Button("Open on GitHub", icon: .openExternal) { if let link = URL(string: url) { NSWorkspace.shared.open(link) } }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .frame(width: Metric.rowAction, height: Metric.rowAction)
+            .hoverPlate(.chip)
+            .help("Open on GitHub")
+    }
+}
+
+/// A hairline between rows in a card, starting where the rows' text starts.
+struct RowRule: View {
+    var inset = RowLead<EmptyView, EmptyView>.textInset
+
+    var body: some View {
+        Ink.rowRule
+            .frame(height: 1)
+            .padding(.leading, inset)
+            .padding(.trailing, Space.sm)
+            .allowsHitTesting(false)
+    }
+}
+
+/// The left of every PR, file and artifact row (DESIGN.md §6): one face against the kind's icon.
+/// The rows of the three cards line up.
+struct RowLead<Faces: View, Icon: View>: View {
+    /// Where a row's text starts: the row's padding, the face, the icon.
+    static var textInset: CGFloat { Space.sm + Metric.faceRow + Space.sm + Metric.kindTile + Space.sm }
+    /// The middle of the kind tile, where a stack's rail runs.
+    static var tileCenter: CGFloat { Space.sm + Metric.faceRow + Space.sm + Metric.kindTile / 2 }
+
+    @ViewBuilder var faces: Faces
+    @ViewBuilder var icon: Icon
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            faces.frame(width: Metric.faceRow)
+            icon.frame(width: Metric.kindTile)
+        }
+    }
+}
