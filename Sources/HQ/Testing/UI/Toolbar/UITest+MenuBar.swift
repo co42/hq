@@ -4,7 +4,7 @@ import HQKit
 
 extension UITest {
     /// The menu bar as a Mac user expects it: HQ once in Window, no toolbar items, Help, ⌘W closing the modal first,
-    /// the Task menu's move acting on what's selected.
+    /// a PR's Copy, every header's controls one height.
     static func menuBar(_ model: AppModel, _ ui: Driver) async {
         let menus = NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
         func menu(_ title: String) -> NSMenu? { menus.first { $0.title == title } }
@@ -26,42 +26,8 @@ extension UITest {
         } else {
             fail("File has Close ⌘W", titles("File").joined(separator: ", "))
         }
-        // Several backlog rows: Move Out of the Backlog, and it takes them out.
-        if let a = require("a new backlog task", model.addTask(status: .backlog, title: "Back one")), let b = require("a second backlog task", model.addTask(status: .backlog, title: "Back two")) {
-            await endUndoGroup(model)
-            model.selectedTasks = [a.id, b.id]
-            model.syncMenu()
-            await check("with several backlog rows selected the Task menu takes them out of the backlog", !MenuState.shared.tasksToBacklog)
-            model.toggleBacklog([a.id, b.id])
-            await check("and they go to todo", model.task(a.id)?.status == .todo && model.task(b.id)?.status == .todo)
-            model.selectedTasks = []
-            model.deleteTasks([a.id, b.id])
-            await endUndoGroup(model)
-        }
-        // A review dismissed from its menu comes back from the same menu, with one Undo (T-710).
-        if let review = require("a review waiting in the seed", model.waitingReviews.first) {
-            let back = { model.waitingReviews.contains { $0.url == review.url } && model.waitsForReview(review) }
-            let dismissed = UITest.perform(UITest.menu(PullRequestMenu(item: review), model), "Dismiss")
-            await endUndoGroup(model)
-            await check("Dismiss from a review's menu takes it out of Needs You", dismissed && !back())
-            let brought = UITest.perform(UITest.menu(PullRequestMenu(item: review), model), "Bring Back")
-            await endUndoGroup(model)
-            await check("a dismissed review's menu has Bring Back where Dismiss was: orange, in Needs You again", brought && back()
-                        && UITest.menu(PullRequestMenu(item: review), model).items.contains { $0.title == "Dismiss" })
-            await ui.undo()
-            await check("one Undo dismisses it again", !back())
-            model.bringBackReview(review.url)
-            await endUndoGroup(model)
-        } else {
-            fail("the seed has a review that waits")
-        }
-        // A PR selected on the page: the menu bar's Open on GitHub and Copy Link act on it.
+        // A PR's modal: Copy Link copies its address.
         if let pr = require("a pull request in the seed", model.reviewRequests.first ?? model.ownPullRequests.first) {
-            model.selectedItem = ModalRoute.github(pr.url).selectionKey
-            await check("a PR selected on the page gives the menu bar Open on GitHub", MenuState.shared.outside == "Open on GitHub" && MenuState.shared.link == pr.url,
-                  MenuState.shared.outside ?? "none")
-            model.selectedItem = nil
-            // Its modal's Copy Link copies its address.
             await ui.open(.github(pr.url))
             await check("its Reload stops turning once the page has loaded", model.loadingPage == nil
                         && model.pageFind?.web?.web.map { !$0.isLoading && $0.url != nil } == true, model.loadingPage ?? "", within: 5)

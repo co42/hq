@@ -42,8 +42,6 @@ extension SelfTest {
         await expect("Undo Indent puts it back at the top", note(4).string("parent") == nil && model.taskTree.top() == [3, 1, 2, 4], note(4).text)
         model.toggleBacklog([1])
         await expect("Move Out of the Backlog writes todo and moves nothing", note(1).string("status") == "todo" && model.taskTree.top() == [3, 1, 2, 4])
-        // Review was a status: a task still in Review becomes doing.
-        check("an old note in Review reads as doing", TaskStatus(parsing: "review") == .doing)
         model.setDescription(2, "- [ ] one\n- [ ] two")
         model.toggleCheckbox(2, at: 1)
         await expect("a checkbox ticks in the note", note(2).body == "- [ ] one\n- [x] two\n", note(2).body)

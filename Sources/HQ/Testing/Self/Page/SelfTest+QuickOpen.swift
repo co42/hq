@@ -1,8 +1,8 @@
 import HQKit
 
 extension SelfTest {
-    /// Quick Open's lists (DESIGN.md §13, T-966): a top hit, then three of each kind, words before scattered letters, closed
-    /// sessions in their own group with Resume.
+    /// Quick Open's lists (DESIGN.md §13, T-966): a top hit, then three of each kind, closed sessions in their own group with
+    /// Resume. QuickRankTests holds the ranking.
     static func quickOpenChecks(_ model: AppModel) {
         let before = model.projectFilter
         defer { model.projectFilter = before }
@@ -16,12 +16,6 @@ extension SelfTest {
         let sizes = groups.map { start in results[start...].prefix { $0.kind == results[start].kind }.count }
         check("then each kind's three at most, the Archive's row last", sizes.allSatisfy { $0 <= QuickOpen.perKind }
               && results.last?.route == .archive, "\(sizes)")
-        check("“retry” lists a kind's words before “re·gis·try”'s scattered letters",
-              results.indices.dropFirst(2).allSatisfy { at in results[at - 1].kind != results[at].kind || at - 1 == 0 || tiers[at - 1] >= tiers[at] },
-              zip(results, tiers).map { "\($0.title) \($1)" }.joined(separator: " | "))
-        let sessions = results.filter { $0.kind == .sessions }
-        check("Sessions shows three words, not five matches", sessions.count == 3
-              && sessions.allSatisfy { Fuzzy.match("retry", in: $0.title)?.tier == .words }, sessions.map(\.title).joined(separator: " | "))
 
         // Closed sessions: found, in their own group, Resume on ⌘Return.
         let cdn = QuickOpen.results(model, query: "cdn")

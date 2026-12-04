@@ -55,13 +55,13 @@ extension SelfTest {
             model.put(item)
         }
         end(lead)
-        check("a closed parent stays on the grid while a session of its team runs",
-              model.gridRoots.contains { $0.id == lead } && !model.closedSessions.contains { $0.id == lead })
         end(worker)
-        check("as does a closed session between", model.team(of: lead).map(\.session.id) == [worker, helper])
+        let stayed = model.gridRoots.contains { $0.id == lead } && !model.closedSessions.contains { $0.id == lead }
+            && model.team(of: lead).map(\.session.id) == [worker, helper]
         end(helper)
-        check("and both leave with the last one, for Closed Sessions", !model.gridRoots.contains { $0.id == lead }
-              && [lead, worker, helper].allSatisfy { id in model.closedSessions.contains { $0.id == id } })
+        check("a closed parent stays on the grid while a session of its team runs",
+              stayed && !model.gridRoots.contains { $0.id == lead } && [lead, worker, helper].allSatisfy { id in model.closedSessions.contains { $0.id == id } },
+              "stayed \(stayed), on the grid \(model.gridRoots.contains { $0.id == lead })")
 
         // /clear in a parent: the new conversation leads its team, with the role it had.
         let parent = "7ea70000-0000-4000-8000-0000000000b1", child = "7ea70000-0000-4000-8000-0000000000b2"

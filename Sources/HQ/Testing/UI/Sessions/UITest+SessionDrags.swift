@@ -220,18 +220,14 @@ extension UITest {
 
     // MARK: Changed ids
 
-    /// Move Under onto a team's card, and onto a session that /clears while the menu shows or under the drag: it goes
-    /// under the session the card shows when the choice runs, and drags.log says so (T-716).
+    /// Move Under onto a team's card, and onto a session that /clears under the drag: it goes under the session the card
+    /// shows when the choice runs, and drags.log says so (T-716). /clear while the menu shows is the self-test's.
     private static func changedIDs(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
                                    _ lead: String) async {
         let roots = grid.ids
         let loose = roots.filter { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }
         guard loose.count >= 3 else { return fail("three loose cards") }
-        var during: () -> Void = {}
-        SessionGrid.pickDropChoice = { menu in
-            during()
-            return menu.items.first { $0.title.hasPrefix("Move Under") }
-        }
+        SessionGrid.pickDropChoice = { menu in menu.items.first { $0.title.hasPrefix("Move Under") } }
         func parent() -> String { model.session(loose[0])?.parent.map { String($0.prefix(8)) } ?? "none" }
 
         // Onto a team's card: under its top session.
@@ -249,23 +245,6 @@ extension UITest {
         await ui.undo()
         await ui.until { model.session(loose[0])?.parent == nil && grid.ids == roots }
 
-        // The card's session /clears while the menu shows.
-        guard let index = grid.ids.firstIndex(of: loose[1]), let target = card(loose[1], collection, grid) else { return fail("the card") }
-        let onto = FakeDrag(session: loose[0], source: collection, at: center(target.bounds, in: target))
-        _ = validate(grid, collection, onto, item: index, operation: .on)
-        var cleared = ""
-        during = { cleared = clear(loose[1], pid: 999_716, model) }
-        await endUndoGroup(model)
-        ui.dropOnGrid(onto, at: index)
-        grid.dragEnded()
-        await check("its card's session /cleared while the menu showed: Move Under puts it under the one continuing it",
-                    !cleared.isEmpty && model.session(loose[0])?.parent == cleared && model.gridRoots.contains { $0.id == cleared },
-                    "parent \(parent()), continued by \(cleared.prefix(8)), on the grid \(model.gridRoots.contains { $0.id == cleared })")
-        during = {}
-        await endUndoGroup(model)
-        await ui.undo()
-        await ui.until { model.session(loose[0])?.parent == nil }
-
         // The card's session /clears under the drag: the grid still shows its old id.
         guard let second = grid.ids.firstIndex(of: loose[2]), let other = card(loose[2], collection, grid) else { return fail("the card") }
         let held = FakeDrag(session: loose[0], source: collection, at: center(other.bounds, in: other))
@@ -279,7 +258,7 @@ extension UITest {
         await check("its card's session /cleared under the drag: the card still takes it, Move Under puts it under the one continuing it",
                     ring.0 == .move && model.session(loose[0])?.parent == continued,
                     "ring \(ring), grid showed the old id \(stale), parent \(parent()), continued by \(continued.prefix(8))")
-        for pid: Int32 in [999_716, 999_717] { model.exitWatchers.removeValue(forKey: pid)?.cancel() }
+        model.exitWatchers.removeValue(forKey: 999_717)?.cancel()
     }
 
     /// `id` runs /clear: it ends, and a new id continues its card, its team and its place. The new id.

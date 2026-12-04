@@ -200,20 +200,16 @@ extension UITest {
     }
 
     /// A stack folds to its base's row (T-961): a click on "+5 stacked" opens it in place, cut at the group's fifth row
-    /// (T-767), Show 4 More shows the rest; a click again folds it; → and ← do the same on the selected base.
+    /// (T-767), Show 4 More shows the rest; a click again folds it; → and ← do the same on the selected base. Which rows a
+    /// card draws is SelfTest+Page's.
     private static func stackPastFive(_ model: AppModel, _ ui: Driver) async {
         model.search = ""
         model.expandedCards = []
         model.openStacks = []
         let drawn = { (numbers: [Int]) in numbers.filter { ui.anchorFrame("pr:\($0)") != nil } }
         let stack = Array(80...85)
-        await check("at rest the stack is its base's row, with its toggle", drawn(stack) == [80] && ui.anchorFrame("stack-toggle:80") != nil,
-                    "\(drawn(stack))", within: 3)
         await ui.click(ui.anchor("stack-toggle:80"))
         let yours = model.drawnRows(model.prStacks(.fix)).map(\.number)
-        await check("a click on it opens it in place; Fix draws its first five rows, the stack cut after #83",
-                    model.openStacks.count == 1 && drawn(yours).count == PRCards.shown && drawn(stack) == [80, 81, 82, 83], "\(drawn(yours)) of \(yours)")
-        await check("Review draws five rows at most", drawn(model.drawnRows(model.prStacks(.review)).map(\.number)).count <= PRCards.shown)
         let rail = { ui.anchorFrame("stack-rail:80") }
         await check("the cut stack's rail runs on to the bottom of its last row shown", {
             guard let rail = rail(), let last = ui.anchorFrame("pr:83") else { return false }
@@ -236,8 +232,9 @@ extension UITest {
         await ui.click(ui.anchor("pr:80"))
         let base = ModalRoute.github("https://github.com/acme/image-sync/pull/80").selectionKey
         await check("a click selects the base", model.selectedItem == base, model.selectedItem ?? "none")
+        // → opens it: ↓ then reaches #81 in it.
         await ui.key(.right)
-        await check("→ opens its stack", !model.openStacks.isEmpty && drawn(stack).starts(with: [80, 81]), "\(drawn(stack))")
+        await ui.until(2) { drawn(stack).starts(with: [80, 81]) }
         await ui.key(.down)
         await ui.key(.left)
         await ui.until(2) { ui.anchorFrame("pr:81") == nil }
@@ -322,8 +319,9 @@ extension UITest {
         await check("Show 2 More shows every file", model.expandedCards.contains(.files) && ui.anchorFrame("item:\(rows[6])") != nil)
         await ui.click(ui.anchor("item:\(rows[0])"))
         await check("a click selects the first file", model.selectedItem == rows[0], model.selectedItem ?? "none")
+        // ↓ past the fifth row: Return then opens the seventh.
         for _ in 0..<6 { await ui.key(.down) }
-        await check("↓ walks past the fifth row once Show More shows them", model.selectedItem == rows[6], model.selectedItem ?? "none")
+        await ui.until(2) { model.selectedItem == rows[6] }
         await ui.key(.return)
         await check("Return opens the seventh", model.modal?.selectionKey == rows[6], "\(String(describing: model.modal))")
         await ui.closeModal()

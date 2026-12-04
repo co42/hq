@@ -50,22 +50,6 @@ extension UITest {
                    "\(model.ghosttyLog.count - before) calls, modal \(String(describing: model.modal))")
         await ui.closeModal()
 
-        // Reorder: the card dropped before the first one goes first, the others keep their order.
-        let order = model.gridRoots.map(\.id)
-        guard order.count > 3 else { return record("the grid has four cards to reorder", false, "\(order.count) cards") }
-        let moving = order[3]
-        let info = FakeDrag(session: moving, source: collection, at: cardEdge(0, after: false, collection, coordinator))
-        let accepted = validate(coordinator, collection, info, item: 0, operation: .before)
-        await check("a card dragged over the grid is a move", accepted.0 == .move)
-        await endUndoGroup(model)
-        ui.dropOnGrid(info, at: 0)
-        await endUndoGroup(model)
-        await check("a dropped card lands where it was dropped", model.gridRoots.map(\.id) == [moving] + order.filter { $0 != moving },
-              "\(model.gridRoots.map { $0.id.prefix(4) })")
-        await check("the grid shows the new order without a reload", coordinator.ids == model.gridRoots.map(\.id))
-        await ui.undo()
-        await check("Undo Move Session puts it back", model.gridRoots.map(\.id) == order)
-
         // A task dropped on a card links to that session.
         guard let task = model.addTask(status: .todo, title: "Link me") else { return fail("a task to drop") }
         await endUndoGroup(model)

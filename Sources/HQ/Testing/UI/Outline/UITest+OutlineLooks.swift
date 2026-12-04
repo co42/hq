@@ -5,7 +5,7 @@ import HQKit
 extension UITest {
     // MARK: Modal
 
-    /// The row's look: group gaps, a hidden description's first line, the status menu, # completion, the modal's tags.
+    /// The row's look: group gaps, a hidden description's first line, the status menu, the modal's tags.
     /// A top-level task is a one-line card until it has subtasks to show, then a story (2026-12-01, T-864).
     static func storyCards(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator) async {
         guard let loose = model.addTask(status: .todo, title: "Loose task with a title long enough to need the card's whole width, and more") else {
@@ -170,27 +170,21 @@ extension UITest {
         await storyCards(model, ui, outline, coordinator)
         await narrowChips(model, ui, outline, coordinator)
 
-        // A description, hidden: the card's button says it has one; Show Description shows it.
+        // A subtask's description, shown: in the card, under its line.
         model.setDescription(child, "**Why**: the canary flaps.\n\nMore below.")
         await ui.settle(0.5)
         guard let first = ui.taskCell(child, in: outline) else { return fail("the subtask's row") }
         // The edits below reload the row: always its current cell.
         var cell: TaskCell { ui.taskCell(child, in: outline) ?? first }
         cell.layoutSubtreeIfNeeded()
-        // A subtask's card: its description button in the corner, nothing on the title's line (2026-11-10); Show Description
-        // shows it in the card, under its line.
-        await check("a hidden description shows as the card's description button, no other mark", !cell.note.isHidden
-              && !cell.subviews.contains { $0 is NSButton && !$0.isHidden && $0 !== cell.note })
         model.toggleDescription(child)
         await ui.settle(0.5)
-        await check("Show Description shows it", model.descriptionShownInOutline(child))
         if let shownHost = require("the shown description's host", cell.descriptionHost) {
             await check("under the card's first line, from where the lines under it start", shownHost.frame.minY >= cell.glyph.frame.maxY
                   && shownHost.frame.minX == TaskCell.titleX, "\(shownHost.frame)")
         }
         model.toggleDescription(child)
         await ui.settle(0.5)
-        await check("and hides it", !model.descriptionShownInOutline(child))
 
         // A click on the status glyph steps to the next status, through the outline as AppKit delivers it.
         if let before = model.task(child)?.status {
@@ -326,17 +320,6 @@ extension UITest {
         } else {
             fail("the subtask's faces")
         }
-
-
-        // # in a title lists what it can become.
-        let editor = NSTextView()
-        editor.string = "Fix #rev"
-        editor.setSelectedRange(NSRange(location: 8, length: 0))
-        let word = OutlineCoordinator.hashWord(in: editor)
-        await check("the word after # is completed", word?.text == "rev" && word?.range == NSRange(location: 5, length: 3), "\(String(describing: word))")
-        editor.string = "Fix PR#418"
-        editor.setSelectedRange(NSRange(location: 10, length: 0))
-        await check("# inside a word isn't", OutlineCoordinator.hashWord(in: editor) == nil)
 
         // The modal's tags: + adds one.
         await ui.open(.task(child))

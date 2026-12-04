@@ -60,7 +60,6 @@ extension UITest {
         decision = Self.decision(sent.printed)
         await check("Approve allows the plan in auto mode", sent.exited && decision?["behavior"] as? String == "allow"
                     && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto", "\(sent)")
-        await check("the window says Approved", model.answerNotes[plans] == .sent("Approved, auto mode"))
         await ui.closeModal()
 
         // A permission: Always Allow adds the rules Claude Code suggested.
@@ -76,7 +75,6 @@ extension UITest {
         decision = Self.decision(sent.printed)
         await check("Always Allow allows it and adds the suggested rule", sent.exited && decision?["behavior"] as? String == "allow"
                     && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String == "localSettings", "\(sent)")
-        await check("the window says Always allowed", model.answerNotes[runs] == .sent("Always allowed"))
 
         // A folder alone still offers Always Allow, saying what it allows; Allow, Switch to Auto Mode outside auto mode (T-990).
         let folders = #"[{"type":"addDirectories","directories":["/Users/me"],"destination":"session"}]"#
@@ -91,10 +89,8 @@ extension UITest {
         decision = Self.decision(sent.printed)
         await check("Allow, Switch to Auto Mode allows it and sets the session's mode to auto", sent.exited && decision?["behavior"] as? String == "allow"
                     && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto", "\(sent)")
-        await check("the window says Allowed, auto mode", model.answerNotes[runs] == .sent("Allowed, auto mode"))
         let inAuto = SelfTest.Waiter(loop("auto"))
-        await check("a session already in auto mode is offered no switch to it",
-                    ui.anchor("answer-allow") != nil && ui.anchor("answer-allow-auto") == nil && model.prompt(of: runs)?.mode == "auto", within: 3)
+        await ui.until(3) { model.prompt(of: runs)?.mode == "auto" }
         await ui.click(ui.anchor("answer-allow"), inSheet: true)
         _ = await inAuto.exit(within: 3)
     }

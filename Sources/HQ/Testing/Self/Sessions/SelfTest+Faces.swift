@@ -20,22 +20,12 @@ extension SelfTest {
         let stored = (try? Storage(url: Store.url))?.sessions() ?? []
         check("a session's face salt survives a relaunch",
               open.allSatisfy { session in stored.first { $0.id == session.id }?.faceSalt == session.faceSalt } && !stored.isEmpty)
-        // A new session's face is set apart from the open ones: its animal and background (T-862).
+        // A new session's salt is the one set apart from the open faces (T-862); HQKit's AnimalFace and FaceTone tests hold the rules.
         let id = "5eed0000-face-4000-8000-000000000001"
         let faces = open.map(\.face)
-        let new = AnimalFace(id: id, salt: model.faceSalt(for: id))
         check("a new session's animal shares neither animal nor background with an open one",
-              model.faceSalt(for: id) == FaceSpec.salt(for: id, among: faces, style: .animals)
-              && !faces.map(\.animal.animal).contains(new.animal) && !faces.map(\.animal.background).contains(new.background),
-              "\(new.animal) on \(new.background) among \(faces.map(\.animal.signature))")
-        // People: background and headwear, skin tone, skin group (T-293). Six open faces leave a skin tone free of the nine.
-        let few = Array(open.prefix(6).map { FaceSpec(id: $0.cardID, salt: $0.faceSalt) })
-        let person = FaceSpec(id: id, salt: FaceSpec.salt(for: id, among: few))
-        let groups = Dictionary(grouping: few) { FacePalette.group(ofSkin: $0.skin) }.mapValues(\.count)
-        check("with people, a new face shares no background and headwear, nor skin tone, with an open one, in the group they show least",
-              !few.map(\.signature).contains(person.signature) && !few.map(\.skin).contains(person.skin)
-              && groups[FacePalette.group(ofSkin: person.skin), default: 0] == FacePalette.SkinGroup.allCases.map { groups[$0] ?? 0 }.min(),
-              "skin \(person.skin + 1) among \(few.map { $0.skin + 1 })")
+              model.faceSalt(for: id) == FaceSpec.salt(for: id, among: faces, style: .animals),
+              "salt \(model.faceSalt(for: id)) among \(faces.map(\.animal.signature))")
         // Settings › Appearance › Faces: People turns every session into its person, the same salt; Animals back.
         Look.shared.faces = .people
         model.refreshFaces()

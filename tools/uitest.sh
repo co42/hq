@@ -84,7 +84,7 @@ fi
 times=$HOME/Library/Developer/HQ/uitest-times
 count=${UITEST_SHARDS:-6}
 typeset -A cost
-for name in ${(f)"$(grep -oE '\("[a-zA-Z]+", [a-zA-Z]+\)' $tools/../Sources/HQ/Testing/UI/UITest.swift | cut -d'"' -f2)"}; do cost[$name]=1; done
+for name in ${(f)"$(grep -oE 'UIGroup\("[a-zA-Z]+"' $tools/../Sources/HQ/Testing/UI/UITest.swift | cut -d'"' -f2)"}; do cost[$name]=1; done
 [[ -s $times ]] && while read -r name secs; do (( ${+cost[$name]} )) && cost[$name]=$secs; done < $times
 typeset -a shards
 if (( count > 1 )); then

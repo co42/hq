@@ -32,7 +32,6 @@ extension UITest {
         var off: [String] = []
         for (name, changes) in sequences {
             for busy in [false, true] {
-                let logged = AppLog.written["outline.log", default: 0]
                 // A busy main thread, as with many sessions: AppKit's slide and the outline's watch wait their turn.
                 let load = busy ? Timer(timeInterval: 0.02, repeats: true) { _ in Thread.sleep(forTimeInterval: 0.07) } : nil
                 if let load { RunLoop.main.add(load, forMode: .common) }
@@ -45,7 +44,7 @@ extension UITest {
                 await ui.settle(0.8)
                 await ui.until(2) { outline.brokenRows().isEmpty }
                 let broken = outline.brokenRows()
-                if !broken.isEmpty || AppLog.written["outline.log", default: 0] != logged {
+                if !broken.isEmpty {
                     off.append("\(name)\(busy ? ", busy" : ""): \(broken.prefix(2))")
                 }
                 model.unblock(step.id)

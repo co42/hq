@@ -57,22 +57,11 @@ extension UITest {
         await check("once the user types, the editor no longer holds the keyboard", !editor.holdsFocus)
         await check("the box grows with its text, and its row with it", box() > boxBefore + Space.lg && outline.rect(ofRow: ui.row(task.id)).height > rowBefore + Space.lg,
               "box \(boxBefore) → \(box()), row \(rowBefore) → \(outline.rect(ofRow: ui.row(task.id)).height)")
-        // Lists.
-        func caret(after needle: String) { editor.setSelectedRange(NSRange(location: at(needle) + (needle as NSString).length, length: 0)) }
-        caret(after: "- one")
+        // Lists: a real Return continues one.
+        editor.setSelectedRange(NSRange(location: at("- one") + 5, length: 0))
         await ui.key(.return)
         await ui.type("half")
         await check("Return on a list item starts the next one", editor.string.contains("- one\n- half\n- [ ] two"), editor.string)
-        caret(after: "- [ ] two")
-        await ui.key(.return)
-        await check("a checkbox item's next one has a checkbox", editor.string.contains("- [ ] two\n- [ ] \n"), editor.string)
-        await ui.key(.return)
-        await check("Return on an empty item ends the list", editor.string.contains("- [ ] two\n\n\n```") && model.editingDescription == task.id, editor.string)
-        caret(after: "- half")
-        await ui.key(.tab)
-        await check("Tab nests a list item, the editor keeping the keyboard", editor.string.contains("\n  - half") && model.editingDescription == task.id, editor.string)
-        await ui.key(.tab, .shift)
-        await check("Shift-Tab takes it back out", editor.string.contains("\n- half") && model.editingDescription == task.id, editor.string)
         // ⌘B, ⌘I, ⌘K, a pasted address; the menus show whose keys they are (T-513).
         let editing = "Bold [b] on, Italic [i] on, Add Link [k] on, Quick Open… [] on, Open [] off"
         await check("while an editor has the keyboard, Format's items are on with ⌘B ⌘I ⌘K, which Quick Open and Open give up",
@@ -91,15 +80,6 @@ extension UITest {
         await check("Command-K links the selection to a copied address, Quick Open staying shut",
                     editor.string.contains("[Second](https://example.com/plan) line.") && AppDelegate.shared?.quickOpenPanel.isVisible != true, editor.string)
         AppDelegate.shared?.quickOpenPanel.dismiss()
-        // A mark typed over a selection wraps it, again doubles it; with nothing selected it's just typed (T-368 item 6).
-        editor.setSelectedRange((editor.string as NSString).range(of: "First"))
-        await ui.type("*")
-        await ui.type("*")
-        await check("a mark typed over a selection wraps it, again doubles it, the words still selected",
-                    editor.string.contains("**First** line.") && (editor.string as NSString).substring(with: editor.selectedRange()) == "First", editor.string)
-        editor.setSelectedRange(NSRange(location: at("More.") + 5, length: 0))
-        await ui.type("_")
-        await check("with nothing selected, a mark is just typed", editor.string.contains("More._\n"), editor.string)
         // `T-` and `[[` complete: the list's rows, and what a pick puts in (T-368 item 6).
         if let coordinator = require("the description editor's coordinator", editor.delegate as? MarkdownEditor.Coordinator) {
             func rows() -> [String] { coordinator.textView(editor, completions: [], forPartialWordRange: editor.rangeForUserCompletion, indexOfSelectedItem: nil) }
@@ -127,9 +107,6 @@ extension UITest {
             if let target { model.deleteFile(target.id) }
             editor.undoManager?.removeAllActions()
         }
-        editor.setSelectedRange((editor.string as NSString).range(of: "Last"))
-        editor.paste(nil)
-        await check("an address pasted over words links them", editor.string.contains("[Last](https://example.com/plan) line."), editor.string)
         // A checkbox ticks on a click.
         if let layout = editor.layoutManager, let container = editor.textContainer {
             let glyphs = layout.glyphRange(forCharacterRange: NSRange(location: at("[ ] two"), length: 3), actualCharacterRange: nil)

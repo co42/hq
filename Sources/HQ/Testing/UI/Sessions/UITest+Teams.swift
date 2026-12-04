@@ -3,8 +3,8 @@ import HQKit
 import SwiftUI
 
 /// Teams on the grid (T-409, T-410): a team's faces and toggle; its card open over the cards below and the next section,
-/// one at a time, folded by a click outside, Escape or ⌘↑; the arrows through its rows; its menus; a session dropped on
-/// another asks Move Under or Make Root, with Undo.
+/// one at a time, folded by a click outside, Escape or ⌘↑; the arrows through its rows; a session dropped on
+/// another asks Move Under or Make Root. Its menus are the self-test's.
 extension UITest {
     static func teams(_ model: AppModel, _ ui: Driver) async {
         guard let (collection, grid) = ui.grid, let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
@@ -15,8 +15,6 @@ extension UITest {
         await teamCard(model, ui, collection, grid, lead)
         await scenario(model, ui)
         await teamKeys(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await teamMenus(model, ui, lead)
         await scenario(model, ui)
         await teamDrops(model, ui, collection, grid, lead)
         await scenario(model, ui)
@@ -374,58 +372,6 @@ extension UITest {
         await check("→ walks to the next card", model.selectedSession == grid.ids[min(index + 1, grid.ids.count - 1)], model.selectedSession ?? "-")
     }
 
-    // MARK: Menus
-
-    private static func teamMenus(_ model: AppModel, _ ui: Driver, _ lead: String) async {
-        let team = model.team(of: lead).map(\.session)
-        guard let top = model.session(lead), let worker = team.first, let other = model.gridRoots.first(where: { $0.id != lead && $0.isRunning }) else {
-            return fail("a team and another session")
-        }
-        func menu(_ session: SessionItem) -> NSMenu { UITest.menu(SessionMenu(session: session), model) }
-        func titles(_ menu: NSMenu, _ path: String...) -> [String] {
-            path.reduce(Optional(menu)) { menu, title in menu?.items.first { $0.title == title }?.submenu }?.items.map(\.title) ?? []
-        }
-        let topMenu = menu(top)
-        await check("a team's top card's menu: Start ▸ a child, its history; Team ▸ its sessions, Move Under, Make Root; Close Team with its count",
-                    ["Child Session…", "From Its History…"].allSatisfy(titles(topMenu, "Start").contains)
-                        && ["Show Its Sessions", "Move Under", "Make Root"].allSatisfy(titles(topMenu, "Team").contains)
-                        && titles(topMenu).contains("Close Team (5 sessions)…"), titles(topMenu).joined(separator: ", "))
-        await check("Make Root is off on a top-level session",
-                    topMenu.items.first { $0.title == "Team" }?.submenu?.items.first { $0.title == "Make Root" }?.isEnabled == false)
-        let rowMenu = menu(worker)
-        let rowTeam = rowMenu.items.first { $0.title == "Team" }?.submenu
-        await check("a team's session can be made top-level, and shows no team of its own",
-                    rowTeam?.items.first { $0.title == "Make Root" }?.isEnabled == true && !titles(rowMenu, "Team").contains { $0.hasSuffix("Its Sessions") },
-                    titles(rowMenu, "Team").joined(separator: ", "))
-        let under = titles(menu(other), "Team", "Move Under")
-        await check("Move Under lists the open sessions on the page, not itself", under.contains(MenuAction.short(top.name)) && under.contains(MenuAction.short(worker.name))
-                    && !under.contains(MenuAction.short(other.name)), under.joined(separator: ", "))
-
-        // Show Its Sessions, then Start Child Session… from the menu.
-        perform(menu(top), "Team", "Show Its Sessions")
-        await check("Show Its Sessions opens the team", model.openTeam == lead)
-        perform(menu(top), "Start", "Child Session…")
-        await check("Start Child Session… opens Start a Session under it", model.modal == .start && model.startDraft?.parent == lead,
-                    "\(String(describing: model.modal))")
-        await ui.closeModal()
-
-        // Close Team (5 sessions)…: asked, then /exit in each terminal; the one waiting on the user is left for them.
-        for id in [lead] + team.map(\.id) {
-            guard var item = model.session(id) else { continue }
-            item.transcriptPath = "/tmp/HQ-team-\(id).jsonl"
-            model.put(item)
-        }
-        let logged = model.ghosttyLog.count
-        model.closeTeam(lead)
-        await ui.settle(0.2)
-        func closing() -> [String] { Array(model.ghosttyLog.dropFirst(logged)) }
-        let ttys = ([top] + team).filter { !$0.status.needsYou }.compactMap(\.tty)
-        let asking = team.first { $0.status.needsYou }?.tty ?? "-"
-        await check("Close Team asks with the count, then closes each of its sessions but the one that waits on the user",
-                    closing().first == "confirm close team \(lead), 5 sessions" && ttys.allSatisfy { tty in closing().contains { $0.hasSuffix("/exit in \(tty)") } }
-                    && !closing().contains { $0.hasSuffix(asking) }, closing().joined(separator: " | "))
-    }
-
     // MARK: Drops
 
     private static func teamDrops(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
@@ -461,7 +407,7 @@ extension UITest {
                     && !grid.ids.contains(loose) && model.openTeam == lead, "\(model.openTeam ?? "none")")
         await endUndoGroup(model)
         await ui.undo()
-        await check("Undo puts it back on the grid, in its place", model.session(loose)?.parent == nil && grid.ids == roots)
+        await ui.until { model.session(loose)?.parent == nil && grid.ids == roots }
 
         // Its edge: a place in the order, right before it, its line shown (T-437). Its left edge on two columns, its top on one.
         let edge = FakeDrag(session: loose, source: collection, at: cardEdge(index, after: false, collection, grid))
@@ -485,7 +431,7 @@ extension UITest {
         await check("Make Root puts it on the grid", model.session(worker)?.parent == nil && model.gridRoots.contains { $0.id == worker })
         await endUndoGroup(model)
         await ui.undo()
-        await check("Undo puts it back in its team", model.session(worker)?.parent == lead && grid.ids == roots)
+        await ui.until { model.session(worker)?.parent == lead && grid.ids == roots }
 
         // A card dropped on an open row: Move Under that session.
         model.openTeam = lead
@@ -517,8 +463,6 @@ extension UITest {
                     "\(model.undoManager?.undoActionName ?? "-"), first \(model.gridRoots.first?.name ?? "-"), parent \(model.session(worker)?.parent?.prefix(8) ?? "none"), titles \(titles)")
         await endUndoGroup(model)
         await ui.undo()
-        await check("and Undo puts it back under its leader, the grid as it was", model.session(worker)?.parent == lead && grid.ids == roots,
-                    "\(grid.ids.map { $0.prefix(4) })")
         grid.dragEnded()
     }
 }

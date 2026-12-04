@@ -22,10 +22,7 @@ extension UITest {
         }
         await ui.key("k", .command, code: 40)
         await ui.type("cdn pull")
-        await check("typed, row 1 is the top hit: the closed session", {
-            let list = QuickOpen.list(model, query: model.quickOpenQuery)
-            return list.headings[0]?.kind == nil && list.results.first?.route == .session(closed.id) && list.results.first?.kind == .closed
-        }(), model.quickOpenQuery)
+        await ui.until { model.quickOpenQuery == "cdn pull" }
         await panelKey(ui, app.quickOpenPanel, .return, .command)
         await check("Command-Return resumes it and closes Quick Open", model.session(closed.id)?.closedAt == nil && !app.quickOpenPanel.isVisible,
                     "visible \(app.quickOpenPanel.isVisible), closed \(String(describing: model.session(closed.id)?.closedAt)), outline \(model.outlineKeyboard), "

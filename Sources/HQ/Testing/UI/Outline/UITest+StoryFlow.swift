@@ -57,8 +57,6 @@ extension UITest {
         model.unblock(third.id)
         await endUndoGroup(model)
         // Blocked by a task: a chip per blocking task; no lines (2026-11-10).
-        await check("a link the tree already says, or a circle, is refused",
-              model.addLink(second.id, .blockedBy, part.id) == .partOf && model.addLink(first.id, .blockedBy, goal.id) == .circle)
         await check("a task can be blocked by another", model.addLink(third.id, .blockedBy, first.id) == nil)
         await endUndoGroup(model)
         // The chip shows once the card is laid out again, a frame after its key.
@@ -104,8 +102,6 @@ extension UITest {
         } else {
             fail("a click on a blocking task's chip selects it", "no chip")
         }
-        await check("the order stays the user's: neither link moved a task",
-              model.taskTree.children(of: goal.id) == [first.id, second.id, third.id])
         // Keys: B asks for a reason, Return blocks; B again unblocks.
         coordinator.select(first.id)
         await ui.settle(0.2)
@@ -138,12 +134,10 @@ extension UITest {
               model.taskTree.children(of: goal.id).prefix(2) == [first.id, part.id], "\(model.taskTree.children(of: goal.id))")
         await ui.undo()
         await check("one Undo puts it back", model.taskTree.parent(of: part.id) == second.id)
-        // Siblings move together in the model (the outline selects one row at a time since 2026-11-10).
+        // The second and third steps up together, for the drags below.
         model.shiftTasks([second.id, third.id], by: -1)
         await endUndoGroup(model)
         await ui.settle(0.3)
-        await check("siblings moved up together keep their order", model.taskTree.children(of: goal.id) == [second.id, third.id, first.id],
-              "\(model.taskTree.children(of: goal.id))")
         // The cards hold still under a drag (2026-11-10): the middle of a card takes a dragged task, ringed (its menu
         // asks); its top edge shows a line in the gap above it, where the task would go.
         let targetRow = ui.row(second.id)
@@ -222,15 +216,9 @@ extension UITest {
         model.setStatus(third.id, .todo)
         await endUndoGroup(model)
         await ui.settle(0.4)
-        // In a task's window, moves keep a subtask in it; Add Subtask from a card's menu edits the new one there, not on the page.
+        // In a task's window, Add Subtask from a card's menu edits the new one there, not on the page.
         await ui.open(.task(goal.id))
-        if let sheet = require("the story's window", ui.window.attachedSheet), let top = require("the story's first subtask", model.taskTree.children(of: goal.id).first) {
-            model.outdentTasks([top])
-            model.shiftTasks([top], by: -1)
-            await endUndoGroup(model)
-            await ui.settle(0.4)
-            await check("in a task's window, ⇧← and ⇧↑ never take a subtask out of it", model.taskTree.parent(of: top) == goal.id && model.modal == .task(goal.id),
-                  "parent \(String(describing: model.taskTree.parent(of: top)))")
+        if let sheet = require("the story's window", ui.window.attachedSheet) {
             if let added = require("a subtask added to the third story", model.addSubtask(to: third.id)) {
                 model.outlineFocus = .title(added.id, by: 0)
                 await check("Add Subtask in a task's window edits the new subtask there, not on the page",

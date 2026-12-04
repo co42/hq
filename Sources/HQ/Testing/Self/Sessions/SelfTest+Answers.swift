@@ -158,9 +158,9 @@ extension SelfTest {
         _ = await waiter.exit(within: 3)
         _ = agent("hook", ["event": String(format: solo, "SessionEnd", "", "{}")])
 
-        // A plan: each Approve allows it and sets the session's mode as the terminal's choice does; feedback denies it with the text.
+        // A plan: Approve allows it and sets the session's mode as the terminal's choice does; feedback denies it with the text.
         let plan = ##"{"plan":"# Plan\n\n1. Do it"}"##
-        let answers: [(PromptAnswer, String)] = [(.approve(.auto), "auto"), (.approve(.default), "default"), (.feedback("Smaller steps"), "")]
+        let answers: [(PromptAnswer, String)] = [(.approve(.auto), "auto"), (.feedback("Smaller steps"), "")]
         for (answer, mode) in answers {
             _ = agent("hook", ["event": #"{"hook_event_name":"PreToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"ExitPlanMode","tool_input":\#(plan)}"#])
             waiter = Waiter(request(id, "ExitPlanMode", plan))
@@ -182,10 +182,10 @@ extension SelfTest {
             }
         }
 
-        // A permission: Allow, Always Allow with Claude Code's own suggestions, Deny with the reason or a default one.
+        // A permission: Always Allow with Claude Code's own suggestions, Deny with the reason or a default one. PromptTests holds every answer.
         let suggestions = #"[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"mkdir -p out"}],"behavior":"allow","destination":"localSettings"}]"#
         let permission = #"{"hook_event_name":"PermissionRequest","session_id":"\#(id)","cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"mkdir -p out","description":"Make the folder"},"permission_suggestions":\#(suggestions)}"#
-        let rulings: [(PromptAnswer, String)] = [(.allow, "allow"), (.allowAuto, "allow"), (.alwaysAllow, "allow"), (.deny("Not there"), "Not there"), (.deny(nil), "The user denied this.")]
+        let rulings: [(PromptAnswer, String)] = [(.alwaysAllow, "allow"), (.deny("Not there"), "Not there"), (.deny(nil), "The user denied this.")]
         for (answer, expected) in rulings {
             waiter = Waiter(permission)
             let holding = await held(model, id)
@@ -196,9 +196,6 @@ extension SelfTest {
                 .flatMap { ($0["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any] }
             let added = (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String
             let right = switch answer {
-            case .allow: decision?["behavior"] as? String == expected && decision?["updatedPermissions"] == nil
-            case .allowAuto: decision?["behavior"] as? String == expected
-                && (decision?["updatedPermissions"] as? [[String: Any]])?.first?["mode"] as? String == "auto"
             case .alwaysAllow: decision?["behavior"] as? String == expected && added == "localSettings"
             default: decision?["behavior"] as? String == "deny" && decision?["message"] as? String == expected
             }

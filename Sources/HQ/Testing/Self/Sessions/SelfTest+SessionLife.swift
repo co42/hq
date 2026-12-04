@@ -138,11 +138,6 @@ extension SelfTest {
         check("as is one not under the caller, and nothing was typed",
               failure(agent("session clear", ["session": String(stranger.prefix(8)), "_session": lead]))?.code == "not_mine" && model.ghosttyLog.count == log)
 
-        // hq help: the commands, with the shape of their JSON.
-        let commands = ["session close", "session resume", "session clear"].compactMap { name in AgentCommands.all.first { $0.name == name } }
-        check("hq help has session close, session resume and session clear, each with its JSON",
-              commands.count == 3 && commands.allSatisfy { AgentCLI.usage($0).contains("\nJSON: {") })
-
         model.sessions.removeAll { [lead, worker, helper, asking, stranger, ghost, idle].contains($0.id) }
     }
 

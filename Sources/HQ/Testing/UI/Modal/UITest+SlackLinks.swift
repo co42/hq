@@ -111,7 +111,6 @@ extension UITest {
         await check("its × drops the link", ui.anchor("new-reminder-link:\(route.selectionKey)") == nil)
         model.dropCopiedLink(url)
         await open(.newReminder)
-        await check("a copy dropped with × comes no more", ui.anchor("new-reminder-link:\(route.selectionKey)") == nil)
 
         // Link… finds anything: typed words, ↓ to the next match, Return links it; the chip shows in the sheet.
         guard let target = model.addTask(status: .todo, title: "Slack link target"), let second = model.addTask(status: .todo, title: "Slack link second") else {

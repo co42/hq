@@ -54,7 +54,7 @@ extension UITest {
             model.open(.task(task.id))
             await ui.click(ui.anchor("modal-title"), inSheet: true)
             await ui.until(2) { editor(ui) != nil }
-            await typeWrapping(ui, "a task’s title, \(tall)")
+            await typeWrapping(ui, "a task’s title, \(tall)", optionReturn: height == frame.height)
             await ui.closeModal()
             model.setTitle(task.id, "Text in view")
 
@@ -63,7 +63,7 @@ extension UITest {
             await ui.until(3) { ui.anchorFrame("blocked-row") != nil }
             model.reasonFocus = task.id
             await ui.until(2) { editor(ui) != nil }
-            await typeWrapping(ui, "a Block reason, \(tall)")
+            await typeWrapping(ui, "a Block reason, \(tall)", optionReturn: height == frame.height)
             await ui.closeModal()
             model.unblock(task.id)
         }
@@ -97,7 +97,7 @@ extension UITest {
     }
 
     /// One line of words that wraps past the four lines the field shows: at each step the caret's line whole.
-    private static func typeWrapping(_ ui: Driver, _ field: String) async {
+    private static func typeWrapping(_ ui: Driver, _ field: String, optionReturn: Bool) async {
         guard let start = editor(ui) else { return fail("\(field): the field has the keyboard", "it is in \(holder(ui))") }
         start.selectAll(nil)
         var hidden: [String] = []
@@ -113,6 +113,7 @@ extension UITest {
         }
         await check("\(field): the line with the caret shows whole as it wraps past four lines, at zoom 1.15", hidden.isEmpty, hidden.joined(separator: "; "))
         // ⌥Return, then a word: a field that wraps takes no line break (T-780).
+        guard optionReturn else { return }
         editor(ui)?.doCommand(by: #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)))
         await ui.settle(0.2)
         await type(ui, "after")

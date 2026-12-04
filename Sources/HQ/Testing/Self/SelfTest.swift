@@ -89,6 +89,8 @@ enum SelfTest {
             await modelChecks(model)
             await undoStepChecks(model)
             await answerChecks(model)
+            await outlineModelChecks(model)
+            await pageModelChecks(model)
             TestResults.end("selftest")
             finish(code: failures == 0 ? 0 : 1)
         }

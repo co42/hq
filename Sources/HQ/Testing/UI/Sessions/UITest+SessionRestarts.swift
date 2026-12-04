@@ -3,71 +3,17 @@ import HQKit
 import SwiftUI
 
 extension UITest {
-    /// Restart Session (T-454): a newer Claude Code installed is said once, in Updates, with Restart Idle Sessions (N); a
-    /// session restarts on a click only, at its prompt: /exit, then `claude --resume` in the same terminal, its card kept.
+    /// Rename… (T-905) in a session's window: the name in place, Return types /rename. Restart and Clear are the self-test's.
     static func sessionRestarts(_ model: AppModel, _ ui: Driver) async {
-        let installed = AppModel.claudeInstalledInTest
-        defer { AppModel.claudeInstalledInTest = installed }
-        Prefs.defaults.removeObject(forKey: "claude.notified")
-        func session(_ name: String, _ state: SessionState, pid: Int32, tty: String) -> String {
-            let id = UUID().uuidString.lowercased()
-            var item = SessionItem(id: id, customName: name, status: SessionStatus(state: state, since: .now), cwd: "/tmp", repo: "restart", branch: "main",
-                                   started: .now, pid: pid, tty: tty, order: model.nextGridOrder)
-            item.claudeVersion = "2.1.300"
-            item.model = "opus"
-            item.effort = "high"
-            model.put(item)
-            return id
+        let idle = UUID().uuidString.lowercased()
+        model.put(SessionItem(id: idle, customName: "Restart idle", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "restart",
+                              branch: "main", started: .now, pid: 991_101, tty: "/dev/ttys901", order: model.nextGridOrder))
+        if let menu = require("the idle session's menu", model.session(idle).map { UITest.menu(SessionMenu(session: $0), model) }) {
+            perform(menu, "Rename…")
         }
-        let idle = session("Restart idle", .idle, pid: 991_101, tty: "/dev/ttys901")
-        let busy = session("Restart busy", .working, pid: 991_102, tty: "/dev/ttys902")
-        func menu(_ id: String) -> NSMenu? { model.session(id).map { UITest.menu(SessionMenu(session: $0), model) } }
-        AppModel.claudeInstalledInTest = "2.1.325"
-        model.checkClaudeVersions()
-        await ui.settle(0.2)
-        await check("a newer Claude Code installed adds no row (T-893)", model.notices.isEmpty || !model.notices.contains { $0.text.hasPrefix("Claude Code 2.1.325") })
-        await check("the model chip's tooltip says it", model.session(idle)?.claudeVersionLine(installed: model.installedClaude)
-                    == "Claude Code 2.1.300; 2.1.325 is installed: Restart Session picks it up")
-        let idleItem = menu(idle)?.items.first { $0.title == "Restart Session" }, busyItem = menu(busy)?.items.first { $0.title == "Restart Session" }
-        await check("Restart Session is on at its prompt, off while it works, saying why", idleItem?.isEnabled == true && busyItem?.isEnabled == false
-                    && model.session(busy).flatMap(model.promptBlocked)?.hasPrefix("At its prompt only") == true,
-                    "\(String(describing: idleItem?.isEnabled)) \(String(describing: busyItem?.isEnabled))")
-        let idleClear = menu(idle)?.items.first { $0.title == "Clear Conversation" }, busyClear = menu(busy)?.items.first { $0.title == "Clear Conversation" }
-        await check("so is Clear Conversation, right under it (T-757)", idleClear?.isEnabled == true && busyClear?.isEnabled == false
-                    && menu(idle).map { $0.items.map(\.title) }.map { titles in titles.firstIndex(of: "Clear Conversation") == titles.firstIndex(of: "Restart Session").map { $0 + 1 } } == true,
-                    "\(String(describing: idleClear?.isEnabled)) \(String(describing: busyClear?.isEnabled))")
-        let cleared = model.ghosttyLog.count
-        if let clearMenu = menu(idle) { perform(clearMenu, "Clear Conversation") }
-        await check("and it types /clear in its terminal, its input emptied first, with no alert",
-                    model.ghosttyLog.dropFirst(cleared) == ["clear the input, then type /clear in /dev/ttys901"], "\(model.ghosttyLog.dropFirst(cleared))")
-        // Rename… (T-905): on at its prompt, off while it works; its window edits the name in place, Return types /rename.
-        let idleRename = menu(idle)?.items.first { $0.title == "Rename…" }, busyRename = menu(busy)?.items.first { $0.title == "Rename…" }
-        await check("Rename… is on at its prompt, off while it works (T-905)", idleRename?.isEnabled == true && busyRename?.isEnabled == false,
-                    "\(String(describing: idleRename?.isEnabled)) \(String(describing: busyRename?.isEnabled))")
-        if let renameMenu = menu(idle) { perform(renameMenu, "Rename…") }
         await renameInWindow(model, ui, idle)
         await ui.closeModal()
-        await check("the Session menu's Restart Idle Sessions counts the idle one only", MenuState.shared.restartIdleCount == 1)
-
-        // Session › Restart Idle Sessions: the idle one restarts, the working one keeps running.
-        let order = model.session(idle)?.order
-        let log = model.ghosttyLog.count
-        model.restartIdleSessions()
-        await check("Restart Idle Sessions asks with its counts, then types /exit in the idle one's terminal only",
-                    model.ghosttyLog.dropFirst(log).contains("confirm restart 1 idle, 1 busy")
-                    && model.ghosttyLog.dropFirst(log).contains("restart: clear the input, then type /exit in /dev/ttys901")
-                    && model.session(idle)?.stateWords == "Restarting" && model.session(busy)?.restarting == false, "\(model.ghosttyLog.dropFirst(log))")
-        await ui.closeModal()
-        model.processExited(991_101)
-        await check("once its Claude quits, claude --resume goes in the same terminal, its model and effort kept, the card in its place",
-                    model.ghosttyLog.last == "type claude --resume \(idle) --model 'opus' --effort 'high' in /dev/ttys901"
-                    && model.session(idle)?.closedAt == nil && model.session(idle)?.order == order && model.gridSessions.contains { $0.id == idle },
-                    model.ghosttyLog.last ?? "-")
-        SelfTest.agent("hook", ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(idle)\",\"cwd\":\"/tmp\",\"source\":\"resume\"}"])
-        await check("its Claude back, the card is as it was", model.session(idle)?.restarting == false && model.session(idle)?.awaitingStart == nil
-                    && model.session(idle)?.order == order && model.session(idle)?.isRunning == true)
-        model.sessions.removeAll { [idle, busy].contains($0.id) }
-        Prefs.defaults.removeObject(forKey: "claude.notified")
+        model.sessions.removeAll { $0.id == idle }
         await ui.settle(0.2)
     }
 

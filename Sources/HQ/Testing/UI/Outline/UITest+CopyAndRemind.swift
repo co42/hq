@@ -3,11 +3,11 @@ import SwiftUI
 import HQKit
 
 extension UITest {
-    /// T-348, T-359, T-358, T-343: the grip moves a task, the rest of its row carries it (onto a task or a card it links;
-    /// other apps get its line); Copy, ⌘C and the modals' Copy give items' lines; Remind Me… opens New Reminder about the item.
+    /// T-348, T-359, T-358, T-343: the grip moves a task, the rest of its row carries it (onto a task it links; other apps
+    /// get its line); Copy, ⌘C and the modals' Copy give items' lines; Remind Me… opens New Reminder about the item.
     static func copyAndRemind(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let coordinator = outline.coordinator,
-              let (collection, cards) = ui.grid else { return fail("the outline and the grid are on the page") }
+              let (collection, _) = ui.grid else { return fail("the outline and the grid are on the page") }
         model.folded = []
         model.search = ""
         guard let carried = model.addTask(status: .todo, title: "Carry me"),
@@ -27,13 +27,8 @@ extension UITest {
         await check("a drag from anywhere on the card moves the task, and gives other apps its line", moved?.string(forType: DragItem.taskType) == "\(carried.id)"
               && moved?.data(forType: DragItem.itemType) == nil && moved?.string(forType: .string) == line, moved?.string(forType: .string) ?? "no line")
         await check("no grip: no open hand over the outline", !outline.trackingAreas.contains { $0.owner === outline && $0.options.contains(.cursorUpdate) })
-        // Onto another task: the drop menu (Link to among its choices), never onto itself.
+        // Onto another task: the drop menu's Link to.
         let drag = FakeDrag(tasks: [carried.id], source: outline)
-        let onto = coordinator.node(.task(target.id))
-        await check("a task dragged onto another task's card is taken (the drop menu asks)",
-              coordinator.outlineView(outline, validateDrop: drag, proposedItem: onto, proposedChildIndex: NSOutlineViewDropOnItemIndex) == .move)
-        await check("never onto itself", coordinator.outlineView(outline, validateDrop: drag, proposedItem: coordinator.node(.task(carried.id)),
-                                                           proposedChildIndex: NSOutlineViewDropOnItemIndex) == [])
         let pick = OutlineCoordinator.pickDropChoice
         OutlineCoordinator.pickDropChoice = { menu, _ in menu.items.first { $0.title.hasPrefix("Link to") } }
         ui.drop(drag, on: target.id)
@@ -45,23 +40,12 @@ extension UITest {
               && !model.outputs(ofTask: carried.id).contains(.task(target.id)))
         await ui.undo()
         await check("Undo unlinks them", !model.isLinked(.task(carried.id), to: target.id))
-        // Onto a session's card it links to that session.
-        if let session = model.gridRoots.first {
-            await check("a task carried onto a card proposes a link onto it", validate(cards, collection, drag, item: 0, operation: .before).0 == .link)
-            ui.dropOnGrid(drag, at: 0)
-            cards.dragEnded()
-            await endUndoGroup(model)
-            await check("dropped, the task is linked to that session", model.task(carried.id)?.sessions.contains(session.id) == true)
-            await ui.undo()
-        }
 
         // Copy and ⌘C (T-358): the rows', the card's and the open item's lines.
         Pasteboard.copied = nil
         outline.selectRowIndexes([index], byExtendingSelection: false)
         outline.copy(nil)
         await check("⌘C on a selected row copies its line", Pasteboard.copied == line, Pasteboard.copied ?? "nothing")
-        if let press = ui.mouseEvent(.leftMouseDown, at: .zero) { cell.key.mouseDown(with: press) }
-        await check("a click on the key copies the same line", Pasteboard.copied == line, Pasteboard.copied ?? "nothing")
         if let session = model.gridRoots.first {
             model.selectedSession = session.id
             collection.copy(nil)
@@ -131,11 +115,5 @@ extension UITest {
         }
         // The two tasks stay: deleted here, in a test window behind the user's, their rows' slide-out never ends and leaves
         // their views below the outline for the sweep to find (2026-11-09).
-        func outside() -> [NSView] {
-            outline.subviews.filter { $0 is NSTableRowView && !$0.isHidden
-                && !outline.bounds.insetBy(dx: -1, dy: -1).contains(NSPoint(x: $0.frame.midX, y: $0.frame.midY)) }
-        }
-        await check("the outline fits its rows after the drops, the copies and the reminders", outside().isEmpty,
-              "outline \(Int(outline.bounds.height)), outside at \(outside().map { Int($0.frame.minY) })")
     }
 }

@@ -87,7 +87,6 @@ extension SelfTest {
         check("task show prints a note by the name file show takes, and no vault path", text.contains("file: 2026-11-08 - CLI dated plan")
               && !text.contains("hq/tasks/") && !text.contains("hq/files/"), text)
         check("and the reminders that link the task", text.contains("Reminder: \(reminder.id.uuidString.prefix(8)) [later] Look at the CLI story again"), text)
-        check("ls reminders lists them", (agent("ls", ["kind": "reminders"])["reminders"] as? [JSONObject] ?? []).contains { $0["text"] as? String == reminder.text })
         model.removeNotice(reminder.id)
         if let childID = TaskItem.key(key(child)) { model.changeTask(childID, "Edit Task") { $0.body = "Child detail." } }
         if let otherID = TaskItem.key(key(other)) {

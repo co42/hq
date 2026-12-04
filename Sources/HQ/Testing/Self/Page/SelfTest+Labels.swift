@@ -185,13 +185,6 @@ extension SelfTest {
         } else {
             check("a highlighted paragraph", false)
         }
-        if case .block(.paragraph(let linked))? = ViewerBlock.prepare(Markdown.blocks("Fixed in acme/registry#43, not `acme/registry#44`"), style: .current).first {
-            let links = linked.runs.compactMap { $0.link?.absoluteString }
-            check("`owner/repo#43` is a link to its issue or PR on GitHub, never in code (T-987)",
-                  links == ["https://github.com/acme/registry/issues/43"] && String(linked.characters).contains("acme/registry#43"), "\(links)")
-        } else {
-            check("a paragraph with a GitHub reference", false)
-        }
         let pictures = ["![A chart](https://example.com/chart.png)", "![[diagram.png]]", "![[Retry budget plan]]"]
             .map { ViewerBlock.prepare(Markdown.blocks($0), style: .current).first }
         let kinds = pictures.map { block -> String in
@@ -307,17 +300,6 @@ extension SelfTest {
             check("and prints them", text.contains("\nPart of: \(task.key) [") && text.contains("Subtasks (") && text.contains("\n  \(leaf.key) [")
                   && text.contains("Linked:\n  ") && text.contains("pull/9"), text)
             model.deleteTasks([middle.id])
-        }
-        // A deleted task's id isn't given again while a file still names it: a new task inherits nothing.
-        if let gone = require("a task titled Gone soon", model.addTask(status: .todo, title: "Gone soon")), let file = require("a note titled Notes on what went", model.addFile(title: "Notes on what went", task: gone.id)) {
-            model.deleteTasks([gone.id])
-            let named = model.files.first { $0.id == file.id }?.tasks ?? []
-            let expected = model.nextTaskID
-            let next = model.addTask(status: .todo, title: "Comes after")
-            check("a new task never takes the id of a deleted one a file still names", next.map { $0.id != gone.id && model.outputs(ofTask: $0.id).isEmpty } == true,
-                  "gone \(gone.id), new \(String(describing: next?.id)), the file names \(named) (\(file.tasks)), next was \(expected), files \(model.files.count)")
-            if let next { model.deleteTasks([next.id]) }
-            model.deleteFile(file.id)
         }
         // The inbox (T-868): Active is what needs the user, Review, Fix and Merge, and Waiting for review; All adds Waiting on
         // others, which Active folds into the card's foot line (T-961).

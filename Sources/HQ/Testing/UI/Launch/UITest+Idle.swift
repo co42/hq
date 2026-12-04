@@ -21,8 +21,7 @@ extension UITest {
         func breathing() -> [BreathingView] { ui.findAll(BreathingView.self) }
         await check("a card that needs the user breathes on the render server", !breathing().isEmpty && breathing().allSatisfy(\.breathes),
               "\(breathing().count) breathing, \(breathing().filter { !$0.breathes }.count) without their animation")
-        // A zoom step draws every glow again at its size, the toolbar's waiting face's too; a root shown again with the same
-        // key at another zoom is drawn again, whatever remakes the view around it (T-971).
+        // A zoom step draws every glow again at its size, the toolbar's waiting face's too (T-971).
         func glows() -> [BreathingView] {
             func search(_ view: NSView) -> [BreathingView] { ((view as? BreathingView).map { [$0] } ?? []) + view.subviews.flatMap(search) }
             return ui.window.contentView?.superview.map(search) ?? []
@@ -31,15 +30,6 @@ extension UITest {
         model.zoom = 1.15
         await check("after a zoom step every glow, the waiting face's among them, is drawn at the new zoom",
                     inToolbar() && glows().allSatisfy { $0.drawnZoom == 1.15 }, "\(glows().map { $0.drawnZoom ?? 0 }), toolbar \(inToolbar())")
-        let glow = BreathingView()
-        let roots = PerfCount.counts["hosted root"] ?? 0
-        Zoom.factor = 1
-        glow.show("same") { AnyView(Color.clear) }
-        glow.show("same") { AnyView(Color.clear) }
-        Zoom.factor = 1.15
-        glow.show("same") { AnyView(Color.clear) }
-        let drawn = (PerfCount.counts["hosted root"] ?? 0) - roots
-        await check("a glow shown again with the same key is drawn again only at another zoom", drawn == 2, "\(drawn) drawn")
         model.zoom = 1
         await ui.settle(0.5)
         // Running checks' rings and Refresh while it asks turn on the render server, and hold still in a test copy (T-870).

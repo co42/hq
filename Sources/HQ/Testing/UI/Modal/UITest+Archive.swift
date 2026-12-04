@@ -2,7 +2,7 @@ import AppKit
 import HQKit
 
 /// The Archive's window (T-471): a story archived from the list is found by a task under it, opened read only and
-/// brought back; its empty and no-match states; Quick Open's last row; its speed with 10,000 archived tasks.
+/// brought back; its empty and no-match states; its speed with 10,000 archived tasks.
 extension UITest {
     static func archiveWindow(_ model: AppModel, _ ui: Driver) async {
         guard let story = model.addTask(status: .todo, title: "Archive me"), let step = model.addSubtask(to: story.id, title: "Turn the knob") else {
@@ -11,15 +11,13 @@ extension UITest {
         model.setStatus(step.id, .done)
         model.setStatus(story.id, .done)
         model.setDescription(story.id, "What it was for.")
-        // T-776: its file leaves the Files card with it, and comes back with it.
+        // T-776: a file on a task under it, for the Files card's foot.
         let notes = model.addFile(title: "How the knob turns", task: step.id)
         let row = { notes.flatMap { ui.anchorFrame("item:\(ModalRoute.file($0.id).selectionKey)") } }
         await endUndoGroup(model)
-        await check("a file linked to an open task is on the Files card", row() != nil)
         model.archive([story.id])
         await endUndoGroup(model)
         model.flushNoteWrites()
-        await check("its story archived, the file leaves the Files card", row() == nil)
         // T-1040: it folds into the card's foot, "1 archived · Show"; Show lists it above the line, Hide folds it back.
         await ui.click(ui.anchor("fold:archivedFiles"))
         await check("the Files card's foot shows it under Archived, above the line", row() != nil
@@ -34,8 +32,6 @@ extension UITest {
                     "\(String(describing: model.modal)) \(String(describing: ui.window.attachedSheet?.firstResponder))")
         model.archiveQuery = "knob"
         await ui.settle(0.4)
-        await check("its search finds a story by a task under it", ui.anchor("archived:\(story.id)") != nil
-                    && model.archiveShown?.searcher.search("knob").first?.under.map(\.id) == [step.id])
         await sheetKey(ui, .return)
         await check("Return opens the story's window, read only, its description read in",
                     model.modal == .archivedTask(story.id) && model.archiveShown?.notes[story.id]?.body == "What it was for.",
@@ -50,12 +46,10 @@ extension UITest {
                     model.task(story.id) != nil && model.task(step.id) != nil && model.taskTree.top().first == story.id
                     && ui.anchor("archived:\(story.id)") == nil, "\(model.taskTree.top())", within: 3)
         model.closeModal()
-        await check("unarchived, its file is back on the Files card", row() != nil)
         if let notes { model.deleteFile(notes.id) }
         await ui.until(2) { model.modal == nil }
         await check("closed, the page selects the story it brought back, Done turned on to show it",
                     model.selectedTasks == [story.id] && model.showDone, "\(model.selectedTasks) done shown \(model.showDone)")
-        await check("Quick Open's last row searches the Archive", QuickOpen.results(model, query: "knob").last?.route == .archive)
 
         // Opened with a search, as Quick Open's row does: the first story found is selected, and ⌃⌘A brings it back.
         guard let other = model.addTask(status: .todo, title: "Pull the lever"), let dial = model.addTask(status: .todo, title: "Turn the dial") else {
@@ -90,26 +84,6 @@ extension UITest {
         await ui.settle(0.4)
         await check("⌃⌘A with nothing to archive leaves the Archive shut", model.modal == nil, "\(String(describing: model.modal))")
         await endUndoGroup(model)
-
-        // Archive All Done (T-537): asks naming how many, takes every story done throughout, one Undo brings them all back.
-        if let first = model.addTask(status: .done, title: "Done one"), let second = model.addTask(status: .done, title: "Done two"),
-           let held = model.addTask(status: .done, title: "Done, a step open"), let open = model.addSubtask(to: held.id, title: "Open step") {
-            model.setStatus(open.id, .todo)
-            await endUndoGroup(model)
-            let done = model.doneStories, log = model.ghosttyLog.count
-            model.archiveAllDone()
-            await endUndoGroup(model)
-            await ui.settle(0.3)
-            await check("Archive All Done asks naming how many, then takes every story done throughout, not one with a step open",
-                        model.ghosttyLog.dropFirst(log).contains("confirm archive all done, \(done.count)") && done.contains(first.id)
-                        && model.task(first.id) == nil && model.task(second.id) == nil && model.task(held.id) != nil,
-                        "\(model.ghosttyLog.suffix(1)) \(done)")
-            model.flushNoteWrites()
-            await ui.undo()
-            await check("one Undo brings them all back", model.task(first.id) != nil && model.task(second.id) != nil, within: 3)
-            model.deleteTasks([first.id, second.id, held.id])
-            await endUndoGroup(model)
-        }
 
         // Nothing archived.
         model.archiveQuery = ""

@@ -44,10 +44,6 @@ extension UITest {
         model.selectSection(nil)
         await ui.settle(0.3)
         await check("with nothing selected, no card stays selected", model.selectedSession == nil && collection.selectionIndexPaths.isEmpty)
-        model.selectedItem = ModalRoute.github(pr.url).chipKey(task: task.id)
-        await check("a link chip under a task is selected apart from its row in Pull Requests", model.selectedItem != prKey
-              && AppModel.section(ofItem: model.selectedItem ?? "") == .tasks)
-        model.selectedItem = nil
 
         // A click on a card's face focuses its session at once, with no menu.
         func facePoint() -> NSPoint? {

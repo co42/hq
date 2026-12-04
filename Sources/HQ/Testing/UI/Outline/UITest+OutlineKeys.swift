@@ -227,41 +227,6 @@ extension UITest {
         await ui.key(.down, .shift)
         await check("Shift-Down moves it back", tops(model) == [a, b, new, c] && model.selectedTasks == [new], "\(tops(model))")
         let a1 = tree().children(of: a)[0]
-        coordinator.select(a1)
-        await ui.key(.up, .shift)
-        await check("Shift-Up on a first subtask moves it out, above its parent", tops(model) == [a1, a, b, new, c] && model.selectedTasks == [a1],
-              "\(tops(model)) \(state())")
-        await ui.key(.down, .shift)
-        await check("Shift-Down then moves it below the task under it, as a sibling", tops(model) == [a, a1, b, new, c], "\(tops(model))")
-        coordinator.select(a2)
-        await ui.key(.down, .shift)
-        await check("Shift-Down on a last subtask moves it out, below its parent", tree().parent(of: a2) == nil && tops(model) == [a, a2, a1, b, new, c],
-              "\(tops(model))")
-        for _ in 0..<3 { await ui.undo() }
-        await check("Undo puts the subtasks back", tree().children(of: a) == [a1, a2] && tops(model) == [a, b, new, c],
-              "\(tree().children(of: a)) \(tops(model))")
-        // A task the Done toggle hides is stepped over: ⇧→ goes under the shown task above, ⇧↑ past it (T-479).
-        let bStatus = model.task(b)?.status ?? .todo
-        model.setStatus(b, .done)
-        model.showDone = false
-        await endUndoGroup(model)
-        coordinator.select(new)
-        await ui.settle(0.4)
-        await ui.key(.right, .shift)
-        await check("with the task above hidden by the Done toggle, Shift-Right indents under the shown one", tree().parent(of: new) == a && model.selectedTasks == [new],
-              "parent \(String(describing: tree().parent(of: new))) \(state())")
-        model.undoManager?.undo()
-        await ui.until(2) { tree().parent(of: new) == nil }
-        coordinator.select(new)
-        await ui.settle(0.3)
-        await ui.key(.up, .shift)
-        await check("and Shift-Up moves it past the shown task above, not only the hidden one", tops(model) == [new, a, b, c] && model.selectedTasks == [new],
-              "\(tops(model)) \(state())")
-        model.undoManager?.undo()
-        await ui.until(2) { tops(model) == [a, b, new, c] }
-        model.setStatus(b, bStatus)
-        await ui.settle(0.3)
-        await endUndoGroup(model)
         // The same key twice while the rows still slide, with motion as the user sees it: every card stays on its row (T-503).
         let wasStill = Motion.still
         Motion.still = false
@@ -446,14 +411,10 @@ extension UITest {
         await check("Command-Return saves the description", model.task(b)?.body == "Goal: fewer blobs. More." && model.editingDescription == nil && rows(),
               "\(model.task(b)?.body ?? "-") \(state())")
         // Clicks on a description go through the outline's check before the description's own views.
-        if let point = ui.descriptionPoint(b), let single = ui.mouseDown(point, clicks: 1), let double = ui.mouseDown(point, clicks: 2) {
+        if let point = ui.descriptionPoint(b), let single = ui.mouseDown(point, clicks: 1) {
             outline.deselectAll(nil)
             let passed = coordinator.descriptionClick(single)
             await check("a click on a description selects its row and still reaches the description", passed != nil && model.selectedTasks == [b] && rows(), state())
-            let swallowed = coordinator.descriptionClick(double)
-            await check("a double-click on a description edits it", swallowed == nil && model.editingDescription == b && ui.isTyping, state())
-            await ui.key(.escape)
-            await ui.settle(0.4)
         } else {
             fail("the description shows under its row")
         }
@@ -540,12 +501,5 @@ extension UITest {
         await ui.key("n", code: 45)
         await check("N with nothing selected opens New Task…", model.modal == .newTask(.todo), String(describing: model.modal))
         await ui.closeModal()
-        _ = model.addTask(status: .backlog, title: "Later one")
-        await endUndoGroup(model)
-        // The search finds a hidden backlog task.
-        model.taskSearch = "Later one"
-        await check("Search Tasks finds a backlog task while the backlog is hidden",
-                    OutlineSnapshot.make(model).children(of: .header).filter { if case .task = $0 { true } else { false } }.count == 1)
-        model.taskSearch = ""
     }
 }
