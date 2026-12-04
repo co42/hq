@@ -171,7 +171,7 @@ private struct ProjectDetail: View {
                         .labelsHidden()
                         .onSubmit { addRepo(links.repos) }
                     Button("Add") { addRepo(links.repos) }
-                        .disabled(AppModel.repoName(repo).isEmpty)
+                        .disabled(GitHubRef.repository(repo) == nil)
                 }
             }
         }
@@ -191,7 +191,7 @@ private struct ProjectDetail: View {
     }
 
     private func addRepo(_ repos: [String]) {
-        guard !AppModel.repoName(repo).isEmpty else { return }
+        guard GitHubRef.repository(repo) != nil else { return }
         model.setLinks(project, repos: repos + [repo])
         repo = ""
     }

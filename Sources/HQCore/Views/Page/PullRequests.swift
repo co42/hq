@@ -267,7 +267,7 @@ struct ShowMoreButton: View {
     }
 }
 
-/// "registry #418 · julien", and "on #80" for a stacked PR; its date is in the row's date column (T-939). Narrow, the
+/// "registry #418 · noor", and "on #80" for a stacked PR; its date is in the row's date column (T-939). Narrow, the
 /// date and the task key end it, "· 9m · T-14" (T-961); a folded stack's toggle after it.
 private struct PRByline: View {
     let item: GitHubItem

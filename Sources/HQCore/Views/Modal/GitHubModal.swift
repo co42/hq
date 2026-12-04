@@ -69,7 +69,7 @@ struct GitHubModal: View {
         if item.kind == .pullRequest, item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }
     }
 
-    /// "julien · retry-budget · Approved by anna": the modal's title names it, its checks' glyph follows (T-870).
+    /// "noor · retry-budget · Approved by anna": the modal's title names it, its checks' glyph follows (T-870).
     private var summary: String {
         var parts = [item.author]
         if let branch = item.headBranch { parts.append(branch) }
