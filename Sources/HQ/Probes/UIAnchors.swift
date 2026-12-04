@@ -30,16 +30,16 @@ enum UIAnchors {
 extension View {
     /// Where the UI test clicks: the view's frame, recorded only in a --uitest run.
     func uiTestAnchor(_ name: String) -> some View {
-        modifier(UITestAnchor(name: name))
+        modifier(AnchorModifier(name: name))
     }
 
     /// Where the anchors inside record their frames, in a --uitest run: one view for a root AppKit hosts or a scroll view's content.
     func uiTestAnchors() -> some View {
-        modifier(UITestAnchors())
+        modifier(AnchorsModifier())
     }
 }
 
-private struct UITestAnchor: ViewModifier {
+private struct AnchorModifier: ViewModifier {
     let name: String
 
     func body(content: Content) -> some View {
@@ -51,7 +51,7 @@ private struct UITestAnchor: ViewModifier {
     }
 }
 
-private struct UITestAnchors: ViewModifier {
+private struct AnchorsModifier: ViewModifier {
     func body(content: Content) -> some View {
         if TestRun.uiTest {
             content.modifier(AnchorGroup.Root())
