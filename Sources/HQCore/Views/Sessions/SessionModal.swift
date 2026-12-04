@@ -311,3 +311,25 @@ private struct TeamRows: View {
         }
     }
 }
+
+/// A session window's actions: Randomize Face, Copy, Focus or Resume, then ⋯.
+struct SessionActions: View {
+    let id: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let session = model.session(id) {
+            Button("Randomize Face", icon: .randomize) { model.randomizeFace(id) }
+                .labelStyle(.iconOnly)
+                .help("Give it another face")
+                .uiTestAnchor("randomize-face")
+            CopyItemButton(route: .session(id))
+            Button(session.isRunning ? "Focus" : "Resume") { model.open(id) }
+                .disabled(session.isRunning && session.tty == nil)
+                .mainButton()
+                .help(session.isRunning ? "Bring its terminal forward (⌘O)" : "Resume it in a new Ghostty tab (⌘O)")
+                .uiTestAnchor("session-main-action")
+            ModalMore(anchor: "session-more") { SessionMenu(session: session) }
+        }
+    }
+}

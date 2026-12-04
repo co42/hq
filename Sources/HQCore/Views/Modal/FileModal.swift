@@ -56,3 +56,26 @@ struct FileModal: View {
     }
 }
 
+
+/// A note window's actions: Remind Me…, Copy, Edit, then ⋯; while it's edited, Cancel and Save.
+struct FileActions: View {
+    let id: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.file(id) != nil {
+            if model.editingFile == id {
+                EditButtons(cancelHelp: "Drop the changes", saveHelp: "Save the changes (Escape or ⌘Return)", anchor: "file",
+                            cancel: { model.editingFile = nil }, save: { model.saveModalEdits() })
+            } else {
+                RemindMeButton(route: .file(id))
+                CopyItemButton(route: .file(id))
+                Button("Edit") { model.beginFileEdit(id) }
+                    .mainButton()
+                    .help("Edit the note in markdown (⌘E)")
+                    .uiTestAnchor("file-edit")
+                ModalMore(anchor: "file-more") { OutputMenu(route: .file(id)) }
+            }
+        }
+    }
+}

@@ -342,9 +342,7 @@ struct AnswerScroll<Content: View>: View {
 
     /// The modal's page, as ModalHost sizes the modal, less the rest of the form.
     private var room: CGFloat {
-        let window = model.windowSize.height > 0 ? model.windowSize.height : Metric.modalMin.height
-        let modal = min(window, max(Metric.modalMin.height, (window * Metric.modalShare).rounded()))
-        return max(Metric.answerBodyMin, modal - Metric.modalHeader - Metric.answerChrome)
+        max(Metric.answerBodyMin, Metric.modalSize(window: model.windowSize).height - Metric.modalHeader - Metric.answerChrome)
     }
 
     var body: some View {
