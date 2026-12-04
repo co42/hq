@@ -265,8 +265,14 @@ struct QuickOpenView: View {
             Divider()
 
             if results.isEmpty {
-                ContentUnavailableView.search(text: model.quickOpenQuery)
-                    .frame(maxHeight: .infinity)
+                Group {
+                    if model.quickOpenQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                        AllClear(title: "Nothing to open yet", icon: .search)
+                    } else {
+                        SearchEmpty(what: "Nothing", query: model.quickOpenQuery)
+                    }
+                }
+                .uiTestAnchor("quick-open-none")
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {

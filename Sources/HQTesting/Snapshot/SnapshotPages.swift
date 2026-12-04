@@ -461,6 +461,10 @@ extension Snapshot {
                 if let found = closeTeamUnder(model) { model.closedQuery = found }
                 model.open(.closedSessions)
             },
+            Page(name: "modal-closed-none", capture: .sheet) { model in
+                model.closedQuery = "nothing like this"
+                model.open(.closedSessions)
+            },
             Page(name: "modal-back", capture: .sheet) { model in
                 model.open(.task(13))
                 model.open(.session("ef032aac-66d1-4b82-b6e1-03b8ee32dc93"), push: true)
