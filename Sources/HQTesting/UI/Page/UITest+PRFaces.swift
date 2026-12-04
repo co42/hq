@@ -31,5 +31,17 @@ extension UITest {
             if model.modal != nil { await ui.closeModal() }
             if var item = model.session(ended.id) { item.links.removeAll { $0 == pr.url }; model.put(item) }
         }
+        // No session on it: the task list's avatar, its click a menu with Start Review Session…, as a task's (T-1148).
+        if let bare = (model.reviewRequests + model.ownPullRequests).first(where: { model.sessions(onPullRequest: $0, includeEnded: true).isEmpty }) {
+            var shown: (id: String, menu: NSMenu)?
+            FaceMenu.show = { menu, id, _, _ in shown = (id, menu) }
+            await ui.click(ui.anchor("pr-face:\(bare.number)"))
+            await check("a click on a PR's plain avatar shows Start Review Session…, starting nothing",
+                        shown?.id == "no-session" && shown?.menu.items.map(\.title) == ["Start Review Session…"] && model.modal == nil,
+                        "shown \(shown?.id ?? "-") \(shown?.menu.items.map(\.title) ?? []), \(String(describing: model.modal))")
+            if model.modal != nil { await ui.closeModal() }
+        } else {
+            fail("a PR with no session")
+        }
     }
 }

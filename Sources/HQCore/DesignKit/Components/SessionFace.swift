@@ -124,16 +124,15 @@ private struct FaceHelp: ViewModifier {
     }
 }
 
-/// A face's slot when no session is on it: a dashed square.
+/// A face's slot when no session is on it: the task list's plain tile with a silhouette (`NoSessionFace`), quieter than any face.
 struct EmptyFaceSlot: View {
     var size: CGFloat = Metric.faceRow
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * FaceArt.corner, style: .continuous)
-            .strokeBorder(style: StrokeStyle(lineWidth: Metric.hairline, dash: [2, 2]))
-            .foregroundStyle(.tertiary)
+            .fill(Ink.neutralFill.color)
+            .overlay { KitIcon.noSession.image(size * 0.6).foregroundStyle(Ink.quietMark.color) }
             .frame(width: size, height: size)
-            .help("No session on it")
     }
 }
 

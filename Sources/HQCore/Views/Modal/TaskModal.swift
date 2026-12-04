@@ -326,13 +326,23 @@ private struct TaskRelations: View {
             Text(title).kitType(.groupLabel).foregroundStyle(.secondary)
                 .padding(.horizontal, Space.md).padding(.top, Space.sm)
                 .help(help)
-            ForEach(ids, id: \.self) { other in row(other, remove: remove) }
+            ForEach(ids, id: \.self) { other in TaskLine(id: other, anchor: "relation:\(other)", remove: remove.map { remove in { remove(other) } }) }
         }
     }
+}
 
-    private func row(_ other: Int, remove: ((Int) -> Void)?) -> some View {
+/// A task on one line in a window: glyph, key, title, Done once done; a click selects it, a double-click opens it over
+/// the window, × takes it off (a task's relations, a session's Works on).
+struct TaskLine: View {
+    let id: Int
+    let anchor: String
+    var removeHelp = "Take this link off"
+    var remove: (() -> Void)?
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         HStack(spacing: Space.sm) {
-            if let task = model.task(other) {
+            if let task = model.task(id) {
                 TaskGlyph(status: task.status)
                 KeyLabel(key: task.key)
                 Text(task.title.isEmpty ? "New task" : task.title)
@@ -341,17 +351,17 @@ private struct TaskRelations: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if task.status == .done { Text("Done").kitType(.secondary).foregroundStyle(.secondary) }
             } else {
-                Text("T-\(other), deleted").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Text("T-\(id), deleted").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             if let remove {
-                RowIconButton("Remove", icon: .close, help: "Take this link off") { remove(other) }
+                RowIconButton("Remove", icon: .close, help: removeHelp, action: remove)
             }
         }
         .kitType(.title)
         .padding(.horizontal, Space.md)
         .frame(height: Metric.boxRow)
-        .selectOpen(.task(other), push: true)
-        .uiTestAnchor("relation:\(other)")
+        .selectOpen(.task(id), push: true)
+        .uiTestAnchor(anchor)
     }
 }
 

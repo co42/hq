@@ -347,7 +347,7 @@ struct PRRow: View, Equatable {
                 anchor: "pr:\(item.number)", menu: { PullRequestMenu(item: item) }) { _ in
             HStack(spacing: Space.sm) {
                 RowLead {
-                    // As a task's faces: a click shows the first session's menu, or starts one.
+                    // As a task's faces: a click shows the first session's menu, or on the plain avatar Start Review Session….
                     Group {
                         if let first = sessions.first {
                             SessionFace(first, size: Metric.faceRow, plated: false)
@@ -363,11 +363,13 @@ struct PRRow: View, Equatable {
                             if let first = sessions.first, let menu = model.faceMenu(first.id, pullRequest: item) {
                                 FaceMenu.showUnder(view, menu, first.id)
                             } else {
-                                model.beginStart(pullRequest: item)
+                                let menu = NSMenu()
+                                menu.addItem(MenuAction.item("Start Review Session…") { model.beginStart(pullRequest: item) })
+                                FaceMenu.showUnder(view, menu, "no-session")
                             }
                         }
                     }
-                    .help(sessions.isEmpty ? "Start a session on it" : sessions.map(\.name).joined(separator: "\n") + "\nClick the face for its session's menu")
+                    .help(sessions.isEmpty ? "No session on it: click to start one" : sessions.map(\.name).joined(separator: "\n") + "\nClick the face for its session's menu")
                     .uiTestAnchor("pr-face:\(item.number)")
                 } icon: {
                     GitHubStateIcon.tile(item)

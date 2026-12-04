@@ -187,7 +187,11 @@ private struct RoleDetail: View {
                             .foregroundStyle(.secondary)
                             .padding(.leading, Space.xs)
                             .frame(height: Metric.chipHeight + Space.xs)
-                        ForEach(users) { session in UsedBy(session: session) }
+                        ForEach(users) { session in
+                            SessionLinkChip(session: session, help: "\(session.name): select it on the page", anchor: "role-user:\(session.id)") {
+                                model.revealSession(session.id)
+                            }
+                        }
                     }
                     // What a session with it starts on, unless its form or `hq session new` says otherwise (T-446).
                     HStack(spacing: Space.sm) {
@@ -277,32 +281,6 @@ private struct RoleDetail: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .uiTestAnchor("role-limit")
         }
-    }
-}
-
-/// A session under "Used by": its face and name; a click selects it on the page.
-private struct UsedBy: View {
-    let session: SessionItem
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Button { model.revealSession(session.id) } label: {
-            HStack(spacing: Space.xs) {
-                SessionFace(session, size: Metric.faceChip, badged: false)
-                Text(session.name).lineLimit(1).truncationMode(.tail)
-            }
-            .kitType(.secondary)
-            .foregroundStyle(session.isRunning ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-            .padding(.leading, Space.xs)
-            .padding(.trailing, Space.sm)
-            .frame(height: Metric.chipHeight + Space.xs)
-            .frame(maxWidth: Metric.linkedTaskMax)
-            .background(Ink.neutralFill, in: Capsule())
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .help("\(session.name): select it on the page")
-        .uiTestAnchor("role-user:\(session.id)")
     }
 }
 
