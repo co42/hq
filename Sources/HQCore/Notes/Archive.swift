@@ -208,12 +208,7 @@ extension AppModel {
         store.hold()
         archiveHeld = true
         Task {
-            // The search's folded text is made there too: with 10,000 tasks it's the slow part.
-            let (index, searcher) = await Task.detached(priority: .userInitiated) { () -> (ArchiveIndex, ArchiveIndex.Searcher) in
-                NoteWriter.queue.sync {}
-                let index = store.index()
-                return (index, ArchiveIndex.Searcher(index))
-            }.value
+            let (index, searcher) = await Self.readArchive(store)
             archiveLoading = false
             guard archiveHeld else { return }
             archiveShown = ArchiveShown(index: index, searcher: searcher)
@@ -226,15 +221,21 @@ extension AppModel {
         guard archiveHeld else { return }
         let store = ArchiveStore.shared
         Task {
-            let (index, searcher) = await Task.detached(priority: .userInitiated) { () -> (ArchiveIndex, ArchiveIndex.Searcher) in
-                NoteWriter.queue.sync {}
-                let index = store.index()
-                return (index, ArchiveIndex.Searcher(index))
-            }.value
+            let (index, searcher) = await Self.readArchive(store)
             guard archiveHeld else { return }
             let notes = archiveShown?.notes ?? [:]
             archiveShown = ArchiveShown(index: index, searcher: searcher, notes: notes)
         }
+    }
+
+    /// The index and its search, off the main thread once the notes being written are in. The search's folded text is
+    /// made there too: with 10,000 tasks it's the slow part.
+    private static func readArchive(_ store: ArchiveStore) async -> (ArchiveIndex, ArchiveIndex.Searcher) {
+        await Task.detached(priority: .userInitiated) {
+            NoteWriter.queue.sync {}
+            let index = store.index()
+            return (index, ArchiveIndex.Searcher(index))
+        }.value
     }
 
     /// An archived task's note, for its window: read in the background, nil until it's in.

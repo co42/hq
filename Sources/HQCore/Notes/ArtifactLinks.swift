@@ -10,8 +10,7 @@ extension AppModel {
         let artifact = { (link: URL) in Self.artifactURL(link.absoluteString).flatMap { known.contains($0) ? $0 : nil } }
         guard !known.isEmpty, tasks.contains(where: { $0.links.contains { artifact($0) != nil } }) else { return }
         var adopted: [URL: [Int]] = [:]
-        undoManager?.disableUndoRegistration()
-        editTasks("Link") { tasks in
+        editTasks("Link", undoable: false) { tasks in
             for (id, task) in tasks {
                 let moved = task.links.filter { artifact($0) != nil }
                 guard !moved.isEmpty else { continue }
@@ -19,7 +18,6 @@ extension AppModel {
                 for link in moved { adopted[artifact(link)!, default: []].append(id) }
             }
         }
-        undoManager?.enableUndoRegistration()
         linkAdopted(adopted)
     }
 

@@ -181,11 +181,12 @@ public enum ReminderTime {
     private static func label(_ date: Date, now: Date, calendar: Calendar, brief: Bool) -> String {
         let time = String(format: "%d:%02d", calendar.component(.hour, from: date), calendar.component(.minute, from: date))
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        let style = Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone)
         switch days {
         case 0: return time
         case 1 where !brief: return "Tomorrow \(time)"
-        case 1...6: return "\(date.formatted(.dateTime.weekday(brief ? .abbreviated : .wide))) \(time)"
-        default: return "\(date.formatted(.dateTime.day().month(.abbreviated))) \(time)"
+        case 1...6: return "\(date.formatted(style.weekday(brief ? .abbreviated : .wide))) \(time)"
+        default: return "\(date.formatted(style.day().month(.abbreviated))) \(time)"
         }
     }
 

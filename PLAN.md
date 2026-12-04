@@ -73,7 +73,7 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
   - `Model/`: `AppModel`, its store and items, dragging;
   - `Sessions/`: hook events, Ghostty, starting, closing and restarting sessions, roles, answers;
   - `Notes/`: tasks, files, the vault, projects, the archive, notices, reminders;
-  - `GitHub/`, `Slack/`, `Web/` (web views, Mermaid, find), `Agent/` (CLI and socket);
+  - `GitHub/`, `Slack/`, `Web/` (web views, Mermaid, find: its frames' script in `find.js`, copied into the bundle by build.sh), `Agent/` (CLI and socket);
   - `Views/<Area>/`: `Page` (`CockpitView`), `Outline` (`TaskOutline`, an `NSOutlineView`), `Sessions` (`SessionGrid`, an `NSCollectionView`), `Modal` (`ModalHost`, the sheet and its kinds), `Markdown`, `Settings`, `QuickOpen`, `Archive`, `Shared`;
   - `DesignKit/`: tokens and parts;
   - `Probes/`: where test runs meet the app: `TestRun`'s flags, `LaunchHooks` (filled by `TestHooks.install()` before the app starts), the UI test's anchors, `PerfCount`, the grid probes and the results file;

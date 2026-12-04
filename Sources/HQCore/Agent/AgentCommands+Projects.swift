@@ -64,7 +64,7 @@ extension AgentCommands {
     static func editProjectCommand(_ args: Args, _ model: AppModel) throws -> Any {
         var name = try args.required("project").trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { throw AgentError.usage("a project needs a name") }
-        if let known = model.allProjects.first(where: { AppModel.projectKey($0) == AppModel.projectKey(name) }) { name = known }
+        if let known = model.labelNames.project(named: name) { name = known }
         func list(_ key: String) -> [String]? {
             args.string(key).map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
         }
@@ -93,14 +93,14 @@ extension AgentCommands {
         model.setLinks(name, folders: nextFolders, repos: nextRepos)
         if let rename = args.string("rename")?.trimmingCharacters(in: .whitespaces), !rename.isEmpty, rename != name {
             model.renameProject(name, to: rename)
-            name = model.allProjects.first { AppModel.projectKey($0) == AppModel.projectKey(rename) } ?? rename
+            name = model.labelNames.project(named: rename) ?? rename
         }
         return model.projectJSON(name)
     }
 
     static func deleteProjectCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let ref = try args.required("project").trimmingCharacters(in: .whitespaces)
-        guard let name = model.allProjects.first(where: { AppModel.projectKey($0) == AppModel.projectKey(ref) }) else {
+        guard let name = model.labelNames.project(named: ref) else {
             throw AgentError.notFound("no project \(ref): \(model.allProjects.joined(separator: ", "))")
         }
         let into = try args.string("into").map { ref in

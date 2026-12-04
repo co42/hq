@@ -7,22 +7,26 @@ import HQKit
 extension AppModel {
     /// Open reminders whose time came, the oldest first.
     var dueReminders: [Notice] {
-        shownNotices.filter { $0.kind == .reminder && $0.readAt == nil && ($0.dueAt ?? .distantPast) <= now }
-            .sorted { ($0.dueAt ?? $0.at, $0.at) < ($1.dueAt ?? $1.at, $1.at) }
+        shownNotices.filter { isOpenReminder($0) && isDue($0) }.sorted { ($0.dueAt ?? $0.at, $0.at) < ($1.dueAt ?? $1.at, $1.at) }
     }
 
     /// Open reminders still to come, the soonest first.
     var upcomingReminders: [Notice] {
-        shownNotices.filter { $0.kind == .reminder && $0.readAt == nil && ($0.dueAt ?? .distantPast) > now }
-            .sorted { ($0.dueAt ?? $0.at) < ($1.dueAt ?? $1.at) }
+        shownNotices.filter { isOpenReminder($0) && !isDue($0) }.sorted { ($0.dueAt ?? $0.at) < ($1.dueAt ?? $1.at) }
     }
 
     /// "2 due, 3 later": the button's tooltip.
     var remindersSummary: String {
-        let due = dueReminders.count, later = upcomingReminders.count
+        let open = shownNotices.filter(isOpenReminder)
+        let due = open.count(where: isDue), later = open.count - due
         guard due + later > 0 else { return "No reminders" }
         return [due > 0 ? "\(due) due" : nil, later > 0 ? "\(later) later" : nil].compactMap(\.self).joined(separator: ", ")
     }
+
+    private func isOpenReminder(_ notice: Notice) -> Bool { notice.kind == .reminder && notice.readAt == nil }
+
+    /// Its time came; one without a time is due at once.
+    private func isDue(_ notice: Notice) -> Bool { (notice.dueAt ?? .distantPast) <= now }
 
     /// ⌘J, a reminder's mark, its face in who waits or its banner: the popover, on that reminder.
     func showReminders(on id: UUID? = nil) {

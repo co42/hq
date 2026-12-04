@@ -85,8 +85,7 @@ extension AppModel {
         guard ids.count > 1 else { return ids.compactMap { session($0) } }
         var seen = Set<String>()
         let unique = ids.filter { seen.insert($0).inserted }
-        _ = session(unique[0])
-        let place = sessionIndexCache?.index ?? [:]
+        let place = sessionPlaces
         return unique.sorted { (place[$0] ?? 0) < (place[$1] ?? 0) }.compactMap { session($0) }
     }
 
