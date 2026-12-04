@@ -83,3 +83,19 @@ extension AppModel {
         }
     }
 }
+
+extension AppModel {
+    /// File › New Task… (⌘N, ⌥⌘N for a backlog task): its own small sheet, over what's open (T-332).
+    func beginTask(_ status: TaskStatus) {
+        if case .newTask = modal { return }
+        showWindow()
+        open(.newTask(status), push: modal != nil)
+    }
+
+    /// A task New Task… added: Tasks unfolds and its row is selected, so the user sees where it went; a backlog task while
+    /// the backlog is hidden only rolls the Backlog toggle's count.
+    func show(newTask id: Int) {
+        folded.remove(.tasks)
+        if task(id).map({ !taskShow.hides($0.status, openBelow: false) }) ?? false { outlineFocus = .row(id) }
+    }
+}

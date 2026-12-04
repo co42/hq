@@ -431,12 +431,6 @@ struct CockpitToolbar: ToolbarContent {
     }
 }
 
-extension AppModel {
-    /// The sky's mood: warm while something needs the user, calm otherwise.
-    var skyMood: SkyMood { mood }
-}
-
-
 // MARK: Sessions
 
 struct SessionsSection: View {
@@ -499,28 +493,5 @@ struct EmptySection<Actions: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .surface()
         .gridProbe("empty-\(title)", area: "page")
-    }
-}
-
-extension AppModel {
-    /// The grid, filtered by the search field.
-    var filteredGrid: [SessionItem] {
-        let sessions = shownSessions
-        guard !search.isEmpty else { return sessions }
-        return sessions.filter { $0.searchText.localizedStandardContains(search) }
-    }
-
-    /// File › New Task… (⌘N, ⌥⌘N for a backlog task): its own small sheet, over what's open (T-332).
-    func beginTask(_ status: TaskStatus) {
-        if case .newTask = modal { return }
-        showWindow()
-        open(.newTask(status), push: modal != nil)
-    }
-
-    /// A task New Task… added: Tasks unfolds and its row is selected, so the user sees where it went; a backlog task while
-    /// the backlog is hidden only rolls the Backlog toggle's count.
-    func show(newTask id: Int) {
-        folded.remove(.tasks)
-        if task(id).map({ !taskShow.hides($0.status, openBelow: false) }) ?? false { outlineFocus = .row(id) }
     }
 }
