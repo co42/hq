@@ -309,7 +309,7 @@ extension SelfTest {
             item.inGhostty = true
             model.put(item)
         }
-        AppModel.claudeSessionsInTest[pid] = real
+        RecordedWorld.claudeSessions[pid] = real
         var log = model.ghosttyLog.count
         model.closeSession(fake)
         model.restartSession(fake)
@@ -319,7 +319,7 @@ extension SelfTest {
               Array(model.ghosttyLog.dropFirst(log)) == Array(repeating: "not its terminal \(fake) on \(tty)", count: 4)
               && model.closingTerminals[pid] == nil && model.sessionRestarts[pid] == nil && model.session(fake)?.model == nil,
               "\(model.ghosttyLog.dropFirst(log))")
-        AppModel.claudeSessionsInTest = [:]
+        RecordedWorld.claudeSessions = [:]
         log = model.ghosttyLog.count
         model.closeSession(fake)
         model.closeSession(real)
@@ -327,7 +327,7 @@ extension SelfTest {
               Array(model.ghosttyLog.dropFirst(log)) == ["not its terminal \(fake) on \(tty)", "not its terminal \(real) on \(tty)"],
               "\(model.ghosttyLog.dropFirst(log))")
         // From hq: the same rule, and the command fails at once saying who runs there.
-        AppModel.claudeSessionsInTest[pid] = real
+        RecordedWorld.claudeSessions[pid] = real
         for (id, name) in [(real, "T-976 Worker"), (fake, "x-timing")] {
             guard var item = model.session(id) else { continue }
             item.customName = name
@@ -348,7 +348,7 @@ extension SelfTest {
         model.closeSession(real)
         check("Close on the card whose session its Claude runs types /exit", model.ghosttyLog.last == "clear the input, then type /exit in \(tty)",
               model.ghosttyLog.last ?? "-")
-        AppModel.claudeSessionsInTest = [:]
+        RecordedWorld.claudeSessions = [:]
         model.closingTerminals[pid] = nil
         model.exitWatchers.removeValue(forKey: pid)?.cancel()
         model.sessions.removeAll { $0.id == real || $0.id == fake }

@@ -146,7 +146,7 @@ final class AppModel {
     /// Claude Code's own model and effort, which the Model and Effort pop-ups name: read as Start a Session and Roles open.
     var claudeDefaults: (model: String?, effort: String?) = (nil, nil)
     func readClaudeDefaults() {
-        claudeDefaults = Store.isOverridden ? ("opus", "high") : ClaudeModel.defaults(settings: ClaudeModel.settingsPath)
+        claudeDefaults = world.claude.defaults()
     }
     /// Draft PRs in Reviews and Needs You: hidden by default, remembered (T-457).
     var reviewDrafts = Prefs.defaults.bool(forKey: "prs.reviewDrafts") {

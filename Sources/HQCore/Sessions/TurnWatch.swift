@@ -12,7 +12,7 @@ enum TurnWatch {
     static var answered = 0
 
     /// Claude Code's records: `~/.claude/sessions`, or a folder beside a test store.
-    static var directory: URL {
+    nonisolated static var directory: URL {
         Store.isOverridden ? Store.directory.appending(path: "claude-sessions", directoryHint: .isDirectory)
             : URL.homeDirectory.appending(path: ".claude/sessions", directoryHint: .isDirectory)
     }

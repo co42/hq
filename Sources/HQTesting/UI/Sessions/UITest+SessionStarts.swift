@@ -19,7 +19,7 @@ extension UITest {
         func banner(_ id: String) -> String? { model.ghosttyLog.last { $0.hasPrefix("banner ") && $0.hasSuffix("→ session:\(id)") } }
 
         // Started from HQ by the user: a banner (T-893: no row).
-        AppModel.claudeRunsInTest = false
+        RecordedWorld.claudeRunsOnTTY = false
         let tabs = { model.ghosttyLog.filter { $0.hasPrefix("new tab in /tmp: claude --session-id") }.count }
         let log = tabs()
         let id = model.startSession(named: "Never starts", in: "/tmp")
@@ -64,7 +64,7 @@ extension UITest {
         }
 
         // Started by a session, Claude running without HQ's hooks: Not reporting, in Updates; a hook clears it.
-        AppModel.claudeRunsInTest = true
+        RecordedWorld.claudeRunsOnTTY = true
         let quiet = model.startSession(named: "Runs quietly", in: "/tmp", behind: true)
         await ui.until(3) { model.session(quiet)?.startTrouble != nil }
         await check("a session whose Claude runs without reporting shows Not reporting", model.session(quiet)?.startTrouble == .notReporting
@@ -76,7 +76,7 @@ extension UITest {
         SelfTest.agent("hook", ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(quiet)\",\"cwd\":\"/tmp\",\"source\":\"startup\"}"])
         await ui.settle(0.2)
         await check("a hook from it clears what HQ judged", model.session(quiet)?.startTrouble == nil && model.session(quiet)?.awaitingStart == nil)
-        AppModel.claudeRunsInTest = false
+        RecordedWorld.claudeRunsOnTTY = false
         for id in [quiet] { model.closeSession(id) }
         await ui.settle(0.2)
     }

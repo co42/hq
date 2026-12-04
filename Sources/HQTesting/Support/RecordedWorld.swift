@@ -27,8 +27,26 @@ enum RecordedWorld {
             AppLog.write("banner shown: \(line)", to: "notices.log")
             log.append("banner \(banner.title): \(banner.body) → \(banner.opens)")
         },
-        leftOut: { banner, why in log.append("no banner \(banner.title): \(why)") }
+        leftOut: { banner, why in log.append("no banner \(banner.title): \(why)") },
+        claude: World.ClaudeCode(
+            session: { pid, answer in answer(claudeSessions[pid]) },
+            prepared: { claudeSessions[$0] },
+            versions: { _, answer in answer(claudeInstalled, [:]) },
+            runsOn: { _ in claudeRunsOnTTY },
+            runs: { claudeRuns($0) },
+            backgroundHandle: { _, _, _ in },
+            defaults: { ("opus", "high") }
+        )
     )
+
+    /// Claude's records: the session each pid runs.
+    static var claudeSessions: [Int32: String] = [:]
+    /// The installed Claude Code.
+    static var claudeInstalled: String?
+    /// A `claude` process runs on a new tab's terminal.
+    static var claudeRunsOnTTY = false
+    /// Whether a pid still runs Claude: none does.
+    static var claudeRuns: (Int32) -> Bool = { _ in false }
 
     /// The banners posted, in order.
     static var banners: [AppModel.Banner] = []

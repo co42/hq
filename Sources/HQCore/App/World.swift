@@ -1,4 +1,5 @@
 import AppKit
+import HQKit
 
 /// What HQ reaches outside itself, chosen once at launch: `.live` in the user's HQ; a test copy's comes from HQTesting
 /// (`LaunchHooks.world`), which records what HQ would have done and never does it.
@@ -16,6 +17,52 @@ struct World {
     var post: @MainActor (AppModel.Banner, String) -> Void
     /// A banner HQ leaves out, and why: nothing to do in the user's HQ.
     var leftOut: @MainActor (AppModel.Banner, String) -> Void
+    var claude: ClaudeCode
+
+    /// Claude Code on this Mac: its records of the sessions it runs, and its processes.
+    struct ClaudeCode {
+        /// The session Claude's record says `pid` runs, read now.
+        var session: @MainActor (Int32, @escaping @MainActor (String?) -> Void) -> Void
+        /// The same, from the records `ClaudeRecords.prepare` read for the `hq` command running.
+        var prepared: @MainActor (Int32) -> String?
+        /// The installed version, and the one each session's pid runs, by session.
+        var versions: @MainActor ([(SessionItem.ID, Int32)], @escaping @MainActor (String?, [String: String]) -> Void) -> Void
+        /// A `claude` process runs on the terminal `tty`.
+        var runsOn: @MainActor (String) async -> Bool
+        /// The pid still runs Claude.
+        var runs: @MainActor (Int32) -> Bool
+        /// A background session's handle, from `claude agents`.
+        var backgroundHandle: @MainActor (SessionItem.ID, Int32?, @escaping @MainActor (String?) -> Void) -> Void
+        /// Its own model and effort, from its settings.
+        var defaults: @MainActor () -> (model: String?, effort: String?)
+
+        static let live = ClaudeCode(
+            session: { pid, answer in
+                let directory = TurnWatch.directory
+                Task {
+                    answer(await Task.detached(priority: .userInitiated) {
+                        ClaudeSessionFile.sessionID(directory.appending(path: "\(pid).json").path)
+                    }.value)
+                }
+            },
+            prepared: { ClaudeRecords.session(of: $0) },
+            versions: { pids, answer in
+                Task {
+                    let (installed, running) = await Task.detached { () -> (String?, [String: String]) in
+                        (ClaudeVersion.installed(),
+                         Dictionary(pids.compactMap { id, pid in ClaudeVersion.running(pid).map { (id, $0) } }, uniquingKeysWith: { first, _ in first }))
+                    }.value
+                    answer(installed, running)
+                }
+            },
+            runsOn: { tty in await Task.detached { AppModel.claudeRuns(on: tty) }.value },
+            runs: { ClaudeProcess.isRunningClaude($0) },
+            backgroundHandle: { id, pid, answer in
+                Task { answer(await Task.detached { AppModel.backgroundHandle(of: id, pid: pid) }.value) }
+            },
+            defaults: { ClaudeModel.defaults(settings: ClaudeModel.settingsPath) }
+        )
+    }
 
     static let live = World(
         terminal: { action, answer in
@@ -43,7 +90,8 @@ struct World {
             }
         },
         post: { banner, line in AppModel.notify(banner, line: line) },
-        leftOut: { _, _ in }
+        leftOut: { _, _ in },
+        claude: .live
     )
 }
 

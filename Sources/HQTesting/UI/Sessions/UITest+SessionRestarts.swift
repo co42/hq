@@ -7,8 +7,8 @@ extension UITest {
     /// Restart Session (T-454): a newer Claude Code installed is said once, in Updates, with Restart Idle Sessions (N); a
     /// session restarts on a click only, at its prompt: /exit, then `claude --resume` in the same terminal, its card kept.
     static func sessionRestarts(_ model: AppModel, _ ui: Driver) async {
-        let installed = AppModel.claudeInstalledInTest
-        defer { AppModel.claudeInstalledInTest = installed }
+        let installed = RecordedWorld.claudeInstalled
+        defer { RecordedWorld.claudeInstalled = installed }
         Prefs.defaults.removeObject(forKey: "claude.notified")
         func session(_ name: String, _ state: SessionState, pid: Int32, tty: String) -> String {
             let id = UUID().uuidString.lowercased()
@@ -28,7 +28,7 @@ extension UITest {
             menu.update()
             return menu
         }
-        AppModel.claudeInstalledInTest = "2.1.325"
+        RecordedWorld.claudeInstalled = "2.1.325"
         model.checkClaudeVersions()
         await ui.settle(0.2)
         await check("a newer Claude Code installed adds no row (T-893)", model.notices.isEmpty || !model.notices.contains { $0.text.hasPrefix("Claude Code 2.1.325") })
