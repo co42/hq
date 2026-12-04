@@ -265,24 +265,28 @@ extension SelfTest {
             model.openTeam = nil
         }
         func menu(_ session: SessionItem) -> NSMenu { UITest.menu(SessionMenu(session: session), model) }
+        // A hosted menu fills its submenus a moment after update(): each check looks them up again until they hold.
         func titles(_ menu: NSMenu, _ path: String...) -> [String] {
             path.reduce(Optional(menu)) { menu, title in menu?.items.first { $0.title == title }?.submenu }?.items.map(\.title) ?? []
         }
+        func item(_ menu: NSMenu, _ submenu: String, _ title: String) -> NSMenuItem? {
+            menu.items.first { $0.title == submenu }?.submenu?.items.first { $0.title == title }
+        }
         let topMenu = menu(top)
-        check("a team's top card's menu: Start ▸ a child, its history; Team ▸ its sessions, Move Under, Make Root; Close Team with its count",
-              ["Child Session…", "From Its History…"].allSatisfy(titles(topMenu, "Start").contains)
-                  && ["Show Its Sessions", "Move Under", "Make Root"].allSatisfy(titles(topMenu, "Team").contains)
-                  && titles(topMenu).contains("Close Team (5 sessions)…"), titles(topMenu).joined(separator: ", "))
-        check("Make Root is off on a top-level session",
-              topMenu.items.first { $0.title == "Team" }?.submenu?.items.first { $0.title == "Make Root" }?.isEnabled == false)
+        await expect("a team's top card's menu: Start ▸ a child, its history; Team ▸ its sessions, Move Under, Make Root; Close Team with its count",
+                     ["Child Session…", "From Its History…"].allSatisfy(titles(topMenu, "Start").contains)
+                         && ["Show Its Sessions", "Move Under", "Make Root"].allSatisfy(titles(topMenu, "Team").contains)
+                         && titles(topMenu).contains("Close Team (5 sessions)…"),
+                     "Start: \(titles(topMenu, "Start")); Team: \(titles(topMenu, "Team")); \(titles(topMenu).joined(separator: ", "))")
+        await expect("Make Root is off on a top-level session", item(topMenu, "Team", "Make Root")?.isEnabled == false)
         let rowMenu = menu(worker)
-        let rowTeam = rowMenu.items.first { $0.title == "Team" }?.submenu
-        check("a team's session can be made top-level, and shows no team of its own",
-              rowTeam?.items.first { $0.title == "Make Root" }?.isEnabled == true && !titles(rowMenu, "Team").contains { $0.hasSuffix("Its Sessions") },
-              titles(rowMenu, "Team").joined(separator: ", "))
-        let under = titles(menu(other), "Team", "Move Under")
-        check("Move Under lists the open sessions on the page, not itself", under.contains(MenuAction.short(top.name)) && under.contains(MenuAction.short(worker.name))
-              && !under.contains(MenuAction.short(other.name)), under.joined(separator: ", "))
+        await expect("a team's session can be made top-level, and shows no team of its own",
+                     item(rowMenu, "Team", "Make Root")?.isEnabled == true && !titles(rowMenu, "Team").contains { $0.hasSuffix("Its Sessions") },
+                     titles(rowMenu, "Team").joined(separator: ", "))
+        let otherMenu = menu(other)
+        await expect("Move Under lists the open sessions on the page, not itself",
+                     titles(otherMenu, "Team", "Move Under").contains(MenuAction.short(top.name)) && titles(otherMenu, "Team", "Move Under").contains(MenuAction.short(worker.name))
+                         && !titles(otherMenu, "Team", "Move Under").contains(MenuAction.short(other.name)), titles(otherMenu, "Team", "Move Under").joined(separator: ", "))
 
         // Show Its Sessions, then Start Child Session… from the menu.
         UITest.perform(menu(top), "Team", "Show Its Sessions")
