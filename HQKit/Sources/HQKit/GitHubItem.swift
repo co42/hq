@@ -28,10 +28,9 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
             self.url = url
         }
 
-        /// A body's first line; nil when it says nothing.
+        /// A body's first line with words; nil when it says nothing.
         static func firstLine(_ body: Any?) -> String? {
-            let line = (body as? String)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
-            return line?.isEmpty == false ? line : nil
+            (body as? String)?.split(whereSeparator: \.isNewline).lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
         }
 
         /// A bot, by its account's type or its login.

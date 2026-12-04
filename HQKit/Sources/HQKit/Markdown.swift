@@ -170,7 +170,7 @@ public enum Markdown {
             line = line.replacing(/^(#{1,6}\s+|>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+(\[[ xX]\]\s+)?)/, with: "")
             line = line.replacing(/\*\*|__|`/, with: "")
             line = line.replacing(/\[([^\]]+)\]\([^)]*\)/) { String($0.1) }
-            line = line.replacing(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/) { String($0.1) }
+            line = line.replacing(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/) { String($0.2 ?? $0.1) }
             if !line.isEmpty { return line.trimmingCharacters(in: .whitespaces) }
         }
         return ""
