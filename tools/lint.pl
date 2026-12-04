@@ -2,7 +2,7 @@
 # HQ's code rules, one table over one walk of Sources. Four lints, each with its own silencer:
 # - code: views use DesignKit's tokens and parts, and the house rules review held by hand (CLAUDE.md, Rules; DESIGN.md §9, §12);
 # - grid: spacing on the 4 pt grid, no view nudged with offset or position (DESIGN.md, Layout);
-# - perf: nothing that redraws every frame or draws through SwiftUI's GPU renderer (DESIGN.md §12, Motion);
+# - perf: nothing that redraws every frame, draws through SwiftUI's GPU renderer or makes a formatter per call (DESIGN.md §12, Motion);
 # - io: no disk read, wait on a process or question to macOS on the main thread (DESIGN.md, Loading).
 # Usage: tools/lint.pl [code|grid|perf|io ...]      (default: all four)
 # Silence one line with a reason: // lint: ok <why>, // grid: ok <why>, // perf: ok <why>, // io: ok <why>
@@ -59,11 +59,12 @@ my @rules = (
   [grid => qr//, $ownGrid, sub { $c{code} =~ /\.offset\(/ }, "offset"],
   [grid => qr//, $ownGrid, sub { $c{code} =~ /\.position\(/ }, "position"],
   [perf => qr//, $never, sub { grep { $c{code} =~ /\b$_\b/ } qw(TimelineView Canvas MeshGradient phaseAnimator keyframeAnimator repeatForever drawingGroup displayLink CADisplayLink ImageRenderer) }, "redraws on its own or draws on the GPU"],
+  [perf => qr//, $test, sub { $c{code} =~ /\b(\w+Formatter)\(\)/ && !/\bstatic let\b/ ? $1 : () }, "a formatter made on each call, as once per row: keep one in a static let"],
   # io: a disk read or a wait on the main thread, HQFiles' readers by name (Claude Code's files and processes, git, a page's title).
   [io => qr//, $test, sub { $c{main} && $c{code} =~ /(String\(contentsOf|Data\(contentsOf|contentsOfFile|contentsOfDirectory|waitUntilExit|readDataToEndOfFile|AEDeterminePermissionToAutomateTarget|Ghostty\.access\(|pluginInstalled\(\)|Vault\.body\(|enumerator\(at|ClaudeModel\.(?:usage\(|defaults\(settings)|GitInfo\.(?:describe|origin)\(|TranscriptTitle\.(?:read|lastRename)\(|TranscriptInterrupt\.read\(|ClaudeSessionFile\.(?:sessionID|status)\(|ClaudeVersion\.installed\(|title\(ofPage)/ ? $1 : () }, "reads the disk or waits on the main thread"],
 );
 my %silencer = (code => "lint", grid => "grid", perf => "perf", io => "io");
-my %about = (code => "lines break a house rule", grid => "lines off the grid", perf => "lines redraw on their own or draw on the GPU", io => "lines read the disk or wait on the main thread");
+my %about = (code => "lines break a house rule", grid => "lines off the grid", perf => "lines redraw on their own, draw on the GPU or make a formatter per call", io => "lines read the disk or wait on the main thread");
 
 my @lints = @ARGV ? @ARGV : qw(code grid perf io);
 for (@lints) { die "lint.pl: no lint named $_ (code, grid, perf, io)\n" unless $silencer{$_} }

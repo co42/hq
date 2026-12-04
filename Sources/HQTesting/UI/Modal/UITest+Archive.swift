@@ -12,11 +12,13 @@ extension UITest {
         model.setStatus(step.id, .done)
         model.setStatus(story.id, .done)
         model.setDescription(story.id, "What it was for.")
+        // A second archived story, which a search for the first one's subtask hides.
+        guard let other = model.addTask(status: .done, title: "Pull the lever") else { return fail("a second story to archive") }
         // T-776: a file on a task under it, for the Files card's foot.
         let notes = model.addFile(title: "How the knob turns", task: step.id)
         let row = { notes.flatMap { ui.anchorFrame("item:\(ModalRoute.file($0.id).selectionKey)") } }
         await endUndoGroup(model)
-        model.archive([story.id])
+        model.archive([story.id, other.id])
         await endUndoGroup(model)
         model.flushNoteWrites()
         // T-1040: it folds into the card's foot, "1 archived · Show"; Show lists it above the line, Hide folds it back.
@@ -28,11 +30,13 @@ extension UITest {
 
         model.openArchive()
         await ui.until(3) { model.archiveShown != nil && ui.anchor("archived:\(story.id)") != nil }
-        await check("the Archive opens on its stories, the one just archived among them, its field with the keyboard",
-                    model.modal == .archive && ui.anchor("archived:\(story.id)") != nil && ui.window.attachedSheet?.firstResponder is NSText,
+        await check("the Archive opens on its stories, the two just archived among them, its field with the keyboard",
+                    model.modal == .archive && ui.anchor("archived:\(story.id)") != nil && ui.anchor("archived:\(other.id)") != nil
+                    && ui.window.attachedSheet?.firstResponder is NSText,
                     "\(String(describing: model.modal)) \(String(describing: ui.window.attachedSheet?.firstResponder))")
         model.archiveQuery = "knob"
-        await ui.settle(0.4)
+        await check("its search finds a story by a task under it, and hides the other one",
+                    ui.anchor("archived:\(story.id)") != nil && ui.anchor("archived:\(other.id)") == nil)
         await sheetKey(ui, .return)
         await check("Return opens the story's window, read only, its description read in",
                     model.modal == .archivedTask(story.id) && model.archiveShown?.notes[story.id]?.body == "What it was for.",
@@ -53,13 +57,9 @@ extension UITest {
                     model.selectedTasks == [story.id] && model.showDone, "\(model.selectedTasks) done shown \(model.showDone)")
 
         // Opened with a search, as Quick Open's row does: the first story found is selected, and ⌃⌘A brings it back.
-        guard let other = model.addTask(status: .todo, title: "Pull the lever"), let dial = model.addTask(status: .todo, title: "Turn the dial") else {
-            return fail("two more stories")
-        }
-        model.setStatus(other.id, .done)
-        model.setStatus(dial.id, .done)
+        guard let dial = model.addTask(status: .done, title: "Turn the dial") else { return fail("one more story") }
         await endUndoGroup(model)
-        model.archive([other.id, dial.id])
+        model.archive([dial.id])
         await endUndoGroup(model)
         model.flushNoteWrites()
         model.openArchive(query: "lever")
