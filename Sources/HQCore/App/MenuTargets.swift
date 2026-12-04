@@ -28,6 +28,7 @@ extension AppModel {
         case .file(let id): file(id)?.path == nil ? nil : "Open in Obsidian"
         case .artifact: "Open in Browser"
         case .github: "Open on GitHub"
+        case .archivedTask: vault == nil ? nil : "Open in Obsidian"
         default: nil
         }
     }
@@ -39,6 +40,7 @@ extension AppModel {
         case .file(let id): openInObsidian(file(id)?.path)
         case .artifact(let url): world.open(url)
         case .github(let url): if let link = URL(string: url) { world.open(link) }
+        case .archivedTask(let id): openInObsidian(vault?.archivedURL(id).path)
         default: break
         }
     }
