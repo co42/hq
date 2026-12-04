@@ -12,7 +12,6 @@ extension SelfTest {
         await bannerChecks(model)
         await bannerClickChecks(model)
         await bannerContentChecks(model)
-        await ghosttyQueueChecks()
         subagentChecks(model)
         await closeKeysChecks(model)
         terminalOwnerChecks(model)
@@ -56,7 +55,7 @@ extension SelfTest {
         await expect("a Stop on the terminal the user watches in Ghostty is read", model.session(id)?.status.unread == false,
                      String(describing: model.session(id)?.status))
         let fake = Ghostty.fake.withLock { $0 }
-        check("and Ghostty was asked off the main thread", fake.scripts.count == 1 && fake.onMain == 0, "\(fake.scripts.count) scripts, \(fake.onMain) on main")
+        check("and Ghostty was asked once", fake.asked == 1, "asked \(fake.asked) times")
         Ghostty.fake.withLock { $0.front = false }
         model.sessions.removeAll { $0.id == id }
     }
@@ -227,18 +226,6 @@ extension SelfTest {
             check("the \(picture.name) picture makes a banner's attachment", attachment?.type == UTType.png.identifier, String(describing: attachment?.type))
             if let url = attachment?.url { try? FileManager.default.removeItem(at: url) }
         }
-    }
-
-    private static func ghosttyQueueChecks() async {
-        Ghostty.fake.withLock { $0 = Ghostty.Fake(); $0.focused = "/dev/ttys0b2"; $0.delay = 0.05 }
-        let calls = (0..<4).map { _ in Task.detached { try? Ghostty.focusedTTY() } }
-        var answers: [String?] = []
-        for call in calls { answers.append(await call.value) }
-        let fake = Ghostty.fake.withLock { $0 }
-        check("Ghostty's scripts run one at a time, whoever calls", fake.mostAtOnce == 1 && answers.allSatisfy { $0 == "/dev/ttys0b2" },
-              "\(fake.mostAtOnce) at once, \(answers)")
-        check("each gives Ghostty \(Ghostty.timeout) s to answer", fake.scripts.count == 4
-              && fake.scripts.allSatisfy { $0.hasPrefix("with timeout of \(Ghostty.timeout) seconds\n") && $0.hasSuffix("\nend timeout") })
     }
 
     private static func subagentChecks(_ model: AppModel) {

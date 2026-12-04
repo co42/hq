@@ -94,8 +94,7 @@ extension AppModel {
     func checkFocusedTerminal() {
         guard !focusChecking, terminalLookMatters else { return }
         focusChecking = true
-        Task { [weak self] in
-            let tty = await Task.detached { try? Ghostty.focusedTTY() }.value
+        world.focusedTTY { [weak self] tty in
             self?.focusChecking = false
             if let tty { self?.lookedAt(tty: tty) }
         }

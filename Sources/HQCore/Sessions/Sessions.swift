@@ -98,7 +98,7 @@ extension AppModel {
             readPings(of: item.id, by: "its next prompt")
         }
         // Done on the terminal the user looks at: read, once Ghostty says which it is, off the main thread.
-        if event.name == "Stop", item.status.unread, item.tty != nil, setup.ghosttyAllowed, Ghostty.inFront { checkFocusedTerminal() }
+        if event.name == "Stop", item.status.unread, item.tty != nil, setup.ghosttyAllowed, world.ghosttyInFront() { checkFocusedTerminal() }
         if let published = event.artifact { capture(published, from: item, at: event.at ?? .now) }
         if !event.pullRequests.isEmpty { pollGitHubSoon() }
         // After put: a process that already exited ends the stored session.

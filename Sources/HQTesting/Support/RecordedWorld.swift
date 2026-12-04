@@ -1,3 +1,4 @@
+import Synchronization
 @testable import HQCore
 
 /// A test copy's outside world: what HQ would have done, recorded in `log` and answered at once, never done.
@@ -9,7 +10,15 @@ enum RecordedWorld {
     /// The tty a new tab gets, nil by default.
     static var newTabTTY: String?
 
-    static let world = World(terminal: answer, record: { log.append($0) })
+    static let world = World(
+        terminal: answer,
+        ghosttyInFront: { Ghostty.fake.withLock { $0.front } },
+        focusedTTY: { answer in answer(Ghostty.fake.withLock { fake in
+            fake.asked += 1
+            return fake.focused
+        }) },
+        record: { log.append($0) }
+    )
 
     private static func answer(_ action: TerminalAction, _ done: @MainActor (Result<TerminalOutcome, Ghostty.Failure>) -> Void) {
         log.append(action.line)
@@ -38,4 +47,15 @@ extension AppModel {
         get { RecordedWorld.fails }
         set { RecordedWorld.fails = newValue }
     }
+}
+
+extension Ghostty {
+    /// What the test copy's Ghostty says: in front or not, the tty it says is focused, and how often it was asked.
+    struct Fake: Sendable {
+        var front = false
+        var focused: String?
+        var asked = 0
+    }
+
+    static let fake = Mutex(Fake())
 }
