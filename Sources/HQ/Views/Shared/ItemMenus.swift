@@ -487,3 +487,10 @@ extension AppModel {
     /// The PR is in Needs You: it waits for the user's review, not dismissed nor put away for later.
     func inNeedsYou(_ item: GitHubItem) -> Bool { waitingReviews.contains { $0.url == item.url } }
 }
+
+extension AppModel {
+    /// A task's link as a menu, for a click on its chip.
+    func linkMenu(_ route: ModalRoute, task: Int) -> NSMenu {
+        NSHostingMenu(rootView: LinkMenu(route: route, task: task).environment(self))
+    }
+}
