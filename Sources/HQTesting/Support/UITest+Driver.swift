@@ -231,8 +231,8 @@ extension Driver {
     }
 
     /// A mouse-down as the window would get it.
-    func mouseDown(_ point: NSPoint, clicks: Int) -> NSEvent? {
-        NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+    func mouseDown(_ point: NSPoint, clicks: Int, flags: NSEvent.ModifierFlags = []) -> NSEvent? {
+        NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)
     }
 
