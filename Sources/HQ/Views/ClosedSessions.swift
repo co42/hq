@@ -45,8 +45,7 @@ struct ClosedSessionsModal: View {
         @Bindable var model = model
         return HStack(spacing: Space.sm) {
             KitIcon.search.image.foregroundStyle(.secondary)
-            QuickOpenField(text: $model.closedQuery, prompt: count > 0 ? "Search \(count) closed session\(count == 1 ? "" : "s")" : "Search Closed Sessions",
-                           label: "Search Closed Sessions") { command in
+            QuickOpenField(text: $model.closedQuery, prompt: count > 0 ? "Search \(count) closed session\(count == 1 ? "" : "s")" : "Search Closed Sessions") { command in
                 if command == .cancel { if model.closedQuery.isEmpty { model.closeModal() } else { model.closedQuery = "" } }
             }
             .uiTestAnchor("closed-search")
@@ -101,7 +100,6 @@ struct ClosedSessionsModal: View {
         .padding(.trailing, Space.md)
         .frame(height: Metric.boxRow)
         .help(open ? "Hide its closed sessions" : "Show its closed sessions")
-        .accessibilityLabel("\(count) closed sessions of \(group.head.name)")
         .uiTestAnchor("closed-fold:\(group.id)")
     }
 
@@ -123,12 +121,10 @@ struct ClosedSessionsModal: View {
             if session.isRunning {
                 Button("Focus") { model.open(session.id) }
                     .help("Bring its terminal forward in Ghostty")
-                    .accessibilityLabel("Focus \(session.name)")
                     .uiTestAnchor("focus:\(session.id)")
             } else {
                 Button("Resume") { model.open(session.id) }
                     .help("Resume it in a new Ghostty tab")
-                    .accessibilityLabel("Resume \(session.name)")
                     .uiTestAnchor("resume:\(session.id)")
             }
         }
@@ -136,8 +132,6 @@ struct ClosedSessionsModal: View {
         .padding(.leading, Space.md + Metric.subtaskIndent * CGFloat(depth))
         .padding(.trailing, Space.md)
         .frame(height: Metric.boxRow + Space.xs)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(model.parentSession(of: session.id).map { "\(session.name), \(state), started by \($0.name)" } ?? "\(session.name), \(state)")
         .uiTestAnchor("closed:\(session.id)")
     }
 }

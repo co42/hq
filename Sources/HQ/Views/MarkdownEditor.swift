@@ -14,8 +14,6 @@ struct MarkdownEditor: NSViewRepresentable {
     var focusOnAppear = false
     /// A double-click on the rendered text, from its top-left: the caret goes to the source under it.
     var caretPoint: CGPoint?
-    /// What VoiceOver calls it: "Description", "First message", the file's title.
-    var label = "Markdown"
     /// A note's: its first line `# Title` in Title 1, as the viewer draws it.
     var title = false
     /// Around the text: none where it replaces rendered markdown in place, a box's padding elsewhere.
@@ -77,7 +75,6 @@ struct MarkdownEditor: NSViewRepresentable {
         editor.defaultParagraphStyle = MarkdownStyle.paragraph
         editor.typingAttributes = MarkdownStyle.base
         editor.string = text
-        editor.setAccessibilityLabel(label)
         context.coordinator.restyle(editor)
         if focusOnAppear { editor.focusWhenShown(at: caretPoint) }
         return scroll

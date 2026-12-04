@@ -178,7 +178,6 @@ class FaceView: NSView {
             part.isHidden = true
             layer?.addSublayer(part)
         }
-        setAccessibilityElement(false)
     }
 
     required init?(coder: NSCoder) { fatalError() }

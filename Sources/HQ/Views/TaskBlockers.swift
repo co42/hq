@@ -54,7 +54,6 @@ struct TaskBlockers: View {
                 .onChange(of: task.blockedReason) { if !typing { reason = task.blockedReason ?? "" } }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help("Why it can't be done now: click to change it")
-                .accessibilityLabel("Blocked reason")
                 .oneLine($reason)
                 .uiTestAnchor("blocked-reason")
             Button("Unblock", icon: .close) { model.unblock(id) }

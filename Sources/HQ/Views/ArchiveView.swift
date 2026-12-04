@@ -111,8 +111,7 @@ struct ArchiveView: View {
         return HStack(spacing: Space.sm) {
             KitIcon.search.image.foregroundStyle(.secondary)
             // Quick Open's field: ↑ ↓ move the selection, Return opens, Escape clears, then closes.
-            QuickOpenField(text: $model.archiveQuery, prompt: count.flatMap { $0 > 0 ? "Search \($0) archived \($0 == 1 ? "story" : "stories")" : nil } ?? "Search the Archive",
-                           label: "Search the Archive") { command in
+            QuickOpenField(text: $model.archiveQuery, prompt: count.flatMap { $0 > 0 ? "Search \($0) archived \($0 == 1 ? "story" : "stories")" : nil } ?? "Search the Archive") { command in
                 switch command {
                 case .up: move(-1, in: visibleNow)
                 case .down: move(1, in: visibleNow)

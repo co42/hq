@@ -50,9 +50,6 @@ private struct Row<Trailing: View>: View {
                 }
                 .buttonStyle(PlateButtonStyle(shape: .rounded(Radius.tile + Space.xs), outset: CGSize(width: Space.xs, height: Space.xs)))
                 .help((open.wrappedValue ? "Hide \(title)" : "Show \(title)") + (key.map { " (\($0))" } ?? ""))
-                .accessibilityLabel(count.map { "\(title), \($0)" } ?? title)
-                .accessibilityValue(open.wrappedValue ? "Shown" : "Folded")
-                .accessibilityAddTraits(.isHeader)
                 // The title keeps its width: the buttons give way first.
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(1)
@@ -89,7 +86,6 @@ private struct Row<Trailing: View>: View {
             Text(title)
                 .kitType(pinned ? .section : .sectionTitle)
                 .foregroundStyle(open == false ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                .accessibilityAddTraits(.isHeader)
             if let count {
                 Text(count)
                     .kitType(.meta)
@@ -139,7 +135,7 @@ private struct NoteLine: View {
     }
 }
 
-/// A section header's action as its icon, with a count when it has one; its name goes in the tooltip and to VoiceOver.
+/// A section header's action as its icon, with a count when it has one; its name goes in the tooltip.
 struct HeaderIcon: View {
     let icon: KitIcon
     var count: Int?
@@ -192,7 +188,6 @@ struct GitHubStateIcon: View {
         Self.icon(url, item).image
             .foregroundStyle(item.map(Self.color) ?? AnyShapeStyle(.secondary))
             .frame(width: Metric.glyphSlot, height: Metric.glyphSlot)
-            .accessibilityLabel(Self.label(url, item))
     }
 
     /// Its kind tile: the state's symbol, on violet once merged.
@@ -201,7 +196,7 @@ struct GitHubStateIcon: View {
     }
 
     static func tile(url: String, item: GitHubItem?) -> some View {
-        KindTile(icon: icon(url, item), tint: item.flatMap(tint)).accessibilityLabel(label(url, item))
+        KindTile(icon: icon(url, item), tint: item.flatMap(tint))
     }
 
     /// Its state's symbol, or its kind's from the address before GitHub brings it.
@@ -248,17 +243,6 @@ struct GitHubStateIcon: View {
             case .approved: return ("Approved", Ink.textNS)
             default: return ("In review", Ink.secondaryTextNS)
             }
-        }
-    }
-
-    static func label(_ url: String, _ item: GitHubItem?) -> String {
-        let kind = isIssue(url, item) ? "Issue" : "Pull request"
-        guard let item else { return kind }
-        switch item.state {
-        case .open: return "\(kind), open"
-        case .draft: return "\(kind), draft"
-        case .merged: return "\(kind), merged"
-        case .closed: return "\(kind), closed"
         }
     }
 }
@@ -309,7 +293,6 @@ struct ModalGroup<Content: View, Actions: View>: View {
                 }
                 .buttonStyle(PlateButtonStyle(shape: .chip, outset: Metric.keyPlate))
                 .help(open.wrappedValue ? "Hide \(title)" : "Show \(title)")
-                .accessibilityValue(open.wrappedValue ? "Shown" : "Folded")
             } else {
                 label
             }
@@ -320,7 +303,6 @@ struct ModalGroup<Content: View, Actions: View>: View {
         Text(title)
             .kitType(.groupLabel)
             .foregroundStyle(.secondary)
-            .accessibilityAddTraits(.isHeader)
             .uiTestAnchor("group:\(title)")
     }
 }

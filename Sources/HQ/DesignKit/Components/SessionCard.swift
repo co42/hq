@@ -138,32 +138,6 @@ struct SessionCard: View {
         .onHover { hovering = $0 }
         .animation(Motion.lift, value: hovered)
         .coordinateSpace(.named(Self.space))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Self.spoken(content))
-        .accessibilityAddTraits(.isButton)
-    }
-
-    /// "registry: ready for more customers, idle, 5 sessions, 1 asks a question".
-    static func spoken(_ content: CardContent) -> String {
-        let session = content.session
-        var parts = [session.name, (session.waitReason ?? session.stateWords).lowercased()]
-        guard !content.team.isEmpty else { return parts.joined(separator: ", ") + (session.status.isNew ? ", new" : "") }
-        parts.append("\(content.team.count) session\(content.team.count == 1 ? "" : "s")")
-        let asking = content.team.map(\.session).filter(\.waitsOnUser)
-        for words in Set(asking.map(\.stateWords)).sorted() {
-            let count = asking.filter { $0.stateWords == words }.count
-            parts.append("\(count) " + (count == 1 ? words.lowercased() : plural(words)))
-        }
-        return parts.joined(separator: ", ")
-    }
-
-    private static func plural(_ words: String) -> String {
-        switch words {
-        case "Asks a question": "ask a question"
-        case "Wants permission": "want permission"
-        case "Plan ready": "have a plan ready"
-        default: words.lowercased()
-        }
     }
 
     // MARK: The card's row
@@ -492,8 +466,6 @@ struct SessionStatePill: View {
         .hoverPlate(.capsule, over: true, shown: opens)
         .fixedSize()
         .help(Self.help(session, now: now) + (opens ? "\nClick to open its window" : ""))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(session.stateWords), \(Elapsed.spoken(from: session.stateSince, to: now))")
     }
 }
 
@@ -507,7 +479,7 @@ extension SessionItem {
     /// When its state began: when it ended for a closed one.
     var stateSince: Date { isRunning ? status.since : closedAt ?? status.since }
 
-    /// "Working", "Asks a question", "Wants permission", "Done": its whole state, for tooltips, menus and VoiceOver; the
+    /// "Working", "Asks a question", "Wants permission", "Done": its whole state, for tooltips and menus; the
     /// capsule says `stateShort`.
     var stateWords: String {
         if let startTrouble { return startTrouble.title }
@@ -551,7 +523,6 @@ struct ModelChip: View {
             }
             .fixedSize()
             .help(help)
-            .accessibilityLabel(help)
         }
     }
 }

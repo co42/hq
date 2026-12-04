@@ -32,7 +32,6 @@ final class MenuBarIcon: NSObject {
         button.attributedTitle = Self.countTitle(count)
         let what = Self.summary(needs: needs, due: due)
         button.toolTip = what.map { "\($0): open HQ" } ?? "HQ: nothing needs you"
-        button.setAccessibilityLabel(what.map { "HQ, \($0)" } ?? "HQ")
         if count > 0 && blinks && !Motion.still { blink(button) } else { button.layer?.removeAnimation(forKey: "blink") }
     }
 

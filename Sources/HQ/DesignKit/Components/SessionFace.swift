@@ -4,10 +4,8 @@ import SwiftUI
 
 // MARK: SwiftUI
 
-/// A session's face, with its badge, tooltip and VoiceOver label. A click shows its session's menu.
+/// A session's face, with its badge and tooltip. A click shows its session's menu.
 struct SessionFace: View {
-    /// Set once by the app: what a double-click on a session's face does.
-    static var doubleClick: ((String) -> Void)?
     /// Set once by the app: a click on a session's face, with the view it landed on.
     static var click: ((String, NSView?) -> Void)?
 
@@ -68,7 +66,6 @@ struct SessionFace: View {
         self.init(session, size: size, badged: false)
         let kind = SessionGlyphKind(session.status)
         state = [.idle, .ended].contains(kind) ? nil : kind
-        label = "\(session.name), \(session.stateWords.lowercased())"
         inTray = true
     }
 
@@ -103,7 +100,6 @@ struct SessionFace: View {
                     .background(Ink.content, in: Circle())
                     .alignmentGuide(.trailing) { $0[.trailing] - Metric.badgeRing - 1 }
                     .alignmentGuide(.bottom) { $0[.bottom] - Metric.badgeRing - 1 }
-                    .accessibilityHidden(true)
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -116,7 +112,6 @@ struct SessionFace: View {
                     .background(Ink.card, in: Circle())
                     .alignmentGuide(.trailing) { $0[.trailing] - Metric.badgeRing - 1 }
                     .alignmentGuide(.bottom) { $0[.bottom] - Metric.badgeRing - 1 }
-                    .accessibilityHidden(true)
                     .allowsHitTesting(false)
             }
         }
@@ -127,9 +122,6 @@ struct SessionFace: View {
         }
         // A team's faces leave the tooltip to their tray, which names them all.
         .modifier(FaceHelp(text: inTray ? nil : session == nil ? label ?? "" : "\(label ?? "Session"): click for its menu"))
-        .accessibilityElement()
-        .accessibilityLabel(label ?? "Session")
-        .modifier(FaceActions(session: inTray ? nil : session))
     }
 
 }
@@ -184,22 +176,6 @@ private struct FaceHelp: ViewModifier {
     }
 }
 
-/// VoiceOver presses a session's face as a click does (its menu), or focuses its session.
-private struct FaceActions: ViewModifier {
-    let session: String?
-
-    func body(content: Content) -> some View {
-        if let session, SessionFace.click != nil {
-            content
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { SessionFace.click?(session, nil) }
-                .accessibilityAction(named: "Focus") { SessionFace.doubleClick?(session) }
-        } else {
-            content
-        }
-    }
-}
-
 /// A face's slot when no session is on it: a dashed square.
 struct EmptyFaceSlot: View {
     var size: CGFloat = Metric.faceRow
@@ -210,8 +186,6 @@ struct EmptyFaceSlot: View {
             .foregroundStyle(.tertiary)
             .frame(width: size, height: size)
             .help("No session on it")
-            .accessibilityElement()
-            .accessibilityLabel("No session")
     }
 }
 
@@ -236,6 +210,6 @@ final class NoSessionFace: NSView {
 extension SessionItem {
     /// Its face's badge, on every face that shows one: failed, or waiting on the user (it asks, or pinged them).
     var faceBadge: FaceArt.Badge? { waitsOnUser ? (isRunning && status.state == .failed ? .failed : .needsYou) : nil }
-    /// Its face's VoiceOver label: "registry: retry budget, asks", "…, ended", with ", new" while unread.
+    /// Its face's tooltip: "registry: retry budget, asks", "…, ended", with ", new" while unread.
     var faceLabel: String { "\(name), \(isRunning ? status.title.lowercased() : "ended")" + (status.isNew ? ", new" : "") }
 }

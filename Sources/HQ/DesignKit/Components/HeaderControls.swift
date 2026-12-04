@@ -15,7 +15,6 @@ struct HeaderToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: { configuration.label }
             .buttonStyle(HeaderButtonStyle(on: configuration.isOn))
-            .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
     }
 }
 
@@ -99,7 +98,6 @@ struct HeaderSearch: View {
         HStack(spacing: Space.xs) {
             KitIcon.search.image(Metric.iconRow)
                 .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
             TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
                 .kitType(.callout)

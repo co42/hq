@@ -26,14 +26,11 @@ struct FilesSection: View {
                     .uiTestAnchor("search:files")
                 Toggle(isOn: $model.pinnedOnly) { HeaderIcon(icon: model.pinnedOnly ? .pinned : .pin) }
                     .help("Pinned Only: show pinned files and artifacts only")
-                    .accessibilityLabel("Pinned Only")
                 Button { model.beginNewFile() } label: { HeaderIcon(icon: .new) }
                     .help("New File: write a note in the vault (⌃⌘N)")
-                    .accessibilityLabel("New File")
                     .uiTestAnchor("new-file")
                 Button { model.beginImport() } label: { HeaderIcon(icon: .importItem) }
                     .help("Import Artifact: add a claude.ai artifact by its link")
-                    .accessibilityLabel("Import Artifact")
                     .uiTestAnchor("import-artifact")
             }
             if !model.folded.contains(.files), !empty {

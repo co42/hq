@@ -91,8 +91,6 @@ private struct PageScroll: View {
                         .visualEffect { content, proxy in
                             content.opacity(followed && proxy.frame(in: .scrollView).maxY + PageStack.gap < -0.5 ? 0 : 1)
                         }
-                        // VoiceOver reads them in the user's order, after the title.
-                        .accessibilitySortPriority(Double(-place))
                         // Last: a modifier after it hides it from the stack.
                         .layoutValue(key: PageStack.Place.self, value: place)
                 }
@@ -347,8 +345,6 @@ private struct SectionBar: View {
                     .buttonStyle(PlateButtonStyle(shape: .capsule))
                     .help(help(section))
                     .uiTestAnchor("bar:\(section.rawValue)")
-                    .accessibilityLabel(accessibility(section))
-                    .accessibilityAddTraits(current == section ? .isSelected : [])
                 }
             }
             .padding(Metric.lineGap)
@@ -368,11 +364,6 @@ private struct SectionBar: View {
         case .pullRequests: "Go to Pull Requests: \(waits) for you to review, fix or merge"
         case .tasks, .files: "Go to \(section.title)"
         }
-    }
-
-    private func accessibility(_ section: PageSection) -> String {
-        let waits = model.counts.waits(in: section)
-        return waits > 0 ? "\(section.title), \(waits) waiting on you" : section.title
     }
 }
 
@@ -460,16 +451,13 @@ struct SessionsSection: View {
                 // Roles first: it's opened the least.
                 Button { model.openRoles() } label: { HeaderIcon(icon: .roles) }
                     .help("Roles: what a session starts with, by role")
-                    .accessibilityLabel("Roles")
                     .uiTestAnchor("roles-button")
                 let closed = model.closedSessions.count
                 Button { model.open(.closedSessions) } label: { HeaderIcon(icon: .closedSessions, count: closed) }
                     .disabled(closed == 0 && model.clearedSessions.isEmpty)
                     .help("Closed Sessions: resume one closed in the last 14 days")
-                    .accessibilityLabel("Closed Sessions, \(closed)")
                 Button { model.beginStart() } label: { HeaderIcon(icon: .new) }
                     .help("New Session: start a Claude session in Ghostty (⇧⌘N)")
-                    .accessibilityLabel("New Session")
             }
             .gridProbe("sessions-header", area: "page")
             // Over its cards when it pins: a zIndex inside the probe doesn't reach the stack.

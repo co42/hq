@@ -65,7 +65,6 @@ final class HoverPlateView: NSView {
         plate.actions = ["bounds": NSNull(), "position": NSNull(), "cornerRadius": NSNull()]
         layer?.addSublayer(plate)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
-        setAccessibilityElement(false)
         Self.all.add(self)
     }
 
@@ -168,7 +167,6 @@ private struct PlateBacking: View {
             .animation(Motion.hover, value: pressed)
             .background(PlateTracker(shape: shape, drawn: shown ? pressed : nil) { hovering = $0 })
             .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }
 

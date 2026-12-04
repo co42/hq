@@ -9,6 +9,5 @@ struct LoadingLine: View {
             ProgressView().controlSize(.small)
             Text(title).kitType(.callout).foregroundStyle(.secondary)
         }
-        .accessibilityElement(children: .combine)
     }
 }

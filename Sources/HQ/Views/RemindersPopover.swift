@@ -348,7 +348,6 @@ struct ReminderMark: View {
             }
             .buttonStyle(PlateButtonStyle(shape: .chip, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset)))
             .help(mark.help)
-            .accessibilityLabel(mark.help)
             .uiTestAnchor("reminder-mark:\(route.selectionKey)")
         }
     }

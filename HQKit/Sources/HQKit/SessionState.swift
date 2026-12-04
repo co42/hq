@@ -43,7 +43,7 @@ public struct SessionStatus: Sendable, Hashable {
     /// Blue: done since the user last looked.
     public var isNew: Bool { state == .done && unread }
 
-    /// "Working", "Asks", "Plan ready", … for state lines and VoiceOver.
+    /// "Working", "Asks", "Plan ready", … for state lines.
     public var title: String {
         switch state {
         case .waiting(.permission): "Wants permission"
@@ -72,18 +72,4 @@ public enum Elapsed {
         if days < 14 { return "\(days)d" }
         return "\(days / 7)w"
     }
-
-    /// Spoken form for VoiceOver: "4 minutes".
-    public static func spoken(from start: Date, to now: Date) -> String {
-        spokenFormatter.string(from: max(60, now.timeIntervalSince(start))) ?? ""
-    }
-
-    /// Made once: every row's date asks it at each redraw (T-955).
-    private static let spokenFormatter: DateComponentsFormatter = {
-        let formatter = DateComponentsFormatter()
-        formatter.unitsStyle = .full
-        formatter.maximumUnitCount = 1
-        formatter.allowedUnits = [.minute, .hour, .day, .weekOfMonth]
-        return formatter
-    }()
 }

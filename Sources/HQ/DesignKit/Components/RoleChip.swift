@@ -7,6 +7,5 @@ struct RoleChip: View {
     var body: some View {
         LabelChip(text: role.name, color: role.color, icon: .role)
             .help(role.line.isEmpty ? "Role: \(role.name)" : "Role: \(role.name). \(role.line)")
-            .accessibilityLabel("Role: \(role.name)")
     }
 }

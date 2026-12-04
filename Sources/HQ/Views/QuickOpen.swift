@@ -242,7 +242,6 @@ struct QuickOpenView: View {
             HStack(spacing: Space.md) {
                 KitIcon.search.image(Metric.iconField)
                     .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
                 QuickOpenField(text: $model.quickOpenQuery, prompt: "Open a session, task, pull request, file or artifact",
                                focus: .focusQuickOpen, takesTab: true) { command in
                     switch command {
@@ -286,12 +285,6 @@ struct QuickOpenView: View {
                                         close()
                                     }
                                     .onHover { if $0 { model.quickOpenIndex = offset } }
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityAddTraits(offset == index ? [.isButton, .isSelected] : .isButton)
-                                    .accessibilityAction {
-                                        QuickOpen.open(result, model: model)
-                                        close()
-                                    }
                                 }
                             }
                         }
@@ -302,8 +295,6 @@ struct QuickOpenView: View {
                     .onChange(of: index) {
                         guard results.indices.contains(index) else { return }
                         proxy.scrollTo(QuickOpenLine.result(index, results[index]).id)
-                        // VoiceOver stays in the field: it hears the row the arrows chose.
-                        AccessibilityNotification.Announcement(results[index].title).post()
                     }
                 }
             }
@@ -341,7 +332,6 @@ struct QuickOpenView: View {
             Text(heading.title)
                 .kitType(.groupLabel)
                 .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let kind = heading.kind, hoveredKind == kind, let words = showAllTitle(kind, count: true) {
                 Button(words) { toggle(kind, keeping: results.indices.contains(index) ? results[index] : nil) }
@@ -357,8 +347,6 @@ struct QuickOpenView: View {
         .padding(.bottom, Space.xs)
         .contentShape(.rect)
         .onHover { hoveredKind = $0 ? heading.kind : (hoveredKind == heading.kind ? nil : hoveredKind) }
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(named: "Show All") { if let kind = heading.kind { toggle(kind, keeping: nil) } }
     }
 
     /// "Show All Tasks", "Show All 9" with `count`, or "Show Fewer": nil when the kind shows all it has.
@@ -430,7 +418,6 @@ struct QuickOpenField: NSViewRepresentable {
 
     @Binding var text: String
     let prompt: String
-    var label = "Quick Open"
     /// What makes it take the keyboard again once in its window, which it takes on arriving there.
     var focus: Notification.Name?
     /// Tab is a command, not the next field's.
@@ -448,7 +435,6 @@ struct QuickOpenField: NSViewRepresentable {
         field.placeholderString = prompt
         field.delegate = context.coordinator
         field.cell?.lineBreakMode = .byTruncatingTail
-        field.setAccessibilityLabel(label)
         context.coordinator.observe(field, focus)
         return field
     }

@@ -18,7 +18,6 @@ struct HashtagTitleField: NSViewRepresentable {
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.placeholderString = placeholder
-        field.setAccessibilityLabel("Task")
         field.delegate = context.coordinator
         field.stringValue = text
         return field

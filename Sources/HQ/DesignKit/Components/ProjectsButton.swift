@@ -57,16 +57,7 @@ struct ProjectsButton: View {
             }
         }
         .help(help(model.projectRows))
-        .accessibilityLabel(accessibility(label))
         .uiTestAnchor("projects")
-    }
-
-    private func accessibility(_ label: AppModel.ProjectsLabel?) -> String {
-        switch label {
-        case .count(let shown): "Projects, \(shown) of \(model.projectRows.count) shown"
-        case .one(let name): "Projects, \(name)"
-        case nil: "Projects"
-        }
     }
 
     private func help(_ rows: [AppModel.ProjectRow]) -> String {
@@ -190,7 +181,6 @@ struct ProjectsPicker: View {
             }
         }
         .onHover { if $0 { index = position } }
-        .accessibilityAddTraits(highlighted ? .isSelected : [])
         .uiTestAnchor(anchor(line))
     }
 

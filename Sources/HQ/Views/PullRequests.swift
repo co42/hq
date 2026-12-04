@@ -19,7 +19,6 @@ struct PullRequestsSection: View {
                 if model.github != nil { RefreshButton() }
                 Button { NSWorkspace.shared.open(URL(string: "https://github.com/pulls")!) } label: { HeaderIcon(icon: .openExternal) }
                     .help("Open your pull requests on github.com")
-                    .accessibilityLabel("Open GitHub")
             }
             if model.folded.contains(.pullRequests) {
                 EmptyView()
@@ -58,7 +57,6 @@ struct PullRequestsSection: View {
             }
             .disabled(model.githubPolling)
             .help(help(fetched))
-            .accessibilityLabel(model.githubPolling ? "Refreshing" : "Refresh")
         }
 
         /// What it does, when GitHub last answered, and when a nearly spent rate limit lets HQ ask again.

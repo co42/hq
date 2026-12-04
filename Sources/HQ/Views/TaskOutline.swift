@@ -356,7 +356,6 @@ final class OutlineContainer: NSView {
         outline.setDraggingSourceOperationMask(.copy, forLocal: false)
         // The cards hold still under a drag: a line shows where it lands, a ring the card it drops onto (2026-11-10).
         outline.draggingDestinationFeedbackStyle = .none
-        outline.setAccessibilityLabel("Tasks")
         outline.dataSource = coordinator
         outline.delegate = coordinator
         outline.coordinator = coordinator
@@ -1795,7 +1794,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
 
     func outlineViewItemDidExpand(_ notification: Notification) {
         guard !refreshing, let id = ((notification.userInfo?["NSObject"]) as? OutlineNode)?.task else { return }
-        // Not the outline's own (VoiceOver's expand): all its subtasks.
+        // Not the outline's own expand: all its subtasks.
         model.setFold(id, .all)
         // AppKit loads its subtasks folded: the ones the user left open open again.
         refreshing = true

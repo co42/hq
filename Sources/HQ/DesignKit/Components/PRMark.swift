@@ -15,7 +15,6 @@ struct PRMark: View {
                 .foregroundStyle(Color(nsColor: mark.color))
                 .frame(width: Metric.glyphSlot)
                 .help(details)
-                .accessibilityLabel(details)
         }
     }
 

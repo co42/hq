@@ -11,7 +11,6 @@ struct FindBar: View {
         HStack(spacing: Space.xs) {
             KitIcon.search.image(Metric.iconRow)
                 .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
             TextField("Find in Page", text: $find.query)
                 .textFieldStyle(.plain)
                 .kitType(.callout)

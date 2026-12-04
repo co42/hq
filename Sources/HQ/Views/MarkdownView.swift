@@ -90,7 +90,7 @@ nonisolated enum ViewerBlock: Sendable {
             switch block {
             case .list(let ordered, let start, let items):
                 .list(ordered: ordered, start: start, items: items.map {
-                    ViewerItem(checked: $0.checked, taskIndex: $0.taskIndex, blocks: prepare($0.blocks, style: style), spoken: spoken($0.blocks))
+                    ViewerItem(checked: $0.checked, taskIndex: $0.taskIndex, blocks: prepare($0.blocks, style: style))
                 })
             case .quote(let blocks): callout(blocks, style: style) ?? .quote(prepare(blocks, style: style))
             case .table(let alignments, let rows): .table(MarkdownTableLayout(alignments: alignments, rows: rows, style: style))
@@ -143,21 +143,12 @@ nonisolated enum ViewerBlock: Sendable {
         }
         return result
     }
-
-    /// A list item's first line, for VoiceOver.
-    private static func spoken(_ blocks: [MarkdownBlock]) -> String {
-        for block in blocks {
-            if case .paragraph(let text) = block { return String(text.characters) }
-        }
-        return ""
-    }
 }
 
 nonisolated struct ViewerItem: Sendable {
     let checked: Bool?
     let taskIndex: Int?
     let blocks: [ViewerBlock]
-    let spoken: String
 }
 
 private struct MarkdownBlocks: View {
@@ -233,7 +224,7 @@ private struct MarkdownBlockView: View {
             VStack(alignment: .leading, spacing: Metric.markdownItem) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                        marker(ordered: ordered, number: start + index, checked: item.checked, task: item.taskIndex, text: item.spoken)
+                        marker(ordered: ordered, number: start + index, checked: item.checked, task: item.taskIndex)
                         // A done item steps back (T-368).
                         MarkdownBlocks(blocks: item.blocks, spacing: Metric.markdownItem, section: section, path: MarkdownFind.path(path, index))
                             .foregroundStyle(item.checked == true ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
@@ -270,7 +261,7 @@ private struct MarkdownBlockView: View {
     }
 
     @ViewBuilder
-    private func marker(ordered: Bool, number: Int, checked: Bool?, task: Int?, text: String) -> some View {
+    private func marker(ordered: Bool, number: Int, checked: Bool?, task: Int?) -> some View {
         if let checked {
             let mark = (checked ? KitIcon.checked : KitIcon.unchecked).image
                 .foregroundStyle(checked ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(.secondary))
@@ -279,13 +270,10 @@ private struct MarkdownBlockView: View {
                 Button { toggle.run(task) } label: { mark }
                     .buttonStyle(.plain)
                     .help(checked ? "Uncheck" : "Check")
-                    .accessibilityLabel(text)
-                    .accessibilityValue(checked ? "Done" : "To do")
-                    .accessibilityAddTraits(.isToggle)
                     .ownsItsClicks()
                     .uiTestAnchor("checkbox:\(task)")
             } else {
-                mark.accessibilityLabel(text).accessibilityValue(checked ? "Done" : "To do")
+                mark
             }
         } else if ordered {
             Text("\(number).").kitType(.body).monospacedDigit().foregroundStyle(.secondary)
@@ -374,15 +362,6 @@ struct DiagramImage: NSViewRepresentable {
 final class DiagramImageView: NSView {
     var image: NSImage?
     var expand: (() -> Void)?
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.image)
-        setAccessibilityLabel("Diagram")
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
 
     override func draw(_ dirtyRect: NSRect) { image?.draw(in: bounds) }
 

@@ -44,6 +44,7 @@ my @rules = (
   [code => qr//, qr{$kit|$test}, sub { /\.(?:easeIn|easeOut|easeInOut|linear|spring|smooth)\(duration:/ }, "a raw animation"],
   [code => qr//, qr{$kit|$test}, sub { /onTapGesture\(count:\s*2/ }, "a double-click outside SelectOpen: use opensOnDoubleClick"],
   [code => qr//, qr{$kit|$test}, sub { /\bInk\.hoverFill\b/ && !/Radius\.row/ }, "a hover fill on a control: use .hoverPlate"],
+  [code => qr//, $never, sub { $c{code} =~ /\b(?:NS|set|is)?[Aa]ccessibility(?!DisplayShouldIncreaseContrast|HighContrast)\w*/ }, "VoiceOver code: HQ has none (DESIGN.md §19)"],
   [grid => qr//, $ownGrid, \&Lint::offGrid, "off grid"],
   [grid => qr//, $ownGrid, \&Lint::offScale, "off the spacing scale"],
   [grid => qr//, $ownGrid, sub { $c{code} =~ /\.offset\(/ }, "offset"],

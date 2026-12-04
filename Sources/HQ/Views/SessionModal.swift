@@ -31,7 +31,6 @@ private struct SessionNameField: View {
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Ink.accent).padding(-Space.xs).allowsHitTesting(false)
             }
-            .accessibilityLabel("Name")
             .uiTestAnchor("session-name-field")
     }
 
@@ -141,7 +140,6 @@ struct SessionModal: View {
                                 }
                                 .buttonStyle(.link)
                                 .help("Open \(parent.name)")
-                                .accessibilityLabel("Started by \(parent.name)")
                                 .uiTestAnchor("session-parent")
                             }
                         }
@@ -327,7 +325,6 @@ private struct TeamRows: View {
                 .padding(.trailing, Space.sm)
                 .frame(height: Metric.boxRow + Space.xs)
                 .selectOpen(ModalRoute.session(session.id).selectionKey) { model.open(.session(session.id), push: true) }
-                .accessibilityLabel("\(session.name), \(session.isRunning ? session.stateWords : "Ended")")
                 .uiTestAnchor("team-row:\(session.id)")
             }
         }

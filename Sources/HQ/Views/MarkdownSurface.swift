@@ -104,7 +104,7 @@ struct MarkdownSurface: View {
 
     @ViewBuilder
     private func editor(_ editing: MarkdownEditing) -> some View {
-        let editor = MarkdownEditor(text: editing.draft, focusOnAppear: true, caretPoint: model.editorCaret, label: editing.label, title: hasTitle,
+        let editor = MarkdownEditor(text: editing.draft, focusOnAppear: true, caretPoint: model.editorCaret, title: hasTitle,
                                     onHeight: { height in
                                         editorHeight = height
                                         editing.box?.wrappedValue = height
@@ -135,8 +135,6 @@ struct MarkdownAnchors {
 struct MarkdownEditing {
     var isOn: Bool
     var draft: Binding<String>
-    /// What VoiceOver calls the editor.
-    var label: String
     /// A double-click at a point of the rendered text, from its top-left; nil from the placeholder.
     var begin: (CGPoint?) -> Void
     var commit: () -> Void
@@ -153,7 +151,6 @@ struct MarkdownEditing {
 struct MarkdownField: View {
     @Binding var text: String
     var placeholder = ""
-    var label: String
     var focusOnAppear = false
     var minHeight: CGFloat
     var maxHeight: CGFloat = .infinity
@@ -163,7 +160,7 @@ struct MarkdownField: View {
 
     var body: some View {
         let baseline = Space.sm + MarkdownStyle.body.ascender
-        MarkdownEditor(text: $text, focusOnAppear: focusOnAppear, label: label, inset: Space.sm, onCommit: submit, onCancel: cancel,
+        MarkdownEditor(text: $text, focusOnAppear: focusOnAppear, inset: Space.sm, onCommit: submit, onCancel: cancel,
                        onTab: { backward in
                            let window = NSApp.keyWindow
                            if backward { window?.selectPreviousKeyView(nil) } else { window?.selectNextKeyView(nil) }

@@ -142,7 +142,6 @@ struct StorySummary: View {
         }
         .frame(maxHeight: .infinity)
         .help(tally.help)
-        .accessibilityElement(children: .combine)
     }
 
     private func count(_ number: Int, _ word: String, _ color: Color) -> some View {

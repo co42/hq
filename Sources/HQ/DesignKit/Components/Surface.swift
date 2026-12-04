@@ -154,7 +154,6 @@ final class BreathingView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         addSubview(host)
-        setAccessibilityElement(false)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -232,7 +231,6 @@ struct SkyView: View {
             SkyImage(sky: SkyLayerView.Sky(mood: mood, scheme: scheme, contrast: contrast, part: part, strength: strength))
                 .frame(height: part == .top ? Metric.skyHeight : Metric.groundHeight)
                 .allowsHitTesting(false)
-                .accessibilityHidden(true)
         }
     }
 
@@ -319,7 +317,6 @@ final class SkyLayerView: NSView {
         wantsLayer = true
         // Redrawn when its sky changes (show, a new accent), stretched when it resizes.
         layerContentsRedrawPolicy = .onSetNeedsDisplay
-        setAccessibilityElement(false)
         NotificationCenter.default.addObserver(self, selector: #selector(colorsChanged), name: NSColor.systemColorsDidChangeNotification, object: nil)
     }
 
@@ -460,7 +457,6 @@ struct SectionTile: View {
                     .background(Ink.sectionTile, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             }
         }
-        .accessibilityHidden(true)
     }
 }
 
@@ -532,7 +528,6 @@ final class CardsView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layerContentsRedrawPolicy = .never
-        setAccessibilityElement(false)
         NotificationCenter.default.addObserver(self, selector: #selector(lookChanged), name: Look.changed, object: nil)
     }
 

@@ -23,7 +23,6 @@ struct TaskModal: View {
                         TextField("New task", text: $title, axis: .vertical) // lint: ok a title wraps; it is not markdown
                             .textFieldStyle(.plain)
                             .kitType(.pageTitle)
-                            .accessibilityLabel("Title")
                             .lineLimit(1...4)
                             .focused($titleFocused)
                             .onSubmit { commitTitle() }
@@ -120,7 +119,7 @@ private struct NewSubtaskCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
         HStack(spacing: Space.sm) {
-            KitIcon.addTask.image.foregroundStyle(Ink.accent).frame(width: Metric.glyphSlot).accessibilityHidden(true)
+            KitIcon.addTask.image.foregroundStyle(Ink.accent).frame(width: Metric.glyphSlot)
             NewSubtaskField(id: id, model: model, focus: model.newSubtaskFocus == id, typing: $typing)
         }
         .padding(.leading, Metric.cardPadding + TaskCell.faceSlot)
@@ -160,7 +159,6 @@ private struct NewSubtaskField: NSViewRepresentable {
         field.placeholderAttributedString = NSAttributedString(string: "New Subtask", attributes: [
             .font: KitType.title.nsFont, .foregroundColor: Ink.secondaryTextNS,
         ])
-        field.setAccessibilityLabel("New Subtask")
         field.identifier = NSUserInterfaceItemIdentifier("new-subtask-field")
         field.delegate = context.coordinator
         return field
@@ -229,7 +227,6 @@ private struct StatusButton: View {
         .fixedSize()
         .hoverPlate(.circle, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset))
         .help("\(status.title): click for the next status, hold for the list")
-        .accessibilityLabel("Status: \(status.title)")
         .uiTestAnchor("modal-status")
     }
 }
@@ -250,7 +247,6 @@ private struct DescriptionAction: View {
                 Text("Done").opacity(editing ? 1 : 0)
             }
         }
-        .accessibilityLabel(editing ? "Done" : "Edit")
         .help(editing ? "Save the description (Escape or ⌘Return); ⌘Z undoes" : "Edit the description in markdown, or double-click it")
         .uiTestAnchor("modal-edit-description")
     }
@@ -353,7 +349,7 @@ private struct DescriptionCard: View {
         @Bindable var model = model
         MarkdownSurface(text: model.task(id)?.body ?? "", look: .compact, placeholder: "No description yet. Double-click to write one.",
                         toggle: { index in model.toggleCheckbox(id, at: index) },
-                        editing: MarkdownEditing(isOn: model.modalEditingDescription, draft: $model.descriptionDraft, label: "Description",
+                        editing: MarkdownEditing(isOn: model.modalEditingDescription, draft: $model.descriptionDraft,
                                                  begin: { point in edit(at: point) }, commit: { model.saveModalEdits() },
                                                  cancel: { model.saveModalEdits() }, end: { model.saveModalEdits() }),
                         anchors: MarkdownAnchors(text: "modal-description", editor: "modal-description-editor"))
@@ -445,10 +441,10 @@ struct OutputRows: View {
     private func kindIcon(_ route: ModalRoute) -> some View {
         switch route {
         case .github(let url): GitHubStateIcon(url: url, item: model.githubItem(url))
-        case .file: KitIcon.file.image.foregroundStyle(.secondary).frame(width: Metric.glyphSlot).accessibilityLabel("File")
-        case .artifact: KitIcon.artifact.image.foregroundStyle(.secondary).frame(width: Metric.glyphSlot).accessibilityLabel("Artifact")
-        case .web: KitIcon.link.image.foregroundStyle(.secondary).frame(width: Metric.glyphSlot).accessibilityLabel("Web page")
-        case .slack: KitIcon.slack.image.foregroundStyle(.secondary).frame(width: Metric.glyphSlot).accessibilityLabel("Slack")
+        case .file: KitIcon.file.image.foregroundStyle(.secondary).frame(width: Metric.glyphSlot)
+        case .artifact: KitIcon.artifact.image.foregroundStyle(.secondary).frame(width: Metric.glyphSlot)
+        case .web: KitIcon.link.image.foregroundStyle(.secondary).frame(width: Metric.glyphSlot)
+        case .slack: KitIcon.slack.image.foregroundStyle(.secondary).frame(width: Metric.glyphSlot)
         default: EmptyView()
         }
     }
@@ -547,7 +543,6 @@ struct LinkPicker: View {
                             .pickerLine(highlighted: position == index)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(position == index ? .isSelected : [])
                         .onHover { if $0 { index = position } }
                         .id(position)
                         .uiTestAnchor("link-match:\(route.selectionKey)")

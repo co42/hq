@@ -110,6 +110,5 @@ private struct PinBand: View {
         .overlay(alignment: .bottom) { Ink.cardHairline.frame(height: Metric.tableRule) }
         .offset(x: -line.inset, y: -line.bar) // grid: ok back to the window's top left
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
