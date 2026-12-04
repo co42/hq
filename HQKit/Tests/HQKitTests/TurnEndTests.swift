@@ -125,3 +125,13 @@ func turnEndingWithoutStopGoesIdle(_ index: Int) throws {
     #expect(ClaudeSessionFile.sessionID(other) == "another-session")
     #expect(ClaudeSessionFile.sessionID("/nonexistent/4242.json") == nil)
 }
+
+/// T-1087: an interrupt the transcript gives no time says nothing about when: a turn begun after it goes on.
+@Test func anInterruptWithoutATimeLeavesANewTurnWorking() {
+    let untimed = #"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#
+    let text = [TurnEndFixture.prompt, TurnEndFixture.answer, untimed].joined(separator: "\n")
+    #expect(TranscriptInterrupt.read(in: text) == nil)
+    var live = SessionLive(status: SessionStatus(state: .working, since: .now))
+    if let at = TranscriptInterrupt.read(in: text) { live.interrupt(at: at, now: .now) }
+    #expect(live.status.state == .working)
+}

@@ -367,7 +367,7 @@ public struct BackgroundTasks: Equatable, Sendable {
 }
 
 /// When the user stopped the last turn (Esc, Ctrl+C), from the end of a transcript: its last message is Claude Code's
-/// "[Request interrupted by user…]".
+/// "[Request interrupted by user…]". Nil when that line has no time: it can't tell an old interrupt from a new one.
 public enum TranscriptInterrupt {
     public static func read(_ path: String, tail: Int = 32_768) -> Date? {
         ClaudeCode.tail(path, bytes: tail).flatMap(read(in:))
@@ -382,7 +382,7 @@ public enum TranscriptInterrupt {
             let content = message["content"]
             let first = (content as? String) ?? ((content as? [[String: Any]])?.first?["text"] as? String) ?? ""
             guard first.hasPrefix("[Request interrupted by user") else { return nil }
-            return (object["timestamp"] as? String).flatMap { Date(iso: $0) } ?? .now
+            return (object["timestamp"] as? String).flatMap { Date(iso: $0) }
         }
         return nil
     }

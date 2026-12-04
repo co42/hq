@@ -59,10 +59,10 @@ public enum ReminderTime {
     }
 
     /// Wordier English ("next friday at 3pm") as macOS reads dates in text, only when it reads all of it; a day alone means
-    /// its morning.
+    /// its morning. macOS reads it against the real clock, so only for a `now` that is today.
     static func detected(_ text: String, now: Date, calendar: Calendar) -> Date? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ".,")))
-        guard !trimmed.isEmpty, let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue),
+        guard !trimmed.isEmpty, calendar.isDate(now, inSameDayAs: .now), let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue),
               let match = detector.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
               match.range == NSRange(trimmed.startIndex..., in: trimmed), var date = match.date else { return nil }
         let words = trimmed.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
@@ -170,23 +170,21 @@ public enum ReminderTime {
 
     /// "18:00" today, "Tomorrow 9:00", "Monday 9:00" within the week, else "9 Nov 9:00".
     public static func describe(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
-        let time = String(format: "%d:%02d", calendar.component(.hour, from: date), calendar.component(.minute, from: date))
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
-        switch days {
-        case 0: return time
-        case 1: return "Tomorrow \(time)"
-        case 2...6: return "\(date.formatted(.dateTime.weekday(.wide))) \(time)"
-        default: return "\(date.formatted(.dateTime.day().month(.abbreviated))) \(time)"
-        }
+        label(date, now: now, calendar: calendar, brief: false)
     }
 
     /// "19:15" today, "Sat 9:00" within the week, else "9 Nov 9:00": beside a choice that already names its day.
     public static func brief(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        label(date, now: now, calendar: calendar, brief: true)
+    }
+
+    private static func label(_ date: Date, now: Date, calendar: Calendar, brief: Bool) -> String {
         let time = String(format: "%d:%02d", calendar.component(.hour, from: date), calendar.component(.minute, from: date))
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
         switch days {
         case 0: return time
-        case 1...6: return "\(date.formatted(.dateTime.weekday(.abbreviated))) \(time)"
+        case 1 where !brief: return "Tomorrow \(time)"
+        case 1...6: return "\(date.formatted(.dateTime.weekday(brief ? .abbreviated : .wide))) \(time)"
         default: return "\(date.formatted(.dateTime.day().month(.abbreviated))) \(time)"
         }
     }
