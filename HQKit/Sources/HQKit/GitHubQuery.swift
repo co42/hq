@@ -326,11 +326,8 @@ public enum GitHubQuery {
     }
 
     static func date(_ value: Any?) -> Date? {
-        guard let text = value as? String else { return nil }
-        return try? iso.parse(text)
+        (value as? String).flatMap { Date(iso: $0) }
     }
-
-    private static let iso = Date.ISO8601FormatStyle()
 
     static func quoted(_ text: String) -> String {
         "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
