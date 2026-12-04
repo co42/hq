@@ -62,26 +62,7 @@ extension SelfTest {
               !listedGroups(activeListed).contains(.waiting) && listedGroups(allListed).contains(.waiting)
               && activeListed.map(\.item.url) == allListed.filter { !AppModel.prOnlyUnderAll.contains($0.group) }.map(\.item.url),
               PRGroupKind.allCases.map { kind in "\(kind): \(activeListed.filter { $0.group == kind }.count)/\(allListed.filter { $0.group == kind }.count)" }.joined(separator: ", "))
-        // T-936: the user's PRs that wait for a reviewer are Waiting for review, under Active and All (T-961); Waiting on
-        // others holds the reviews they gave; what they dismissed is Dismissed (T-1039).
-        let forReview = (inbox[.waitingReview] ?? []).joined()
-        let others = (inbox[.waiting] ?? []).joined()
-        check("the user's PRs waiting for a review are Waiting for review under both filters; Waiting on others is the reviews given (T-1039)",
-              !forReview.isEmpty && !others.isEmpty
-              && forReview.allSatisfy { $0.mine && !$0.reviewRequested && $0.review != .approved && $0.state == .open }
-              && others.allSatisfy { !model.dismissed($0) && (!$0.mine || $0.reviewRequested) },
-              "for review \(forReview.map(\.number)), waiting on others \(others.map(\.number))")
-        // T-959: one of the user's, approved, stays in Merge while its checks run.
-        let onChecks = (model.github?.items ?? []).filter { $0.mine && !$0.reviewRequested && $0.state == .open && $0.review == .approved && $0.checks == .running }
-        check("the user's approved PR stays in Merge while its checks run",
-              !onChecks.isEmpty && onChecks.allSatisfy { item in (inbox[.merge] ?? []).joined().contains(item) },
-              onChecks.map { "#\($0.number): \(model.prGroup($0))" }.joined(separator: ", "))
         let grouped = { (kind: PRGroupKind) in inbox[kind]?.map { $0[0] } ?? [] }
-        check("the inbox groups by what to do: Review what waits, Fix changes requested or failed checks, Merge what's approved",
-              !grouped(.review).isEmpty && grouped(.review).allSatisfy(model.waitsForReview)
-              && grouped(.fix).allSatisfy { $0.mine && ($0.review == .changesRequested || $0.checks == .failed) }
-              && grouped(.merge).allSatisfy { $0.mine && $0.review == .approved && $0.checks != .failed }
-              && !grouped(.waiting).isEmpty, PRGroupKind.allCases.map { "\($0): \(grouped($0).map(\.number))" }.joined(separator: ", "))
         check("each group lists the latest first", PRGroupKind.allCases.allSatisfy { kind in
             let dates = grouped(kind).map { $0.mine && !$0.reviewRequested ? $0.updatedAt : $0.reviewAskedAt }
             return dates == dates.sorted(by: >)

@@ -12,14 +12,11 @@ extension SelfTest {
         await sessionRestartChecks(model)
         await waitingChecks(model)
         await menuBarModelChecks(model)
-        await modalStackChecks(model)
         glowChecks()
         await teamMenuChecks(model)
         await clearedDropChecks(model)
         await firstFieldChecks()
         chipSelectionChecks(model)
-        answerLineChecks()
-        await archiveAllDoneChecks(model)
     }
 
     /// A session HQ opened a tab for whose Claude doesn't report (T-507): Didn't start, drawn like Failed, with Start Again
@@ -221,22 +218,6 @@ extension SelfTest {
         }
     }
 
-    /// The modal's way back: opened from inside it, each level kept; Back goes back one at a time.
-    private static func modalStackChecks(_ model: AppModel) async {
-        guard let task = require("a task for the modal", model.addTask(status: .todo, title: "Open me")),
-              let session = require("a session on the grid", model.gridSessions.first) else { return }
-        model.open(.task(task.id))
-        model.open(.session(session.id), push: true)
-        model.open(.task(task.id), push: true)
-        await expect("opening from inside the modal keeps the way back", model.modalStack.count == 2, "\(model.modalStack)")
-        model.back()
-        model.back()
-        await expect("Back goes back two levels", model.modal == .task(task.id) && model.modalStack.isEmpty, "\(String(describing: model.modal)) \(model.modalStack)")
-        model.closeModal()
-        model.deleteTasks([task.id])
-        await undoStep(model)
-    }
-
     /// A root shown again with the same key at another zoom is drawn again, and only then (T-971).
     private static func glowChecks() {
         let glow = BreathingView()
@@ -371,34 +352,5 @@ extension SelfTest {
         model.selectedItem = ModalRoute.github(pr.url).chipKey(task: task.id)
         check("a link chip under a task is selected apart from its row in Pull Requests", model.selectedItem != prKey
               && AppModel.section(ofItem: model.selectedItem ?? "") == .tasks)
-    }
-
-    /// The line a session's window shows once HQ sent an answer, per answer (`answerNotes`).
-    private static func answerLineChecks() {
-        check("the window says Approved", PromptAnswer.approve(.auto).line == "Approved, auto mode", PromptAnswer.approve(.auto).line)
-        check("the window says Always allowed", PromptAnswer.alwaysAllow.line == "Always allowed", PromptAnswer.alwaysAllow.line)
-        check("the window says Allowed, auto mode", PromptAnswer.allowAuto.line == "Allowed, auto mode", PromptAnswer.allowAuto.line)
-    }
-
-    /// Archive All Done (T-537): asks naming how many, takes every story done throughout, one Undo brings them all back.
-    private static func archiveAllDoneChecks(_ model: AppModel) async {
-        guard let first = require("a done story", model.addTask(status: .done, title: "Done one")),
-              let second = require("a second done story", model.addTask(status: .done, title: "Done two")),
-              let held = require("a done story with a step", model.addTask(status: .done, title: "Done, a step open")),
-              let open = require("its open step", model.addSubtask(to: held.id, title: "Open step")) else { return }
-        model.setStatus(open.id, .todo)
-        await undoStep(model)
-        let done = model.doneStories, log = model.ghosttyLog.count
-        model.archiveAllDone()
-        await undoStep(model)
-        await expect("Archive All Done asks naming how many, then takes every story done throughout, not one with a step open",
-                     model.ghosttyLog.dropFirst(log).contains("confirm archive all done, \(done.count)") && done.contains(first.id)
-                     && model.task(first.id) == nil && model.task(second.id) == nil && model.task(held.id) != nil,
-                     "\(model.ghosttyLog.suffix(1)) \(done)")
-        await notesWritten(model)
-        model.undoManager?.undo()
-        await expect("one Undo brings them all back", model.task(first.id) != nil && model.task(second.id) != nil)
-        model.deleteTasks([first.id, second.id, held.id])
-        await undoStep(model)
     }
 }

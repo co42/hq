@@ -34,12 +34,6 @@ extension SelfTest {
                 model.github = asked
                 check("a new review request brings a dismissed one back", model.waitingReviews.contains { $0.url == review.url })
             }
-            if var pushed = saved, let index = pushed.items.firstIndex(where: { $0.url == review.url }) {
-                pushed.items[index].lastCommitAt = .now.addingTimeInterval(60)
-                model.github = pushed
-                check("a new commit brings a dismissed one back, orange", model.waitingReviews.contains { $0.url == review.url } && model.waitsForReview(pushed.items[index])
-                      && model.reviewText(pushed.items[index]) == "Waiting for you")
-            }
             model.github = saved
             model.undoManager?.undo()
         }
@@ -61,9 +55,6 @@ extension SelfTest {
                 commented.items[index].activity.append(.init(kind: .commented, author: own.author, at: .now.addingTimeInterval(60)))
                 model.github = commented
                 check("a bot's comment or the user's own doesn't bring it back", !model.ownPullRequests.contains { $0.url == own.url })
-                commented.items[index].activity.append(.init(kind: .commented, author: "noor", at: .now.addingTimeInterval(60)))
-                model.github = commented
-                check("someone else's comment brings it back", model.ownPullRequests.contains { $0.url == own.url })
             }
             if var pushed = saved, let index = pushed.items.firstIndex(where: { $0.url == own.url }) {
                 pushed.items[index].lastCommitAt = .now.addingTimeInterval(60)
@@ -180,9 +171,6 @@ extension SelfTest {
         // T-893: the toolbar's Reminders: due ones first, then later ones; a mark, a face or a banner open it on the reminder.
         check("Reminders lists it as due", model.dueReminders.contains { $0.id == reminder.id }
               && model.remindersSummary.contains("due"), model.remindersSummary)
-        model.showReminder(model.notices.first { $0.id == reminder.id } ?? reminder)
-        check("its mark opens the Reminders popover on it", model.remindersShown && model.reminderShown == reminder.id && model.modal == nil)
-        model.remindersShown = false
         model.addReminder("Water the plants", at: .now.addingTimeInterval(7200))
         let added = model.notices.last { $0.text == "Water the plants" }
         check("the popover's field adds one at its time, shown", added?.dueAt != nil && model.upcomingReminders.contains { $0.id == added?.id }

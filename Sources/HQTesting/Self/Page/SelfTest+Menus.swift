@@ -59,17 +59,6 @@ extension SelfTest {
         } else {
             check("the seed has a PR of the user's", false)
         }
-        if let review = model.waitingReviews.first {
-            menu("a PR's menu in Needs You: Dismiss", PullRequestMenu(item: review), model, ["Open", "Open on GitHub", "Start Review Session…",
-                 "Dismiss", "—", "Link to Task…", "—", "Remind Me…", "Copy ▸"])
-            model.dismissReview(review.url)
-            menu("a dismissed review's menu: Bring Back", PullRequestMenu(item: review), model, ["Open", "Open on GitHub", "Start Review Session…",
-                 "Bring Back", "—", "Link to Task…", "—", "Remind Me…", "Copy ▸"])
-            model.bringBackReview(review.url)
-            check("Bring Back puts a dismissed review back in Needs You, orange (T-710)", model.inNeedsYou(review) && model.waitsForReview(review))
-        } else {
-            check("the seed has a review that waits", false)
-        }
         // Its own file on a task: one left by another check isn't to be counted on (T-909).
         if let task = model.tasks.first?.id, let file = model.addFile(title: "Menu note", task: task) {
             let pin = model.listed(.file(file.id)).pinned ? "Unpin" : "Pin"

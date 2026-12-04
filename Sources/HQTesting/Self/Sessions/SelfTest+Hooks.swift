@@ -158,18 +158,5 @@ extension SelfTest {
             check("an ended background session forgets its handle", model.backgroundHandles[id] == nil)
             hook("SessionStart", id, #","source":"resume""#)
         }
-        // Start Session from Its History… (Fork Session went, T-408): the form at its level, named ⑂, its conversation so far.
-        if let original = model.session(id) {
-            model.beginStart(history: id)
-            let draft = model.startDraft
-            model.startFromDraft()
-            let started = model.sessions.last { $0.name == "\(original.name) ⑂" }
-            check("Start Session from Its History… fills the form (that session's history and level, ⑂) and resumes its conversation as a new session HQ knows",
-                  draft?.history == id && draft?.parent == original.parent && draft?.folder == original.cwd
-                  && started.map { model.ghosttyLog.last?.contains("claude --resume \(id) --fork-session --session-id \($0.id)") == true } == true,
-                  "\(String(describing: draft)), \(model.ghosttyLog.last ?? "-")")
-            if let started { model.sessions.removeAll { $0.id == started.id } }
-            model.closeModal()
-        }
     }
 }

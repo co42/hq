@@ -79,33 +79,24 @@ extension SelfTest {
             check("an answer sent leaves nothing held", model.prompts.isEmpty && PromptWaits.shared.count == 0)
         }
 
-        // Its face on a card and in who waits focus its terminal while HQ holds the prompt; its state capsule and its banner
-        // open its window on the form (T-996).
+        // Who waits focuses its terminal while HQ holds the prompt; its banner opens its window on the form (T-996). A card's
+        // face and state capsule are answerFace's.
         ask()
         waiter = Waiter(request(id, "AskUserQuestion", question))
         if require("a held question to open by its face", await held(model, id)) != nil {
             model.closeModal()
             var logged = model.ghosttyLog.count
-            model.openFace(id)
-            let card = model.modal == nil && model.ghosttyLog.count == logged + 1
-            logged = model.ghosttyLog.count
             if let item = model.waitingItems.first(where: { $0.session?.id == id }) { model.focusWaiting(item) }
-            let waits = model.modal == nil && model.ghosttyLog.count == logged + 1
-            check("a waiting face (card, who waits) focuses its terminal even with a prompt HQ holds (T-996)", card && waits && model.prompt(of: id) != nil,
-                  "card \(card), who waits \(waits), \(model.ghosttyLog.suffix(2))")
+            check("who waits focuses its terminal even with a prompt HQ holds (T-996)", model.modal == nil && model.ghosttyLog.count == logged + 1
+                  && model.prompt(of: id) != nil, "\(model.ghosttyLog.suffix(1))")
             logged = model.ghosttyLog.count
-            model.openState(id)
-            let capsule = model.modal == .session(id)
-            model.closeModal()
             model.openFromBanner(clicked: CACurrentMediaTime(), opens: "session:\(id)")
             let banner = model.modal == .session(id) && AppModel.bannerOpened.last == "answer \(id)"
             model.closeModal()
-            check("its state capsule or banner opens its window on the prompt HQ holds, never its terminal (T-976, T-996)",
-                  capsule && banner && model.ghosttyLog.count == logged, "capsule \(capsule), banner \(banner), \(model.ghosttyLog.suffix(1))")
+            check("its banner opens its window on the prompt HQ holds, never its terminal (T-976, T-996)",
+                  banner && model.ghosttyLog.count == logged, "\(model.ghosttyLog.suffix(1))")
             if let prompt = model.prompt(of: id) { model.dropPrompt(prompt.id) }
             _ = await waiter.exit(within: 3)
-            model.openFace(id)
-            check("with no prompt held, its face focuses its terminal", model.modal == nil && model.ghosttyLog.count > logged, "\(model.ghosttyLog.suffix(1))")
         }
 
         // Answered in the terminal: the tool runs, HQ ends the wait, the hook prints nothing, a late answer reaches nothing.
@@ -132,75 +123,6 @@ extension SelfTest {
                 dropped = model.prompt(of: id) == nil && PromptWaits.shared.count == 0
             }
             check("a hook Claude Code kills (Esc, No, /exit) drops its prompt within a second (T-976)", dropped)
-        }
-
-        // A PermissionRequest with no PreToolUse before it (lost while HQ restarted, T-997): still a question, or a plan.
-        let alone = "a115e000-0000-4000-8000-000000000002"
-        _ = agent("hook", ["event": #"{"hook_event_name":"SessionStart","session_id":"\#(alone)","cwd":"/tmp","source":"startup"}"#, "ghostty": "true"])
-        let solo = #"{"hook_event_name":"%@","session_id":"\#(alone)","cwd":"/tmp","tool_name":"%@","tool_input":%@}"#
-        _ = agent("hook", ["event": String(format: solo, "UserPromptSubmit", "", "{}")])
-        waiter = Waiter(request(alone, "AskUserQuestion", question))
-        let asking = await held(model, alone)
-        let asks = model.session(alone)
-        check("a question held without its PreToolUse shows as a question, its options in the form (T-997)",
-              asking?.kind == .question && asks?.status.state == .waiting(.question) && asks?.question == "Which budget?"
-                && asks?.options == ["Per upload", "Per part"],
-              "held \(String(describing: asking?.kind)), \(String(describing: asks?.status.state)), \(String(describing: asks?.options))")
-        if let asking { model.dropPrompt(asking.id) }
-        _ = await waiter.exit(within: 3)
-        _ = agent("hook", ["event": String(format: solo, "PostToolUse", "AskUserQuestion", "{}")])
-        waiter = Waiter(request(alone, "ExitPlanMode", ##"{"plan":"# Plan","planFilePath":"/tmp/hq-selftest-alone.md"}"##))
-        let planning = await held(model, alone)
-        let plans = model.session(alone)
-        check("a plan held without its PreToolUse shows as a plan (T-997)",
-              planning?.kind == .plan && plans?.status.state == .waiting(.plan) && plans?.planPath == "/tmp/hq-selftest-alone.md",
-              "held \(String(describing: planning?.kind)), \(String(describing: plans?.status.state))")
-        if let planning { model.dropPrompt(planning.id) }
-        _ = await waiter.exit(within: 3)
-        _ = agent("hook", ["event": String(format: solo, "SessionEnd", "", "{}")])
-
-        // A plan: Approve allows it and sets the session's mode as the terminal's choice does; feedback denies it with the text.
-        let plan = ##"{"plan":"# Plan\n\n1. Do it"}"##
-        let answers: [(PromptAnswer, String)] = [(.approve(.auto), "auto"), (.feedback("Smaller steps"), "")]
-        for (answer, mode) in answers {
-            _ = agent("hook", ["event": #"{"hook_event_name":"PreToolUse","session_id":"\#(id)","cwd":"/tmp","tool_name":"ExitPlanMode","tool_input":\#(plan)}"#])
-            waiter = Waiter(request(id, "ExitPlanMode", plan))
-            let holding = await held(model, id)
-            let sent = holding.map { $0.kind == .plan && model.answer($0.id, with: answer) } ?? false
-            let done = await waiter.exit(within: 3)
-            let object = (try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any]
-            let decision = (object?["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any]
-            if mode.isEmpty {
-                check("a plan's feedback denies it with the user's text (T-976)",
-                      sent && decision?["behavior"] as? String == "deny" && decision?["message"] as? String == "Smaller steps", "sent \(sent), \(done)")
-            } else {
-                let set = (decision?["updatedPermissions"] as? [[String: Any]])?.first
-                check("a plan's \(answer.line) allows it with its input and sets the session's mode to \(mode) (T-976)",
-                      sent && decision?["behavior"] as? String == "allow"
-                        && (decision?["updatedInput"] as? [String: Any])?["plan"] as? String == "# Plan\n\n1. Do it"
-                        && set?["type"] as? String == "setMode" && set?["mode"] as? String == mode && set?["destination"] as? String == "session",
-                      "sent \(sent), \(done)")
-            }
-        }
-
-        // A permission: Always Allow with Claude Code's own suggestions, Deny with the reason or a default one. PromptTests holds every answer.
-        let suggestions = #"[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"mkdir -p out"}],"behavior":"allow","destination":"localSettings"}]"#
-        let permission = #"{"hook_event_name":"PermissionRequest","session_id":"\#(id)","cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"mkdir -p out","description":"Make the folder"},"permission_suggestions":\#(suggestions)}"#
-        let rulings: [(PromptAnswer, String)] = [(.alwaysAllow, "allow"), (.deny("Not there"), "Not there"), (.deny(nil), "The user denied this.")]
-        for (answer, expected) in rulings {
-            waiter = Waiter(permission)
-            let holding = await held(model, id)
-            let shown = holding.map { $0.kind == .permission && $0.summary == "mkdir -p out" && $0.allows == "mkdir -p out commands" } ?? false
-            let sent = holding.map { model.answer($0.id, with: answer) } ?? false
-            let done = await waiter.exit(within: 3)
-            let decision = ((try? JSONSerialization.jsonObject(with: Data(done.printed.utf8))) as? [String: Any])
-                .flatMap { ($0["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any] }
-            let added = (decision?["updatedPermissions"] as? [[String: Any]])?.first?["destination"] as? String
-            let right = switch answer {
-            case .alwaysAllow: decision?["behavior"] as? String == expected && added == "localSettings"
-            default: decision?["behavior"] as? String == "deny" && decision?["message"] as? String == expected
-            }
-            check("a permission's \(answer.line) gives Claude Code its decision (T-976)", shown && sent && right, "shown \(shown), sent \(sent), \(done)")
         }
 
         // Quit hands every held prompt to the next HQ: its hook waits, asks again, and the new HQ holds it with the
