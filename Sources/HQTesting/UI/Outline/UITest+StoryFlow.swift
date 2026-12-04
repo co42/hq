@@ -75,7 +75,7 @@ extension UITest {
             ui.show(row: ui.row(id), in: outline)
             return ui.rowView(id).map { $0.alphaValue < 1 }
         }
-        let restAtRest = [first.id, second.id, third.id].allSatisfy { dimmed($0) != true }
+        let restAtRest = [first.id, second.id, third.id].allSatisfy { dimmed($0) == false }
         coordinator.select(second.id)
         ui.window.makeFirstResponder(outline)
         await ui.settle(0.3)

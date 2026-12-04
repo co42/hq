@@ -21,6 +21,8 @@ extension UITest {
         /// Every selected card has its ring and nothing more: the full one on the focus or a lone task, the thin one on the
         /// others among several; the focus, unselected, has the hover fill alone (T-708).
         func rings(selected: [Int]) -> Bool {
+            // Judged on the row views there are: each selected card's and the focus's must be one.
+            guard (selected + [coordinator.focus].compactMap(\.self)).allSatisfy({ ui.rowView($0, in: outline) != nil }) else { return false }
             var filled: Set<Int> = []
             outline.enumerateAvailableRowViews { view, row in
                 if let view = view as? OutlineRowView, view.focused, !view.isSelected, let id = (outline.item(atRow: row) as? OutlineNode)?.task { filled.insert(id) }

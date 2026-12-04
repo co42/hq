@@ -44,6 +44,8 @@ extension UITest {
             await ui.settle(0.3)
             let edge = outline.convert(NSPoint.zero, from: nil).y
             await check("(\(path)) the row under it runs off the window's bottom edge", rect.minY < edge && edge < rect.maxY, "row \(rect) edge \(edge)")
+            // Its row view must be there for its going to be judged.
+            _ = require("(\(path)) the new task's row view, on the page", ui.rowView(gone, in: outline))
             switch path {
             case "Escape": await ui.key(.escape)
             case "Delete":

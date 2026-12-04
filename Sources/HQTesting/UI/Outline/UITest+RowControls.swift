@@ -43,7 +43,7 @@ extension UITest {
         _ = await row(noted.id)
         await check("Show Description shows it in the card", model.descriptionShownInOutline(noted.id) && ui.taskCell(noted.id, make: false)?.descriptionHost != nil)
         model.toggleDescription(noted.id)
-        await check("and hides it", !model.descriptionShownInOutline(noted.id) && ui.taskCell(noted.id, make: false)?.descriptionHost == nil)
+        await check("and hides it", !model.descriptionShownInOutline(noted.id) && ui.taskCell(noted.id, make: false).map { $0.descriptionHost == nil } == true)
         // One face per row, the same open or folded: the task's own session, never a subtask's (T-346).
         let ranked = model.byImportance(model.gridSessions)
         if let top = ranked.first, let low = ranked.last, top.id != low.id, let sub = model.addSubtask(to: plain.id, title: "Under it") {
@@ -146,7 +146,7 @@ extension UITest {
         }
         model.removeNotice(reminder.id)
         await ui.settle(0.4)
-        if let listed = await row(plain.id) { await check("and leaves with the reminder", listed.cell.reminderMark.isHidden) }
+        if let listed = await row(plain.id) { await check("and leaves with the reminder", listed.cell.reminderMark.isHidden) } else { fail("the task's row after its reminder left") }
         model.deleteTasks([plain.id, noted.id])
         await endUndoGroup(model)
         await ui.settle(0.3)
