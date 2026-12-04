@@ -34,7 +34,7 @@ private struct HeaderControl<Label: View>: View {
             .fontWeight(.medium)
             .lineLimit(1)
             .foregroundStyle(on ? AnyShapeStyle(Ink.onText) : hovering && enabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-            .padding(.horizontal, Space.sm + 2)
+            .padding(.horizontal, Space.sm)
             .frame(minWidth: height, minHeight: height, maxHeight: height)
             .contentShape(Capsule())
             .hoverPlate(.capsule, pressed: pressed)
@@ -78,7 +78,7 @@ private struct ModalControl<Label: View>: View {
         label
             .lineLimit(1)
             .foregroundStyle(.primary)
-            .padding(.horizontal, circle ? 0 : Space.sm + 2)
+            .padding(.horizontal, circle ? 0 : Space.sm)
             .frame(minWidth: Metric.modalButton, minHeight: Metric.modalButton, maxHeight: Metric.modalButton)
             .contentShape(shape)
             .hoverPlate(circle ? .circle : .rounded(Radius.control), pressed: pressed)
@@ -112,7 +112,7 @@ struct HeaderSearch: View {
                     .help("Clear the search (Escape)")
             }
         }
-        .padding(.horizontal, Space.sm + 2)
+        .padding(.horizontal, Space.sm)
         .frame(height: pinned ? Metric.pinnedControl : Metric.headerControl)
         .frame(minWidth: Metric.listSearchMin, idealWidth: Metric.listSearch, maxWidth: Metric.listSearch)
         .glassEffect(.regular.interactive(), in: Capsule())

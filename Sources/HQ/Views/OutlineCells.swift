@@ -71,7 +71,7 @@ final class OutlineRowView: NSTableRowView {
         rect.origin.y += gap
         rect.size.height -= gap
         // Inside the list's card, concentric with it.
-        NSBezierPath(roundedRect: rect.insetBy(dx: Space.xs + 2, dy: 1), xRadius: Radius.row, yRadius: Radius.row).fill()
+        NSBezierPath(roundedRect: rect.insetBy(dx: Space.sm, dy: 1), xRadius: Radius.row, yRadius: Radius.row).fill()
     }
 
     override func layout() {
@@ -373,7 +373,7 @@ class LabelStripView: NSView {
     private func width(_ label: Label) -> CGFloat {
         let text = textWidth(label.text)
         let mark = isTag(label) ? Metric.labelDot : Metric.pillIcon
-        let icon = label.icon == nil ? 0 : mark + (label.text.isEmpty ? 0 : Space.xs + 1)
+        let icon = label.icon == nil ? 0 : mark + (label.text.isEmpty ? 0 : Space.xs)
         return text + icon + (label.color == nil ? 0 : Metric.pillPadding * 2)
     }
 
@@ -420,12 +420,12 @@ class LabelStripView: NSView {
                 let side = Metric.labelDot
                 color.baseNS.setFill()
                 NSBezierPath(ovalIn: NSRect(x: textX, y: (bounds.height - side) / 2, width: side, height: side)).fill()
-                textX += side + Space.xs + 1
+                textX += side + Space.xs
             } else if let icon = label.icon {
                 let side = Metric.pillIcon
                 let iconRect = NSRect(x: textX, y: (bounds.height - side) / 2, width: side, height: side)
                 icon.tinted(label.color?.textNS ?? Ink.quietMarkNS).drawCentered(in: iconRect)
-                textX += side + Space.xs + 1
+                textX += side + Space.xs
             }
             let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Ink.secondaryTextNS]
             let size = (label.text as NSString).size(withAttributes: attributes)
@@ -1184,8 +1184,8 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
     private func width(_ token: Token, compact: Bool) -> CGFloat {
         let (text, mark) = parts(token, compact: compact)
         var width: CGFloat = token.icon == nil ? 0 : iconSide
-        if !text.isEmpty { width += (token.icon == nil ? 0 : Space.xs - 1) + ceil((text as NSString).size(withAttributes: [.font: font]).width) }
-        if mark != nil { width += Space.xs - 1 + iconSide }
+        if !text.isEmpty { width += (token.icon == nil ? 0 : Space.xs) + ceil((text as NSString).size(withAttributes: [.font: font]).width) }
+        if mark != nil { width += Space.xs + iconSide }
         return width
     }
 
@@ -1227,7 +1227,7 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
             if let icon = token.icon, let image = icon.nsImage(.row) {
                 // Its box centered on its slot, in its tint.
                 image.tinted(token.tint).drawCentered(in: NSRect(x: x, y: 0, width: iconSide, height: bounds.height))
-                x += iconSide + Space.xs - 1
+                x += iconSide + Space.xs
             }
             let (text, mark) = parts(token, compact: compact)
             if !text.isEmpty {
