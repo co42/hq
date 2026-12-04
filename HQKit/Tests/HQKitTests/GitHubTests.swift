@@ -88,7 +88,7 @@ private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String:
         "checkRunCountsByState": counts(runs), "statusContextCountsByState": counts(statuses)]]]
     let named: [[String: Any]] = review.map { [["context": name, "state": $0]] } ?? []
     commit["status"] = ["contexts": named + [["context": "deploy/preview", "state": "SUCCESS"]]]
-    let node = prNode(1, repo: "a/workloads", extra: ["commits": ["nodes": [["commit": commit]]]])
+    let node = prNode(1, repo: "acme/registry", extra: ["commits": ["nodes": [["commit": commit]]]])
     return try #require(GitHubQuery.item(node, viewer: "alex"))
 }
 
