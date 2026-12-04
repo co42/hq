@@ -54,6 +54,7 @@ enum RecordedWorld {
             return Shell.Result(status: 0, output: Data(), errors: Data())
         },
         watchesMac: false,
+        staysBehind: Store.background,
         reopenWait: .milliseconds(300),
         pasteboard: NSPasteboard(name: NSPasteboard.Name("io.github.co42.hq.test.\(getpid())")),
         slackToken: (load: { slackToken }, save: { slackToken = $0 }),

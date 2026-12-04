@@ -145,7 +145,7 @@ enum UITest {
             }
             if Store.background { await check("the test copy never took the focus", Store.stolenFocus == 0, "activated \(Store.stolenFocus) times: \(Store.stolenFocusWhen.joined(separator: "; "))") }
             print("  windows: \(WindowSweep.summary)")
-            await check("every window HQ showed is set as .hqWindow() sets it: Quit never held back, its tooltips while HQ is behind",
+            await check("every window HQ showed is set as .hqWindow() sets it: Quit never held back; its tooltips while HQ is behind, or in a copy behind none and the clicks let through",
                         WindowSweep.any && WindowSweep.misses.isEmpty, WindowSweep.summary)
 
             TestResults.end("uitest")

@@ -4,16 +4,19 @@ import SwiftUI
 /// What every window HQ opens is set to, in one place: SwiftUI windows and sheets take `.hqWindow()`, an AppKit panel
 /// calls `apply`.
 enum HQWindow {
-    static func apply(_ window: NSWindow) {
+    static func apply(_ window: NSWindow, in world: World = .current) {
         // A sheet never holds Quit back: AppKit drops terminate: while one is up, and Quit closes it first (saveForQuit).
         window.preventsApplicationTerminationWhenModal = false
-        // The user points at HQ from Ghostty without clicking it (T-1030).
-        window.allowsToolTipsWhenApplicationIsInactive = true
+        // The user points at HQ from Ghostty without clicking it (T-1030); a copy behind draws nothing over other apps.
+        window.allowsToolTipsWhenApplicationIsInactive = !world.staysBehind
+        // A copy behind lets the user's clicks through from the moment the window shows.
+        if world.staysBehind { window.ignoresMouseEvents = true }
     }
 
     /// Whether `apply` set the window.
-    static func holds(_ window: NSWindow) -> Bool {
-        !window.preventsApplicationTerminationWhenModal && window.allowsToolTipsWhenApplicationIsInactive
+    static func holds(_ window: NSWindow, in world: World = .current) -> Bool {
+        !window.preventsApplicationTerminationWhenModal && window.allowsToolTipsWhenApplicationIsInactive == !world.staysBehind
+            && (window.ignoresMouseEvents || !world.staysBehind)
     }
 }
 
