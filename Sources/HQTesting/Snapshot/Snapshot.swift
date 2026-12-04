@@ -28,7 +28,10 @@ enum Snapshot {
         enum Capture { case window, sheet, quickOpen, popover }
         let name: String
         var capture = Capture.window
-        let configure: (AppModel) async -> Void
+        /// Set after the reset, before `configure`.
+        var zoom: CGFloat?
+        /// What the page adds to the seed after `reset`.
+        var configure: (AppModel) async -> Void = { _ in }
     }
 
     /// The seed's clock, the same for every page of a run.
@@ -100,15 +103,20 @@ enum Snapshot {
                 resize(main, to: size)
                 for mode in modes {
                     appearance(mode)
-                    for (index, page) in pages(model).enumerated() where index % every == first && only?.contains(page.name) ?? true {
+                    let chosen = pages(model).enumerated().filter { $0.offset % every == first && only?.contains($0.element.name) ?? true }.map(\.element)
+                    let (run, leadIn) = span(chosen, env["APP_SNAPSHOT_SPAN"])
+                    for (offset, page) in run.enumerated() {
                         // A page that showed the sidebar in a narrow window grew it: back to this size.
                         if main.frame.width != size.width { resize(main, to: size) }
                         // A page that zoomed made the page and its search field again: back to 1, settled before the next page's state.
                         if model.zoom != 1 { model.zoom = 1; await ready() }
                         let gone = goneShown
                         let path = "\(dir)/\(page.name)-\(Int(size.width))-\(mode).png"
-                        pages.append(path)
+                        // The lead-in is judged in the span before, where it follows its own page.
+                        if !(leadIn && offset == 0) { pages.append(path) }
                         making = path
+                        reset(model)
+                        if let zoom = page.zoom { model.zoom = zoom }
                         await page.configure(model)
                         making = nil
                         if page.capture == .sheet { await until { main.attachedSheet != nil } }
@@ -156,6 +164,14 @@ enum Snapshot {
             }
             await finish(dir)
         }
+    }
+
+    /// APP_SNAPSHOT_SPAN=2/2: the second of two runs of pages in a row, from the first run's last page (its lead-in), so each page follows its own.
+    private static func span(_ pages: [Page], _ spec: String?) -> (pages: ArraySlice<Page>, leadIn: Bool) {
+        let n = (spec ?? "1/1").split(separator: "/").compactMap { Int($0) }
+        guard n.count == 2, n[1] > 1, (1...n[1]).contains(n[0]) else { return (pages[...], false) }
+        let size = (pages.count + n[1] - 1) / n[1], start = min((n[0] - 1) * size, pages.count), from = max(start - 1, 0)
+        return (pages[from..<min(start + size, pages.count)], from < start)
     }
 
     /// APP_DEBUG_TOOLBAR=1: which toolbar items show, and which went to the overflow menu.

@@ -1,6 +1,6 @@
 // The snapshots' own checks. tools/shots.sh compiles it once per version and runs it:
 //   tools/shots.sh layout /tmp/HQ-shots/*-layout.json    the layout files snapshot mode writes next to each PNG
-//   tools/shots.sh order <one pass> <six passes>          each page drawn after the page before it, against the six passes
+//   tools/shots.sh order <run>... <six passes>           each page drawn after the page before it, against the six passes
 // Exits with 1 on any failure.
 
 import CoreGraphics
@@ -70,6 +70,8 @@ struct Pixels {
 ///      at any zoom (a zoomed file is checked for this rule only).
 ///   8. Text on a fill marked with .contrastProbe reads at 4.5:1 at least on the PNG beside the file: its most
 ///      common color against the pixel farthest from it in luminance, inside the shape's rounded ends.
+/// What it guards is only what carries a probe: the modal column within its window at each zoom, the setup sheet's rows,
+/// a story's padding, the sessions header and empty sections' lines on the page, and one contrast probe. Most pages have one probe or none.
 /// Prints PASS or FAIL per file.
 enum Layout {
     struct Probe: Decodable {
@@ -223,28 +225,34 @@ enum Layout {
 /// Each page of one pass, drawn after the page before it, against the six passes side by side. It differs past 0.25% of
 /// its pixels changed by over 32 in a channel: the glass over other test windows changes less.
 enum Order {
-    /// True when every page draws the same.
-    static func check(one: String, passes: String) -> Bool {
+    /// True when every page draws the same. A run after the first starts on the run before's last page, drawn only to be followed.
+    static func check(runs: [String], passes: String) -> Bool {
         let files = FileManager.default
         // In the order they were captured: the page before is the one written before.
-        let pages = ((try? files.contentsOfDirectory(at: URL(fileURLWithPath: one), includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
-            .filter { $0.pathExtension == "png" }
-            .map { ($0.lastPathComponent, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
-            .sorted { $0.1 < $1.1 }
-            .map(\.0)
-        var results = [String?](repeating: nil, count: pages.count)
+        func pages(_ run: String) -> [String] {
+            ((try? files.contentsOfDirectory(at: URL(fileURLWithPath: run), includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+                .filter { $0.pathExtension == "png" }
+                .map { ($0.lastPathComponent, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
+                .sorted { $0.1 < $1.1 }
+                .map(\.0)
+        }
+        let jobs = runs.enumerated().flatMap { number, run in
+            let pages = pages(run)
+            return pages.indices.dropFirst(number > 0 ? 1 : 0).map { (run: run, pages: pages, index: $0) }
+        }
+        var results = [String?](repeating: nil, count: jobs.count)
         let lock = NSLock()
-        DispatchQueue.concurrentPerform(iterations: pages.count) { index in
-            let result = compare(pages, index, one: one, passes: passes)
-            lock.withLock { results[index] = result }
+        DispatchQueue.concurrentPerform(iterations: jobs.count) { job in
+            let result = compare(jobs[job].pages, jobs[job].index, one: jobs[job].run, passes: passes)
+            lock.withLock { results[job] = result }
         }
         var failed = 0
-        for (index, result) in results.enumerated() {
+        for (job, result) in zip(jobs, results) {
             guard let result else { continue }
             failed += 1
-            print("SNAPSHOT FAIL \(pages[index].replacingOccurrences(of: ".png", with: "")) \(result)")
+            print("SNAPSHOT FAIL \(job.pages[job.index].replacingOccurrences(of: ".png", with: "")) \(result)")
         }
-        print("SNAPSHOT ORDER \(pages.count - failed) of \(pages.count) pages draw the same after the page before them")
+        print("SNAPSHOT ORDER \(jobs.count - failed) of \(jobs.count) pages draw the same after the page before them")
         return failed == 0
     }
 
@@ -276,9 +284,9 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case "layout":
     exit(Layout.check(Array(arguments.dropFirst())) ? 0 : 1)
-case "order" where arguments.count == 3:
-    exit(Order.check(one: arguments[1], passes: arguments[2]) ? 0 : 1)
+case "order" where arguments.count >= 3:
+    exit(Order.check(runs: Array(arguments.dropFirst().dropLast()), passes: arguments.last!) ? 0 : 1)
 default:
-    print("usage: tools/shots.sh layout <files…-layout.json> | order <one pass> <six passes>")
+    print("usage: tools/shots.sh layout <files…-layout.json> | order <run>... <six passes>")
     exit(2)
 }

@@ -60,11 +60,7 @@ enum PerfOpen {
     }
 
     /// The open sheet's tallest scroll view: a note's page.
-    static func sheetScroll(_ model: AppModel) -> NSScrollView? {
-        guard let sheet = model.window?.attachedSheet, let content = sheet.contentView else { return nil }
-        func all(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
-        return all(content).max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }
-    }
+    static func sheetScroll(_ model: AppModel) -> NSScrollView? { TestReset.pageScroll(model.window?.attachedSheet) }
 
     private static func report(_ line: String) {
         print("perf open \(line)")

@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Runs tools/shots.swift, the snapshots' layout and order checks, compiled once per version of it.
 # Usage: tools/shots.sh layout /tmp/HQ-shots/*-layout.json
-#        tools/shots.sh order <one pass> <six passes>
+#        tools/shots.sh order <run>... <six passes>
 set -euo pipefail
 src=${0:A:h}/shots.swift
 bin=$HOME/Library/Developer/HQ/shots-$(shasum "$src" | cut -c1-12)
