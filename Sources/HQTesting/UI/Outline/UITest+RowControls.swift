@@ -34,22 +34,26 @@ extension UITest {
             model.link(task: sub.id, session: top.id)
             model.setFold(plain.id, .all)
             await endUndoGroup(model)
-            await ui.settle(0.5)
-            let openRow = await row(plain.id)
-            let open = openRow?.faces.shownSession
+            // Each judged on the row as it stands, the subtask's row shown or folded away first.
+            var face: String?
+            await check("a task shows its own session's face, open", face ?? "-") {
+                face = await row(plain.id)?.faces.shownSession
+                return ui.row(sub.id) >= 0 && face == low.id
+            }
             model.setFold(plain.id, .hidden)
-            await ui.settle(0.5)
-            let foldedRow = await row(plain.id)
-            let folded = foldedRow?.faces.shownSession
-            await check("a task shows its own session's face, open or folded", open == low.id && folded == low.id, "open \(open ?? "-"), folded \(folded ?? "-")")
+            await check("and folded", face ?? "-") {
+                face = await row(plain.id)?.faces.shownSession
+                return ui.row(sub.id) < 0 && face == low.id
+            }
             // Its parent's session too: every card shows its face (T-452).
             model.setFold(plain.id, .all)
             model.unlink(task: sub.id, session: top.id)
             model.link(task: sub.id, session: low.id)
             await endUndoGroup(model)
-            await ui.settle(0.5)
-            let subFace = await row(sub.id)?.faces.shownSession
-            await check("a subtask shows its session's face when it's its parent's too (T-452)", subFace == low.id, subFace ?? "none")
+            await check("a subtask shows its session's face when it's its parent's too (T-452)", face ?? "-") {
+                face = await row(sub.id)?.faces.shownSession
+                return face == low.id
+            }
             model.unlink(task: sub.id, session: low.id)
             model.unlink(task: plain.id, session: low.id)
             model.deleteTasks([sub.id])
