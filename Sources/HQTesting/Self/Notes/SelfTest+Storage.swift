@@ -11,7 +11,7 @@ extension SelfTest {
         let now = Date.now
         let items = (0..<3).map { index in
             SessionItem(id: "5eed0485-0000-4000-8000-00000000000\(index)", customName: "Stored \(index)",
-                        status: SessionStatus(state: .idle, since: now), cwd: "~/code", repo: "repo", branch: "main", started: now)
+                        live: SessionLive(status: SessionStatus(state: .idle, since: now)), cwd: "~/code", repo: "repo", branch: "main", started: now)
         }
         _ = storage.sessions()
         storage.save(items)

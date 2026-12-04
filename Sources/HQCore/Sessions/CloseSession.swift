@@ -149,9 +149,7 @@ extension AppModel {
     private func closeCard(_ id: SessionItem.ID) {
         guard var item = session(id), item.closedAt == nil else { return }
         if neverReported(item) { return forget(id) }
-        var live = item.live
-        live.end(.now)
-        item.live = live
+        item.live.end(.now)
         item.pid = nil
         item.closedAt = .now
         put(item)
