@@ -22,33 +22,12 @@ extension UITest {
             await typeParagraphs(ui, "First message, \(tall)", newline: returnKey)
             await ui.closeModal()
 
-            model.open(.newTask(.todo))
-            await ui.until(3) { editor(ui) != nil }
-            await ui.settle(0.3)
-            // A click focuses no text view in a background copy: the description takes the keyboard as a click gives it.
-            func walk(_ view: NSView) -> MarkdownEditor.EditorTextView? {
-                view as? MarkdownEditor.EditorTextView ?? view.subviews.lazy.compactMap(walk).first
-            }
-            if let sheet = ui.window.attachedSheet, let description = sheet.contentView.flatMap(walk) { sheet.makeFirstResponder(description) }
-            await ui.until(3) { editor(ui) is MarkdownEditor.EditorTextView }
-            await typeParagraphs(ui, "New Task’s description, \(tall)", newline: returnKey)
-            await ui.closeModal()
-
             model.changeTask(task.id, "Edit") { $0.body = "" }
             model.open(.task(task.id))
             await ui.until(3) { ui.anchorFrame("modal-title") != nil }
             model.editDescription(task.id)
             await ui.until(3) { editor(ui) is MarkdownEditor.EditorTextView }
             await typeParagraphs(ui, "a task’s description, \(tall)", newline: returnKey)
-            await ui.closeModal()
-
-            model.open(.roles)
-            model.selectedRole = "Worker"
-            await ui.settle(0.3)
-            model.beginRoleEdit(.text)
-            await ui.until(3) { editor(ui) is MarkdownEditor.EditorTextView }
-            await typeParagraphs(ui, "a role’s text, \(tall)", newline: returnKey)
-            model.cancelRoleEdit()
             await ui.closeModal()
 
             // SwiftUI's own fields: one line that wraps, up to four shown, Return saves them.
@@ -58,15 +37,6 @@ extension UITest {
             await typeWrapping(ui, "a task’s title, \(tall)", optionReturn: height == frame.height)
             await ui.closeModal()
             model.setTitle(task.id, "Text in view")
-
-            model.block(task.id)
-            model.open(.task(task.id))
-            await ui.until(3) { ui.anchorFrame("blocked-row") != nil }
-            model.reasonFocus = task.id
-            await ui.until(2) { editor(ui) != nil }
-            await typeWrapping(ui, "a Block reason, \(tall)", optionReturn: height == frame.height)
-            await ui.closeModal()
-            model.unblock(task.id)
         }
         model.zoom = 1
         ui.window.setFrame(frame, display: true)

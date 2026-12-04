@@ -52,35 +52,12 @@ extension UITest {
             collection.copy(nil)
             await check("⌘C on a card copies its session's line", Pasteboard.copied == "Session \(session.id): \(session.name)", Pasteboard.copied ?? "nothing")
         }
-        var routes: [ModalRoute] = [.task(target.id)]
-        routes += model.gridRoots.prefix(1).map { .session($0.id) }
-        routes += model.files.prefix(1).map { .file($0.id) }
-        routes += model.artifacts.prefix(1).map { .artifact($0.id) }
-        routes += (model.github?.items ?? []).filter { $0.kind == .pullRequest }.prefix(1).map { .github($0.url) }
-        for route in routes {
-            await ui.open(route)
-            // Its own page shown and holding still, the header's actions laid out for it: a click before lands on the last
-            // item's header (T-518).
-            let page = switch route {
-            case .task: "task-main-action"
-            case .session: "session-main-action"
-            case .file: "file-page"
-            case .artifact: "artifact-page"
-            default: "github-page"
-            }
-            _ = await ui.steadyAnchor(page, within: 3)
-            Pasteboard.copied = nil
-            await ui.click(ui.anchor("copy-item"), inSheet: true)
-            // An item with a link copies the link, as Copy Link does (T-619).
-            let expected = model.link(of: route) ?? route.address ?? model.line(of: route)
-            await check("the modal's Copy copies the item's link or line: \(route.selectionKey.prefix { $0 != ":" })", Pasteboard.copied == expected,
-                  "\(route.selectionKey): \(Pasteboard.copied ?? "nothing")")
-            if case .session = route {
-                await ui.settle()
-                await check("a session's modal has no Remind Me…", ui.anchor("item-remind-me") == nil)
-            } else {
-                await check("and Remind Me…", ui.anchor("item-remind-me") != nil)
-            }
+        // Copy in a modal's header is menuBar's (a task's line, a PR's link); a session has no Remind Me….
+        if let session = model.gridRoots.first {
+            await ui.open(.session(session.id))
+            _ = await ui.steadyAnchor("session-main-action", within: 3)
+            await ui.settle()
+            await check("a session's modal has no Remind Me…", ui.anchor("item-remind-me") == nil)
             await ui.closeModal()
         }
 

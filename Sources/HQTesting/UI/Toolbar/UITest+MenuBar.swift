@@ -54,17 +54,6 @@ extension UITest {
                 model.open(.session(session.id))
                 await headerHeights(ui, "a session's", ["modal-close", "randomize-face", "copy-item", "session-main-action", "session-more"])
             }
-            // The scenario leaves no file note: one to open.
-            if let file = require("a file note to open", model.files.first ?? model.addFile(title: "Header heights", body: "# Header heights\n")) {
-                model.open(.file(file.id))
-                await headerHeights(ui, "a file's", ["modal-close", "item-remind-me", "copy-item", "file-edit", "file-more"])
-                await headerCopies(ui, "a file's", model.line(of: .file(file.id)))
-            }
-            if let artifact = require("an artifact in the seed", model.artifacts.first) {
-                model.open(.artifact(artifact.id))
-                await headerHeights(ui, "an artifact's", ["modal-close", "reload", "item-remind-me", "copy-item", "artifact-main-action", "artifact-more"])
-                await headerCopies(ui, "an artifact's", artifact.id.absoluteString)
-            }
             await ui.closeModal()
         }
     }

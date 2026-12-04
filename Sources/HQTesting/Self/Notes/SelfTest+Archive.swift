@@ -119,10 +119,12 @@ extension SelfTest {
         }
         model.setStatus(open.id, .todo)
         let before = model.doneStories
+        let log = model.ghosttyLog.count
         model.archiveAllDone()
         check("Archive All Done takes every story done throughout, not one holding an open task",
               before.contains(old.id) && before.contains(fresh.id) && !before.contains(held.id)
-              && model.task(old.id) == nil && model.task(fresh.id) == nil && model.task(held.id) != nil)
+              && model.task(old.id) == nil && model.task(fresh.id) == nil && model.task(held.id) != nil
+              && model.ghosttyLog.dropFirst(log).contains("confirm archive all done, \(before.count)"), "\(model.ghosttyLog.suffix(1))")
         await notesWritten(model)
 
         // A lost index comes back from the notes, each task under its story.

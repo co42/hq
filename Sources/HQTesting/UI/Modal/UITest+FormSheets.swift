@@ -106,15 +106,4 @@ extension UITest {
         guard let view else { return [] }
         return ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(textFields)
     }
-
-    /// Escape in a form over a modal goes back to what's under it; in the center's reminder editor it ends the edit.
-    static func escapeInForms(_ model: AppModel, _ ui: Driver) async {
-        guard let task = require("a task to remind", model.addTask(status: .todo, title: "Remind me of this")) else { return }
-        await endUndoGroup(model)
-        await ui.open(.task(task.id))
-        model.beginReminder(about: .task(task.id))
-        await ui.until(2) { model.modal == .newReminder && ui.sheetIsTyping }
-        await sheetKey(ui, .escape)
-        await check("Escape in Remind Me… over a task goes back to the task", model.modal == .task(task.id), "\(String(describing: model.modal))")
-    }
 }

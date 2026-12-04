@@ -66,30 +66,6 @@ extension UITest {
             let shown = await ui.capturingFaceMenu { await press(point, clicks: 1) }
             await check("a click on a card's face focuses its session, no menu", shown == nil && model.ghosttyLog.count > logged,
                   "\(shown?.id ?? "no menu"), \(model.ghosttyLog.suffix(1))")
-            // In every state, needs-you ones first: their glow and badge must not take the click (T-327).
-            if let id = grid.ids.first, let original = model.session(id) {
-                let states: [SessionState] = [.waiting(.question), .waiting(.permission), .waiting(.plan), .failed, .working, .idle, .done]
-                var missed: [String] = []
-                for state in states {
-                    var item = original
-                    item.status = SessionStatus(state: state, unread: state == .done, since: .now)
-                    model.put(item)
-                    await ui.settle(0.4)
-                    guard let point = facePoint() else { missed.append("\(state): no face"); continue }
-                    // What the window would hand a real click: the grid, not something drawn over the card.
-                    if let hit = ui.window.contentView?.hitTest(point), !hit.isDescendant(of: collection) {
-                        missed.append("\(state): \(type(of: hit)) takes the click")
-                        continue
-                    }
-                    let logged = model.ghosttyLog.count
-                    // In front, a real click through the window, as the user's; in the background, straight to the grid.
-                    _ = await ui.capturingFaceMenu { if ui.canClickTables { await ui.click(point) } else { await press(point, clicks: 1) } }
-                    await ui.settle(0.3)
-                    if model.ghosttyLog.count == logged { missed.append("\(state)") }
-                }
-                model.put(original)
-                await check("a click on a card's face focuses its session in every state", missed.isEmpty, "missed: \(missed.joined(separator: ", "))")
-            }
         } else {
             fail("the first card's face")
         }

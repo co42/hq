@@ -369,46 +369,26 @@ extension UITest {
 
     // MARK: Drops
 
+    /// A card dropped on a team's card: Move Under puts it in that team, its team open. The drop menu and the edges are
+    /// dropMenus', gridLines' and filteredGridDrag's.
     static func teamDrops(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         let roots = grid.ids
         guard let index = roots.firstIndex(of: lead), let leadCard = card(lead, collection, grid),
               let loose = roots.first(where: { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }) else {
             return fail("a team and a session to drop")
         }
-        var titles: [String] = []
-        var choice = ""
         let picked = DropMenu.pick
-        DropMenu.pick = { menu, _ in
-            titles = menu.items.map(\.title)
-            return menu.items.first { $0.title.hasPrefix(choice) }
-        }
+        DropMenu.pick = { menu, _ in menu.items.first { $0.title.hasPrefix("Move Under") } }
         defer { DropMenu.pick = picked }
-
-        // A card dropped on the middle of another: Move Under it, with Undo.
-        let middle = center(leadCard.bounds, in: leadCard)
-        let onto = FakeDrag(session: loose, source: collection, at: middle)
-        let proposed = validate(grid, collection, onto, item: index, operation: .on)
-        await check("a session over the middle of another card drops onto it", proposed.0 == .move && proposed.1 == .on && grid.dropTarget?.item == index,
-                    "\(proposed)")
-        choice = "Move Under"
+        let onto = FakeDrag(session: loose, source: collection, at: center(leadCard.bounds, in: leadCard))
+        _ = validate(grid, collection, onto, item: index, operation: .on)
         await endUndoGroup(model)
         ui.dropOnGrid(onto, at: index)
         grid.dragEnded()
-        await check("dropped, a menu asks: Move Under it, or Cancel (a top-level one has no Make Root)",
-                    titles.contains { $0.hasPrefix("Move Under “registry: ready") } && titles.contains("Cancel") && !titles.contains("Make Root"),
-                    titles.joined(separator: " | "))
         await check("Move Under puts it in that team, selected, its team open", model.session(loose)?.parent == lead && model.selectedSession == loose
                     && !grid.ids.contains(loose) && model.openTeam == lead, "\(model.openTeam ?? "none")")
         await endUndoGroup(model)
         await ui.undo()
         await ui.until { model.session(loose)?.parent == nil && grid.ids == roots }
-
-        // Its edge: a place in the order, right before it, its line shown (T-437). Its left edge on two columns, its top on one.
-        let edge = FakeDrag(session: loose, source: collection, at: cardEdge(index, after: false, collection, grid))
-        let between = validate(grid, collection, edge, item: index, operation: .on)
-        let before: Bool = if case .place(let place, _)? = grid.drop { place.parent == nil && place.before == lead } else { false }
-        await check("over a card's edge, it takes a place right before it", between.0 == .move && before && grid.dropTarget == nil,
-                    "\(between), \(String(describing: grid.drop))")
-        grid.dragEnded()
     }
 }

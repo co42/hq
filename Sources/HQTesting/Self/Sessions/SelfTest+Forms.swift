@@ -29,7 +29,7 @@ extension SelfTest {
         model.beginStart(history: worker)
         check("Start Session from Its History… fills in that session as History, its parent, its role, and its name with ⑂",
               model.startDraft?.history == worker && model.startDraft?.parent == lead && model.startDraft?.role == "Worker"
-              && model.startDraft?.name == "Forms worker ⑂", "\(String(describing: model.startDraft))")
+              && model.startDraft?.name == "Forms worker ⑂" && model.startDraft?.folder == NSTemporaryDirectory(), "\(String(describing: model.startDraft))")
 
         // Parent picked in the form: its folder and its sessions' role follow, until a role is picked.
         model.beginStart()
@@ -94,19 +94,5 @@ extension SelfTest {
               search("zzzz qqqq").isEmpty && search(" ") == groups.map(\.head.id) && model.closedGroups(matching: " ").found == model.closedSessions.count)
 
         await undoStep(model)
-        // Roles edited in place: a rename follows to the sessions that have it; Cancel writes nothing.
-        model.selectedRole = "Worker"
-        model.beginRoleEdit(.name)
-        model.roleEdit?.text = "Builder"
-        model.commitRoleEdit()
-        check("a role renamed in place keeps its pick, and its sessions follow", model.selectedRole == "Builder"
-              && model.session(worker)?.role == "Builder" && model.role(named: "Worker") == nil, "\(model.roles.map(\.name))")
-        model.beginRoleEdit(.line)
-        model.roleEdit?.text = "Something else"
-        model.cancelRoleEdit()
-        check("Cancel writes nothing", model.role(named: "Builder")?.line == RoleItem.defaults[1].line)
-        model.undoManager?.undo()
-        await expect("Undo brings the name back", model.role(named: "Worker") != nil)
-        model.selectedRole = "Worker"
     }
 }

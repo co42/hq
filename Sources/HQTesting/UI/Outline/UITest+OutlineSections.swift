@@ -20,48 +20,6 @@ extension UITest {
         await ui.key(.down)
         await check("Down on rows selects the next task", model.selectedTasks == [new] && rows(), state())
         let sections = PageSection.allCases.filter { model.hasRows($0) }
-        var left = PageSection.tasks
-        for section in sections.drop(while: { $0 != .tasks }).dropFirst() + sections.prefix(while: { $0 != .tasks }) {
-            await ui.key(.tab)
-            // The next section takes the keyboard after an update; a busy run takes longer.
-            await ui.until {
-                switch section {
-                case .pullRequests: model.selectedItem?.hasPrefix("github:") == true
-                case .sessions: ui.window.firstResponder is SessionGrid.CardCollection
-                case .files: model.selectedItem?.hasPrefix("file:") == true || model.selectedItem?.hasPrefix("artifact:") == true
-                case .tasks: rows()
-                }
-            }
-            switch left {
-            case .tasks: await check("Tab out of the tasks unselects their rows", model.selectedTasks.isEmpty, state())
-            case .sessions: await check("Tab out of the sessions unselects the card", model.selectedSession == nil, model.selectedSession ?? "-")
-            case .pullRequests, .files: break
-            }
-            left = section
-            switch section {
-            case .pullRequests:
-                await check("Tab takes the keyboard to Pull Requests, first row selected", model.selectedItem?.hasPrefix("github:") == true && !rows(), state())
-                let first = model.selectedItem
-                await ui.key(.down)
-                await check("Down selects the next pull request", model.selectedItem != first && model.selectedItem?.hasPrefix("github:") == true,
-                      model.selectedItem ?? "-")
-            case .sessions:
-                await check("Tab takes the keyboard to the session cards", ui.window.firstResponder is SessionGrid.CardCollection && model.selectedSession != nil,
-                      ui.responder)
-            case .files:
-                await check("Tab takes the keyboard to Files and Artifacts", model.selectedItem?.hasPrefix("file:") == true
-                      || model.selectedItem?.hasPrefix("artifact:") == true, model.selectedItem ?? "-")
-            case .tasks:
-                break
-            }
-        }
-        await ui.key(.tab)
-        await check("Tab round the page comes back to the tasks, the row still selected", model.selectedTasks == [new] && rows(), state())
-        await ui.key(.tab, .shift)
-        await check("Shift-Tab goes to the section before", !rows() && model.selectedItem != nil, state())
-        await ui.key(.tab)
-        await check("and Tab back to the row", model.selectedTasks == [new] && rows(), state())
-        // ⇧Tab goes round the page the other way, through every section.
         func reached(_ section: PageSection) -> Bool {
             switch section {
             case .pullRequests: model.selectedItem?.hasPrefix("github:") == true && model.selectedSection == .pullRequests
@@ -70,6 +28,21 @@ extension UITest {
             case .tasks: rows()
             }
         }
+        // Tab goes round the page, ⇧Tab the other way, through every section.
+        for section in sections.drop(while: { $0 != .tasks }).dropFirst() + sections.prefix(while: { $0 != .tasks }) {
+            await ui.key(.tab)
+            // The next section takes the keyboard after an update; a busy run takes longer.
+            await ui.until { reached(section) }
+            await check("Tab takes the keyboard to \(section), an item there selected", reached(section) && !rows(), state())
+            if section == .pullRequests {
+                let first = model.selectedItem
+                await ui.key(.down)
+                await check("Down selects the next pull request", model.selectedItem != first && model.selectedItem?.hasPrefix("github:") == true,
+                      model.selectedItem ?? "-")
+            }
+        }
+        await ui.key(.tab)
+        await check("Tab round the page comes back to the tasks, the row still selected", model.selectedTasks == [new] && rows(), state())
         for section in (sections.drop(while: { $0 != .tasks }).dropFirst() + sections.prefix(while: { $0 != .tasks })).reversed() {
             await ui.key(.tab, .shift)
             await check("Shift-Tab takes the keyboard back to \(section), the section left unselected", reached(section) && model.selectedTasks.isEmpty, state())

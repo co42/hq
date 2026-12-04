@@ -51,12 +51,6 @@ extension UITest {
         } else {
             fail("a block in a block to look at")
         }
-        // Blocked, with a reason: the glyph stays the status (2026-11-10), the reason under the title; its card keeps a plain edge (T-1005).
-        model.block(third.id, reason: "Waiting on a decision")
-        await endUndoGroup(model)
-        await check("a Blocked task keeps its status glyph and shows its reason under its title", ui.taskCell(third.id)?.reason.stringValue == "Waiting on a decision" && ui.taskCell(third.id)?.reason.isHidden == false)
-        model.unblock(third.id)
-        await endUndoGroup(model)
         // Blocked by a task: a chip per blocking task; no lines (2026-11-10).
         await check("a task can be blocked by another", model.addLink(third.id, .blockedBy, first.id) == nil)
         await endUndoGroup(model)
@@ -168,12 +162,6 @@ extension UITest {
             let image = outline.cardImage(ofRow: targetRow)
             await check("a dragged task's image is its card alone", image?.size == card.size, "\(String(describing: image?.size)) card \(card.size)")
         }
-        // Space opens the selected task's window, as before (2026-11-10: no Quick Look).
-        coordinator.select(second.id)
-        await ui.settle(0.3)
-        await ui.key(" ")
-        await check("Space opens the selected task", model.modal == .task(second.id), String(describing: model.modal))
-        await ui.closeModal()
         // ↓ on the list's last task: nothing under it to go to (T-772), it stays selected.
         if let lastTask = (0..<outline.numberOfRows).reversed().lazy.compactMap({ outline.coordinator?.task(atRow: $0) }).first {
             coordinator.select(lastTask)

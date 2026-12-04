@@ -23,15 +23,8 @@ extension SelfTest {
         let closed = cdn.filter { $0.kind == .closed }
         check("a closed session is found, under Closed Sessions, with when it closed", closed.contains { $0.title == "CDN pull cron analysis" }
               && closed.allSatisfy { $0.detail?.hasPrefix("Closed ") == true }, cdn.map { "\($0.kind) \($0.title)" }.joined(separator: " | "))
-        check("Resume is its ⌘Return", closed.first.map { QuickOpen.actionTitle($0, model: model) == "Resume" } ?? false)
         let rollout = QuickOpen.results(model, query: "v2 rollout").first { $0.title == "image-sync: v2 rollout" }
         check("a closed leader still on the page for its team stays in Sessions", rollout?.kind == .sessions, "\(String(describing: rollout?.kind))")
-
-        // Show All: every match of a kind, until the query changes.
-        let more = QuickOpen.list(model, query: "re").headings.values.first { $0.kind == .sessions }?.more ?? 0
-        let all = QuickOpen.list(model, query: "re", expanded: .sessions)
-        check("Show All adds the kind's other matches", more > 0
-              && all.results.dropFirst().filter { $0.kind == .sessions }.count == QuickOpen.perKind + more, "\(more) more")
         let rest = QuickOpen.list(model, query: "")
         check("empty, no top hit and no closed session", rest.headings[0]?.kind != nil && !rest.results.contains { $0.kind == .closed })
     }

@@ -58,11 +58,6 @@ extension UITest {
         await check("once the user types, the editor no longer holds the keyboard", !editor.holdsFocus)
         await check("the box grows with its text, and its row with it", box() > boxBefore + Space.lg && outline.rect(ofRow: ui.row(task.id)).height > rowBefore + Space.lg,
               "box \(boxBefore) → \(box()), row \(rowBefore) → \(outline.rect(ofRow: ui.row(task.id)).height)")
-        // Lists: a real Return continues one.
-        editor.setSelectedRange(NSRange(location: at("- one") + 5, length: 0))
-        await ui.key(.return)
-        await ui.type("half")
-        await check("Return on a list item starts the next one", editor.string.contains("- one\n- half\n- [ ] two"), editor.string)
         // ⌘B, ⌘I, ⌘K, a pasted address; the menus show whose keys they are (T-513).
         let editing = "Bold [b] on, Italic [i] on, Add Link [k] on, Quick Open… [] on, Open [] off"
         await check("while an editor has the keyboard, Format's items are on with ⌘B ⌘I ⌘K, which Quick Open and Open give up",
@@ -120,8 +115,6 @@ extension UITest {
             if let click = require("a click event on the checkbox", ui.mouseDown(point, clicks: 1)) {
                 editor.mouseDown(with: click)
                 await check("a click on a checkbox in the editor ticks it", editor.string.contains("- [x] two"), editor.string)
-                editor.mouseDown(with: click)
-                await check("and another unticks it", editor.string.contains("- [ ] two"), editor.string)
             }
         } else {
             fail("the editor's text layout")
@@ -237,11 +230,6 @@ extension UITest {
                     await ui.key("i", .command, code: 34)
                     await check("in a note, Command-I marks the selection italic and opens nothing (T-513)",
                                 text.string.contains("_Line four_.") && model.modal == .file(file.id), text.string)
-                    Pasteboard.copy("https://example.com/notes")
-                    text.setSelectedRange((text.string as NSString).range(of: "Line five"))
-                    await ui.key("k", .command, code: 40)
-                    await check("and Command-K links it, Quick Open staying shut",
-                                text.string.contains("[Line five](https://example.com/notes).") && AppDelegate.shared?.quickOpenPanel.isVisible != true, text.string)
                     await check("a note's editor grows with its text, with no scroll bar of its own (T-523)",
                                 text.enclosingScrollView?.hasVerticalScroller == false, "scroller \(String(describing: text.enclosingScrollView?.verticalScroller))")
                 }

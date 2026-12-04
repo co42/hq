@@ -16,17 +16,6 @@ extension UITest {
             return fail("the outline for drops")
         }
         let tree = { model.taskTree }
-        // The Task menu acts on the selected row; a task goes to the backlog in its place, its subtasks still nested.
-        coordinator.select(a)
-        await check("the Task menu targets the selected row", MenuState.shared.tasks == [a], "\(MenuState.shared.tasks)")
-        let family = tree().children(of: a)
-        model.toggleBacklog(MenuState.shared.tasks)
-        await endUndoGroup(model)
-        await check("a task goes to the backlog in its place, its subtasks still nested", model.task(a)?.status == .backlog && tree().top().first == a
-                    && tree().children(of: a) == family, "\(tree().top()) \(tree().children(of: a))")
-        await ui.undo()
-        await check("one Undo brings it back", tops(model) == [a, b, c], "\(tops(model))")
-        outline.deselectAll(nil)
         func drop(_ moving: [Int], on item: OutlineRow?, index: Int) async -> (NSDragOperation, Bool) {
             let info = FakeDrag(tasks: moving, source: outline)
             let target = OutlineDrop(parent: item, index: index)

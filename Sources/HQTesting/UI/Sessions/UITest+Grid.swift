@@ -60,19 +60,10 @@ extension UITest {
         await check("a task over a card proposes a link onto it", link.0 == .link && link.1 == .on)
         collection.draggingExited(taskDrag)
         await check("a task dragged off the grid leaves no card highlighted", coordinator.dropTarget == nil)
-        _ = validate(coordinator, collection, taskDrag, item: 1, operation: .before)
-        ui.dropOnGrid(taskDrag, at: 1)
-        await endUndoGroup(model)
-        await check("a task dropped on a card works on its session", model.task(task.id)?.sessions == [model.gridRoots[1].id])
-        let action = await ui.undo()
-        await check("Undo unlinks it", model.task(task.id)?.sessions.isEmpty == true, "undid \(action)")
         coordinator.dragEnded()
 
-        // A running session stays on the grid: its menu has no Hide.
-        let cardMenu = coordinator.menu(at: ui.cardLocal(collection, 0))
-        cardMenu?.update()
-        let titles = cardMenu?.items.map(\.title) ?? []
-        await check("a card has a context menu, with no Hide", titles.first == "Focus" && !titles.contains { $0.hasPrefix("Hide") }, titles.joined(separator: ", "))
+        // Its items are the self-test's menu table's (a running session's menu).
+        await check("a card has a context menu", coordinator.menu(at: ui.cardLocal(collection, 0)) != nil)
         model.deleteTasks([task.id])
     }
 }

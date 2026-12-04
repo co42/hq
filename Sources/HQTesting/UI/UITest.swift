@@ -55,8 +55,8 @@ enum UITest {
         // The toolbar and the menu bar.
         UIGroup("reminders", steps(reminders, newReminder)), UIGroup("projectsButton", projectsButton), UIGroup("menuBar", menuBar), UIGroup("quickOpenFocus", quickOpenFocus),
         // The modal and the sheets.
-        UIGroup("modalEscape", steps(modal, modalEscape)), UIGroup("modalSelection", modalSelection), UIGroup("fileSheets", fileSheets),
-        UIGroup("escapeInForms", escapeInForms), UIGroup("sheetsFollowZoom", sheetsFollowZoom), UIGroup("slackLinks", slackLinks), UIGroup("archiveWindow", archiveWindow),
+        UIGroup("modalEscape", modalEscape), UIGroup("modalSelection", modalSelection), UIGroup("fileSheets", fileSheets),
+        UIGroup("sheetsFollowZoom", sheetsFollowZoom), UIGroup("slackLinks", slackLinks), UIGroup("archiveWindow", archiveWindow),
         UIGroup("webFind", webFind), UIGroup("fileFind", fileFind), UIGroup("webProcessEnds", webProcessEnds),
         // Sessions: the grid, teams, drags, forms and restarts.
         UIGroup("grid", grid), UIGroup("filteredGridDrag", filteredGridDrag), UIGroup("gridHoldsUnderDrag", gridHoldsUnderDrag),

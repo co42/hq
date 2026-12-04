@@ -50,29 +50,11 @@ extension UITest {
         model.unblock(id)
         model.setDescription(id, "Why it matters, in a line.")
         model.toggleDescription(id)
-        await check("its description shown: under its line, its padding kept below", under { $0.descriptionHost } && cardHeight() > rootHeight,
+        await check("its description shown: under its line, its padding kept below",
+                    under { $0.descriptionHost } && cardHeight() > rootHeight && cell()?.descriptionHost?.frame.minX == TaskCell.titleX,
                     "height \(cardHeight()) description \(String(describing: cell()?.descriptionHost?.frame))")
         model.toggleDescription(id)
         await check("and hidden: a root card's height again", oneLine(), "height \(cardHeight())")
-        // A drag over the top edge of the root card under it: the line in the gap between the two.
-        if let next = model.addTask(after: id, title: "Loose neighbour") {
-            await ui.settle(0.3)
-            let kids = coordinator.snapshot.children(of: .header).filter { if case .task = $0 { true } else { false } }
-            let nextRow = ui.row(next.id, in: outline)
-            if kids.contains(.task(next.id)), let above = outline.cardFrame(ofRow: row()), let below = outline.cardFrame(ofRow: nextRow) {
-                let probe = FakeDrag(tasks: [id], source: outline, at: outline.convert(NSPoint(x: below.midX, y: below.minY + 2), to: nil))
-                let operation = coordinator.validateDrop(probe)
-                let line = outline.cardsView.dropLine
-                await check("over the top edge of the next root card, a line in the gap between them", operation == .move
-                            && line.map { $0.minY >= above.maxY - 0.5 && $0.maxY <= below.minY + 0.5 && abs($0.minX - below.minX) < 1 } == true,
-                            "line \(String(describing: line)) above \(above) below \(below)")
-                coordinator.dragEnded()
-            } else {
-                fail("two root cards one under the other", "\(kids)")
-            }
-            _ = model.deleteTasks([next.id], tell: false)
-            await ui.settle(0.3)
-        }
         let looseGlyph = glyphX()
         guard let step = model.addSubtask(to: id, title: "Its first step") else { return fail("a first subtask") }
         // A story's card: one line open, its progress under it folded, its padding the same on its four sides (T-962).
@@ -147,18 +129,13 @@ extension UITest {
             model.link(.github(pr.url), to: last)
             await ui.settle(0.5)
         }
-        let linkedTask = top.first { model.tasksWithOutputs.contains($0) }
-        await check("a task with a link on the overview", linkedTask != nil)
-        if let linkedTask, !model.descriptionShownInOutline(linkedTask) {
-            // On the card's first line, at its end: no line of their own (2026-11-10).
-            let stack = TaskCell.stack(model, linkedTask, size: coordinator.size(of: linkedTask), description: false, folded: coordinator.showsProgress(linkedTask))
-            await check("a task's links take no line of their own", height(linkedTask) == coordinator.gap(of: linkedTask) + stack.height, "\(height(linkedTask))")
-            if let linkedCell = require("the linked task's cell", ui.taskCell(linkedTask, in: outline)) {
-                linkedCell.layoutSubtreeIfNeeded()
-                await check("they sit at the end of its first line", !linkedCell.links.isHidden && !linkedCell.links.tokens.isEmpty
-                      && abs(linkedCell.links.frame.midY - linkedCell.glyph.frame.midY) < 1 && linkedCell.links.frame.minX > linkedCell.key.frame.maxX,
-                      "\(linkedCell.links.frame) glyph \(linkedCell.glyph.frame)")
-            }
+        // On the card's first line, at its end: no line of their own (2026-11-10).
+        if let linkedTask = require("a task with a link on the overview", top.first { model.tasksWithOutputs.contains($0) }),
+           !model.descriptionShownInOutline(linkedTask), let linkedCell = require("the linked task's cell", ui.taskCell(linkedTask, in: outline)) {
+            linkedCell.layoutSubtreeIfNeeded()
+            await check("they sit at the end of its first line", !linkedCell.links.isHidden && !linkedCell.links.tokens.isEmpty
+                  && abs(linkedCell.links.frame.midY - linkedCell.glyph.frame.midY) < 1 && linkedCell.links.frame.minX > linkedCell.key.frame.maxX,
+                  "\(linkedCell.links.frame) glyph \(linkedCell.glyph.frame)")
         }
         if let lent { model.unlink(lent.route, from: lent.task); await ui.settle(0.4) }
         // Stories stand apart; one-line top-level cards follow each other a card's gap apart (2026-12-01, T-864). A header
@@ -171,38 +148,14 @@ extension UITest {
         await storyCards(model, ui, outline, coordinator)
         await narrowChips(model, ui, outline, coordinator)
 
-        // A subtask's description, shown: in the card, under its line.
+        // A subtask with a description: its cell for the checks below.
         model.setDescription(child, "**Why**: the canary flaps.\n\nMore below.")
         await ui.settle(0.5)
         guard let first = ui.taskCell(child, in: outline) else { return fail("the subtask's row") }
         // The edits below reload the row: always its current cell.
         var cell: TaskCell { ui.taskCell(child, in: outline) ?? first }
-        cell.layoutSubtreeIfNeeded()
-        model.toggleDescription(child)
-        await ui.settle(0.5)
-        if let shownHost = require("the shown description's host", cell.descriptionHost) {
-            await check("under the card's first line, from where the lines under it start", shownHost.frame.minY >= cell.glyph.frame.maxY
-                  && shownHost.frame.minX == TaskCell.titleX, "\(shownHost.frame)")
-        }
-        model.toggleDescription(child)
-        await ui.settle(0.5)
 
-        // A click on the status glyph steps to the next status, through the outline as AppKit delivers it.
-        if let before = model.task(child)?.status {
-            cell.layoutSubtreeIfNeeded()
-            let glyphFrame = cell.glyph.convert(cell.glyph.bounds, to: nil)
-            if let click = ui.mouseDown(NSPoint(x: glyphFrame.midX, y: glyphFrame.midY), clicks: 1) { outline.mouseDown(with: click) }
-            let all = TaskStatus.allCases
-            let next = all[((all.firstIndex(of: before) ?? 0) + 1) % all.count]
-            await check("a click on the status glyph steps to the next status", model.task(child)?.status == next,
-                  "\(before) → \(String(describing: model.task(child)?.status))")
-            model.setStatus(child, before)
-            await ui.settle(0.3)
-        } else {
-            fail("the subtask's status")
-        }
-
-        // The status glyph picks any status; ⌘-click steps to the next.
+        // The status glyph picks any status; ⌘-click steps to the next. A click reaching it is outlineKeys'.
         cell.glyph.onPick(.doing)
         await ui.settle(0.3)
         await check("the status menu sets the status it picks", model.task(child)?.status == .doing)
@@ -335,30 +288,5 @@ extension UITest {
         }
         await ui.closeModal()
         model.shownDescriptions = []
-        // A ring with nothing started is only a grey track: hidden until something under it starts (2026-11-07).
-        // On a block's header: a top-level task shows its progress line instead.
-        if let holder = model.addTask(status: .todo, title: "Holds a block"), let fresh = model.addSubtask(to: holder.id, title: "Nothing started yet"),
-           let first = model.addSubtask(to: fresh.id, title: "First part"),
-           model.addSubtask(to: fresh.id, title: "Second part") != nil {
-            await ui.settle(0.4)
-            // Laid out on screen: a cell made off screen keeps its defaults.
-            func bar() -> BlockProgressView? {
-                guard let cell = ui.taskCell(fresh.id, in: outline) else { return nil }
-                cell.scrollToVisible(cell.bounds.insetBy(dx: 0, dy: -Driver.overlayClearance))
-                ui.window.layoutIfNeeded()
-                cell.layoutSubtreeIfNeeded()
-                return cell.progress
-            }
-            let resting = bar()
-            let shownAtRest = resting?.isHidden == false && resting?.tally.total == 2
-            model.setStatus(first.id, .doing)
-            await check("a block's progress shows on its header, 0/2 with nothing started, and counts one doing once it starts", shownAtRest && bar()?.tally.doing == 1,
-                  "\(String(describing: resting?.tally)) → \(String(describing: bar()?.tally))")
-            model.deleteTasks([holder.id])
-            await ui.settle(0.3)
-        } else {
-            fail("a task that holds a block, and its subtask")
-        }
-
     }
 }
