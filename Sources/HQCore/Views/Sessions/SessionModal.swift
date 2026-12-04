@@ -83,16 +83,9 @@ struct SessionModal: View {
                     ModalBox {
                         let tasks = model.tasks(of: id)
                         ForEach(tasks) { task in
-                            HStack(spacing: Space.sm) {
-                                TaskGlyph(status: task.status)
-                                Text(task.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                                    .selectOpen(.task(task.id), push: true)
-                                KeyLabel(key: task.key)
-                                RowIconButton("Unlink", icon: .close, help: "Unlink this task from the session") { model.unlink(task: task.id, session: id) }
+                            TaskLine(id: task.id, anchor: "works-on:\(task.id)", removeHelp: "Unlink this task from the session") {
+                                model.unlink(task: task.id, session: id)
                             }
-                            .kitType(.title)
-                            .padding(.horizontal, Space.md)
-                            .frame(height: Metric.boxRow)
                         }
                         if tasks.isEmpty {
                             Text("On no task yet. Drop a task on its card.")
@@ -127,15 +120,9 @@ struct SessionModal: View {
                         }
                         if let parent = model.parentSession(of: id) {
                             DetailRow(label: "Started by") {
-                                Button { model.open(.session(parent.id), push: true) } label: {
-                                    HStack(spacing: Space.xs) {
-                                        SessionFace(parent, size: Metric.faceChip, badged: false)
-                                        Text(parent.name).lineLimit(1)
-                                    }
+                                SessionLinkChip(session: parent, help: "Open \(parent.name)", anchor: "session-parent") {
+                                    model.open(.session(parent.id), push: true)
                                 }
-                                .buttonStyle(.link)
-                                .help("Open \(parent.name)")
-                                .uiTestAnchor("session-parent")
                             }
                         }
                         CopyableValue(label: "Directory", value: session.cwd)
@@ -290,16 +277,7 @@ private struct TeamRows: View {
         ModalBox(rows: true) {
             ForEach(rows, id: \.session.id) { row in
                 let session = row.session
-                HStack(spacing: Space.sm) {
-                    SessionFace(session, size: Metric.faceRow + Space.xs)
-                    Text(session.name).kitType(.title).lineLimit(1)
-                    if let role = model.role(named: session.role) { RoleChip(role: role) }
-                    Spacer(minLength: Space.sm)
-                    SessionStatePill(session: session, now: model.now)
-                }
-                .padding(.leading, Space.sm + Metric.subtaskIndent * CGFloat(row.depth - 1))
-                .padding(.trailing, Space.sm)
-                .frame(height: Metric.boxRow + Space.xs)
+                SessionRowLine(session: session, indent: row.depth - 1) { EmptyView() }
                 .selectOpen(.session(session.id), push: true)
                 .uiTestAnchor("team-row:\(session.id)")
             }
@@ -326,5 +304,59 @@ struct SessionActions: View {
                 .uiTestAnchor("session-main-action")
             ModalMore(anchor: "session-more") { SessionMenu(session: session) }
         }
+    }
+}
+
+/// A session as a chip: its face and name, quieter once it ended; a click acts on it (Roles' Used by, a session's Started by).
+struct SessionLinkChip: View {
+    let session: SessionItem
+    let help: String
+    let anchor: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.xs) {
+                SessionFace(session, size: Metric.faceChip, badged: false)
+                Text(session.name).lineLimit(1).truncationMode(.tail)
+            }
+            .kitType(.secondary)
+            .foregroundStyle(session.isRunning ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .padding(.leading, Space.xs)
+            .padding(.trailing, Space.sm)
+            .frame(height: Metric.chipHeight + Space.xs)
+            .frame(maxWidth: Metric.linkedTaskMax)
+            .background(Ink.neutralFill.color, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .uiTestAnchor(anchor)
+    }
+}
+
+/// A session on one line in a window: its face, name and role, its state's capsule, then what it offers (a team's rows,
+/// Closed Sessions).
+struct SessionRowLine<Actions: View>: View {
+    let session: SessionItem
+    /// Its depth under the first row.
+    let indent: Int
+    /// Where its face starts, inside a box without its own inset.
+    var inset = Space.sm
+    @ViewBuilder let actions: Actions
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            SessionFace(session, size: Metric.faceRow + Space.xs)
+            Text(session.name).kitType(.title).lineLimit(1)
+            if let role = model.role(named: session.role) { RoleChip(role: role) }
+            Spacer(minLength: Space.sm)
+            SessionStatePill(session: session, now: model.now)
+            actions
+        }
+        .padding(.leading, inset + Metric.subtaskIndent * CGFloat(indent))
+        .padding(.trailing, inset)
+        .frame(height: Metric.boxRow + Space.xs)
     }
 }
