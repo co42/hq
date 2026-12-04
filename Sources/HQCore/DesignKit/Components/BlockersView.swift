@@ -34,11 +34,14 @@ final class BlockersView: NSView, NSViewToolTipOwner {
     }
 
     private var font: NSFont { KitType.meta.nsFont }
-    private var markSide: CGFloat { Metric.glyphSlot - Space.xs }
+
+    /// A task's chip has the red mark; "+2" has none.
+    private func mark(_ chip: Chip) -> ChipStyle.Mark? {
+        chip.ids.count == 1 ? KitIcon.blocked.nsImage(.mark).map { .icon($0, Ink.danger.mark.ns) } : nil
+    }
 
     private func width(_ chip: Chip) -> CGFloat {
-        let mark = chip.ids.count == 1 ? markSide + Space.xs : 0
-        return Space.sm + mark + ceil((chip.text as NSString).size(withAttributes: [.font: font]).width) + Space.sm
+        ChipStyle.width(text: ceil((chip.text as NSString).size(withAttributes: [.font: font]).width), mark: mark(chip), padding: Space.sm)
     }
 
     /// The chips' width, side by side.
@@ -72,17 +75,7 @@ final class BlockersView: NSView, NSViewToolTipOwner {
 
     override func draw(_ dirtyRect: NSRect) {
         for (frame, chip) in zip(layoutFrames(), chips) {
-            let capsule = NSBezierPath(roundedRect: frame, xRadius: frame.height / 2, yRadius: frame.height / 2)
-            Ink.neutralFill.ns.setFill()
-            capsule.fill()
-            var x = frame.minX + Space.sm
-            if chip.ids.count == 1, let mark = KitIcon.blocked.nsImage(.mark) {
-                let rect = NSRect(x: x, y: frame.midY - markSide / 2, width: markSide, height: markSide)
-                mark.tinted(Ink.danger.mark.ns).drawCentered(in: rect)
-                x += markSide + Space.xs
-            }
-            let text = NSAttributedString(string: chip.text, attributes: [.font: font, .foregroundColor: Ink.secondaryText.ns])
-            text.draw(at: NSPoint(x: x, y: frame.midY - text.size().height / 2))
+            ChipStyle.draw(chip.text, font: font, mark: mark(chip), in: frame, padding: Space.sm)
         }
     }
 

@@ -37,8 +37,6 @@ nonisolated enum Metric {
     static var plateOutset: CGFloat { 3 * Zoom.factor }
     static var keyPlate: CGSize { CGSize(width: 4 * Zoom.factor, height: 2 * Zoom.factor) }
     static var chipHeight: CGFloat { 18 * Zoom.factor }
-    /// A task key's pill (T-874): the digits' inset from its ends.
-    static var keyPad: CGFloat { 6 * Zoom.factor }
     /// The page: at most this wide, centered, with its side margins.
     static var pageMax: CGFloat { 1240 * Zoom.factor }
     static var pageMargin: CGFloat { 28 * Zoom.factor }
