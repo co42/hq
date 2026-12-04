@@ -30,7 +30,7 @@ struct OutputRows: View {
                     .padding(.horizontal, Space.md)
                     .frame(height: Metric.boxRow)
                 .selectOpen(route, push: true)
-                .contextMenu { if let task { LinkMenu(route: route, task: task) } }
+                .contextMenu { LinkMenu(route: route, task: task) }
                 .uiTestAnchor("row:\(route.selectionKey)")
             }
         }
