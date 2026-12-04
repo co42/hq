@@ -12,7 +12,8 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     /// The last /rename read from its transcript: a new one names the session.
     var renamed: String?
     var firstPrompt: String?
-    var status: SessionStatus
+    /// Its state and what it waits on, as hook events move it.
+    var live: SessionLive
     var cwd: String
     var repo: String
     var branch: String
@@ -23,22 +24,6 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     var pid: Int32?
     var tty: String?
     var inGhostty = true
-    /// Permission: the tool and its input.
-    var tool: String?
-    var toolInput: String?
-    /// What the tool says it does (its `description`), as the terminal shows it.
-    var toolDetail: String?
-    /// Question: what Claude asks, and the options it offers.
-    var question: String?
-    var options: [String] = []
-    /// How many it asks: `question` and `options` are the first one's.
-    var questionCount = 0
-    /// Plan: the plan file Claude wrote.
-    var planPath: String?
-    /// Failed: the error.
-    var error: String?
-    /// Claude's last message, from Stop. Markdown.
-    var lastMessage: String?
     var transcriptPath: String?
     /// The user's place for it in the grid.
     var order: Double = 0
@@ -50,8 +35,6 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     var links: [String] = []
     /// The session whose face it wears: the one it continues after /clear.
     var faceID: String?
-    /// The subagent whose wait it shows; nil: the main thread's.
-    var waiter: String?
     /// The session that started it, by hq or from the page: its card sits in that one's team.
     var parent: String?
     /// The name of the role it started with: a note in hq/roles/.
@@ -121,7 +104,6 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
 
     var searchText: String { "\(name) \(repo) \(branch)" }
 
-    /// The state and what it waits on, for the state machine.
     /// The tool it runs, as a permission names it.
     struct HeldTool: Equatable {
         var tool: String?
@@ -134,35 +116,26 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
         set { (tool, toolInput, toolDetail) = (newValue.tool, newValue.input, newValue.detail) }
     }
 
-    var live: SessionLive {
-        get {
-            var live = SessionLive(status: status)
-            live.tool = tool
-            live.toolInput = toolInput
-            live.toolDetail = toolDetail
-            live.question = question
-            live.options = options
-            live.questionCount = questionCount
-            live.planPath = planPath
-            live.error = error
-            live.lastMessage = lastMessage
-            live.waiter = waiter
-            return live
-        }
-        set {
-            status = newValue.status
-            tool = newValue.tool
-            toolInput = newValue.toolInput
-            toolDetail = newValue.toolDetail
-            question = newValue.question
-            options = newValue.options
-            questionCount = newValue.questionCount
-            planPath = newValue.planPath
-            error = newValue.error
-            lastMessage = newValue.lastMessage
-            waiter = newValue.waiter
-        }
-    }
+    // Its live state's parts, by their names.
+    var status: SessionStatus { get { live.status } set { live.status = newValue } }
+    /// Permission: the tool and its input.
+    var tool: String? { get { live.tool } set { live.tool = newValue } }
+    var toolInput: String? { get { live.toolInput } set { live.toolInput = newValue } }
+    /// What the tool says it does (its `description`), as the terminal shows it.
+    var toolDetail: String? { get { live.toolDetail } set { live.toolDetail = newValue } }
+    /// Question: what Claude asks, and the options it offers.
+    var question: String? { get { live.question } set { live.question = newValue } }
+    var options: [String] { get { live.options } set { live.options = newValue } }
+    /// How many it asks: `question` and `options` are the first one's.
+    var questionCount: Int { get { live.questionCount } set { live.questionCount = newValue } }
+    /// Plan: the plan file Claude wrote.
+    var planPath: String? { get { live.planPath } set { live.planPath = newValue } }
+    /// Failed: the error.
+    var error: String? { get { live.error } set { live.error = newValue } }
+    /// Claude's last message, from Stop. Markdown.
+    var lastMessage: String? { get { live.lastMessage } set { live.lastMessage = newValue } }
+    /// The subagent whose wait it shows; nil: the main thread's.
+    var waiter: String? { get { live.waiter } set { live.waiter = newValue } }
 
     /// What the session needs from the user, as a sentence without a subject (DESIGN.md §14).
     var reason: String? {

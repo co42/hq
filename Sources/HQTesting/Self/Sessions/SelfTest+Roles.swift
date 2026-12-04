@@ -38,7 +38,7 @@ extension SelfTest {
         check("an edit writes the role's color and text, and keeps the user's keys", note("Reviewer")?.string("color") == "teal"
               && note("Reviewer")?.body == "Read the whole diff.\n" && note("Reviewer")?.list("aliases") == ["critic"], note("Reviewer")?.text ?? "no note")
         let reviewing = "7e1e0000-0000-4000-8000-0000000000a1"
-        model.put(SessionItem(id: reviewing, customName: "Role reviewer", status: SessionStatus(state: .idle, since: .now), cwd: NSTemporaryDirectory(),
+        model.put(SessionItem(id: reviewing, customName: "Role reviewer", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: NSTemporaryDirectory(),
                               repo: "roles", branch: "main", started: .now, order: model.nextGridOrder, role: "reviewer"))
         await undoStep(model)
         model.changeRole("Reviewer", "Rename Role") { $0.name = "Critic" }
@@ -134,9 +134,9 @@ extension SelfTest {
     private static func startTextChecks(_ model: AppModel) async {
         let lead = "7e1e0000-0000-4000-8000-0000000000b1", worker = "7e1e0000-0000-4000-8000-0000000000b2"
         let cleared = "7e1e0000-0000-4000-8000-0000000000b3", pid: Int32 = 999_911
-        model.put(SessionItem(id: lead, customName: "registry: ready for more customers", status: SessionStatus(state: .idle, since: .now),
+        model.put(SessionItem(id: lead, customName: "registry: ready for more customers", live: SessionLive(status: SessionStatus(state: .idle, since: .now)),
                               cwd: NSTemporaryDirectory(), repo: "roles", branch: "main", started: .now, order: model.nextGridOrder, role: "Leader"))
-        model.put(SessionItem(id: worker, customName: "T-61 Retry budget", status: SessionStatus(state: .idle, since: .now), cwd: NSTemporaryDirectory(),
+        model.put(SessionItem(id: worker, customName: "T-61 Retry budget", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: NSTemporaryDirectory(),
                               repo: "roles", branch: "main", started: .now, pid: pid, order: model.nextGridOrder, parent: lead, role: "Worker"))
         func start(_ id: String, _ source: String, pid: Int32? = nil) -> String {
             var args = ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(id)\",\"cwd\":\"\(NSTemporaryDirectory())\",\"source\":\"\(source)\"}"]
@@ -168,7 +168,7 @@ extension SelfTest {
 
         // Never past what a hook can add: a long text is cut, and says so.
         model.newRole(named: "Long", text: String(repeating: "Check every line twice. ", count: 600))
-        model.put(SessionItem(id: "7e1e0000-0000-4000-8000-0000000000b4", customName: "Long role", status: SessionStatus(state: .idle, since: .now),
+        model.put(SessionItem(id: "7e1e0000-0000-4000-8000-0000000000b4", customName: "Long role", live: SessionLive(status: SessionStatus(state: .idle, since: .now)),
                               cwd: NSTemporaryDirectory(), repo: "roles", branch: "main", started: .now, order: model.nextGridOrder, parent: lead, role: "Long"))
         let long = model.startContext("7e1e0000-0000-4000-8000-0000000000b4")
         check("a role's text past the cap is cut, with a note that says where to read it whole", long.utf16.count <= AppModel.hookTextLimit

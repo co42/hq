@@ -35,10 +35,7 @@ struct StackToggle: View {
             .foregroundStyle(.primary)
             .lineLimit(1)
             .fixedSize()
-            .padding(.leading, Metric.pillPadding)
-            .padding(.trailing, Space.xs)
-            .frame(height: Metric.chipHeight)
-            .background(Ink.neutralFill, in: Capsule())
+            .chipCapsule(trailing: Space.xs)
         }
         .buttonStyle(PlateButtonStyle(shape: .capsule))
         .help(open ? "Fold the stack into its base's row (←)" : "Show the \(stacked) pull request\(stacked == 1 ? "" : "s") stacked on it (→)")

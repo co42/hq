@@ -30,9 +30,7 @@ extension AppModel {
         var item = known ?? newItem(for: event, replacing: replaced, now: now)
         if let held = heldTools[item.id] { item.heldTool = held }
         let waited = item.status.needsYou
-        var live = item.live
-        live.apply(event, now: now)
-        item.live = live
+        item.live.apply(event, now: now)
         if let cwd = event.cwd, !cwd.isEmpty, cwd != item.cwd { item.cwd = cwd }
         let git = ["SessionStart", "Stop"].contains(event.name) || item.repo.isEmpty ? item.cwd : nil
         if let title = event.title { item.title = title }
@@ -124,7 +122,7 @@ extension AppModel {
     /// card of the session it continues: its place, face, name and PRs.
     private func newItem(for event: HookEvent, replacing replaced: SessionItem?, now: Date) -> SessionItem {
         // Its repository comes from `receive`, read off the main thread.
-        var item = SessionItem(id: event.sessionID, status: SessionStatus(state: .idle, since: now), cwd: event.cwd ?? "",
+        var item = SessionItem(id: event.sessionID, live: SessionLive(status: SessionStatus(state: .idle, since: now)), cwd: event.cwd ?? "",
                                repo: "", branch: "", origin: nil, started: now, order: nextGridOrder)
         item.faceSalt = faceSalt(for: item.id)
         if let replaced {

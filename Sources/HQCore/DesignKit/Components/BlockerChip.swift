@@ -10,12 +10,12 @@ struct BlockerChip: View {
     let remove: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.xs) {
+        HStack(spacing: ChipStyle.gap) {
             Button(action: open) {
-                HStack(spacing: Space.xs) {
-                    KitIcon.blocked.image(Metric.iconRow).foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.danger.mark.color))
+                HStack(spacing: ChipStyle.gap) {
+                    ChipStyle.mark(.blocked).foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.danger.mark.color))
                     Text(key).monospacedDigit()
-                    Text(title).fontWeight(.regular).lineLimit(1)
+                    Text(title).lineLimit(1)
                 }
             }
             .buttonStyle(.plain)
@@ -26,12 +26,8 @@ struct BlockerChip: View {
                 .hoverPlate(.chip)
                 .help(done ? "Take this link off: \(key) is done" : "Not blocked by \(key)")
         }
-        .kitType(.secondary)
-        .fontWeight(.medium)
-        .foregroundStyle(Ink.secondaryText)
-        .padding(.leading, Space.sm)
-        .padding(.trailing, Space.xs)
-        .frame(height: Metric.chipHeight)
-        .background(Ink.neutralFill, in: Capsule())
+        .font(ChipStyle.font)
+        .foregroundStyle(ChipStyle.text)
+        .chipCapsule(leading: Space.sm, trailing: Space.xs)
     }
 }

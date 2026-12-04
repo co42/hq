@@ -7,7 +7,7 @@ extension SelfTest {
     static func modelChecks(_ model: AppModel) async {
         let lead = "5e1f0446-0000-4000-8000-000000000001"
         let folder = NSTemporaryDirectory()
-        model.put(SessionItem(id: lead, customName: "Model lead", status: SessionStatus(state: .idle, since: .now), cwd: folder, repo: "hq", branch: "main",
+        model.put(SessionItem(id: lead, customName: "Model lead", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: folder, repo: "hq", branch: "main",
                               started: .now, tty: "/dev/ttys046", order: model.nextGridOrder, role: "Leader"))
         defer { model.sessions.removeAll { $0.id == lead || $0.parent == lead } }
 
@@ -25,7 +25,7 @@ extension SelfTest {
         let effortOnly = agent("session new", ["name": "Model effort only", "effort": "medium", "_session": lead])
         let started = model.session(effortOnly["id"] as? String)
         check("a session started with an effort alone shows Claude Code's own model with it (T-930)", started?.modelLine == "Opus M", started?.modelLine ?? "-")
-        var unknown = SessionItem(id: UUID().uuidString, customName: "Model unknown", status: SessionStatus(state: .idle, since: .now), cwd: folder,
+        var unknown = SessionItem(id: UUID().uuidString, customName: "Model unknown", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: folder,
                                   repo: "hq", branch: "main", started: .now, order: 0)
         unknown.effort = "medium"
         check("a session with an effort and no model yet shows no chip (T-930)", unknown.modelLine == nil && unknown.modelHelp == nil, unknown.modelLine ?? "-")

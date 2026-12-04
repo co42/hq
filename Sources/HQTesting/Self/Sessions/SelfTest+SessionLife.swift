@@ -17,7 +17,7 @@ extension SelfTest {
             (stranger, "Life stranger", nil, .idle, 999_805, "/dev/ttys085"), (ghost, "Life ghost", lead, .idle, nil, nil),
         ]
         for (id, name, parent, state, pid, tty) in people {
-            var item = SessionItem(id: id, customName: name, status: SessionStatus(state: state, since: .now), cwd: folder, repo: "life", branch: "main",
+            var item = SessionItem(id: id, customName: name, live: SessionLive(status: SessionStatus(state: state, since: .now)), cwd: folder, repo: "life", branch: "main",
                                    started: .now, pid: pid, tty: tty, order: model.nextGridOrder, parent: parent, role: parent == nil ? "Leader" : "Worker")
             // A session that ran has a conversation to resume; the ghost never reported.
             if pid != nil { item.transcriptPath = "/tmp/HQ-life-\(id).jsonl" }
@@ -114,7 +114,7 @@ extension SelfTest {
 
         // session clear (T-757): /clear at its prompt, its input emptied first; refused anywhere else, nothing typed.
         let idle = "c1a00007-0000-4000-8000-000000000007"
-        model.put(SessionItem(id: idle, customName: "Life idle", status: SessionStatus(state: .idle, since: .now), cwd: folder, repo: "life", branch: "main",
+        model.put(SessionItem(id: idle, customName: "Life idle", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: folder, repo: "life", branch: "main",
                               started: .now, pid: 999_807, tty: "/dev/ttys087", order: model.nextGridOrder, parent: lead, role: "Worker"))
         log = model.ghosttyLog.count
         let cleared = agent("session clear", ["session": String(idle.prefix(8)), "_session": lead])
@@ -150,7 +150,7 @@ extension SelfTest {
         RecordedWorld.claudeRunsOnTTY = false
         defer { AppModel.startDeadline = deadline }
         let id = "c2a00001-0000-4000-8000-000000000001", tty = "/dev/ttys091"
-        model.put(SessionItem(id: id, customName: "Slow start", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "", branch: "",
+        model.put(SessionItem(id: id, customName: "Slow start", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: "/tmp", repo: "", branch: "",
                               started: .now, order: model.nextGridOrder))
         let typed = { model.ghosttyLog.filter { $0 == "type again cd '/tmp' && claude --session-id \(id) in \(tty)" }.count }
         model.awaitStart(id, tty: tty, typing: AppModel.typing("claude --session-id \(id)", in: "/tmp"))
@@ -172,9 +172,9 @@ extension SelfTest {
         // session may run on now; and it types nothing into a tty an open card claims.
         let resumed = "c2a00001-0000-4000-8000-000000000002", holder = "c2a00001-0000-4000-8000-000000000003"
         let old = "/dev/ttys094", fresh = "/dev/ttys095"
-        model.put(SessionItem(id: resumed, customName: "Resumed", status: SessionStatus(state: .ended, since: .now), cwd: "/tmp", repo: "",
+        model.put(SessionItem(id: resumed, customName: "Resumed", live: SessionLive(status: SessionStatus(state: .ended, since: .now)), cwd: "/tmp", repo: "",
                               branch: "", started: .now, tty: old, order: model.nextGridOrder, closedAt: .now))
-        model.put(SessionItem(id: holder, customName: "On its old tty", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "",
+        model.put(SessionItem(id: holder, customName: "On its old tty", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: "/tmp", repo: "",
                               branch: "", started: .now, tty: old, order: model.nextGridOrder))
         RecordedWorld.newTabTTY = fresh
         defer { RecordedWorld.newTabTTY = nil }
@@ -184,7 +184,7 @@ extension SelfTest {
                      && model.session(resumed)?.tty == fresh, "\(model.session(resumed)?.tty ?? "-") \(model.ghosttyLog.suffix(2))")
         await expect("never into the tty its previous tab had", model.session(resumed)?.startTrouble == .didntStart && into(old) == 0,
                      "\(model.ghosttyLog.suffix(3))")
-        model.put(SessionItem(id: holder, customName: "On its new tty", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "",
+        model.put(SessionItem(id: holder, customName: "On its new tty", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: "/tmp", repo: "",
                               branch: "", started: .now, tty: fresh, order: model.nextGridOrder))
         model.edit(session: resumed) { item in
             item.status = SessionStatus(state: .ended, since: .now)

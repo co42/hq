@@ -7,7 +7,7 @@ extension UITest {
     /// Rename… (T-905) in a session's window: the name in place, Return types /rename. Restart and Clear are the self-test's.
     static func sessionRestarts(_ model: AppModel, _ ui: Driver) async {
         let idle = UUID().uuidString.lowercased()
-        model.put(SessionItem(id: idle, customName: "Restart idle", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "restart",
+        model.put(SessionItem(id: idle, customName: "Restart idle", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: "/tmp", repo: "restart",
                               branch: "main", started: .now, pid: 991_101, tty: "/dev/ttys901", order: model.nextGridOrder))
         if let menu = require("the idle session's menu", model.session(idle).map { UITest.menu(SessionMenu(session: $0), model) }) {
             perform(menu, "Rename…")

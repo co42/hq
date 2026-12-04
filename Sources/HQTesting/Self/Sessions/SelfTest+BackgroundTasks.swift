@@ -20,7 +20,7 @@ extension SelfTest {
             (quiet, "Quiet worker", lead, 999_703, "/dev/ttys073"),
         ]
         for (id, name, parent, pid, tty) in people {
-            var item = SessionItem(id: id, customName: name, status: SessionStatus(state: .idle, since: .now), cwd: NSTemporaryDirectory(), repo: "tasks",
+            var item = SessionItem(id: id, customName: name, live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: NSTemporaryDirectory(), repo: "tasks",
                                    branch: "main", started: .now, pid: pid, tty: tty, order: model.nextGridOrder, parent: parent)
             item.transcriptPath = id == worker ? transcript : "/tmp/HQ-background-none-\(id).jsonl"
             model.put(item)

@@ -13,9 +13,7 @@ struct KeyLabel: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, Metric.keyPad)
-            .frame(height: Metric.chipHeight)
-            .background(Ink.neutralFill, in: Capsule())
+            .chipCapsule()
     }
 }
 
@@ -26,11 +24,11 @@ struct LabelChip: View {
     var icon: KitIcon?
 
     var body: some View {
-        HStack(spacing: Space.xs) {
+        HStack(spacing: ChipStyle.gap) {
             if icon == .tag || icon == nil {
                 LabelDot(color: color)
             } else if let icon {
-                icon.image(Metric.iconRow).foregroundStyle(color.text)
+                ChipStyle.mark(icon).foregroundStyle(color.text)
             }
             Text(text).lineLimit(1).foregroundStyle(.secondary)
         }
@@ -51,10 +49,7 @@ struct FactChip: View {
 
 private extension View {
     func labelCapsule() -> some View {
-        kitType(.secondary)
-            .fontWeight(.medium)
-            .padding(.horizontal, Metric.pillPadding)
-            .frame(height: Metric.chipHeight)
-            .background(Ink.neutralFill, in: Capsule())
+        font(ChipStyle.font)
+            .chipCapsule()
     }
 }

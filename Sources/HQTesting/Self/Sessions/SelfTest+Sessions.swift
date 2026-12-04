@@ -360,7 +360,7 @@ extension SelfTest {
         model.sessions.removeAll { $0.id == id }
         // At launch: a card that never reported goes, unless it was just started.
         let saved = model.sessions
-        let old = SessionItem(id: "5e550000-0000-4000-8000-0000000000b6", customName: "Started long ago", status: SessionStatus(state: .idle, since: .now),
+        let old = SessionItem(id: "5e550000-0000-4000-8000-0000000000b6", customName: "Started long ago", live: SessionLive(status: SessionStatus(state: .idle, since: .now)),
                               cwd: "/tmp", repo: "", branch: "", origin: nil, started: .now.addingTimeInterval(-600), order: 1)
         var fresh = old
         fresh.id = "5e550000-0000-4000-8000-0000000000b7"
@@ -378,7 +378,7 @@ extension SelfTest {
         let saved = model.sessions
         let lead = "5e550000-0000-4000-8000-0000000000d1", worker = "5e550000-0000-4000-8000-0000000000d2", closed = "5e550000-0000-4000-8000-0000000000d3"
         func item(_ id: String, _ name: String, parent: String? = nil, closedAt: Date? = nil) -> SessionItem {
-            var item = SessionItem(id: id, customName: name, status: SessionStatus(state: .done, since: .now), cwd: "/tmp", repo: "reopen", branch: "main",
+            var item = SessionItem(id: id, customName: name, live: SessionLive(status: SessionStatus(state: .done, since: .now)), cwd: "/tmp", repo: "reopen", branch: "main",
                                    started: .now.addingTimeInterval(-600), pid: 999_981, tty: "/dev/ttys981", order: 1)
             item.transcriptPath = "/tmp/HQ-selftest-\(id).jsonl"
             item.parent = parent

@@ -91,7 +91,7 @@ private struct SurfaceBody: View {
         .animation(Motion.lift, value: lifted)
     }
 
-    /// The card's fill with its contact and far shadows; frosted, the shadows only, cut out under the card so the sky
+    /// The card's fill with its contact and far shadows; frosted, its far shadow only, cut out under the card so the sky
     /// shows through it clean.
     @ViewBuilder private func shadows() -> some View {
         let casting = shape.fill(paint.fill)

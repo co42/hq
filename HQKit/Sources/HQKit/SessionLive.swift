@@ -99,16 +99,29 @@ public struct SessionLive: Sendable, Hashable {
     public var toolInput: String?
     public var toolDetail: String?
     public var question: String?
-    public var options: [String] = []
-    public var questionCount = 0
+    public var options: [String]
+    public var questionCount: Int
     public var planPath: String?
     public var error: String?
     public var lastMessage: String?
     /// The subagent whose question, plan or permission the session waits on; nil: the main thread's.
     public var waiter: String?
 
-    public init(status: SessionStatus) {
+    public init(status: SessionStatus, beforeCompact: SessionState? = nil, tool: String? = nil, toolInput: String? = nil,
+                toolDetail: String? = nil, question: String? = nil, options: [String] = [], questionCount: Int = 0,
+                planPath: String? = nil, error: String? = nil, lastMessage: String? = nil, waiter: String? = nil) {
         self.status = status
+        self.beforeCompact = beforeCompact
+        self.tool = tool
+        self.toolInput = toolInput
+        self.toolDetail = toolDetail
+        self.question = question
+        self.options = options
+        self.questionCount = questionCount
+        self.planPath = planPath
+        self.error = error
+        self.lastMessage = lastMessage
+        self.waiter = waiter
     }
 
     public mutating func apply(_ event: HookEvent, now: Date) {

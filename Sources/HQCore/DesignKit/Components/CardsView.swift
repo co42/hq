@@ -227,8 +227,7 @@ final class CardsView: NSView {
                 card.body.borderColor = paint.edge.ns.cgColor
                 card.body.borderWidth = paint.edgeWidth
                 card.body.shadowColor = Ink.shadowNear.ns.cgColor
-                // A see-through card would show its contact shadow under it.
-                card.body.shadowOpacity = paint.near && !paint.frosted ? 1 : 0
+                card.body.shadowOpacity = paint.near ? 1 : 0
                 card.fall.isHidden = paint.light == nil
                 card.rim.isHidden = paint.light == nil
                 if let light = paint.light {

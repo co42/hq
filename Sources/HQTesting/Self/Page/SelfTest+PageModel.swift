@@ -95,7 +95,7 @@ extension SelfTest {
         Prefs.defaults.removeObject(forKey: "claude.notified")
         func session(_ name: String, _ state: SessionState, pid: Int32, tty: String) -> String {
             let id = UUID().uuidString.lowercased()
-            var item = SessionItem(id: id, customName: name, status: SessionStatus(state: state, since: .now), cwd: "/tmp", repo: "restart", branch: "main",
+            var item = SessionItem(id: id, customName: name, live: SessionLive(status: SessionStatus(state: state, since: .now)), cwd: "/tmp", repo: "restart", branch: "main",
                                    started: .now, pid: pid, tty: tty, order: model.nextGridOrder)
             item.claudeVersion = "2.1.300"
             item.model = "opus"

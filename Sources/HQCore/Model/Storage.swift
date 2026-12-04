@@ -89,11 +89,11 @@ nonisolated final class SessionRecord {
     var item: SessionItem {
         let state = SessionState(key: stateKey) ?? .idle
         return SessionItem(id: sessionID, customName: customName, title: title, renamed: renamed, firstPrompt: firstPrompt,
-                           status: SessionStatus(state: state, unread: unread, since: since, lastActivity: lastActivity),
+                           live: SessionLive(status: SessionStatus(state: state, unread: unread, since: since, lastActivity: lastActivity),
+                                             tool: tool, toolInput: toolInput, toolDetail: toolDetail, question: question, options: options,
+                                             questionCount: questionCount, planPath: planPath, error: error, lastMessage: lastMessage),
                            cwd: cwd, repo: repo, branch: branch, origin: origin, started: started,
-                           pid: pid > 0 ? Int32(pid) : nil, tty: tty, inGhostty: inGhostty,
-                           tool: tool, toolInput: toolInput, toolDetail: toolDetail, question: question, options: options, questionCount: questionCount, planPath: planPath,
-                           error: error, lastMessage: lastMessage, transcriptPath: transcriptPath,
+                           pid: pid > 0 ? Int32(pid) : nil, tty: tty, inGhostty: inGhostty, transcriptPath: transcriptPath,
                            order: order,
                            // A session that ended before the cockpit has no closing time: its state's.
                            closedAt: closedAt ?? (state == .ended ? since : nil),
