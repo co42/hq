@@ -26,12 +26,12 @@ extension AgentCommands {
             }
             model.receive(event)
             // SessionStart's stdout reaches Claude: a short note on what it works on.
-            if event.name == "SessionStart" { return ["received": true, "context": model.startContext(event.sessionID)] }
+            if event.name == .sessionStart { return ["received": true, "context": model.startContext(event.sessionID)] }
             if answers, event.at == nil, let id = model.openPrompt(Data(json.utf8), for: event) {
                 model.unheld[event.sessionID] = nil
                 return ["received": true, "wait": id.uuidString]
             }
-            if event.name == "PermissionRequest", model.session(event.sessionID)?.status.needsYou == true {
+            if event.name == .permissionRequest, model.session(event.sessionID)?.status.needsYou == true {
                 model.unheld[event.sessionID] = event.at != nil ? .wasOff : answers ? .cantAnswer : .oldHook
             }
             return ["received": true]

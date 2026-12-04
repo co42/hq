@@ -23,7 +23,7 @@ extension AppModel {
         let now = event.at ?? Date.now
         lastHookEvent = now
         // A Claude that starts may run another Claude Code than the others (T-454).
-        defer { if event.name == "SessionStart" { checkClaudeVersions() } }
+        defer { if event.name == .sessionStart { checkClaudeVersions() } }
         let known = session(event.sessionID)
         if let known, event.isStale(for: known.status) { return receiveStale(event, into: known) }
         let replaced = known == nil ? continued(by: event) : nil
@@ -32,7 +32,7 @@ extension AppModel {
         let waited = item.status.needsYou
         item.live.apply(event, now: now)
         if let cwd = event.cwd, !cwd.isEmpty, cwd != item.cwd { item.cwd = cwd }
-        let git = ["SessionStart", "Stop"].contains(event.name) || item.repo.isEmpty ? item.cwd : nil
+        let git = [.sessionStart, .stop].contains(event.name) || item.repo.isEmpty ? item.cwd : nil
         if let title = event.title { item.title = title }
         if item.firstPrompt == nil, let prompt = event.prompt?.trimmingCharacters(in: .whitespacesAndNewlines),
            !prompt.isEmpty, !prompt.hasPrefix("/") {
@@ -40,7 +40,7 @@ extension AppModel {
         }
         if let path = event.transcriptPath { item.transcriptPath = path }
         // A /rename writes the transcript only: read again on each prompt and Stop, with the repository, off the main thread.
-        readSessionFiles(item.id, git: git, transcript: ["UserPromptSubmit", "Stop"].contains(event.name) ? item.transcriptPath : nil)
+        readSessionFiles(item.id, git: git, transcript: [.userPromptSubmit, .stop].contains(event.name) ? item.transcriptPath : nil)
         startReported(&item)
         if let pid = event.pid, let holder = pidHolder(pid, besides: item.id, continuing: replaced) {
             if pidClashes.insert(item.id).inserted {
@@ -63,7 +63,7 @@ extension AppModel {
             item.order = nextGridOrder
         }
         // Done while its modal shows: nothing left unread.
-        if event.name == "Stop", item.status.unread, modal == .session(item.id), NSApp.isActive {
+        if event.name == .stop, item.status.unread, modal == .session(item.id), NSApp.isActive {
             item.status.unread = false
         }
         // A tool call in a session already working moves only its last activity, and its tool, shown nowhere until it asks
@@ -92,15 +92,15 @@ extension AppModel {
         TurnWatch.update(self)
         if item.status.needsYou, !waited { sessionBlocked(item.id) }
         // The user answered it: its ping waits no more (T-893). Another session's message or a task's notice isn't them.
-        if event.name == "UserPromptSubmit", event.prompt.map({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") }) ?? true {
+        if event.name == .userPromptSubmit, event.prompt.map({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") }) ?? true {
             readPings(of: item.id, by: "its next prompt")
         }
         // Done on the terminal the user looks at: read, once Ghostty says which it is, off the main thread.
-        if event.name == "Stop", item.status.unread, item.tty != nil, setup.ghosttyAllowed, world.ghosttyInFront() { checkFocusedTerminal() }
+        if event.name == .stop, item.status.unread, item.tty != nil, setup.ghosttyAllowed, world.ghosttyInFront() { checkFocusedTerminal() }
         if let published = event.artifact { capture(published, from: item, at: event.at ?? .now) }
         if !event.pullRequests.isEmpty { pollGitHubSoon() }
         // After put: a process that already exited ends the stored session.
-        if let pid = event.pid, event.name != "SessionEnd" { watch(pid) }
+        if let pid = event.pid, event.name != .sessionEnd { watch(pid) }
     }
 
     /// A replayed event older than what a live one already said: only what it adds, a PR or a published page.

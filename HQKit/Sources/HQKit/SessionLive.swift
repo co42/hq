@@ -129,46 +129,46 @@ public struct SessionLive: Sendable, Hashable {
         status.lastActivity = max(status.lastActivity, now)
         let state = status.state
         switch event.name {
-        case "SessionStart":
+        case .sessionStart:
             // An automatic compaction mid-turn ends with SessionStart(compact): the turn goes on.
             if event.source != "compact" { set(.idle, now) }
-        case "UserPromptSubmit":
+        case .userPromptSubmit:
             status.unread = false
             set(.working, now)
-        case "PreToolUse":
+        case .preToolUse:
             guard !asks(event, now) else { break }
             guard !elsewhere(event) else { break }
             // A permission prompt that comes only as a Notification is for this tool.
             take(event)
             set(.working, now)
-        case "PostToolUse", "PostToolUseFailure":
+        case .postToolUse, .postToolUseFailure:
             if !elsewhere(event) { set(.working, now) }
-        case "PermissionRequest", "Elicitation":
+        case .permissionRequest, .elicitation:
             // AskUserQuestion and ExitPlanMode raise one too: they stay a question or a plan, even with no PreToolUse
             // before (lost while HQ restarted, T-997).
-            guard !state.waitsOnQuestionOrPlan, !(event.name == "PermissionRequest" && asks(event, now)) else { break }
+            guard !state.waitsOnQuestionOrPlan, !(event.name == .permissionRequest && asks(event, now)) else { break }
             take(event)
-            if event.name == "Elicitation" { tool = event.toolName ?? "an MCP tool" }
+            if event.name == .elicitation { tool = event.toolName ?? "an MCP tool" }
             wait(.permission, for: event, now)
-        case "Notification":
+        case .notification:
             guard event.notificationType == "permission_prompt", !state.waitsOnQuestionOrPlan,
                   state != .waiting(.permission) else { break }
             wait(.permission, for: event, now)
-        case "Stop":
+        case .stop:
             lastMessage = event.lastMessage ?? lastMessage
             status.unread = true
             set(.done, now)
-        case "StopFailure":
+        case .stopFailure:
             error = event.error
             lastMessage = event.lastMessage ?? lastMessage
             set(.failed, now)
-        case "PreCompact":
+        case .preCompact:
             if state != .compacting { beforeCompact = state }
             set(.compacting, now)
-        case "PostCompact":
+        case .postCompact:
             set(beforeCompact ?? .idle, now)
             beforeCompact = nil
-        case "SessionEnd":
+        case .sessionEnd:
             // /clear too: the new id takes over the card (PLAN.md §6), this one can be resumed.
             set(.ended, now)
         default:

@@ -53,6 +53,7 @@ my @rules = (
   [code => $domain, $never, sub { my @v = grep { $viewTypes{$_} } $c{code} =~ /\b([A-Z]\w+)\b/g; @v ? @v : () }, "a view type in the model's folders"],
   [code => qr//, qr{/Probes/|$test}, sub { $c{code} =~ /\b(UITest|SelfTest|Snapshot|SeedData|PerfOpen|PerfPage|KitGallery|TestHooks)\b/ ? $1 : () }, "test code in the app: it joins through Probes/"],
   [code => qr//, $never, sub { $c{code} =~ /\b(?:NS|set|is)?[Aa]ccessibility(?!DisplayShouldIncreaseContrast|HighContrast)\w*/ }, "VoiceOver code: HQ has none (DESIGN.md §19)"],
+  [code => qr//, $test, sub { /"(SessionStart|UserPromptSubmit|PreToolUse|PostToolUse|PostToolUseFailure|PermissionRequest|Elicitation|Notification|Stop|StopFailure|PreCompact|PostCompact|SessionEnd)"/ ? $1 : () }, "a hook event's name as text: use HookEvent.Name"],
   [grid => qr//, $ownGrid, \&Lint::offGrid, "off grid"],
   [grid => qr//, $ownGrid, \&Lint::offScale, "off the spacing scale"],
   [grid => qr//, $ownGrid, sub { $c{code} =~ /\.offset\(/ }, "offset"],
