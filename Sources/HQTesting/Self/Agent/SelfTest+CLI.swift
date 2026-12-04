@@ -18,7 +18,28 @@ extension SelfTest {
             CLIRow("an empty argument is reported as empty, not as a missing flag", parse: "task link", ["", "https://example.com/a"], .refused(starts: "<task> is empty")),
             CLIRow("so is one the app gets", "task link", ["task": " ", "item": "https://example.com/a"], .refused(starts: "<task> is empty")),
             CLIRow("a retired flag is refused", parse: "task add", ["A title", "--now"], .refused()),
+            // T-1062: global flags are options, never values; a flag first runs the command.
+            CLIRow("-q is a global flag where an option stands", parse: "task add", ["Title", "-q"], .parsed(["title": "Title"])),
+            CLIRow("after a bare -- it's the title", parse: "task add", ["--", "-q"], .parsed(["title": "-q"])),
+            CLIRow("and as an option's value it's the value", parse: "task edit", ["T-1", "--replace", "a", "--with", "--json"], .parsed(["with": "--json"])),
+            CLIRow("--help shows the usage, nothing required", parse: "task show", ["--help"], .parsed([:])),
         ])
+        check("-q and --json read as global flags, not values", (try? AgentCLI.parse(["Title", "-q", "--json"], for: command("task add")!))?.globals == [.quiet, .json])
+        check("a flag first runs the command; only the app's own flags open it (T-1062)",
+              !AgentCLI.opensApp("--json") && !AgentCLI.opensApp("-q") && !AgentCLI.opensApp("--help")
+                && AgentCLI.opensApp("-NSDocumentRevisionsDebugMode") && AgentCLI.opensApp("-ApplePersistenceIgnoreState")
+                && AgentCLI.opensApp("--selftest") && AgentCLI.opensApp("--uitest"))
+        check("project delete is destructive in hq help --json (T-1062)",
+              command("project delete").map { AgentCLI.schema($0)["destructive"] as? Bool == true && !$0.params.contains { $0.name == "yes" } } == true)
+        runRows([
+            CLIRow("ls --limit under 0 is refused, not a crash (T-1062)", "ls", ["kind": "tasks", "limit": "-1"], .refused(code: "usage", has: ["--limit"])),
+            CLIRow("so is --offset under 0", "ls", ["kind": "tasks", "offset": "-1"], .refused(code: "usage", has: ["--offset"])),
+            CLIRow("task add --status review is refused, as task move's is", "task add", ["title": "Review me", "status": "review"],
+                   .refused(code: "usage", starts: "there is no review status")),
+            CLIRow("a branch isn't a link, and the refusal says where it goes", "task add", ["title": "Linked to a branch", "link": "v22-some-branch"],
+                   .refused(code: "not_found", has: ["a branch or a path isn't a link"])),
+        ])
+        await hookOffCheck()
         let silent = AgentCommands.all.filter { $0.output.isEmpty }.map(\.name)
         check("every command's help ends with the shape of its JSON", silent.isEmpty && command("ls").map { AgentCLI.usage($0).contains("\nJSON: {") } == true,
               silent.joined(separator: ", "))
@@ -45,6 +66,8 @@ extension SelfTest {
                        .reply { ($0["sessions"] as? [JSONObject])?.isEmpty == true }),
                 CLIRow("session show takes the start of an id", "session show", ["session": String(session.id.prefix(8))], .reply { $0["id"] as? String == session.id && $0["cwd"] != nil }),
                 CLIRow("but not a start too short to be sure", "session show", ["session": String(session.id.prefix(3))], .refused(code: "not_found")),
+                CLIRow("nor in ctx --session (T-1062)", "ctx", ["session": String(session.id.prefix(3))], .refused(code: "not_found")),
+                CLIRow("nor as a link", "task add", ["title": "Linked to a short id", "link": String(session.id.prefix(3))], .refused(code: "not_found")),
             ], look: { root })
         }
 
@@ -75,6 +98,12 @@ extension SelfTest {
         agent("file write", ["file": "CLI dated plan", "replace": "# CLI dated plan", "with": "# CLI dated plan, v2"])
         let note = agent("file show", ["file": "2026-11-08 - CLI dated plan"])["body"] as? String ?? ""
         check("file write --section and --replace change one part", note == "# CLI dated plan, v2\n\n## Next steps\nShip it.\n", note)
+        if let old = require("a note last changed before now", model.files.min { $0.modified < $1.modified }), old.modified < .now.addingTimeInterval(-60) {
+            let asked = Date.now.addingTimeInterval(-1)
+            let written = agent("file write", ["file": old.name, "append": "true", "body": "One more line."])
+            check("file write answers with the note as written, not as it was (T-1062)",
+                  (written["modified"] as? String).flatMap { try? Date($0, strategy: .iso8601) }.map { $0 >= asked } == true, "\(written)")
+        }
 
         // task show: names, not paths; its reminders; several at once; deep, brief, body.
         agent("task link", ["task": key(story), "item": "2026-11-08 - CLI dated plan"])
@@ -470,5 +499,33 @@ extension SelfTest {
         model.deleteTasks([task.id])
         let started = Set([workerID, handoff, top["id"] as? String, named["id"] as? String].compactMap { $0 })
         model.sessions.removeAll { started.contains($0.id) || [lead, other].contains($0.id) }
+    }
+
+    /// `hq hook` with no HQ listening exits 0 at once, its event spooled for the next launch, and starts nothing (T-1062).
+    static func hookOffCheck() async {
+        let store = "/tmp/HQ-hookoff-\(UUID().uuidString.prefix(8))"
+        try? FileManager.default.createDirectory(atPath: store + ".d", withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: store + ".d") }
+        let started = Date.now
+        let status = await Task.detached { () -> Int32? in
+            let process = Process()
+            process.executableURL = AgentBinary.url
+            process.arguments = ["hook"]
+            process.environment = ["APP_STORE": store, "HOME": NSHomeDirectory()]
+            let input = Pipe()
+            process.standardInput = input
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            guard (try? process.run()) != nil else { return nil }
+            input.fileHandleForWriting.write(Data(#"{"hook_event_name":"Stop","session_id":"0ff0ff00-0000-4000-8000-000000000001","cwd":"/tmp"}"#.utf8))
+            try? input.fileHandleForWriting.close()
+            process.waitUntilExit()
+            return process.terminationStatus
+        }.value
+        let took = Date.now.timeIntervalSince(started)
+        let spooled = (try? String(contentsOfFile: store + ".d/" + HookSpool.fileName, encoding: .utf8)) ?? ""
+        check("hq hook with HQ off exits 0 within 2 s and spools its event", status == 0 && took < 2 && spooled.contains("0ff0ff00"),
+              "exit \(status.map(String.init) ?? "none"), \(String(format: "%.1f", took)) s, spooled \(spooled.count) bytes")
+        check("and its socket stays unbound: no HQ started", !FileManager.default.fileExists(atPath: store + ".sock"))
     }
 }

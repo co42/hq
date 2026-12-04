@@ -56,9 +56,10 @@ struct Args {
         return value
     }
 
-    func int(_ name: String, default fallback: Int) throws -> Int {
+    func int(_ name: String, default fallback: Int, min: Int = 0) throws -> Int {
         guard let raw = values[name] else { return fallback }
         guard let value = Int(raw) else { throw AgentError.usage("--\(name) must be a whole number, not \"\(raw)\"") }
+        guard value >= min else { throw AgentError.usage("--\(name) must be \(min) or more, not \(value)") }
         return value
     }
 

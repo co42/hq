@@ -152,18 +152,29 @@ nonisolated enum AgentSocket {
 
     // MARK: CLI side
 
-    /// Sends one request and returns the reply. Starts the app when it is
-    /// not running, unless `launch` is false.
+    /// Sends one request and returns the reply. Starts the app when it is not running, unless `launch` is false, and
+    /// tries again only while nothing listens: a request the app took is never sent twice.
     static func send(_ request: Data, launch: Bool) throws -> Data {
-        if let reply = try? exchange(request) { return reply }
-        guard launch else { throw AgentError.unavailable("HQ is not running. Open it, or leave out --no-launch") }
-        try startApp()
-        for _ in 0..<50 {
-            Thread.sleep(forTimeInterval: 0.2)
-            if let reply = try? exchange(request) { return reply }
+        do {
+            return try exchange(request)
+        } catch let error as AgentError where error.message == notRunning {
+            guard launch else { throw AgentError.unavailable("HQ is not running. Open it, or leave out --no-launch") }
         }
-        throw AgentError.unavailable("HQ did not answer within 10 seconds on \(path)")
+        try startApp()
+        let end = Date.now.addingTimeInterval(launchWait)
+        while Date.now < end {
+            Thread.sleep(forTimeInterval: 0.2)
+            do {
+                return try exchange(request)
+            } catch let error as AgentError where error.message == notRunning {
+                continue
+            }
+        }
+        throw AgentError.unavailable("HQ did not start listening within \(Int(launchWait)) seconds on \(path)")
     }
+
+    /// How long `send` waits for an HQ it started to listen.
+    static let launchWait: TimeInterval = 10
 
     /// One try, no launch, short timeouts: for `hq hook`.
     static func sendOnce(_ request: Data, timeout seconds: Int) throws -> Data {
@@ -235,7 +246,11 @@ nonisolated enum AgentSocket {
         setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         write(client, request + Data("\n".utf8))
-        return readLine(client)
+        let reply = readLine(client)
+        guard !reply.isEmpty else {
+            throw AgentError.unavailable("HQ took the request but sent no answer within \(seconds) s: it may be busy. `hq status` says whether it answers")
+        }
+        return reply
     }
 
     /// Opens the app in the background, with this process's environment, so a

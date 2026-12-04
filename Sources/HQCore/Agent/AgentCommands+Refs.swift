@@ -49,9 +49,9 @@ extension AgentCommands {
         if let url = URL(string: ref), url.scheme == "https" || url.scheme == "http" {
             return GitHubLinks.isItem(ref) ? .github(ref) : SlackLink.isLink(ref) ? .slack(ref) : .web(ref)
         }
-        if let session = model.session(ref) ?? model.session(prefix: ref) { return .session(session.id) }
+        if let session = model.session(ref) ?? (ref.count >= 6 ? model.session(prefix: ref) : nil) { return .session(session.id) }
         if let file = file(ref, model) { return .file(file.id) }
-        throw AgentError.notFound("nothing called \(ref). Use a URL, T-12, a session id, a note's name or an artifact URL")
+        throw AgentError.notFound("nothing called \(ref). Use a URL, T-12, a session id, a note's name or an artifact URL; a branch or a path isn't a link: name it in the description")
     }
 
     /// A session that adds a task, starts it or ships it through hq shows on it; edits alone don't link it.

@@ -117,6 +117,9 @@ extension AgentCommands {
         if let session = args.string(sessionArg), model.session(session) != nil, !file.sessions.contains(session) {
             model.changeFile(file.id, "Link Session") { $0.sessions.append(session) }
         }
-        return file.agentJSON
+        // As the next vault scan reads it: written now.
+        var json = (model.file(file.id) ?? file).agentJSON
+        json["modified"] = JSON.date(.now)
+        return json
     }
 }

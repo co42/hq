@@ -24,7 +24,7 @@ extension AgentCommands {
                               .init(name: "limit", kind: .integer, help: "at most this many (default 50; tasks with --project, --parent or --search: all)"),
                               .init(name: "offset", kind: .integer, help: "skip this many, for the next page")],
                      example: "hq ls tasks --parent T-12",
-                     output: "{<kind>: [item], total, nextOffset (when cut)}; a task {id, title, status, project, parent, tags, links, sessions, state, flow, blocked, blockedBy, after}, a session {id, name, state, since, cwd, branch, tasks, role, parent, links, model, effort, context, thisSession, depth (--tree)}, a file {name, title, path, modified, tasks}, a notification {id, section, level, kind, text, at, due, when, links}, a role {name, color, line, builtin, changed, sessions}",
+                     output: "{<kind>: [item], total, nextOffset (when cut)}; a task {id, title, status, project, parent, tags, links, sessions, state, flow, blocked, blockedBy, after}, a session {id, name, state, since, cwd, branch, tasks, role, parent, links, model, effort, context, thisSession, depth (--tree)}, a file {name, title, path, modified, tasks}, a reminder {id, state, kind, text, at, due, when, read, source, links}, a role {name, color, line, builtin, changed, sessions}",
                      readOnly: true) { args, model in try listCommand(args, model) },
     ]
 
@@ -41,7 +41,7 @@ extension AgentCommands {
 
     static func contextCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let id = args.string("session") ?? args.string(sessionArg)
-        guard let session = model.session(id) ?? (id.flatMap { model.session(prefix: $0) }) else {
+        guard let session = model.session(id) ?? (id.flatMap { $0.count >= 6 ? model.session(prefix: $0) : nil }) else {
             throw AgentError.notFound("no session \(id ?? "here"). Run it inside a Claude session, or pass --session <id>")
         }
         let key = model.projectLookup.session(session)

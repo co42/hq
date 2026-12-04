@@ -296,6 +296,7 @@ extension AgentCommands {
             if case .status(let status) = model.titleWord(word) { status } else { nil }
         }.last
         let status = try args.string("status").map { raw in
+            try refuseReview(raw, args)
             guard let status = TaskStatus(parsing: raw) else { throw AgentError.usage("no status \"\(raw)\". Statuses: backlog, todo, doing, done") }
             return status
         } ?? titled ?? .todo
@@ -327,10 +328,7 @@ extension AgentCommands {
 
     static func moveCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let raw = args.string("status")?.lowercased()
-        if raw == "review" {
-            throw AgentError.usage("there is no review status. Keep the task doing and tell the user what to check: "
-                                   + "hq ping \"PR #418 is ready to merge\" --task \(args.string("task") ?? "T-12")")
-        }
+        try raw.map { try refuseReview($0, args) }
         let task = try ownTask(args, model)
         let status = try raw.map { raw in
             guard let status = TaskStatus(rawValue: raw) else { throw AgentError.usage("no status \"\(raw)\". Statuses: backlog, todo, doing, done") }
@@ -356,6 +354,13 @@ extension AgentCommands {
                 + ". Move each to doing as you start it: hq task move \(first.key) doing"
         }
         return result
+    }
+
+    /// `review`, a status HQ doesn't have: the session keeps the task doing and pings.
+    private static func refuseReview(_ raw: String, _ args: Args) throws {
+        guard raw.trimmingCharacters(in: .whitespaces).lowercased() == "review" else { return }
+        throw AgentError.usage("there is no review status. Keep the task doing and tell the user what to check: "
+                               + "hq ping \"PR #418 is ready to merge\" --task \(args.string("task") ?? args.string("parent") ?? "T-12")")
     }
 
     /// `--before`, `--after`, `--first`, `--last`: where `task move` drops the task. Beside another task, it goes into that task's list.

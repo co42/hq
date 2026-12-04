@@ -14,15 +14,18 @@ enum AgentCLI {
     /// nil when the app should open normally.
     static func runIfRequested() -> Int32? {
         var words = Array(CommandLine.arguments.dropFirst())
-        // macOS and Xcode pass flags like -NSDocumentRevisionsDebugMode. Not ours.
-        guard let first = words.first, !first.hasPrefix("-") || ["--help", "-h", "--version"].contains(first) else { return nil }
+        guard let first = words.first, !opensApp(first) else { return nil }
+        // Before any parse, for how a refusal prints: `parse` takes them as options only.
         let json = words.contains("--json")
-        let quiet = words.contains("-q") || words.contains("--quiet")
-        words.removeAll { $0 == "--json" || $0 == "-q" || $0 == "--quiet" }
         do {
+            // A global flag may come first: `hq --json status`, `hq -q ls`, `hq --help task`.
+            var leading: Set<Global> = []
+            while let flag = words.first.flatMap(Global.init) { leading.insert(flag); words.removeFirst() }
+            if leading.contains(.help) || leading.contains(.shortHelp) { words.insert("help", at: 0) }
+            guard let first = words.first else { return help([], json: json) }
             switch first {
             case "help", "--help", "-h":
-                return help(Array(words.dropFirst()), json: json)
+                return help(Array(words.dropFirst()).filter { $0 != "--json" }, json: json)
             case "--version", "version":
                 let version = AgentVersion.onDisk()
                 print(json ? JSON.string(["version": version]) : "hq \(version)")
@@ -31,7 +34,7 @@ enum AgentCLI {
                 if words.contains("--answer") { hookAnswer() } else { hook() }
                 return 0
             default:
-                return try run(words, json: json, quiet: quiet)
+                return try run(words, leading: leading)
             }
         } catch let error as AgentError {
             fail(error, json: json)
@@ -40,6 +43,26 @@ enum AgentCLI {
             fail(.invalid(error.localizedDescription), json: json)
             return 1
         }
+    }
+
+    /// A first word the app itself takes: macOS's and Xcode's flags (-NSDocumentRevisionsDebugMode, -ApplePersistenceIgnoreState),
+    /// a Finder launch's -psn_, and the test runs' --selftest and --uitest. Anything else is a command.
+    static func opensApp(_ first: String) -> Bool {
+        ["-NS", "-Apple", "-psn_"].contains { first.hasPrefix($0) } || ["--selftest", "--uitest"].contains(first)
+    }
+
+    /// The flags every command takes, read where an option may stand: never a value, never after a bare --.
+    enum Global: String {
+        case json = "--json", quiet = "-q", longQuiet = "--quiet", noLaunch = "--no-launch", help = "--help", shortHelp = "-h"
+    }
+
+    /// What `parse` read: the command's values, and the global flags given.
+    struct Parsed {
+        var values: [String: String] = [:]
+        var globals: Set<Global> = []
+
+        var quiet: Bool { globals.contains(.quiet) || globals.contains(.longQuiet) }
+        var help: Bool { globals.contains(.help) || globals.contains(.shortHelp) }
     }
 
     /// Forwards the event on stdin to HQ with a 1 s timeout, with Claude's pid and terminal.
@@ -124,7 +147,7 @@ enum AgentCLI {
         _ = line.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
     }
 
-    private static func run(_ words: [String], json: Bool, quiet: Bool) throws -> Int32 {
+    private static func run(_ words: [String], leading: Set<Global>) throws -> Int32 {
         // The longest command name that matches the first words: "task add".
         guard let command = AgentCommands.all
             .filter({ words.starts(with: $0.name.split(separator: " ").map(String.init)) })
@@ -137,14 +160,14 @@ enum AgentCLI {
             }
             throw AgentError.usage("unknown command \"\(words.prefix(2).joined(separator: " "))\". Run `hq help\(members.isEmpty ? "" : " \(words[0])")`")
         }
-        var rest = Array(words.dropFirst(command.name.split(separator: " ").count))
-        if rest.contains("--help") || rest.contains("-h") {
+        var parsed = try parse(Array(words.dropFirst(command.name.split(separator: " ").count)), for: command)
+        parsed.globals.formUnion(leading)
+        if parsed.help {
             print(usage(command))
             return 0
         }
-        let launch = !rest.contains("--no-launch")
-        rest.removeAll { $0 == "--no-launch" }
-        var values = try parse(rest, for: command)
+        let json = parsed.globals.contains(.json)
+        var values = parsed.values
         // "-" reads a text from stdin: `hq task add "Title" --body - < notes.md`.
         for name in ["body", "message"] where values[name] == "-" {
             values[name] = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self) // io: ok the hq command, not the app
@@ -155,7 +178,7 @@ enum AgentCLI {
         }
         values[AgentCommands.cwdArg] = FileManager.default.currentDirectoryPath
         let request = JSON.data(["command": command.name, "args": values])
-        let reply = try AgentSocket.send(request, launch: launch)
+        let reply = try AgentSocket.send(request, launch: !parsed.globals.contains(.noLaunch))
         guard let object = try? JSONSerialization.jsonObject(with: reply) as? JSONObject else {
             throw AgentError.invalid("the app sent no answer")
         }
@@ -173,7 +196,7 @@ enum AgentCLI {
             if command.name == "session clear", let clearing = result as? JSONObject, clearing["clearing"] as? Bool == true {
                 result = awaitClear(clearing) { showSession($0, values) }
             }
-            if quiet, let keys = keys(result) {
+            if parsed.quiet, let keys = keys(result) {
                 print(keys)
             } else {
                 print(json ? JSON.string(result) : human(result))
@@ -227,9 +250,10 @@ enum AgentCLI {
         return ((try? JSONSerialization.jsonObject(with: reply)) as? JSONObject)?["result"] as? JSONObject
     }
 
-    /// --name value, --name=value, --flag, and positional values, checked against the params.
-    static func parse(_ words: [String], for command: AgentCommand) throws -> [String: String] {
+    /// --name value, --name=value, --flag, and positional values, checked against the params; the global flags where an option may stand.
+    static func parse(_ words: [String], for command: AgentCommand) throws -> Parsed {
         var values: [String: String] = [:]
+        var globals: Set<Global> = []
         var positional = command.params.filter(\.positional)
         // A list option given twice keeps both; any other, twice with two values, is a mistake.
         func set(_ param: AgentCommand.Param, _ value: String) throws {
@@ -247,6 +271,11 @@ enum AgentCLI {
             let word = words[index]
             if word == "--", !optionsDone {
                 optionsDone = true
+                index += 1
+                continue
+            }
+            if !optionsDone, let global = Global(rawValue: word) {
+                globals.insert(global)
                 index += 1
                 continue
             }
@@ -277,6 +306,8 @@ enum AgentCLI {
                 index += 1
             }
         }
+        // `--help` shows the usage: nothing is required.
+        if globals.contains(.help) || globals.contains(.shortHelp) { return Parsed(values: values, globals: globals) }
         for param in command.params where param.required {
             let shown = param.positional ? "<\(param.name)>" : "--\(param.name)"
             guard let value = values[param.name] else { throw AgentError.usage("missing \(shown). Example: \(command.example)") }
@@ -284,7 +315,7 @@ enum AgentCLI {
                 throw AgentError.usage("\(shown) is empty: check the variable you passed. Example: \(command.example)")
             }
         }
-        return values
+        return Parsed(values: values, globals: globals)
     }
 
     /// `--project=HQ` → ("project", "HQ"); `--all` → ("all", nil); anything else isn't an option.

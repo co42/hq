@@ -108,7 +108,7 @@ enum AgentCommands {
     // MARK: Reading and writing descriptions
 
     /// The shapes `hq help` prints after JSON:, shared by the commands that return them.
-    static let taskOutput = "{id, title, status, project, parent, tags, links, related, sessions, state, flow, blocked, blockedReason, blockedBy, after, modified}"
+    static let taskOutput = "{id, title, status, project, parent, tags, links, related, sessions, state, flow, blocked, blockedReason, blockedBy, after, modified, path}"
     static let fileOutput = "{name, title, path, modified, tasks}"
     static let noticeOutput = "{id, state (ping, read, due, later, done), level, kind, text, at, due, when, read, source, links: [{kind, title, id | name | url}]}"
     static let sessionOutput = "{id, name, state, since, cwd, branch, tasks, reason, closed, closedAt, continuedAs, role, parent, links, model, effort, context, backgroundTasks, keptRunning, thisSession}"
