@@ -2,15 +2,15 @@
 # Vendors the Phosphor icons KitIcon names (T-869) and compiles them into the app.
 # KitIcon's raw values are Phosphor names: `bell` is its bold weight, `bell-fill` its fill weight. This copies each one's
 # SVG from @phosphor-icons/core into Vendor/phosphor (fetching the package only when one is missing, or with --update),
-# drops the SVGs no case names any more, and writes Sources/HQ/DesignKit/PhosphorIcons.swift: each SVG's text, so the app
+# drops the SVGs no case names any more, and writes Sources/HQCore/DesignKit/PhosphorIcons.swift: each SVG's text, so the app
 # draws them with no file to read.
 # Usage: tools/vendor-phosphor.sh [--update]
 set -euo pipefail
 version=2.1.1
 root=${0:A:h:h}
 vendor=$root/Vendor/phosphor
-out=$root/Sources/HQ/DesignKit/PhosphorIcons.swift
-names=($(grep -oE '^    case [a-zA-Z]+ = "[^"]+"' "$root/Sources/HQ/DesignKit/KitIcon.swift" | cut -d'"' -f2 | sort -u))
+out=$root/Sources/HQCore/DesignKit/PhosphorIcons.swift
+names=($(grep -oE '^    case [a-zA-Z]+ = "[^"]+"' "$root/Sources/HQCore/DesignKit/KitIcon.swift" | cut -d'"' -f2 | sort -u))
 
 # Its file in Phosphor's layout: bold/bell-bold.svg, fill/bell-fill.svg.
 path() { if [[ $1 == *-fill ]]; then print "fill/$1.svg"; else print "bold/$1-bold.svg"; fi }

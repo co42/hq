@@ -115,8 +115,10 @@ Roles are notes in `<vault>/hq/roles/`: a color, one line, and the text a sessio
 
 ```
 HQKit/          its own package, the model, no UI: task tree, statuses, front matter, GitHub parsing, hook events
-Sources/HQ      the app, a folder per concern (PLAN.md §4): App, Model, Sessions, Notes, GitHub,
-                Slack, Web, Agent, Views/<Area>, DesignKit (tokens and parts), Probes; its tests in Testing/
+Sources/HQCore  the app, a folder per concern (PLAN.md §4): App, Model, Sessions, Notes, GitHub,
+                Slack, Web, Agent, Views/<Area>, DesignKit (tokens and parts), Probes
+Sources/HQTesting  its tests: the self-test, the UI test, snapshots, seed data, perf runs, galleries
+Sources/HQ, HQDev  the two apps' mains: your HQ, with no test code, and the test copy
 plugin/         the Claude Code plugin: hooks and skills
 tools/          snapshots, tests and lints
 ```
@@ -135,7 +137,7 @@ tools/          snapshots, tests and lints
 | The docs, skills, `hq help` and the hook's start text against the CLI | `tools/docs-lint.sh` |
 | What sessions typed that `hq` refused, since a date | `tools/hq-usage.sh --since 2026-11-10` |
 
-Views use DesignKit's tokens and parts only: no raw colors, fonts, radii, durations or symbol names outside `Sources/HQ/DesignKit/`. The plugin has the app's version, written into the bundled copy by `build.sh`, which installs it when it differs from the installed one, or reinstalls it when its files changed at the same version: a change under `plugin/` reaches sessions started after an install.
+Views use DesignKit's tokens and parts only: no raw colors, fonts, radii, durations or symbol names outside `Sources/HQCore/DesignKit/`. The plugin has the app's version, written into the bundled copy by `build.sh`, which installs it when it differs from the installed one, or reinstalls it when its files changed at the same version: a change under `plugin/` reaches sessions started after an install.
 
 Read [PLAN.md](PLAN.md) (architecture, model, decisions) before changing how HQ works, and [DESIGN.md](DESIGN.md) before touching a view. [CLAUDE.md](CLAUDE.md) holds the rules for Claude sessions that work on HQ.
 

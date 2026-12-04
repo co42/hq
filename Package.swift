@@ -1,16 +1,22 @@
 // swift-tools-version: 6.4
 import PackageDescription
 
+let isolated: [SwiftSetting] = [.defaultIsolation(MainActor.self)]
+let kit: Target.Dependency = .product(name: "HQKit", package: "HQKit")
+
 let package = Package(
     name: "HQ",
     platforms: [.macOS(.v27)],
     // Model, rules and parsing with no UI, so tests run without the app: swift test --package-path HQKit.
     dependencies: [.package(path: "HQKit")],
     targets: [
-        .executableTarget(
-            name: "HQ",
-            dependencies: [.product(name: "HQKit", package: "HQKit")],
-            swiftSettings: [.defaultIsolation(MainActor.self)]
-        ),
+        // The app: everything but its tests.
+        .target(name: "HQCore", dependencies: [kit], swiftSettings: isolated),
+        // The self-test, the UI test, snapshots, the seed, perf runs and the galleries: in the test copy only.
+        .target(name: "HQTesting", dependencies: ["HQCore", kit], swiftSettings: isolated),
+        // The user's HQ (./build.sh), with no test code.
+        .executableTarget(name: "HQ", dependencies: ["HQCore"], swiftSettings: isolated),
+        // The test copy (./build.sh --dev): HQCore built with -enable-testing, and HQTesting.
+        .executableTarget(name: "HQDev", dependencies: ["HQCore", "HQTesting"], swiftSettings: isolated),
     ]
 )
