@@ -164,7 +164,7 @@ extension OutlineCoordinator {
         for hidden in [id] + model.taskTree.ancestors(of: id) {
             switch model.task(hidden)?.status {
             case .backlog: model.showBacklog = true
-            case .done where !OutlineSnapshot.openBelow(model).contains(hidden): model.showDone = true
+            case .done where !model.openBelow().contains(hidden): model.showDone = true
             default: break
             }
         }

@@ -82,27 +82,13 @@ struct OutlineSnapshot: Equatable {
         return kept
     }
 
-    /// The tasks with an open task (todo or doing) under them: the Done toggle never hides one.
-    static func openBelow(_ model: AppModel) -> Set<Int> {
-        let tree = model.taskTree
-        var holding = Set<Int>()
-        for task in model.tasks where task.status.isOpen { holding.formUnion(tree.ancestors(of: task.id)) }
-        return holding
-    }
-
-    /// What the Backlog and Done toggles show at rest: a task the toggles hide goes with everything under it.
-    static func shows(_ model: AppModel, _ id: Int, openBelow: Set<Int>) -> Bool {
-        guard let task = model.task(id) else { return false }
-        return !model.taskShow.hides(task.status, openBelow: openBelow.contains(id))
-    }
-
     /// The top-level tasks the searches and the toggles show.
     static func matches(_ model: AppModel, found: Set<Int>?? = nil) -> [Int] {
         let kept = projectKept(model)
         let tops = model.taskTree.top().filter { kept?.contains($0) != false }
         if let found = found ?? Self.found(model) { return tops.filter(found.contains) }
-        let open = openBelow(model)
-        return tops.filter { shows(model, $0, openBelow: open) }
+        let open = model.openBelow()
+        return tops.filter { model.shows($0, openBelow: open) }
     }
 
     /// `root`: that task's subtasks only, all of them, for its window.
@@ -133,8 +119,8 @@ struct OutlineSnapshot: Equatable {
         }
         snapshot.children[nil] = [.header]
         let found = found(model)
-        let open = found == nil ? openBelow(model) : []
-        let shown: (Int) -> Bool = found == nil ? { shows(model, $0, openBelow: open) } : { _ in true }
+        let open = found == nil ? model.openBelow() : []
+        let shown: (Int) -> Bool = found == nil ? { model.shows($0, openBelow: open) } : { _ in true }
         let tops = model.folded.contains(.tasks) ? [] : matches(model, found: found)
         for id in tops {
             // A story's filter, on, keeps only its tree's Blocked and doing tasks.
