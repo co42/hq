@@ -134,9 +134,11 @@ nonisolated enum ViewerBlock: Sendable {
         guard plain.contains("==") else { return text }
         var result = text
         func index(_ offset: Int) -> AttributedString.Index { result.characters.index(result.startIndex, offsetBy: offset) }
-        for match in plain.matches(of: /==(?=\S)[^=\n]*?\S==/).reversed() {
-            let start = plain.distance(from: plain.startIndex, to: match.range.lowerBound)
-            let end = start + plain.distance(from: match.range.lowerBound, to: match.range.upperBound)
+        let found = MarkdownSyntax.highlight.matches(in: plain, range: NSRange(plain.startIndex..., in: plain))
+        for match in found.reversed() {
+            guard let range = Range(match.range, in: plain) else { continue }
+            let start = plain.distance(from: plain.startIndex, to: range.lowerBound)
+            let end = start + plain.distance(from: range.lowerBound, to: range.upperBound)
             guard !result[index(start)..<index(end)].runs.contains(where: { $0.inlinePresentationIntent?.contains(.code) == true }) else { continue }
             result[index(start + 2)..<index(end - 2)].backgroundColor = Color(nsColor: color)
             result.removeSubrange(index(end - 2)..<index(end))

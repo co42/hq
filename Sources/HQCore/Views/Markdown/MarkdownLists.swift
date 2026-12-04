@@ -11,17 +11,17 @@ enum MarkdownLists {
         let caret = view.selectedRange()
         guard caret.length == 0 else { return false }
         let line = content(of: text.lineRange(for: NSRange(location: caret.location, length: 0)), in: text)
-        guard !MarkdownStyle.inFence(text, at: line.location) else { return false }
+        guard !MarkdownSyntax.inFence(text, at: line.location) else { return false }
         let next: String
         let prefixEnd: Int
-        if let match = MarkdownStyle.item.firstMatch(in: view.string, range: line) {
+        if let match = MarkdownSyntax.listItem.firstMatch(in: view.string, range: line) {
             prefixEnd = NSMaxRange(match.range)
             let indent = text.substring(with: match.range(at: 1))
             let spacing = text.substring(with: match.range(at: 5))
             let marker = match.range(at: 2).location != NSNotFound ? text.substring(with: match.range(at: 2))
                 : "\((Int(text.substring(with: match.range(at: 3))) ?? 0) + 1)\(text.substring(with: match.range(at: 4)))"
             next = indent + marker + spacing + (match.range(at: 6).location != NSNotFound ? "[ ] " : "")
-        } else if let match = MarkdownStyle.quote.firstMatch(in: view.string, range: line) {
+        } else if let match = MarkdownSyntax.quote.firstMatch(in: view.string, range: line) {
             prefixEnd = NSMaxRange(match.range(at: 1))
             next = text.substring(with: match.range(at: 1))
         } else {
@@ -42,8 +42,8 @@ enum MarkdownLists {
         let text = view.string as NSString
         let selection = view.selectedRange()
         let line = content(of: text.lineRange(for: NSRange(location: selection.location, length: 0)), in: text)
-        guard !MarkdownStyle.inFence(text, at: line.location),
-              let match = MarkdownStyle.item.firstMatch(in: view.string, range: line) else { return false }
+        guard !MarkdownSyntax.inFence(text, at: line.location),
+              let match = MarkdownSyntax.listItem.firstMatch(in: view.string, range: line) else { return false }
         let width = match.range(at: 2).location != NSNotFound ? 2 : match.range(at: 3).length + 2
         let leading = text.substring(with: match.range(at: 1))
         if out {

@@ -519,7 +519,7 @@ struct MarkdownEditor: NSViewRepresentable {
 
         // MARK: Checkboxes
 
-        /// The `[ ]` or `[x]` of a task list item under a point in the view.
+        /// The `[ ]` or `[x]` of a task under a point in the view, as the viewer draws its checkbox.
         func checkbox(at point: NSPoint) -> NSRange? {
             guard let layout = layoutManager, let container = textContainer, !string.isEmpty else { return nil }
             let origin = textContainerOrigin
@@ -527,10 +527,8 @@ struct MarkdownEditor: NSViewRepresentable {
             let glyph = layout.glyphIndex(for: local, in: container)
             let index = layout.characterIndexForGlyph(at: glyph)
             let text = string as NSString
-            guard index < text.length else { return nil }
-            let line = text.lineRange(for: NSRange(location: index, length: 0))
-            guard let match = MarkdownStyle.checkbox.firstMatch(in: string, range: line) else { return nil }
-            let box = match.range(at: 1)
+            guard index < text.length,
+                  let box = MarkdownSyntax.taskBox(text, line: text.lineRange(for: NSRange(location: index, length: 0))) else { return nil }
             let glyphs = layout.glyphRange(forCharacterRange: box, actualCharacterRange: nil)
             let rect = layout.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: origin.x, dy: origin.y)
             return rect.insetBy(dx: -Space.xs / 2, dy: -Space.xs / 2).contains(point) ? box : nil
