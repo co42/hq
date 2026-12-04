@@ -7,42 +7,21 @@ import HQKit
 
 typealias JSONObject = [String: Any]
 
-/// One thing an agent can do. Names are "<noun> <verb>": "task add".
+/// One thing an agent can do: its spec (HQKit), which the CLI and its help read, and what it does in the app.
+@dynamicMemberLookup
 struct AgentCommand {
-    struct Param {
-        enum Kind: String { case string, integer, boolean }
-        var name: String
-        var kind: Kind = .string
-        var required = false
-        /// Given without its --name, right after the command: `task show T-12`.
-        var positional = false
-        /// Comma-separated: given twice, the values join.
-        var list = false
-        /// The values it takes, when they are few: `hq help --json` gives them as its `enum`.
-        var values: [String] = []
-        /// Taken only with these values of the command's first positional: `ls`'s `--search` with `tasks`.
-        var onlyWith: [String] = []
-        var help: String
-    }
-
-    var name: String
-    var summary: String
-    var params: [Param] = []
-    var example: String
-    /// The shape of its `--json` result, for `hq help <command>`.
-    var output = ""
-    /// Only reads. Agents may run it without asking.
-    var readOnly = false
-    /// Removes data or cannot be undone. Without --yes it only reports what it would do.
-    var destructive = false
-    /// HQ's own plumbing (`hook`): no actor, no edit log, and only `hq help <name>` and `--json` list it.
-    var `internal` = false
+    typealias Param = CommandSpec.Param
+    var spec: CommandSpec
     var run: (Args, AppModel) throws -> AgentResult
 
-    /// A key a request may carry: a param, --yes when destructive, and the session and folder the CLI adds.
-    func takes(_ key: String) -> Bool {
-        params.contains { $0.name == key } || (destructive && key == "yes") || key == AgentCommands.sessionArg || key == AgentCommands.cwdArg
+    init(name: String, summary: String, params: [Param] = [], example: String, output: String = "", readOnly: Bool = false,
+         destructive: Bool = false, internal: Bool = false, run: @escaping (Args, AppModel) throws -> AgentResult) {
+        spec = CommandSpec(name: name, summary: summary, params: params, example: example, output: output, readOnly: readOnly,
+                           destructive: destructive, internal: `internal`)
+        self.run = run
     }
+
+    subscript<Value>(dynamicMember path: KeyPath<CommandSpec, Value>) -> Value { spec[keyPath: path] }
 }
 
 /// The values a command was called with, checked against its params.
@@ -140,7 +119,7 @@ enum AgentRouter {
             }
             let values = request.args
             // The CLI checked them against its own table: one this HQ doesn't know comes from a newer hq.
-            if let unknown = values.keys.sorted().first(where: { !command.takes($0) }) {
+            if let unknown = values.keys.sorted().first(where: { !command.spec.takes($0) }) {
                 throw AgentError.outdated("HQ \(AgentVersion.atLaunch) has no --\(unknown) for \(name): this hq is newer than the HQ that runs. Ask the user to restart HQ")
             }
             guard let model else { throw AgentError.unavailable("the app is still starting. Try again") }

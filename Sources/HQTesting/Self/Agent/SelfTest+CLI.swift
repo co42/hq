@@ -10,21 +10,12 @@ extension SelfTest {
         func id(_ result: JSONObject) -> Int { TaskItem.key(key(result)) ?? -1 }
         func body(_ ref: String) -> String { model.task(TaskItem.key(ref))?.body ?? "" }
 
-        // Parsing, as models write flags.
+        // The parser's rules are HQKit's (CommandSpecTests); here, the tables it reads and the app's own refusals.
         runRows([
-            CLIRow("--name=value is parsed", parse: "task add", ["Title", "--project=HQ", "--status=doing"], .parsed(["project": "HQ", "status": "doing", "title": "Title"])),
-            CLIRow("a list option given twice keeps both", parse: "ping", ["Ready", "--link", "T-1", "--link", "T-2"], .parsed(["link": "T-1,T-2"])),
-            CLIRow("any other option given twice with two values is refused", parse: "task add", ["Title", "--project", "A", "--project", "B"], .refused()),
-            CLIRow("an empty argument is reported as empty, not as a missing flag", parse: "task link", ["", "https://example.com/a"], .refused(starts: "<task> is empty")),
-            CLIRow("so is one the app gets", "task link", ["task": " ", "item": "https://example.com/a"], .refused(starts: "<task> is empty")),
+            CLIRow("an empty argument the app gets is reported as empty", "task link", ["task": " ", "item": "https://example.com/a"], .refused(starts: "<task> is empty")),
             CLIRow("a retired flag is refused", parse: "task add", ["A title", "--now"], .refused()),
-            // T-1062: global flags are options, never values; a flag first runs the command.
-            CLIRow("-q is a global flag where an option stands", parse: "task add", ["Title", "-q"], .parsed(["title": "Title"])),
-            CLIRow("after a bare -- it's the title", parse: "task add", ["--", "-q"], .parsed(["title": "-q"])),
-            CLIRow("and as an option's value it's the value", parse: "task edit", ["T-1", "--replace", "a", "--with", "--json"], .parsed(["with": "--json"])),
-            CLIRow("--help shows the usage, nothing required", parse: "task show", ["--help"], .parsed([:])),
+            CLIRow("task add has no --type", parse: "task add", ["A title", "--type", "bug"], .refused()),
         ])
-        check("-q and --json read as global flags, not values", (try? AgentCLI.parse(["Title", "-q", "--json"], for: command("task add")!))?.globals == [.quiet, .json])
         check("a flag first runs the command; only the app's own flags open it (T-1062)",
               !AgentCLI.opensApp("--json") && !AgentCLI.opensApp("-q") && !AgentCLI.opensApp("--help")
                 && AgentCLI.opensApp("-NSDocumentRevisionsDebugMode") && AgentCLI.opensApp("-ApplePersistenceIgnoreState")

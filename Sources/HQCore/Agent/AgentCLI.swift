@@ -51,19 +51,7 @@ enum AgentCLI {
         ["-NS", "-Apple", "-psn_"].contains { first.hasPrefix($0) } || ["--selftest", "--uitest"].contains(first)
     }
 
-    /// The flags every command takes, read where an option may stand: never a value, never after a bare --.
-    enum Global: String {
-        case json = "--json", quiet = "-q", longQuiet = "--quiet", noLaunch = "--no-launch", help = "--help", shortHelp = "-h"
-    }
-
-    /// What `parse` read: the command's values, and the global flags given.
-    struct Parsed {
-        var values: [String: String] = [:]
-        var globals: Set<Global> = []
-
-        var quiet: Bool { globals.contains(.quiet) || globals.contains(.longQuiet) }
-        var help: Bool { globals.contains(.help) || globals.contains(.shortHelp) }
-    }
+    typealias Global = CommandSpec.Global
 
     /// Forwards the event on stdin to HQ with a 1 s timeout, with Claude's pid and terminal.
     /// Hooks never slow Claude: any failure is silent.
@@ -160,7 +148,7 @@ enum AgentCLI {
             }
             throw AgentError.usage("unknown command \"\(words.prefix(2).joined(separator: " "))\". Run `hq help\(members.isEmpty ? "" : " \(words[0])")`")
         }
-        var parsed = try parse(Array(words.dropFirst(command.name.split(separator: " ").count)), for: command)
+        var parsed = try command.spec.parse(Array(words.dropFirst(command.name.split(separator: " ").count)))
         parsed.globals.formUnion(leading)
         if parsed.help {
             print(usage(command))
@@ -243,83 +231,6 @@ enum AgentCLI {
         args[AgentCommands.sessionArg] = values[AgentCommands.sessionArg]
         guard let reply = try? AgentSocket.exchange(AgentRequest(command: "session show", args: args).data, timeout: 5) else { return nil }
         return ((try? JSONSerialization.jsonObject(with: reply)) as? JSONObject)?["result"] as? JSONObject
-    }
-
-    /// --name value, --name=value, --flag, and positional values, checked against the params; the global flags where an option may stand.
-    static func parse(_ words: [String], for command: AgentCommand) throws -> Parsed {
-        var values: [String: String] = [:]
-        var globals: Set<Global> = []
-        var positional = command.params.filter(\.positional)
-        // A list option given twice keeps both; any other, twice with two values, is a mistake.
-        func set(_ param: AgentCommand.Param, _ value: String) throws {
-            guard let old = values[param.name] else { values[param.name] = value; return }
-            if param.list {
-                values[param.name] = old + "," + value
-            } else if old != value {
-                throw AgentError.usage("--\(param.name) is given twice (\"\(old)\" and \"\(value)\"): give it once")
-            }
-        }
-        var index = 0
-        // After a bare --, every word is a value: a title may start with --.
-        var optionsDone = false
-        while index < words.count {
-            let word = words[index]
-            if word == "--", !optionsDone {
-                optionsDone = true
-                index += 1
-                continue
-            }
-            if !optionsDone, let global = Global(rawValue: word) {
-                globals.insert(global)
-                index += 1
-                continue
-            }
-            if !optionsDone, let (name, inline) = option(word) {
-                if name == "yes", command.destructive { values["yes"] = "true"; index += 1; continue }
-                guard let param = command.params.first(where: { $0.name == name }) else {
-                    throw AgentError.usage("\(command.name) has no option --\(name). Run `hq \(command.name) --help`")
-                }
-                if let inline {
-                    try set(param, param.kind == .boolean && inline.isEmpty ? "true" : inline)
-                    index += 1
-                    continue
-                }
-                let next = index + 1 < words.count ? words[index + 1] : nil
-                if param.kind == .boolean, next == nil || next!.hasPrefix("--") || !["true", "false", "yes", "no"].contains(next!.lowercased()) {
-                    try set(param, "true")
-                    index += 1
-                } else {
-                    guard let next else { throw AgentError.usage("--\(name) needs a value") }
-                    try set(param, next)
-                    index += 2
-                }
-            } else {
-                guard let param = positional.first else { throw AgentError.usage("unexpected \"\(word)\". Run `hq \(command.name) --help`") }
-                // A list takes every word left: `task show T-12 T-13`.
-                if param.list, let old = values[param.name] { values[param.name] = old + "," + word } else { values[param.name] = word }
-                if !param.list { positional.removeFirst() }
-                index += 1
-            }
-        }
-        // `--help` shows the usage: nothing is required.
-        if globals.contains(.help) || globals.contains(.shortHelp) { return Parsed(values: values, globals: globals) }
-        for param in command.params where param.required {
-            let shown = param.positional ? "<\(param.name)>" : "--\(param.name)"
-            guard let value = values[param.name] else { throw AgentError.usage("missing \(shown). Example: \(command.example)") }
-            if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                throw AgentError.usage("\(shown) is empty: check the variable you passed. Example: \(command.example)")
-            }
-        }
-        return Parsed(values: values, globals: globals)
-    }
-
-    /// `--project=HQ` → ("project", "HQ"); `--all` → ("all", nil); anything else isn't an option.
-    private static func option(_ word: String) -> (String, String?)? {
-        guard word.hasPrefix("--"), word.count > 2 else { return nil }
-        let body = word.dropFirst(2)
-        let name = body.prefix { $0 != "=" }
-        guard !name.isEmpty, name.allSatisfy({ $0.isLetter || $0 == "-" }) else { return nil }
-        return (String(name), name.count < body.count ? String(body.dropFirst(name.count + 1)) : nil)
     }
 
     // MARK: Help

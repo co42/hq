@@ -19,9 +19,9 @@ enum AgentCommands {
     ]
 
     /// The Claude session that runs a command: the CLI adds it from CLAUDE_CODE_SESSION_ID.
-    static let sessionArg = "_session"
+    static let sessionArg = CommandSpec.sessionArg
     /// The directory the CLI runs in.
-    static let cwdArg = "_cwd"
+    static let cwdArg = CommandSpec.cwdArg
 
     /// `--parent`: under another task, as its last subtask, or out to the top of the list it's in.
     static func moveUnder(_ id: Int, _ ref: String, _ model: AppModel) throws {

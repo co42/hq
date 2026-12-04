@@ -77,7 +77,7 @@ extension SelfTest {
     private static func parsed(_ row: CLIRow, _ argv: [String]) -> (Bool, String) {
         guard let command = AgentCommands.all.first(where: { $0.name == row.command }) else { return (false, "no command \(row.command)") }
         do {
-            let values = try AgentCLI.parse(argv, for: command).values
+            let values = try command.spec.parse(argv).values
             guard case .parsed(let want) = row.expect else { return (false, "parsed: \(values)") }
             return (want.allSatisfy { values[$0.key] == $0.value }, "\(values)")
         } catch {

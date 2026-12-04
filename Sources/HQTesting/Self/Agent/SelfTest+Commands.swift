@@ -7,14 +7,6 @@ extension SelfTest {
     // MARK: CLI
 
     static func cliChecks(_ model: AppModel) async {
-        if let add = AgentCommands.all.first(where: { $0.name == "task add" }) {
-            let dashed = try? AgentCLI.parse(["--not-mine: a title"], for: add).values
-            let ended = try? AgentCLI.parse(["--project", "HQ", "--", "--backlog"], for: add).values
-            let typed = Result { try AgentCLI.parse(["A title", "--type", "bug"], for: add) }
-            check("a title may start with --, a bare -- ends the options, and --type is unknown", dashed?["title"] == "--not-mine: a title"
-                  && ended?["title"] == "--backlog" && ended?["backlog"] == nil && (try? typed.get()) == nil,
-                  "\(String(describing: dashed)) \(String(describing: ended)) \(typed)")
-        }
         let session = "5e550000-0000-4000-8000-000000000001"
         // The session the calls run as: the sessions section's, or started here as it starts it.
         if model.session(session) == nil { hook("SessionStart", session, #","source":"startup""#) }
