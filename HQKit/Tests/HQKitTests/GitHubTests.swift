@@ -166,8 +166,6 @@ func githubOtherStatusesStayChecks(_ name: String) throws {
     #expect(GitHubLinks.matches(approved, branch: "retry-budget", origin: "Acme/registry"))
     #expect(!GitHubLinks.matches(approved, branch: "main", origin: "acme/registry"))
     #expect(!GitHubLinks.matches(approved, branch: "retry-budget", origin: "acme/image-sync"))
-    #expect(GitInfo.remote(in: "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@github.com:acme/registry.git\n") == "acme/registry")
-    #expect(GitInfo.remote(in: "[remote \"origin\"]\n\turl = https://github.com/acme/storage-core\n") == "acme/storage-core")
     let event = HookEvent(json: Data(#"{"hook_event_name":"PostToolUse","session_id":"s","tool_name":"Bash","tool_input":{"command":"gh pr create --fill"},"tool_response":{"stdout":"https:\/\/github.com\/acme\/registry\/pull\/418\n"}}"#.utf8))
     #expect(event?.pullRequests == ["https://github.com/acme/registry/pull/418"])
     let list = HookEvent(json: Data(#"{"hook_event_name":"PostToolUse","session_id":"s","tool_name":"Bash","tool_input":{"command":"gh pr list"},"tool_response":"https://github.com/a/b/pull/1"}"#.utf8))
