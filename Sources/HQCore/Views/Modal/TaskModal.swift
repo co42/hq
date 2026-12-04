@@ -394,3 +394,28 @@ struct SessionChip: View {
         .surface(radius: Radius.row)
     }
 }
+
+/// A task window's actions: Remind Me…, Copy, Focus its running session or Start Session…, then ⋯.
+struct TaskActions: View {
+    let id: Int
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.task(id) != nil {
+            RemindMeButton(route: .task(id))
+            CopyItemButton(route: .task(id))
+            if let session = model.byImportance(model.sessions(on: id)).first(where: \.isRunning), session.tty != nil {
+                Button("Focus") { model.open(session.id) }
+                    .mainButton()
+                    .help("Bring \(session.name)’s terminal forward")
+                    .uiTestAnchor("task-main-action")
+            } else {
+                Button("Start Session…") { model.beginStart(task: id, push: true) }
+                    .mainButton()
+                    .help("Start a Claude session on this task (⌥⌘Return)")
+                    .uiTestAnchor("task-main-action")
+            }
+            ModalMore(anchor: "task-more") { TaskMenu(ids: [id]) }
+        }
+    }
+}
