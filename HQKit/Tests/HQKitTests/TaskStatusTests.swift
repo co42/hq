@@ -44,6 +44,51 @@ func titleTags(_ text: String, _ title: String, _ tags: [String]) {
     #expect(TaskStatus.allCases.allSatisfy { !all.hides($0, openBelow: false) })
 }
 
+// MARK: A status change
+
+private func task(_ status: TaskStatus = .todo) -> TaskItem {
+    TaskItem(id: 1, title: "Retry budget", status: status, created: .distantPast, modified: .distantPast)
+}
+
+@Test func doneEndsBlockedAndKeepsItsFirstDate() {
+    let first = Date(timeIntervalSince1970: 1_000), later = Date(timeIntervalSince1970: 2_000)
+    var item = task(.doing)
+    item.blocked = true
+    item.blockedReason = "Waits on infra"
+    item.set(status: .done, now: first)
+    #expect(item.status == .done && item.done == first && item.doing == nil && !item.blocked && item.blockedReason == nil)
+    // Done again: nothing changes, its date stays.
+    item.set(status: .done, now: later)
+    #expect(item.done == first)
+    // A done date read from the note, its status not done yet: kept.
+    var read = task()
+    read.done = first
+    read.set(status: .done, now: later)
+    #expect(read.done == first)
+}
+
+@Test func doingTakesTheTimeAndLeavingDropsIt() {
+    let start = Date(timeIntervalSince1970: 1_000), later = Date(timeIntervalSince1970: 2_000)
+    var item = task(.backlog)
+    item.set(status: .doing, now: start)
+    #expect(item.doing == start && item.done == nil)
+    item.set(status: .doing, now: later)
+    #expect(item.doing == start)
+    item.set(status: .done, now: later)
+    #expect(item.doing == nil && item.done == later)
+    item.set(status: .backlog, now: later)
+    #expect(item.done == nil && item.doing == nil)
+}
+
+@Test func onlyDoneEndsBlocked() {
+    for status in [TaskStatus.backlog, .doing] {
+        var item = task()
+        item.blocked = true
+        item.set(status: status, now: .distantPast)
+        #expect(item.blocked, "\(status)")
+    }
+}
+
 // MARK: Note dates
 
 /// A date as notes write it reads back as its day and minute, in local time.

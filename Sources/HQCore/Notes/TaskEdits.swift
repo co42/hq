@@ -15,8 +15,7 @@ extension AppModel {
         var changes: [(old: TaskItem, fields: [TaskItem.Field])] = []
         var next = tasks
         for index in next.indices {
-            guard var edited = byID[next[index].id], let old = before[next[index].id] else { continue }
-            Self.stampDoing(&edited, was: old)
+            guard let edited = byID[next[index].id], let old = before[next[index].id] else { continue }
             var fields = TaskItem.noteFields.filter { $0.differs(old, edited) }
             guard !fields.isEmpty else { continue }
             // Parent and order are one place: Undo puts both.
@@ -39,15 +38,6 @@ extension AppModel {
                     tasks[change.old.id] = task
                 }
             }
-        }
-    }
-
-    /// A task moving to doing takes the time, unless the edit sets it (Undo); one leaving doing drops it (T-934).
-    nonisolated static func stampDoing(_ task: inout TaskItem, was old: TaskItem?) {
-        if task.status != .doing {
-            task.doing = nil
-        } else if old?.status != .doing, task.doing == old?.doing {
-            task.doing = .now
         }
     }
 

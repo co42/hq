@@ -24,6 +24,25 @@ extension SelfTest {
         model.setTitle(task.id, "Rotate keys #story")
         check("#story is a tag, not a type: the status stays (T-220)", model.task(task.id)?.tags.contains("story") == true && model.task(task.id)?.status == .doing
               && TaskStatus(parsing: "story") == nil, "\(String(describing: model.task(task.id)))")
+        // A status typed in a title follows the menus' rules (T-1059).
+        model.block(task.id, reason: "Waits on infra")
+        model.setTitle(task.id, "Rotate keys #done")
+        check("#done in a title unblocks the task, as Mark Done does",
+              model.task(task.id).map { $0.status == .done && $0.done != nil && !$0.blocked && $0.blockedReason == nil } == true,
+              "\(String(describing: model.task(task.id)))")
+        if let later = model.addTask(status: .backlog, title: "Later story"), let step = model.addSubtask(to: later.id, title: "Later step") {
+            model.setTitle(step.id, "Later step #doing")
+            check("#doing in a title takes its backlog parent to todo, as Move to Doing does",
+                  model.task(step.id)?.status == .doing && model.task(step.id)?.doing != nil && model.task(later.id)?.status == .todo,
+                  "\(String(describing: model.task(later.id)?.status))")
+            model.setStatus(later.id, .backlog)
+            let typed = model.addSubtask(to: later.id, title: "Now step #doing")
+            check("a new subtask typed #doing takes its backlog parent to todo", typed?.status == .doing && model.task(later.id)?.status == .todo,
+                  "\(String(describing: model.task(later.id)?.status))")
+            model.deleteTasks([later.id])
+        } else {
+            check("a backlog story with a step for the title checks", false)
+        }
         let completions = model.titleCompletions("do")
         check("completions after # list statuses first, then projects and tags", completions.first == "doing", "\(completions)")
         check("completions find projects by their dashed name", model.titleCompletions("mach").contains("Machine-Identities"), "\(model.titleCompletions("mach"))")

@@ -5,20 +5,18 @@ extension AppModel {
     /// One Undo step with what it takes along: a task turning doing takes its backlog parents to todo (T-471).
     func setStatus(_ id: Int, _ status: TaskStatus) {
         let action = status == .done ? "Mark Done" : "Move to \(status.title)"
-        guard task(id)?.status != status else { return }
-        changeTask(id, action) { task in
-            guard task.status != status else { return }
-            task.status = status
-            task.done = status == .done ? (task.done ?? .now) : nil
-            if status == .done {
-                task.blocked = false
-                task.blockedReason = nil
-            }
-        }
+        guard let was = task(id)?.status, was != status else { return }
+        changeTask(id, action) { $0.set(status: status) }
         reselectOnUndo([id], action)
-        guard status == .doing else { return }
+        backlogParentsFollow(id, was: was, action)
+    }
+
+    /// A task that turned doing takes its backlog parents to todo, in the same Undo step (T-471): from a menu, a key, a
+    /// title's `#doing` or a new task.
+    func backlogParentsFollow(_ id: Int, was: TaskStatus?, _ action: String) {
+        guard was != .doing, task(id)?.status == .doing else { return }
         for parent in TaskStatus.backlogAncestors(of: id, parent: { self.task($0)?.parent }, status: { self.task($0)?.status }) {
-            changeTask(parent, action) { $0.status = .todo }
+            changeTask(parent, action) { $0.set(status: .todo) }
         }
     }
 
