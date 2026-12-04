@@ -341,7 +341,7 @@ struct PRRow: View, Equatable {
 
     var body: some View {
         let _ = PerfCount.count("PR row body")
-        let waits = model.waitsForReview(item)
+        let standing = model.standing(item)
         let task = model.tasks(linking: item.url).first
         let details = model.prDetails(item)
         HStack(spacing: Space.sm) {
@@ -375,13 +375,13 @@ struct PRRow: View, Equatable {
                     HStack(spacing: Space.xs) {
                         ReminderMark(route: .github(item.url))
                         Text(item.title)
-                            .kitType(waits ? .titleStrong : .title)
+                            .kitType(standing.waits ? .titleStrong : .title)
                             .lineLimit(1)
                     }
                     PRByline(item: item, on: on, narrow: narrow, task: task?.key, fold: fold)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                StatePill(text: model.reviewText(item), tone: tone(waits: waits), seal: seal(waits: waits), sealAnchor: "seal:\(item.url)")
+                StatePill(text: standing.words, tone: Self.tone(standing.tone), seal: Self.seal(standing), sealAnchor: "seal:\(item.url)")
                     .help(details)
                     .frame(width: Metric.rowStatus, alignment: .trailing)
                     .uiTestAnchor("pill:\(item.url)")
@@ -414,22 +414,17 @@ struct PRRow: View, Equatable {
     }
 
     /// The review's seal before the pill's words, as on the PR's chip (T-945): an open PR the user wrote or reviews.
-    private func seal(waits: Bool) -> (icon: KitIcon, color: NSColor)? {
-        guard item.kind == .pullRequest, item.state == .open, item.mine || item.reviewRequested || item.reviewedByMe else { return nil }
-        return PRMark.seal(item, waits: waits)
+    private static func seal(_ standing: PRStanding) -> (icon: KitIcon, color: NSColor)? {
+        guard standing.item.state == .open, standing.role != .other else { return nil }
+        return PRMark.seal(standing.seal)
     }
 
-    /// The pill's color: orange while it waits for the user; on theirs, red for changes requested, green once approved.
-    private func tone(waits: Bool) -> StatePill.Tone {
-        if waits { return .needsYou }
-        if item.kind == .issue || !(item.mine || item.reviewRequested || item.reviewedByMe) { return .quiet }
-        guard item.mine, !item.reviewRequested, item.state != .draft, !model.isDismissed(item) else {
-            return item.myReview == .approved || item.review == .approved ? .done : .quiet
-        }
-        switch item.review {
-        case .changesRequested: return .failed
-        case .approved: return .done
-        case .required, .none: return .quiet
+    private static func tone(_ tone: PRStanding.Tone) -> StatePill.Tone {
+        switch tone {
+        case .needsYou: .needsYou
+        case .failed: .failed
+        case .done: .done
+        case .quiet: .quiet
         }
     }
 
