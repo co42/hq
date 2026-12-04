@@ -363,3 +363,20 @@ enum Ghostty {
         return answer
     }
 }
+
+extension AppModel {
+    /// Runs a Ghostty call; a missing Automation grant or an unreachable Ghostty shows the banner.
+    func ghostty(_ call: () throws -> Void) {
+        do {
+            try call()
+            if problem == .ghosttyAccess || problem == .ghosttyUnreachable { problem = nil }
+            setup.ghosttyAllowed = true
+        } catch Ghostty.Failure.notPermitted {
+            setup.ghosttyAllowed = false
+            problem = .ghosttyAccess
+        } catch {
+            problem = .ghosttyUnreachable
+            FileHandle.standardError.write(Data("HQ: Ghostty: \(error)\n".utf8))
+        }
+    }
+}
