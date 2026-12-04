@@ -224,6 +224,14 @@ enum AnimalArt {
         }
     }
 
+    /// The animals whose main color, which the background rule reads, isn't their main shape's: none, for the self-test.
+    static func mainsOffArt() -> [String] {
+        figures.compactMap { animal, figure in
+            let core = figure.shapes.filter { $0.opt.roles.contains(.core) }
+            return !core.isEmpty && core.allSatisfy({ $0.color == FaceArt.cg(animal.main) }) ? nil : "\(animal)"
+        }
+    }
+
     private static let mirror = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 40, ty: 0)
 
     private static func mirrored(_ shapes: [Shape]) -> [Shape] {
