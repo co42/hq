@@ -235,7 +235,8 @@ extension UITest {
     static func seedRoleNotes(_ model: AppModel, _ ui: Driver) async {
         guard let vault = model.vault else { return }
         try? FileManager.default.removeItem(at: vault.rolesDirectory)
-        SeedData.fill(model, now: .now)
+        model.roles = SeedData.roles(now: .now)
+        model.sortRoles()
         model.roles = model.roles.compactMap { try? vault.create($0) }
         await endUndoGroup(model)
         model.undoManager?.removeAllActions()

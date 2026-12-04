@@ -277,17 +277,21 @@ enum SeedData {
         }
         model.storyFilter = [13]
         model.shownDescriptions = [44]
-        // Roles: the two that ship with HQ, and one of the user's.
-        model.roles = RoleItem.defaults + [
+        model.roles = roles(now: now)
+        model.sortRoles()
+    }
+
+    /// The seed's roles: the two that ship with HQ, and one of the user's.
+    static func roles(now: Date) -> [RoleItem] {
+        RoleItem.defaults + [
             RoleItem(name: "Reviewer", color: .pink, line: "Reviews one pull request, never pushes.", text: """
                 You review one pull request; you never push to it.
 
                 - Read the whole diff and the task it closes before writing anything.
                 - Run its checks locally when CI can't tell.
                 - Leave one review: blocking points first, numbered, each with its fix.
-                """, modified: ago(2 * 1_440)),
+                """, modified: now.addingTimeInterval(-2 * 1_440 * 60)),
         ]
-        model.sortRoles()
     }
 
     /// 500 tasks in nests of up to three levels, and 30 sessions, for the performance check.

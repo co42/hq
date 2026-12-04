@@ -116,11 +116,6 @@ enum UITest {
             if verbose { print("  responder: \(window.firstResponder.map { String(describing: type(of: $0)) } ?? "none"), active: \(NSApp.isActive), key: \(window.isKeyWindow), front: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")") }
             let ui = Driver(window: window, model: model)
             WindowSweep.start()
-            SeedData.fill(model, now: .now)
-            // Seed tasks and files have no notes: each check makes its own in the test vault.
-            model.tasks = []
-            model.files = []
-            await ui.settle(0.5)
             // UITEST_ONLY=a,b runs those groups alone.
             // A drop on a task picks what it did before its menu: the grip's move a subtask, a carried task a link.
             OutlineCoordinator.pickDropChoice = { menu, moved in menu.items.first { $0.title.hasPrefix(moved ? "Add as Subtask" : "Link to") } }
