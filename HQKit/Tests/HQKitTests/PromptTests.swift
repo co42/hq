@@ -34,6 +34,13 @@ private var sizes: [String: Any] { ["question": "Which sizes?", "header": "Size"
     #expect(PendingPrompt(event: Data(#"{"hook_event_name":"PreToolUse","session_id":"s1","tool_name":"Bash"}"#.utf8)) == nil)
 }
 
+/// A question event with no question to ask is no prompt: the terminal asks it.
+@Test func questionsWithNothingToAskAreNoPrompt() throws {
+    #expect(PendingPrompt(event: try request("AskUserQuestion", ["questions": []])) == nil)
+    #expect(PendingPrompt(event: try request("AskUserQuestion", [:])) == nil)
+    #expect(PendingPrompt(event: try request("AskUserQuestion", ["questions": [["header": "Store", "options": [["label": "Redis"]]]]])) == nil)
+}
+
 @Test func answersEchoTheQuestionsWithLabelsNotesAndPreview() throws {
     let prompt = try #require(PendingPrompt(event: try request("AskUserQuestion", ["questions": [colors, sizes]])))
     let out = try decision(prompt.output(.answers([
@@ -58,6 +65,7 @@ private var sizes: [String: Any] { ["question": "Which sizes?", "header": "Size"
     #expect(input["annotations"] == nil)
     #expect(prompt.output(.answers([:])) == nil && prompt.output(.allow) == nil)
     #expect(try decision(prompt.output(.decline))["behavior"] as? String == "deny")
+    #expect(try decision(prompt.output(.decline))["message"] as? String == "The user declined to answer.")
 }
 
 @Test func planApprovesWithItsModeOrGoesBackWithFeedback() throws {
