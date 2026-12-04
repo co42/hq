@@ -64,7 +64,10 @@ extension UITest {
         await check("a drop into its own subtree is refused", refused.0 == [] && tree().parent(of: a) == nil)
         // A drag that ends outside the window leaves no drop target behind.
         coordinator.dragEnded()
-        await check("a cancelled drag leaves no row marked as a drop target", (0..<outline.numberOfRows).allSatisfy { !(outline.rowView(atRow: $0, makeIfNecessary: false)?.isTargetForDropOperation ?? false) })
+        // Judged on the row views there are: the refused target's must be one.
+        if require("the refused drop target's row view, on the page", ui.rowView(a1, in: outline)) != nil {
+            await check("a cancelled drag leaves no row marked as a drop target", (0..<outline.numberOfRows).allSatisfy { !(outline.rowView(atRow: $0, makeIfNecessary: false)?.isTargetForDropOperation ?? false) })
+        }
         model.showBacklog = false
     }
 }

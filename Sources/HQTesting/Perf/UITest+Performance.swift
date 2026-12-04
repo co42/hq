@@ -128,13 +128,19 @@ extension UITest {
         await ui.settle(0.5)
         model.shownDescriptions = []
         await ui.settle(0.8)
+        // The outline's first rows, out of view while the descriptions went.
+        scrollPage(to: outline.convert(NSPoint.zero, to: scroll.documentView).y)
+        await ui.settle(0.5)
+        var stale = 0, cards = 0
+        outline.enumerateAvailableRowViews { rowView, _ in
+            guard let cell = rowView.view(atColumn: 1) as? TaskCell else { return }
+            cards += 1
+            if cell.descriptionHost != nil { stale += 1 }
+        }
+        await check("rows out of view drop the descriptions that were hidden", cards > 0 && stale == 0, "\(stale) of \(cards) cards")
+        // The measures below run at the page's top, the outline's rows out of view, as their budgets were set.
         scrollPage(to: 0)
         await ui.settle(0.5)
-        var stale = 0
-        outline.enumerateAvailableRowViews { rowView, _ in
-            if let cell = rowView.view(atColumn: 1) as? TaskCell, cell.descriptionHost != nil { stale += 1 }
-        }
-        await check("rows out of view drop the descriptions that were hidden", stale == 0, "\(stale) rows")
 
         let search = await Stall.measure(["r", "re", "reg", "regi", "reg", "re", "r", ""].map { text in { model.search = text } })
         let folded = tops(model).filter { !model.taskTree.children(of: $0).isEmpty }.prefix(8)

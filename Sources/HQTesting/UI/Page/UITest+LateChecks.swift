@@ -40,16 +40,25 @@ extension UITest {
         }
         // As wide as the screen and back: every card's line stays at its card's left (once seen in its middle at full screen).
         func offCards() -> [String] {
-            var off: [String] = []
+            var off: [String] = [], seen = 0, views = 0
             outline.enumerateAvailableRowViews { _, row in
+                views += 1
                 guard let cell = outline.view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell, let superview = cell.superview else { return }
+                seen += 1
                 let shown = outline.convert(cell.frame, from: superview), wanted = outline.frameOfCell(atColumn: 1, row: row)
                 if abs(shown.minX - wanted.minX) > 1 || abs(shown.width - wanted.width) > 1 { off.append("row \(row): \(Int(shown.minX)) for \(Int(wanted.minX))") }
             }
-            return off
+            return seen == 0 ? ["no card in view (\(views) row views of \(outline.numberOfRows) rows, \(outline.visibleRect))"] : off
         }
+        // Cards to judge, a story's tray among them, in view.
+        let cards = [model.addTask(status: .todo, title: "A card"), model.addTask(status: .todo, title: "A story")].compactMap(\.self)
+        let step = cards.last.flatMap { model.addSubtask(to: $0.id, title: "Its step") }
+        await endUndoGroup(model)
+        await ui.settle(0.5)
+        ui.show(row: 0, in: outline)
+        await ui.settle(0.3)
         let original = ui.window.frame
-        if let screen = require("the window's screen", ui.window.screen?.visibleFrame) {
+        if require("a card and a story with its step to judge", cards.count == 2 ? step : nil) != nil, let screen = require("the window's screen", ui.window.screen?.visibleFrame) {
             ui.window.setFrame(NSRect(x: screen.minX, y: original.minY, width: screen.width, height: original.height), display: true, animate: true)
             await ui.settle(0.8)
             let wide = offCards()
@@ -59,6 +68,8 @@ extension UITest {
             await check("as wide as the screen and back, every card's line stays at its card's left", wide.isEmpty && back.isEmpty,
                   (wide + back).prefix(4).joined(separator: "; "))
         }
+        model.deleteTasks(cards.map(\.id) + [step?.id].compactMap(\.self))
+        await endUndoGroup(model)
         // Shift-Tab from Tasks to Pull Requests, far down the page, brings the selected row into view.
         if let scroll = require("the outline's scroll view", outline.enclosingScrollView) {
             scroll.contentView.scroll(to: NSPoint(x: 0, y: max((scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height, 0)))

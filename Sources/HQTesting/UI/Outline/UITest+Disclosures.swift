@@ -41,7 +41,9 @@ extension UITest {
         func disclosures() -> [NSView] {
             (ui.rowView(parent.id)?.subviews ?? []).filter { $0.identifier == NSOutlineView.disclosureButtonIdentifier && !$0.isHidden && !$0.frame.isEmpty }
         }
-        await check("no AppKit disclosure on a task's row", ui.row(parent.id) >= 0 && disclosures().isEmpty, "\(disclosures().count)")
+        if require("the parent's row view, on the page", ui.rowView(parent.id)) != nil {
+            await check("no AppKit disclosure on a task's row", disclosures().isEmpty, "\(disclosures().count)")
+        }
         model.indentTasks([parent.id])
         await endUndoGroup(model)
         await ui.settle(0.6)

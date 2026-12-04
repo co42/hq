@@ -55,8 +55,11 @@ extension UITest {
             await ui.key(key, .shift)
             await ui.key(then, flags, held: held)
             await ui.settle(0.8)
-            await check("\(kind) moved twice quickly (⇧\(key)) keeps its card and every other on its row", outline.brokenRows().isEmpty && model.selectedTasks == [id],
-                        "\(outline.brokenRows()) \(before) → \(tops(model)) \(state())")
+            // brokenRows judges the row views there are: an off-view row has none.
+            if require("the moved task's row view, on the page", ui.rowView(id, in: outline)) != nil {
+                await check("\(kind) moved twice quickly (⇧\(key)) keeps its card and every other on its row", outline.brokenRows().isEmpty && model.selectedTasks == [id],
+                            "\(outline.brokenRows()) \(before) → \(tops(model)) \(state())")
+            }
             await endUndoGroup(model)
             for _ in 0..<4 where shape() != base { await ui.undo() }
         }
