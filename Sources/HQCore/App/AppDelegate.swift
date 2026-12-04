@@ -168,8 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
         model.settleActivity()
-        model.saveSessionsNow()
-        model.waitForSessionSave()
+        model.storage.flush()
         model.flushNoteWrites()
         if let mainWindow { model.world.windowPlace.save(mainWindow) }
         Prefs.forget()

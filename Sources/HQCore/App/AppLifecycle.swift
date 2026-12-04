@@ -4,8 +4,8 @@ import HQKit
 /// Quitting, restarting and bringing HQ forward.
 extension AppModel {
     /// Before HQ quits: the editors' text by their rule, the open sheet closed, every prompt HQ holds handed to the next HQ
-    /// (its hook asks it again; the terminal's dialog stays up), and the notifications, seen marks and sessions changed in
-    /// the last second.
+    /// (its hook asks it again; the terminal's dialog stays up), and every file HQ writes a second after
+    /// a change (sessions, seen marks, reminders, the caches).
     func saveForQuit() {
         window?.makeFirstResponder(nil)
         editingDescription = nil
@@ -17,8 +17,7 @@ extension AppModel {
         closeModal()
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         saveNoticesNow()
-        saveAttentionNow()
-        saveSessionsNow()
+        storage.flush()
     }
 
     /// Restart HQ (T-336): it quits, and a small shell opens it again once this process is gone (giving up after a minute,

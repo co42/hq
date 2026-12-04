@@ -17,10 +17,8 @@ extension SelfTest {
         check("no hat's brim reaches an animal's eyes (T-903)", covered.isEmpty, "\(covered)")
         let offArt = AnimalArt.mainsOffArt()
         check("each animal's main color is its main shape's, for its background (T-1077)", offArt.isEmpty, "\(offArt)")
-        model.saveSessionsNow()
-        model.waitForSessionSave()
-        check("the sessions are saved off the main thread (T-683)", Storage.savedOnMain == false, String(describing: Storage.savedOnMain))
-        let stored = (try? Storage(url: Store.url))?.sessions() ?? []
+        model.storage.flush()
+        let stored = Storage().load().sessions
         check("a session's face salt survives a relaunch",
               open.allSatisfy { session in stored.first { $0.id == session.id }?.faceSalt == session.faceSalt } && !stored.isEmpty)
         // A new session's salt is the one set apart from the open faces (T-862); HQKit's AnimalFace and FaceTone tests hold the rules.

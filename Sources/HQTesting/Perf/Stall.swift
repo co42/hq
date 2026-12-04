@@ -48,7 +48,6 @@ final class Stall {
     }
 
     static func measure(_ steps: [() -> Void], gap: Double = 0.08) async -> Result {
-        await afterFirstPrune()
         let stall = Stall()
         TestRun.measuring = true
         defer { TestRun.measuring = false }
@@ -69,13 +68,6 @@ final class Stall {
         }
         timer.invalidate()
         return Result(steps: results, work: work)
-    }
-
-    /// Until the store's first prune, which refreshes the page: 1 s after launch in the UI test, 10 s in perf.sh's copies.
-    static func afterFirstPrune() async {
-        guard LaunchLog.times["pruned"] == nil else { return }
-        print("  perf: waiting for the store's first prune")
-        while LaunchLog.times["pruned"] == nil { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     private func tick() {

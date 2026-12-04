@@ -1,24 +1,5 @@
 import Foundation
 
-/// One field of an item: compared, and copied from another copy of the item. An edit's Undo puts back the fields
-/// it changed only, so it never reverts what a session or Obsidian changed since.
-public struct ItemField<Item> {
-    public let name: String
-    public let differs: (Item, Item) -> Bool
-    public let copy: (inout Item, Item) -> Void
-
-    public init<Value: Equatable>(_ name: String, _ path: WritableKeyPath<Item, Value>) {
-        self.name = name
-        differs = { $0[keyPath: path] != $1[keyPath: path] }
-        copy = { $0[keyPath: path] = $1[keyPath: path] }
-    }
-
-    /// `old`'s values of the fields `edited` changed, put back on `current`.
-    public static func undo(_ fields: [ItemField], from old: Item, into current: inout Item) {
-        for field in fields { field.copy(&current, old) }
-    }
-}
-
 /// A task note: <vault>/hq/tasks/T-<n>.md.
 public struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     public var id: Int
@@ -100,15 +81,10 @@ public struct TaskItem: Identifiable, Hashable, Sendable, Codable {
 
     public var searchText: String { "\(key) \(title) \(tags.map { "#\($0)" }.joined(separator: " ")) \(project ?? "")" }
 
-    /// Everything hq writes back: all but the file's own dates.
-    public func sameNote(as other: TaskItem) -> Bool {
-        !Self.noteFields.contains { $0.differs(self, other) }
-    }
-
     public typealias Field = ItemField<TaskItem>
     /// Every stored field but the id, the note's path and its dates. Undo puts back only the fields an edit changed,
     /// so it never reverts what a session wrote since; the self-test holds this list to the type's fields.
-    public static var noteFields: [Field] {
+    public static var editFields: [Field] {
         [Field("title", \.title), Field("status", \.status), Field("project", \.project),
          Field("tags", \.tags), Field("parent", \.parent), Field("order", \.order),
          Field("done", \.done), Field("doing", \.doing),
@@ -121,6 +97,12 @@ public struct TaskItem: Identifiable, Hashable, Sendable, Codable {
     public static func key(_ text: String) -> Int? {
         Int(text.trimmingCharacters(in: .whitespaces).uppercased().replacingOccurrences(of: "T-", with: ""))
     }
+}
+
+extension TaskItem: Editable {
+    /// A place is its parent and order: Undo puts both.
+    public static var fieldGroups: [Set<String>] { [["parent", "order"]] }
+    public mutating func edited() { modified = .now }
 }
 
 extension TaskItem {

@@ -418,17 +418,13 @@ extension AppModel {
     private func moveProject(_ old: String, to new: String?, action: String) {
         let oldKey = Self.projectKey(old), newKey = new.map(Self.projectKey)
         let named = { (project: String?) in project.map(Self.projectKey) == oldKey }
-        editTasks(action) { tasks in
-            for id in Array(tasks.keys) where named(tasks[id]?.project) { tasks[id]?.project = new }
-        }
-        for file in files where named(file.project) { setFileLabels(file.id, project: .some(new)) }
-        for artifact in artifacts where named(artifact.project) { setArtifactLabels(artifact.id, project: .some(new)) }
-        let before = (sessions: sessions, links: projectLinks, colors: labelColors, filter: projectFilter)
-        var after = sessions
-        for index in after.indices where named(after[index].project) { after[index].project = new }
-        if after != sessions { sessions = after }
-        let reminders = Set(notices.filter { named($0.project) }.map(\.id))
-        if !reminders.isEmpty { notices = Self.setProject(new, of: reminders, in: notices) }
+        // Every item that names it, one Undo step that puts back their project only.
+        renameProject(in: \.tasks, \.project, action, to: new, where: named)
+        renameProject(in: \.files, \.project, action, to: new, where: named)
+        renameProject(in: \.artifacts, \.project, action, to: new, where: named)
+        renameProject(in: \.sessions, \.project, action, to: new, where: named)
+        renameProject(in: \.notices, \.project, action, to: new, where: named)
+        let before = (links: projectLinks, colors: labelColors, filter: projectFilter)
         // Its folders and repositories join the project it becomes; deleted, they go.
         var links = projectLinks
         let moved = links.removeValue(forKey: oldKey)
@@ -447,8 +443,6 @@ extension AppModel {
         projectFilter = (newKey.map { projectFilter.renamed(oldKey, to: $0) } ?? projectFilter).normalized(among: projectFilterKeys)
         let change = moveArchived(oldKey, to: new)
         registerUndo(action) { model in
-            model.sessions = before.sessions
-            if !reminders.isEmpty { model.notices = Self.setProject(old, of: reminders, in: model.notices) }
             model.projectLinks = before.links
             model.labelColors = before.colors
             model.projectFilter = before.filter
@@ -457,11 +451,10 @@ extension AppModel {
         undoManager?.setActionName(action)
     }
 
-    private static func setProject(_ project: String?, of ids: Set<Notice.ID>, in notices: [Notice]) -> [Notice] {
-        notices.map { notice in
-            var notice = notice
-            if ids.contains(notice.id) { notice.project = project }
-            return notice
+    private func renameProject<Item: Editable>(in list: ReferenceWritableKeyPath<AppModel, [Item]>, _ project: WritableKeyPath<Item, String?>,
+                                               _ action: String, to new: String?, where named: (String?) -> Bool) {
+        edit(list, action) { items in
+            for id in Array(items.keys) where named(items[id]?[keyPath: project]) { items[id]?[keyPath: project] = new }
         }
     }
 
@@ -495,15 +488,9 @@ extension AppModel {
 extension AppModel {
     /// A session's own project (Session › Project ▸, `hq session new --project`); nil: its team's tasks and folder say. One Undo.
     func setSessionProject(_ id: String, _ project: String?) {
-        guard var item = session(id) else { return }
-        let old = item.project, name = project?.trimmingCharacters(in: .whitespaces)
-        item.project = name?.isEmpty == false ? name : nil
-        guard item.project != old else { return }
-        put(item)
-        registerUndo("Set Project") { model in
-            guard var back = model.session(id) else { return }
-            back.project = old
-            model.put(back)
+        changeSession(id, "Set Project") { item in
+            let name = project?.trimmingCharacters(in: .whitespaces)
+            item.project = name?.isEmpty == false ? name : nil
         }
     }
 }

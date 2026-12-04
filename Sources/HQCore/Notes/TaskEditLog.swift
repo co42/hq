@@ -89,7 +89,7 @@ final class TaskEditLog {
         let new = Dictionary(after.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let changes = Set(old.keys).union(new.keys).sorted().compactMap { id -> TaskEdit.Change? in
             let was = old[id], now = new[id]
-            if let was, let now, was.sameNote(as: now) { return nil }
+            if let was, let now, was.sameFields(as: now) { return nil }
             return TaskEdit.Change(id: id, before: was, after: now)
         }
         guard !changes.isEmpty else { return }

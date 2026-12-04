@@ -1,59 +1,81 @@
 import Foundation
 import HQKit
+import SwiftData
 @testable import HQCore
 
-/// T-485: a session is stored once, whatever happens to a read; duplicates already stored go at launch.
+/// HQ's store: sessions, artifacts and seen marks as JSON files, read back as they were; one that doesn't read goes aside;
+/// v21's SwiftData store imported once.
 extension SelfTest {
     static func storageChecks() {
-        let url = Store.url.deletingLastPathComponent().appending(path: "selftest-duplicates.store")
-        for suffix in ["", "-shm", "-wal"] { try? FileManager.default.removeItem(atPath: url.path + suffix) }
-        guard let storage = try? Storage(url: url) else { return check("a second store opens for the storage checks", false) }
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "hq-selftest-store-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: dir) }
         let now = Date.now
-        let items = (0..<3).map { index in
+        let sessions = (0..<3).map { index in
             SessionItem(id: "5eed0485-0000-4000-8000-00000000000\(index)", customName: "Stored \(index)",
-                        live: SessionLive(status: SessionStatus(state: .idle, since: now)), cwd: "~/code", repo: "repo", branch: "main", started: now)
+                        live: SessionLive(status: SessionStatus(state: index == 0 ? .waiting(.plan) : .idle, since: now), question: "Go?"),
+                        cwd: "~/code", repo: "repo", branch: "main", started: now, faceSalt: 7, links: ["https://github.com/acme/repo/pull/1"],
+                        parent: index == 2 ? "5eed0485-0000-4000-8000-000000000000" : nil, project: "Registry")
         }
-        _ = storage.sessions()
-        storage.save(items)
+        let artifacts = [ArtifactItem(id: URL(string: "https://claude.ai/artifact/1")!, title: "Plan", published: now, tasks: [12], pinned: true)]
+        let seen: [SeenKey: Date] = [.read("https://github.com/acme/repo/pull/1"): now]
+        let storage = Storage(directory: dir)
+        let missing = dir.appending(path: "no-store")
+        check("a new store loads empty", storage.load(importing: missing).sessions.isEmpty)
+        storage.save(sessions: sessions, artifacts: artifacts, seen: seen)
+        storage.flush()
+        let loaded = Storage(directory: dir).load(importing: missing)
+        check("sessions, artifacts and seen marks read back as they were saved", loaded.sessions == sessions && loaded.artifacts == artifacts
+              && loaded.seen == seen && loaded.aside.isEmpty, "\(loaded.sessions.count) sessions, \(loaded.artifacts.count) artifacts, \(loaded.seen.count) marks")
 
-        AppLog.expected += ["couldn't read SessionRecord", "couldn't read SessionRecord"]
-        Storage.failReads = true
-        storage.save(items)
-        storage.save(items + items)
-        Storage.failReads = false
-        check("a save after a failed read stores no session again", storage.rows(SessionRecord.self) == 3,
-              "\(storage.rows(SessionRecord.self)) rows for 3 sessions")
-
-        storage.save(items + items)
-        check("a list that holds a session twice stores it once", storage.rows(SessionRecord.self) == 3,
-              "\(storage.rows(SessionRecord.self)) rows")
-
-        // Rows already doubled, the newer copy second: a relaunch keeps one of each, the newest.
-        var newer = items[0]
-        newer.status.lastActivity = now.addingTimeInterval(60)
-        newer.customName = "Stored 0, newer"
-        storage.container.mainContext.insert(SessionRecord(newer))
-        storage.container.mainContext.insert(SessionRecord(items[1]))
-        try? storage.container.mainContext.save()
-        AppLog.expected.append("removed 2 duplicate SessionRecord rows at launch")
-        guard let reopened = try? Storage(url: url) else { return check("the doubled store opens again", false) }
-        let loaded = reopened.sessions()
-        check("a relaunch removes a store's duplicate sessions, the newest kept",
-              loaded.count == 3 && Set(loaded.map(\.id)).count == 3 && reopened.rows(SessionRecord.self) == 3
-              && loaded.first { $0.id == newer.id }?.customName == newer.customName && AppLog.expected.isEmpty,
-              "\(loaded.count) loaded, \(reopened.rows(SessionRecord.self)) rows, \(AppLog.expected)")
-        reopened.save(loaded)
-        check("and its next save keeps one row each", reopened.rows(SessionRecord.self) == 3)
-
-        // The store's change history goes once old: it held 4.57 million rows on 2026-11-16.
-        let before = reopened.historyCount()
-        let kept = Storage.pruneHistory(reopened.container, before: .now.addingTimeInterval(-3600))
-        let midway = reopened.historyCount()
-        let pruned = Storage.pruneHistory(reopened.container, before: .now.addingTimeInterval(1))
-        check("pruning keeps the last hour's history, then drops what's older", before > 0 && kept == nil && midway == before
-              && pruned == nil && reopened.historyCount() == 0, "\(before), \(midway), \(reopened.historyCount()): \(pruned ?? "")")
+        try? Data("{".utf8).write(to: dir.appending(path: "sessions.json"))
+        AppLog.expected.append("moved sessions.json aside")
+        let broken = Storage(directory: dir).load(importing: missing)
+        check("a file that doesn't read goes aside, the others still read", broken.sessions.isEmpty && broken.artifacts == artifacts
+              && broken.aside.count == 1 && broken.aside.allSatisfy { FileManager.default.fileExists(atPath: $0) }, "\(broken.aside)")
+        importChecks(now)
         logChecks()
     }
+
+    /// v21's store, a session in two rows: imported once, the newer row kept, the store left as it was.
+    private static func importChecks(_ now: Date) {
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "hq-selftest-import-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let store = dir.appending(path: "HQ.store")
+        do {
+            let container = try ModelContainer(for: SessionRecord.self, ArtifactRecord.self, SeenRecord.self, configurations: ModelConfiguration(url: store))
+            let context = ModelContext(container)
+            for (index, name) in ["Old", "New", "Other"].enumerated() {
+                let record = SessionRecord(sessionID: index == 2 ? "5eed0485-0000-4000-8000-0000000000ff" : "5eed0485-0000-4000-8000-0000000000ee")
+                record.customName = name
+                record.lastActivity = now.addingTimeInterval(Double(index) * 60)
+                record.stateKey = index == 2 ? "ended" : "idle"
+                context.insert(record)
+            }
+            let artifact = ArtifactRecord(url: "https://claude.ai/artifact/2")
+            artifact.title = "Imported"
+            context.insert(artifact)
+            context.insert(SeenRecord(key: "read:https://github.com/acme/repo/pull/2", seenAt: now))
+            context.insert(SeenRecord(key: "review:gone", seenAt: now))
+            try context.save()
+        } catch {
+            return check("a v21 store is made for the import", false, "\(error)")
+        }
+        AppLog.expected.append("imported 2 sessions")
+        let imported = Storage(directory: dir).load(importing: store)
+        let ended = imported.sessions.first { $0.id.hasSuffix("ff") }
+        check("v21's store is imported: one session per id, the newer row, an ended one closed, its artifacts and marks",
+              imported.sessions.count == 2 && imported.sessions.first { $0.id.hasSuffix("ee") }?.customName == "New" && ended?.closedAt != nil
+              && imported.artifacts.map(\.title) == ["Imported"] && imported.seen.keys.map(\.rawValue) == ["read:https://github.com/acme/repo/pull/2"],
+              "\(imported.sessions.map { $0.customName ?? "" }), \(imported.artifacts.count), \(imported.seen.keys.map(\.rawValue))")
+        check("and written to the files at once, the store left in place", FileManager.default.fileExists(atPath: dir.appending(path: "sessions.json").path)
+              && FileManager.default.fileExists(atPath: store.path))
+        let files = Storage(directory: dir)
+        files.save(sessions: [])
+        files.flush()
+        check("the next launch reads the files, not the store", Storage(directory: dir).load(importing: store).sessions.isEmpty)
+    }
+
 
     /// HQ's logs stay small: a line repeated is written once with its count, and a log past its cap keeps its newest half (T-512).
     private static func logChecks() {
@@ -75,16 +97,16 @@ extension SelfTest {
 }
 
 extension SelfTest {
-    /// A store written by an older HQ (folders, archived sessions) opens, with its sessions.
+    /// A v21 store (HQ_OLD_STORE, a copy of the user's) imports, with its sessions, artifacts and seen marks.
     static func oldStore() {
         guard let path = ProcessInfo.processInfo.environment["HQ_OLD_STORE"], !path.isEmpty else { return }
-        do {
-            let storage = try Storage(url: URL(fileURLWithPath: path))
-            let sessions = storage.sessions()
-            check("an older store opens with its sessions", !sessions.isEmpty, "\(sessions.count) sessions")
-            check("its ended sessions are closed", sessions.filter { $0.status.state == .ended }.allSatisfy { $0.closedAt != nil })
-        } catch {
-            check("an older store opens with its sessions", false, "\(error)")
+        switch StoreImport.read(URL(fileURLWithPath: path)) {
+        case .success(let old):
+            check("an older store imports with its sessions", !old.sessions.isEmpty,
+                  "\(old.sessions.count) sessions, \(old.artifacts.count) artifacts, \(old.seen.count) seen marks")
+            check("its ended sessions are closed", old.sessions.filter { $0.status.state == .ended }.allSatisfy { $0.closedAt != nil })
+        case .failure(let error):
+            check("an older store imports with its sessions", false, "\(error)")
         }
     }
 }

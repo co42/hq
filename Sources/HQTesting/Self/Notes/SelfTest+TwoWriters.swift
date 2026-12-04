@@ -72,8 +72,8 @@ extension SelfTest {
               && model.editingDescription == nil && FileManager.default.fileExists(atPath: noticesFile.path), model.task(other.id)?.body ?? "-")
         let fields = Set(Mirror(reflecting: other).children.compactMap(\.label))
         let notWritten: Set<String> = ["id", "created", "modified", "path"]
-        check("Undo knows every field of a task note", fields.subtracting(notWritten) == Set(TaskItem.noteFields.map(\.name)),
-              "\(fields.symmetricDifference(TaskItem.noteFields.map(\.name)).subtracting(notWritten))")
+        check("Undo knows every field of a task note", fields.subtracting(notWritten) == Set(TaskItem.editFields.map(\.name)),
+              "\(fields.symmetricDifference(TaskItem.editFields.map(\.name)).subtracting(notWritten))")
         model.deleteTasks([task.id, other.id])
 
         // reminders.json: a row a newer build wrote costs that row only; a field added later never empties the file.

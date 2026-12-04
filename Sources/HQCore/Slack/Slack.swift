@@ -3,9 +3,15 @@ import HQKit
 import Security
 
 /// Who a Slack token is for: Settings › Slack shows it.
-struct SlackAccount: Codable, Hashable {
+nonisolated struct SlackAccount: Codable, Hashable, Sendable {
     var user: String
     var team: String
+}
+
+/// What slack.json keeps: the account, and the messages links show, read once each.
+nonisolated struct SlackCache: Codable, Sendable {
+    var account: SlackAccount?
+    var messages: [String: SlackMessage]
 }
 
 /// The Slack user token (Settings › Slack), in the Keychain.
@@ -82,7 +88,7 @@ final class SlackService {
     init(model: AppModel) {
         self.model = model
         guard case .live = model.world.slack else { return }
-        let cache = Self.loadCache()
+        let cache = model.storage.slack.read().value
         model.slackMessages = cache?.messages ?? [:]
         model.slackAccount = cache?.account
         token = model.world.slackToken.load()
@@ -209,22 +215,9 @@ final class SlackService {
 
     // MARK: Cache
 
-    private struct Cache: Codable {
-        var account: SlackAccount?
-        var messages: [String: SlackMessage]
-    }
-
-    private static var cacheURL: URL { Store.directory.appending(path: "slack.json") }
-
-    private static func loadCache() -> Cache? {
-        guard let data = try? Data(contentsOf: cacheURL) else { return nil } // io: ok HQ's own cache, once at launch
-        return try? JSONDecoder().decode(Cache.self, from: data)
-    }
-
     private func saveCache() {
-        guard let model, case .live = model.world.slack,
-              let data = try? JSONEncoder().encode(Cache(account: model.slackAccount, messages: model.slackMessages)) else { return }
-        try? data.write(to: Self.cacheURL, options: .atomic)
+        guard let model, case .live = model.world.slack else { return }
+        model.storage.slack.save(SlackCache(account: model.slackAccount, messages: model.slackMessages))
     }
 }
 

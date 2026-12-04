@@ -15,13 +15,13 @@ vault=/tmp/HQ-launch${HQ_RUN:+-$HQ_RUN}-vault
 log=/tmp/HQ-launch${HQ_RUN:+-$HQ_RUN}.log
 notes="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Notes"
 rm -f $store $store-shm $store-wal $store.sock $log
-rm -rf $vault && mkdir -p $vault
+rm -rf $vault $store.d && mkdir -p $vault
 env=(--env APP_STORE=$store --env HQ_VAULT=$vault --env HQ_GITHUB=fixtures --env HQ_LAUNCH_LOG=1)
 if [[ ${PERF_SEED:-0} == 1 ]]; then
   mkdir -p $vault/hq/tasks $vault/hq/files
   env+=(--env APP_SEED=1)
 else
-  sqlite3 "$HOME/Library/Application Support/HQ/HQ.store" ".backup $store"
+  copy_store $store
   cp -R "$notes/hq" $vault/
 fi
 before=(${(f)"$(pgrep -f "$app/Contents/MacOS/HQ")"})

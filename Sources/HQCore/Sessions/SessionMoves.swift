@@ -39,17 +39,14 @@ extension AppModel {
         return true
     }
 
-    /// Each session to its parent and order, one Undo step that puts back every one it touched.
+    /// Each session to its parent and order, one Undo step.
     private func move(to spots: [SessionItem.ID: SessionTree.Spot], name: String) {
-        var old: [SessionItem.ID: SessionTree.Spot] = [:]
-        for (id, spot) in spots {
-            guard var item = session(id) else { continue }
-            old[id] = SessionTree.Spot(parent: item.parent, order: item.order)
-            item.parent = spot.parent
-            item.order = spot.order
-            put(item)
+        edit(\.sessions, name) { sessions in
+            for (id, spot) in spots {
+                sessions[id]?.parent = spot.parent
+                sessions[id]?.order = spot.order
+            }
         }
-        registerUndo(name) { $0.move(to: old, name: name) }
     }
 
     /// Its siblings as the page shows them: the cards (those the search leaves), or its parent's shown sessions.

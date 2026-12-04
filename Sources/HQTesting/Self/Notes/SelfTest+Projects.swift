@@ -188,6 +188,7 @@ extension SelfTest {
         check("one Undo puts the name back everywhere", cdn.allSatisfy { model.task($0)?.project == "CDN" } && model.links(of: "CDN").folders.count == 2
               && model.labelColor(.project, "CDN") == .teal && model.projectFilter == .hiding([AppModel.projectKey("CDN")])
               && model.notices.first { $0.id == reminder }?.project == "CDN")
+        await renameKeepsNewSessions(model, undo)
         await undoStep(model)
         model.renameProject("CDN", to: "registry")
         check("a name in use merges into that project, its folders joining", cdn.allSatisfy { model.task($0)?.project == "Registry" }
@@ -236,6 +237,36 @@ extension SelfTest {
               && model.notices.first { $0.id == scratch }?.project == "Home")
         model.notices.removeAll { $0.id == scratch }
         model.setProject(task, "CDN")
+    }
+
+    /// Undo of a rename puts back the sessions' project only: a session started since stays, and what its hooks changed (T-1058).
+    private static func renameKeepsNewSessions(_ model: AppModel, _ undo: UndoManager) async {
+        guard let session = require("a root session", model.gridSessions.first { $0.parent == nil }) else { return }
+        let fresh = "t1058-\(UUID().uuidString.prefix(8).lowercased())"
+        defer { model.sessions.removeAll { $0.id == fresh } }
+        let (project, title) = (session.project, session.title)
+        defer {
+            if var back = model.session(session.id) {
+                back.project = project
+                back.title = title
+                model.put(back)
+            }
+        }
+        model.setSessionProject(session.id, "CDN")
+        await undoStep(model)
+        model.renameProject("CDN", to: "Edge")
+        check("Rename gives a session's own project the new name", model.session(session.id)?.project == "Edge")
+        await undoStep(model)
+        hook("SessionStart", fresh, #","source":"startup""#)
+        if var item = model.session(session.id) {
+            item.title = "Titled since the rename"
+            model.put(item)
+        }
+        undo.undo()
+        await undoStep(model)
+        check("Undo of a rename keeps a session started since", model.session(fresh) != nil)
+        check("and what a session's hooks changed since, its project back", model.session(session.id)?.title == "Titled since the rename"
+              && model.session(session.id)?.project == "CDN", "\(String(describing: model.session(session.id)?.title)) \(String(describing: model.session(session.id)?.project))")
     }
 }
 
