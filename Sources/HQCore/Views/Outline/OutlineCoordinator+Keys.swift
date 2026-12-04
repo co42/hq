@@ -62,7 +62,7 @@ extension OutlineCoordinator {
         case (KeyCode.left, []), (KeyCode.left, .option): foldLeft(ids, deep: flags == .option)
         case (KeyCode.right, []), (KeyCode.right, .option): foldRight(ids, deep: flags == .option)
         case (KeyCode.space, []): run(.open, on: ids, focused: focused)
-        // Escape goes back to one task, then unselects: nothing stays dimmed.
+        // Escape goes back to one task, then unselects.
         case (KeyCode.escape, []): if focus != nil { backToOne() } else { outline?.deselectAll(nil) }
         case (KeyCode.delete, []), (KeyCode.forwardDelete, []): run(.delete, on: ids, focused: focused)
         // B blocks or unblocks, ⇧B asks what blocks it, A what it comes after: by the letter, whatever the layout.

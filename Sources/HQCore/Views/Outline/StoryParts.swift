@@ -62,7 +62,7 @@ struct HoldPicker: View {
                     .uiTestAnchors()
                 }
                 .frame(height: Metric.linkPicker)
-                Text(kind == .after ? "Nothing moves: the arrow shows when one of the two is selected." : "It lets go on its own once that task is done.")
+                Text(kind == .after ? "Nothing moves: the task's window lists what it comes after." : "It lets go on its own once that task is done.")
                     .kitType(.meta).foregroundStyle(.secondary)
             }
         }

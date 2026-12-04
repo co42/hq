@@ -65,7 +65,7 @@ extension TaskOutlineView {
             if abs(rowView.frame.minY - rect.minY) > 0.5 || abs(rowView.frame.height - rect.height) > 0.5 {
                 broken.append(String(format: "T-%d at y %.1f h %.1f, not %.1f h %.1f", id, rowView.frame.minY, rowView.frame.height, rect.minY, rect.height))
             }
-            if rowView.isHidden || rowView.alphaValue < Motion.dimmedOpacity - 0.01 { broken.append("T-\(id) row hidden or faded (\(rowView.alphaValue))") }
+            if rowView.isHidden || rowView.alphaValue < 0.99 { broken.append("T-\(id) row hidden or faded (\(rowView.alphaValue))") }
             guard let cell = rowView.view(atColumn: 1) as? TaskCell else { return broken.append("T-\(id) no card cell") }
             if cell.id != id { broken.append("T-\(id) card shows T-\(cell.id ?? 0)") }
             if cell.isHiddenOrHasHiddenAncestor || cell.alphaValue < 0.99 { broken.append("T-\(id) card hidden (\(cell.alphaValue))") }

@@ -79,7 +79,7 @@ final class TaskOutlineView: NSTableView {
     /// The cards as drawn, for the UI test.
     var cardShapes: [CardShape] { cards.shapes }
 
-    /// The selection's ring and the fade follow the window becoming key or not.
+    /// The selection's ring follows the window becoming key or not.
     private var keyObservers: [NSObjectProtocol] = []
 
     override func viewDidMoveToWindow() {
@@ -131,11 +131,9 @@ final class TaskOutlineView: NSTableView {
         let animated = cardsMove
         if cards.frame != bounds { cards.frame = bounds }
         if subviews.first !== cards { addSubview(cards, positioned: .below, relativeTo: nil) }
-        let lit = coordinator?.lit()
-        self.lit = lit
-        cards.show(storyShapes(lit: lit), animated: animated)
+        cards.show(storyShapes(), animated: animated)
         probeStories()
-        // Each row's selection fills its card; unrelated rows fade with their cards.
+        // Each row's selection fills its card.
         // A row's cells come from its row view: asking the outline for a row mid-move throws (T-372, a task moved by keys).
         enumerateAvailableRowViews { rowView, row in
             guard let rowView = rowView as? OutlineRowView else { return }
@@ -145,13 +143,6 @@ final class TaskOutlineView: NSTableView {
                 return
             }
             let task = coordinator?.task(atRow: row)
-            let alpha: CGFloat = task.map { lit?.contains($0) == false } == true ? Motion.dimmedOpacity : 1
-            if rowView.alphaValue != alpha {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = Motion.appearSeconds
-                    rowView.animator().alphaValue = alpha
-                }
-            }
             let card = cardFrame(ofRow: row).map { rowView.convert($0, from: self) }
             if rowView.card != card { rowView.card = card }
             // The task the keys act on, unselected: the hover fill, no ring (2026-11-20, T-708).
@@ -177,9 +168,6 @@ final class TaskOutlineView: NSTableView {
         for row in untrackedRowViews { row.removeFromSuperview() }
     }
 
-    /// The tasks the selection lights, as the cards were last placed: a row made while scrolling fades as its card.
-    private(set) var lit: Set<Int>?
-
     /// The rows have the keyboard: a selected card's ring is the accent.
     var hasKeyboard: Bool {
         guard let window, window.isKeyWindow || TestRun.keyWindow else { return false }
@@ -196,8 +184,7 @@ final class TaskOutlineView: NSTableView {
     }
 
     /// A block's tray, then a card for each task but a block's header, bare on its tray.
-    /// `lit`: the tasks related to the selected ones; the others fade (nil: nothing selected).
-    private func storyShapes(lit: Set<Int>?) -> [CardShape] {
+    private func storyShapes() -> [CardShape] {
         guard let coordinator else { return [] }
         let selected = Set(selectedRowIndexes)
         let keyboard = hasKeyboard
@@ -224,11 +211,11 @@ final class TaskOutlineView: NSTableView {
                     inner = coordinator.model.taskTree.parent(of: block)
                 }
                 let tray = NSRect(x: edges.left, y: card.minY, width: max(cardsRight - edges.left - edges.right, 0), height: bottom - card.minY)
-                trays.append(CardShape(rect: tray, radius: top ? Radius.card : Radius.row + 2, kind: .tray, key: "tray:\(id)", onPage: top))
+                trays.append(CardShape(rect: tray, radius: top ? Radius.card : Radius.row + 2, kind: .tray, key: "tray:\(id)"))
                 // A block's header, a story's too, sits bare on its tray (T-991); a ring takes its part of the tray, all of it folded.
                 guard let ring else { continue }
                 let head = NSRect(x: tray.minX, y: tray.minY, width: tray.width, height: (last == row ? tray.maxY : card.maxY) - tray.minY)
-                cards.append(CardShape(rect: head.insetBy(dx: 2, dy: 2), radius: (top ? Radius.card : Radius.row + 2) - 2, kind: .flat, ring: ring, key: "card:\(id)"))
+                cards.append(CardShape(rect: head.insetBy(dx: 2, dy: 2), radius: (top ? Radius.card : Radius.row + 2) - 2, kind: .ring, ring: ring, key: "card:\(id)"))
             } else {
                 cards.append(CardShape(rect: card, radius: coordinator.isBig(id) ? Radius.row + 4 : Radius.row, kind: flat ? .flat : .card, ring: ring,
                                        key: "card:\(id)"))

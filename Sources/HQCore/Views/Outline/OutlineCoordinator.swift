@@ -62,26 +62,6 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     /// The longest key among the tasks: the width of every card's key column.
     var longestKey: String { "T-\(model.tasks.lazy.map(\.id).max() ?? 0)" }
 
-    /// While a task is selected: it, its parents and subtasks, what blocks it and what it blocks, what it comes after and
-    /// what comes after it; the rest fades. Nil, nothing fades, unless it has such a link and the outline has the keyboard
-    /// in the key window: the fade shows those links and nothing else (2026-11-11).
-    func lit() -> Set<Int>? {
-        let selected = selectedIDs
-        guard !selected.isEmpty, outline?.hasKeyboard == true else { return nil }
-        var linked = false
-        let tree = model.taskTree
-        let flow = model.taskFlow
-        var lit = Set<Int>()
-        for id in selected {
-            lit.formUnion(tree.subtree(of: id))
-            lit.formUnion(tree.ancestors(of: id))
-            guard let task = model.task(id) else { continue }
-            let links = task.blockedBy + task.after + flow.dependents(of: id, .blockedBy) + flow.dependents(of: id, .after)
-            if !links.isEmpty { linked = true }
-            lit.formUnion(links)
-        }
-        return linked ? lit : nil
-    }
     /// Headers, the filter bar and empty lines: kept, so scrolling back to them doesn't rebuild their SwiftUI views.
     var hostCells: [OutlineRow: HostCell] = [:]
     /// Description heights by task, for the current width and text.
