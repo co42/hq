@@ -110,8 +110,8 @@ struct KitGallery: View {
             }
             section("Face slots") {
                 HStack(spacing: Space.xl) {
-                    FaceSlot(session: nil)
-                    FaceSlot(session: sessions.first)
+                    EmptyFaceSlot()
+                    if let first = sessions.first { SessionFace(first, size: Metric.faceRow) }
                 }
             }
             section("Pull request rows") {

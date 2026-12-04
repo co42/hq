@@ -130,9 +130,8 @@ tools/          snapshots, tests and lints
 | Model self-test | `tools/selftest.sh` |
 | UI test: real clicks and keys | `tools/uitest.sh` |
 | Snapshots of every screen, light and dark, at two widths | `tools/snap.sh` (to `/tmp/HQ-shots/`) |
-| The 4 pt grid | `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/HQ-shots/*-layout.json` |
-| Performance rules in the code | `tools/perf-lint.sh` |
-| No disk read or wait on the main thread | `tools/io-lint.sh` |
+| The code rules: DesignKit tokens and parts, the 4 pt grid, nothing redrawn every frame, no disk read or wait on the main thread | `tools/lint.pl` (one of them: `tools/lint.pl grid`) |
+| The 4 pt grid on screen | `tools/shots.sh layout /tmp/HQ-shots/*-layout.json` |
 | The docs, skills, `hq help` and the hook's start text against the CLI | `tools/docs-lint.sh` |
 | What sessions typed that `hq` refused, since a date | `tools/hq-usage.sh --since 2026-11-10` |
 

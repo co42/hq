@@ -7,8 +7,6 @@ enum KitType {
     case title
     /// Top-level tasks, card names: Body 13 semibold.
     case titleStrong
-    /// Unread card names: Body 13 bold.
-    case titleBold
     /// Second lines, chips, tags: Subheadline 11.
     case secondary
     /// Durations, counts, dates: Subheadline 11 with monospaced digits.
@@ -50,7 +48,7 @@ enum KitType {
         switch self {
         case .title, .body: (.body, .regular, .default)
         case .titleStrong: (.body, .semibold, .default)
-        case .titleBold, .header, .heading3: (.body, .bold, .default)
+        case .header, .heading3: (.body, .bold, .default)
         case .heading4: (.body, .semibold, .default)
         case .heading5: (.callout, .semibold, .default)
         case .secondary, .meta: (.subheadline, .regular, .default)

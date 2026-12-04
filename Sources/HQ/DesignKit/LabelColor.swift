@@ -41,10 +41,8 @@ nonisolated enum LabelColor: String, CaseIterable, Identifiable, Sendable {
     var baseNS: NSColor { tone.ns }
     /// The label's text, in its hue, readable on its fill.
     var textNS: NSColor { Recipe.text(baseNS) }
-    var fillNS: NSColor { Recipe.fill(baseNS) }
     var base: Color { Color(nsColor: baseNS) }
     var text: Color { Color(nsColor: textNS) }
-    var fill: Color { Color(nsColor: fillNS) }
 
     /// A filled dot, for menus.
     var swatch: NSImage {
@@ -75,7 +73,7 @@ struct LabelChip: View {
     var icon: KitIcon?
 
     var body: some View {
-        HStack(spacing: Space.xs + 1) {
+        HStack(spacing: Space.xs) {
             if icon == .tag || icon == nil {
                 LabelDot(color: color)
             } else if let icon {
@@ -102,7 +100,7 @@ private extension View {
     func labelCapsule() -> some View {
         kitType(.secondary)
             .fontWeight(.medium)
-            .padding(.horizontal, Space.xs + 2)
+            .padding(.horizontal, Metric.pillPadding)
             .frame(height: Metric.chipHeight)
             .background(Ink.labelFill, in: Capsule())
     }

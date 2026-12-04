@@ -159,7 +159,7 @@ extension UITest {
     }
 
     /// Two selected cards dragged through AppKit's own mouse tracking: the drag starts with both (moving several crashed
-    /// in v10, T-391: code-lint holds its cause, `isFlipped` nonisolated); then dropped together, one Undo.
+    /// in v10, T-391: tools/lint.pl holds its cause, `isFlipped` nonisolated); then dropped together, one Undo.
     private static func severalDrag(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator, _ b: Int, _ c: Int, _ a: Int) async {
         coordinator.select([b, c])
         await ui.settle(0.3)
@@ -180,7 +180,7 @@ extension UITest {
         await ui.until(3) { !began.isEmpty }
         await check("AppKit starts a drag of two selected cards with both", began == [b, c], "began \(began)")
         // The session runs only on the system's own mouse events, never on posted ones, in front or not: the rows let go
-        // as AppKit would tell them, and `severalRealDrag` runs one. The v10 crash came while it drew the cards; code-lint
+        // as AppKit would tell them, and `severalRealDrag` runs one. The v10 crash came while it drew the cards; tools/lint.pl
         // holds its cause.
         coordinator.dragEnded()
         await ui.settle(0.5)

@@ -24,7 +24,7 @@ enum SelfTest {
         Task {
             // The window brings the Undo manager.
             for _ in 0..<100 where model.window == nil { try? await Task.sleep(for: .milliseconds(20)) }
-            let missing = KitIcon.allCases.filter { $0.nsImage == nil }.map(\.name)
+            let missing = KitIcon.allCases.filter { $0.nsImage == nil }.map(\.rawValue)
             check("every KitIcon has its Phosphor SVG", missing.isEmpty, missing.joined(separator: ", "))
             menuBarChecks()
             oldStore()
@@ -89,7 +89,7 @@ enum SelfTest {
             await modelChecks(model)
             await undoStepChecks(model)
             await answerChecks(model)
-            print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
+            TestResults.end("selftest")
             finish(code: failures == 0 ? 0 : 1)
         }
     }
@@ -1788,7 +1788,7 @@ enum SelfTest {
     static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
         count += 1
         if !ok { failures += 1 }
-        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+        TestResults.check(name, ok, detail)
     }
 
     /// Quits through NSApp.terminate and closes sheets first: an open sheet refuses terminate.

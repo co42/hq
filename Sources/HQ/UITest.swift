@@ -37,7 +37,6 @@ enum UITest {
     static let verbose = ProcessInfo.processInfo.environment["UITEST_VERBOSE"] == "1"
     private static var failures = 0
     private static var count = 0
-    private static var skipped = 0
 
     static func runIfRequested(model: AppModel) {
         guard requested else { return }
@@ -64,7 +63,7 @@ enum UITest {
             // A launch on a slow vault: alone in its copy, on the notes tools/uitest.sh put in its vault.
             if ProcessInfo.processInfo.environment["UITEST_ONLY"] == "slowVault" {
                 await slowVault(model, Driver(window: window, model: model))
-                print(failures == 0 ? "UITEST PASS \(count) checks" : "UITEST FAIL \(failures) of \(count) checks")
+                TestResults.end("uitest")
                 SelfTest.finish(code: failures == 0 ? 0 : 1)
                 return
             }
@@ -130,14 +129,14 @@ enum UITest {
                 // A line in outline.log is a defect found at run time.
                 await check("after \(name), the outline logged no defect", AppLog.written["outline.log", default: 0] == logged,
                             "\(AppLog.written["outline.log", default: 0] - logged) lines in outline.log")
-                print(String(format: "GROUP %@ %.1fs, %d settles at their limit (%.1fs)", name, Date.now.timeIntervalSince(start), Driver.settledAtMost, Driver.settledAtMostSeconds))
+                TestResults.group(name, seconds: Date.now.timeIntervalSince(start),
+                                  note: String(format: "%d settles at their limit (%.1fs)", Driver.settledAtMost, Driver.settledAtMostSeconds))
                 Driver.settledAtMost = 0
                 Driver.settledAtMostSeconds = 0
             }
             if Store.background { await check("the test copy never took the focus", Store.stolenFocus == 0, "activated \(Store.stolenFocus) times: \(Store.stolenFocusWhen.joined(separator: "; "))") }
 
-            let skips = skipped == 0 ? "" : ", \(skipped) skipped"
-            print(failures == 0 ? "UITEST PASS \(count) checks\(skips)" : "UITEST FAIL \(failures) of \(count) checks\(skips)")
+            TestResults.end("uitest")
             SelfTest.finish(code: failures == 0 ? 0 : 1)
         }
     }
@@ -226,7 +225,7 @@ enum UITest {
         let gap = Date.now.timeIntervalSince(lastCheck)
         lastCheck = .now
         if showTimes, gap > 0.5 { print(String(format: "  %.1fs", gap)) }
-        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+        TestResults.check(name, ok, detail)
     }
     private static var lastCheck = Date.now
     private static let showTimes = ProcessInfo.processInfo.environment["UITEST_TIMES"] == "1"
@@ -293,8 +292,7 @@ enum UITest {
     }
 
     static func skip(_ name: String, because reason: String? = nil) {
-        skipped += 1
-        print("SKIP \(name): " + (reason ?? (Store.background ? "a background run is never the active app (HQ_FOREGROUND=1 runs it)" : "HQ can't become the active app (is the screen locked?)")))
+        TestResults.skip(name, because: reason ?? (Store.background ? "a background run is never the active app (HQ_FOREGROUND=1 runs it)" : "HQ can't become the active app (is the screen locked?)"))
     }
 
     /// A check of window pixels, skipped when the screen is hidden now or was while it captured: its captures then fail or
