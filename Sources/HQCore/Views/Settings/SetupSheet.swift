@@ -17,21 +17,24 @@ struct SetupSheet: View {
             .gridProbe("title", area: "setup")
 
             VStack(spacing: 0) {
-                row(icon: .plugin, title: "Claude plugin",
-                    detail: model.setup.pluginInstalled ? "Installed for every session" : model.pluginError ?? "Reports each session’s state to HQ, and teaches Claude the hq command",
-                    ok: model.setup.pluginInstalled, action: model.pluginInstalling ? "Installing…" : "Install") { model.installPlugin() }
+                let setup = model.setup
+                row(.plugin, icon: .plugin, title: "Claude plugin",
+                    detail: SetupCheck.plugin.ready(setup) ? "Installed for every session"
+                        : setup.pluginInstalled ? "Version \(setup.pluginVersion ?? "unknown") installed: Update brings this HQ’s"
+                        : model.pluginError ?? "Reports each session’s state to HQ, and teaches Claude the hq command",
+                    action: model.pluginInstalling ? "Installing…" : setup.pluginInstalled ? "Update" : "Install") { model.installPlugin() }
                 Divider().padding(.leading, Space.section + Space.md)
-                row(icon: .ghostty, title: "Ghostty access",
-                    detail: model.setup.ghosttyAllowed ? "Allowed" : "Lets HQ focus a session’s terminal. macOS asks once.",
-                    ok: model.setup.ghosttyAllowed, action: "Allow…") { model.allowGhostty() }
+                row(.ghostty, icon: .ghostty, title: "Ghostty access",
+                    detail: setup.ghosttyAllowed ? "Allowed" : "Lets HQ focus a session’s terminal. macOS asks once.",
+                    action: "Allow…") { model.allowGhostty() }
                 Divider().padding(.leading, Space.section + Space.md)
-                row(icon: .vault, title: "Obsidian vault",
-                    detail: model.setup.vaultName.map { "Found \($0)" } ?? "Not found at the default path",
-                    ok: model.setup.vaultPath != nil, action: "Choose…") { model.chooseVault() }
+                row(.vault, icon: .vault, title: "Obsidian vault",
+                    detail: setup.vaultName.map { "Found \($0)" } ?? "Not found at the default path",
+                    action: "Choose…") { model.chooseVault() }
                 Divider().padding(.leading, Space.section + Space.md)
-                row(icon: .pullRequest, title: "GitHub (optional)",
-                    detail: model.setup.githubAccount.map { "Signed in as \($0) with gh" } ?? (model.setup.ghPath == nil ? "Install gh, then run gh auth login" : "Run gh auth login in a terminal"),
-                    ok: model.setup.githubAccount != nil, action: "Copy Command") { Pasteboard.copy("gh auth login") }
+                row(.github, icon: .pullRequest, title: "GitHub (optional)",
+                    detail: setup.githubAccount.map { "Signed in as \($0) with gh" } ?? (setup.ghPath == nil ? "Install gh, then run gh auth login" : "Run gh auth login in a terminal"),
+                    action: "Copy Command") { Pasteboard.copy("gh auth login") }
             }
             .background(.background.secondary, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .gridProbe("rows", area: "setup")
@@ -58,7 +61,7 @@ struct SetupSheet: View {
         }
     }
 
-    private func row(icon: KitIcon, title: String, detail: String, ok: Bool, action: String, perform: @escaping () -> Void) -> some View {
+    private func row(_ check: SetupCheck, icon: KitIcon, title: String, detail: String, action: String, perform: @escaping () -> Void) -> some View {
         HStack(spacing: Space.md) {
             icon.image(Metric.iconField)
                 .foregroundStyle(.secondary)
@@ -72,14 +75,11 @@ struct SetupSheet: View {
                     .truncationMode(.middle)
             }
             Spacer(minLength: Space.sm)
-            if ok {
-                HStack(spacing: Space.xs) {
-                    KitIcon.checkPassed.image.foregroundStyle(Ink.success.mark)
-                    Text("Ready")
-                }
-                .kitType(.callout)
+            if check.ready(model.setup) {
+                StatusText(ok: true, yes: "Ready", no: "")
+                    .kitType(.callout)
             } else {
-                Button(action, action: perform).disabled(model.pluginInstalling && title == "Claude plugin")
+                Button(action, action: perform).disabled(model.pluginInstalling && check == .plugin)
             }
         }
         .padding(.horizontal, Space.md)
