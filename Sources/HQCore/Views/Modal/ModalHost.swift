@@ -69,7 +69,7 @@ struct ModalHost: View {
         .environment(\.inModal, true)
         .environment(\.modalRoute, route)
         .onPreferenceChange(OwnsEscape.self) { contentEscapes = $0 }
-        .noInitialFocus()
+        .hqWindow()
         .controlSize(Zoom.controlSize(model.zoom))
         .id(model.zoom)
         .gridArea("modal", inset: 0)

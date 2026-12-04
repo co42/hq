@@ -46,7 +46,7 @@ struct SetupSheet: View {
         .padding(Space.margin)
         .gridArea("setup")
         .frame(width: Metric.sheetWidth)
-        .noInitialFocus()
+        .hqWindow()
         .onChange(of: model.setup.isComplete) { if model.setup.isComplete { dismiss() } }
         // Grants happen in System Settings and nothing calls back: check every 2 s while open.
         .task {
