@@ -8,7 +8,7 @@ struct GitHubModal: View {
     /// Read from GitHub: false for a stand-in built from its address (T-888), its line saying HQ asks.
     var fetched = true
     @Environment(AppModel.self) private var model
-    @State private var load = ArtifactLoad.loading
+    @State private var load = WebLoad.loading
     @State private var find = PageFind(WebFind())
 
     var body: some View {
@@ -45,7 +45,7 @@ struct GitHubModal: View {
             Divider()
             // At the review or comment a notification told of, else the PR (T-328).
             if let url = URL(string: model.githubPage.flatMap { $0.pr == item.url ? $0.page : nil } ?? item.url) {
-                GitHubWebView(url: url, standIn: model.world.githubPage?(item), state: $load, reloads: model.artifactReloads, find: find.web, onSubmit: { model.pollGitHubSoon() })
+                SignedInWebView(site: .github, url: url, standIn: model.world.githubPage?(item), state: $load, reloads: model.artifactReloads, find: find.web, onSubmit: { model.pollGitHubSoon() })
                     .overlay { overlay(url) }
                     .reportsLoading(load, page: item.url)
                     .uiTestAnchor("github-page")
