@@ -39,7 +39,7 @@ struct WaitingFaces: View {
                     Text("+\(rest.count)")
                         .kitType(.titleStrong)
                         .foregroundStyle(Ink.needsYouText)
-                        .padding(.horizontal, Space.xs + 2)
+                        .padding(.horizontal, Space.sm)
                         .frame(minWidth: Metric.waitingButton, minHeight: Metric.sectionBarItem)
                         .contentShape(Capsule())
                         .hoverPlate(.rounded(Radius.control))

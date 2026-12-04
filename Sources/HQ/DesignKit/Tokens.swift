@@ -532,8 +532,8 @@ nonisolated enum Metric {
     static var markdownBlock: CGFloat { 16 * Zoom.factor }
     static var markdownItem: CGFloat { 6 * Zoom.factor }
     static var markdownLine: CGFloat { 2 * Zoom.factor }
-    /// A pill's inner padding and icon in AppKit rows.
-    static var pillPadding: CGFloat { 6 * Zoom.factor }
+    /// A pill's inner padding and icon, in AppKit rows and LabelColor's capsules.
+    static var pillPadding: CGFloat { 8 * Zoom.factor }
     static var pillIcon: CGFloat { 12 * Zoom.factor }
     /// Outline row parts that hide before the title shrinks under `titleMinimum`.
     static var titleMinimum: CGFloat { 120 * Zoom.factor }
@@ -545,8 +545,8 @@ nonisolated enum Metric {
 nonisolated enum Radius {
     static var chip: CGFloat { 6 * Zoom.factor }
     static var control: CGFloat { 8 * Zoom.factor }
-    static var row: CGFloat { 10 * Zoom.factor }
-    /// Raised cards; rows inside them sit `Space.xs + 2` in, so their 10 is concentric.
+    static var row: CGFloat { 8 * Zoom.factor }
+    /// Raised cards; rows inside them sit `Space.sm` in, so their 8 is concentric.
     static var card: CGFloat { 16 * Zoom.factor }
     /// A section's symbol tile, and a row's kind tile.
     static var tile: CGFloat { 7 * Zoom.factor }

@@ -73,7 +73,7 @@ struct LabelChip: View {
     var icon: KitIcon?
 
     var body: some View {
-        HStack(spacing: Space.xs + 1) {
+        HStack(spacing: Space.xs) {
             if icon == .tag || icon == nil {
                 LabelDot(color: color)
             } else if let icon {
@@ -100,7 +100,7 @@ private extension View {
     func labelCapsule() -> some View {
         kitType(.secondary)
             .fontWeight(.medium)
-            .padding(.horizontal, Space.xs + 2)
+            .padding(.horizontal, Metric.pillPadding)
             .frame(height: Metric.chipHeight)
             .background(Ink.labelFill, in: Capsule())
     }

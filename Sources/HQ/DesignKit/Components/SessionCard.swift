@@ -266,7 +266,7 @@ struct SessionCard: View {
                             .kitType(.meta)
                             .fontWeight(.semibold)
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, Space.xs + 2)
+                            .padding(.horizontal, Space.sm)
                             .frame(minWidth: Metric.faceTeam, minHeight: Metric.chipHeight + Space.xs)
                             .background(Ink.chipFill, in: Capsule())
                     }
@@ -309,9 +309,9 @@ struct SessionCard: View {
         .padding(.top, Self.rowsTop)
         .padding(.bottom, Space.xs + Metric.lineGap)
         .overlay(alignment: .top) {
-            Rectangle().fill(Ink.rowRule).frame(height: 1).padding(.horizontal, Space.xs + 2)
+            Rectangle().fill(Ink.rowRule).frame(height: 1).padding(.horizontal, Space.sm)
         }
-        .padding(.horizontal, Space.xs + 2)
+        .padding(.horizontal, Space.sm)
     }
 
     // MARK: Glow
@@ -385,7 +385,7 @@ private struct TeamRow: View {
             }
         }
         .padding(.leading, SessionCard.indent(member.depth))
-        .padding(.horizontal, Space.xs + 2)
+        .padding(.horizontal, Space.sm)
         .frame(height: Metric.teamRow)
         .background {
             let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
@@ -426,9 +426,9 @@ private struct Elbow: View {
     let depth: Int
 
     var body: some View {
-        let x = Space.xs + 2 + SessionCard.indent(depth - 1) + Metric.faceTeamRow / 2 - 1
+        let x = Space.sm + SessionCard.indent(depth - 1) + Metric.faceTeamRow / 2 - 1
         let middle = Metric.teamRow / 2
-        let turn = Space.xs + 2
+        let turn = Space.sm
         Path { path in
             path.move(to: CGPoint(x: x, y: -Space.xs))
             path.addLine(to: CGPoint(x: x, y: middle - turn))
@@ -475,7 +475,7 @@ struct SessionStatePill: View {
     }
 
     var body: some View {
-        HStack(spacing: Space.xs + 2) {
+        HStack(spacing: Space.xs) {
             SessionGlyph(kind: session.startTrouble != nil ? .failed : session.showsPinged ? .ping : session.isRunning ? SessionGlyphKind(session.status) : .ended)
             Text(Self.words(session, now: now, timed: timed))
                 .kitType(tall ? .callout : .secondary)
@@ -486,7 +486,7 @@ struct SessionStatePill: View {
                 .lineLimit(1)
         }
         .padding(.leading, Space.xs)
-        .padding(.trailing, Space.sm + 2)
+        .padding(.trailing, Space.sm)
         .frame(height: tall ? Metric.statePill + Space.xs : Metric.statePill)
         .background(tone.fill, in: Capsule())
         .hoverPlate(.capsule, over: true, shown: opens)
@@ -542,7 +542,7 @@ struct ModelChip: View {
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                         .lineLimit(1)
-                        .padding(.horizontal, Space.sm + 2)
+                        .padding(.horizontal, Space.sm)
                         .frame(height: Metric.statePill + Space.xs)
                         .background(Ink.labelFill, in: Capsule())
                 } else {
