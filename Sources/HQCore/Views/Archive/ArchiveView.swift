@@ -35,7 +35,7 @@ struct ArchiveView: View {
                         .surface()
                         .uiTestAnchor("archive-empty")
                 } else if matches.isEmpty {
-                    AllClear(title: "No archived task has “\(model.archiveQuery.trimmingCharacters(in: .whitespaces))”", icon: .search)
+                    SearchEmpty(what: "No archived task", query: model.archiveQuery)
                         .surface()
                         .uiTestAnchor("archive-none")
                 } else {
@@ -105,30 +105,19 @@ struct ArchiveView: View {
         }
     }
 
-    /// The big search field, the keyboard in it: every word, in a story or a task under it.
+    /// The big search field, the keyboard in it: every word, in a story or a task under it; ↑ ↓ move the selection, Return opens.
     private func field(count: Int?, found: Int) -> some View {
         @Bindable var model = model
-        return HStack(spacing: Space.sm) {
-            KitIcon.search.image.foregroundStyle(.secondary)
-            // Quick Open's field: ↑ ↓ move the selection, Return opens, Escape clears, then closes.
-            QuickOpenField(text: $model.archiveQuery, prompt: count.flatMap { $0 > 0 ? "Search \($0) archived \($0 == 1 ? "story" : "stories")" : nil } ?? "Search the Archive") { command in
-                switch command {
-                case .up: move(-1, in: visibleNow)
-                case .down: move(1, in: visibleNow)
-                case .open, .show: openSelected()
-                case .tab: break
-                case .cancel: if model.archiveQuery.isEmpty { model.closeModal() } else { model.archiveQuery = "" }
-                }
+        return ModalSearchField(text: $model.archiveQuery,
+                                prompt: count.flatMap { $0 > 0 ? "Search \($0) archived \($0 == 1 ? "story" : "stories")" : nil } ?? "Search the Archive",
+                                hint: "titles, keys, projects, #tags", found: found, total: count ?? 0, anchor: "archive-search") { command in
+            switch command {
+            case .up: move(-1, in: visibleNow)
+            case .down: move(1, in: visibleNow)
+            case .open, .show: openSelected()
+            case .tab, .cancel: break
             }
-            .uiTestAnchor("archive-search")
-            Text(model.archiveQuery.isEmpty ? "titles, keys, projects, #tags" : "\(found) of \(count ?? 0)")
-                .kitType(.meta)
-                .foregroundStyle(.tertiary)
-                .monospacedDigit()
         }
-        .padding(.horizontal, Space.md)
-        .frame(height: Metric.archiveField)
-        .surface(radius: Radius.row)
     }
 
     private struct Group {
