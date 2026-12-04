@@ -256,7 +256,7 @@ private struct DescriptionAction: View {
 private struct RelationActions: View {
     let id: Int
     @Environment(AppModel.self) private var model
-    @State private var picking: HoldPicker.Kind?
+    @State private var picking: HoldKind?
 
     var body: some View {
         let task = model.task(id)
@@ -266,7 +266,7 @@ private struct RelationActions: View {
         .popover(item: $picking, arrowEdge: .bottom) { kind in HoldPicker(task: id, kind: kind) { picking = nil }.environment(model) }
     }
 
-    private func button(_ title: String, _ kind: HoldPicker.Kind, help: String) -> some View {
+    private func button(_ title: String, _ kind: HoldKind, help: String) -> some View {
         Button(title) { picking = kind }
             .help(help)
             .uiTestAnchor("relation-add:\(title)")

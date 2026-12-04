@@ -281,7 +281,7 @@ final class AppModel {
     /// Link… on a task's row: the outline shows the link picker under it (T-298).
     @ObservationIgnored var showLinkPicker: (Int) -> Void = { _ in }
     /// Block…, Blocked By… and After… on a task's row: the outline shows their picker under it.
-    @ObservationIgnored var showHoldPicker: (Int, HoldPicker.Kind) -> Void = { _, _ in }
+    @ObservationIgnored var showHoldPicker: (Int, HoldKind) -> Void = { _, _ in }
     /// New Project… on task rows: the outline asks for its name under the first.
     @ObservationIgnored var showNewProject: ([Int]) -> Void = { _ in }
     /// Sets what tasks show of their subtasks, as the outline does it: the selection moves to a task that hid it.
