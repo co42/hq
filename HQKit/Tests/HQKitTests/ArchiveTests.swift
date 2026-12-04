@@ -58,6 +58,23 @@ private func sampleIndex() -> ArchiveIndex {
     #expect(try JSONDecoder().decode(ArchiveIndex.self, from: data) == index)
 }
 
+/// The index file as an earlier HQ wrote it still reads: a renamed key would make every launch rebuild it.
+@Test func archiveIndexReadsWhatWasStored() throws {
+    let json = #"""
+    {"entries":[
+      {"id":46,"root":46,"title":"Drag rows","status":"done","project":"HQ","tags":["ux"],"done":800000000,"archived":800000100,"modified":800000200},
+      {"id":51,"root":46,"parent":46,"title":"Drop between rows","status":"todo","tags":[],"archived":800000100,"modified":800000200}
+    ]}
+    """#
+    let index = try JSONDecoder().decode(ArchiveIndex.self, from: Data(json.utf8))
+    let at = { (seconds: Double) in Date(timeIntervalSinceReferenceDate: seconds) }
+    #expect(index == ArchiveIndex(entries: [
+        .init(id: 46, root: 46, title: "Drag rows", status: .done, project: "HQ", tags: ["ux"], done: at(800_000_000),
+              archived: at(800_000_100), modified: at(800_000_200)),
+        .init(id: 51, root: 46, parent: 46, title: "Drop between rows", status: .todo, archived: at(800_000_100), modified: at(800_000_200)),
+    ]))
+}
+
 @Test func archiveIndexRebuildsStoriesFromTheNotes() {
     let notes: [ArchiveIndex.Entry] = [
         .init(id: 10, root: 0, title: "Story", status: .done, archived: now, modified: now),
