@@ -37,7 +37,7 @@ struct PersonArt {
             if detail >= .features { eyesAndMouth() } else { silhouetteEyes() }
             hairTop()
             if let headwear = HatArt.Hat(spec.headwear) {
-                HatArt.draw(headwear, color: hat, background: spec.background, detail: detail, person: true, pen: pen)
+                HatArt.draw(headwear, color: hat, background: spec.background, detail: detail, pen: pen)
             }
             eyewear()
             extras()
