@@ -172,10 +172,7 @@ struct HQCommands: Commands {
                    : menu.taskIsDone ? "Mark Not Done" : "Mark Done") { model.markDone(menu.tasks) }
                 .disabled(task == nil)
             Menu("Status") {
-                ForEach(TaskStatus.allCases) { status in
-                    Toggle(status.title, isOn: Binding(get: { menu.taskStatus == status },
-                                                       set: { _ in for id in menu.tasks { model.setStatus(id, status) } }))
-                }
+                StatusChoices(current: menu.taskStatus.map { [$0] } ?? []) { status in for id in menu.tasks { model.setStatus(id, status) } }
             }
             .disabled(menu.tasks.isEmpty)
             Divider()
@@ -285,10 +282,10 @@ struct HQCommands: Commands {
             }
                 .disabled(!menu.sessionCanChangeRun)
             // Its own project, else its team's tasks and folder say (T-863).
-            Picker("Project", selection: Binding(get: { menu.sessionProject }, set: { if let session { model.setSessionProject(session, $0.isEmpty ? nil : $0) } })) {
-                Text("From Its Tasks and Folder").tag("")
-                Divider()
-                ForEach(menu.projectNames, id: \.self) { Text($0).tag($0) }
+            Menu("Project") {
+                ProjectChoices(current: [menu.sessionProject.isEmpty ? nil : menu.sessionProject], none: "From Its Tasks and Folder", names: menu.projectNames) {
+                    if let session { model.setSessionProject(session, $0) }
+                }
             }
                 .disabled(session == nil)
             Divider()

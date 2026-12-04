@@ -25,22 +25,10 @@ final class ProjectButton: LabelStripView {
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// None, the projects, the current one checked, then New Project…, under the chip.
+    /// The project choices, under the chip.
     func showMenu() {
-        let menu = NSMenu()
-        func add(_ title: String, _ value: String?, _ run: (() -> Void)? = nil) {
-            let item = MenuAction.item(title, run ?? { [weak self] in self?.onPick(value) })
-            item.state = value != nil && value == project ? .on : .off
-            menu.addItem(item)
-        }
-        add("None", nil)
-        menu.items.last?.isEnabled = project != nil
-        menu.items.last?.state = project == nil ? .on : .off
-        menu.addItem(.separator())
-        for name in projects() { add(name, name) }
-        menu.addItem(.separator())
-        add("New Project…", nil) { [weak self] in self?.newProject() }
-        menu.autoenablesItems = false
+        let menu = NSHostingMenu(rootView: ProjectChoices(current: [project], names: projects(), set: { [weak self] in self?.onPick($0) },
+                                                          newProject: { [weak self] in self?.newProject() }))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.maxY + Space.xs), in: self)
     }
 
