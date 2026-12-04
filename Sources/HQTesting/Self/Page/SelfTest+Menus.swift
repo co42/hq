@@ -125,8 +125,7 @@ extension SelfTest {
             }
             return found
         }
-        let selected = model.selectedSession
-        let selectedTasks = model.selectedTasks
+        let (selected, selectedTasks, team) = (model.selectedSession, model.selectedTasks, model.openTeam)
         model.selectedTasks = []
         for session in running.prefix(3) {
             model.selectedSession = session.id
@@ -143,6 +142,8 @@ extension SelfTest {
         }
         model.selectedSession = selected
         model.selectedTasks = selectedTasks
+        // Selecting a session in a folded team opened it on the grid.
+        model.openTeam = team
     }
 }
 
