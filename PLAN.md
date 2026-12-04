@@ -77,6 +77,8 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
   - `Probes/`: the hooks test runs read in the app;
   - `Testing/`: the self-test, the UI test, snapshots, seed data, perf runs and the galleries, by area.
 
+  The model's logic lives in its domain folder, never in a view's file, and `Model/`, `Sessions/`, `Notes/`, `GitHub/` and `Agent/` name no view type. DesignKit's parts take values: none names `AppModel`, a session, role or waiting item, `Store` or `Prefs`. `tools/lint.pl code` holds both (2026-12-04, T-1049).
+
 ## 5. Model
 
 ### Task: `<vault>/hq/tasks/T-<n>.md`

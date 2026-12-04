@@ -26,7 +26,7 @@ extension AppModel {
     /// The siblings the outline showing a task shows: moves and indents step over the ones the Backlog and Done toggles or a
     /// search hide.
     func shownBeside(_ id: Int) -> (Int) -> Bool {
-        guard let outline = OutlineCoordinator.owner(of: id), outline.shows(id) else { return { _ in true } }
+        guard let outline = OutlineCoordinator.owner(of: id), outline.shows(id) else { return { _ in true } } // lint: ok the outline view's registry, until its commands take one route
         return { outline.shows($0) }
     }
 

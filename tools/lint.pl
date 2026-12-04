@@ -16,12 +16,16 @@ my $src = "Sources/HQ";
 # Test code: the self-test, the UI test, snapshots, the seed, perf runs and galleries, all under Testing/.
 my $test = qr{/Testing/};
 my $kit = qr{/DesignKit/};
+# The model's folders: no view type named there.
+my $domain = qr{^Sources/HQ/(?:Model|Sessions|Notes|GitHub|Agent)/};
 # The token files and the faces' own 40-unit art draw on their own grid.
 my $ownGrid = qr{/(?:Theme|Grid|Ink|Metric|Motion|Scale)\.swift$|Art\.swift$};
 my $never = qr{^$};
 # Where a spacing or a size goes: padding, spacing, width, height and corner radius arguments.
 my $label = qr/(?:\.padding\((?:\.\w+|\[[^\]]*\])?,?\s*|(?<![\w.])(?:spacing|(?:min|max|ideal)(?:Width|Height)|width|height|cornerRadius):\s*)/;
 our %c;
+# The views' types, read from Views/ before the walk: Views, view modifiers, AppKit views and their coordinators.
+my %viewTypes;
 
 # Each rule: [lint, include, exclude, test, message]. A test reads $_ (the line without its comment) and %c: `code`, the
 # same with its strings emptied, `path`, and `main`, true where the line runs on the main thread. It returns the hits'
@@ -43,6 +47,8 @@ my @rules = (
   [code => qr//, qr{$kit|$test}, sub { /\.(?:easeIn|easeOut|easeInOut|linear|spring|smooth)\(duration:/ }, "a raw animation"],
   [code => qr//, qr{$kit|$test}, sub { /onTapGesture\(count:\s*2/ }, "a double-click outside SelectOpen: use opensOnDoubleClick"],
   [code => qr//, qr{$kit|$test}, sub { /\bInk\.hoverFill\b/ && !/Radius\.row/ }, "a hover fill on a control: use .hoverPlate"],
+  [code => $kit, $never, sub { $c{code} =~ /\b(AppModel|SessionItem|RoleItem|WaitingItem)\b|\b((?:Store|Prefs)\.)/ ? ($1 // $2) : () }, "the model in DesignKit: a part takes values"],
+  [code => $domain, $never, sub { my @v = grep { $viewTypes{$_} } $c{code} =~ /\b([A-Z]\w+)\b/g; @v ? @v : () }, "a view type in the model's folders"],
   [code => qr//, $never, sub { $c{code} =~ /\b(?:NS|set|is)?[Aa]ccessibility(?!DisplayShouldIncreaseContrast|HighContrast)\w*/ }, "VoiceOver code: HQ has none (DESIGN.md §19)"],
   [grid => qr//, $ownGrid, \&Lint::offGrid, "off grid"],
   [grid => qr//, $ownGrid, \&Lint::offScale, "off the spacing scale"],
@@ -61,6 +67,15 @@ my %count = map { $_ => 0 } @lints;
 
 my @files;
 find({ no_chdir => 1, wanted => sub { push @files, $_ if /\.swift$/ } }, "$root/$src");
+for my $file (grep { m{/Views/} } @files) {
+  open my $in, "<", $file or die "lint.pl: $file: $!\n";
+  while (<$in>) {
+    next unless /^\s*(?:(?:private|fileprivate|final)\s+)*(?:struct|class)\s+(\w+)(?:<[^>]*>)?\s*:\s*([^{]*)/;
+    my ($name, $conforms) = ($1, $2);
+    $viewTypes{$name} = 1 if $conforms =~ /\b(?:View|ViewModifier|NSViewRepresentable|NS\w*View|NSViewController)\b/ || $name =~ /Coordinator$/;
+  }
+  close $in;
+}
 for my $file (sort @files) {
   (my $path = $file) =~ s{^\Q$root\E/}{};
   my @mine = grep { $on{$_->[0]} && $path =~ $_->[1] && $path !~ $_->[2] } @rules;
