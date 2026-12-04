@@ -98,7 +98,7 @@ final class HoverPlateView: NSView {
     /// The fill a plate shows here, at rest or pressed, for the UI test to compare.
     func fill(pressed: Bool) -> CGColor? {
         var color: CGColor?
-        effectiveAppearance.performAsCurrentDrawingAppearance { color = (pressed ? Ink.platePressedNS : Ink.plateNS).cgColor }
+        effectiveAppearance.performAsCurrentDrawingAppearance { color = (pressed ? Ink.platePressed.ns : Ink.plate.ns).cgColor }
         return color
     }
 
@@ -161,7 +161,7 @@ private struct PlateBacking: View {
         let pressed = pressed || forced == .pressed
         let shown = hovering || pressed || forced == .hover
         PlateFill(shape: shape)
-            .fill(Color(nsColor: pressed ? Ink.platePressedNS : Ink.plateNS))
+            .fill(Color(nsColor: pressed ? Ink.platePressed.ns : Ink.plate.ns))
             .opacity(shown ? 1 : 0)
             .animation(Motion.hover, value: shown)
             .animation(Motion.hover, value: pressed)

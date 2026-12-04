@@ -87,7 +87,7 @@ struct WhenPicker: View {
             }
         }
         .padding(Space.md)
-        .frame(width: Metric.whenPicker)
+        .frame(width: Metric.pickerWidth)
         .onAppear { typing = true }
     }
 

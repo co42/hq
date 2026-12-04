@@ -42,21 +42,21 @@ struct GitHubStateIcon: View {
 
     /// Its tile's color: merged alone has one; open, draft and closed are neutral (T-1005).
     static func tint(_ item: GitHubItem) -> Color? {
-        item.state == .merged ? Ink.merged.mark : nil
+        item.state == .merged ? Ink.merged.mark.color : nil
     }
 
     static func color(_ item: GitHubItem) -> AnyShapeStyle {
         switch item.state {
         case .open, .draft, .closed: AnyShapeStyle(.secondary)
-        case .merged: AnyShapeStyle(Ink.merged.mark)
+        case .merged: AnyShapeStyle(Ink.merged.mark.color)
         }
     }
 
     /// Its state's color, for AppKit drawings.
     static func nsColor(_ item: GitHubItem) -> NSColor {
         switch item.state {
-        case .open, .draft, .closed: Ink.secondaryTextNS
-        case .merged: Ink.merged.markNS
+        case .open, .draft, .closed: Ink.secondaryText.ns
+        case .merged: Ink.merged.mark.ns
         }
     }
 
@@ -64,16 +64,16 @@ struct GitHubStateIcon: View {
     /// checks failed, changes requested, approved, or in review. An issue only once closed.
     static func status(_ item: GitHubItem) -> (word: String, color: NSColor)? {
         switch item.state {
-        case .merged: return ("Merged", Ink.merged.textNS)
-        case .closed: return ("Closed", Ink.secondaryTextNS)
-        case .draft: return item.kind == .pullRequest ? ("Draft", Ink.secondaryTextNS) : nil
+        case .merged: return ("Merged", Ink.merged.text.ns)
+        case .closed: return ("Closed", Ink.secondaryText.ns)
+        case .draft: return item.kind == .pullRequest ? ("Draft", Ink.secondaryText.ns) : nil
         case .open:
             guard item.kind == .pullRequest else { return nil }
-            if item.checks == .failed { return ("Checks failed", Ink.failedTextNS) }
+            if item.checks == .failed { return ("Checks failed", Ink.danger.text.ns) }
             switch item.review {
-            case .changesRequested: return ("Changes requested", Ink.failedTextNS)
-            case .approved: return ("Approved", Ink.textNS)
-            default: return ("In review", Ink.secondaryTextNS)
+            case .changesRequested: return ("Changes requested", Ink.danger.text.ns)
+            case .approved: return ("Approved", Ink.primaryText.ns)
+            default: return ("In review", Ink.secondaryText.ns)
             }
         }
     }

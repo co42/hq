@@ -43,7 +43,7 @@ struct SetupSheet: View {
             }
             .gridProbe("buttons", area: "setup")
         }
-        .padding(Space.margin)
+        .padding(Space.xl)
         .gridArea("setup")
         .frame(width: Metric.sheetWidth)
         .hqWindow()
@@ -74,7 +74,7 @@ struct SetupSheet: View {
             Spacer(minLength: Space.sm)
             if ok {
                 HStack(spacing: Space.xs) {
-                    KitIcon.checkPassed.image.foregroundStyle(Ink.done)
+                    KitIcon.checkPassed.image.foregroundStyle(Ink.success.mark)
                     Text("Ready")
                 }
                 .kitType(.callout)

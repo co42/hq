@@ -159,7 +159,7 @@ struct SessionModal: View {
         VStack(alignment: .leading, spacing: Space.sm) {
             Text(model.prompt(of: session.id)?.title ?? session.askTitle ?? session.status.title)
                 .kitType(.titleStrong)
-                .foregroundStyle(failed ? Ink.failedText : Ink.needsYouText)
+                .foregroundStyle(failed ? Ink.danger.text.color : Ink.attention.text.color)
             switch session.status.state {
             case .waiting(.question):
                 if let prompt = model.prompt(of: session.id), prompt.kind == .question {
@@ -224,7 +224,7 @@ struct SessionModal: View {
         }
         .padding(Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(glow: failed ? Ink.failed : Ink.needsYou)
+        .surface(glow: failed ? Ink.danger.mark.color : Ink.attention.mark.color)
     }
 
     /// After an answer from HQ, until its turn ends (T-976).
@@ -253,7 +253,7 @@ struct SessionModal: View {
             HStack(spacing: Space.sm) {
                 Text("Pinged \(AppModel.ago(ping.at, now: model.now))")
                     .kitType(.titleStrong)
-                    .foregroundStyle(Ink.needsYouText)
+                    .foregroundStyle(Ink.attention.text)
                 Spacer(minLength: 0)
                 Button("Done") { model.readPings(of: session.id, by: "its window") }
                     .buttonStyle(PlateButtonStyle(shape: .capsule, outset: CGSize(width: Space.sm, height: Metric.lineGap)))
@@ -280,7 +280,7 @@ struct SessionModal: View {
         }
         .padding(Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(glow: Ink.needsYou)
+        .surface(glow: Ink.attention.mark.color)
         .uiTestAnchor("session-ping")
     }
 }

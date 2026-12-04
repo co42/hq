@@ -17,13 +17,13 @@ struct ChecksGlyph: View {
     var body: some View {
         HStack(spacing: Space.xs) {
             switch item.checks {
-            case .passed: KitIcon.checkPassed.image(Metric.iconRow).foregroundStyle(Ink.done).frame(width: Metric.glyphSlot)
+            case .passed: KitIcon.checkPassed.image(Metric.iconRow).foregroundStyle(Ink.success.mark).frame(width: Metric.glyphSlot)
             case .failed:
-                KitIcon.checkFailed.image(Metric.iconRow).foregroundStyle(Ink.failed).frame(width: Metric.glyphSlot)
+                KitIcon.checkFailed.image(Metric.iconRow).foregroundStyle(Ink.danger.mark).frame(width: Metric.glyphSlot)
                 if let count = item.checkCount?.failed, count > 0 {
-                    Text("\(count)").monospacedDigit().foregroundStyle(Ink.failedText).fixedSize()
+                    Text("\(count)").monospacedDigit().foregroundStyle(Ink.danger.text).fixedSize()
                 }
-            case .running: SpinningIcon(icon: .workingRing, color: Ink.motionNS).frame(width: Metric.glyphSlot)
+            case .running: SpinningIcon(icon: .workingRing, color: Ink.motion.mark.ns).frame(width: Metric.glyphSlot)
             case .none: EmptyView()
             }
         }

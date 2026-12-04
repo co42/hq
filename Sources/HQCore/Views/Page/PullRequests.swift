@@ -402,7 +402,7 @@ struct PRRow: View, Equatable {
             }
             .padding(.horizontal, Space.sm)
             .frame(height: Metric.prRow)
-            .background(hovering ? Ink.hoverFill : Color.clear, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+            .background(hovering ? Ink.hover.color : Color.clear, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .selectOpen(ModalRoute.github(item.url).selectionKey, in: .pullRequests) { model.open(.github(item.url)) }
         .onDrag { DragItem.provider(.github(item.url), line: model.line(of: .github(item.url))) }
         .onHover { hovering = $0 }

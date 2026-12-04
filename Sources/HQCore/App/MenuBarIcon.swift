@@ -28,7 +28,7 @@ final class MenuBarIcon: NSObject {
         shown = (needs, due, blinks)
         guard let button = item?.button else { return }
         let count = needs + due
-        button.image = Self.mark(color: count > 0 ? Ink.needsYouNS : nil)
+        button.image = Self.mark(color: count > 0 ? Ink.attention.mark.ns : nil)
         button.attributedTitle = Self.countTitle(count)
         let what = Self.summary(needs: needs, due: due)
         button.toolTip = what.map { "\($0): open HQ" } ?? "HQ: nothing needs you"
@@ -60,7 +60,7 @@ final class MenuBarIcon: NSObject {
     static func countTitle(_ count: Int) -> NSAttributedString {
         NSAttributedString(string: count > 0 ? "\(count)" : "", attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .semibold),
-            .foregroundColor: Ink.needsYouNS,
+            .foregroundColor: Ink.attention.mark.ns,
         ])
     }
 

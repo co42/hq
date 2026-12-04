@@ -50,7 +50,7 @@ enum MarkdownStyle {
 
     static var paragraph: NSParagraphStyle { line(lineHeight(.body)) }
 
-    static var base: [NSAttributedString.Key: Any] { [.font: body, .foregroundColor: Ink.textNS, .paragraphStyle: paragraph] }
+    static var base: [NSAttributedString.Key: Any] { [.font: body, .foregroundColor: Ink.primaryText.ns, .paragraphStyle: paragraph] }
 
     /// What a source line is, for the room the viewer gives it.
     private enum Kind: Equatable {
@@ -202,7 +202,7 @@ enum MarkdownStyle {
         text.enumerateSubstrings(in: all, options: .byLines) { line, range, enclosing, _ in
             let trimmed = (line ?? "").trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                storage.addAttributes([.font: code, .foregroundColor: Ink.syntaxQuietNS], range: range)
+                storage.addAttributes([.font: code, .foregroundColor: Ink.quietMark.ns], range: range)
                 if let start = fence {
                     fenced.insert(integersIn: start..<NSMaxRange(enclosing))
                     fence = nil
@@ -210,7 +210,7 @@ enum MarkdownStyle {
                     fence = enclosing.location
                 }
             } else if fence != nil {
-                storage.addAttributes([.font: code, .foregroundColor: Ink.syntaxCodeNS], range: range)
+                storage.addAttributes([.font: code, .foregroundColor: Ink.secondaryText.ns], range: range)
             }
         }
         if let start = fence { fenced.insert(integersIn: start..<text.length) }
@@ -221,7 +221,7 @@ enum MarkdownStyle {
                 body(match)
             }
         }
-        func quiet(_ range: NSRange) { if range.location != NSNotFound { storage.addAttribute(.foregroundColor, value: Ink.syntaxQuietNS, range: range) } }
+        func quiet(_ range: NSRange) { if range.location != NSNotFound { storage.addAttribute(.foregroundColor, value: Ink.quietMark.ns, range: range) } }
         func trait(_ trait: NSFontTraitMask, _ range: NSRange) {
             storage.enumerateAttribute(.font, in: range) { value, run, _ in
                 guard let font = value as? NSFont else { return }
@@ -233,18 +233,18 @@ enum MarkdownStyle {
             let level = text.substring(with: marks).prefix { $0 == "#" }.count
             let line = text.paragraphRange(for: match.range)
             storage.addAttribute(.font, value: line == titleLine ? KitType.pageTitle.nsFont : heading(level), range: line)
-            if level >= 5 { storage.addAttribute(.foregroundColor, value: Ink.secondaryTextNS, range: line) }
+            if level >= 5 { storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: line) }
             quiet(marks)
         }
         each(item) { match in
             let marker = NSRange(location: match.range(at: 1).location + match.range(at: 1).length,
                                  length: NSMaxRange(match.range) - NSMaxRange(match.range(at: 1)))
-            storage.addAttribute(.foregroundColor, value: Ink.secondaryTextNS, range: marker)
+            storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: marker)
         }
-        each(doneItem) { match in storage.addAttribute(.foregroundColor, value: Ink.secondaryTextNS, range: match.range(at: 1)) }
+        each(doneItem) { match in storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: match.range(at: 1)) }
         each(quote) { match in
             quiet(match.range(at: 1))
-            storage.addAttribute(.foregroundColor, value: Ink.secondaryTextNS, range: match.range(at: 2))
+            storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: match.range(at: 2))
         }
         each(rule) { match in quiet(match.range) }
         each(strong) { match in
@@ -258,26 +258,26 @@ enum MarkdownStyle {
             quiet(NSRange(location: NSMaxRange(match.range) - 1, length: 1))
         }
         each(link) { match in
-            storage.addAttribute(.foregroundColor, value: Ink.syntaxLinkNS, range: match.range(at: 2))
+            storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range(at: 2))
             quiet(match.range(at: 1))
             quiet(match.range(at: 3))
         }
         each(wiki) { match in
-            storage.addAttribute(.foregroundColor, value: Ink.syntaxLinkNS, range: match.range(at: 2))
+            storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range(at: 2))
             quiet(match.range(at: 1))
             quiet(match.range(at: 3))
         }
-        each(address) { match in storage.addAttribute(.foregroundColor, value: Ink.syntaxLinkNS, range: match.range) }
-        each(taskKey) { match in storage.addAttribute(.foregroundColor, value: Ink.syntaxLinkNS, range: match.range) }
-        each(gitHubReference) { match in storage.addAttribute(.foregroundColor, value: Ink.syntaxLinkNS, range: match.range) }
+        each(address) { match in storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range) }
+        each(taskKey) { match in storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range) }
+        each(gitHubReference) { match in storage.addAttribute(.foregroundColor, value: Ink.link.ns, range: match.range) }
         each(highlight) { match in
-            storage.addAttribute(.backgroundColor, value: Ink.highlightNS, range: match.range(at: 2))
+            storage.addAttribute(.backgroundColor, value: Ink.highlight.ns, range: match.range(at: 2))
             quiet(match.range(at: 1))
             quiet(match.range(at: 3))
         }
         // Inline code last: what's inside it is code, whatever it looks like.
         each(inlineCodeSpan) { match in
-            storage.addAttributes([.font: inlineCode, .foregroundColor: Ink.syntaxCodeNS], range: match.range)
+            storage.addAttributes([.font: inlineCode, .foregroundColor: Ink.secondaryText.ns], range: match.range)
             quiet(match.range(at: 1))
             quiet(match.range(at: 3))
         }

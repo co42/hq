@@ -3,7 +3,7 @@ import SwiftUI
 extension View {
     /// Marks an area (a page, a card, a sheet). Probes inside it must sit on
     /// the 4 pt grid and at least `inset` from its edges; an area `within` another never reaches past its sides.
-    func gridArea(_ name: String, inset: CGFloat = Space.margin, within: String? = nil) -> some View {
+    func gridArea(_ name: String, inset: CGFloat = Space.xl, within: String? = nil) -> some View {
         modifier(GridProbeModifier(kind: .area, name: name, area: name, edge: nil, inset: inset, within: within))
     }
 

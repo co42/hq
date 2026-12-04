@@ -59,7 +59,7 @@ struct RemindersPopover: View {
     private func group(_ title: String, _ rows: [Notice], urgent: Bool) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.sm) {
-                Text(title.uppercased()).kitType(.groupLabel).foregroundStyle(urgent ? AnyShapeStyle(Ink.needsYouText) : AnyShapeStyle(.secondary))
+                Text(title.uppercased()).kitType(.groupLabel).foregroundStyle(urgent ? AnyShapeStyle(Ink.attention.text.color) : AnyShapeStyle(.secondary))
                 Text("\(rows.count)").kitType(.meta).foregroundStyle(.secondary)
             }
             .padding(.horizontal, Space.xs)
@@ -136,7 +136,7 @@ private struct ReminderRow: View {
     var body: some View {
         let routes = notice.links.compactMap(ModalRoute.init(noticeKey:))
         HStack(alignment: .top, spacing: Space.sm) {
-            KindTile(icon: .reminder, tint: due ? Ink.needsYou : nil)
+            KindTile(icon: .reminder, tint: due ? Ink.attention.mark.color : nil)
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     MarkdownLine.text(notice.text)
@@ -145,7 +145,7 @@ private struct ReminderRow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(time)
                         .kitType(.meta)
-                        .foregroundStyle(due ? AnyShapeStyle(Ink.needsYouText) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(due ? AnyShapeStyle(Ink.attention.text.color) : AnyShapeStyle(.secondary))
                         .fixedSize()
                 }
                 ReminderChips(routes: routes)
@@ -282,7 +282,7 @@ private struct ReminderEditRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Space.sm) {
-            KindTile(icon: .reminder, tint: (notice.dueAt ?? .distantPast) <= model.now ? Ink.needsYou : nil)
+            KindTile(icon: .reminder, tint: (notice.dueAt ?? .distantPast) <= model.now ? Ink.attention.mark.color : nil)
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     TextField("Remind me to…", text: $text)
@@ -344,7 +344,7 @@ struct ReminderMark: View {
             let mark = model.reminderMark(notice)
             Button { model.showReminder(notice) } label: {
                 KitIcon.reminder.image(Metric.iconRow)
-                    .foregroundStyle(mark.due ? AnyShapeStyle(Ink.needsYou) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(mark.due ? AnyShapeStyle(Ink.attention.mark.color) : AnyShapeStyle(.secondary))
             }
             .buttonStyle(PlateButtonStyle(shape: .chip, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset)))
             .help(mark.help)

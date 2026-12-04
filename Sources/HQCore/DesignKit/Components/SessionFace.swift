@@ -42,7 +42,7 @@ struct SessionFace: View {
             if let badge {
                 let side = FaceArt.badgeSide(size)
                 Circle()
-                    .fill(badge == .failed ? Ink.failed : Ink.needsYou)
+                    .fill(badge == .failed ? Ink.danger.mark.color : Ink.attention.mark.color)
                     .frame(width: side, height: side)
                     .padding(Metric.badgeRing)
                     .background(Ink.content, in: Circle())
@@ -146,11 +146,11 @@ final class NoSessionFace: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let side = min(bounds.width, bounds.height)
         let tile = NSRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
-        Ink.labelFillNS.setFill()
+        Ink.neutralFill.ns.setFill()
         NSBezierPath(roundedRect: tile, xRadius: side * FaceArt.corner, yRadius: side * FaceArt.corner).fill()
         guard let image = KitIcon.noSession.nsImage(box: side * 0.6) else { return }
         let size = image.size
-        image.tinted(Ink.quietMarkNS).draw(in: NSRect(x: tile.midX - size.width / 2, y: tile.midY - size.height / 2, width: size.width, height: size.height),
+        image.tinted(Ink.quietMark.ns).draw(in: NSRect(x: tile.midX - size.width / 2, y: tile.midY - size.height / 2, width: size.width, height: size.height),
                                            from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
 }

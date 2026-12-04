@@ -398,7 +398,7 @@ private struct ReloadButton: View {
             Label {
                 Text("Reload")
             } icon: {
-                if loading { SpinningIcon(icon: .reload, box: Metric.icon, color: Ink.secondaryTextNS) } else { KitIcon.reload.image }
+                if loading { SpinningIcon(icon: .reload, box: Metric.icon, color: Ink.secondaryText.ns) } else { KitIcon.reload.image }
             }
         }
             .labelStyle(.iconOnly)

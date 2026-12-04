@@ -23,7 +23,7 @@ extension UITest {
             return abs(cell.title.frame.midY - cell.glyph.frame.midY) < 1 && cell.title.frame.minX > cell.key.frame.maxX
         }
         // Taller than a subtask's line, its title semibold (2026-12-01, T-864).
-        let rootHeight = 2 * Metric.rootCardPadding + Metric.cardLine
+        let rootHeight = 2 * Metric.cardPadding + Metric.cardLine
         func oneLine() -> Bool {
             !coordinator.isBig(id) && abs(cardHeight() - rootHeight) < 0.5 && shape()?.radius == Radius.row && titleOnFirstLine()
                 && cell()?.title.font == KitType.titleStrong.nsFont
@@ -41,7 +41,7 @@ extension UITest {
             guard let cell = cell() else { return false }
             cell.layoutSubtreeIfNeeded()
             guard let frame = view(cell)?.frame, view(cell)?.isHidden == false else { return false }
-            return frame.minY >= cell.glyph.frame.maxY && frame.maxY <= cell.bounds.height - Metric.rootCardPadding + 0.5
+            return frame.minY >= cell.glyph.frame.maxY && frame.maxY <= cell.bounds.height - Metric.cardPadding + 0.5
         }
         model.block(id, reason: "Waiting on the storage team")
         await check("blocked: its reason under its line, a reason line taller, its padding kept below",
@@ -80,9 +80,9 @@ extension UITest {
             guard row() >= 0, let card = outline.cardFrame(ofRow: row()), let content = outline.contentFrame(ofRow: row()) else { return [] }
             return [content.minY - card.minY, content.minX - card.minX, card.maxX - content.maxX, card.maxY - content.maxY]
         }
-        func even() -> Bool { let sides = padding(); return sides.count == 4 && sides.allSatisfy { abs($0 - Metric.bigCardPadding) < 0.5 } }
+        func even() -> Bool { let sides = padding(); return sides.count == 4 && sides.allSatisfy { abs($0 - Metric.cardPadding) < 0.5 } }
         let openHeight = 2 * TaskCell.lineTop(.big) + Metric.cardLine
-        let foldedHeight = TaskCell.lineTop(.big) + Metric.cardLine + TaskCell.progressGap + Metric.storyProgress + Metric.bigCardPadding
+        let foldedHeight = TaskCell.lineTop(.big) + Metric.cardLine + TaskCell.progressGap + Metric.storyProgress + Metric.cardPadding
         // One card, its tray: its header bare on it, no card of its own but a selection's or Blocked ring (T-991).
         func bare() -> Bool { outline.cardsView.shapes.contains { $0.key == "tray:\(id)" } && shape().map { $0.kind == .flat && $0.ring != nil } ?? true }
         await check("its first subtask makes it a story, one line open bare on its tray: its title on the glyph's line, no progress, its padding even",
@@ -270,7 +270,7 @@ extension UITest {
             let copied = Pasteboard.copied
             await check("a click on a task's key copies its line, as Copy does (T-358)", copied == "Task \(task.key): \(task.title)",
                   "\(copied ?? "nothing"), hits \(cell.button(at: point).map { String(describing: type(of: $0)) } ?? "none"), row \(outline.row(at: outline.convert(point, from: nil))) of \(keyRow), in outline \(cell.superview != nil), key \(cell.key.frame) hidden \(cell.key.isHidden), copies \(cell.key.copied)")
-            await check("and the key turns the accent color", cell.key.textColor == Ink.accentNS)
+            await check("and the key turns the accent color", cell.key.textColor == Ink.accent.ns)
         } else {
             fail("the subtask's row")
         }

@@ -371,7 +371,7 @@ struct ImportArtifactForm: View {
                             .focused($focus, equals: .link)
                             .uiTestAnchor("import-link")
                         if !link.isEmpty, url == nil {
-                            Text("Not a claude.ai artifact link.").kitType(.meta).foregroundStyle(Ink.failedText)
+                            Text("Not a claude.ai artifact link.").kitType(.meta).foregroundStyle(Ink.danger.text)
                         } else if let url, model.artifacts.contains(where: { $0.id == url }) {
                             Text("Already in HQ: importing renames it.").kitType(.meta).foregroundStyle(.secondary)
                         }

@@ -20,9 +20,9 @@ final class TaskCell: NSTableCellView {
     static func lineTop(_ size: Size) -> CGFloat {
         switch size {
         case .line: (Metric.outlineRow - Metric.cardLine) / 2
-        case .root: Metric.rootCardPadding
+        case .root: Metric.cardPadding
         // Its padding to the face, which stands out of the line by a point above and below.
-        case .big: Metric.bigCardPadding + (Metric.faceRow - Metric.cardLine) / 2
+        case .big: Metric.cardPadding + (Metric.faceRow - Metric.cardLine) / 2
         }
     }
 
@@ -47,7 +47,7 @@ final class TaskCell: NSTableCellView {
         }
 
         /// Under the rest: a story header's padding under what's under its line, else as much as above its line.
-        var bottom: CGFloat { big && (story || reason || description) ? Metric.bigCardPadding : TaskCell.lineTop(size) }
+        var bottom: CGFloat { big && (story || reason || description) ? Metric.cardPadding : TaskCell.lineTop(size) }
     }
 
     /// From the line to a folded story's progress: its padding, under the face that stands out of the line.
@@ -141,7 +141,7 @@ final class TaskCell: NSTableCellView {
         fold.isBordered = false
         fold.target = self
         fold.action = #selector(toggleFold)
-        fold.contentTintColor = Ink.secondaryTextNS
+        fold.contentTintColor = Ink.secondaryText.ns
         note.isBordered = false
         note.target = self
         note.action = #selector(toggleNote)
@@ -154,14 +154,14 @@ final class TaskCell: NSTableCellView {
         filter.wantsLayer = true
         filter.layer?.cornerRadius = Radius.chip
         key.font = KitType.key.nsFont
-        key.textColor = Ink.secondaryTextNS
+        key.textColor = Ink.secondaryText.ns
         age.font = KitType.meta.nsFont
-        age.textColor = Ink.secondaryTextNS
+        age.textColor = Ink.secondaryText.ns
         reason.font = KitType.secondary.nsFont
-        reason.textColor = Ink.blockedTextNS
+        reason.textColor = Ink.secondaryText.ns
         reason.lineBreakMode = .byTruncatingTail
         reasonMark.image = KitIcon.blocked.nsImage(.mark)
-        reasonMark.contentTintColor = Ink.blockedNS
+        reasonMark.contentTintColor = Ink.danger.mark.ns
         reasonMark.imageScaling = .scaleProportionallyDown
         addSubview(plate)
         for view in [glyph, key, reminderMark, fold, note, filter, title, project, labels, blockers, links, progress, age, reasonMark, reason] as [NSView] {
@@ -183,7 +183,7 @@ final class TaskCell: NSTableCellView {
         let size = coordinator.size(of: id)
         let big = size == .big
         title.font = (big ? KitType.storyTitle : size == .root ? KitType.titleStrong : KitType.title).nsFont
-        title.textColor = task.status == .done ? Ink.secondaryTextNS : Ink.textNS
+        title.textColor = task.status == .done ? Ink.secondaryText.ns : Ink.primaryText.ns
         // A title being edited keeps what's typed.
         if title.currentEditor() == nil, title.stringValue != task.title { title.stringValue = task.title }
         glyph.status = task.status
@@ -225,7 +225,7 @@ final class TaskCell: NSTableCellView {
         reminderNotice = model.reminder(for: .task(id))
         if let notice = reminderNotice {
             let mark = model.reminderMark(notice)
-            reminderMark.contentTintColor = mark.due ? Ink.needsYouNS : Ink.secondaryTextNS
+            reminderMark.contentTintColor = mark.due ? Ink.attention.mark.ns : Ink.secondaryText.ns
             reminderMark.toolTip = mark.help
         }
         reminderMark.isHidden = reminderNotice == nil
@@ -242,12 +242,12 @@ final class TaskCell: NSTableCellView {
             filterShown = filtered
             filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark)
         }
-        filter.contentTintColor = filtered ? Ink.textNS : Ink.secondaryTextNS
-        filter.layer?.backgroundColor = filtered ? Ink.onFillNS.cgColor : nil
+        filter.contentTintColor = filtered ? Ink.primaryText.ns : Ink.secondaryText.ns
+        filter.layer?.backgroundColor = filtered ? Ink.onFill.ns.cgColor : nil
         filter.toolTip = filtered ? "Showing only its Blocked and doing tasks: click to show all" : "Show only its Blocked and doing tasks"
         note.isHidden = task.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        note.contentTintColor = shownDescription ? Ink.textNS : Ink.secondaryTextNS
-        note.layer?.backgroundColor = shownDescription ? Ink.onFillNS.cgColor : nil
+        note.contentTintColor = shownDescription ? Ink.primaryText.ns : Ink.secondaryText.ns
+        note.layer?.backgroundColor = shownDescription ? Ink.onFill.ns.cgColor : nil
         note.toolTip = shownDescription ? "Hide the description (⇧Return)" : "Show the description (⇧Return)"
         links.show(LinkTokensView.tokens(model.outputs(ofTask: id).filter { $0.taskID == nil }, model: model))
         // A block's progress, or a folded task's: every level under it.

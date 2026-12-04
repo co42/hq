@@ -145,7 +145,7 @@ struct HeaderIcon: View {
     var body: some View {
         HStack(spacing: Space.xs) {
             Group {
-                if spinning { SpinningIcon(icon: icon, box: Metric.icon, color: Ink.secondaryTextNS) } else { icon.image }
+                if spinning { SpinningIcon(icon: icon, box: Metric.icon, color: Ink.secondaryText.ns) } else { icon.image }
             }
             .frame(width: Metric.glyphSlot)
             if let count, count > 0 { Text("\(count)").monospacedDigit() }

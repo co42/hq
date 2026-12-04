@@ -65,11 +65,11 @@ final class MarkdownFind: PageSearcher {
             let start = result.characters.index(result.startIndex, offsetBy: plain.distance(from: plain.startIndex, to: range.lowerBound))
             let end = result.characters.index(start, offsetBy: plain.distance(from: range.lowerBound, to: range.upperBound))
             let shown = current?.unit == unit && current?.occurrence == occurrence
-            result[start..<end].backgroundColor = shown ? Ink.findCurrent : Ink.findMatch
+            result[start..<end].backgroundColor = shown ? Ink.findCurrent.color : Ink.findMatch.color
             if shown {
-                result[start..<end].foregroundColor = Ink.findCurrentText
+                result[start..<end].foregroundColor = Ink.findCurrentText.color
             } else {
-                result[start..<end].swiftUI.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.findEdge)
+                result[start..<end].swiftUI.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.findEdge.color)
             }
         }
         return result
@@ -85,11 +85,11 @@ final class MarkdownFind: PageSearcher {
         for (occurrence, range) in ranges.enumerated() {
             let shown = current?.unit == unit && current?.occurrence == occurrence
             let span = NSRange(range, in: plain)
-            result.addAttribute(.backgroundColor, value: shown ? Ink.findCurrentNS : Ink.findMatchNS, range: span)
+            result.addAttribute(.backgroundColor, value: shown ? Ink.findCurrent.ns : Ink.findMatch.ns, range: span)
             if shown {
-                result.addAttribute(.foregroundColor, value: Ink.findCurrentTextNS, range: span)
+                result.addAttribute(.foregroundColor, value: Ink.findCurrentText.ns, range: span)
             } else {
-                result.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Ink.findEdgeNS], range: span)
+                result.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Ink.findEdge.ns], range: span)
             }
         }
         return result

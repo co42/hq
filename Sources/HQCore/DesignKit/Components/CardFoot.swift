@@ -13,7 +13,7 @@ struct GroupLabel: View {
             Circle().fill(color).frame(width: Metric.labelDot, height: Metric.labelDot)
             Text(title.uppercased()).kitType(.groupLabel).foregroundStyle(.secondary)
             Text("\(count)").kitType(.meta).foregroundStyle(.secondary)
-            Ink.rowRule.frame(height: 1)
+            Ink.rowRule.color.frame(height: Metric.tableRule)
         }
         .frame(height: Metric.prGroupLabel)
         .padding(.horizontal, Space.md)
@@ -31,7 +31,7 @@ struct FootLine<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if rule { Ink.rowRule.frame(height: 1).padding(.horizontal, Space.md).padding(.top, Space.xs) }
+            if rule { Ink.rowRule.color.frame(height: Metric.tableRule).padding(.horizontal, Space.md).padding(.top, Space.xs) }
             HStack(spacing: Space.lg) {
                 content
                 Spacer(minLength: 0)

@@ -26,14 +26,14 @@ struct GitHubModal: View {
                 if model.waitsForReview(item) {
                     HStack(spacing: Space.md) {
                         Text("\(item.author) asked for your review \(model.ago(item.reviewAskedAt))")
-                            .kitType(.titleStrong).foregroundStyle(Ink.needsYouText).lineLimit(1)
+                            .kitType(.titleStrong).foregroundStyle(Ink.attention.text).lineLimit(1)
                         Spacer(minLength: Space.sm)
                         Button("Start Review Session…") { model.beginStart(pullRequest: item, push: true) }
                             .help("Start a Claude session that reviews this PR")
                     }
                     .padding(.horizontal, Space.md)
                     .padding(.vertical, Space.sm)
-                    .surface(glow: Ink.needsYou)
+                    .surface(glow: Ink.attention.mark.color)
                 }
                 if load == .signIn {
                     Text("Sign in to GitHub once to see pull requests here; HQ keeps it apart from your browser.")
@@ -49,7 +49,7 @@ struct GitHubModal: View {
                     .overlay { overlay(url) }
                     .reportsLoading(load, page: item.url)
                     .uiTestAnchor("github-page")
-                    .background(Ink.text)
+                    .background(Ink.editor)
             }
         }
     }
@@ -62,7 +62,7 @@ struct GitHubModal: View {
         }
         .padding(.horizontal, Space.sm)
         .padding(.vertical, Metric.lineGap)
-        .background(Ink.boxFill, in: Capsule())
+        .background(Ink.neutralFill, in: Capsule())
         .fixedSize()
         Text(summary)
             .kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -129,7 +129,7 @@ struct GitHubModal: View {
                     .uiTestAnchor("page-try-again")
                 Button("Open on GitHub") { NSWorkspace.shared.open(url) }
             }
-            .background(Ink.text)
+            .background(Ink.editor)
         }
     }
 

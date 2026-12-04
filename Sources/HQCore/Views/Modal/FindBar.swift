@@ -21,7 +21,7 @@ struct FindBar: View {
                     find.previous()
                     return .handled
                 }
-                .frame(width: Metric.findField)
+                .frame(width: Metric.searchField)
                 .uiTestAnchor("find-field")
             Text(find.status)
                 .kitType(.meta)

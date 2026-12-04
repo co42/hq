@@ -157,7 +157,7 @@ private struct NewSubtaskField: NSViewRepresentable {
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.placeholderAttributedString = NSAttributedString(string: "New Subtask", attributes: [
-            .font: KitType.title.nsFont, .foregroundColor: Ink.secondaryTextNS,
+            .font: KitType.title.nsFont, .foregroundColor: Ink.secondaryText.ns,
         ])
         field.identifier = NSUserInterfaceItemIdentifier("new-subtask-field")
         field.delegate = context.coordinator
@@ -376,7 +376,7 @@ struct SessionChip: View {
                         Text(session.name).kitType(.titleStrong).lineLimit(1)
                         Text(session.reason ?? session.status.title)
                             .kitType(.secondary)
-                            .foregroundStyle(session.status.needsYou ? AnyShapeStyle(session.status.state == .failed ? Ink.failedText : Ink.needsYouText) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(session.status.needsYou ? AnyShapeStyle(session.status.state == .failed ? Ink.danger.text.color : Ink.attention.text.color) : AnyShapeStyle(.secondary))
                             .lineLimit(1)
                     }
                     .frame(maxWidth: 240, alignment: .leading)

@@ -169,7 +169,7 @@ struct MarkdownField: View {
             // A form's label lines up with its first line: an AppKit text view gives the grid no baseline.
             .alignmentGuide(.firstTextBaseline) { _ in baseline }
             .background(Ink.editor, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Ink.boxFrame))
+            .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Ink.separator))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty, !placeholder.isEmpty {
                     Text(placeholder).kitType(.body).foregroundStyle(.tertiary).padding(Space.sm).allowsHitTesting(false)

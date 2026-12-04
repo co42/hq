@@ -48,17 +48,17 @@ final class OutlineRowView: NSTableRowView {
     /// don't have the keyboard.
     override func drawSelection(in dirtyRect: NSRect) {
         let active = (window?.firstResponder as? NSView).map { $0.isDescendant(of: superview ?? self) } ?? false
-        guard card != nil else { return fill(active ? Ink.rowSelectionNS : Ink.rowSelectionInactiveNS) }
-        fill(active ? Ink.cardSelectionNS : Ink.rowSelectionInactiveNS)
+        guard card != nil else { return fill(active ? Ink.rowSelection.ns : Ink.selectionInactive.ns) }
+        fill(active ? Ink.taskSelection.ns : Ink.selectionInactive.ns)
     }
 
     override func drawBackground(in dirtyRect: NSRect) {
         super.drawBackground(in: dirtyRect)
-        if focused, !isSelected, card != nil { fill(Ink.hoverFillNS) }
+        if focused, !isSelected, card != nil { fill(Ink.hover.ns) }
     }
 
     override func drawDraggingDestinationFeedback(in dirtyRect: NSRect) {
-        fill(Ink.rowDropNS)
+        fill(Ink.rowDrop.ns)
     }
 
     private func fill(_ color: NSColor) {

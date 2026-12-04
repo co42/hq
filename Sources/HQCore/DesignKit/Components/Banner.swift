@@ -10,7 +10,7 @@ struct InlineBanner: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
             KitIcon.problem.image
-                .foregroundStyle(Ink.needsYou)
+                .foregroundStyle(Ink.attention.mark)
                 .iconBaseline()
             VStack(alignment: .leading, spacing: Metric.lineGap) {
                 Text(message).kitType(.titleStrong)
@@ -24,6 +24,6 @@ struct InlineBanner: View {
         }
         .padding(.horizontal, Space.md)
         .padding(.vertical, Space.sm)
-        .background(Ink.bannerFill, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+        .background(Ink.neutralFill, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
     }
 }

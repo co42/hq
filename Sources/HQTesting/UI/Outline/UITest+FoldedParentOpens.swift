@@ -120,7 +120,7 @@ extension UITest {
             let expected = Set(subtasks.prefix(7) + [subtasks[12], subtasks[13], inner.id])
             await check("the story's filter keeps its doing and Blocked tasks with the tasks above them, opened; none only blocked by another or todo",
                   shown() == expected && model.storyFilter == [parent.id], "shown \(shown().sorted()) expected \(expected.sorted())")
-            await check("its button turns on, in gray on its gray tile (T-1005), its tooltip says so", ui.taskCell(parent.id)?.filter.contentTintColor == Ink.textNS && ui.taskCell(parent.id)?.filter.layer?.backgroundColor == Ink.onFillNS.cgColor
+            await check("its button turns on, in gray on its gray tile (T-1005), its tooltip says so", ui.taskCell(parent.id)?.filter.contentTintColor == Ink.primaryText.ns && ui.taskCell(parent.id)?.filter.layer?.backgroundColor == Ink.onFill.ns.cgColor
                   && ui.taskCell(parent.id)?.filter.toolTip?.hasPrefix("Showing only") == true, ui.taskCell(parent.id)?.filter.toolTip ?? "-")
             await check("a selected task the filter hides gives the selection to its story", model.selectedTasks == [parent.id], "\(model.selectedTasks)")
             await fits("filtered")

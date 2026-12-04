@@ -73,15 +73,15 @@ final class BlockersView: NSView, NSViewToolTipOwner {
     override func draw(_ dirtyRect: NSRect) {
         for (frame, chip) in zip(layoutFrames(), chips) {
             let capsule = NSBezierPath(roundedRect: frame, xRadius: frame.height / 2, yRadius: frame.height / 2)
-            Ink.labelFillNS.setFill()
+            Ink.neutralFill.ns.setFill()
             capsule.fill()
             var x = frame.minX + Space.sm
             if chip.ids.count == 1, let mark = KitIcon.blocked.nsImage(.mark) {
                 let rect = NSRect(x: x, y: frame.midY - markSide / 2, width: markSide, height: markSide)
-                mark.tinted(Ink.blockedNS).drawCentered(in: rect)
+                mark.tinted(Ink.danger.mark.ns).drawCentered(in: rect)
                 x += markSide + Space.xs
             }
-            let text = NSAttributedString(string: chip.text, attributes: [.font: font, .foregroundColor: Ink.blockedTextNS])
+            let text = NSAttributedString(string: chip.text, attributes: [.font: font, .foregroundColor: Ink.secondaryText.ns])
             text.draw(at: NSPoint(x: x, y: frame.midY - text.size().height / 2))
         }
     }

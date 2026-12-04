@@ -12,7 +12,7 @@ struct SelectOpen: ViewModifier {
     func body(content: Content) -> some View {
         let selected = (inModal ? model.modalSelection : model.selectedItem) == key
         content
-            .background(selected ? Ink.rowSelection : Color.clear, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+            .background(selected ? Ink.rowSelection.color : Color.clear, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .contentShape(Rectangle())
             .opensOnDoubleClick {
                 select()

@@ -120,7 +120,7 @@ struct ProjectsPicker: View {
             line(.settings, at: lines.count - 1)
         }
         .padding(Space.md)
-        .frame(width: Metric.projectsPicker)
+        .frame(width: Metric.pickerWidth)
         .focusable(interactions: .edit)
         .focusEffectDisabled()
         .focused($focused)
@@ -158,7 +158,7 @@ struct ProjectsPicker: View {
                     Text(row.name).kitType(.title).lineLimit(1).truncationMode(.tail)
                     // A hidden project says what waits there, and only there (T-863, Co).
                     if row.waiting > 0 {
-                        Text(row.waitingWords).kitType(.meta).foregroundStyle(Ink.needsYouText).fixedSize()
+                        Text(row.waitingWords).kitType(.meta).foregroundStyle(Ink.attention.text).fixedSize()
                     }
                 case .settings:
                     Text("Projects…").kitType(.title)

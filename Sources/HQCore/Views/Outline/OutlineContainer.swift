@@ -11,7 +11,7 @@ final class OutlineContainer: NSView {
     init(coordinator: OutlineCoordinator) {
         super.init(frame: .zero)
         let faces = NSTableColumn(identifier: OutlineCoordinator.facesColumn)
-        faces.width = Metric.facesColumn
+        faces.width = Metric.faceRow
         faces.minWidth = faces.width
         faces.maxWidth = faces.width
         faces.resizingMask = []
