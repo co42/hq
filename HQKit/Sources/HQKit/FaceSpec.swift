@@ -37,6 +37,11 @@ public enum FacePalette {
     public static func ink(on skin: Int) -> SRGB {
         skins[skin].contrast(with: inkDark) >= skins[skin].contrast(with: inkLight) ? inkDark : inkLight
     }
+
+    /// The background that stands out most from `color`.
+    static func bestBackground(for color: SRGB) -> Int {
+        backgrounds.indices.max { color.contrast(with: backgrounds[$0]) < color.contrast(with: backgrounds[$1]) } ?? 0
+    }
 }
 
 /// A session's face: which parts, from its id. Pure and stable: the same id and salt give the
@@ -82,7 +87,7 @@ public struct FaceSpec: Sendable, Hashable {
         pattern = random.pick([.none: 5, .diagonal: 2, .stripes: 2, .rings: 2, .dots: 2])
         skin = random.index(FacePalette.skins.count)
         shape = random.pick([.round: 3, .oval: 3, .square: 2, .soft: 2])
-        hair = random.pick([.bald: 1, .short: 3, .swoop: 3, .curly: 3, .bun: 2, .long: 3, .bob: 3, .afro: 2, .mohawk: 1, .spikes: 1])
+        hair = random.pick(Self.hairWeights)
         hairColor = random.pick(Dictionary(uniqueKeysWithValues: (0..<FacePalette.hair.count).map { ($0, $0 < 6 ? 4 : 1) }))
         headwear = random.pick([.none: 12, .beanie: 2, .cap: 2, .topHat: 1, .beret: 1, .party: 1, .headband: 1, .crown: 1, .bucket: 1, .hood: 1])
         headwearColor = random.index(FacePalette.clothes.count)
@@ -96,7 +101,7 @@ public struct FaceSpec: Sendable, Hashable {
 
         // Rules, each redrawn from the same stream so the result stays stable.
         for _ in 0..<12 where !Self.fits(hair, under: headwear) {
-            hair = random.pick([.bald: 1, .short: 3, .swoop: 3, .curly: 3, .bun: 2, .long: 3, .bob: 3, .afro: 2, .mohawk: 1, .spikes: 1])
+            hair = random.pick(Self.hairWeights)
         }
         if !Self.fits(hair, under: headwear) { hair = .short }
         if headwear != .none && headwear != .headband { extras.remove(.headphones) }
@@ -105,7 +110,7 @@ public struct FaceSpec: Sendable, Hashable {
             background = random.index(FacePalette.backgrounds.count)
         }
         if FacePalette.skins[skin].contrast(with: FacePalette.backgrounds[background]) < Self.skinContrast {
-            background = FacePalette.backgrounds.indices.max { FacePalette.skins[skin].contrast(with: FacePalette.backgrounds[$0]) < FacePalette.skins[skin].contrast(with: FacePalette.backgrounds[$1]) } ?? 0
+            background = FacePalette.bestBackground(for: FacePalette.skins[skin])
         }
     }
 
@@ -117,6 +122,9 @@ public struct FaceSpec: Sendable, Hashable {
     public static let propContrast = 1.3
     /// Eyes and mouth against the skin.
     public static let featureContrast = 3.0
+
+    /// How often each hairstyle is drawn.
+    static let hairWeights: [Hair: Int] = [.bald: 1, .short: 3, .swoop: 3, .curly: 3, .bun: 2, .long: 3, .bob: 3, .afro: 2, .mohawk: 1, .spikes: 1]
 
     /// A hat that would cut a hairstyle badly: that hair is drawn again.
     public static func fits(_ hair: Hair, under headwear: Headwear) -> Bool {
@@ -202,13 +210,7 @@ struct SeededRandom {
 
     /// A weighted pick, in a fixed order so the stream gives the same answer every run.
     mutating func pick<T: Hashable & RawRepresentable>(_ weights: [T: Int]) -> T where T.RawValue == Int {
-        let ordered = weights.sorted { $0.key.rawValue < $1.key.rawValue }
-        var roll = Int(next() % UInt64(ordered.reduce(0) { $0 + $1.value }))
-        for (value, weight) in ordered {
-            if roll < weight { return value }
-            roll -= weight
-        }
-        return ordered[0].key
+        T(rawValue: pick(Dictionary(uniqueKeysWithValues: weights.map { ($0.key.rawValue, $0.value) })))!
     }
 
     mutating func pick(_ weights: [Int: Int]) -> Int {

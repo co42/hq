@@ -68,8 +68,7 @@ public struct AnimalFace: Sendable, Hashable {
             background = random.index(FacePalette.backgrounds.count)
         }
         if !animal.standsOut(on: FacePalette.backgrounds[background]) {
-            let main = animal.main
-            background = FacePalette.backgrounds.indices.max { main.contrast(with: FacePalette.backgrounds[$0]) < main.contrast(with: FacePalette.backgrounds[$1]) } ?? 0
+            background = FacePalette.bestBackground(for: animal.main)
         }
         propColor = Self.propColor(from: propColor, on: animal)
     }
