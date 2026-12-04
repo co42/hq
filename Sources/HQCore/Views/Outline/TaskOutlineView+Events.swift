@@ -150,9 +150,9 @@ extension TaskOutlineView {
         return NSImage(size: card.size, flipped: true) { bounds in
             appearance.performAsCurrentDrawingAppearance {
                 let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius)
-                Ink.surfaceNS.setFill()
+                Ink.card.ns.setFill()
                 shape.fill()
-                Ink.cardHairlineNS.setStroke()
+                Ink.cardHairline.ns.setStroke()
                 shape.stroke()
                 shape.addClip()
                 for (frame, rep) in shots {

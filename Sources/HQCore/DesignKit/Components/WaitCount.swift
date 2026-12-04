@@ -12,6 +12,6 @@ struct WaitCount: View {
             .contentTransition(.numericText())
             .padding(.horizontal, Space.xs)
             .frame(minWidth: Metric.waitCount, minHeight: Metric.waitCount)
-            .background(Capsule().fill(Ink.needsYou))
+            .background(Capsule().fill(Ink.attention.mark))
     }
 }

@@ -29,9 +29,6 @@ enum LaunchHooks {
     static var root: (() -> AnyView)?
     /// The code a test run quits with.
     static var exitCode: () -> Int32 = { 0 }
-    /// A PR's or an artifact's page as a test run shows it, instead of the web's.
-    static var githubPage: (GitHubItem) -> String = { _ in "" }
-    static var artifactPage: (ArtifactItem) -> String = { _ in "" }
     /// The outside world a test copy records instead of reaching.
     static var world = World.live
 }

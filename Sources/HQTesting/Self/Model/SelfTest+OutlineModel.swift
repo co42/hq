@@ -140,14 +140,14 @@ extension SelfTest {
     private static func prMarkChecks() {
         let gh = "https://github.com/acme/"
         let states: [(url: String, icon: KitIcon, color: NSColor)] = [
-            (gh + "image-sync/pull/82", .workingRing, Ink.motionNS),
-            (gh + "static-cdn/pull/520", .checkFailed, Ink.failedNS),
-            (gh + "image-sync/pull/81", .reviewWaiting, Ink.secondaryTextNS),
-            (gh + "static-cdn/pull/512", .reviewWaiting, Ink.needsYouNS),
-            (gh + "registry/pull/436", .reviewWaiting, Ink.needsYouNS),
-            (gh + "registry/pull/418", .reviewApproved, Ink.doneNS),
-            (gh + "image-sync/pull/80", .reviewChanges, Ink.failedNS),
-            (gh + "infra-secrets/pull/44", .pending, Ink.secondaryTextNS),
+            (gh + "image-sync/pull/82", .workingRing, Ink.motion.mark.ns),
+            (gh + "static-cdn/pull/520", .checkFailed, Ink.danger.mark.ns),
+            (gh + "image-sync/pull/81", .reviewWaiting, Ink.secondaryText.ns),
+            (gh + "static-cdn/pull/512", .reviewWaiting, Ink.attention.mark.ns),
+            (gh + "registry/pull/436", .reviewWaiting, Ink.attention.mark.ns),
+            (gh + "registry/pull/418", .reviewApproved, Ink.success.mark.ns),
+            (gh + "image-sync/pull/80", .reviewChanges, Ink.danger.mark.ns),
+            (gh + "infra-secrets/pull/44", .pending, Ink.secondaryText.ns),
         ]
         let items = GitHubService.fixture()?.items ?? []
         func mark(_ url: String) -> (icon: KitIcon, color: NSColor)? {

@@ -147,7 +147,7 @@ extension SelfTest {
     static func lateStartChecks(_ model: AppModel) async {
         let deadline = AppModel.startDeadline
         AppModel.startDeadline = 0.2
-        AppModel.claudeRunsInTest = false
+        RecordedWorld.claudeRunsOnTTY = false
         defer { AppModel.startDeadline = deadline }
         let id = "c2a00001-0000-4000-8000-000000000001", tty = "/dev/ttys091"
         model.put(SessionItem(id: id, customName: "Slow start", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "", branch: "",
@@ -162,10 +162,10 @@ extension SelfTest {
         await expect("a report after the deadline brings it back: running, not Didn't start", model.session(id)?.startTrouble == nil
                      && model.session(id)?.stateWords != "Didn't start" && model.session(id)?.closedAt == nil, model.session(id)?.stateWords ?? "gone")
         model.awaitStart(id, tty: tty, typing: "claude")
-        AppModel.claudeRunsInTest = true
+        RecordedWorld.claudeRunsOnTTY = true
         await expect("Claude running there without reporting: Not reporting at once, nothing typed", model.session(id)?.startTrouble == .notReporting
                      && !model.ghosttyLog.contains("type again claude in \(tty)"), String(describing: model.session(id)?.startTrouble))
-        AppModel.claudeRunsInTest = false
+        RecordedWorld.claudeRunsOnTTY = false
         model.sessions.removeAll { $0.id == id }
 
         // A resume (T-1000): its watch waits on the tab it opened, never on the tty its previous tab had, which another

@@ -14,8 +14,8 @@ struct RowHighlight: ViewModifier {
     }
 
     private var fill: Color {
-        if selected { return active ? Ink.rowSelection : Ink.selectionInactive }
-        return hovering ? Ink.hoverFill : .clear
+        if selected { return active ? Ink.rowSelection.color : Ink.selectionInactive.color }
+        return hovering ? Ink.hover.color : .clear
     }
 }
 

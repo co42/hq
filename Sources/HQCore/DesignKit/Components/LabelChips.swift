@@ -15,7 +15,7 @@ struct KeyLabel: View {
             .fixedSize()
             .padding(.horizontal, Metric.keyPad)
             .frame(height: Metric.chipHeight)
-            .background(Ink.labelFill, in: Capsule())
+            .background(Ink.neutralFill, in: Capsule())
     }
 }
 
@@ -55,6 +55,6 @@ private extension View {
             .fontWeight(.medium)
             .padding(.horizontal, Metric.pillPadding)
             .frame(height: Metric.chipHeight)
-            .background(Ink.labelFill, in: Capsule())
+            .background(Ink.neutralFill, in: Capsule())
     }
 }

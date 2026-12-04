@@ -2,7 +2,7 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// Every animation goes through Motion, so Reduce Motion applies everywhere.
+/// Every animation's duration, in one place; `still` stops them for test runs. HQ ignores Reduce Motion (DESIGN.md §12).
 enum Motion {
     /// No motion: test and snapshot runs wait on what shows, not on how it moves (HQ_MOTION=1, or a UI group, turns it back on).
     static var still = false
@@ -17,7 +17,7 @@ enum Motion {
     static let spinTurn: TimeInterval = 1.6
     /// Quick Open fading in.
     static var appearSeconds: TimeInterval { still ? 0 : 0.18 }
-    /// A card or the bell that needs the user glows and breathes: half a breath, from faint to bright, in seconds.
+    /// A card or the menu bar icon that needs the user glows and breathes: half a breath, from faint to bright, in seconds.
     static let blinkHalf: TimeInterval = 0.9
     /// A card rising under the pointer.
     static var lift: Animation? { still ? nil : .smooth(duration: liftSeconds) }

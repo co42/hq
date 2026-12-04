@@ -39,24 +39,24 @@ struct SessionGlyph: View {
     var body: some View {
         GlyphSlot {
             switch kind {
-            case .permission: KitIcon.permission.image(Metric.glyphBox).foregroundStyle(fill(Ink.needsYou))
-            case .question: KitIcon.question.image(Metric.glyphBox).foregroundStyle(fill(Ink.needsYou))
-            case .plan: Disc(fill: fill(Ink.needsYou), mark: .lines)
-            case .failed: KitIcon.checkFailed.image(Metric.glyphBox).foregroundStyle(fill(Ink.failed))
-            case .ping: Disc(fill: fill(Ink.needsYou), mark: .bell)
+            case .permission: KitIcon.permission.image(Metric.glyphBox).foregroundStyle(fill(Ink.attention.mark.color))
+            case .question: KitIcon.question.image(Metric.glyphBox).foregroundStyle(fill(Ink.attention.mark.color))
+            case .plan: Disc(fill: fill(Ink.attention.mark.color), mark: .lines)
+            case .failed: KitIcon.checkFailed.image(Metric.glyphBox).foregroundStyle(fill(Ink.danger.mark.color))
+            case .ping: Disc(fill: fill(Ink.attention.mark.color), mark: .bell)
             case .unread:
-                Circle().fill(fill(Ink.accent)).frame(width: Metric.unreadDot, height: Metric.unreadDot)
+                Circle().fill(fill(Ink.accent.color)).frame(width: Metric.unreadDot, height: Metric.unreadDot)
             // Turns as running checks do (T-978), on Core Animation: no redraw of the capsule.
-            case .working: SpinningIcon(icon: .workingRing, box: Metric.glyphBox, color: onSelection ? Ink.onAccentNS : Ink.motionNS)
-            case .compacting: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(fill(Ink.motion.mark))
-            case .idle: KitIcon.ring.image(Metric.glyphBox).foregroundStyle(onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(Ink.quiet))
-            case .ended: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(Ink.quieter))
+            case .working: SpinningIcon(icon: .workingRing, box: Metric.glyphBox, color: onSelection ? Ink.onAccent.ns : Ink.motion.mark.ns)
+            case .compacting: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(fill(Ink.motion.mark.color))
+            case .idle: KitIcon.ring.image(Metric.glyphBox).foregroundStyle(onSelection ? AnyShapeStyle(Ink.onAccent.color) : AnyShapeStyle(Ink.quiet))
+            case .ended: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(onSelection ? AnyShapeStyle(Ink.onAccent.color) : AnyShapeStyle(Ink.quieter))
             }
         }
     }
 
     private func fill(_ color: Color) -> AnyShapeStyle {
-        onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(color)
+        onSelection ? AnyShapeStyle(Ink.onAccent.color) : AnyShapeStyle(color)
     }
 }
 
@@ -73,14 +73,14 @@ struct TaskGlyph: View {
             switch status {
             case .backlog: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.quiet)))
             case .todo: KitIcon.ring.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.quiet)))
-            case .doing: KitIcon.halfRing.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.doing)))
-            case .done: KitIcon.checkPassed.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.done)))
+            case .doing: KitIcon.halfRing.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.motion.mark.color)))
+            case .done: KitIcon.checkPassed.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.success.mark.color)))
             }
         }
     }
 
     private func style(_ color: AnyShapeStyle) -> AnyShapeStyle {
-        onSelection ? AnyShapeStyle(Ink.onAccent) : color
+        onSelection ? AnyShapeStyle(Ink.onAccent.color) : color
     }
 }
 
@@ -201,8 +201,8 @@ class TaskGlyphView: NSView {
         switch status {
         case .backlog: (icon, color) = (.pending, .secondaryLabelColor)
         case .todo: (icon, color) = (.ring, .secondaryLabelColor)
-        case .doing: (icon, color) = (.halfRing, Ink.doingNS)
-        case .done: (icon, color) = (.checkPassed, Ink.doneNS)
+        case .doing: (icon, color) = (.halfRing, Ink.motion.mark.ns)
+        case .done: (icon, color) = (.checkPassed, Ink.success.mark.ns)
         }
         icon.nsImage(box: Metric.glyphBox)?.tinted(onSelection ? .alternateSelectedControlTextColor : color).drawCentered(in: bounds)
     }

@@ -25,7 +25,7 @@ extension TaskOutlineView {
                   let card = cardFrame(ofRow: row), let content = contentFrame(ofRow: row, layout: false) else { continue }
             let name = "story-T-\(id)" + (coordinator.showsProgress(id) ? "-folded" : "")
             let (area, inner) = (top(card), top(content))
-            GridProbes.shared.update(.init(kind: .area, name: name, area: name, inset: Metric.bigCardPadding, x: area.minX, y: area.minY,
+            GridProbes.shared.update(.init(kind: .area, name: name, area: name, inset: Metric.cardPadding, x: area.minX, y: area.minY,
                                            width: area.width, height: area.height), owner: probeOwner)
             GridProbes.shared.update(.init(kind: .probe, name: name + "-content", area: name, inset: 0, x: inner.minX, y: inner.minY,
                                            width: inner.width, height: inner.height), owner: probeOwner)

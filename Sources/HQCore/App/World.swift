@@ -1,4 +1,5 @@
 import AppKit
+import HQKit
 
 /// What HQ reaches outside itself, chosen once at launch: `.live` in the user's HQ; a test copy's comes from HQTesting
 /// (`LaunchHooks.world`), which records what HQ would have done and never does it.
@@ -12,8 +13,87 @@ struct World {
     /// An alert, on `window` as a sheet when there is one; `answer` gets whether its first button was chosen, and never
     /// comes for an alert nobody answers.
     var ask: @MainActor (Question, NSWindow?, @escaping @MainActor (Bool) -> Void) -> Void
-    /// A line a test copy records for what HQ would have shown the user, and nothing in the user's HQ.
-    var record: @MainActor (String) -> Void
+    /// A macOS banner with its sound; the line says it in notices.log.
+    var post: @MainActor (AppModel.Banner, String) -> Void
+    /// A banner HQ leaves out, and why: nothing to do in the user's HQ.
+    var leftOut: @MainActor (AppModel.Banner, String) -> Void
+    var claude: ClaudeCode
+    /// HQ quits, and opens again once this process is gone.
+    var restart: @MainActor () -> Void
+    /// A link handed to the app it belongs to.
+    var open: @MainActor (URL) -> Void
+    /// The clipboard.
+    var pasteboard: NSPasteboard
+    /// Slack's user token, kept in the Keychain; nil or empty removes it.
+    var slackToken: (load: @MainActor () -> String?, save: @MainActor (String?) -> Void)
+    /// Where Slack's messages and account come from.
+    var slack: SlackSource
+    /// Where the PRs and issues come from.
+    var github: GitHubSource
+    /// A PR's or an artifact's page shown in place of the web's; nil asks the web.
+    var githubPage: ((GitHubItem) -> String)?
+    var artifactPage: ((ArtifactItem) -> String)?
+
+    enum GitHubSource {
+        /// Polled.
+        case live
+        /// The last answer the store's folder keeps, never asked again.
+        case cache
+        /// None asked: what the store has.
+        case none
+    }
+
+    enum SlackSource {
+        /// Slack's web API with the token, its answers kept in the store's folder.
+        case live
+        /// This account once a token is set, and these messages, at once; nothing kept.
+        case fixed(account: SlackAccount, messages: [String: SlackMessage])
+    }
+
+    /// Claude Code on this Mac: its records of the sessions it runs, and its processes.
+    struct ClaudeCode {
+        /// The session Claude's record says `pid` runs, read now.
+        var session: @MainActor (Int32, @escaping @MainActor (String?) -> Void) -> Void
+        /// The same, from the records `ClaudeRecords.prepare` read for the `hq` command running.
+        var prepared: @MainActor (Int32) -> String?
+        /// The installed version, and the one each session's pid runs, by session.
+        var versions: @MainActor ([(SessionItem.ID, Int32)], @escaping @MainActor (String?, [String: String]) -> Void) -> Void
+        /// A `claude` process runs on the terminal `tty`.
+        var runsOn: @MainActor (String) async -> Bool
+        /// The pid still runs Claude.
+        var runs: @MainActor (Int32) -> Bool
+        /// A background session's handle, from `claude agents`.
+        var backgroundHandle: @MainActor (SessionItem.ID, Int32?, @escaping @MainActor (String?) -> Void) -> Void
+        /// Its own model and effort, from its settings.
+        var defaults: @MainActor () -> (model: String?, effort: String?)
+
+        static let live = ClaudeCode(
+            session: { pid, answer in
+                let directory = TurnWatch.directory
+                Task {
+                    answer(await Task.detached(priority: .userInitiated) {
+                        ClaudeSessionFile.sessionID(directory.appending(path: "\(pid).json").path)
+                    }.value)
+                }
+            },
+            prepared: { ClaudeRecords.session(of: $0) },
+            versions: { pids, answer in
+                Task {
+                    let (installed, running) = await Task.detached { () -> (String?, [String: String]) in
+                        (ClaudeVersion.installed(),
+                         Dictionary(pids.compactMap { id, pid in ClaudeVersion.running(pid).map { (id, $0) } }, uniquingKeysWith: { first, _ in first }))
+                    }.value
+                    answer(installed, running)
+                }
+            },
+            runsOn: { tty in await Task.detached { AppModel.claudeRuns(on: tty) }.value },
+            runs: { ClaudeProcess.isRunningClaude($0) },
+            backgroundHandle: { id, pid, answer in
+                Task { answer(await Task.detached { AppModel.backgroundHandle(of: id, pid: pid) }.value) }
+            },
+            defaults: { ClaudeModel.defaults(settings: ClaudeModel.settingsPath) }
+        )
+    }
 
     static let live = World(
         terminal: { action, answer in
@@ -33,6 +113,7 @@ struct World {
             alert.messageText = question.title
             alert.informativeText = question.detail
             for button in question.buttons { alert.addButton(withTitle: button) }
+            HQWindow.apply(alert.window)
             let finish = { (response: NSApplication.ModalResponse) in answer(response == .alertFirstButtonReturn) }
             if let window = window.map({ $0.attachedSheet ?? $0 }) {
                 alert.beginSheetModal(for: window, completionHandler: finish)
@@ -40,7 +121,17 @@ struct World {
                 finish(alert.runModal())
             }
         },
-        record: { _ in }
+        post: { banner, line in AppModel.notify(banner, line: line) },
+        leftOut: { _, _ in },
+        claude: .live,
+        restart: { AppModel.relaunch() },
+        open: { NSWorkspace.shared.open($0) },
+        pasteboard: .general,
+        slackToken: (load: SlackToken.load, save: SlackToken.save),
+        slack: .live,
+        github: .live,
+        githubPage: nil,
+        artifactPage: nil
     )
 }
 

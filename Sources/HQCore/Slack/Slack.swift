@@ -8,18 +8,16 @@ struct SlackAccount: Codable, Hashable {
     var team: String
 }
 
-/// The Slack user token (Settings › Slack), in the Keychain. Test runs keep it in memory.
+/// The Slack user token (Settings › Slack), in the Keychain.
 enum SlackToken {
     private static let service = "io.github.co42.hq.slack"
     private static let account = "token"
-    private static var testToken: String?
 
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
     }
 
     static func load() -> String? {
-        guard !Store.isOverridden else { return testToken }
         var search = query
         search[kSecReturnData as String] = true
         search[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -30,7 +28,6 @@ enum SlackToken {
 
     /// Nil or empty removes it.
     static func save(_ token: String?) {
-        guard !Store.isOverridden else { testToken = token; return }
         SecItemDelete(query as CFDictionary)
         guard let token, !token.isEmpty else { return }
         var add = query
@@ -47,13 +44,10 @@ enum SlackClipboard {
     private static var read: (change: Int, url: String?)?
     /// The copy whose link the user dropped with ×.
     private static var dropped: Int?
-    /// Test runs: what the clipboard holds and its change count, instead of the user's pasteboard.
-    static var testText: String?
-    static var testChange = 0
 
     /// The pasteboard is read once per copy, and only when it holds a link, so macOS asks about pasting only then.
     static func link() async -> String? {
-        let change = Store.isOverridden ? testChange : Pasteboard.board.changeCount
+        let change = Pasteboard.board.changeCount
         guard change != dropped else { return nil }
         if let read, read.change == change { return read.url }
         let url = await Self.url(change)
@@ -67,8 +61,7 @@ enum SlackClipboard {
     }
 
     private static func url(_ change: Int) async -> String? {
-        if Store.isOverridden { return testText.flatMap { SlackLink.find(in: $0)?.url } }
-        let pasteboard = NSPasteboard.general // lint: ok a test run returns above
+        nonisolated(unsafe) let pasteboard = Pasteboard.board // NSPasteboard is thread-safe; detectedPatterns runs off the main actor
         guard let patterns = try? await pasteboard.detectedPatterns(for: [\.probableWebURL, \.links]), !patterns.isEmpty,
               pasteboard.changeCount == change, let text = pasteboard.string(forType: .string) else { return nil }
         return SlackLink.find(in: text)?.url
@@ -88,11 +81,11 @@ final class SlackService {
 
     init(model: AppModel) {
         self.model = model
-        guard !Store.isOverridden else { return }
+        guard case .live = model.world.slack else { return }
         let cache = Self.loadCache()
         model.slackMessages = cache?.messages ?? [:]
         model.slackAccount = cache?.account
-        token = SlackToken.load()
+        token = model.world.slackToken.load()
         observer = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.resolveLinked() }
         }
@@ -106,7 +99,7 @@ final class SlackService {
     /// Settings › Slack: a new token, checked at once; nil signs out.
     func setToken(_ value: String?) async {
         let clean = value?.trimmingCharacters(in: .whitespacesAndNewlines)
-        SlackToken.save(clean)
+        model?.world.slackToken.save(clean)
         token = clean?.isEmpty == false ? clean : nil
         asked = []
         await checkAccount()
@@ -115,8 +108,8 @@ final class SlackService {
 
     func checkAccount() async {
         guard let model else { return }
-        if Store.isOverridden {
-            model.slackAccount = token.map { _ in Self.fixtureAccount }
+        if case .fixed(let account, _) = model.world.slack {
+            model.slackAccount = token.map { _ in account }
             return
         }
         guard token != nil else {
@@ -148,8 +141,8 @@ final class SlackService {
     /// Reads the message a link points to, once: its channel, its author, its text.
     func resolve(_ url: String) {
         guard let model, model.slackMessages[url] == nil, let link = SlackLink(url) else { return }
-        if Store.isOverridden {
-            model.slackMessages[url] = Self.fixtures[url]
+        if case .fixed(_, let messages) = model.world.slack {
+            model.slackMessages[url] = messages[url]
             return
         }
         guard token != nil, asked.insert(url).inserted else { return }
@@ -214,18 +207,6 @@ final class SlackService {
         }
     }
 
-    // MARK: Fixtures
-
-    /// A message link that seed data and test runs show, and what it says.
-    static let fixtureLink = "https://example.slack.com/archives/C0EXAMPLE1/p1762500000000100"
-    /// A message whose first line runs for a paragraph (T-877).
-    static let longFixtureLink = "https://example.slack.com/archives/C0EXAMPLE1/p1762500000000200"
-    static let fixtures: [String: SlackMessage] = [
-        fixtureLink: SlackMessage(channel: "registry", author: "Noor", text: "Can you check the eu-west upload retries before Monday?\nThe canary is red again."),
-        longFixtureLink: SlackMessage(channel: "registry", author: "Noor", text: "Before we freeze on Thursday, could someone look at why the eu-west canary keeps retrying large layer uploads three times even with the new budget, and whether the S3 client timeout should move with it, since p99 complete times climb every afternoon"),
-    ]
-    static let fixtureAccount = SlackAccount(user: "tester", team: "Example")
-
     // MARK: Cache
 
     private struct Cache: Codable {
@@ -241,7 +222,7 @@ final class SlackService {
     }
 
     private func saveCache() {
-        guard let model, !Store.isOverridden,
+        guard let model, case .live = model.world.slack,
               let data = try? JSONEncoder().encode(Cache(account: model.slackAccount, messages: model.slackMessages)) else { return }
         try? data.write(to: Self.cacheURL, options: .atomic)
     }
@@ -262,11 +243,10 @@ extension AppModel {
     }
 
     /// As a click on the link does (T-335): Slack's page takes it to the app, at the message, the thread or the channel.
-    /// Handed to the Slack app directly, it only comes forward. Test runs only note it.
+    /// Handed to the Slack app directly, it only comes forward.
     func openInSlack(_ url: String) {
         guard let address = URL(string: url) else { return }
-        guard !Store.isOverridden else { return slackLog.append(url) }
-        NSWorkspace.shared.open(address)
+        world.open(address)
     }
 
     /// New Task… and New Reminder…: the Slack link on the clipboard comes with them, until × drops it (T-313).

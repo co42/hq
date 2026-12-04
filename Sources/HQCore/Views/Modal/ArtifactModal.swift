@@ -32,13 +32,13 @@ struct ArtifactReader: View {
             .padding(.horizontal, Space.lg)
             .frame(height: Metric.boxRow)
             Divider()
-            ArtifactWebView(url: artifact.id, standIn: Self.standIn(artifact), state: $load, reloads: model.artifactReloads, find: find.web,
+            ArtifactWebView(url: artifact.id, standIn: model.world.artifactPage?(artifact), state: $load, reloads: model.artifactReloads, find: find.web,
                             onTitle: { model.setArtifactTitle(artifact.id, $0) })
                 .overlay { overlay }
                 .reportsLoading(load, page: artifact.id.absoluteString)
                 .uiTestAnchor("artifact-page")
                 // Only the page is white: the sky shows behind the line above it.
-                .background(Ink.text)
+                .background(Ink.editor)
         }
     }
 
@@ -55,16 +55,10 @@ struct ArtifactReader: View {
                     .uiTestAnchor("page-try-again")
                 Button("Open in Browser") { NSWorkspace.shared.open(artifact.id) }
             }
-            .background(Ink.text)
+            .background(Ink.editor)
         case .loading, .shown, .signIn:
             EmptyView()
         }
-    }
-
-    /// Test runs show a stand-in, unless HQ_WEB=1 lets them reach claude.ai.
-    private static func standIn(_ artifact: ArtifactItem) -> String? {
-        guard Store.isOverridden, ProcessInfo.processInfo.environment["HQ_WEB"] != "1" else { return nil }
-        return LaunchHooks.artifactPage(artifact)
     }
 }
 

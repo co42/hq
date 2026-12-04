@@ -27,11 +27,11 @@ final class BlockProgressView: NSView {
     }
 
     private var blockedText: NSAttributedString? {
-        tally.blocked > 0 ? NSAttributedString(string: "\(tally.blocked) blocked", attributes: [.font: KitType.groupLabel.nsFont, .foregroundColor: Ink.blockedTextNS]) : nil
+        tally.blocked > 0 ? NSAttributedString(string: "\(tally.blocked) blocked", attributes: [.font: KitType.groupLabel.nsFont, .foregroundColor: Ink.secondaryText.ns]) : nil
     }
 
     private var countText: NSAttributedString {
-        NSAttributedString(string: "\(tally.done)/\(tally.total)", attributes: [.font: KitType.meta.nsFont, .foregroundColor: Ink.secondaryTextNS])
+        NSAttributedString(string: "\(tally.done)/\(tally.total)", attributes: [.font: KitType.meta.nsFont, .foregroundColor: Ink.secondaryText.ns])
     }
 
     /// Its parts' width, whole.
@@ -51,12 +51,12 @@ final class BlockProgressView: NSView {
         let bar = NSRect(x: x, y: (bounds.height - height) / 2, width: Metric.blockBar, height: height)
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(roundedRect: bar, xRadius: height / 2, yRadius: height / 2).addClip()
-        Ink.labelFillNS.setFill()
+        Ink.neutralFill.ns.setFill()
         bar.fill()
         let total = CGFloat(max(tally.total, 1))
         var segment = bar.minX
         let rich = Look.shared.richMarks
-        for (count, color) in [(tally.done, Ink.doneNS), (tally.doing, Ink.doingNS), (tally.blocked, Ink.blockedNS)] where count > 0 {
+        for (count, color) in [(tally.done, Ink.success.mark.ns), (tally.doing, Ink.motion.mark.ns), (tally.blocked, Ink.danger.mark.ns)] where count > 0 {
             let width = bar.width * CGFloat(count) / total
             let part = NSRect(x: segment, y: bar.minY, width: width, height: bar.height)
             // Richer marks (Settings › Appearance): lit from above, as the SwiftUI bar.

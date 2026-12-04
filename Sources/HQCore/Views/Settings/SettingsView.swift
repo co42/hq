@@ -208,7 +208,7 @@ private struct SectionOrderRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        .background(targeted ? Ink.dropFill : .clear, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+        .background(targeted ? Ink.dropFill.color : .clear, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .draggable(section.rawValue)
         .dropDestination(for: String.self) { names, _ in
             names.first.flatMap(PageSection.init(rawValue:)).map { model.dropSection($0, onto: section) } ?? false
@@ -233,7 +233,7 @@ struct ClaudeSettings: View {
                 }
             }
             if let error = model.pluginError {
-                Text(error).kitType(.callout).foregroundStyle(Ink.failedText)
+                Text(error).kitType(.callout).foregroundStyle(Ink.danger.text)
             }
             LabeledContent("Last hook event") {
                 Text(model.lastHookEvent.map { model.ago($0) } ?? "None since HQ started")
@@ -482,7 +482,7 @@ private struct StatusText: View {
     var body: some View {
         HStack(spacing: Space.xs) {
             (ok ? KitIcon.checkPassed : KitIcon.pending).image
-                .foregroundStyle(ok ? AnyShapeStyle(Ink.done) : AnyShapeStyle(.secondary))
+                .foregroundStyle(ok ? AnyShapeStyle(Ink.success.mark.color) : AnyShapeStyle(.secondary))
             Text(ok ? yes : no)
                 .foregroundStyle(ok ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .lineLimit(1)

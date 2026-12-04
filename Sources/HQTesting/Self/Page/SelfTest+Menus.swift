@@ -154,14 +154,14 @@ extension SelfTest {
             return NSBitmapImageRep(cgImage: cg).colorAt(x: x * cg.width / 18, y: y * cg.height / 18)?.alphaComponent ?? 0
         }
         let quiet = MenuBarIcon.mark(color: nil)
-        let needs = MenuBarIcon.mark(color: Ink.needsYouNS)
+        let needs = MenuBarIcon.mark(color: Ink.attention.mark.ns)
         // In an 18 pt square: the ring's right side at (15, 9), the dot at (5, 5), nothing at the center.
         check("the menu bar mark is HQ's ring and dot, not a bell", ink(quiet, 15, 9) > 0.5 && ink(quiet, 5, 5) > 0.5 && ink(quiet, 9, 9) < 0.1,
               "ring \(ink(quiet, 15, 9)), dot \(ink(quiet, 5, 5)), center \(ink(quiet, 9, 9))")
         check("a template at rest, orange while something needs the user", quiet.isTemplate && !needs.isTemplate)
         let count = MenuBarIcon.countTitle(3)
         check("its count is drawn orange, never in the menu bar's dark text", count.string == "3"
-              && (count.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor) == Ink.needsYouNS)
+              && (count.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor) == Ink.attention.mark.ns)
     }
 
     /// Settings › Keys and the menus agree both ways: it lists every menu shortcut, and each ⌘ key it lists under Everywhere is a menu's.

@@ -107,7 +107,7 @@ private struct PinBand: View {
         CanvasView(mood: line.mood, band: true)
         .frame(width: line.width, height: line.bar + height + Space.xs, alignment: .top)
         .clipped()
-        .overlay(alignment: .bottom) { Ink.cardHairline.frame(height: Metric.tableRule) }
+        .overlay(alignment: .bottom) { Ink.cardHairline.color.frame(height: Metric.tableRule) }
         .offset(x: -line.inset, y: -line.bar) // grid: ok back to the window's top left
         .allowsHitTesting(false)
     }

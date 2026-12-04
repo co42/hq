@@ -80,7 +80,7 @@ struct RolesModal: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(Ink.accentText)
+            .foregroundStyle(Ink.accentRole.text)
             .kitType(.title)
             .padding(.horizontal, Space.sm)
             .help("Make a new role: name it, then write what a session with it gets")
@@ -278,7 +278,7 @@ private struct RoleDetail: View {
                  ? "\(count.formatted()) of \(limit.formatted()) characters: a session may get it cut. Claude Code takes \(AppModel.hookTextLimit.formatted()) from a hook, HQ’s line included."
                  : "\(count.formatted()) of \(limit.formatted()) characters: Claude Code takes \(AppModel.hookTextLimit.formatted()) from a hook, HQ’s line included.")
                 .kitType(.secondary)
-                .foregroundStyle(count > limit ? AnyShapeStyle(Ink.failedText) : AnyShapeStyle(.secondary))
+                .foregroundStyle(count > limit ? AnyShapeStyle(Ink.danger.text.color) : AnyShapeStyle(.secondary))
                 .fixedSize(horizontal: false, vertical: true)
                 .uiTestAnchor("role-limit")
         }
@@ -302,7 +302,7 @@ private struct UsedBy: View {
             .padding(.trailing, Space.sm)
             .frame(height: Metric.chipHeight + Space.xs)
             .frame(maxWidth: Metric.linkedTaskMax)
-            .background(Ink.labelFill, in: Capsule())
+            .background(Ink.neutralFill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

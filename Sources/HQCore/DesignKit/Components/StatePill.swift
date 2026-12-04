@@ -13,10 +13,10 @@ struct StatePill: View {
 
         var text: AnyShapeStyle {
             switch self {
-            case .needsYou: AnyShapeStyle(Ink.needsYouText)
-            case .failed: AnyShapeStyle(Ink.failedText)
-            case .done: AnyShapeStyle(Ink.doneText)
-            case .motion: AnyShapeStyle(Ink.motion.text)
+            case .needsYou: AnyShapeStyle(Ink.attention.text.color)
+            case .failed: AnyShapeStyle(Ink.danger.text.color)
+            case .done: AnyShapeStyle(Ink.success.text.color)
+            case .motion: AnyShapeStyle(Ink.motion.text.color)
             case .quiet: AnyShapeStyle(.secondary)
             case .plain: AnyShapeStyle(.primary)
             }
@@ -24,10 +24,10 @@ struct StatePill: View {
 
         var fill: AnyShapeStyle {
             switch self {
-            case .needsYou: AnyShapeStyle(Ink.needsYouFill)
-            case .failed: AnyShapeStyle(Ink.failedFill)
-            case .done: AnyShapeStyle(Ink.doneFill)
-            case .motion: AnyShapeStyle(Ink.motion.fill)
+            case .needsYou: AnyShapeStyle(Ink.attention.fill.color)
+            case .failed: AnyShapeStyle(Ink.danger.fill.color)
+            case .done: AnyShapeStyle(Ink.success.fill.color)
+            case .motion: AnyShapeStyle(Ink.motion.fill.color)
             case .quiet, .plain: AnyShapeStyle(Ink.chipFill)
             }
         }

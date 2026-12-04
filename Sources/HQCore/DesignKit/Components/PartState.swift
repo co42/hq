@@ -20,7 +20,7 @@ struct SelectionFill: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         switch state {
         case .selected: shape.fill(Ink.accent)
-        case .hover, .pressed: shape.fill(Ink.hoverFill)
+        case .hover, .pressed: shape.fill(Ink.hover)
         case .rest: shape.fill(.clear)
         }
     }

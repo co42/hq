@@ -18,10 +18,10 @@ enum CalloutKind {
 
     var color: Color {
         switch self {
-        case .note: Ink.accent
-        case .tip: Ink.done
-        case .warning: Ink.marker
-        case .danger: Ink.failed
+        case .note: Ink.accent.color
+        case .tip: Ink.success.mark.color
+        case .warning: Ink.marker.color
+        case .danger: Ink.danger.mark.color
         case .question: LabelColor.indigo.base
         case .quote: Color(nsColor: .secondaryLabelColor)
         }

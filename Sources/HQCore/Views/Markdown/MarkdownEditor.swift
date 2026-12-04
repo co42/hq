@@ -70,7 +70,7 @@ struct MarkdownEditor: NSViewRepresentable {
         editor.isAutomaticTextReplacementEnabled = false
         editor.drawsBackground = false
         editor.font = MarkdownStyle.body
-        editor.textColor = Ink.textNS
+        editor.textColor = Ink.primaryText.ns
         editor.textContainerInset = NSSize(width: inset, height: inset)
         editor.defaultParagraphStyle = MarkdownStyle.paragraph
         editor.typingAttributes = MarkdownStyle.base

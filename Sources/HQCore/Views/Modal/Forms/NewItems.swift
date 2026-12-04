@@ -371,7 +371,7 @@ struct ImportArtifactForm: View {
                             .focused($focus, equals: .link)
                             .uiTestAnchor("import-link")
                         if !link.isEmpty, url == nil {
-                            Text("Not a claude.ai artifact link.").kitType(.meta).foregroundStyle(Ink.failedText)
+                            Text("Not a claude.ai artifact link.").kitType(.meta).foregroundStyle(Ink.danger.text)
                         } else if let url, model.artifacts.contains(where: { $0.id == url }) {
                             Text("Already in HQ: importing renames it.").kitType(.meta).foregroundStyle(.secondary)
                         }
@@ -402,10 +402,9 @@ struct ImportArtifactForm: View {
         focus = .title
     }
 
-    /// The clipboard's text, read only when it holds a link, so macOS asks about pasting only then; a test run's own.
+    /// The clipboard's text, read only when it holds a link, so macOS asks about pasting only then.
     private static func copiedLink() async -> String? {
-        if Store.isOverridden { return SlackClipboard.testText }
-        let pasteboard = NSPasteboard.general // lint: ok a test run returns above
+        nonisolated(unsafe) let pasteboard = Pasteboard.board // NSPasteboard is thread-safe; detectedPatterns runs off the main actor
         guard let patterns = try? await pasteboard.detectedPatterns(for: [\.probableWebURL]), !patterns.isEmpty else { return nil }
         return pasteboard.string(forType: .string)
     }

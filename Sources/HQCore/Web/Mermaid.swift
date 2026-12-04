@@ -129,7 +129,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     private static func hex(_ color: NSColor, dark: Bool) -> String {
         var css = dark ? "#1e1e1e" : "#ffffff"
         NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
-            guard let rgb = color.usingColorSpace(.sRGB), let card = Ink.surfaceNS.usingColorSpace(.sRGB) else { return }
+            guard let rgb = color.usingColorSpace(.sRGB), let card = Ink.card.ns.usingColorSpace(.sRGB) else { return }
             let solid = card.blended(withFraction: rgb.alphaComponent, of: rgb.withAlphaComponent(1)) ?? rgb
             css = String(format: "#%02x%02x%02x", Int(solid.redComponent * 255), Int(solid.greenComponent * 255), Int(solid.blueComponent * 255))
         }
@@ -139,8 +139,8 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     /// mermaid's base theme in HQ's look (T-469 item 7, T-509): boxes on the quiet fill with a quiet line, text in the
     /// label color, lines secondary, labels on the card's color.
     private static func theme(dark: Bool) -> [String: String] {
-        let card = hex(Ink.surfaceNS, dark: dark), fill = hex(Ink.trayNS, dark: dark), line = hex(Ink.newCardLineNS, dark: dark)
-        let text = hex(Ink.textNS, dark: dark), quiet = hex(Ink.secondaryTextNS, dark: dark)
+        let card = hex(Ink.card.ns, dark: dark), fill = hex(Ink.tray.ns, dark: dark), line = hex(Ink.newCardLine.ns, dark: dark)
+        let text = hex(Ink.primaryText.ns, dark: dark), quiet = hex(Ink.secondaryText.ns, dark: dark)
         return ["background": card, "mainBkg": fill, "primaryColor": fill, "secondaryColor": fill, "tertiaryColor": card,
                 "primaryBorderColor": line, "secondaryBorderColor": line, "tertiaryBorderColor": line, "nodeBorder": line,
                 "clusterBkg": card, "clusterBorder": line, "primaryTextColor": text, "secondaryTextColor": text, "tertiaryTextColor": text,

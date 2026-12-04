@@ -23,12 +23,12 @@ struct PRMark: View {
         guard item.kind == .pullRequest else { return nil }
         switch item.state {
         case .merged, .closed: return nil
-        case .draft: return (.pending, Ink.secondaryTextNS)
+        case .draft: return (.pending, Ink.secondaryText.ns)
         case .open: break
         }
         switch item.checks {
-        case .running: return (.workingRing, Ink.motionNS)
-        case .failed: return (.checkFailed, Ink.failedNS)
+        case .running: return (.workingRing, Ink.motion.mark.ns)
+        case .failed: return (.checkFailed, Ink.danger.mark.ns)
         case .passed, .none: break
         }
         return seal(item, waits: waits)
@@ -37,16 +37,16 @@ struct PRMark: View {
     /// Its review as a seal, on its chip and at the start of its row's pill: orange while it waits for the user; on one
     /// they review, as its pill says it (approved, they asked for changes, reviewed).
     static func seal(_ item: GitHubItem, waits: Bool) -> (icon: KitIcon, color: NSColor) {
-        if waits { return (.reviewWaiting, Ink.needsYouNS) }
+        if waits { return (.reviewWaiting, Ink.attention.mark.ns) }
         if item.reviewRequested || item.reviewedByMe {
-            if item.myReview == .approved || item.review == .approved { return (.reviewApproved, Ink.doneNS) }
-            if item.myReview == .changesRequested { return (.reviewChanges, Ink.failedNS) }
-            return (.reviewWaiting, Ink.secondaryTextNS)
+            if item.myReview == .approved || item.review == .approved { return (.reviewApproved, Ink.success.mark.ns) }
+            if item.myReview == .changesRequested { return (.reviewChanges, Ink.danger.mark.ns) }
+            return (.reviewWaiting, Ink.secondaryText.ns)
         }
         switch item.review {
-        case .changesRequested: return (.reviewChanges, Ink.failedNS)
-        case .approved: return (.reviewApproved, Ink.doneNS)
-        case .required, .none: return (.reviewWaiting, Ink.secondaryTextNS)
+        case .changesRequested: return (.reviewChanges, Ink.danger.mark.ns)
+        case .approved: return (.reviewApproved, Ink.success.mark.ns)
+        case .required, .none: return (.reviewWaiting, Ink.secondaryText.ns)
         }
     }
 }

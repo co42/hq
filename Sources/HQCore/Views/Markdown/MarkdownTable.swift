@@ -16,7 +16,7 @@ nonisolated final class MarkdownTableLayout: @unchecked Sendable {
             Style(text: KitType.callout.nsFont, header: KitType.tableHeader.nsFont, code: KitType.code.nsFont, headerCode: KitType.tableHeaderCode.nsFont,
                   textLine: MarkdownStyle.lineHeight(.callout), headerLine: MarkdownStyle.lineHeight(.tableHeader),
                   codeLine: MarkdownStyle.lineHeight(.code), columnGap: Space.lg, rowGap: Space.sm, rule: Metric.tableRule,
-                  color: Ink.textNS, link: Ink.accentNS, highlight: Ink.highlightNS)
+                  color: Ink.primaryText.ns, link: Ink.accent.ns, highlight: Ink.highlight.ns)
         }
     }
 
@@ -143,7 +143,7 @@ struct MarkdownTable: View {
     static let longRows = 25
 
     private func fade(from start: UnitPoint, to end: UnitPoint) -> some View {
-        LinearGradient(colors: [Ink.card.opacity(0), Ink.card], startPoint: start, endPoint: end)
+        LinearGradient(colors: [Ink.card.color.opacity(0), Ink.card.color], startPoint: start, endPoint: end)
             .frame(width: Metric.cutFade)
             .allowsHitTesting(false)
     }
@@ -300,7 +300,7 @@ final class MarkdownRuleRow: NSTableRowView {
 
     override func drawBackground(in dirtyRect: NSRect) {
         guard let rule else { return }
-        Ink.separatorNS.setFill()
+        Ink.separator.ns.setFill()
         rule.fill()
     }
 

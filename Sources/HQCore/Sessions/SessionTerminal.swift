@@ -6,9 +6,6 @@ import Synchronization
 /// pid names the card's session or, with no record, no other open card claims that terminal or pid. Otherwise HQ types
 /// nothing, says so and offers the terminal.
 extension AppModel {
-    /// A test copy's Claude records: the session each pid runs.
-    static var claudeSessionsInTest: [Int32: String] = [:]
-
     /// The terminal a card would type into, and the other open card that claims it, if any.
     struct SessionTerminal: Sendable {
         let session: SessionItem.ID
@@ -33,17 +30,12 @@ extension AppModel {
     /// Runs `type` once the Claude on the card's terminal is known to run its session; a card with no terminal runs it at once.
     func whenTheirs(_ item: SessionItem, quietly: Bool = false, _ type: @escaping @MainActor () -> Void) {
         guard let terminal = terminal(of: item) else { return type() }
-        if Store.isOverridden {
-            let runs = terminal.pid.flatMap { Self.claudeSessionsInTest[$0] }
-            return terminal.isTheirs(runs) ? type() : notTheirs(terminal, runs: runs, quietly: quietly)
+        let decide: @MainActor (String?) -> Void = { [weak self] runs in
+            if terminal.isTheirs(runs) { return type() }
+            self?.notTheirs(terminal, runs: runs, quietly: quietly)
         }
-        let directory = TurnWatch.directory
-        Task {
-            let runs = await Task.detached(priority: .userInitiated) {
-                terminal.pid.flatMap { ClaudeSessionFile.sessionID(directory.appending(path: "\($0).json").path) }
-            }.value
-            if terminal.isTheirs(runs) { type() } else { notTheirs(terminal, runs: runs, quietly: quietly) }
-        }
+        guard let pid = terminal.pid else { return decide(nil) }
+        world.claude.session(pid, decide)
     }
 
     private func notTheirs(_ terminal: SessionTerminal, runs: String?, quietly: Bool) {
@@ -69,7 +61,7 @@ extension AppModel {
     /// `ClaudeRecords.prepare` read on the socket's thread. `action`: what the caller can do there itself, "close it".
     func terminalRefusal(_ item: SessionItem, action: String) -> String? {
         guard let terminal = terminal(of: item) else { return nil }
-        let runs = terminal.pid.flatMap { Store.isOverridden ? Self.claudeSessionsInTest[$0] : ClaudeRecords.session(of: $0) }
+        let runs = terminal.pid.flatMap(world.claude.prepared)
         guard !terminal.isTheirs(runs) else { return nil }
         let runner = (runs ?? terminal.claimedBy).flatMap { session($0)?.name }.map { "“\($0)”" } ?? "another session"
         let tty = terminal.tty.hasPrefix("/dev/") ? String(terminal.tty.dropFirst(5)) : terminal.tty
@@ -90,12 +82,11 @@ nonisolated enum ClaudeRecords {
 
     /// The session each running Claude says it runs, for the commands that type into one. Returns what lets them go.
     static func prepare(_ request: Data) -> (@Sendable () -> Void)? {
-        guard (ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty,
-              let object = try? JSONSerialization.jsonObject(with: request) as? [String: Any],
+        guard let object = try? JSONSerialization.jsonObject(with: request) as? [String: Any],
               let name = object["command"] as? String else { return nil }
         let args = object["args"] as? [String: String] ?? [:]
         guard ["session close", "session clear"].contains(name) || (name == "session edit" && args["name"] != nil) else { return nil }
-        let directory = URL.homeDirectory.appending(path: ".claude/sessions", directoryHint: .isDirectory)
+        let directory = TurnWatch.directory
         let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         let records = files.compactMap { file -> (Int32, String)? in
             guard file.hasSuffix(".json"), let pid = Int32(file.dropLast(5)),

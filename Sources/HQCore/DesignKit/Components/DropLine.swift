@@ -50,8 +50,8 @@ final class DropLineLayer: CAShapeLayer {
             path.addLine(to: line.to)
             self.path = path
             appearance.performAsCurrentDrawingAppearance {
-                strokeColor = Ink.accentNS.cgColor
-                fillColor = Ink.surfaceNS.cgColor
+                strokeColor = Ink.accent.ns.cgColor
+                fillColor = Ink.card.ns.cgColor
             }
         }
         CATransaction.commit()

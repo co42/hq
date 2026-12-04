@@ -10,8 +10,7 @@ import WebKit
 extension Snapshot {
     static func pages(_ model: AppModel) -> [Page] {
         func copySlackLink() {
-            SlackClipboard.testText = SlackService.fixtureLink
-            SlackClipboard.testChange += 1
+            RecordedWorld.clipboard(SlackService.fixtureLink)
         }
         func reset(_ model: AppModel) {
             TestReset.page(model, mainWindow)
@@ -357,14 +356,12 @@ extension Snapshot {
             },
             Page(name: "modal-reminder", capture: .sheet) { model in
                 reset(model)
-                SlackClipboard.testText = nil
-                SlackClipboard.testChange += 1
+                RecordedWorld.clipboard(nil)
                 model.beginReminder()
             },
             Page(name: "modal-new-task", capture: .sheet) { model in
                 reset(model)
-                SlackClipboard.testText = nil
-                SlackClipboard.testChange += 1
+                RecordedWorld.clipboard(nil)
                 model.beginTask(.todo)
             },
             Page(name: "modal-new-file", capture: .sheet) { reset($0); $0.beginNewFile() },

@@ -3,9 +3,8 @@ import AppKit
 enum Pasteboard {
     /// The last text copied.
     static var copied: String?
-    /// The user's clipboard; a test run's own, so it never reads or overwrites theirs.
-    static var board: NSPasteboard { Store.isOverridden ? NSPasteboard(name: testBoard) : .general }
-    private static let testBoard = NSPasteboard.Name("io.github.co42.hq.test.\(getpid())")
+    /// The clipboard: the user's, or a test copy's own.
+    static var board: NSPasteboard { LaunchHooks.world.pasteboard }
 
     static func copy(_ text: String) {
         copied = text

@@ -32,7 +32,7 @@ private struct HeaderControl<Label: View>: View {
             .labelStyle(.iconOnly)            .kitType(.callout)
             .fontWeight(.medium)
             .lineLimit(1)
-            .foregroundStyle(on ? AnyShapeStyle(Ink.onText) : hovering && enabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .foregroundStyle(on ? AnyShapeStyle(Ink.onText.color) : hovering && enabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .padding(.horizontal, Space.sm)
             .frame(minWidth: height, minHeight: height, maxHeight: height)
             .contentShape(Capsule())
@@ -112,7 +112,7 @@ struct HeaderSearch: View {
         }
         .padding(.horizontal, Space.sm)
         .frame(height: pinned ? Metric.pinnedControl : Metric.headerControl)
-        .frame(minWidth: Metric.listSearchMin, idealWidth: Metric.listSearch, maxWidth: Metric.listSearch)
+        .frame(minWidth: Metric.listSearchMin, idealWidth: Metric.searchField, maxWidth: Metric.searchField)
         .glassEffect(.regular.interactive(), in: Capsule())
     }
 }

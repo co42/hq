@@ -38,13 +38,13 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
             let item = model.githubItem(url)
             let mark = item.flatMap { PRMark.mark($0, waits: model.waitsForReview($0)) }
             tokens.append(Token(routes: [route], icon: GitHubStateIcon.icon(url, item),
-                                tint: item.map(GitHubStateIcon.nsColor) ?? Ink.secondaryTextNS, text: model.shortTitle(of: route),
+                                tint: item.map(GitHubStateIcon.nsColor) ?? Ink.secondaryText.ns, text: model.shortTitle(of: route),
                                 mark: mark?.icon, markColor: mark?.color,
                                 help: model.title(of: route), detail: item.map(model.prDetails)))
         }
         if github.count > 2 {
             let rest = Array(github.dropFirst(2))
-            tokens.append(Token(routes: rest, icon: nil, tint: Ink.secondaryTextNS, text: "+\(rest.count)",
+            tokens.append(Token(routes: rest, icon: nil, tint: Ink.secondaryText.ns, text: "+\(rest.count)",
                                 help: rest.map(model.title(of:)).joined(separator: "\n"), picks: true))
         }
         let kinds: [(KitIcon, String, (ModalRoute) -> Bool)] = [
@@ -56,7 +56,7 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
         for (icon, kind, matches) in kinds {
             let group = routes.filter(matches)
             guard !group.isEmpty else { continue }
-            tokens.append(Token(routes: group, icon: icon, tint: Ink.secondaryTextNS, text: group.count > 1 ? "\(group.count)" : "",
+            tokens.append(Token(routes: group, icon: icon, tint: Ink.secondaryText.ns, text: group.count > 1 ? "\(group.count)" : "",
                                 help: group.map { "\(kind): \(model.title(of: $0))" }.joined(separator: "\n")))
         }
         return tokens
@@ -133,13 +133,13 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
             }
             let (text, mark) = parts(token, compact: compact)
             if !text.isEmpty {
-                let string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: Ink.secondaryTextNS])
+                let string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: Ink.secondaryText.ns])
                 let size = string.size()
                 string.draw(at: NSPoint(x: x, y: (bounds.height - size.height) / 2))
                 x += ceil(size.width) + Space.xs
             }
             if let mark, let image = mark.nsImage(.row) {
-                image.tinted(token.markColor ?? Ink.secondaryTextNS).drawCentered(in: NSRect(x: x - 1, y: 0, width: iconSide, height: bounds.height))
+                image.tinted(token.markColor ?? Ink.secondaryText.ns).drawCentered(in: NSRect(x: x - 1, y: 0, width: iconSide, height: bounds.height))
             }
         }
     }

@@ -17,15 +17,8 @@ nonisolated struct Tone: Sendable {
     }
 
     var ns: NSColor {
-        NSColor(name: nil) { appearance in
-            let hex = switch Look.Mode(appearance) {
-            case .light: light
-            case .dark: dark
-            case .lightHigh: lightHigh
-            case .darkHigh: darkHigh
-            }
-            return NSColor(SRGB(hex: hex))
-        }
+        .appearances(nil, light: NSColor(SRGB(hex: light)), dark: NSColor(SRGB(hex: dark)), lightHigh: NSColor(SRGB(hex: lightHigh)),
+                     darkHigh: NSColor(SRGB(hex: darkHigh)))
     }
 }
 
@@ -81,6 +74,19 @@ extension Look {
 }
 
 extension NSColor {
+    /// One color per appearance: light, dark, and their Increase Contrast variants.
+    nonisolated static func appearances(_ name: String?, light: NSColor, dark: NSColor, lightHigh: NSColor? = nil,
+                                        darkHigh: NSColor? = nil) -> NSColor {
+        NSColor(name: name.map { NSColor.Name($0) }) { appearance in
+            switch Look.Mode(appearance) {
+            case .light: light
+            case .dark: dark
+            case .lightHigh: lightHigh ?? light
+            case .darkHigh: darkHigh ?? dark
+            }
+        }
+    }
+
     nonisolated convenience init(_ color: SRGB) {
         self.init(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
     }

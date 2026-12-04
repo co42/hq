@@ -35,7 +35,7 @@ extension UITest {
         await check("the editor writes in the rendered text's font and size, headings at theirs, mono only in code, marks dimmed",
               plain?.isFixedPitch == false && plain?.pointSize == KitType.body.nsFont.pointSize
                 && font("Plan")?.pointSize == KitType.heading1.nsFont.pointSize && font("code")?.isFixedPitch == true
-                && storage.attribute(.foregroundColor, at: at("# Plan"), effectiveRange: nil) as? NSColor == Ink.syntaxQuietNS,
+                && storage.attribute(.foregroundColor, at: at("# Plan"), effectiveRange: nil) as? NSColor == Ink.quietMark.ns,
               "\(plain?.fontName ?? "-") \(font("Plan")?.pointSize ?? 0) \(font("code")?.fontName ?? "-")")
         // The rendered text sat at the description's top-left, below its top padding.
         var editorOrigin: CGPoint?
@@ -217,7 +217,7 @@ extension UITest {
                 let rendered = ui.anchorFrame("file-text"), card = ui.anchorFrame("file-card")
                 if let card, let rendered {
                     await check("a note's text sits on its card, 40 pt in, the card at most its readable width (T-470)",
-                                card.width <= Metric.noteCard + 0.5 && abs(rendered.minX - card.minX - Metric.noteInset) <= 0.5
+                                card.width <= Metric.pageWidth + 0.5 && abs(rendered.minX - card.minX - Metric.noteInset) <= 0.5
                                 && abs(card.maxX - rendered.maxX - Metric.noteInset) <= 0.5, "card \(card), text \(rendered)")
                 } else {
                     fail("a note shows its card")
@@ -252,7 +252,7 @@ extension UITest {
                 // In a sheet narrower than the card, the card already takes the column: Widen keeps it there.
                 func widened() -> Bool {
                     let wide = ui.anchorFrame("file-card")?.width ?? 0
-                    return wide > Metric.noteCard + 0.5 || (narrow < Metric.noteCard - 0.5 && abs(wide - narrow) <= 0.5)
+                    return wide > Metric.pageWidth + 0.5 || (narrow < Metric.pageWidth - 0.5 && abs(wide - narrow) <= 0.5)
                 }
                 await check("Widen takes a note's card past its readable width, remembered (T-523)", model.wideNotes && widened(),
                             "\(narrow) → \(String(describing: ui.anchorFrame("file-card")))")

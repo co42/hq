@@ -5,7 +5,7 @@ extension View {
     func pickerLine(highlighted: Bool) -> some View {
         padding(.horizontal, Space.sm)
             .frame(height: Metric.boxRow)
-            .background(highlighted ? Ink.rowSelection : Color.clear, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+            .background(highlighted ? Ink.rowSelection.color : Color.clear, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .contentShape(Rectangle())
     }
 }

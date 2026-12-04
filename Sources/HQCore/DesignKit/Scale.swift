@@ -9,9 +9,8 @@ nonisolated enum Radius {
     static var row: CGFloat { 8 * Zoom.factor }
     /// Raised cards; rows inside them sit `Space.sm` in, so their 8 is concentric.
     static var card: CGFloat { 16 * Zoom.factor }
-    /// A section's symbol tile, and a row's kind tile.
+    /// A section's symbol tile; a row's kind tile takes `chip`.
     static var tile: CGFloat { 7 * Zoom.factor }
-    static var kindTile: CGFloat { 6 * Zoom.factor }
     static var quickOpen: CGFloat { 26 * Zoom.factor }
 }
 
@@ -36,6 +35,4 @@ nonisolated enum Space {
     static var xl: CGFloat { 20 * Zoom.factor }
     static var xxl: CGFloat { 24 * Zoom.factor }
     static var section: CGFloat { 32 * Zoom.factor }
-    /// Window and page margins.
-    static var margin: CGFloat { 20 * Zoom.factor }
 }

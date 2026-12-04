@@ -37,10 +37,10 @@ struct TaskBlockers: View {
     /// The red mark, the reason as a quiet field (empty: the placeholder says there's none), × to unblock.
     private func reasonLine(_ task: TaskItem) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-            KitIcon.blocked.image.foregroundStyle(Ink.blocked).iconBaseline()
+            KitIcon.blocked.image.foregroundStyle(Ink.danger.mark).iconBaseline()
             TextField("Blocked, no reason given", text: $reason, axis: .vertical) // lint: ok a reason wraps; it is not markdown
                 .textFieldStyle(.plain)
-                .foregroundStyle(Ink.blockedText)
+                .foregroundStyle(Ink.secondaryText)
                 .lineLimit(1...4)
                 .focused($typing)
                 .onSubmit { save() }

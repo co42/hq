@@ -25,11 +25,11 @@ extension SelfTest {
     /// A session HQ opened a tab for whose Claude doesn't report (T-507): Didn't start, drawn like Failed, with Start Again
     /// and Close; Not reporting when Claude runs on its terminal without HQ's hooks. A hook clears either.
     private static func sessionStartChecks(_ model: AppModel) async {
-        let deadline = AppModel.startDeadline, runs = AppModel.claudeRunsInTest, selected = model.selectedSession
+        let deadline = AppModel.startDeadline, runs = RecordedWorld.claudeRunsOnTTY, selected = model.selectedSession
         AppModel.startDeadline = 0.3
         defer {
             AppModel.startDeadline = deadline
-            AppModel.claudeRunsInTest = runs
+            RecordedWorld.claudeRunsOnTTY = runs
             model.selectedSession = selected
         }
         func menu(_ id: String) -> [String] {
@@ -38,7 +38,7 @@ extension SelfTest {
         func banner(_ id: String) -> String? { model.ghosttyLog.last { $0.hasPrefix("banner ") && $0.hasSuffix("→ session:\(id)") } }
 
         // Started from HQ by the user: a banner (T-893: no row).
-        AppModel.claudeRunsInTest = false
+        RecordedWorld.claudeRunsOnTTY = false
         let tabs = { model.ghosttyLog.filter { $0.hasPrefix("new tab in /tmp: claude --session-id") }.count }
         let log = tabs()
         let id = model.startSession(named: "Never starts", in: "/tmp")
@@ -72,7 +72,7 @@ extension SelfTest {
         }
 
         // Started by a session, Claude running without HQ's hooks: Not reporting, in Updates; a hook clears it.
-        AppModel.claudeRunsInTest = true
+        RecordedWorld.claudeRunsOnTTY = true
         let quiet = model.startSession(named: "Runs quietly", in: "/tmp", behind: true)
         await expect("a session whose Claude runs without reporting shows Not reporting", model.session(quiet)?.startTrouble == .notReporting
                      && model.session(quiet)?.stateWords == "Not reporting", "\(String(describing: model.session(quiet)?.startTrouble))")
@@ -82,7 +82,7 @@ extension SelfTest {
                      banner(quiet) ?? "\(String(describing: model.session(quiet)?.stateWords))")
         agent("hook", ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(quiet)\",\"cwd\":\"/tmp\",\"source\":\"startup\"}"])
         await expect("a hook from it clears what HQ judged", model.session(quiet)?.startTrouble == nil && model.session(quiet)?.awaitingStart == nil)
-        AppModel.claudeRunsInTest = false
+        RecordedWorld.claudeRunsOnTTY = false
         model.closeSession(quiet)
         model.sessions.removeAll { $0.id == quiet }
     }
@@ -90,8 +90,8 @@ extension SelfTest {
     /// Restart Session (T-454): a newer Claude Code installed is said once, in Updates, with Restart Idle Sessions (N); a
     /// session restarts on a click only, at its prompt: /exit, then `claude --resume` in the same terminal, its card kept.
     private static func sessionRestartChecks(_ model: AppModel) async {
-        let installed = AppModel.claudeInstalledInTest
-        defer { AppModel.claudeInstalledInTest = installed }
+        let installed = RecordedWorld.claudeInstalled
+        defer { RecordedWorld.claudeInstalled = installed }
         Prefs.defaults.removeObject(forKey: "claude.notified")
         func session(_ name: String, _ state: SessionState, pid: Int32, tty: String) -> String {
             let id = UUID().uuidString.lowercased()
@@ -110,7 +110,7 @@ extension SelfTest {
             Prefs.defaults.removeObject(forKey: "claude.notified")
         }
         func menu(_ id: String) -> NSMenu? { model.session(id).map { UITest.menu(SessionMenu(session: $0), model) } }
-        AppModel.claudeInstalledInTest = "2.1.325"
+        RecordedWorld.claudeInstalled = "2.1.325"
         model.checkClaudeVersions()
         // What did not happen holds at once: a moment for it first.
         try? await Task.sleep(for: .milliseconds(200))

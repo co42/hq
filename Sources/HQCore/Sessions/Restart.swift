@@ -5,22 +5,12 @@ import HQKit
 /// Session does; once its Claude has quit, `claude --resume` in the same terminal, its model and effort kept: the tab, the
 /// card's place, its team and its conversation stay. Only on the user's click: nothing restarts on its own.
 extension AppModel {
-    /// A test copy's installed Claude Code.
-    static var claudeInstalledInTest: String?
-
     /// Off the main thread: the installed Claude Code and the one each running session runs. Says once per version when
     /// sessions run an older one.
     func checkClaudeVersions() {
         claudeCheckedAt = .now
-        if Store.isOverridden { return applyClaudeVersions(installed: Self.claudeInstalledInTest, running: [:]) }
         let pids = sessions.filter(\.isRunning).compactMap { item in item.pid.map { (item.id, $0) } }
-        Task {
-            let (installed, running) = await Task.detached { () -> (String?, [String: String]) in
-                (ClaudeVersion.installed(),
-                 Dictionary(pids.compactMap { id, pid in ClaudeVersion.running(pid).map { (id, $0) } }, uniquingKeysWith: { first, _ in first }))
-            }.value
-            applyClaudeVersions(installed: installed, running: running)
-        }
+        world.claude.versions(pids) { [weak self] installed, running in self?.applyClaudeVersions(installed: installed, running: running) }
     }
 
     func applyClaudeVersions(installed: String?, running: [String: String]) {

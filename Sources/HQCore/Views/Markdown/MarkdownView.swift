@@ -233,7 +233,7 @@ private struct MarkdownBlockView: View {
             }
         case .quote(let blocks):
             HStack(alignment: .top, spacing: Space.md) {
-                Rectangle().fill(Ink.quoteBar).frame(width: Metric.quoteBar)
+                Rectangle().fill(Ink.separator).frame(width: Metric.quoteBar)
                 MarkdownBlocks(blocks: blocks, section: section, path: path).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -264,7 +264,7 @@ private struct MarkdownBlockView: View {
     private func marker(ordered: Bool, number: Int, checked: Bool?, task: Int?) -> some View {
         if let checked {
             let mark = (checked ? KitIcon.checked : KitIcon.unchecked).image
-                .foregroundStyle(checked ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(.secondary))
+                .foregroundStyle(checked ? AnyShapeStyle(Ink.accent.color) : AnyShapeStyle(.secondary))
                 .iconBaseline()
             if let toggle, let task {
                 Button { toggle.run(task) } label: { mark }

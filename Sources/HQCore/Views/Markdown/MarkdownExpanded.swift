@@ -272,7 +272,7 @@ private final class ExpandedRow: NSTableRowView {
 
     override func drawBackground(in dirtyRect: NSRect) {
         guard striped else { return }
-        Ink.trayNS.setFill()
+        Ink.tray.ns.setFill()
         bounds.fill()
     }
 }

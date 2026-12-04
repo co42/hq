@@ -22,11 +22,11 @@ enum PRGroupKind: String, CaseIterable {
 
     var color: Color {
         switch self {
-        case .replies: Ink.accent
-        case .review: Ink.needsYou
-        case .fix: Ink.failed
-        case .merge: Ink.done
-        case .waitingReview, .waiting, .drafts, .dismissed: Ink.quietMark
+        case .replies: Ink.accent.color
+        case .review: Ink.attention.mark.color
+        case .fix: Ink.danger.mark.color
+        case .merge: Ink.success.mark.color
+        case .waitingReview, .waiting, .drafts, .dismissed: Ink.quietMark.color
         }
     }
 

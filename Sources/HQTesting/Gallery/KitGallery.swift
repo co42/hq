@@ -104,9 +104,9 @@ struct KitGallery: View {
             section("Menu bar") {
                 HStack(spacing: Space.lg) {
                     Image(nsImage: MenuBarIcon.mark(color: nil)).foregroundStyle(.primary)
-                    Image(nsImage: MenuBarIcon.mark(color: Ink.needsYouNS))
+                    Image(nsImage: MenuBarIcon.mark(color: Ink.attention.mark.ns))
                     Image(nsImage: MenuBarIcon.mark(color: nil)).resizable().frame(width: Metric.faceCard, height: Metric.faceCard)
-                    Image(nsImage: MenuBarIcon.mark(color: Ink.needsYouNS)).resizable().frame(width: Metric.faceCard, height: Metric.faceCard)
+                    Image(nsImage: MenuBarIcon.mark(color: Ink.attention.mark.ns)).resizable().frame(width: Metric.faceCard, height: Metric.faceCard)
                 }
             }
             section("Face slots") {
@@ -146,7 +146,7 @@ struct KitGallery: View {
                 HStack(alignment: .top, spacing: Space.xxl) {
                     MarkdownSurface(prepared: ViewerBlock.prepare(Markdown.blocks("# Retry budget plan\n\nBlob uploads retry with no budget."), style: .current),
                                     look: .page, title: true)
-                        .frame(width: Metric.noteCard)
+                        .frame(width: Metric.pageWidth)
                     VStack(alignment: .leading, spacing: Space.lg) {
                         MarkdownSurface(text: "At most **3 attempts** per part, see T-13. ==Never retry a 4xx.==\n\n#### Rules\n\n##### Fine print\n\n"
                                         + "> [!warning] Before the release\n> Ship after the canary.\n\n> [!tip]- Folded\n> Hidden at first.\n\n> [!question] Why?\n> Because.",

@@ -13,7 +13,7 @@ struct BlockerChip: View {
         HStack(spacing: Space.xs) {
             Button(action: open) {
                 HStack(spacing: Space.xs) {
-                    KitIcon.blocked.image(Metric.iconRow).foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.blocked))
+                    KitIcon.blocked.image(Metric.iconRow).foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.danger.mark.color))
                     Text(key).monospacedDigit()
                     Text(title).fontWeight(.regular).lineLimit(1)
                 }
@@ -28,10 +28,10 @@ struct BlockerChip: View {
         }
         .kitType(.secondary)
         .fontWeight(.medium)
-        .foregroundStyle(Ink.blockedText)
+        .foregroundStyle(Ink.secondaryText)
         .padding(.leading, Space.sm)
         .padding(.trailing, Space.xs)
         .frame(height: Metric.chipHeight)
-        .background(Ink.labelFill, in: Capsule())
+        .background(Ink.neutralFill, in: Capsule())
     }
 }

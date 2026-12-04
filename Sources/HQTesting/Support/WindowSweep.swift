@@ -20,10 +20,12 @@ import AppKit
     static var summary: String { "judged \(judged.keys.sorted().joined(separator: ", "))" + (misses.isEmpty ? "" : "; missing: \(misses.joined(separator: ", "))") }
     static var any: Bool { !judged.isEmpty }
 
-    /// HQ's own: a SwiftUI window or sheet, or Quick Open's panel; not a popover, an alert or a system panel.
+    /// HQ's own: a titled window or a sheet whose content HQ draws in SwiftUI, and Quick Open's panel. Left out: the
+    /// windows SwiftUI and AppKit open on their own, child or untitled (a field's suggestions, popovers, menus, tooltips),
+    /// and AppKit's alerts and open panels, whose content AppKit draws.
     private static func isHQs(_ window: NSWindow) -> Bool {
         if window is QuickOpenPanel { return true }
-        guard !window.className.contains("Popover"), let content = window.contentView else { return false }
+        guard window.parent == nil, window.styleMask.contains(.titled) || window.sheetParent != nil, let content = window.contentView else { return false }
         return String(describing: type(of: content)).contains("Hosting")
     }
 
