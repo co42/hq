@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The spacing scale. Every padding, spacing, and size sits on a 4 pt grid.
 ///   APP_GRID=1 HQ     draw the grid, margins, and probes over the window
-/// Snapshot mode also writes <page>-<mode>-layout.json, which tools/check-layout.swift checks.
+/// Snapshot mode also writes <page>-<mode>-layout.json, which tools/shots.sh layout checks.
 /// View › Zoom: every size scales with it (text, rows, faces, spacing). 1 is HQ as designed.
 nonisolated enum Zoom {
     /// Set by the app on the main thread before views read it.
@@ -38,7 +38,7 @@ extension View {
         modifier(GridProbeModifier(kind: .probe, name: name, area: area, edge: edge, inset: 0))
     }
 
-    /// Marks a fill whose text tools/check-layout.swift measures on the snapshot's pixels: 4.5:1 at least.
+    /// Marks a fill whose text tools/shots.sh layout measures on the snapshot's pixels: 4.5:1 at least.
     func contrastProbe(_ name: String) -> some View {
         modifier(GridProbeModifier(kind: .contrast, name: name, area: name, edge: nil, inset: 0, unique: true))
     }
@@ -92,7 +92,7 @@ final class GridProbes {
         }
     }
 
-    /// Writes the probes next to a snapshot, for tools/check-layout.swift.
+    /// Writes the probes next to a snapshot, for tools/shots.sh layout.
     func write(to path: String, window: CGSize, zoom: CGFloat) {
         struct File: Codable { var window: [String: Double]; var zoom: Double; var probes: [Probe] }
         let file = File(window: ["width": window.width, "height": window.height], zoom: zoom,

@@ -68,7 +68,7 @@ echo "SNAPSHOT $(command ls $shots/*.png 2>/dev/null | wc -l | tr -d ' ') images
 blank=(${(f)"$(for name in $names; do grep -h "^SNAPSHOT BLANK " $shots-$name.log; done 2>/dev/null | sed -E 's|^SNAPSHOT BLANK .*/([^/]+)\.png:.*|\1|' | sort -u)"})
 (( ${#blank} )) && echo "WARN  locked: the screen was locked, asleep or under its screen saver, so ${#blank} snapshots show their web page blank, as WebKit drew it: ${(j:, :)blank}"
 if (( ${names[(Ie)order]} )); then
-  order=$(swift -O $tools/snap-order.swift $shots-order $shots) || failed=1
+  order=$($tools/shots.sh order $shots-order $shots) || failed=1
   print -r -- $order
   # Where its sheet's fields were in each run: a field drawn otherwise, a form scrolled (T-1043).
   for page in ${(f)"$(print -r -- $order | sed -nE 's/^SNAPSHOT FAIL ([^ ]+) .*/\1/p')"}; do

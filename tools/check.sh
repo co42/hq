@@ -102,7 +102,7 @@ step snap env SNAP_ORDER=1 tools/snap.sh
 collect
 # The layout of this run's snapshots, in SNAP_DIR: skipped with them, never judged on an older run's.
 [[ $skip == *",snap,"* ]] && skip+="layout,"
-verdict snap && step layout zsh -c 'swift tools/check-layout.swift ${SNAP_DIR:-/tmp/HQ-shots}/*-layout.json'
+verdict snap && step layout zsh -c 'tools/shots.sh layout ${SNAP_DIR:-/tmp/HQ-shots}/*-layout.json'
 collect
 
 # A line in outline.log is a defect found at run time, from any test copy: it fails the run. A check that makes one on purpose
