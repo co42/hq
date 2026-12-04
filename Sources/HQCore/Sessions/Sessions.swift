@@ -87,6 +87,7 @@ extension AppModel {
         if !prompts.isEmpty { endPrompts(after: event, of: item) }
         if !answerNotes.isEmpty { clearAnswerNote(after: event) }
         if unheld[item.id] != nil, !item.status.needsYou { unheld[item.id] = nil }
+        if queuedRenames[item.id] != nil, let stored = session(item.id) { typeQueuedRename(stored) }
         if item.status.state == .ended, forgetIfEmpty(item.id) { return }
         watchTitle(of: item)
         TurnWatch.update(self)

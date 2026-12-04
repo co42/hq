@@ -78,8 +78,8 @@ extension AgentCommands {
     /// else is refused, naming it.
     static func sessionUnderCaller(_ args: Args, _ model: AppModel, _ verb: String, allowingSelf: Bool = false,
                                   followingClear: Bool = true) throws -> SessionItem {
-        let session = try findSession(args.required("session"), model, for: "<session>", followingClear: followingClear)
-        guard let caller = model.session(args.string(sessionArg)) else {
+        let session = try Self.session(args.required("session"), model, for: "<session>", followingClear: followingClear)
+        guard let caller = args.caller(model) else {
             throw AgentError.usage("hq session \(verb) acts on the sessions a session started: run it from that Claude session")
         }
         guard (allowingSelf && session.id == caller.id) || model.sessionTree.descendants(of: caller.id).contains(session.id) else {
