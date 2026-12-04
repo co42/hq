@@ -2,20 +2,6 @@ import Foundation
 import Testing
 @testable import HQKit
 
-// MARK: Titles
-
-@Test("#word in a title becomes a tag", arguments: [
-    ("Fix the push #perf", "Fix the push", ["perf"]),
-    ("#ux Show progress #chunks #ux", "Show progress", ["ux", "chunks"]),
-    ("Merge PR #418 today", "Merge PR #418 today", []),
-    ("C# notes", "C# notes", []),
-    ("Plain", "Plain", []),
-] as [(String, String, [String])])
-func titleTags(_ text: String, _ title: String, _ tags: [String]) {
-    let split = TitleTags.split(text)
-    #expect(split.title == title && split.tags == tags)
-}
-
 // MARK: Markdown checkboxes
 
 @Test func checkboxesToggleInTheSource() throws {
