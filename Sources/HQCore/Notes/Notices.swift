@@ -89,49 +89,46 @@ extension AppModel {
 
     /// Read or not, done or not. The Reminders popover's selection goes on to the next row.
     func setDone(_ id: Notice.ID, _ done: Bool, by: String = "the reminders") {
-        guard let index = notices.firstIndex(where: { $0.id == id }), (notices[index].readAt != nil) != done else { return }
-        let before = notices[index]
+        guard let before = notices.first(where: { $0.id == id }), (before.readAt != nil) != done else { return }
         if done, before.kind == .session {
             AppLog.write("ping read by \(by): \(noticeLogName(before))", to: "notices.log")
         }
-        notices[index].readAt = done ? .now : nil
-        // Dealt with before its time: it doesn't come back.
-        if done { notices[index].dueAt = nil }
         let name = before.kind == .reminder ? (done ? "Complete Reminder" : "Uncomplete Reminder") : (done ? "Mark Read" : "Mark Unread")
-        registerUndo(name) { model in
-            if let index = model.notices.firstIndex(where: { $0.id == id }) { model.notices[index] = before }
+        changeNotice(id, name) { notice in
+            notice.readAt = done ? .now : nil
+            // Dealt with before its time: it doesn't come back.
+            if done { notice.dueAt = nil }
         }
         scheduleDue()
     }
 
     /// When on a reminder: away until `date`, then due again.
     func snooze(_ id: Notice.ID, until date: Date) {
-        guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
-        let before = notices[index]
-        notices[index].dueAt = date
-        notices[index].readAt = nil
-        registerUndo("Later") { model in
-            if let index = model.notices.firstIndex(where: { $0.id == id }) { model.notices[index] = before }
+        changeNotice(id, "Later") { notice in
+            notice.dueAt = date
+            notice.readAt = nil
         }
         scheduleDue()
     }
 
     /// A reminder's words and time. No time, or one that has passed: it's due now.
     func editReminder(_ id: Notice.ID, text: String, due: Date?) {
-        guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
-        let before = notices[index]
-        notices[index].text = text
-        notices[index].readAt = nil
-        if let due, due > .now {
-            notices[index].dueAt = due
-        } else if notices[index].dueAt != nil {
-            notices[index].dueAt = nil
-            notices[index].at = .now
-        }
-        registerUndo("Edit Reminder") { model in
-            if let index = model.notices.firstIndex(where: { $0.id == id }) { model.notices[index] = before }
+        changeNotice(id, "Edit Reminder") { notice in
+            notice.text = text
+            notice.readAt = nil
+            if let due, due > .now {
+                notice.dueAt = due
+            } else if notice.dueAt != nil {
+                notice.dueAt = nil
+                notice.at = .now
+            }
         }
         scheduleDue()
+    }
+
+    /// The user's edit of one reminder or ping, one Undo step.
+    func changeNotice(_ id: Notice.ID, _ action: String, _ change: (inout Notice) -> Void) {
+        edit(\.notices, id, action, change)
     }
 
     func removeNotice(_ id: Notice.ID) {

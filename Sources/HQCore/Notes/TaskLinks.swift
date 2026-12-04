@@ -117,16 +117,7 @@ extension AppModel {
         }
     }
 
-    func changeArtifact(_ url: URL, _ action: String, _ change: (inout ArtifactItem) -> Void) {
-        guard let index = artifacts.firstIndex(where: { $0.id == url }) else { return }
-        let old = artifacts[index]
-        var new = old
-        change(&new)
-        let fields = ArtifactItem.fields.filter { $0.differs(old, new) }
-        guard !fields.isEmpty else { return }
-        artifacts[index] = new
-        registerUndo(action) { model in model.changeArtifact(url, action) { ItemField.undo(fields, from: old, into: &$0) } }
-    }
+    func changeArtifact(_ url: URL, _ action: String, _ change: (inout ArtifactItem) -> Void) { edit(\.artifacts, url, action, change) }
 }
 
 extension AppModel {

@@ -120,7 +120,7 @@ extension AgentCommands {
                 throw AgentError.notFound("no change to T-\(id) through hq in the last 7 days")
             }
             let reverted = edit.changes.filter { $0.before != nil && $0.after != nil }
-            let moved = reverted.filter { change in model.task(change.id).map { !$0.sameNote(as: change.after!) } ?? true }
+            let moved = reverted.filter { change in model.task(change.id).map { !$0.sameFields(as: change.after!) } ?? true }
             guard moved.isEmpty else {
                 let keys = moved.map { "T-\($0.id)" }.joined(separator: ", ")
                 throw AgentError.invalid("\(keys) changed again since \(edit.command) by \(model.editor(edit)): put \(moved.count == 1 ? "it" : "them") back by hand (`hq task history`)")

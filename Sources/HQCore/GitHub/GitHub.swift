@@ -405,13 +405,8 @@ extension AppModel {
 
     /// Link to Task… / Link to Session… in a PR's modal.
     func link(pullRequest url: String, session id: String) {
-        guard var item = session(id), !item.links.contains(url) else { return }
-        item.links.append(url)
-        put(item)
-        registerUndo("Link to Session") { model in
-            guard var item = model.session(id) else { return }
-            item.links.removeAll { $0 == url }
-            model.put(item)
+        changeSession(id, "Link to Session") { item in
+            if !item.links.contains(url) { item.links.append(url) }
         }
     }
 

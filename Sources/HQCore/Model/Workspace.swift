@@ -195,6 +195,17 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     var isWorking: Bool { status.state == .working }
 }
 
+extension SessionItem: Editable {
+    /// What the user changes of a session: its place, face, name, project and PRs. Its hooks change the rest.
+    static var editFields: [ItemField<SessionItem>] {
+        [ItemField("parent", \.parent), ItemField("order", \.order), ItemField("faceSalt", \.faceSalt), ItemField("customName", \.customName),
+         ItemField("project", \.project), ItemField("links", \.links)]
+    }
+
+    /// A place is its parent and order: Undo puts both.
+    static var fieldGroups: [Set<String>] { [["parent", "order"]] }
+}
+
 /// A session's ping (T-893): what it said, what it links and when, until the user looks at it.
 nonisolated struct SessionPing: Hashable, Sendable {
     var id: UUID
@@ -258,14 +269,11 @@ nonisolated struct FileItem: Identifiable, Hashable, Sendable {
     var path: String?
 
     var searchText: String { "\(title) \(tags.map { "#\($0)" }.joined(separator: " ")) \(project ?? "")" }
+}
 
-    func sameNote(as other: FileItem) -> Bool {
-        title == other.title && status == other.status && sessions == other.sessions && tasks == other.tasks
-            && project == other.project && tags == other.tags && pinned == other.pinned
-    }
-
+extension FileItem: Editable {
     /// What hq writes back of a file note, and what Undo puts back.
-    static var noteFields: [ItemField<FileItem>] {
+    static var editFields: [ItemField<FileItem>] {
         [ItemField("title", \.title), ItemField("status", \.status), ItemField("sessions", \.sessions), ItemField("tasks", \.tasks),
          ItemField("project", \.project), ItemField("tags", \.tags), ItemField("pinned", \.pinned)]
     }
@@ -283,9 +291,10 @@ nonisolated struct ArtifactItem: Identifiable, Hashable, Sendable {
     var pinned = false
 
     var searchText: String { "\(title) \(tags.map { "#\($0)" }.joined(separator: " ")) \(project ?? "")" }
+}
 
-    /// What Undo puts back of an artifact.
-    static var fields: [ItemField<ArtifactItem>] {
+extension ArtifactItem: Editable {
+    static var editFields: [ItemField<ArtifactItem>] {
         [ItemField("title", \.title), ItemField("session", \.session), ItemField("published", \.published), ItemField("tasks", \.tasks),
          ItemField("project", \.project), ItemField("tags", \.tags), ItemField("pinned", \.pinned)]
     }

@@ -119,7 +119,7 @@ extension AppModel {
         guard let vault, !readingVault else { return }
         let before = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for task in tasks {
-            guard let previous = before[task.id], !task.sameNote(as: previous) else { continue }
+            guard let previous = before[task.id], !task.sameFields(as: previous) else { continue }
             writeNote(task.path) { try vault.save(task) }
         }
     }
@@ -128,7 +128,7 @@ extension AppModel {
         guard let vault, !readingVault else { return }
         let before = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for file in files {
-            guard let previous = before[file.id], !file.sameNote(as: previous) else { continue }
+            guard let previous = before[file.id], !file.sameFields(as: previous) else { continue }
             writeNote(file.path) { try vault.save(file) }
         }
     }

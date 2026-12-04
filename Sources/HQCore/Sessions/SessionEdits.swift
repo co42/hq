@@ -12,32 +12,26 @@ extension AppModel {
         sessions = sessions
     }
 
-    /// Randomize Face in a session's menu (T-334): another face at random, whatever the open sessions wear. One Undo.
+    // MARK: Editing
+
+    /// The user's edit of one session, one Undo step.
+    func changeSession(_ id: SessionItem.ID, _ action: String, _ change: (inout SessionItem) -> Void) {
+        edit(\.sessions, id, action, change)
+    }
+
+    /// Randomize Face in a session's menu (T-334): another face at random, whatever the open sessions wear.
     func randomizeFace(_ id: String) {
-        guard var item = session(id) else { return }
-        let old = item.faceSalt
-        var salt = old
-        while salt == old { salt = Int.random(in: FaceSpec.tries...Int(Int32.max)) }
-        item.faceSalt = salt
-        put(item)
-        registerUndo("Randomize Face") { model in
-            guard var back = model.session(id) else { return }
-            back.faceSalt = old
-            model.put(back)
+        changeSession(id, "Randomize Face") { item in
+            let old = item.faceSalt
+            while item.faceSalt == old { item.faceSalt = Int.random(in: FaceSpec.tries...Int(Int32.max)) }
         }
     }
 
-    // MARK: Editing
-
     /// Rename: the user's name, or Claude's again when empty.
     func renameSession(_ id: SessionItem.ID, to name: String) {
-        guard var item = session(id) else { return }
-        let old = item.customName
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let new: String? = trimmed.isEmpty || trimmed == item.title ? nil : trimmed
-        guard new != old else { return }
-        item.customName = new
-        put(item)
-        registerUndo("Rename Session") { $0.renameSession(id, to: old ?? "") }
+        changeSession(id, "Rename Session") { item in
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            item.customName = trimmed.isEmpty || trimmed == item.title ? nil : trimmed
+        }
     }
 }

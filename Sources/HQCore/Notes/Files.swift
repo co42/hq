@@ -30,16 +30,7 @@ extension AppModel {
         return item
     }
 
-    func changeFile(_ id: FileItem.ID, _ action: String, _ change: (inout FileItem) -> Void) {
-        guard let index = files.firstIndex(where: { $0.id == id }) else { return }
-        let old = files[index]
-        var new = old
-        change(&new)
-        let fields = FileItem.noteFields.filter { $0.differs(old, new) }
-        guard !fields.isEmpty else { return }
-        files[index] = new
-        registerUndo(action) { model in model.changeFile(id, action) { ItemField.undo(fields, from: old, into: &$0) } }
-    }
+    func changeFile(_ id: FileItem.ID, _ action: String, _ change: (inout FileItem) -> Void) { edit(\.files, id, action, change) }
 
     /// Delete on a file: its note goes to the Trash; Undo brings it back. A note that stays keeps its row (`tell`: an alert).
     @discardableResult
@@ -163,16 +154,10 @@ extension AppModel {
     }
 
     func setArtifactLabels(_ id: URL, project: String?? = nil, tags: [String]? = nil, pinned: Bool? = nil) {
-        guard let index = artifacts.firstIndex(where: { $0.id == id }) else { return }
-        let old = artifacts[index]
-        var new = old
-        if let project { new.project = project.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } }
-        if let tags { new.tags = Self.cleanTags(tags) }
-        if let pinned { new.pinned = pinned }
-        guard new != old else { return }
-        artifacts[index] = new
-        registerUndo(pinned != nil ? (pinned! ? "Pin" : "Unpin") : tags != nil ? "Change Tags" : "Set Project") { model in
-            if let index = model.artifacts.firstIndex(where: { $0.id == id }) { model.artifacts[index] = old }
+        changeArtifact(id, pinned != nil ? (pinned! ? "Pin" : "Unpin") : tags != nil ? "Change Tags" : "Set Project") { artifact in
+            if let project { artifact.project = project.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } }
+            if let tags { artifact.tags = Self.cleanTags(tags) }
+            if let pinned { artifact.pinned = pinned }
         }
     }
 
