@@ -107,7 +107,7 @@ enum AgentCLI {
         }
         if !Store.isOverridden {
             AppLog.record("answers: HQ never came back in \(Int(reconnectFor / 60)) minutes, a prompt it held is the terminal's", at: .now,
-                          in: URL.libraryDirectory.appending(path: "Logs/HQ/sessions.log"))
+                          in: AppLog.folder.appending(path: "sessions.log"))
         }
         return .nothing
     }

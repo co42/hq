@@ -1,4 +1,5 @@
 import AppKit
+import HQKit
 import WebKit
 
 /// Draws Mermaid diagrams with the bundled mermaid.js in a hidden web view, as PDF images that views show natively.
@@ -16,8 +17,9 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     /// A failure is shown this long before the diagram is tried again.
     static var failureLasts: TimeInterval = 60
 
-    private var cache: [String: Result] = [:]
-    private var failures: [String: (message: String, at: Date)] = [:]
+    /// The last 100 diagrams drawn, and failed.
+    private var cache = CappedCache<String, Result>(limit: 100)
+    private var failures = CappedCache<String, (message: String, at: Date)>(limit: 100)
     private var webView: WKWebView?
     private var loaded: CheckedContinuation<Void, Never>?
     private var loading: Task<WKWebView?, Never>?
@@ -86,7 +88,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
             Task {
                 try? await Task.sleep(for: limit)
                 guard race.continuation != nil else { return }
-                NSLog("HQ: a Mermaid diagram took over %@ to draw: the page is made again", "\(limit)")
+                AppLog.write("a Mermaid diagram took over \(limit) to draw: the page is made again", to: "web.log")
                 dropPage()
                 race.finish(.failed("It took too long to draw"))
             }
@@ -252,7 +254,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
 
     nonisolated func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         MainActor.assumeIsolated {
-            NSLog("HQ: the Mermaid page didn't load: %@", error.localizedDescription)
+            AppLog.write("the Mermaid page didn't load: \(error.localizedDescription)", to: "web.log")
             loadFailed = true
             finishLoading()
         }
@@ -261,7 +263,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     /// WebKit ended the page's process: the next diagram makes a new page.
     nonisolated func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         MainActor.assumeIsolated {
-            NSLog("HQ: the Mermaid page's web process ended: it's made again on the next diagram")
+            AppLog.write("the Mermaid page's web process ended: it's made again on the next diagram", to: "web.log")
             if webView === self.webView || webView === loadingView { dropPage() }
         }
     }

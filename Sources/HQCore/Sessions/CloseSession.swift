@@ -181,15 +181,7 @@ extension AppModel {
 
     /// What `claude` printed, run as the session's own Claude (else the one on the user's path); nil when it failed.
     nonisolated static func claude(_ pid: Int32?, _ arguments: [String]) -> Data? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: pid.flatMap(ClaudeProcess.path(of:)) ?? URL.homeDirectory.appending(path: ".local/bin/claude").path)
-        process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return process.terminationStatus == 0 ? data : nil
+        let result = Shell.run(pid.flatMap(ClaudeProcess.path(of:)) ?? URL.homeDirectory.appending(path: ".local/bin/claude").path, arguments)
+        return result.ok ? result.output : nil
     }
 }

@@ -110,11 +110,10 @@ extension AppModel {
     func bringForward() {
         if Store.background {
             NSApp.activate()
-            Self.forwardCalls.append("activate")
         } else {
             NSApp.activate(ignoringOtherApps: true)
-            Self.forwardCalls.append("activate ignoring other apps")
         }
+        if TestRun.selfTest { Self.forwardCalls.append(Store.background ? "activate" : "activate ignoring other apps") }
         guard let window else { return }
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
@@ -124,6 +123,6 @@ extension AppModel {
         }
     }
 
-    /// The activations bringForward asked for, for the self-test.
+    /// The activations bringForward asked for, recorded only for the self-test.
     static var forwardCalls: [String] = []
 }

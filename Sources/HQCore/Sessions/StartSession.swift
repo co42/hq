@@ -191,16 +191,8 @@ extension AppModel {
     /// A `claude` process runs on the terminal `tty` (/dev/ttys012): off the main thread.
     nonisolated static func claudeRuns(on tty: String) -> Bool {
         guard tty.hasPrefix("/dev/") else { return false }
-        let ps = Process()
-        ps.executableURL = URL(fileURLWithPath: "/bin/ps")
-        ps.arguments = ["-t", String(tty.dropFirst(5)), "-o", "comm="]
-        let pipe = Pipe()
-        ps.standardOutput = pipe
-        ps.standardError = FileHandle.nullDevice
-        guard (try? ps.run()) != nil else { return false }
-        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        ps.waitUntilExit()
-        return out.split(separator: "\n").contains { ($0 as Substring).split(separator: "/").last?.hasPrefix("claude") == true }
+        let commands = Shell.run("/bin/ps", ["-t", String(tty.dropFirst(5)), "-o", "comm="]).out.split(separator: "\n")
+        return commands.contains { ($0 as Substring).split(separator: "/").last?.hasPrefix("claude") == true }
     }
 
     /// A session that reported: whatever HQ judged of its start no longer holds.
