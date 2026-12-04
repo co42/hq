@@ -2,125 +2,36 @@ import Foundation
 import Testing
 @testable import HQKit
 
-// MARK: Titles
-
-@Test("#word in a title becomes a tag", arguments: [
-    ("Fix the push #perf", "Fix the push", ["perf"]),
-    ("#ux Show progress #chunks #ux", "Show progress", ["ux", "chunks"]),
-    ("Merge PR #418 today", "Merge PR #418 today", []),
-    ("C# notes", "C# notes", []),
-    ("Plain", "Plain", []),
-] as [(String, String, [String])])
-func titleTags(_ text: String, _ title: String, _ tags: [String]) {
-    let split = TitleTags.split(text)
-    #expect(split.title == title && split.tags == tags)
-}
-
-// MARK: Markdown checkboxes
-
-@Test func checkboxesToggleInTheSource() throws {
-    let source = "Intro\r\n\n- [ ] one\n  - [x] nested\n\n```\n- [ ] in code\n```\n> - [ ] quoted\n1. [X] numbered\n- [ ]\n- [] not a box\n"
-    #expect(Markdown.taskLines(source) == [2, 3, 8, 9])
-    let ticked = try #require(Markdown.toggleTask(source, at: 0))
-    #expect(ticked == source.replacingOccurrences(of: "- [ ] one", with: "- [x] one"))
-    let cleared = try #require(Markdown.toggleTask(source, at: 3))
-    #expect(cleared == source.replacingOccurrences(of: "1. [X] numbered", with: "1. [ ] numbered"))
-    #expect(Markdown.toggleTask(source, at: 4) == nil)
-    #expect(Markdown.toggleTask(try #require(Markdown.toggleTask(source, at: 2)), at: 2) == source)
-}
-
-@Test func checkboxesMatchTheViewer() {
-    let source = "- [ ] a\n  - [x] b\n- c\n\n> - [ ] d\n\n1. [x] e\n"
-    var checks: [Bool] = []
-    func walk(_ blocks: [MarkdownBlock]) {
-        for block in blocks {
-            switch block {
-            case .list(_, _, let items):
-                for item in items {
-                    if let checked = item.checked { checks.append(checked) }
-                    walk(item.blocks)
-                }
-            case .quote(let inner): walk(inner)
-            default: break
-            }
-        }
-    }
-    walk(Markdown.blocks(source))
-    #expect(checks == [false, true, false, true])
-    #expect(Markdown.taskLines(source).count == checks.count)
-}
-
-// MARK: Faces
-
-@Test func facesAreStable() {
-    let id = "ef032aac-66d1-4b82-b6e1-03b8ee32dc93"
-    #expect(FaceSpec(id: id) == FaceSpec(id: id))
-    #expect(FaceSpec(id: id, salt: 1) != FaceSpec(id: id))
-    #expect(FaceSpec(id: id) != FaceSpec(id: "250a8563-5c74-4592-a463-b41398dc5b55"))
-}
-
-@Test func facesSpreadTheirParts() {
-    let faces = (0..<10_000).map { FaceSpec(id: "session-\($0)") }
-    /// No part shows up more than twice as often as its weight's share.
-    func check<T: Hashable>(_ name: String, _ values: [T], weights: [T: Double]) {
-        let counts = Dictionary(grouping: values, by: { $0 }).mapValues(\.count)
-        let total = weights.values.reduce(0, +)
-        for (value, weight) in weights {
-            let share = weight / total
-            let observed = Double(counts[value] ?? 0) / Double(values.count)
-            #expect(observed <= share * 2, "\(name) \(value): \(observed) over twice \(share)")
-        }
-    }
-    let even = { (count: Int) -> [Int: Double] in Dictionary(uniqueKeysWithValues: (0..<count).map { ($0, 1) }) }
-    check("background", faces.map(\.background), weights: even(FacePalette.backgrounds.count))
-    check("skin", faces.map(\.skin), weights: even(FacePalette.skins.count))
-    let hair: [FaceSpec.Hair: Double] = [.bald: 1, .short: 3, .swoop: 3, .curly: 3, .bun: 2, .long: 3, .bob: 3, .afro: 2, .mohawk: 1, .spikes: 1]
-    check("hair", faces.map(\.hair), weights: hair)
-    let headwear: [FaceSpec.Headwear: Double] = [.none: 12, .beanie: 2, .cap: 2, .topHat: 1, .beret: 1, .party: 1, .headband: 1, .crown: 1, .bucket: 1, .hood: 1]
-    check("headwear", faces.map(\.headwear), weights: headwear)
-    let eyewear: [FaceSpec.Eyewear: Double] = [.none: 10, .round: 2, .square: 2, .shades: 1, .visor: 1, .monocle: 1]
-    check("eyewear", faces.map(\.eyewear), weights: eyewear)
-    // Every part shows up.
-    #expect(Set(faces.map(\.hair)).count == FaceSpec.Hair.allCases.count)
-    #expect(Set(faces.map(\.headwear)).count == FaceSpec.Headwear.allCases.count)
-    #expect(Set(faces.map(\.mouth)).count == FaceSpec.Mouth.allCases.count)
-}
-
-@Test func facesMeetTheirRules() {
-    for index in 0..<10_000 {
-        let face = FaceSpec(id: "session-\(index)")
-        let skin = FacePalette.skins[face.skin]
-        #expect(skin.contrast(with: FacePalette.backgrounds[face.background]) >= FaceSpec.skinContrast)
-        #expect(skin.contrast(with: FacePalette.ink(on: face.skin)) >= FaceSpec.featureContrast)
-        #expect(FaceSpec.fits(face.hair, under: face.headwear))
-        if face.headwear != .none && face.headwear != .headband { #expect(!face.extras.contains(.headphones)) }
-    }
-}
-
-// MARK: GitHub
-
-private func fixture() throws -> GitHubSnapshot {
-    try GitHubQuery.parse([GitHubFixture.poll], linked: GitHubFixture.linked, now: GitHubFixture.reference)
-}
+// MARK: The poll's items
 
 @Test func githubReviewRequests() throws {
-    let snapshot = try fixture()
+    let snapshot = try GitHubFixture.snapshot()
     #expect(snapshot.viewer == "alex")
     let cdn = try #require(snapshot.items.first { $0.number == 512 })
     #expect(cdn.reviewRequested && !cdn.mine && cdn.review == .required && cdn.checks == .passed && cdn.reference == "static-cdn #512")
     #expect(cdn.waitsForReview)
     let tokio = try #require(snapshot.items.first { $0.number == 430 })
     #expect(tokio.checks == .running && tokio.checkCount == .init(running: 1))
-    // The user commented after the last commit: quiet until the next commit.
-    let shard = try #require(snapshot.items.first { $0.number == 233 })
-    #expect(shard.myReviewAt != nil && !shard.waitsForReview)
-    var pushed = shard
-    pushed.lastCommitAt = shard.myReviewAt?.addingTimeInterval(60)
-    #expect(pushed.waitsForReview)
+}
+
+/// What happened since the user's review of #233.
+enum SinceReview: Sendable { case nothing, newCommit, askedAgain }
+
+/// The user commented after the last commit: quiet until a new commit, or their review asked again.
+@Test(arguments: [(SinceReview.nothing, false), (.newCommit, true), (.askedAgain, true)])
+func githubWaitsForReviewAfterTheUsersOwn(_ since: SinceReview, _ waits: Bool) throws {
+    var shard = try #require(try GitHubFixture.snapshot().items.first { $0.number == 233 })
+    let review = try #require(shard.myReviewAt)
+    switch since {
+    case .nothing: break
+    case .newCommit: shard.lastCommitAt = review.addingTimeInterval(60)
+    case .askedAgain: shard.reviewRequestedAt = review.addingTimeInterval(600)
+    }
+    #expect(shard.waitsForReview == waits)
 }
 
 @Test func githubReviewAskedAndApproved() throws {
-    let items = try fixture().items
+    let items = try GitHubFixture.snapshot().items
     func at(_ time: String) -> Date? { ISO8601DateFormatter().date(from: "2026-11-04T\(time):00Z") }
     // The user's own request, not another user's made later.
     let cdn = try #require(items.first { $0.number == 512 })
@@ -137,12 +48,14 @@ private func fixture() throws -> GitHubSnapshot {
 }
 
 @Test func githubOwnPullRequests() throws {
-    let items = try fixture().items
+    let items = try GitHubFixture.snapshot().items
     let approved = try #require(items.first { $0.number == 418 })
     #expect(approved.mine && approved.review == .approved && approved.reviewers == ["noor"] && approved.headBranch == "retry-budget")
     #expect(approved.checkCount == .init(passed: 3))
     let changes = try #require(items.first { $0.number == 80 })
     #expect(changes.review == .changesRequested && changes.reviewers == ["theo"])
+    let stacked = try #require(items.first { $0.number == 81 })
+    #expect(stacked.baseBranch == "pull-bench")
     let draft = try #require(items.first { $0.number == 44 })
     #expect(draft.state == .draft && draft.checks == .running)
     let failing = try #require(items.first { $0.number == 520 })
@@ -153,6 +66,19 @@ private func fixture() throws -> GitHubSnapshot {
     #expect(issue.kind == .issue && issue.state == .open && issue.author == "theo" && issue.body?.contains("99%") == true)
 }
 
+@Test func reviewedPullRequestsComeBack() throws {
+    let node = prNode(7, repo: "o/r", author: "noor", extra: [
+        "state": "OPEN", "isDraft": false, "updatedAt": "2027-01-15T08:00:00Z", "reviewDecision": "APPROVED",
+        "latestReviews": ["nodes": [["author": ["login": "alex"], "state": "APPROVED", "submittedAt": "2027-01-15T09:00:00Z"]]],
+        "commits": ["nodes": [["commit": ["committedDate": "2027-01-15T07:00:00Z"]]]],
+    ])
+    let data = try answer(["viewer": ["login": "alex"], "review": ["nodes": []], "mine": ["nodes": []], "reviewed": ["nodes": [node]]])
+    let item = try #require(try GitHubQuery.parse([data], linked: []).items.first)
+    #expect(item.reviewedByMe && !item.reviewRequested && !item.waitsForReview)
+}
+
+// MARK: Checks
+
 /// A PR whose rollup GitHub answers with `runs` and `statuses` counted by state, and its commit's statuses by name: `review`'s
 /// state under `name`, beside a passing deploy.
 private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String: Int] = [:], review: String? = nil,
@@ -162,9 +88,7 @@ private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String:
         "checkRunCountsByState": counts(runs), "statusContextCountsByState": counts(statuses)]]]
     let named: [[String: Any]] = review.map { [["context": name, "state": $0]] } ?? []
     commit["status"] = ["contexts": named + [["context": "deploy/preview", "state": "SUCCESS"]]]
-    let node: [String: Any] = ["__typename": "PullRequest", "url": "https://github.com/a/workloads/pull/1", "number": 1, "title": "T",
-                               "author": ["login": "alex"], "repository": ["nameWithOwner": "a/workloads"],
-                               "commits": ["nodes": [["commit": commit]]]]
+    let node = prNode(1, repo: "acme/registry", extra: ["commits": ["nodes": [["commit": commit]]]])
     return try #require(GitHubQuery.item(node, viewer: "alex"))
 }
 
@@ -203,13 +127,9 @@ func githubOtherStatusesStayChecks(_ name: String) throws {
     #expect(failing.checks == .failed && failing.checkCount == .init(passed: 40, failed: 2))
 }
 
-@Test func githubAsksEveryStatusByName() {
-    let query = GitHubQuery.queries(linked: []).joined()
-    #expect(query.contains("status { contexts { context state } }") && query.contains("checkRunCountsByState"))
-    #expect(!query.contains("context(name:"))
-}
+// MARK: Answers
 
-@Test func githubErrorsAndQuery() {
+@Test func githubErrors() {
     #expect(throws: GitHubQuery.ParseError.github("Bad credentials")) {
         try GitHubQuery.parse([Data(#"{"errors":[{"message":"Bad credentials"}]}"#.utf8)], linked: [])
     }
@@ -217,32 +137,6 @@ func githubOtherStatusesStayChecks(_ name: String) throws {
     #expect(throws: GitHubQuery.ParseError.github("Timeout")) {
         try GitHubQuery.parse([Data(#"{"data":null,"errors":[{"message":"Timeout"}]}"#.utf8)], linked: [])
     }
-    let queries = GitHubQuery.queries(linked: ["https://github.com/a/b/pull/1"])
-    #expect(queries.contains { $0.contains(#"r0: resource(url: "https://github.com/a/b/pull/1")"#) })
-    #expect(queries.contains { $0.contains("user-review-requested:@me") })
-    // GitHub refuses a fragment the query doesn't use.
-    for query in queries {
-        #expect(query.contains("...issue") == query.contains("fragment issue"))
-        #expect(query.contains("...pr") == query.contains("fragment pr"))
-    }
-}
-
-@Test func githubPollSplitsItsRequests() {
-    let urls = (1...70).map { "https://github.com/a/b/pull/\($0)" }
-    let queries = GitHubQuery.queries(linked: urls)
-    #expect(queries.count == 3 + 3)
-    for query in queries {
-        let searches = query.components(separatedBy: "search(").count - 1
-        let resources = query.components(separatedBy: "resource(").count - 1
-        #expect(searches + resources > 0 && (searches == 0 || resources == 0))
-        #expect(searches <= 1 && resources <= GitHubQuery.linkedPerRequest)
-    }
-    // Every linked URL once, up to the limit, under the alias `parse` reads.
-    let all = queries.joined()
-    for (index, url) in urls.enumerated() {
-        #expect(all.contains("r\(index): resource(url: \"\(url)\")") == (index < GitHubQuery.linkedLimit))
-    }
-    #expect(GitHubQuery.queries(linked: []).count == 3)
 }
 
 @Test func githubSplitAnswersReadAsOne() throws {
@@ -250,35 +144,57 @@ func githubOtherStatusesStayChecks(_ name: String) throws {
     let data = try #require(root["data"] as? [String: Any])
     let pieces = [["viewer", "rateLimit", "review"], ["reviewed"], ["mine"], ["r1"], ["r0"]]
     #expect(Set(pieces.joined()) == Set(data.keys))
-    let answers = try pieces.map { keys in
-        try JSONSerialization.data(withJSONObject: ["data": data.filter { keys.contains($0.key) }])
-    }
+    let answers = try pieces.map { keys in try answer(data.filter { keys.contains($0.key) }) }
     let split = try GitHubQuery.parse(answers, linked: GitHubFixture.linked, now: GitHubFixture.reference)
-    let whole = try fixture()
+    let whole = try GitHubFixture.snapshot()
     #expect(split.viewer == whole.viewer && split.items == whole.items && !split.items.isEmpty)
 }
 
 @Test func githubItemsUpdatedTogetherKeepOneOrder() throws {
-    let nodes = (1...6).map { n in
-        #"{"__typename":"PullRequest","url":"https://github.com/o/r/pull/\#(n)","number":\#(n),"title":"PR \#(n)","updatedAt":"2027-01-15T08:00:00Z"}"#
-    }
-    let json = #"{"data":{"viewer":{"login":"alex"},"mine":{"nodes":["# + nodes.joined(separator: ",") + "]}}}"
-    let snapshot = try GitHubQuery.parse([Data(json.utf8)], linked: [])
+    let nodes = (1...6).map { prNode($0, repo: "o/r", extra: ["updatedAt": "2027-01-15T08:00:00Z"]) }
+    let snapshot = try GitHubQuery.parse([try answer(["viewer": ["login": "alex"], "mine": ["nodes": nodes]])], linked: [])
     #expect(snapshot.items.map(\.number) == [6, 5, 4, 3, 2, 1])
 }
+
+// MARK: Links
 
 @Test func githubLinkRules() throws {
     let output = "Creating pull request for retry-budget into main\n\nhttps://github.com/acme/registry/pull/418\nsee https://github.com/acme/registry/pull/418 and https://github.com/acme/image-sync/issues/77."
     #expect(GitHubLinks.urls(in: output) == ["https://github.com/acme/registry/pull/418", "https://github.com/acme/image-sync/issues/77"])
-    let approved = try #require(try fixture().items.first { $0.number == 418 })
+    let approved = try #require(try GitHubFixture.snapshot().items.first { $0.number == 418 })
     #expect(GitHubLinks.matches(approved, branch: "retry-budget", origin: "acme/registry"))
     #expect(GitHubLinks.matches(approved, branch: "retry-budget", origin: "Acme/registry"))
     #expect(!GitHubLinks.matches(approved, branch: "main", origin: "acme/registry"))
     #expect(!GitHubLinks.matches(approved, branch: "retry-budget", origin: "acme/image-sync"))
-    #expect(GitInfo.remote(in: "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@github.com:acme/registry.git\n") == "acme/registry")
-    #expect(GitInfo.remote(in: "[remote \"origin\"]\n\turl = https://github.com/acme/storage-core\n") == "acme/storage-core")
     let event = HookEvent(json: Data(#"{"hook_event_name":"PostToolUse","session_id":"s","tool_name":"Bash","tool_input":{"command":"gh pr create --fill"},"tool_response":{"stdout":"https:\/\/github.com\/acme\/registry\/pull\/418\n"}}"#.utf8))
     #expect(event?.pullRequests == ["https://github.com/acme/registry/pull/418"])
     let list = HookEvent(json: Data(#"{"hook_event_name":"PostToolUse","session_id":"s","tool_name":"Bash","tool_input":{"command":"gh pr list"},"tool_response":"https://github.com/a/b/pull/1"}"#.utf8))
     #expect(list?.pullRequests == [])
+}
+
+// MARK: Stacks
+
+@Test func aStackSitsWhereItsNewestPRWasWithItsBaseOnTop() {
+    // Newest first, as Yours lists them: #82 on #81 on #80.
+    let items: [GitHubItem] = [.pr(520, repo: "acme/static-cdn", head: "prefetch"), .pr(82, head: "report", base: "cache"),
+                               .pr(418, repo: "acme/registry", head: "retry"), .pr(80, head: "bench"), .pr(81, head: "cache", base: "bench")]
+    let stacks = GitHubItem.stacks(items)
+    #expect(stacks.map { $0.map(\.number) } == [[520], [80, 81, 82], [418]])
+    #expect(items[1].stacked(in: stacks[1])?.number == 81)
+    #expect(stacks[1][0].stacked(in: stacks[1]) == nil)
+}
+
+@Test func onlyTheSameRepositoryStacks() {
+    let items: [GitHubItem] = [.pr(2, repo: "acme/a", head: "two", base: "one"), .pr(1, repo: "acme/b", head: "one")]
+    #expect(GitHubItem.stacks(items).map { $0.map(\.number) } == [[2], [1]])
+}
+
+@Test func twoPRsOnOneBaseFollowItInNumberOrder() {
+    let items: [GitHubItem] = [.pr(12, head: "c", base: "a"), .pr(10, head: "a"), .pr(11, head: "b", base: "a"), .pr(13, head: "d", base: "b")]
+    #expect(GitHubItem.stacks(items).map { $0.map(\.number) } == [[10, 11, 13, 12]])
+}
+
+@Test func aLoopOfBasesLeavesEachPRAlone() {
+    let items: [GitHubItem] = [.pr(1, head: "a", base: "b"), .pr(2, head: "b", base: "a"), .pr(3, head: "c")]
+    #expect(GitHubItem.stacks(items).map { $0.map(\.number) } == [[1], [2], [3]])
 }

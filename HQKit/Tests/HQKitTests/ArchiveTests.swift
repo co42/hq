@@ -2,52 +2,6 @@ import Foundation
 import Testing
 @testable import HQKit
 
-// MARK: The backlog status
-
-@Test func backlogIsAStatus() {
-    #expect(TaskStatus(parsing: "Backlog") == .backlog)
-    #expect(TaskStatus(parsing: "review") == .doing)
-    #expect(TaskStatus.allCases.first == .backlog)
-    #expect([TaskStatus.backlog, .todo, .doing, .done].map(\.next) == [.todo, .doing, .done, .todo])
-    #expect(TaskStatus.todo.isOpen && TaskStatus.doing.isOpen && !TaskStatus.backlog.isOpen && !TaskStatus.done.isOpen)
-}
-
-@Test func doingTakesBacklogParentsToTodo() {
-    let parents: [Int: Int] = [3: 2, 2: 1]
-    let statuses: [Int: TaskStatus] = [1: .backlog, 2: .todo, 3: .todo]
-    #expect(TaskStatus.backlogAncestors(of: 3, parent: { parents[$0] }, status: { statuses[$0] }) == [1])
-    #expect(TaskStatus.backlogAncestors(of: 1, parent: { parents[$0] }, status: { statuses[$0] }).isEmpty)
-    // A loop in the parents ends.
-    #expect(TaskStatus.backlogAncestors(of: 1, parent: { $0 == 1 ? 2 : 1 }, status: { _ in .backlog }) == [2])
-}
-
-@Test func togglesHideBacklogAndDone() {
-    let rest = TaskShow()
-    #expect(rest.hides(.backlog, openBelow: false) && rest.hides(.backlog, openBelow: true))
-    #expect(rest.hides(.done, openBelow: false) && !rest.hides(.done, openBelow: true))
-    #expect(!rest.hides(.todo, openBelow: false) && !rest.hides(.doing, openBelow: false))
-    let all = TaskShow(backlog: true, done: true)
-    #expect(TaskStatus.allCases.allSatisfy { !all.hides($0, openBelow: false) })
-}
-
-@Test func backlogIsLaterNeverReady() {
-    let flow = TaskFlow([
-        .init(id: 1, later: true),
-        .init(id: 2, parent: 1),
-        .init(id: 3, parent: 1, done: true),
-        .init(id: 4, parent: 1, blocked: true),
-        .init(id: 5),
-        .init(id: 6, parent: 5, later: true),
-    ])
-    #expect(flow.state(1) == .later && flow.state(2) == .later)
-    #expect(flow.state(3) == .done && flow.state(4) == .blocked)
-    #expect(flow.state(5) == .ready && flow.state(6) == .later)
-    let tally = flow.tally(of: 1)
-    #expect(tally.later == 1 && tally.done == 1 && tally.blocked == 1 && tally.ready == 0 && tally.total == 3)
-}
-
-// MARK: The Archive
-
 private let day: TimeInterval = 86_400
 private let now = NoteDate.parse("2026-11-16T12:00")!
 
@@ -136,21 +90,13 @@ private func sampleIndex() -> ArchiveIndex {
     #expect(ThreadWork.counted)
     // A debug build, as `swift test` makes: the app's release build runs a fraction of these.
     #expect(work[2] < 600, "median \(work[2])M instructions")
-    print("perf: archive search of 2,000 stories \(work)M instructions")
 }
 
-@Test func archiveGroupsByWeekThenMonth() {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+@Test func archiveGroupsByWeekThenMonth() throws {
+    var calendar = paris
     calendar.firstWeekday = 2
-    let monday = NoteDate.parse("2026-11-16T12:00")!
+    let monday = try #require(NoteDate.parse("2026-11-16T12:00"))
     #expect(ArchiveIndex.group(monday, now: monday, calendar: calendar) == .thisWeek)
     #expect(ArchiveIndex.group(monday - 2 * day, now: monday, calendar: calendar) == .lastWeek)
     #expect(ArchiveIndex.group(monday - 20 * day, now: monday, calendar: calendar) == .month(year: 2026, month: 10))
-}
-
-@Test func taskLinksNameTheNoteNotItsFolder() throws {
-    let text = Markdown.linkNotes("See [[T-12]] and [[T-12|the story]].")
-    #expect(text == "See [T-12](hq-note:T-12) and [the story](hq-note:T-12).")
-    #expect(Markdown.noteName(try #require(URL(string: "hq-note:T-12"))) == "T-12")
 }

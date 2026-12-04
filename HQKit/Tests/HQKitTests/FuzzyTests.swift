@@ -1,5 +1,16 @@
-import HQKit
 import Testing
+@testable import HQKit
+
+@Test func fuzzyMatchesInOrder() throws {
+    let match = try #require(Fuzzy.match("rph", in: "registry: push hardening"))
+    #expect(match.offsets == [0, 10, 15])
+    #expect(Fuzzy.match("xyz", in: "registry") == nil)
+    // A word start further on must not hide a match: "a" at "a" would leave no "b".
+    #expect(Fuzzy.match("ab", in: "xab a")?.offsets == [1, 2])
+    let start = try #require(Fuzzy.match("reg", in: "registry"))
+    let middle = try #require(Fuzzy.match("reg", in: "the cdn origin aggregate"))
+    #expect(start.score > middle.score)
+}
 
 @Test func quickOpenFindsTheWordBeforeScatteredLetters() {
     let word = Fuzzy.match("retry", in: "registry: retry budget")
