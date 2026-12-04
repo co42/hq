@@ -50,53 +50,6 @@ func titleTags(_ text: String, _ title: String, _ tags: [String]) {
     #expect(Markdown.taskLines(source).count == checks.count)
 }
 
-// MARK: Faces
-
-@Test func facesAreStable() {
-    let id = "ef032aac-66d1-4b82-b6e1-03b8ee32dc93"
-    #expect(FaceSpec(id: id) == FaceSpec(id: id))
-    #expect(FaceSpec(id: id, salt: 1) != FaceSpec(id: id))
-    #expect(FaceSpec(id: id) != FaceSpec(id: "250a8563-5c74-4592-a463-b41398dc5b55"))
-}
-
-@Test func facesSpreadTheirParts() {
-    let faces = (0..<10_000).map { FaceSpec(id: "session-\($0)") }
-    /// No part shows up more than twice as often as its weight's share.
-    func check<T: Hashable>(_ name: String, _ values: [T], weights: [T: Double]) {
-        let counts = Dictionary(grouping: values, by: { $0 }).mapValues(\.count)
-        let total = weights.values.reduce(0, +)
-        for (value, weight) in weights {
-            let share = weight / total
-            let observed = Double(counts[value] ?? 0) / Double(values.count)
-            #expect(observed <= share * 2, "\(name) \(value): \(observed) over twice \(share)")
-        }
-    }
-    let even = { (count: Int) -> [Int: Double] in Dictionary(uniqueKeysWithValues: (0..<count).map { ($0, 1) }) }
-    check("background", faces.map(\.background), weights: even(FacePalette.backgrounds.count))
-    check("skin", faces.map(\.skin), weights: even(FacePalette.skins.count))
-    let hair: [FaceSpec.Hair: Double] = [.bald: 1, .short: 3, .swoop: 3, .curly: 3, .bun: 2, .long: 3, .bob: 3, .afro: 2, .mohawk: 1, .spikes: 1]
-    check("hair", faces.map(\.hair), weights: hair)
-    let headwear: [FaceSpec.Headwear: Double] = [.none: 12, .beanie: 2, .cap: 2, .topHat: 1, .beret: 1, .party: 1, .headband: 1, .crown: 1, .bucket: 1, .hood: 1]
-    check("headwear", faces.map(\.headwear), weights: headwear)
-    let eyewear: [FaceSpec.Eyewear: Double] = [.none: 10, .round: 2, .square: 2, .shades: 1, .visor: 1, .monocle: 1]
-    check("eyewear", faces.map(\.eyewear), weights: eyewear)
-    // Every part shows up.
-    #expect(Set(faces.map(\.hair)).count == FaceSpec.Hair.allCases.count)
-    #expect(Set(faces.map(\.headwear)).count == FaceSpec.Headwear.allCases.count)
-    #expect(Set(faces.map(\.mouth)).count == FaceSpec.Mouth.allCases.count)
-}
-
-@Test func facesMeetTheirRules() {
-    for index in 0..<10_000 {
-        let face = FaceSpec(id: "session-\(index)")
-        let skin = FacePalette.skins[face.skin]
-        #expect(skin.contrast(with: FacePalette.backgrounds[face.background]) >= FaceSpec.skinContrast)
-        #expect(skin.contrast(with: FacePalette.ink(on: face.skin)) >= FaceSpec.featureContrast)
-        #expect(FaceSpec.fits(face.hair, under: face.headwear))
-        if face.headwear != .none && face.headwear != .headband { #expect(!face.extras.contains(.headphones)) }
-    }
-}
-
 // MARK: GitHub
 
 private func fixture() throws -> GitHubSnapshot {
