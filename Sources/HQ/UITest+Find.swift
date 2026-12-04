@@ -5,10 +5,10 @@ import WebKit
 /// ⇧⌘G move, Return moves on, Escape closes the bar and keeps the window. A PR's page has it too.
 extension UITest {
     static func webFind(_ model: AppModel, _ ui: Driver) async {
-        guard let artifact = model.artifacts.first else { return await check("an artifact to open", false) }
+        guard let artifact = model.artifacts.first else { return fail("an artifact to open") }
         model.open(.artifact(artifact.id))
         await ui.until(5) { model.pageFind?.web?.web.map { !$0.isLoading && $0.url != nil } == true }
-        guard let find = model.pageFind else { return await check("the artifact's page takes Find", false) }
+        guard let find = model.pageFind else { return fail("the artifact's page takes Find") }
         await ui.key("f", .command, code: 3)
         await ui.until(2) { find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping }
         await check("⌘F opens the find bar over the page, the keyboard in its field", find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping,
@@ -20,8 +20,11 @@ extension UITest {
         let count = find.count
         await check("typing finds every match, the first shown: 1 of n", find.query == "upload" && find.index == 1 && count >= 2 && find.status == "1 of \(count)",
                     "\(find.query): \(find.status)")
-        let marks = await find.searcher.marks()
-        await check("every match is marked in the page, the one shown apart", marks.all == count && marks.current == 1, "\(marks)")
+        var marks = (all: 0, current: 0)
+        await check("every match is marked in the page, the one shown apart", "\(marks)") {
+            marks = await find.searcher.marks()
+            return marks.all == count && marks.current == 1
+        }
         await ui.key("g", .command, code: 5)
         await ui.until(2) { find.index == 2 }
         await check("⌘G goes to the next match", find.index == 2, find.status)
@@ -36,9 +39,11 @@ extension UITest {
         await check("words the page doesn't hold: Not found", find.status == "Not found", find.status)
         await ui.key(.escape)
         await ui.until(2) { !find.shown }
-        let left = await find.searcher.marks()
-        await check("Escape closes the bar, its marks go, the window stays", !find.shown && ui.anchor("find-bar") == nil && left.all == 0
-                    && model.modal == .artifact(artifact.id), "\(find.shown) \(left) \(String(describing: model.modal))")
+        var left = (all: 0, current: 0)
+        await check("Escape closes the bar, its marks go, the window stays", "\(find.shown) \(left) \(String(describing: model.modal))") {
+            left = await find.searcher.marks()
+            return !find.shown && ui.anchor("find-bar") == nil && left.all == 0 && model.modal == .artifact(artifact.id)
+        }
         await ui.key("f", .command, code: 3)
         await ui.until(2) { find.shown && ui.sheetIsTyping }
         await check("⌘F again brings it back with the words typed", find.shown && find.query == "zqx" && ui.sheetIsTyping, find.query)
@@ -50,7 +55,7 @@ extension UITest {
                     "\(find.shown) \(String(describing: model.modal))")
         await revealsMatches(ui, find, page: tallFramePage, kind: "an artifact in a frame as tall as its content", underHeader: false)
 
-        guard let pr = (model.github?.items ?? []).first(where: { $0.kind == .pullRequest }) else { return await check("a PR to open", false) }
+        guard let pr = (model.github?.items ?? []).first(where: { $0.kind == .pullRequest }) else { return fail("a PR to open") }
         model.open(.github(pr.url))
         await ui.until(5) { model.pageFind !== find && model.pageFind?.web?.web.map { !$0.isLoading && $0.url != nil } == true }
         await ui.key("f", .command, code: 3)
@@ -59,7 +64,7 @@ extension UITest {
         if let prFind = require("the PR page's find bar", model.pageFind) {
             await revealsMatches(ui, prFind, page: gitHubLikePage, kind: "a PR's page, its blocks drawn as they near", underHeader: true)
             await supersedesReveal(ui, prFind)
-            await leavesNoOldMarks(ui, prFind)
+            await flashWaitsForDraw(ui, prFind)
         }
         await ui.key(.escape)
         await ui.until(2) { model.pageFind?.shown == false }
@@ -74,10 +79,10 @@ extension UITest {
         let filler = String(repeating: "Words to scroll past, nothing to find here.\n\n", count: 60)
         let body = "# Find in a note\n\nThe first needle is here.\n\n" + filler + "A paragraph near the end holds a needle.\n\n"
             + "| Part | Notes |\n|---|---|\n| one | a needle in a cell |\n\n```\nlet needle = 1\n```\n\n- an item with a Needle\n"
-        guard let file = model.addFile(title: "Find in a note", body: body) else { return await check("a note to search", false) }
+        guard let file = model.addFile(title: "Find in a note", body: body) else { return fail("a note to search") }
         model.open(.file(file.id))
         await ui.until(3) { ui.anchor("file-text") != nil }
-        guard let find = model.pageFind, find.markdown != nil else { return await check("a file's window takes Find", false) }
+        guard let find = model.pageFind, find.markdown != nil else { return fail("a file's window takes Find") }
         await ui.key("f", .command, code: 3)
         await ui.until(2) { find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping }
         await check("⌘F in a file's window opens the find bar, the keyboard in its field", find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping,
@@ -85,9 +90,11 @@ extension UITest {
         await check("the bar floats centered at the foot, the page running on under it", floatsAtFoot(ui, page: "file-page"), floatPlace(ui, page: "file-page"))
         await ui.type("needle")
         await ui.until(2) { find.count == 5 && find.index == 1 }
-        let marks = await find.searcher.marks()
-        await check("every match in the note is found, in a paragraph, a table cell, code and a list item, without case: 1 of 5",
-                    find.status == "1 of 5" && marks.all == 5 && marks.current == 1, "\(find.status) \(marks)")
+        var marks = (all: 0, current: 0)
+        await check("every match in the note is found, in a paragraph, a table cell, code and a list item, without case: 1 of 5", "\(find.status) \(marks)") {
+            marks = await find.searcher.marks()
+            return find.status == "1 of 5" && marks.all == 5 && marks.current == 1
+        }
         await check("the match shown is marked where it shows, in view", currentInView(), "\(String(describing: find.markdown?.current))")
         let top = model.pageOffsets[.file(file.id)] ?? 0
         await ui.key("g", .command, code: 5)
@@ -115,9 +122,11 @@ extension UITest {
                     "\(find.status) at \(model.pageOffsets[.file(file.id)] ?? -1)")
         await ui.key(.escape)
         await ui.until(2) { !find.shown }
-        let left = await find.searcher.marks()
-        await check("Escape closes the bar, its marks go, the note stays", !find.shown && ui.anchor("find-bar") == nil && left.all == 0 && model.modal == .file(file.id),
-                    "\(find.shown) \(left) \(String(describing: model.modal))")
+        var left = (all: 0, current: 0)
+        await check("Escape closes the bar, its marks go, the note stays", "\(find.shown) \(left) \(String(describing: model.modal))") {
+            left = await find.searcher.marks()
+            return !find.shown && ui.anchor("find-bar") == nil && left.all == 0 && model.modal == .file(file.id)
+        }
         model.closeModal()
         await ui.settle(0.5)
 
@@ -131,7 +140,7 @@ extension UITest {
     /// below the fold, to the middle of the view, clear of the find bar; ⇧Return the first again, with `underHeader` from
     /// under the page's sticky header (T-994).
     private static func revealsMatches(_ ui: Driver, _ find: PageFind, page: String, kind: String, underHeader: Bool) async {
-        guard let searcher = find.web, let web = searcher.web else { return await check("\(kind): a web page", false) }
+        guard let searcher = find.web, let web = searcher.web else { return fail("\(kind): a web page") }
         web.loadHTMLString(page, baseURL: nil)
         await ui.until(5) { !web.isLoading }
         await ui.settle(0.5)
@@ -146,15 +155,18 @@ extension UITest {
             return box.height > 0 && box.minY >= 0 && box.maxY <= view.height - Metric.findBarClearance && box.minX >= 0 && box.maxX <= view.width
         }
         func place() -> String { "\(find.status), match at \(String(describing: searcher.revealed))" }
-        await ui.until(3) { find.index == 1 && find.count == 3 && shows() }
-        let top = await scrolled(web)
-        await check("\(kind): typing shows the first match where it is", find.index == 1 && find.count == 3 && shows() && top == 0, "\(place()), scrolled \(top)")
+        var top = -1.0
+        await check("\(kind): typing shows the first match where it is", "\(place()), scrolled \(top)", within: 3) {
+            top = await scrolled(web)
+            return find.index == 1 && find.count == 3 && shows() && top == 0
+        }
         await ui.key(.return)
-        await ui.until(3) { find.index == 2 && shows() }
-        let far = await scrolled(web)
-        let middle = searcher.revealed.map { abs($0.box.midY - ($0.view.height - Metric.findBarClearance) / 2) < 40 } ?? false
-        await check("\(kind): Return scrolls to the match far below, in the middle of the page, clear of the find bar",
-                    find.index == 2 && shows() && far > 1000 && middle, "\(place()), scrolled \(far)")
+        func middle() -> Bool { searcher.revealed.map { abs($0.box.midY - ($0.view.height - Metric.findBarClearance) / 2) < 40 } ?? false }
+        var far = -1.0
+        await check("\(kind): Return scrolls to the match far below, in the middle of the page, clear of the find bar", "\(place()), scrolled \(far)", within: 3) {
+            far = await scrolled(web)
+            return find.index == 2 && shows() && far > 1000 && middle()
+        }
         if underHeader {
             _ = try? await web.callAsyncJavaScript("document.getElementById('first').scrollIntoView({ block: 'start', behavior: 'instant' })", arguments: [:], in: nil, contentWorld: .page)
         }
@@ -167,7 +179,7 @@ extension UITest {
     /// A newer key supersedes a reveal still running (T-994): ⇧Return while Return brings the needle far down into view
     /// (its block drawn only as it nears, so it takes rounds) shows the first one, and the far one never arrives.
     private static func supersedesReveal(_ ui: Driver, _ find: PageFind) async {
-        guard let searcher = find.web, let web = searcher.web else { return await check("a superseded reveal: a web page", false) }
+        guard let searcher = find.web, let web = searcher.web else { return fail("a superseded reveal: a web page") }
         web.loadHTMLString(gitHubLikePage, baseURL: nil)
         await ui.until(5) { !web.isLoading }
         await ui.settle(0.5)
@@ -187,136 +199,52 @@ extension UITest {
                     "\(find.status), reveal running \(running), \(searcher.reveals - arrived) arrived after ⇧Return, match at \(String(describing: searcher.revealed))")
     }
 
-    /// Words typed letter by letter, Return between them, leave no mark of the words before painted (T-994): what shows
-    /// of the page is what a full repaint draws. Its text sits between pixels (page zooms of 1.15 and 1.25), where WebKit
-    /// repaints less than a removed mark painted.
-    private static func leavesNoOldMarks(_ ui: Driver, _ find: PageFind) async {
-        guard let searcher = find.web, let web = searcher.web, let sheet = ui.window.attachedSheet else { return await check("old marks: a web page", false) }
-        let name = "typing word after word leaves no old mark painted: the page shows what a full repaint draws"
+    /// A mark removed while the page draws nothing keeps the page's repaint until WebKit has drawn it, then lets it go
+    /// (T-1070): a clock can't tell when WebKit draws.
+    private static func flashWaitsForDraw(_ ui: Driver, _ find: PageFind) async {
+        guard let searcher = find.web, let web = searcher.web else { return fail("the repaint: a web page") }
+        let name = "a mark removed while the page draws nothing repaints the page once it draws (T-1070)"
         guard !UITest.skipHidden(name) else { return }
-        // Behind the user's windows WebKit draws nothing: the page is drawn as if it showed.
-        let drawsHidden = web.responds(to: Selector(("_setWindowOcclusionDetectionEnabled:")))
-        if drawsHidden { web.setValue(false, forKey: "windowOcclusionDetectionEnabled") }
-        await ui.settle(0.5)
+        let occlusion = drawBehind(web)
+        defer { web.isHidden = false; occlusion() }
         web.loadHTMLString(markedPage, baseURL: nil)
         await ui.until(5) { !web.isLoading }
-        // Captures until two in a row hold as many marks, the page where it is at each: under load WebKit draws late, and
-        // the window may move. `seen`: each capture's marks, -1 for one that failed.
-        var seen: [Int] = []
-        var lastCapture: CGImage?
-        var locked = false
-        func steady() async -> (pixels: FindPixels, marks: [CGPoint])? {
-            var last: Int?
-            let deadline = Date.now.addingTimeInterval(10 * Driver.slowdown)
-            while Date.now < deadline {
-                locked = locked || Snapshot.screenHidden
-                guard let image = await Snapshot.grab(ui.window) else {
-                    seen.append(-1)
-                    await ui.wait(0.2)
-                    continue
-                }
-                let window = ui.window.frame, page = sheet.convertToScreen(web.convert(web.bounds, to: nil))
-                let scale = CGFloat(image.width) / window.width
-                let area = CGRect(x: (page.minX - window.minX) * scale, y: (window.maxY - page.maxY) * scale,
-                                  width: page.width * scale, height: page.height * scale).integral
-                lastCapture = image
-                let pixels = FindPixels(image), marks = pixels.marks(in: area)
-                seen.append(marks.count)
-                if !marks.isEmpty, marks.count == last { return (pixels, marks) }
-                last = marks.count
-                await ui.wait(0.2)
-            }
-            return nil
+        // A page WebKit hides itself (on a screen it judges hidden) draws nothing once shown either.
+        if let hidden = await hiddenPage(web) { return skip(name, because: "WebKit hides the page (\(hidden)) and paints nothing") }
+        find.query = ""
+        await ui.type("cloud")
+        await find.finished()
+        let marked = await searcher.marks().all
+        web.isHidden = true
+        await ui.type("s")
+        await find.finished()
+        // Past the second WebKit aligns a hidden page's timers to.
+        await ui.wait(1.5)
+        let held = await searcher.flashing()
+        web.isHidden = false
+        // Shown again, the page turns visible a moment later.
+        let deadline = Date.now.addingTimeInterval(2 * Driver.slowdown)
+        while await hiddenPage(web) != nil, Date.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+        guard !UITest.skipHidden(name) else { return }
+        if let hidden = await hiddenPage(web) { return skip(name, because: "WebKit hides the page once shown again (\(hidden)) and paints nothing") }
+        var cleared = false
+        await check(name, "\(marked) marked, the repaint held while hidden \(held), gone once shown \(cleared)") {
+            cleared = await !searcher.flashing()
+            return marked > 0 && held && cleared
         }
-        var stale: [CGPoint] = [], marked: [Int] = []
-        var lost = ""
-        for (pass, zoom) in [1.15, 1.25].enumerated() {
-            web.pageZoom = zoom
-            await ui.settle(0.5)
-            for word in ["instance", "region", "cloud", "acce", "vendor"] {
-                find.query = ""
-                for letter in word {
-                    await ui.key(String(letter), settles: false)
-                    await find.finished()
-                }
-                for _ in 0..<3 {
-                    await ui.key(.return)
-                    await find.finished()
-                }
-            }
-            await ui.settle(0.3)
-            guard let shown = await steady() else {
-                lost = await lostMarks(web, sheet, lastCapture, pass: pass)
-                break
-            }
-            // The page's own background on its root, then off again: either repaints all that shows.
-            _ = await self.page(web, "document.documentElement.style.backgroundColor = \(pass == 0 ? "getComputedStyle(document.body).backgroundColor" : "''"); return 0")
-            guard let repainted = await steady() else {
-                lost = await lostMarks(web, sheet, lastCapture, pass: pass)
-                break
-            }
-            marked.append(shown.marks.count)
-            stale += shown.marks.filter { !repainted.pixels.marked(near: $0) }
-        }
-        let answers = await self.page(web, "return 1") == 1
-        let page = "\(find.status), page \(answers ? "answering" : "not answering"), \(searcher.web === web ? "the same" : "replaced") \(web.window == nil ? "out of its window" : "in its window") at "
-            + "\(web.convert(web.bounds, to: nil)), \(web.url?.absoluteString ?? "no url")\(web.isLoading ? " loading" : "")"
-        web.pageZoom = 1
-        if drawsHidden { web.setValue(true, forKey: "windowOcclusionDetectionEnabled") }
-        guard !UITest.skipHidden(name, wasHidden: locked) else { return }
-        // WebKit hid the page itself (on a screen it judges hidden): it paints nothing, so no mark is left to judge (T-1041).
-        if lost.contains(#""visibility":"hidden""#) { return skip(name, because: "WebKit hid the page and paints nothing: \(lost)") }
-        await check(name,
-                    marked.count == 2 && marked.allSatisfy { $0 > 100 } && stale.isEmpty,
-                    "\(stale.count) pixels of old marks, first at \(stale.prefix(3)); marked \(marked); captures held \(seen); \(lost)\(page); \(Snapshot.whyNoCapture(ui.window))")
     }
 
-    /// What the page was when its marks didn't show: its state as its script sees it, the web view's, and its last capture
-    /// saved beside the run's store.
-    private static func lostMarks(_ web: WKWebView, _ sheet: NSWindow, _ capture: CGImage?, pass: Int) async -> String {
-        let script = "return JSON.stringify({ visibility: document.visibilityState, y: Math.round(scrollY), view: innerWidth + '×' + innerHeight,"
-            + " ratio: devicePixelRatio, highlights: CSS.highlights.size, drawn: [...document.querySelectorAll('.lazy')]"
-            + ".filter(e => e.checkVisibility({ contentVisibilityAuto: true })).length, height: document.documentElement.scrollHeight })"
-        let state = (try? await web.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)) as? String ?? "no answer"
-        let path = (ProcessInfo.processInfo.environment["APP_STORE"] ?? "/tmp/HQ-ui") + "-old-marks-\(pass).png"
-        let saved = capture.map { Snapshot.encode($0, to: path) } == true ? path : "not saved"
-        return "pass \(pass + 1) lost its marks: \(state), web view \(web.frame) hidden \(web.isHiddenOrHasHiddenAncestor) alpha \(web.alphaValue)"
-            + " in \(web.window === sheet ? "its sheet" : String(describing: web.window)), sheet \(sheet.frame), capture \(saved); "
+    /// Keeps WebKit drawing the page behind the user's windows, as if it showed; what puts it back.
+    private static func drawBehind(_ web: WKWebView) -> () -> Void {
+        guard web.responds(to: Selector(("_setWindowOcclusionDetectionEnabled:"))) else { return {} }
+        web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
+        return { web.setValue(true, forKey: "windowOcclusionDetectionEnabled") }
     }
 
-    /// A capture's pixels: where find's yellow shows.
-    private struct FindPixels {
-        let width: Int, height: Int
-        let data: [UInt8]
-
-        init(_ image: CGImage) {
-            let (w, h) = (image.width, image.height)
-            var pixels = [UInt8](repeating: 0, count: w * h * 4)
-            pixels.withUnsafeMutableBytes { bytes in
-                let context = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-                context?.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-            }
-            (width, height, data) = (w, h, pixels)
-        }
-
-        /// The mark's yellow, the one shown or the others over a dark page.
-        func marked(_ x: Int, _ y: Int) -> Bool {
-            guard x >= 0, y >= 0, x < width, y < height else { return false }
-            let i = (y * width + x) * 4
-            let (r, g, b) = (Int(data[i]), Int(data[i + 1]), Int(data[i + 2]))
-            return r > 80 && g > 70 && b < 40 && r > b + 50
-        }
-
-        func marked(near point: CGPoint) -> Bool {
-            (-1...1).contains { dy in (-1...1).contains { dx in marked(Int(point.x) + dx, Int(point.y) + dy) } }
-        }
-
-        func marks(in area: CGRect) -> [CGPoint] {
-            var found: [CGPoint] = []
-            for y in Int(area.minY)..<Int(area.maxY) { for x in Int(area.minX)..<Int(area.maxX) where marked(x, y) { found.append(CGPoint(x: x, y: y)) } }
-            return found
-        }
+    /// What the page's visibility says when it isn't visible, nil when it is.
+    private static func hiddenPage(_ web: WKWebView) async -> String? {
+        let visibility = (try? await web.callAsyncJavaScript("return document.visibilityState", arguments: [:], in: nil, contentWorld: .page)) as? String
+        return visibility == "visible" ? nil : visibility ?? "no answer"
     }
 
     /// As a PR's description in GitHub's dark look: code spans in the text, blocks drawn as they near.
@@ -332,11 +260,6 @@ extension UITest {
             + " .lazy { content-visibility: auto; contain-intrinsic-height: auto 500px }</style><header></header><main>"
             + String(repeating: "<div class='lazy'>\(text)\(text)</div>", count: 8) + "</main>"
     }()
-
-    /// A number the page's own script answers.
-    private static func page(_ web: WKWebView, _ script: String) async -> Double {
-        ((try? await web.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)) as? NSNumber)?.doubleValue ?? -1
-    }
 
     /// How far the page has scrolled: the window's, or its farthest scroller's.
     private static func scrolled(_ web: WKWebView) async -> Double {
