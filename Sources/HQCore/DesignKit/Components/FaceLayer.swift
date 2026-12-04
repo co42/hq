@@ -211,8 +211,8 @@ class FaceView: NSView {
         var ring: CGColor = .clear
         var disc: CGColor?
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            ring = Ink.contentNS.cgColor
-            disc = badge.map { ($0 == .failed ? Ink.failedNS : Ink.needsYouNS).cgColor }
+            ring = Ink.content.ns.cgColor
+            disc = badge.map { ($0 == .failed ? Ink.danger.mark.ns : Ink.attention.mark.ns).cgColor }
         }
         let next = BadgeShown(size: size, badge: badge, ring: ring, disc: disc, scale: scale)
         guard next != badgeShown else { return }

@@ -64,7 +64,7 @@ struct CanvasView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Ink.content
+            Ink.content.color
             SkyView(mood: mood).opacity(sky)
             if !band {
                 SkyView(mood: mood, part: .ground)

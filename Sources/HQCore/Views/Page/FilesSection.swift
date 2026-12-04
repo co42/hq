@@ -117,7 +117,7 @@ private struct ItemGroup: View {
             if !archived.isEmpty {
                 let open = model.expandedCards.contains(archivedCard)
                 if open {
-                    GroupLabel(title: "Archived", count: archived.count, color: Ink.quietMark, name: archivedCard.rawValue)
+                    GroupLabel(title: "Archived", count: archived.count, color: Ink.quietMark.color, name: archivedCard.rawValue)
                     rows(archived, name: archivedCard.rawValue)
                 }
                 FootLine(rule: !routes.isEmpty || open) {
@@ -203,7 +203,7 @@ private struct ItemRow: View, Equatable {
         }
         .padding(.horizontal, Space.sm)
         .frame(height: Metric.itemRow)
-        .background(hovering ? Ink.hoverFill : Color.clear, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+        .background(hovering ? Ink.hover.color : Color.clear, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .selectOpen(route.selectionKey, in: .files) { model.open(route) }
         .onDrag { DragItem.provider(route, line: model.line(of: route)) }
         .onHover { hovering = $0 }

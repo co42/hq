@@ -33,7 +33,7 @@ struct QuickOpenRow<Icon: View>: View {
         }
         .padding(.horizontal, Space.sm)
         .frame(height: Metric.quickOpenRow)
-        .foregroundStyle(isSelected ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(.primary))
+        .foregroundStyle(isSelected ? AnyShapeStyle(Ink.onAccent.color) : AnyShapeStyle(.primary))
         .environment(\.backgroundProminence, isSelected ? .increased : .standard)
         .background(SelectionFill(state: isSelected ? .selected : forced ?? .rest, radius: Radius.row))
         .contentShape(.rect)
@@ -47,7 +47,7 @@ struct QuickOpenRow<Icon: View>: View {
         while index < text.endIndex {
             let next = text.characters.index(after: index)
             if marks.contains(offset) {
-                text[index..<next].foregroundColor = isSelected ? Ink.onAccent : Ink.accentText
+                text[index..<next].foregroundColor = isSelected ? Ink.onAccent.color : Ink.accentRole.text.color
                 text[index..<next].inlinePresentationIntent = .stronglyEmphasized
             }
             index = next

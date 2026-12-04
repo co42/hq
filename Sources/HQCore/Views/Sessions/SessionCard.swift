@@ -150,7 +150,7 @@ struct SessionCard: View {
                     if Look.shared.richMarks {
                         RoundedRectangle(cornerRadius: Metric.faceCard * FaceArt.corner, style: .continuous)
                             .fill(Ink.card)
-                            .shadow(color: Ink.shadowLit, radius: Metric.shadowNearRadius * 4, y: Metric.shadowNearY * 2)
+                            .shadow(color: Ink.shadowLit.color, radius: Metric.shadowNearRadius * 4, y: Metric.shadowNearY * 2)
                     }
                 }
                 .uiTestAnchor("card-face:\(session.id)")
@@ -294,19 +294,19 @@ struct SessionCard: View {
     private var glow: Color? {
         guard !dropTarget, !alone else { return nil }
         let running = content.everyone.filter(\.isRunning)
-        if running.contains(where: { $0.status.state == .failed }) { return Ink.failed }
-        return running.contains(where: \.waitsOnUser) ? Ink.needsYou : nil
+        if running.contains(where: { $0.status.state == .failed }) { return Ink.danger.mark.color }
+        return running.contains(where: \.waitsOnUser) ? Ink.attention.mark.color : nil
     }
 
     /// One of its sessions works: a faint light of work in motion while state light is on.
     private var wash: Color? {
         guard !dropTarget, !alone else { return nil }
-        return content.everyone.contains { $0.isRunning && [.working, .compacting].contains($0.status.state) } ? Ink.motion.mark : nil
+        return content.everyone.contains { $0.isRunning && [.working, .compacting].contains($0.status.state) } ? Ink.motion.mark.color : nil
     }
 
     private var tint: Color? {
-        if dropTarget { return Ink.dropFill }
-        return selected ? Ink.cardSelection : nil
+        if dropTarget { return Ink.dropFill.color }
+        return selected ? Ink.sessionSelection.color : nil
     }
 }
 
@@ -323,7 +323,7 @@ private struct TeamToggle: View {
             .foregroundStyle(open || hovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .frame(width: Metric.teamToggle, height: Metric.teamToggle)
             .hoverPlate(.circle)
-            .background(open ? AnyShapeStyle(Ink.onFill) : AnyShapeStyle(Ink.chipFill), in: Circle())
+            .background(open ? AnyShapeStyle(Ink.onFill.color) : AnyShapeStyle(Ink.chipFill), in: Circle())
             .contentShape(Circle())
             .onHover { hovering = $0 }
             .animation(Motion.lift, value: open)
@@ -364,9 +364,9 @@ private struct TeamRow: View {
         .background {
             let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
             if selected || dropTarget {
-                shape.fill(dropTarget ? Ink.dropFill : Ink.cardSelection).overlay(shape.strokeBorder(Ink.accent, lineWidth: Metric.badgeRing * 0.75))
+                shape.fill(dropTarget ? Ink.dropFill.color : Ink.sessionSelection.color).overlay(shape.strokeBorder(Ink.accent, lineWidth: Metric.badgeRing * 0.75))
             } else if hovering {
-                shape.fill(Ink.hoverFill) // lint: ok a row's hover, its shape is Radius.row
+                shape.fill(Ink.hover) // lint: ok a row's hover, its shape is Radius.row
             }
         }
         .overlay(alignment: .topLeading) { if member.depth > 1 { Elbow(depth: member.depth) } }
@@ -409,7 +409,7 @@ private struct Elbow: View {
             path.addQuadCurve(to: CGPoint(x: x + turn, y: middle), control: CGPoint(x: x, y: middle))
             path.addLine(to: CGPoint(x: x + Metric.faceTeamRow / 2 - 1, y: middle))
         }
-        .stroke(Ink.boxFrame, style: StrokeStyle(lineWidth: Metric.badgeRing * 0.75, lineCap: .round))
+        .stroke(Ink.separator, style: StrokeStyle(lineWidth: Metric.badgeRing * 0.75, lineCap: .round))
         .allowsHitTesting(false)
     }
 }
@@ -437,7 +437,7 @@ struct SessionStatePill: View {
     }
 
     /// In the window's header, a neutral capsule takes the label fill.
-    private var fill: AnyShapeStyle { tall && tone.isNeutral ? AnyShapeStyle(Ink.labelFill) : tone.fill }
+    private var fill: AnyShapeStyle { tall && tone.isNeutral ? AnyShapeStyle(Ink.neutralFill.color) : tone.fill }
 
     /// "Asks · 11m", or "Asks" untimed.
     static func words(_ session: SessionItem, now: Date, timed: Bool = true) -> String {
@@ -491,7 +491,7 @@ struct ModelChip: View {
                         .lineLimit(1)
                         .padding(.horizontal, Space.sm)
                         .frame(height: Metric.statePill + Space.xs)
-                        .background(Ink.labelFill, in: Capsule())
+                        .background(Ink.neutralFill, in: Capsule())
                 } else {
                     FactChip(text: line)
                 }

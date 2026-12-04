@@ -5,7 +5,7 @@ import SwiftUI
 /// carry them.
 struct ColorGallery: View {
     private let roles: [(name: String, role: Ink.Role)] = [
-        ("Accent", Ink.accentTint), ("Motion", Ink.motion), ("Attention", Ink.attention),
+        ("Accent", Ink.accentRole), ("Motion", Ink.motion), ("Attention", Ink.attention),
         ("Success", Ink.success), ("Danger", Ink.danger), ("Merged", Ink.merged),
     ]
 
@@ -15,7 +15,7 @@ struct ColorGallery: View {
                 HStack(spacing: Space.md) {
                     Text(item.name).kitType(.secondary).foregroundStyle(.secondary).frame(width: Metric.faceCard * 2, alignment: .leading)
                     Circle().fill(item.role.mark).frame(width: Metric.unreadDot, height: Metric.unreadDot)
-                    swatch(Color(nsColor: item.role.washNS), edge: Color(nsColor: item.role.edgeNS))
+                    swatch(item.role.wash.color, edge: item.role.edge.color)
                     Text(item.name).kitType(.secondary).fontWeight(.medium).foregroundStyle(item.role.text)
                         .padding(.horizontal, Space.sm).frame(height: Metric.chipHeight).background(item.role.fill, in: Capsule())
                 }
@@ -29,7 +29,7 @@ struct ColorGallery: View {
             HStack(spacing: Space.md) {
                 Text("Marker").kitType(.secondary).foregroundStyle(.secondary).frame(width: Metric.faceCard * 2, alignment: .leading)
                 Circle().fill(Ink.marker).frame(width: Metric.unreadDot, height: Metric.unreadDot)
-                Text("highlight").background(Color(nsColor: Ink.highlightNS))
+                Text("highlight").background(Ink.highlight)
                 Text(found).background(Ink.findMatch)
                 Text("shown").foregroundStyle(Ink.findCurrentText).background(Ink.findCurrent)
             }
@@ -48,8 +48,8 @@ struct ColorGallery: View {
             HStack(spacing: Space.md) {
                 Text("Tiles, pills").kitType(.secondary).foregroundStyle(.secondary).frame(width: Metric.faceCard * 2, alignment: .leading)
                 KindTile(icon: .pullRequest, tint: nil)
-                KindTile(icon: .merged, tint: Ink.merged.mark)
-                KindTile(icon: .reminder, tint: Ink.needsYou)
+                KindTile(icon: .merged, tint: Ink.merged.mark.color)
+                KindTile(icon: .reminder, tint: Ink.attention.mark.color)
                 KindTile(icon: .reminder, tint: nil)
                 StatePill(text: "Waiting for you", tone: .needsYou)
                 StatePill(text: "Approved", tone: .done)
@@ -67,7 +67,7 @@ struct ColorGallery: View {
 
     private var found: AttributedString {
         var text = AttributedString("found")
-        text.swiftUI.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.findEdge)
+        text.swiftUI.underlineStyle = Text.LineStyle(pattern: .solid, color: Ink.findEdge.color)
         return text
     }
 

@@ -76,7 +76,7 @@ nonisolated enum Metric {
     static var glowRadius: CGFloat { 14 * Zoom.factor }
     /// How far below its card the glow falls while state light is on.
     static var glowFall: CGFloat { 4 * Zoom.factor }
-    /// The room over the page.s first section, and the sky behind the top of the page.
+    /// The room over the page's first section, and the sky behind the top of the page.
     static var pageTop: CGFloat { 8 * Zoom.factor }
     static var skyHeight: CGFloat { 420 * Zoom.factor }
     /// The sky's glow at the window's foot (Settings › Appearance).
@@ -105,6 +105,7 @@ nonisolated enum Metric {
     static var labelDot: CGFloat { 6 * Zoom.factor }
     /// Faces.
     static var faceCard: CGFloat { 44 * Zoom.factor }
+    /// A face in a row, and the outline's column for faces: the face cell places itself at a card's end.
     static var faceRow: CGFloat { 22 * Zoom.factor }
     /// A selected card's ring, as a session card's.
     static var selectionRing: CGFloat { 2 * Zoom.factor }
@@ -143,16 +144,11 @@ nonisolated enum Metric {
     static var headerControl: CGFloat { 28 * Zoom.factor }
     /// The outline: a card's first line with its padding above and below.
     static var outlineRow: CGFloat { 36 * Zoom.factor }
-    /// The outline's container column for faces: the face cell places itself at a card's end.
-    static var facesColumn: CGFloat { 22 * Zoom.factor }
     /// A card's first line: the glyph, the key, the title and what's at its end.
     static var cardLine: CGFloat { 20 * Zoom.factor }
-    /// A card's padding left and right of its content.
+    /// A card's padding: left and right of its content, all four sides of a story's header (to its face, its end controls
+    /// and a folded story's progress, T-962), above and below a top-level task's one line (2026-12-01, T-864).
     static var cardPadding: CGFloat { 12 * Zoom.factor }
-    /// A story's header: its padding on all four sides, to its face, its end controls and a folded story's progress (T-962).
-    static var bigCardPadding: CGFloat { 12 * Zoom.factor }
-    /// A top-level task's one-line card: its padding above and below its line (2026-12-01, T-864).
-    static var rootCardPadding: CGFloat { 12 * Zoom.factor }
     /// A subtask's card, in from its parent's (but a story's own subtasks).
     static var subtaskIndent: CGFloat { 24 * Zoom.factor }
     /// A story's tray: its padding around the header and its subtasks.
@@ -191,23 +187,21 @@ nonisolated enum Metric {
     static var quickOpenHeight: CGFloat { 432 * Zoom.factor }
     static var quickOpenRow: CGFloat { 36 * Zoom.factor }
     static var searchWidth: CGFloat { 200 * Zoom.factor }
-    /// The find bar floating at a page's foot (T-923): its height, and its field's width.
+    /// The find bar floating at a page's foot (T-923).
     static var findBar: CGFloat { 36 * Zoom.factor }
-    static var findField: CGFloat { 180 * Zoom.factor }
     /// How far it floats above the page's foot, and how much of the page's foot it covers, which a match scrolls clear of.
     static var findBarInset: CGFloat { 12 * Zoom.factor }
     static var findBarClearance: CGFloat { findBar + 2 * findBarInset }
-    /// A list's search field in its header.
-    static var listSearch: CGFloat { 180 * Zoom.factor }
+    /// A search field in a list's header or the find bar.
+    static var searchField: CGFloat { 180 * Zoom.factor }
     /// The Archive's search field: Quick Open's size of field, on a card (T-471).
     static var archiveField: CGFloat { 44 * Zoom.factor }
     static var listSearchMin: CGFloat { 96 * Zoom.factor }
     /// Link…'s list in its popover.
     static var linkPicker: CGFloat { 280 * Zoom.factor }
-    /// The When picker's popover.
-    static var whenPicker: CGFloat { 300 * Zoom.factor }
-    /// The Projects popover, and its projects' height before they scroll (T-910).
-    static var projectsPicker: CGFloat { 300 * Zoom.factor }
+    /// A picker's popover: When, Projects.
+    static var pickerWidth: CGFloat { 300 * Zoom.factor }
+    /// The Projects popover's projects, before they scroll (T-910).
     static var projectsList: CGFloat { 416 * Zoom.factor }
     /// A linked task's chip in a pull request's header, before it truncates.
     static var linkedTaskMax: CGFloat { 240 * Zoom.factor }
@@ -257,11 +251,9 @@ nonisolated enum Metric {
     static var modalButton: CGFloat { 24 * Zoom.factor }
     /// The header's side margin: as far as its buttons sit from the top, so they nest in the sheet's round corners.
     static var modalEdge: CGFloat { (modalHeader - modalButton) / 2 }
-    /// The modal's text column.
+    /// The modal's text column, and a note's card at most (T-470): its text `noteInset` in from its sides and bottom,
+    /// `Space.section` from its top, a 680 pt column, Obsidian's readable width (2026-11-16, T-523).
     static var pageWidth: CGFloat { 760 * Zoom.factor }
-    /// A note's card (T-470): at most this wide, its text this far in from its sides and bottom, `Space.section` from its
-    /// top: a 680 pt column, Obsidian's readable width (2026-11-16, T-523).
-    static var noteCard: CGFloat { 760 * Zoom.factor }
     static var noteInset: CGFloat { 40 * Zoom.factor }
     /// An expanded table's column at its widest before its cells wrap (T-490).
     static var expandedColumn: CGFloat { 320 * Zoom.factor }

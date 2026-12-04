@@ -8,7 +8,7 @@ struct StackRail: View {
     var continues = false
 
     var body: some View {
-        Ink.stackRail
+        Ink.stackRail.color
             .frame(width: Metric.stackRail, height: (CGFloat(rows) - (continues ? 0.5 : 1)) * rowHeight)
             .clipShape(Capsule())
             .padding(.top, rowHeight / 2)
@@ -38,7 +38,7 @@ struct StackToggle: View {
             .padding(.leading, Metric.pillPadding)
             .padding(.trailing, Space.xs)
             .frame(height: Metric.chipHeight)
-            .background(Ink.labelFill, in: Capsule())
+            .background(Ink.neutralFill, in: Capsule())
         }
         .buttonStyle(PlateButtonStyle(shape: .capsule))
         .help(open ? "Fold the stack into its base's row (←)" : "Show the \(stacked) pull request\(stacked == 1 ? "" : "s") stacked on it (→)")

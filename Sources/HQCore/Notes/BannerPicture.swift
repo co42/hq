@@ -24,7 +24,7 @@ enum BannerPicture: Hashable {
             FaceArt.image(spec, size: side, ended: ended)
                 .cgImage(forProposedRect: nil, context: nil, hints: [.ctm: AffineTransform(scale: Self.scale)])
         case .reminder:
-            Self.render(KindTile(icon: .reminder, tint: Ink.needsYou), side: side)
+            Self.render(KindTile(icon: .reminder, tint: Ink.attention.mark.color), side: side)
         case .review(let item):
             Self.render(GitHubStateIcon.tile(item), side: side)
         }

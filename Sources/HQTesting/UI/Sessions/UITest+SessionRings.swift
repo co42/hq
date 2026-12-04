@@ -59,7 +59,7 @@ extension UITest {
         guard let bitmap = image.representations.compactMap({ $0 as? NSBitmapImageRep }).first, image.size.width > 0 else { return ["all"] }
         let scale = CGFloat(bitmap.pixelsWide) / image.size.width
         var accent = NSColor.black
-        appearance.performAsCurrentDrawingAppearance { accent = Ink.accentNS.usingColorSpace(.sRGB) ?? .black }
+        appearance.performAsCurrentDrawingAppearance { accent = Ink.accent.ns.usingColorSpace(.sRGB) ?? .black }
         func accentAt(_ x: CGFloat, _ y: CGFloat) -> Bool {
             guard let color = bitmap.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB) else { return false }
             return abs(color.redComponent - accent.redComponent) + abs(color.greenComponent - accent.greenComponent)

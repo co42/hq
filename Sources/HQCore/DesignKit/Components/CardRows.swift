@@ -103,7 +103,7 @@ struct RowRule: View {
     var inset = RowLead<EmptyView, EmptyView>.textInset
 
     var body: some View {
-        Ink.rowRule
+        Ink.rowRule.color
             .frame(height: 1)
             .padding(.leading, inset)
             .padding(.trailing, Space.sm)

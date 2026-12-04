@@ -65,7 +65,7 @@ class LabelStripView: NSView {
             let rect = NSRect(x: x, y: 0, width: chip, height: bounds.height)
             // A neutral capsule; the label's color is only in its mark, so a row stays calm.
             if label.color != nil {
-                Ink.labelFillNS.setFill()
+                Ink.neutralFill.ns.setFill()
                 NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
             }
             var textX = x + (label.color == nil ? 0 : Metric.pillPadding)
@@ -77,10 +77,10 @@ class LabelStripView: NSView {
             } else if let icon = label.icon {
                 let side = Metric.pillIcon
                 let iconRect = NSRect(x: textX, y: (bounds.height - side) / 2, width: side, height: side)
-                icon.tinted(label.color?.textNS ?? Ink.quietMarkNS).drawCentered(in: iconRect)
+                icon.tinted(label.color?.textNS ?? Ink.quietMark.ns).drawCentered(in: iconRect)
                 textX += side + Space.xs
             }
-            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Ink.secondaryTextNS]
+            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Ink.secondaryText.ns]
             let size = (label.text as NSString).size(withAttributes: attributes)
             (label.text as NSString).draw(at: NSPoint(x: textX, y: (bounds.height - size.height) / 2), withAttributes: attributes)
             x += chip + Space.xs

@@ -131,8 +131,8 @@ struct StorySummary: View {
                 .foregroundStyle(.secondary)
                 .font(KitType.callout.font)
                 .monospacedDigit()
-            if tally.doing > 0 { count(tally.doing, "doing", Ink.doing) }
-            if tally.blocked > 0 { count(tally.blocked, "blocked", Ink.blocked) }
+            if tally.doing > 0 { count(tally.doing, "doing", Ink.motion.mark.color) }
+            if tally.blocked > 0 { count(tally.blocked, "blocked", Ink.danger.mark.color) }
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity)
@@ -169,13 +169,13 @@ struct StoryBar: View {
         GeometryReader { geometry in
             let total = max(CGFloat(tally.total), 1)
             HStack(spacing: 0) {
-                Rectangle().fill(Ink.done.markFill).frame(width: geometry.size.width * CGFloat(tally.done) / total)
-                Rectangle().fill(Ink.doing.markFill).frame(width: geometry.size.width * CGFloat(tally.doing) / total)
-                Rectangle().fill(Ink.blocked.markFill).frame(width: geometry.size.width * CGFloat(tally.blocked) / total)
+                Rectangle().fill(Ink.success.mark.color.markFill).frame(width: geometry.size.width * CGFloat(tally.done) / total)
+                Rectangle().fill(Ink.motion.mark.color.markFill).frame(width: geometry.size.width * CGFloat(tally.doing) / total)
+                Rectangle().fill(Ink.danger.mark.color.markFill).frame(width: geometry.size.width * CGFloat(tally.blocked) / total)
                 Spacer(minLength: 0)
             }
         }
-        .background(Ink.labelFill)
+        .background(Ink.neutralFill)
         .clipShape(Capsule())
     }
 }

@@ -137,7 +137,7 @@ private struct ProjectDetail: View {
                         Spacer()
                         if folder == links.folders.first { Text("Sessions start here").foregroundStyle(.secondary) }
                         if let other = model.otherProject(withFolder: folder, than: project) {
-                            Text("Also in \(other)").foregroundStyle(Ink.needsYouText)
+                            Text("Also in \(other)").foregroundStyle(Ink.attention.text)
                         }
                         Button { model.setLinks(project, folders: links.folders.filter { $0 != folder }) } label: {
                             Label("Remove \(folder)", icon: .close).labelStyle(.iconOnly)

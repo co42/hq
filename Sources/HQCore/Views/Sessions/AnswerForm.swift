@@ -88,8 +88,8 @@ struct QuestionForm: View {
             }
             .padding(.horizontal, Space.sm)
             .frame(height: Metric.boxRow - Space.sm)
-            .foregroundStyle(tab == index ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(.primary))
-            .background(tab == index ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(Ink.labelFill), in: Capsule())
+            .foregroundStyle(tab == index ? AnyShapeStyle(Ink.onAccent.color) : AnyShapeStyle(.primary))
+            .background(tab == index ? AnyShapeStyle(Ink.accent.color) : AnyShapeStyle(Ink.neutralFill.color), in: Capsule())
         }
         .buttonStyle(.plain)
         .help(index == questions.count ? "Every answer, to check before Send Answers" : questions[index].question)
@@ -135,7 +135,7 @@ struct QuestionForm: View {
             Group {
                 if multi {
                     (picked ? KitIcon.checked : KitIcon.unchecked).image()
-                        .foregroundStyle(picked ? AnyShapeStyle(Ink.accent) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(picked ? AnyShapeStyle(Ink.accent.color) : AnyShapeStyle(.secondary))
                 } else {
                     KeyLabel(key: "\(index + 1)")
                 }
@@ -145,11 +145,11 @@ struct QuestionForm: View {
         .padding(.horizontal, Space.sm)
         .padding(.vertical, Space.xs + Metric.lineGap)
         .contentShape(Rectangle())
-        .background(picked ? AnyShapeStyle(Ink.rowSelection) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+        .background(picked ? AnyShapeStyle(Ink.rowSelection.color) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .uiTestAnchor(picked ? "answer-picked-\(index + 1)" : "answer-row-\(index + 1)")
         .overlay {
             if focus == index {
-                RoundedRectangle(cornerRadius: Radius.row, style: .continuous).strokeBorder(Ink.accent.opacity(0.6))
+                RoundedRectangle(cornerRadius: Radius.row, style: .continuous).strokeBorder(Ink.accent.color.opacity(0.6))
             }
         }
     }

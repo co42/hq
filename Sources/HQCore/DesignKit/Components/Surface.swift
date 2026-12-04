@@ -23,7 +23,7 @@ struct SurfaceModifier: ViewModifier {
                 SurfaceBody(shape: shape, glow: glow, breathing: breathing, lifted: lifted, tint: tint, wash: wash, solid: solid)
             }
             .overlay {
-                shape.strokeBorder(glow.map { AnyShapeStyle($0.opacity(0.55)) } ?? AnyShapeStyle(Ink.cardHairline), lineWidth: 1)
+                shape.strokeBorder(glow.map { AnyShapeStyle($0.opacity(0.55)) } ?? AnyShapeStyle(Ink.cardHairline.color), lineWidth: 1)
                     .allowsHitTesting(false)
             }
     }
@@ -71,13 +71,13 @@ private struct SurfaceBody: View {
         let opacity = solid ? 1 : look.cardOpacity
         return ZStack {
             shadows(look.lit, frosted: opacity < 1)
-            if opacity < 1 { shape.fill(Ink.card.opacity(opacity)) }
+            if opacity < 1 { shape.fill(Ink.card.color.opacity(opacity)) }
             if let lit = look.lit {
                 // The light falls down its fill, and catches its top edge just inside the hairline.
-                shape.fill(LinearGradient(colors: [Ink.fallTop.opacity(min(1, lit)), Ink.fallBottom.opacity(min(1, lit))], startPoint: .top, endPoint: .bottom))
+                shape.fill(LinearGradient(colors: [Ink.fallTop.color.opacity(min(1, lit)), Ink.fallBottom.color.opacity(min(1, lit))], startPoint: .top, endPoint: .bottom))
                 shape.inset(by: 1).strokeBorder(LinearGradient(stops: [
-                    .init(color: Ink.rim.opacity(min(1, 0.8 * lit)), location: 0),
-                    .init(color: Ink.rim.opacity(0), location: 0.3),
+                    .init(color: Ink.rim.color.opacity(min(1, 0.8 * lit)), location: 0),
+                    .init(color: Ink.rim.color.opacity(0), location: 0.3),
                 ], startPoint: .top, endPoint: .bottom), lineWidth: 1)
             }
             if let glow {
@@ -94,11 +94,11 @@ private struct SurfaceBody: View {
     /// The card's fill with its contact and far shadows; frosted, the shadows only, cut out under the card so the sky
     /// shows through it clean.
     @ViewBuilder private func shadows(_ lit: Double?, frosted: Bool) -> some View {
-        let far = lifted ? Ink.shadowLifted : lit.map { Ink.shadowLit.opacity(min(1, $0)) } ?? Ink.shadowFar
+        let far = lifted ? Ink.shadowLifted.color : lit.map { Ink.shadowLit.color.opacity(min(1, $0)) } ?? Ink.shadowFar.color
         let radius = lifted ? Metric.shadowLiftRadius : lit == nil ? Metric.shadowFarRadius : Metric.shadowLitRadius
         let y = lifted ? Metric.shadowLiftY : lit == nil ? Metric.shadowFarY : Metric.shadowLitY
         let casting = shape.fill(Ink.card)
-            .shadow(color: Ink.shadowNear, radius: Metric.shadowNearRadius, y: Metric.shadowNearY)
+            .shadow(color: Ink.shadowNear.color, radius: Metric.shadowNearRadius, y: Metric.shadowNearY)
             .shadow(color: far, radius: radius, y: y)
             .animation(Motion.lift, value: lifted)
         if frosted {
@@ -133,7 +133,7 @@ extension View {
     func listCard(selected: Bool, active: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
         return padding(Metric.cardPadding)
-            .surface(tint: selected ? (active ? Color(nsColor: Ink.cardSelectionNS) : Ink.selectionInactive) : nil)
+            .surface(tint: selected ? (active ? Ink.taskSelection.color : Ink.selectionInactive.color) : nil)
             .overlay { if selected && active { shape.strokeBorder(Ink.accent, lineWidth: Metric.selectionRing).allowsHitTesting(false) } }
             .contentShape(shape)
     }

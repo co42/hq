@@ -26,7 +26,7 @@ final class KeyField: NSTextField {
 
     override func draw(_ dirtyRect: NSRect) {
         let pill = pill
-        Ink.labelFillNS.setFill()
+        Ink.neutralFill.ns.setFill()
         NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
         super.draw(dirtyRect)
     }
@@ -42,11 +42,11 @@ final class KeyField: NSTextField {
         Pasteboard.copy(copied)
         flashes += 1
         let flash = flashes
-        textColor = Ink.accentNS
+        textColor = Ink.accent.ns
         toolTip = "Copied"
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.copiedSeconds) { [weak self] in
             guard let self, self.flashes == flash else { return }
-            self.textColor = Ink.secondaryTextNS
+            self.textColor = Ink.secondaryText.ns
             self.shownFlash = flash
             self.toolTip = self.help
         }
@@ -60,7 +60,7 @@ final class KeyField: NSTextField {
 final class KeyCell: NSTextFieldCell {
     override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
         let text = NSAttributedString(string: stringValue, attributes: [.font: font ?? KitType.key.nsFont,
-                                                                         .foregroundColor: textColor ?? Ink.secondaryTextNS])
+                                                                         .foregroundColor: textColor ?? Ink.secondaryText.ns])
         let size = text.size()
         text.draw(at: NSPoint(x: cellFrame.minX + Metric.keyPad, y: cellFrame.midY - size.height / 2))
     }

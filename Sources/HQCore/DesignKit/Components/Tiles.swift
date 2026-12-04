@@ -12,12 +12,12 @@ struct KindTile: View {
             glyph
                 .foregroundStyle(Ink.onTile)
                 .frame(width: size, height: size)
-                .tileFill(tint, radius: Radius.kindTile)
+                .tileFill(tint, radius: Radius.chip)
         } else {
             glyph
                 .foregroundStyle(.secondary)
                 .frame(width: size, height: size)
-                .background(Ink.sectionTile, in: RoundedRectangle(cornerRadius: Radius.kindTile, style: .continuous))
+                .background(Ink.sectionTile, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
         }
     }
 
@@ -55,7 +55,7 @@ private struct TileFill: ViewModifier {
                 .background(LinearGradient(colors: [tint.mix(with: .white, by: 0.25), tint, tint.mix(with: .black, by: 0.12)],
                                            startPoint: .top, endPoint: .bottom), in: shape)
                 .overlay {
-                    shape.strokeBorder(LinearGradient(colors: [Ink.onTile.opacity(0.5), Ink.onTile.opacity(0)], startPoint: .top, endPoint: .center), lineWidth: 1)
+                    shape.strokeBorder(LinearGradient(colors: [Ink.onTile.color.opacity(0.5), Ink.onTile.color.opacity(0)], startPoint: .top, endPoint: .center), lineWidth: 1)
                 }
                 .shadow(color: tint.opacity(0.35), radius: Metric.shadowNearRadius * 2, y: Metric.shadowNearY)
         } else {

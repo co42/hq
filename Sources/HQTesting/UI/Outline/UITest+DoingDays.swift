@@ -26,7 +26,7 @@ extension UITest {
             await check("\(name): in secondary, at its first line's end, left of its controls and right of the rest", cell(ui, id).map { cell in
                 let end = cell.bounds.width - 2 * Metric.cardEndControl
                 let rest = [cell.title, cell.labels, cell.project, cell.links, cell.blockers, cell.progress].filter { !$0.isHidden && $0.frame.minY < cell.glyph.frame.maxY }
-                return cell.age.textColor == Ink.secondaryTextNS && cell.age.frame.maxX <= end && rest.allSatisfy { $0.frame.maxX <= cell.age.frame.minX }
+                return cell.age.textColor == Ink.secondaryText.ns && cell.age.frame.maxX <= end && rest.allSatisfy { $0.frame.maxX <= cell.age.frame.minX }
                     && abs(cell.age.frame.midY - cell.glyph.frame.midY) <= 1
             } ?? false, cell(ui, id).map { "\($0.age.frame.integral) in \($0.bounds.integral), title \($0.title.frame.integral), links \($0.links.frame.integral)" } ?? "no card")
         }

@@ -17,8 +17,8 @@ struct WaitingFaces: View {
                         .background {
                             if index == 0, breathing {
                                 BreathingGlow(key: "waiting", peak: AnyView(RoundedRectangle(cornerRadius: Metric.faceWaiting * FaceArt.corner, style: .continuous)
-                                    .fill(Ink.needsYou.opacity(0.3))
-                                    .shadow(color: Ink.needsYou.opacity(0.7), radius: Metric.glowRadius / 2)))
+                                    .fill(Ink.attention.mark.color.opacity(0.3))
+                                    .shadow(color: Ink.attention.mark.color.opacity(0.7), radius: Metric.glowRadius / 2)))
                                     .allowsHitTesting(false)
                             }
                         }
@@ -37,7 +37,7 @@ struct WaitingFaces: View {
                 } label: {
                     Text("+\(rest.count)")
                         .kitType(.titleStrong)
-                        .foregroundStyle(Ink.needsYouText)
+                        .foregroundStyle(Ink.attention.text)
                         .padding(.horizontal, Space.sm)
                         .frame(minWidth: Metric.waitingButton, minHeight: Metric.sectionBarItem)
                         .contentShape(Capsule())
@@ -54,7 +54,7 @@ struct WaitingFaces: View {
         // The system's toolbar glass height, as New, Projects and Reminders (T-927); its sides as far in as its top.
         .padding(.horizontal, max(Metric.lineGap, (Metric.toolbarGlass - Metric.sectionBarItem) / 2))
         .frame(height: max(Metric.toolbarGlass, Metric.sectionBarItem + 2 * Metric.lineGap))
-        .background(Ink.needsYouSolid, in: Capsule())
+        .background(Ink.attentionSolid, in: Capsule())
         .glassEffect(.regular, in: Capsule())
         .fixedSize()
     }
@@ -82,7 +82,7 @@ private struct WaitingFace: View {
         if let session = item.session {
             SessionFace(waiting: session, glyph: item.glyph)
         } else {
-            KindTile(icon: .bellFill, tint: Ink.needsYou, size: Metric.faceWaiting)
+            KindTile(icon: .bellFill, tint: Ink.attention.mark.color, size: Metric.faceWaiting)
         }
     }
 }

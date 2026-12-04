@@ -27,7 +27,7 @@ struct GitHubWebView: NSViewRepresentable {
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         web.allowsBackForwardNavigationGestures = true
-        web.underPageBackgroundColor = Ink.editorNS
+        web.underPageBackgroundColor = Ink.editor.ns
         web.setValue(false, forKey: "drawsBackground")
         find?.web = web
         context.coordinator.observe(web)

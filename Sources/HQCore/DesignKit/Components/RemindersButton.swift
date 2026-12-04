@@ -10,7 +10,7 @@ struct RemindersButton: View {
         Button(action: action) {
             Label("Reminders", icon: .reminder, size: Metric.iconToolbar)
                 .labelStyle(.iconOnly)
-                .foregroundStyle(due > 0 ? AnyShapeStyle(Ink.needsYou) : AnyShapeStyle(.primary))
+                .foregroundStyle(due > 0 ? AnyShapeStyle(Ink.attention.mark.color) : AnyShapeStyle(.primary))
         }
         .badge(due)
         .badgeProminence(due > 0 ? .increased : .decreased)

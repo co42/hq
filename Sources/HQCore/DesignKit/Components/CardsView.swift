@@ -213,7 +213,7 @@ final class CardsView: NSView {
         let look = Look.shared
         let lit = look.lit
         let opacity = look.cardOpacity
-        let accent = Ink.accentNS
+        let accent = Ink.accent.ns
         effectiveAppearance.performAsCurrentDrawingAppearance {
             for (index, shape) in shapes.enumerated() {
                 let key = shape.key.isEmpty ? "#\(index)" : shape.key
@@ -223,28 +223,28 @@ final class CardsView: NSView {
                 painted[key] = paint
                 let raised = shape.kind == .card
                 let frosted = raised && opacity < 1 && shape.ring != .drop
-                card.far.shadowColor = (lit == nil ? Ink.shadowFarNS : Ink.shadowLitNS).cgColor
+                card.far.shadowColor = (lit == nil ? Ink.shadowFar.ns : Ink.shadowLit.ns).cgColor
                 card.farShadow = raised ? Float(min(1, lit ?? 1)) : 0
                 card.far.shadowOpacity = card.farShadow * card.fade
                 card.far.shadowRadius = lit == nil ? Metric.shadowFarRadius : Metric.shadowLitRadius
                 card.far.shadowOffset = CGSize(width: 0, height: lit == nil ? Metric.shadowFarY : Metric.shadowLitY)
                 card.far.mask = frosted ? card.cut : nil
                 // The ground: frosted cards let the sky through, and a tray is a shade of what's under it.
-                card.far.backgroundColor = shape.kind == .tray || opacity < 1 ? nil : Ink.contentNS.cgColor
-                let fill = shape.ring == .drop ? Ink.dropCardNS : shape.kind == .tray ? (opacity < 1 ? Ink.trayFrostedNS : Ink.trayNS)
-                    : shape.kind == .flat ? Ink.doneCardNS : Ink.surfaceNS
+                card.far.backgroundColor = shape.kind == .tray || opacity < 1 ? nil : Ink.content.ns.cgColor
+                let fill = shape.ring == .drop ? Ink.dropCard.ns : shape.kind == .tray ? (opacity < 1 ? Ink.trayFrosted.ns : Ink.tray.ns)
+                    : shape.kind == .flat ? Ink.doneCard.ns : Ink.card.ns
                 card.body.backgroundColor = frosted ? Self.scaled(fill, opacity) : fill.cgColor
-                card.body.borderColor = (shape.ring == .selected || shape.ring == .drop ? Ink.accentNS : shape.ring == .kept ? Ink.keptRingNS : Ink.cardHairlineNS).cgColor
-                card.body.shadowColor = Ink.shadowNearNS.cgColor
+                card.body.borderColor = (shape.ring == .selected || shape.ring == .drop ? Ink.accent.ns : shape.ring == .kept ? Ink.keptRing.ns : Ink.cardHairline.ns).cgColor
+                card.body.shadowColor = Ink.shadowNear.ns.cgColor
                 // A see-through card would show its contact shadow under it.
                 card.body.shadowOpacity = raised && !frosted ? 1 : 0
                 let light = raised ? lit : nil
                 card.fall.isHidden = light == nil
                 card.rim.isHidden = light == nil
                 if let light {
-                    card.fall.colors = [Self.scaled(Ink.fallTopNS, light),
-                                        Self.scaled(Ink.fallBottomNS, light)]
-                    card.rim.strokeColor = Self.scaled(Ink.rimNS, 0.8 * light)
+                    card.fall.colors = [Self.scaled(Ink.fallTop.ns, light),
+                                        Self.scaled(Ink.fallBottom.ns, light)]
+                    card.rim.strokeColor = Self.scaled(Ink.rim.ns, 0.8 * light)
                 }
             }
         }

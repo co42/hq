@@ -38,7 +38,7 @@ struct ArtifactReader: View {
                 .reportsLoading(load, page: artifact.id.absoluteString)
                 .uiTestAnchor("artifact-page")
                 // Only the page is white: the sky shows behind the line above it.
-                .background(Ink.text)
+                .background(Ink.editor)
         }
     }
 
@@ -55,7 +55,7 @@ struct ArtifactReader: View {
                     .uiTestAnchor("page-try-again")
                 Button("Open in Browser") { NSWorkspace.shared.open(artifact.id) }
             }
-            .background(Ink.text)
+            .background(Ink.editor)
         case .loading, .shown, .signIn:
             EmptyView()
         }

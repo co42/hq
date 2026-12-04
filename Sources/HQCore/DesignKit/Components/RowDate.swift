@@ -13,8 +13,7 @@ struct RowDate: View {
 
     var body: some View {
         Text(Elapsed.short(from: date, to: now))
-            .kitType(.secondary)
-            .monospacedDigit()
+            .kitType(.meta)
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .fixedSize()

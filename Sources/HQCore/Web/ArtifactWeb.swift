@@ -28,7 +28,7 @@ struct ArtifactWebView: NSViewRepresentable {
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         web.allowsBackForwardNavigationGestures = true
-        web.underPageBackgroundColor = Ink.editorNS
+        web.underPageBackgroundColor = Ink.editor.ns
         // No white flash in dark mode before the page paints.
         web.setValue(false, forKey: "drawsBackground")
         find?.web = web
