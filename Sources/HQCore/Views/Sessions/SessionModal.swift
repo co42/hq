@@ -118,7 +118,7 @@ struct SessionModal: View {
                 ModalGroup(title: "Details") {
                     ModalBox {
                         if let role = model.role(named: session.role) {
-                            DetailRow(label: "Role") {
+                            PropertyRow(label: "Role") {
                                 Button { model.openRoles(role.name, push: true) } label: { RoleChip(role: role) }
                                     .buttonStyle(PlateButtonStyle(shape: .capsule))
                                     .help("\(role.name): open it in Roles")
@@ -126,7 +126,7 @@ struct SessionModal: View {
                             }
                         }
                         if let parent = model.parentSession(of: id) {
-                            DetailRow(label: "Started by") {
+                            PropertyRow(label: "Started by") {
                                 Button { model.open(.session(parent.id), push: true) } label: {
                                     HStack(spacing: Space.xs) {
                                         SessionFace(parent, size: Metric.faceChip, badged: false)
