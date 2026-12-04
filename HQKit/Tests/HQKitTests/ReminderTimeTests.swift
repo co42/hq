@@ -113,6 +113,22 @@ func remindRefuses(_ text: String, _ word: String) {
     #expect(ReminderTime.describe(ReminderTime.date(.tomorrow, now: friday, calendar: paris), now: friday, calendar: paris) == "Tomorrow 9:00")
 }
 
+/// Friday 18:15 in Paris is already Saturday in Tokyo and still Friday morning in Los Angeles: each calendar names its own
+/// days and months, whatever the machine's (T-1090).
+@Test(arguments: [
+    ("Asia/Tokyo", "Monday 2:15", "Mon 2:15", "16 Nov 2:15"),
+    ("America/Los_Angeles", "Sunday 9:15", "Sun 9:15", "15 Nov 9:15"),
+])
+func reminderLabelsInTheCalendarGiven(_ zone: String, _ described: String, _ brief: String, _ later: String) {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: zone)!
+    calendar.locale = Locale(identifier: "en_GB")
+    let inTwoDays = calendar.date(byAdding: .day, value: 2, to: friday)!
+    #expect(ReminderTime.describe(inTwoDays, now: friday, calendar: calendar) == described)
+    #expect(ReminderTime.brief(inTwoDays, now: friday, calendar: calendar) == brief)
+    #expect(ReminderTime.describe(calendar.date(byAdding: .day, value: 9, to: friday)!, now: friday, calendar: calendar) == later)
+}
+
 @Test func remindWordierEnglishOnTheRealClock() {
     // macOS reads wordier English on the real clock: the expected morning comes from the clock on either side of the parse.
     let calendar = Calendar.current
