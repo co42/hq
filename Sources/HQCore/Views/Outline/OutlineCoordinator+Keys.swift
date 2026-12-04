@@ -151,8 +151,7 @@ extension OutlineCoordinator {
     private func leaveSection(by offset: Int) {
         let ids = selectedIDs, kept = focus
         guard model.moveSection(from: .tasks, by: offset) != .tasks else { return }
-        parked = ids
-        parkedFocus = kept
+        if root == nil { model.parkedTasks = (ids, kept) }
         outline?.deselectAll(nil)
     }
 

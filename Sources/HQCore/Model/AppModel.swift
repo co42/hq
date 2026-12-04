@@ -277,6 +277,8 @@ final class AppModel {
     var selectedSection: PageSection?
     /// What each section had selected when it lost the selection, for when Tab comes back: a row's key, a session's id.
     @ObservationIgnored var parkedItems: [PageSection: String] = [:]
+    /// The task rows selected when Tab left the tasks, and the focus among them: kept here, the page's outline is made again on zoom.
+    @ObservationIgnored var parkedTasks: (ids: [Int], focus: Int?) = ([], nil)
     /// Reload on an artifact's page.
     var artifactReloads = 0
     /// The modal page (an artifact's, a PR's) that is loading: its Reload turns.

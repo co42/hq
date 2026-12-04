@@ -77,9 +77,6 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     private var mermaidObserver: NSObjectProtocol?
     private var clickMonitor: Any?
     private let clicks = ClickTaker()
-    /// The rows selected when Tab left the tasks, and the focus among them.
-    var parked: [Int] = []
-    var parkedFocus: Int?
     let hashtags = HashtagCompletion()
 
     init(model: AppModel, root: Int? = nil) {
