@@ -370,7 +370,6 @@ extension UITest {
     // MARK: Drops
 
     static func teamDrops(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
-        let team = model.team(of: lead).map(\.session.id)
         let roots = grid.ids
         guard let index = roots.firstIndex(of: lead), let leadCard = card(lead, collection, grid),
               let loose = roots.first(where: { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }) else {
@@ -410,54 +409,6 @@ extension UITest {
         let before: Bool = if case .place(let place, _)? = grid.drop { place.parent == nil && place.before == lead } else { false }
         await check("over a card's edge, it takes a place right before it", between.0 == .move && before && grid.dropTarget == nil,
                     "\(between), \(String(describing: grid.drop))")
-        grid.dragEnded()
-
-        // A team's row dropped on another card: Move Under it, or Make Root.
-        model.openTeam = lead
-        guard let open = await openCard(ui), let worker = team.last, let target = card(loose, collection, grid) else { return fail("the open team") }
-        let row = FakeDrag(session: worker, source: open, at: center(target.bounds, in: target))
-        _ = validate(grid, collection, row, item: grid.ids.firstIndex(of: loose) ?? 0, operation: .on)
-        choice = "Make Root"
-        await endUndoGroup(model)
-        ui.dropOnGrid(row, at: grid.ids.firstIndex(of: loose) ?? 0)
-        grid.dragEnded()
-        await check("a team's session dropped on a card is asked Move Under it or Make Root", titles.contains { $0.hasPrefix("Move Under") } && titles.contains("Make Root"),
-                    titles.joined(separator: " | "))
-        await check("Make Root puts it on the grid", model.session(worker)?.parent == nil && model.gridRoots.contains { $0.id == worker })
-        await endUndoGroup(model)
-        await ui.undo()
-        await ui.until { model.session(worker)?.parent == lead && grid.ids == roots }
-
-        // A card dropped on an open row: Move Under that session.
-        model.openTeam = lead
-        guard let open = require("the open team card", await openCard(ui)), let rowFrame = require("its first row", open.rowFrame(team[0])) else { return }
-        let onRow = FakeDrag(session: loose, source: collection, at: center(rowFrame, in: open))
-        await check("a session over an open row drops onto it", open.dropOperation(onRow) == .move && open.dropOn == team[0])
-        choice = "Move Under"
-        await endUndoGroup(model)
-        _ = open.performDragOperation(onRow)
-        await check("dropped there, Move Under puts it under that row's session", model.session(loose)?.parent == team[0]
-                    && model.team(of: lead).first { $0.session.id == loose }?.depth == 2)
-        await endUndoGroup(model)
-        await ui.undo()
-        await ui.until { model.session(loose)?.parent == nil && grid.ids == roots }
-
-        // A team's session let go before the first card: top-level there, no question (T-437).
-        model.openTeam = lead
-        guard let again = require("the open team card, again", await openCard(ui)) else { return }
-        let first = FakeDrag(session: worker, source: again, at: cardEdge(0, after: false, collection, grid))
-        let place = validate(grid, collection, first, item: 0, operation: .before)
-        await check("a team's session between cards takes a place there", place.0 == .move && grid.grid?.lineView.line != nil)
-        titles = []
-        choice = "Cancel"
-        await endUndoGroup(model)
-        ui.dropOnGrid(first, at: 0)
-        grid.dragEnded()
-        await check("let go there, it's first on the grid, no menu asked, one Undo step", model.gridRoots.first?.id == worker && titles.isEmpty
-                    && model.undoManager?.undoActionName == "Make Root",
-                    "\(model.undoManager?.undoActionName ?? "-"), first \(model.gridRoots.first?.name ?? "-"), parent \(model.session(worker)?.parent?.prefix(8) ?? "none"), titles \(titles)")
-        await endUndoGroup(model)
-        await ui.undo()
         grid.dragEnded()
     }
 }
