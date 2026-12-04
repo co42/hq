@@ -2,6 +2,34 @@ import AppKit
 import HQKit
 import SwiftUI
 
+/// What the modal shows. Opening an item from inside the modal pushes; from the page it starts fresh.
+enum ModalRoute: Hashable {
+    case task(Int)
+    case session(String)
+    case file(String)
+    case artifact(URL)
+    case github(String)
+    /// Any other web page linked to a task (T-299): it opens in the browser.
+    case web(String)
+    /// A Slack message, thread or channel linked to a task or a reminder (T-312): it opens in Slack.
+    case slack(String)
+    /// New Task…: a small sheet of its own (T-332), a todo or a backlog task.
+    case newTask(TaskStatus)
+    /// New Reminder…: a small sheet of its own.
+    case newReminder
+    /// New File… and Import Artifact…: small sheets of their own.
+    case newFile, importArtifact
+    case start
+    case closedSessions
+    /// The Archive (T-471): its search and stories; an archived task, read only, opens over it.
+    case archive
+    case archivedTask(Int)
+    /// The Roles modal (T-415): the roles' list beside the one picked.
+    case roles
+    /// A table or a diagram expanded to the whole sheet (T-490), over the note or task it's in.
+    case block(ExpandedBlock)
+}
+
 extension ModalRoute {
     /// A web page, named by its address: cut in the middle.
     var isWeb: Bool { if case .web = self { true } else { false } }

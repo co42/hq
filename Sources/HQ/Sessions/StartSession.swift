@@ -279,3 +279,26 @@ extension AppModel {
         put(item)
     }
 }
+
+/// The Start a session form, before it starts.
+struct StartDraft: Hashable {
+    var name: String
+    var folder: String
+    var message: String
+    var task: Int?
+    var pullRequest: String?
+    /// The session it starts under: nil, the top level.
+    var parent: String?
+    /// The name of its role.
+    var role: String?
+    /// The session whose conversation it starts with.
+    var history: String?
+    /// The user picked the role: a new parent no longer changes it.
+    var roleChosen = false
+    /// Its model and effort, from its role until the user picks them; nil, Claude Code's own (T-446).
+    var model: String?
+    var effort: String?
+    var modelChosen = false
+    /// Its own project: the one the Projects filter shows, for a session that starts on nothing (T-916).
+    var project: String?
+}

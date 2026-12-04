@@ -154,3 +154,68 @@ extension AppModel {
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 }
+
+/// A problem HQ shows in its banner (DESIGN.md §3).
+enum Problem: String, CaseIterable {
+    case pluginMissing, ghosttyAccess, ghosttyUnreachable, githubSignedOut, githubMissing, githubFailing, vaultUnreadable, movedAside
+
+    var message: String {
+        switch self {
+        case .pluginMissing: "The hq plugin isn’t installed"
+        case .ghosttyAccess: "HQ can’t control Ghostty"
+        case .ghosttyUnreachable: "Ghostty didn’t open the tab"
+        case .githubSignedOut: "GitHub CLI is signed out"
+        case .githubMissing: "GitHub CLI isn’t installed"
+        case .githubFailing: "GitHub isn’t answering"
+        case .vaultUnreadable: "HQ can’t read the vault"
+        case .movedAside: "HQ couldn’t read some of its own data"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .pluginMissing: "Claude sessions show up here once the plugin is installed. Sessions you start after that report to HQ."
+        case .ghosttyAccess: "Allow HQ in System Settings › Privacy & Security › Automation."
+        case .ghosttyUnreachable: "Nothing was lost: try again once Ghostty is running."
+        case .githubSignedOut: "Run `gh auth login` in a terminal, then HQ shows your pull requests."
+        case .githubMissing: "Install it with `brew install gh`, then run `gh auth login`."
+        case .githubFailing: "HQ shows what it had and tries again in a few minutes."
+        case .vaultUnreadable: "Your tasks and files stay as HQ last read them, and nothing is written over. HQ tries again every few seconds."
+        case .movedAside: "It was moved aside, never written over: Show in Finder. HQ started that part fresh."
+        }
+    }
+
+    var fixTitle: String {
+        switch self {
+        case .pluginMissing: "Install Plugin"
+        case .ghosttyAccess: "Open Settings…"
+        case .ghosttyUnreachable, .githubFailing, .vaultUnreadable: "Try Again"
+        case .movedAside: "Show in Finder"
+        case .githubSignedOut, .githubMissing: "Copy Command"
+        }
+    }
+}
+
+/// The things HQ needs (DESIGN.md §15).
+struct SetupStatus: Hashable {
+    var pluginInstalled = false
+    /// The installed plugin's version, and whether it is the one bundled in this HQ.
+    var pluginVersion: String?
+    var pluginCurrent = false
+    var ghosttyAllowed = false
+    var vaultPath: String?
+    /// GitHub: `gh` found, and the account it's signed in to.
+    var ghPath: String?
+    var githubAccount: String?
+
+    var isComplete: Bool { pluginInstalled && ghosttyAllowed && vaultPath != nil }
+
+    static let defaultVault = "~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Notes"
+
+    /// "“Notes” in iCloud Drive" for Obsidian’s iCloud folder, else the path.
+    var vaultName: String? {
+        guard let path = vaultPath else { return nil }
+        let name = (path as NSString).lastPathComponent
+        return path.contains("iCloud~md~obsidian") ? "“\(name)” in iCloud Drive" : path
+    }
+}
