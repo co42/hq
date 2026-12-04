@@ -54,11 +54,11 @@ private func story() -> TaskFlow {
     #expect(story().leaves(of: 1) == [2, 3, 4, 5, 6, 7, 9, 10])
 }
 
-@Test func flowLeavesEndWhenParentsGoInACircle() {
-    // Notes edited by hand: 1 under 2, 2 under 1, 3 under 1.
+@Test func flowFollowsTheOutlineWhenParentsGoInACircle() {
+    // Notes edited by hand: 1 under 2, 2 under 1, 3 under 1. The outline puts 1 and 2 at the top, 3 under 1.
     let flow = TaskFlow([.init(id: 1, parent: 2), .init(id: 2, parent: 1), .init(id: 3, parent: 1)])
-    #expect(Set(flow.leaves(of: 1)) == [2, 3])
-    #expect(flow.tally(of: 2).total == 1)
+    #expect(flow.leaves(of: 1) == [3])
+    #expect(flow.tally(of: 2).total == 0)
 }
 
 @Test func flowBlockedOrDoingKeepsThemAndTheirParents() {
