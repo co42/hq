@@ -206,26 +206,46 @@ extension UITest {
         guard let searcher = find.web, let web = searcher.web else { return fail("the repaint: a web page") }
         let name = "a mark removed while the page draws nothing repaints the page once it draws (T-1070)"
         guard !UITest.skipHidden(name) else { return }
+        let occlusion = drawBehind(web)
+        defer { web.isHidden = false; occlusion() }
         web.loadHTMLString(markedPage, baseURL: nil)
         await ui.until(5) { !web.isLoading }
+        // A page WebKit hides itself (on a screen it judges hidden) draws nothing once shown either.
+        if let hidden = await hiddenPage(web) { return skip(name, because: "WebKit hides the page (\(hidden)) and paints nothing") }
         find.query = ""
         await ui.type("cloud")
         await find.finished()
         let marked = await searcher.marks().all
         web.isHidden = true
-        defer { web.isHidden = false }
         await ui.type("s")
         await find.finished()
         // Past the second WebKit aligns a hidden page's timers to.
         await ui.wait(1.5)
         let held = await searcher.flashing()
         web.isHidden = false
+        // Shown again, the page turns visible a moment later.
+        let deadline = Date.now.addingTimeInterval(2 * Driver.slowdown)
+        while await hiddenPage(web) != nil, Date.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
         guard !UITest.skipHidden(name) else { return }
+        if let hidden = await hiddenPage(web) { return skip(name, because: "WebKit hides the page once shown again (\(hidden)) and paints nothing") }
         var cleared = false
         await check(name, "\(marked) marked, the repaint held while hidden \(held), gone once shown \(cleared)") {
             cleared = await !searcher.flashing()
             return marked > 0 && held && cleared
         }
+    }
+
+    /// Keeps WebKit drawing the page behind the user's windows, as if it showed; what puts it back.
+    private static func drawBehind(_ web: WKWebView) -> () -> Void {
+        guard web.responds(to: Selector(("_setWindowOcclusionDetectionEnabled:"))) else { return {} }
+        web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
+        return { web.setValue(true, forKey: "windowOcclusionDetectionEnabled") }
+    }
+
+    /// What the page's visibility says when it isn't visible, nil when it is.
+    private static func hiddenPage(_ web: WKWebView) async -> String? {
+        let visibility = (try? await web.callAsyncJavaScript("return document.visibilityState", arguments: [:], in: nil, contentWorld: .page)) as? String
+        return visibility == "visible" ? nil : visibility ?? "no answer"
     }
 
     /// Words typed letter by letter, Return between them, leave no mark of the words before painted (T-994): what shows
@@ -235,21 +255,12 @@ extension UITest {
         guard let searcher = find.web, let web = searcher.web, let sheet = ui.window.attachedSheet else { return fail("old marks: a web page") }
         let name = "typing word after word leaves no old mark painted: the page shows what a full repaint draws"
         guard !UITest.skipHidden(name) else { return }
-        // Behind the user's windows WebKit draws nothing: the page is drawn as if it showed.
-        let drawsHidden = web.responds(to: Selector(("_setWindowOcclusionDetectionEnabled:")))
-        if drawsHidden { web.setValue(false, forKey: "windowOcclusionDetectionEnabled") }
+        let occlusion = drawBehind(web)
+        defer { web.pageZoom = 1; occlusion() }
         web.loadHTMLString(markedPage, baseURL: nil)
         await ui.until(5) { !web.isLoading }
-        func restore() {
-            web.pageZoom = 1
-            if drawsHidden { web.setValue(true, forKey: "windowOcclusionDetectionEnabled") }
-        }
         // A page WebKit hides (on a screen it judges hidden) paints nothing: no mark is left to judge (T-1041).
-        let visibility = (try? await web.callAsyncJavaScript("return document.visibilityState", arguments: [:], in: nil, contentWorld: .page)) as? String
-        guard visibility == "visible" else {
-            restore()
-            return skip(name, because: "WebKit hides the page (\(visibility ?? "no answer")) and paints nothing")
-        }
+        if let hidden = await hiddenPage(web) { return skip(name, because: "WebKit hides the page (\(hidden)) and paints nothing") }
         var locked = false
         /// What the page shows once WebKit has drawn it: one capture, and its marks.
         func drawn() async -> (pixels: FindPixels, marks: [CGPoint])? {
@@ -290,7 +301,6 @@ extension UITest {
         }
         let page = "\(find.status), \(searcher.web === web ? "the same" : "replaced") web view \(web.window == nil ? "out of its window" : "in its window") at "
             + "\(web.convert(web.bounds, to: nil)), \(web.url?.absoluteString ?? "no url")\(web.isLoading ? " loading" : "")"
-        restore()
         guard !UITest.skipHidden(name, wasHidden: locked) else { return }
         await check(name, marked.count == 2 && marked.allSatisfy { $0 > 100 } && stale.isEmpty,
                     "\(stale.count) pixels of old marks, first at \(stale.prefix(3)); marked \(marked); \(lost)\(page); \(Snapshot.whyNoCapture(ui.window))", within: 0)
