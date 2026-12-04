@@ -27,8 +27,15 @@ enum DragItem {
         }
     }
 
-    /// A drag that ended long after its release, logged to drags.log: a card dropped on Ghostty once stalled HQ 2.7 s.
-    static func logEnd(_ what: String, operation: NSDragOperation) {
+    /// Drag sessions HQ's AppKit views began that haven't ended: one open takes the app's keys until a real mouse-up.
+    private(set) static var open = 0
+
+    static func began() { open += 1 }
+
+    /// A drag ended; one that ended long after its release is logged to drags.log: a card dropped on Ghostty once stalled
+    /// HQ 2.7 s.
+    static func ended(_ what: String, operation: NSDragOperation) {
+        open = max(0, open - 1)
         guard let up = NSApp.currentEvent, up.type == .leftMouseUp else { return }
         let late = ProcessInfo.processInfo.systemUptime - up.timestamp
         guard late > 0.5 else { return }
