@@ -842,6 +842,10 @@ extension UITest {
         look.frosted = false
         look.litCards = false
         await check("switched off, they are solid and unlit at once", !cards().isEmpty && cards().allSatisfy { $0.alpha == 1 && !$0.rim }, tells())
+        cardsView.show([CardShape(rect: CGRect(x: 20, y: 20, width: 300, height: 40), radius: Radius.card, kind: .flat),
+                        CardShape(rect: CGRect(x: 20, y: 80, width: 300, height: 40), radius: Radius.card, dimmed: true)])
+        await check("a done card and a faded one show the page through them, never the sky (T-1085)",
+                    cardsView.shapes.count == 2 && cardsView.seeThrough.isEmpty, cardsView.seeThrough.joined(separator: ", "))
         await cardNamesWhole(model, ui)
     }
 
