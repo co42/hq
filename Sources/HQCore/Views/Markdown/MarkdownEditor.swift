@@ -2,9 +2,6 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// What the editor's list completes: an HQ file's `[[name]]` or a task's `T-12` (T-368 item 6).
-enum MarkdownCompletion { case note, task }
-
 /// A markdown editor (DESIGN.md §9) that looks like the rendered note: its fonts, heading sizes and line height, marks
 /// dimmed, mono only in code. Return continues a list, Tab nests it; ⌘B, ⌘I, ⌘K; a URL pasted over words links them; a
 /// click ticks a checkbox. Undo, Find, no spell check. ⌘Return commits, Escape cancels, leaving it ends the edit; Tab can
@@ -157,17 +154,19 @@ struct MarkdownEditor: NSViewRepresentable {
         }
 
         func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            let editor = textView as? EditorTextView
+            let text = textView.string as NSString, selection = textView.selectedRange()
             switch selector {
             case #selector(NSResponder.cancelOperation(_:)):
                 ended = true
                 parent.onCancel()
                 return true
             case #selector(NSResponder.insertNewline(_:)):
-                return MarkdownLists.continueList(in: textView)
+                return editor?.type(MarkdownTyping.newline(text, selection: selection)) == true
             case #selector(NSResponder.insertTab(_:)):
-                return MarkdownLists.indent(in: textView, out: false) || tab(backward: false)
+                return editor?.type(MarkdownTyping.indent(text, selection: selection, out: false)) == true || tab(backward: false)
             case #selector(NSResponder.insertBacktab(_:)):
-                return MarkdownLists.indent(in: textView, out: true) || tab(backward: true)
+                return editor?.type(MarkdownTyping.indent(text, selection: selection, out: true)) == true || tab(backward: true)
             default:
                 return false
             }
@@ -397,15 +396,27 @@ struct MarkdownEditor: NSViewRepresentable {
             return true
         }
 
-        /// A pair's opening mark typed over a selection wraps it, the words still selected: again doubles it, `**bold**`,
-        /// `[[link]]` (T-368 item 6). With nothing selected, what's typed is what you get.
+        /// Format › Bold and Italic: the selection between the marks, or out of them.
+        func wrap(_ mark: String) { type(MarkdownTyping.wrap(mark, string as NSString, selection: selectedRange())) }
+
+        /// Format › Add Link: the selection as a link's words, to a copied address when there's one.
+        func link() { type(MarkdownTyping.link(string as NSString, selection: selectedRange(), url: Self.copiedURL())) }
+
+        /// Makes a typing rule's edit, one Undo step; true when there was one, even one that changes nothing.
+        @discardableResult
+        func type(_ edit: MarkdownTyping.Edit?) -> Bool {
+            guard let edit else { return false }
+            guard !edit.isEmpty else { return true }
+            super.insertText(edit.text, replacementRange: edit.range)
+            setSelectedRange(edit.selection)
+            return true
+        }
+
+        /// A pair's opening mark typed over a selection wraps it (`MarkdownTyping.pair`).
         override func insertText(_ string: Any, replacementRange: NSRange) {
             let range = selectedRange()
-            if let typed = (string as? String) ?? (string as? NSAttributedString)?.string, let close = Self.pairs[typed], range.length > 0,
-               replacementRange.location == NSNotFound || replacementRange == range {
-                let words = (self.string as NSString).substring(with: range)
-                super.insertText(typed + words + close, replacementRange: range)
-                setSelectedRange(NSRange(location: range.location + (typed as NSString).length, length: range.length))
+            if let typed = (string as? String) ?? (string as? NSAttributedString)?.string, replacementRange.location == NSNotFound || replacementRange == range,
+               type(MarkdownTyping.pair(typed, self.string as NSString, selection: range)) {
                 return
             }
             super.insertText(string, replacementRange: replacementRange)
@@ -415,21 +426,7 @@ struct MarkdownEditor: NSViewRepresentable {
         var completing: MarkdownCompletion?
 
         /// What the caret completes: the words after an open `[[` on its line, or a `T-` word, with their range.
-        func completionContext() -> (MarkdownCompletion, NSRange)? {
-            let caret = selectedRange()
-            guard caret.length == 0 else { return nil }
-            let text = string as NSString
-            let line = text.lineRange(for: NSRange(location: caret.location, length: 0))
-            let before = text.substring(with: NSRange(location: line.location, length: caret.location - line.location)) as NSString
-            let open = before.range(of: "[[", options: .backwards)
-            if open.location != NSNotFound {
-                let words = before.substring(from: NSMaxRange(open))
-                if !words.contains("]") { return (.note, NSRange(location: line.location + NSMaxRange(open), length: (words as NSString).length)) }
-            }
-            let word = before.range(of: #"(?:^|(?<=[\s(]))T-\w*$"#, options: .regularExpression)
-            if word.location != NSNotFound { return (.task, NSRange(location: line.location + word.location, length: word.length)) }
-            return nil
-        }
+        func completionContext() -> (MarkdownCompletion, NSRange)? { MarkdownTyping.completion(string as NSString, selection: selectedRange()) }
 
         /// The keystroke that just went in opened a list: `[[`, or `T-` starting a word.
         var justOpenedCompletion: Bool {
@@ -457,45 +454,9 @@ struct MarkdownEditor: NSViewRepresentable {
             if flag { completing = nil }
         }
 
-        /// What a typed mark wraps a selection in.
-        static let pairs = ["`": "`", "*": "*", "_": "_", "~": "~", "[": "]", "(": ")", "\"": "\""]
-
-        /// ⌘B, ⌘I: the selection between the marks, or out of them when they're already there.
-        func wrap(_ mark: String) {
-            let text = string as NSString
-            let range = selectedRange()
-            let width = (mark as NSString).length
-            if range.location >= width, NSMaxRange(range) + width <= text.length,
-               text.substring(with: NSRange(location: range.location - width, length: width)) == mark,
-               text.substring(with: NSRange(location: NSMaxRange(range), length: width)) == mark {
-                let outer = NSRange(location: range.location - width, length: range.length + width * 2)
-                insertText(text.substring(with: range), replacementRange: outer)
-                setSelectedRange(NSRange(location: outer.location, length: range.length))
-                return
-            }
-            insertText(mark + text.substring(with: range) + mark, replacementRange: range)
-            setSelectedRange(NSRange(location: range.location + width, length: range.length))
-        }
-
-        /// ⌘K: the selection as a link's words, to a copied URL when there's one; the caret where the rest goes.
-        func link() {
-            let range = selectedRange()
-            let words = (string as NSString).substring(with: range)
-            let url = Self.copiedURL()
-            let inserted = "[\(words)](\(url ?? ""))"
-            insertText(inserted, replacementRange: range)
-            let caret = words.isEmpty ? range.location + 1 : range.location + (inserted as NSString).length - (url == nil ? 1 : 0)
-            setSelectedRange(NSRange(location: caret, length: 0))
-        }
-
         /// A URL pasted over words on one line links them.
         override func paste(_ sender: Any?) {
-            let range = selectedRange()
-            let words = (string as NSString).substring(with: range)
-            if range.length > 0, !words.contains("\n"), let url = Self.copiedURL() {
-                insertText("[\(words)](\(url))", replacementRange: range)
-                return
-            }
+            if type(MarkdownTyping.pasteLink(Self.copiedURL(), string as NSString, selection: selectedRange())) { return }
             if Pasteboard.board == .general { super.paste(sender) } else { readSelection(from: Pasteboard.board) }
         }
 
@@ -510,12 +471,7 @@ struct MarkdownEditor: NSViewRepresentable {
         }
 
         /// The pasteboard's text when it's one web address.
-        static func copiedURL() -> String? {
-            guard let text = Pasteboard.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
-                  !text.contains(where: \.isWhitespace), let url = URL(string: text),
-                  ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
-            return text
-        }
+        static func copiedURL() -> String? { MarkdownTyping.webAddress(Pasteboard.text) }
 
         // MARK: Checkboxes
 
