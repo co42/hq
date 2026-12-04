@@ -330,6 +330,7 @@ extension SelfTest {
         model.exitWatchers[pid] = source
         defer {
             model.sessions.removeAll { $0.id == id }
+            source.cancel()
             model.exitWatchers[pid] = nil
             try? FileManager.default.removeItem(at: TurnWatch.directory.appending(path: "\(pid).json"))
         }
@@ -361,6 +362,7 @@ extension SelfTest {
         model.exitWatchers[pid] = source
         defer {
             model.sessions.removeAll { $0.id == id }
+            source.cancel()
             model.exitWatchers[pid] = nil
             try? FileManager.default.removeItem(at: TurnWatch.directory.appending(path: "\(pid).json"))
         }

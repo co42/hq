@@ -294,7 +294,7 @@ struct Driver {
     }
 
     /// A click in the middle of a view, which must be what the window hits there: not a bar floating over it.
-    /// In the background, where a table takes no synthetic click, a button is pressed in code once the hit is checked.
+    /// A background run presses a button through `performClick` and hands a table `mouseDown`, not the user's path: the release's front run checks that.
     func click(on view: NSView, line: Int = #line, file: String = #fileID) async {
         view.scrollToVisible(view.bounds.insetBy(dx: 0, dy: -Driver.overlayClearance))
         window.layoutIfNeeded()
@@ -308,8 +308,8 @@ struct Driver {
         await click(point, line: line, file: file)
     }
 
-    /// The mouse-up waits in the queue while the window handles the mouse-down, as AppKit's
-    /// tracking loops (tables, outlines) expect.
+    /// The mouse-up waits in the queue while the window handles the mouse-down, as AppKit's tracking loops (tables, outlines)
+    /// expect. In the background a table gets `mouseDown` directly, not the user's path: the release's front run checks that.
     func click(_ point: @autoclosure () async -> NSPoint?, count: Int = 1, flags: NSEvent.ModifierFlags = [], inSheet: Bool = false, line: Int = #line, file: String = #fileID) async {
         // Where it aims once that holds still: a sheet sliding in, or a layout settling under load, moves it (T-518).
         guard let point = await Driver.poll(stable: ==, point) else {
@@ -352,9 +352,21 @@ struct Driver {
         await self.key(characters, flags.union(arrows), code: key.code, held: held)
     }
 
+    /// macOS's virtual key codes (kVK_ANSI_* and the keys that type a character) on a US layout, shifted characters included.
+    static let keyCodes: [String: UInt16] = {
+        let keys: [(String, UInt16)] = [
+            ("aA", 0), ("sS", 1), ("dD", 2), ("fF", 3), ("hH", 4), ("gG", 5), ("zZ", 6), ("xX", 7), ("cC", 8), ("vV", 9),
+            ("bB", 11), ("qQ", 12), ("wW", 13), ("eE", 14), ("rR", 15), ("yY", 16), ("tT", 17), ("1!", 18), ("2@", 19), ("3#", 20),
+            ("4$", 21), ("6^", 22), ("5%", 23), ("=+", 24), ("9(", 25), ("7&", 26), ("-_", 27), ("8*", 28), ("0)", 29), ("]}", 30),
+            ("oO", 31), ("uU", 32), ("[{", 33), ("iI", 34), ("pP", 35), ("\r", 36), ("lL", 37), ("jJ", 38), ("'\"", 39), ("kK", 40),
+            (";:", 41), ("\\|", 42), (",<", 43), ("/?", 44), ("nN", 45), ("mM", 46), (".>", 47), ("\t", 48), (" ", 49), ("`~", 50),
+            ("\u{7f}", 51), ("\u{1b}", 53),
+        ]
+        return Dictionary(uniqueKeysWithValues: keys.flatMap { characters, code in characters.map { (String($0), code) } })
+    }()
+
     func key(_ characters: String, _ flags: NSEvent.ModifierFlags = [], code: UInt16? = nil, held: Bool = false, settles: Bool = true) async {
-        let codes: [String: UInt16] = ["\r": 36, " ": 49, "n": 45, "[": 33]
-        let code = code ?? codes[characters] ?? 0
+        let code = code ?? Driver.keyCodes[characters] ?? 0
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             post(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                                   windowNumber: window.windowNumber, context: nil, characters: characters,

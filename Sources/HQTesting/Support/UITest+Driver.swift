@@ -284,8 +284,7 @@ extension Driver {
         return NSPoint(x: item.view.frame.midX, y: item.view.frame.midY)
     }
 
-    /// A click on a task's title; a background run, whose tables take no synthetic clicks, gives it the keyboard.
-    /// Edits a task's title as Return on its row does.
+    /// A task's title in edit, through the outline's `beginEditing` as Return on its row does: no click.
     func editTitle(_ id: Int) async {
         find(TaskOutlineView.self)?.coordinator?.beginEditing(id)
         await until { isTyping && model.focusedTask == id }
