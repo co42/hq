@@ -2,6 +2,16 @@ import Foundation
 import Testing
 @testable import HQKit
 
+/// Each event the plugin's hooks send has its name in HQ, and no name HQ knows is one the plugin never sends.
+@Test func hookNamesAreThePluginsEvents() throws {
+    let hooks = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../plugin/hooks/hooks.json")
+    let object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: hooks)) as? [String: Any])
+    let sent = try #require(object["hooks"] as? [String: Any]).keys.sorted()
+    #expect(HookEvent.Name.all.map(\.rawValue).sorted() == sent)
+    #expect(HookEvent(json: Data(#"{"hook_event_name":"Stop","session_id":"a"}"#.utf8))?.name == .stop)
+    #expect(HookEvent(json: Data(#"{"hook_event_name":"Later","session_id":"a"}"#.utf8))?.name.rawValue == "Later")
+}
+
 @Test func sessionAttention() {
     let now = Date.now
     #expect(SessionStatus(state: .waiting(.plan), since: now).needsYou)

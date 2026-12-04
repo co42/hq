@@ -72,7 +72,7 @@ extension UITest {
     private static func slidesFromWhereItWas(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, below: Int) async {
         let before = ui.row(below, in: outline)
         guard before >= 0, outline.window?.occlusionState.contains(.visible) == true else {
-            return skip("a row slides from where it was", because: "the window isn't on screen: its rows take no motion")
+            return skip("a row slides from where it was", because: "the window isn't on screen: its rows take no motion (covered by \(Snapshot.coveredBy(ui.window)); \(Snapshot.whyNoCapture(ui.window)))")
         }
         let top = outline.rect(ofRow: before).minY
         // The motion ten times slower, so the look lands inside it.

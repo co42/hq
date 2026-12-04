@@ -107,13 +107,13 @@ extension AppModel {
     func blinks(_ session: SessionItem) -> Bool {
         guard session.isRunning else { return false }
         guard let since = session.status.needsYou ? session.status.since : session.ping?.at else { return false }
-        return (seen["blink:\(session.id)"] ?? .distantPast) < since
+        return (seen[.blink(session.id)] ?? .distantPast) < since
     }
 
     /// The user saw the card: it stops blinking until the session's next state.
     func acknowledge(_ id: SessionItem.ID) {
         guard let item = session(id), blinks(item) else { return }
-        seen["blink:\(id)"] = .now
+        seen[.blink(id)] = .now
     }
 
     func markSessionSeen(_ id: SessionItem.ID) {

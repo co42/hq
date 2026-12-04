@@ -33,6 +33,7 @@ extension OutlineCoordinator {
                 item.setDraggingFrame(card, contents: image)
             }
         }
+        DragItem.began()
         dragBegan(draggedItems.compactMap { ($0 as? OutlineNode)?.task })
         Self.dragStarted?(dragged)
     }
@@ -225,7 +226,7 @@ extension OutlineCoordinator {
     }
 
     func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        DragItem.logEnd("task", operation: operation)
+        DragItem.ended("task", operation: operation)
         dragEnded()
     }
 

@@ -6,21 +6,21 @@ extension AppModel {
     /// Dismiss on a review request: out of Needs You and the Review group, no longer orange, "Dismissed", until the user's
     /// review is asked again or a commit lands (T-693). On one of the user's PRs: out of Yours until it changes (T-818).
     func dismissReview(_ url: String) {
-        let old = seen["dismiss:\(url)"]
-        seen["dismiss:\(url)"] = .now
-        registerUndo("Dismiss") { $0.seen["dismiss:\(url)"] = old }
+        let old = seen[.dismissed(url)]
+        seen[.dismissed(url)] = .now
+        registerUndo("Dismiss") { $0.seen[.dismissed(url)] = old }
     }
 
     /// Bring Back on a dismissed review: orange again, in the Review group and Needs You (T-710).
     func bringBackReview(_ url: String) {
-        let old = seen["dismiss:\(url)"]
-        seen["dismiss:\(url)"] = nil
-        registerUndo("Bring Back") { $0.seen["dismiss:\(url)"] = old }
+        let old = seen[.dismissed(url)]
+        seen[.dismissed(url)] = nil
+        registerUndo("Bring Back") { $0.seen[.dismissed(url)] = old }
     }
 
     /// Where a PR stands for the user: its words, group, seal and whether it waits, as the dismiss they gave it leaves them.
     func standing(_ item: GitHubItem) -> PRStanding {
-        PRStanding(item, dismissedAt: seen["dismiss:\(item.url)"])
+        PRStanding(item, dismissedAt: seen[.dismissed(item.url)])
     }
 
     /// A review that waits, or one of the user's PRs, dismissed: its menus offer Bring Back.

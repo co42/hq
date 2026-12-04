@@ -39,6 +39,22 @@ extension Snapshot {
             + "screen \(screen), frame \(Int(window.frame.minX)),\(Int(window.frame.minY)) \(Int(window.frame.width))×\(Int(window.frame.height)), sheet \(window.attachedSheet != nil)"
     }
 
+    /// The apps whose windows lie over the window, front to back: what hides it when it isn't on screen.
+    static func coveredBy(_ window: NSWindow) -> String {
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        let frame = CGRect(x: window.frame.minX, y: top - window.frame.maxY, width: window.frame.width, height: window.frame.height)
+        let above = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], CGWindowID(window.windowNumber)) as? [[String: Any]] ?? []
+        var owners: [String] = []
+        for info in above where (info[kCGWindowLayer as String] as? Int) == 0 {
+            guard let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
+                  bounds.intersects(frame), let pid = info[kCGWindowOwnerPID as String] as? Int32 else { continue }
+            let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == Bundle.main.bundleIdentifier
+                ? "a test copy (\(pid))" : info[kCGWindowOwnerName as String] as? String ?? "pid \(pid)"
+            if !owners.contains(owner) { owners.append(owner) }
+        }
+        return owners.isEmpty ? "nothing" : owners.joined(separator: ", ")
+    }
+
     /// The window and its sheet as the window server draws them, at the screen's pixel scale. In the background the
     /// window is ordered back first, which brings it to the active Space: on one screen the user may be on another.
     static func grab(_ window: NSWindow) async -> CGImage? {

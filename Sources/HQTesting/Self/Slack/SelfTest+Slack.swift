@@ -9,8 +9,7 @@ extension SelfTest {
     static func slackChecks(_ model: AppModel) async {
         let url = SlackService.fixtureLink
         let route = ModalRoute.slack(url)
-        check("a Slack link is its own kind of link, by its keys too", ModalRoute(itemKey: route.selectionKey) == route
-              && ModalRoute(noticeKey: route.selectionKey) == route && ModalRoute(selectionKey: route.selectionKey) == route)
+        check("a Slack link is its own kind of link, by its keys too", ModalRoute(key: route.selectionKey) == route)
         guard let task = model.addTask(status: .todo, title: "Slack target") else { return check("a task for a Slack link", false) }
         check("Link… takes a pasted Slack link as one", LinkPicker.matches(model, task: task.id, query: url).first == route)
         let linked = agent("task link", ["task": task.key, "item": url])

@@ -57,7 +57,7 @@ enum PerfPage {
         // A working session's, as tool calls come: one that waits on the user makes none.
         let sessions = model.gridSessions
         guard let id = (sessions.first { $0.isRunning && !$0.status.needsYou } ?? sessions.first { $0.isRunning } ?? sessions.first)?.id
-        else { return Stall.Result(steps: [0]) }
+        else { return Stall.Result(steps: []) }
         return await Stall.measure((1...30).map { n in {
             guard var item = model.session(id) else { return }
             item.tool = "Bash"
@@ -68,7 +68,7 @@ enum PerfPage {
 
     /// The page to its end and back, 40 pt a frame, as a trackpad scrolls.
     private static func scroll(_ window: NSWindow, _ model: AppModel) async -> Stall.Result {
-        guard let page = TestReset.pageScroll(window) else { return Stall.Result(steps: [0]) }
+        guard let page = TestReset.pageScroll(window) else { return Stall.Result(steps: []) }
         let end = max((page.documentView?.frame.height ?? 0) - page.contentView.bounds.height, 0)
         report("page \(Int(page.documentView?.frame.height ?? 0)) pt tall, \(model.tasksWithOutputs.count) tasks with outputs")
         let ys = Array(stride(from: 0, through: min(end, 4000), by: 40))

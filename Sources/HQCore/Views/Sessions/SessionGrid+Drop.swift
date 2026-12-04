@@ -10,6 +10,7 @@ extension SessionGrid.Coordinator {
     func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint,
                         forItemsAt indexPaths: Set<IndexPath>) {
         hold()
+        DragItem.began()
         // As a task's (DESIGN.md §5): the card alone, in a list formation.
         session.draggingFormation = .list
         let paths = indexPaths.sorted()

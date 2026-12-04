@@ -228,12 +228,15 @@ final class Storage {
         sync(artifacts, key: \.url, id: \.id.absoluteString, make: ArtifactRecord.init) { $0.update($1) }
     }
 
-    func seen() -> [String: Date] {
-        Dictionary(uniqueKeysWithValues: load(key: \SeenRecord.key) { $0.seenAt > $1.seenAt }.map { ($0.key, $0.seenAt) })
+    /// A mark of a kind HQ no longer keeps is left out, and goes at the next save.
+    func seen() -> [SeenKey: Date] {
+        Dictionary(uniqueKeysWithValues: load(key: \SeenRecord.key) { $0.seenAt > $1.seenAt }.compactMap { record in
+            SeenKey(rawValue: record.key).map { ($0, record.seenAt) }
+        })
     }
 
-    func save(seen: [String: Date]) {
-        sync(seen.map { Seen(key: $0.key, date: $0.value) }, key: \.key, id: \.key,
+    func save(seen: [SeenKey: Date]) {
+        sync(seen.map { Seen(key: $0.key.rawValue, date: $0.value) }, key: \.key, id: \.key,
              make: { SeenRecord(key: $0.key, seenAt: $0.date) }) { if $0.seenAt != $1.date { $0.seenAt = $1.date } }
     }
 

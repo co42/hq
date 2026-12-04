@@ -15,7 +15,7 @@ enum DragItem {
         (pasteboard.pasteboardItems ?? []).compactMap { item in
             if let id = item.string(forType: taskType).flatMap(Int.init) { return id }
             guard let key = item.data(forType: itemType).map({ String(decoding: $0, as: UTF8.self) }),
-                  case .task(let id) = ModalRoute(itemKey: key) else { return nil }
+                  case .task(let id) = ModalRoute(key: key) else { return nil }
             return id
         }
     }
@@ -23,12 +23,19 @@ enum DragItem {
     /// The items carried on a drag (never a move by the grip): their routes.
     static func routes(on pasteboard: NSPasteboard) -> [ModalRoute] {
         (pasteboard.pasteboardItems ?? []).compactMap { item in
-            item.data(forType: itemType).flatMap { ModalRoute(itemKey: String(decoding: $0, as: UTF8.self)) }
+            item.data(forType: itemType).flatMap { ModalRoute(key: String(decoding: $0, as: UTF8.self)) }
         }
     }
 
-    /// A drag that ended long after its release, logged to drags.log: a card dropped on Ghostty once stalled HQ 2.7 s.
-    static func logEnd(_ what: String, operation: NSDragOperation) {
+    /// Drag sessions HQ's AppKit views began that haven't ended: one open takes the app's keys until a real mouse-up.
+    private(set) static var open = 0
+
+    static func began() { open += 1 }
+
+    /// A drag ended; one that ended long after its release is logged to drags.log: a card dropped on Ghostty once stalled
+    /// HQ 2.7 s.
+    static func ended(_ what: String, operation: NSDragOperation) {
+        open = max(0, open - 1)
         guard let up = NSApp.currentEvent, up.type == .leftMouseUp else { return }
         let late = ProcessInfo.processInfo.systemUptime - up.timestamp
         guard late > 0.5 else { return }
@@ -87,23 +94,6 @@ extension AppModel {
     func copy(_ routes: [ModalRoute]) {
         guard !routes.isEmpty else { return }
         Pasteboard.copy(lines(of: routes))
-    }
-}
-
-extension ModalRoute {
-    /// The route a selection key names: a dragged item's.
-    init?(itemKey key: String) {
-        let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
-        guard parts.count == 2 else { return nil }
-        switch parts[0] {
-        case "file": self = .file(parts[1])
-        case "artifact": guard let url = URL(string: parts[1]) else { return nil }; self = .artifact(url)
-        case "github": self = .github(parts[1])
-        case "web": self = .web(parts[1])
-        case "slack": self = .slack(parts[1])
-        case "task": guard let id = Int(parts[1]) else { return nil }; self = .task(id)
-        default: return nil
-        }
     }
 }
 

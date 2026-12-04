@@ -39,7 +39,7 @@ extension SelfTest {
             let viaCLI = agent("task link", ["task": target.key, "item": page])
             check("a web page links to a task and shows under it, named by its address", viaCLI["error"] == nil
                   && model.outputs(ofTask: target.id).contains(.web(page)) && model.title(of: .web(page)) == "example.com/docs/page"
-                  && model.shortTitle(of: .web(page)) == "example.com" && ModalRoute(itemKey: ModalRoute.web(page).selectionKey) == .web(page),
+                  && model.shortTitle(of: .web(page)) == "example.com" && ModalRoute(key: ModalRoute.web(page).selectionKey) == .web(page),
                   "\(model.outputs(ofTask: target.id))")
             model.unlink(.web(page), from: target.id)
             check("and unlinks", !model.isLinked(.web(page), to: target.id))
@@ -52,7 +52,7 @@ extension SelfTest {
             check("and says when there's nothing to unlink", agent("task unlink", ["task": target.key, "item": other.key])["error"] != nil)
             for route in routes { model.unlink(route, from: target.id) }
             check("each unlinks", routes.allSatisfy { !model.isLinked($0, to: target.id) })
-            check("a dragged item's key names it again", routes.allSatisfy { ModalRoute(itemKey: $0.selectionKey) == $0 })
+            check("a dragged item's key names it again", routes.allSatisfy { ModalRoute(key: $0.selectionKey) == $0 })
             // A file's checkbox ticks from its view, one Undo step.
             model.editFileBody(file.id, "# Link me\n\n- [ ] one\n- [ ] two\n")
             model.toggleFileCheckbox(file.id, at: 1)

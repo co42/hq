@@ -134,7 +134,7 @@ private struct ReminderRow: View {
     @State private var picking = false
 
     var body: some View {
-        let routes = notice.links.compactMap(ModalRoute.init(noticeKey:))
+        let routes = notice.links.compactMap(ModalRoute.init(key:))
         HStack(alignment: .top, spacing: Space.sm) {
             KindTile(icon: .reminder, tint: due ? Ink.attention.mark.color : nil)
             VStack(alignment: .leading, spacing: Space.xs) {
@@ -195,7 +195,7 @@ private struct ReminderRow: View {
                 .frame(width: Metric.rowAction, height: Metric.rowAction)
                 .hoverPlate(.chip)
                 .help("Edit it")
-            Menu { menu(notice.links.compactMap(ModalRoute.init(noticeKey:))) } label: { Label("More", icon: .more) }
+            Menu { menu(notice.links.compactMap(ModalRoute.init(key:))) } label: { Label("More", icon: .more) }
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .frame(width: Metric.rowAction, height: Metric.rowAction)
@@ -308,7 +308,7 @@ private struct ReminderEditRow: View {
                         }
                         .uiTestAnchor("reminder-edit-when")
                 }
-                ReminderChips(routes: notice.links.compactMap(ModalRoute.init(noticeKey:)))
+                ReminderChips(routes: notice.links.compactMap(ModalRoute.init(key:)))
             }
         }
         .padding(Space.sm)

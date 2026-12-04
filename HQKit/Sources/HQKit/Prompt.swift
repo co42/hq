@@ -45,7 +45,7 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
     /// Nil for an event that isn't a PermissionRequest, or a tool HQ doesn't answer: `kinds` says which it answers.
     public init?(event json: Data, id: UUID = UUID(), now: Date = .now, kinds: Set<Kind> = [.question, .plan, .permission]) {
         guard let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
-              object["hook_event_name"] as? String == "PermissionRequest",
+              object["hook_event_name"] as? String == HookEvent.Name.permissionRequest.rawValue,
               let session = object["session_id"] as? String, !session.isEmpty,
               let tool = object["tool_name"] as? String, !tool.isEmpty else { return nil }
         let input = object["tool_input"] as? [String: Any] ?? [:]
@@ -173,7 +173,7 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
         default:
             return nil
         }
-        let output: [String: Any] = ["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision]]
+        let output: [String: Any] = ["hookSpecificOutput": ["hookEventName": HookEvent.Name.permissionRequest.rawValue, "decision": decision]]
         return try? JSONSerialization.data(withJSONObject: output, options: [.sortedKeys, .withoutEscapingSlashes])
     }
 

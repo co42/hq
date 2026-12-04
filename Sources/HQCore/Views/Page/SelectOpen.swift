@@ -47,18 +47,24 @@ extension ModalRoute {
     /// A link chip under a task's row: its own key, so the same file's row in Files and Artifacts stays unselected.
     func chipKey(task: Int) -> String { "\(Self.chipPrefix)T-\(task):\(selectionKey)" }
 
-    /// The PR, file or artifact a selection key names, a chip's under a task too.
-    init?(selectionKey key: String) {
+    /// The item a key names, `selectionKey`'s inverse, a chip's under a task too: a selection, a drag or a notice's link.
+    init?(key: String) {
         var key = Substring(key)
         if key.hasPrefix(Self.chipPrefix), let task = key.dropFirst(Self.chipPrefix.count).firstIndex(of: ":") {
             key = key[key.index(after: task)...]
         }
-        if key.hasPrefix("github:") { self = .github(String(key.dropFirst(7))) }
-        else if key.hasPrefix("web:") { self = .web(String(key.dropFirst(4))) }
-        else if key.hasPrefix("slack:") { self = .slack(String(key.dropFirst(6))) }
-        else if key.hasPrefix("file:") { self = .file(String(key.dropFirst(5))) }
-        else if key.hasPrefix("artifact:"), let url = URL(string: String(key.dropFirst(9))) { self = .artifact(url) }
-        else { return nil }
+        guard let colon = key.firstIndex(of: ":") else { return nil }
+        let value = String(key[key.index(after: colon)...])
+        switch key[..<colon] {
+        case "task": guard let id = Int(value) else { return nil }; self = .task(id)
+        case "session": self = .session(value)
+        case "file": self = .file(value)
+        case "artifact": guard let url = URL(string: value) else { return nil }; self = .artifact(url)
+        case "github": self = .github(value)
+        case "web": self = .web(value)
+        case "slack": self = .slack(value)
+        default: return nil
+        }
     }
 
     /// The route as a selection key.
