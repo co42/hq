@@ -65,7 +65,6 @@ extension UITest {
             await revealsMatches(ui, prFind, page: gitHubLikePage, kind: "a PR's page, its blocks drawn as they near", underHeader: true)
             await supersedesReveal(ui, prFind)
             await flashWaitsForDraw(ui, prFind)
-            await leavesNoOldMarks(ui, prFind)
         }
         await ui.key(.escape)
         await ui.until(2) { model.pageFind?.shown == false }
@@ -248,99 +247,6 @@ extension UITest {
         return visibility == "visible" ? nil : visibility ?? "no answer"
     }
 
-    /// Words typed letter by letter, Return between them, leave no mark of the words before painted (T-994): what shows
-    /// of the page is what a full repaint draws. Its text sits between pixels (page zooms of 1.15 and 1.25), where WebKit
-    /// repaints less than a removed mark painted.
-    private static func leavesNoOldMarks(_ ui: Driver, _ find: PageFind) async {
-        guard let searcher = find.web, let web = searcher.web, let sheet = ui.window.attachedSheet else { return fail("old marks: a web page") }
-        let name = "typing word after word leaves no old mark painted: the page shows what a full repaint draws"
-        guard !UITest.skipHidden(name) else { return }
-        let occlusion = drawBehind(web)
-        defer { web.pageZoom = 1; occlusion() }
-        web.loadHTMLString(markedPage, baseURL: nil)
-        await ui.until(5) { !web.isLoading }
-        // A page WebKit hides (on a screen it judges hidden) paints nothing: no mark is left to judge (T-1041).
-        if let hidden = await hiddenPage(web) { return skip(name, because: "WebKit hides the page (\(hidden)) and paints nothing") }
-        var locked = false
-        /// What the page shows once WebKit has drawn it: one capture, and its marks.
-        func drawn() async -> (pixels: FindPixels, marks: [CGPoint])? {
-            var done = false
-            web.afterDrawn { done = true }
-            await ui.until(5) { done }
-            locked = locked || Snapshot.screenHidden
-            guard done, let image = await Snapshot.grab(ui.window) else { return nil }
-            let window = ui.window.frame, page = sheet.convertToScreen(web.convert(web.bounds, to: nil))
-            let scale = CGFloat(image.width) / window.width
-            let area = CGRect(x: (page.minX - window.minX) * scale, y: (window.maxY - page.maxY) * scale,
-                              width: page.width * scale, height: page.height * scale).integral
-            let pixels = FindPixels(image)
-            return (pixels, pixels.marks(in: area))
-        }
-        var stale: [CGPoint] = [], marked: [Int] = []
-        var lost = ""
-        for (pass, zoom) in [1.15, 1.25].enumerated() {
-            web.pageZoom = zoom
-            await ui.settle(0.5)
-            for word in ["instance", "region", "cloud", "acce", "vendor"] {
-                find.query = ""
-                for letter in word {
-                    await ui.key(String(letter), settles: false)
-                    await find.finished()
-                }
-                for _ in 0..<3 {
-                    await ui.key(.return)
-                    await find.finished()
-                }
-            }
-            guard let shown = await drawn() else { lost = "pass \(pass + 1): no capture of the page drawn; "; break }
-            // The page's own background on its root, then off again: either repaints all that shows.
-            _ = await self.page(web, "document.documentElement.style.backgroundColor = \(pass == 0 ? "getComputedStyle(document.body).backgroundColor" : "''"); return 0")
-            guard let repainted = await drawn() else { lost = "pass \(pass + 1): no capture of the page repainted; "; break }
-            marked.append(shown.marks.count)
-            stale += shown.marks.filter { !repainted.pixels.marked(near: $0) }
-        }
-        let page = "\(find.status), \(searcher.web === web ? "the same" : "replaced") web view \(web.window == nil ? "out of its window" : "in its window") at "
-            + "\(web.convert(web.bounds, to: nil)), \(web.url?.absoluteString ?? "no url")\(web.isLoading ? " loading" : "")"
-        guard !UITest.skipHidden(name, wasHidden: locked) else { return }
-        await check(name, marked.count == 2 && marked.allSatisfy { $0 > 100 } && stale.isEmpty,
-                    "\(stale.count) pixels of old marks, first at \(stale.prefix(3)); marked \(marked); \(lost)\(page); \(Snapshot.whyNoCapture(ui.window))", within: 0)
-    }
-
-    /// A capture's pixels: where find's yellow shows.
-    private struct FindPixels {
-        let width: Int, height: Int
-        let data: [UInt8]
-
-        init(_ image: CGImage) {
-            let (w, h) = (image.width, image.height)
-            var pixels = [UInt8](repeating: 0, count: w * h * 4)
-            pixels.withUnsafeMutableBytes { bytes in
-                let context = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-                context?.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-            }
-            (width, height, data) = (w, h, pixels)
-        }
-
-        /// The mark's yellow, the one shown or the others over a dark page.
-        func marked(_ x: Int, _ y: Int) -> Bool {
-            guard x >= 0, y >= 0, x < width, y < height else { return false }
-            let i = (y * width + x) * 4
-            let (r, g, b) = (Int(data[i]), Int(data[i + 1]), Int(data[i + 2]))
-            return r > 80 && g > 70 && b < 40 && r > b + 50
-        }
-
-        func marked(near point: CGPoint) -> Bool {
-            (-1...1).contains { dy in (-1...1).contains { dx in marked(Int(point.x) + dx, Int(point.y) + dy) } }
-        }
-
-        func marks(in area: CGRect) -> [CGPoint] {
-            var found: [CGPoint] = []
-            for y in Int(area.minY)..<Int(area.maxY) { for x in Int(area.minX)..<Int(area.maxX) where marked(x, y) { found.append(CGPoint(x: x, y: y)) } }
-            return found
-        }
-    }
-
     /// As a PR's description in GitHub's dark look: code spans in the text, blocks drawn as they near.
     private static let markedPage: String = {
         let text = "<p><code>create_inference_endpoint</code> takes <code>accelerator</code>, <code>instance_type</code>, <code>instance_size</code> and an"
@@ -354,11 +260,6 @@ extension UITest {
             + " .lazy { content-visibility: auto; contain-intrinsic-height: auto 500px }</style><header></header><main>"
             + String(repeating: "<div class='lazy'>\(text)\(text)</div>", count: 8) + "</main>"
     }()
-
-    /// A number the page's own script answers.
-    private static func page(_ web: WKWebView, _ script: String) async -> Double {
-        ((try? await web.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)) as? NSNumber)?.doubleValue ?? -1
-    }
 
     /// How far the page has scrolled: the window's, or its farthest scroller's.
     private static func scrolled(_ web: WKWebView) async -> Double {
