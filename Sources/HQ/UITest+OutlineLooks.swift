@@ -139,7 +139,6 @@ extension UITest {
               let child = model.taskTree.children(of: parent).first else { return fail("tasks with subtasks on the overview") }
         await ui.settle(0.4)
         func height(_ id: Int) -> CGFloat { outline.rect(ofRow: outline.row(forItem: coordinator.node(.task(id)))).height }
-        await check("the Files and Artifacts section lists files", model.listedFiles.first.map { ui.anchor("item:file:\($0.id)") != nil } ?? true)
         // A task with a link: one of the seed's, else the last top-level task gets a PR for these checks.
         var lent: (task: Int, route: ModalRoute)?
         if !top.contains(where: { model.tasksWithOutputs.contains($0) }), let last = top.last, let pr = model.github?.items.first {

@@ -395,7 +395,8 @@ extension SelfTest {
         await TurnWatch.check(model, now: again.addingTimeInterval(4))
         check("a prompt cancelled before any answer leaves Working within seconds (T-371)",
               model.session(id)?.status.state == .idle && TurnWatch.ended == ended + 1, String(describing: model.session(id)?.status.state))
-        check("and the watch stops when no session works", !TurnWatch.running || model.sessions.contains { $0.isRunning && $0.pid != nil && $0.status.state == .working })
+        check("and the watch stops when no session works", !TurnWatch.running,
+              "still running for \(model.sessions.filter { $0.isRunning && $0.pid != nil && $0.status.state == .working }.map(\.name))")
         // The real timer, not a call: Claude idle for a while with no Stop ends Working on its own. Its clock shorter (T-1037).
         let (interval, grace) = (TurnWatch.interval, TurnWatch.grace)
         (TurnWatch.interval, TurnWatch.grace) = (0.25, 0.5)

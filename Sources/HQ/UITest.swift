@@ -267,8 +267,8 @@ enum UITest {
         for table in Set(views.compactMap { $0.1.superview as? NSTableView }) where !table.untrackedRowViews.isEmpty {
             outside.append("a row view \(type(of: table)) no longer tracks")
         }
-        record("after \(group), every clickable on screen sits inside its containers (\(checked))", outside.isEmpty,
-              Set(outside).sorted().prefix(6).joined(separator: "; "))
+        record("after \(group), every clickable on screen sits inside its containers", outside.isEmpty,
+              "\(checked) checked: " + Set(outside).sorted().prefix(6).joined(separator: "; "))
     }
 
     /// An item's menu as its builder makes it, for the right-click and the ⋯ alike.
