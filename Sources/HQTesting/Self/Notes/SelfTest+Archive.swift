@@ -1,5 +1,6 @@
 import Foundation
 import HQKit
+import SwiftUI
 @testable import HQCore
 
 extension SelfTest {
@@ -56,6 +57,10 @@ extension SelfTest {
         let index = store.index()
         check("the index has the story and the task under it", index.entry(story.id)?.root == story.id && index.entry(step.id)?.root == story.id
               && index.highestKey >= step.id, "\(index.entries.map(\.id))")
+        // A subtask goes with its story: its menu names the story on Unarchive and Delete.
+        menu("an archived story's menu", ArchivedMenu(id: story.id), model, ["Open", "Open in Obsidian", "Unarchive", "—", "Copy", "—", "Delete"])
+        menu("an archived subtask's menu names its story", ArchivedMenu(id: step.id), model, ["Open", "Open in Obsidian", "Unarchive \(story.key)", "—",
+             "Copy", "—", "Delete \(story.key)"])
         store.release()
         await vaultRead(model)
         check("a vault read leaves archived notes out", model.task(story.id) == nil && model.task(step.id) == nil)

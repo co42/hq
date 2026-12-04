@@ -180,8 +180,7 @@ struct TaskMenu: View {
         let tree = model.taskTree
         let top = tree.parent(of: id) == nil
         let hasSubtasks = !tree.children(of: id).isEmpty
-        if !own { Button("Open") { model.open(.task(id)) } }
-        if let outside = model.outsideTitle(.task(id)) { Button(outside) { model.openOutside(.task(id)) } }
+        OpenItems(route: .task(id), own: own)
         Button("Start Session…") { model.beginStart(task: id, push: own) }
         Button("Add Subtask") { if let added = model.addSubtask(to: id) { model.outlineFocus = .title(added.id, by: 0) } }
         Divider()
@@ -361,14 +360,8 @@ struct PullRequestMenu: View {
     var body: some View {
         ContextReader { context in
             let route = ModalRoute.github(item.url)
-            if !context.inOwnWindow(route) { Button("Open") { model.open(route) } }
-            Button("Open on GitHub") { model.openOutside(route) }
-            Button("Start Review Session…") { model.beginStart(pullRequest: item, push: context.inOwnWindow(route)) }
-            if model.canDismiss(item) {
-                Button("Dismiss") { model.dismissReview(item.url) }
-            } else if model.isDismissed(item) {
-                Button("Bring Back") { model.bringBackReview(item.url) }
-            }
+            OpenItems(route: route, own: context.inOwnWindow(route))
+            ReviewItems(item: item, push: context.inOwnWindow(route))
             if !model.newActivity(item).isEmpty {
                 Button("Mark as Read") { model.markGitHubRead(item.url) }
             } else if model.canMarkUnread(item) {
@@ -407,6 +400,55 @@ private struct CopyMenu: View {
     }
 }
 
+/// Open, unless it's the window's own item, then its way out of HQ: Open in Obsidian, in the Browser, on GitHub.
+private struct OpenItems: View {
+    let route: ModalRoute
+    var own = false
+    /// Pushed onto the window's back stack.
+    var push = false
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if !own { Button("Open") { model.open(route, push: push) } }
+        if let outside = model.outsideTitle(route) { Button(outside) { model.openOutside(route) } }
+    }
+}
+
+/// A PR's review: Start Review Session…, then Dismiss or Bring Back when it applies.
+private struct ReviewItems: View {
+    let item: GitHubItem
+    var push = false
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button("Start Review Session…") { model.beginStart(pullRequest: item, push: push) }
+        if model.canDismiss(item) {
+            Button("Dismiss") { model.dismissReview(item.url) }
+        } else if model.isDismissed(item) {
+            Button("Bring Back") { model.bringBackReview(item.url) }
+        }
+    }
+}
+
+/// A note's Delete, an artifact's Remove from HQ; nothing for other items.
+private struct RemoveItem: View {
+    let route: ModalRoute
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        switch route {
+        case .file(let id): Button("Delete") { model.deleteFile(id) }
+        case .artifact(let url): Button("Remove from HQ") { model.removeArtifact(url) }
+        default: EmptyView()
+        }
+    }
+}
+
+/// Whether a menu shows a remove item for the route.
+private extension ModalRoute {
+    var removable: Bool { switch self { case .file, .artifact: true; default: false } }
+}
+
 // MARK: Files and artifacts
 
 /// A file's or an artifact's menu: its row in Files and its window's ⋯.
@@ -417,8 +459,7 @@ struct OutputMenu: View {
     var body: some View {
         ContextReader { context in
             let pinned = model.listed(route).pinned
-            if !context.inOwnWindow(route) { Button("Open") { model.open(route) } }
-            if let outside = model.outsideTitle(route) { Button(outside) { model.openOutside(route) } }
+            OpenItems(route: route, own: context.inOwnWindow(route))
             Divider()
             Button("Link to Task…") { context.pick(.linkToTask(route)) }
             Button(pinned ? "Unpin" : "Pin") { model.setPinned(route, !pinned) }
@@ -426,11 +467,7 @@ struct OutputMenu: View {
             Button("Remind Me…") { model.beginReminder(about: route) }
             CopyMenu(route: route)
             Divider()
-            switch route {
-            case .file(let id): Button("Delete") { model.deleteFile(id) }
-            case .artifact(let url): Button("Remove from HQ") { model.removeArtifact(url) }
-            default: EmptyView()
-            }
+            RemoveItem(route: route)
         }
     }
 }
@@ -447,30 +484,45 @@ struct LinkMenu: View {
         switch route {
         case .web: Button("Open in Browser") { model.open(route) }
         case .slack: Button("Open in Slack") { model.open(route) }
-        default:
-            Button("Open") { model.open(route, push: model.modal != nil) }
-            if let outside = model.outsideTitle(route) { Button(outside) { model.openOutside(route) } }
+        default: OpenItems(route: route, push: model.modal != nil)
         }
-        if let github {
-            Button("Start Review Session…") { model.beginStart(pullRequest: github, push: model.modal != nil) }
-            if model.canDismiss(github) {
-                Button("Dismiss") { model.dismissReview(github.url) }
-            } else if model.isDismissed(github) {
-                Button("Bring Back") { model.bringBackReview(github.url) }
-            }
-        }
+        if let github { ReviewItems(item: github, push: model.modal != nil) }
         Divider()
         if output { Button("Remind Me…") { model.beginReminder(about: route) } }
         CopyMenu(route: route)
         let linked = model.isLinked(route, to: task)
-        let removable: Bool = switch route { case .file, .artifact: true; default: false }
-        if linked || removable { Divider() }
+        if linked || route.removable { Divider() }
         if linked { Button("Unlink from \(model.task(task)?.key ?? "the Task")") { model.unlink(route, from: task) } }
-        switch route {
-        case .file(let id): Button("Delete") { model.deleteFile(id) }
-        case .artifact(let url): Button("Remove from HQ") { model.removeArtifact(url) }
-        default: EmptyView()
+        RemoveItem(route: route)
+    }
+}
+
+// MARK: Reminders
+
+/// A reminder's menu: its row's right-click and ⋯ in the reminders popover.
+struct ReminderMenu: View {
+    let notice: Notice
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let first = notice.links.lazy.compactMap(ModalRoute.init(key:)).first {
+            Button("Open") {
+                model.remindersShown = false
+                model.open(first)
+            }
         }
+        Button("Edit…") { model.reminderEditing = notice.id }
+        Divider()
+        Button("Done") { model.setDone(notice.id, true) }
+        Menu("Later") {
+            ForEach(ReminderTime.Preset.available(now: model.now), id: \.self) { preset in
+                Button(preset.title) { model.snooze(notice.id, until: ReminderTime.date(preset, now: model.now)) }
+            }
+        }
+        Divider()
+        Button("Copy") { Pasteboard.copy(notice.text) }
+        Divider()
+        Button("Delete") { model.removeNotice(notice.id) }
     }
 }
 
@@ -483,14 +535,14 @@ struct ArchivedMenu: View {
 
     var body: some View {
         ContextReader { context in
-            let story = model.archiveShown?.index.entry(id)?.root ?? id
-            if !context.inOwnWindow(.archivedTask(id)) { Button("Open") { model.open(.archivedTask(id), push: true) } }
-            Button("Open in Obsidian") { model.openInObsidian(model.vault?.archivedURL(id).path) }
+            let story = (model.archiveShown?.index ?? ArchiveStore.shared.current)?.entry(id)?.root ?? id
+            OpenItems(route: .archivedTask(id), own: context.inOwnWindow(.archivedTask(id)), push: true)
+            // A subtask goes back, and goes, with its story: the item names the story.
             Button(story == id ? "Unarchive" : "Unarchive T-\(story)") { model.unarchiveFromWindow(story) }
             Divider()
             Button("Copy") { model.copy([.archivedTask(id)]) }
             Divider()
-            Button("Delete") { model.deleteArchived(story) }
+            Button(story == id ? "Delete" : "Delete T-\(story)") { model.deleteArchived(story) }
         }
     }
 }
