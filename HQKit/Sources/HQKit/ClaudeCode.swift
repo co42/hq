@@ -1,25 +1,7 @@
-import Darwin
 import Foundation
 
-// Everything HQ reads of Claude Code's own files and processes. None of it is a contract (PLAN.md): each reader is best
-// effort, and a format that changes breaks only this file.
-
-/// What the readers share.
-enum ClaudeCode {
-    /// The last `bytes` of a file as text; nil when it can't be opened.
-    static func tail(_ path: String, bytes: Int) -> String? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
-        defer { try? handle.close() }
-        let size = (try? handle.seekToEnd()) ?? 0
-        try? handle.seek(toOffset: size > UInt64(bytes) ? size - UInt64(bytes) : 0)
-        return String(decoding: handle.readDataToEndOfFile(), as: UTF8.self)
-    }
-
-    /// A JSON file's top object; nil when it is missing or isn't one.
-    static func object(_ path: String) -> [String: Any]? {
-        FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-    }
-}
+// What HQ makes of Claude Code's own files and processes. None of it is a contract (PLAN.md): each parser is best
+// effort, and a format that changes breaks only this file. HQFiles reads them from the disk and the kernel.
 
 extension Date {
     /// `2026-11-04T16:20:00Z`, with or without fractional seconds.
@@ -32,86 +14,6 @@ extension Date {
     private static let isoFraction = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 }
 
-/// Where a Claude Code process runs, read from the kernel (no `ps`).
-public enum ClaudeProcess {
-    public struct Info: Sendable, Equatable {
-        public var pid: Int32
-        public var tty: String?
-        public var inGhostty: Bool
-    }
-
-    /// The Claude that runs this hook: `CLAUDE_PID`, else the nearest ancestor that is Claude.
-    public static func current(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> Info? {
-        let pid = environment["CLAUDE_PID"].flatMap(Int32.init) ?? ancestors(of: getpid()).first(where: isClaude)
-        guard let pid else { return nil }
-        return Info(pid: pid, tty: tty(of: pid),
-                    inGhostty: ancestors(of: pid).contains { path(of: $0)?.contains("/Ghostty.app/") == true })
-    }
-
-    /// True while `pid` is a running Claude: a pid that was reused by something else doesn't count.
-    public static func isRunningClaude(_ pid: Int32) -> Bool {
-        kill(pid, 0) == 0 && isClaude(pid)
-    }
-
-    /// Claude Code installs as `…/claude/versions/<version>`, or runs as `claude`.
-    static func isClaude(_ pid: Int32) -> Bool {
-        guard let path = path(of: pid) else { return false }
-        return path.contains("/claude/versions/") || (path as NSString).lastPathComponent == "claude"
-    }
-
-    /// Parents up to launchd. Through sysctl, as `ps` does: it also reads root's processes,
-    /// like the `login` between Ghostty and the shell.
-    static func ancestors(of pid: Int32) -> [Int32] {
-        var chain: [Int32] = []
-        var current = pid
-        while let parent = kernel(current)?.kp_eproc.e_ppid, parent > 1, chain.count < 32 {
-            chain.append(parent)
-            current = parent
-        }
-        return chain
-    }
-
-    /// True when a Claude runs on `tty`.
-    public static func runsClaude(tty: String) -> Bool {
-        pids(onTTY: tty).contains(where: isClaude)
-    }
-
-    /// The processes whose controlling terminal is `tty` ("/dev/ttys006").
-    static func pids(onTTY tty: String) -> [Int32] {
-        var device = stat()
-        guard stat(tty, &device) == 0 else { return [] }
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_TTY, Int32(device.st_rdev)]
-        var size = 0
-        guard sysctl(&mib, 4, nil, &size, nil, 0) == 0, size > 0 else { return [] }
-        let stride = MemoryLayout<kinfo_proc>.stride
-        var processes = [kinfo_proc](repeating: kinfo_proc(), count: size / stride + 8)
-        size = processes.count * stride
-        guard sysctl(&mib, 4, &processes, &size, nil, 0) == 0 else { return [] }
-        return processes.prefix(size / stride).map(\.kp_proc.p_pid)
-    }
-
-    public static func path(of pid: Int32) -> String? {
-        var buffer = [UInt8](repeating: 0, count: Int(MAXPATHLEN) * 4)
-        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
-        guard length > 0 else { return nil }
-        return String(decoding: buffer.prefix(Int(length)), as: UTF8.self)
-    }
-
-    static func tty(of pid: Int32) -> String? {
-        guard let device = kernel(pid)?.kp_eproc.e_tdev, device != -1,
-              let name = devname(device, mode_t(S_IFCHR)) else { return nil }
-        return "/dev/" + String(cString: name)
-    }
-
-    private static func kernel(_ pid: Int32) -> kinfo_proc? {
-        var info = kinfo_proc()
-        var size = MemoryLayout<kinfo_proc>.stride
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
-        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
-        return info
-    }
-}
-
 /// Claude Code's version: a running Claude's, from where its executable lives (`…/claude/versions/2.1.325`), and the
 /// installed one, from where `~/.local/bin/claude` points (T-454).
 public enum ClaudeVersion {
@@ -120,17 +22,6 @@ public enum ClaudeVersion {
         guard let range = path.range(of: "/claude/versions/") else { return nil }
         let version = path[range.upperBound...].split(separator: "/").first.map(String.init) ?? ""
         return version.first?.isNumber == true ? version : nil
-    }
-
-    /// The version a running Claude runs.
-    public static func running(_ pid: Int32) -> String? {
-        ClaudeProcess.path(of: pid).flatMap(inPath)
-    }
-
-    /// The version `claude` starts now: where its link points.
-    public static func installed(link: String = NSHomeDirectory() + "/.local/bin/claude") -> String? {
-        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: link) else { return nil }
-        return inPath(target)
     }
 
     /// `a` is older than `b`, number by number: 2.1.99 < 2.1.325.
@@ -180,16 +71,11 @@ public enum ClaudeModel {
         tokens < 1000 ? "\(tokens)" : "\(Int((Double(tokens) / 1000).rounded()))k"
     }
 
-    /// Claude Code's user settings, where its own model and effort are.
-    public static var settingsPath: String {
-        (ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] ?? NSHomeDirectory() + "/.claude") + "/settings.json"
-    }
-
-    /// Claude Code's own model and effort, what a session started without --model or --effort runs on.
-    public static func defaults(settings path: String) -> (model: String?, effort: String?) {
-        guard let object = ClaudeCode.object(path) else { return (nil, nil) }
-        let effort = (object["effortLevel"] as? String).flatMap { efforts.contains($0) ? $0 : nil }
-        return ((object["model"] as? String).flatMap { $0.isEmpty ? nil : $0 }, effort)
+    /// Claude Code's own model and effort, what a session started without --model or --effort runs on, from its settings.
+    public static func defaults(in settings: [String: Any]?) -> (model: String?, effort: String?) {
+        guard let settings else { return (nil, nil) }
+        let effort = (settings["effortLevel"] as? String).flatMap { efforts.contains($0) ? $0 : nil }
+        return ((settings["model"] as? String).flatMap { $0.isEmpty ? nil : $0 }, effort)
     }
 
     /// What the session's last reply ran on, and the tokens its context holds since.
@@ -210,11 +96,7 @@ public enum ClaudeModel {
 
     /// The last reply of the main thread in the end of a transcript: its model, its effort, and its input, cache and output
     /// tokens, which the next turn starts from. Nil when the tail has none.
-    public static func usage(_ path: String, tail: Int = 262_144) -> Usage? {
-        ClaudeCode.tail(path, bytes: tail).flatMap(usage(in:))
-    }
-
-    static func usage(in text: String) -> Usage? {
+    public static func usage(in text: String) -> Usage? {
         for line in text.split(separator: "\n").reversed() where line.contains("\"type\":\"assistant\"") {
             guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
                   object["type"] as? String == "assistant", object["isSidechain"] as? Bool != true,
@@ -234,17 +116,17 @@ public enum ClaudeModel {
 
 /// Claude Code's own record of a running Claude, `~/.claude/sessions/<pid>.json`.
 public enum ClaudeSessionFile {
-    /// The session the Claude of this record runs now, or nil when the record is missing or says nothing.
-    public static func sessionID(_ path: String) -> String? {
-        ClaudeCode.object(path)?["sessionId"] as? String
+    /// The session the Claude of this record runs now, or nil when the record says nothing.
+    public static func sessionID(in record: [String: Any]?) -> String? {
+        record?["sessionId"] as? String
     }
 
     /// What the Claude of `sessionID` says it does ("busy", "idle", "waiting", "shell"…) and since when, or nil when its record
     /// says nothing.
-    public static func status(_ path: String, sessionID: String) -> (status: String, since: Date)? {
-        guard let object = ClaudeCode.object(path), let status = object["status"] as? String,
-              let millis = (object["statusUpdatedAt"] as? NSNumber)?.doubleValue else { return nil }
-        if let id = object["sessionId"] as? String, id != sessionID { return nil }
+    public static func status(in record: [String: Any]?, sessionID: String) -> (status: String, since: Date)? {
+        guard let record, let status = record["status"] as? String,
+              let millis = (record["statusUpdatedAt"] as? NSNumber)?.doubleValue else { return nil }
+        if let id = record["sessionId"] as? String, id != sessionID { return nil }
         return (status, Date(timeIntervalSince1970: millis / 1000))
     }
 }
@@ -301,15 +183,15 @@ public struct BackgroundTasks: Equatable, Sendable {
 
     public var running: Int { launched.count { !ended.contains($0) } }
 
-    /// Reads what the transcript gained since the last read; a file that shrank is read again from its start.
-    public mutating func read(path: String) {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return }
-        defer { try? handle.close() }
-        let size = (try? handle.seekToEnd()) ?? 0
+    /// Where to read on in a transcript now `size` bytes long: from its start when it shrank (rewritten), nil when it
+    /// gained nothing since the last read.
+    public mutating func next(size: UInt64) -> UInt64? {
         if size < offset { self = BackgroundTasks() }
-        guard size > offset else { return }
-        try? handle.seek(toOffset: offset)
-        guard let data = try? handle.read(upToCount: Int(size - offset)) else { return }
+        return size > offset ? offset : nil
+    }
+
+    /// What the transcript holds from `offset` on: its whole lines are read, and the next read starts after them.
+    public mutating func take(_ data: Data) {
         offset += UInt64(read(data))
     }
 
@@ -369,11 +251,7 @@ public struct BackgroundTasks: Equatable, Sendable {
 /// When the user stopped the last turn (Esc, Ctrl+C), from the end of a transcript: its last message is Claude Code's
 /// "[Request interrupted by user…]". Nil when that line has no time: it can't tell an old interrupt from a new one.
 public enum TranscriptInterrupt {
-    public static func read(_ path: String, tail: Int = 32_768) -> Date? {
-        ClaudeCode.tail(path, bytes: tail).flatMap(read(in:))
-    }
-
-    static func read(in text: String) -> Date? {
+    public static func read(in text: String) -> Date? {
         for line in text.split(separator: "\n").reversed() where line.contains(#""type":"user""#) || line.contains(#""type":"assistant""#) {
             guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
                   let type = object["type"] as? String, type == "user" || type == "assistant" else { continue }
@@ -401,11 +279,7 @@ public enum TranscriptTitle {
     }
 
     /// The titles in the end of the transcript.
-    public static func read(_ path: String, tail: Int = 65_536) -> Titles {
-        ClaudeCode.tail(path, bytes: tail).map(read(in:)) ?? Titles()
-    }
-
-    static func read(in text: String) -> Titles {
+    public static func read(in text: String) -> Titles {
         var titles = Titles()
         for line in text.split(separator: "\n") where line.contains("-title\"") {
             guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
@@ -419,8 +293,7 @@ public enum TranscriptTitle {
     }
 
     /// The last /rename anywhere in the transcript, however long ago.
-    public static func lastRename(_ path: String) -> String? {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .alwaysMapped) else { return nil }
+    public static func lastRename(in data: Data) -> String? {
         let marker = Data("\"custom-title\"".utf8)
         var end = data.endIndex
         while let found = data.range(of: marker, options: .backwards, in: data.startIndex..<end) {

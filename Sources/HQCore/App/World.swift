@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import HQFiles
 import HQKit
 import ServiceManagement
 

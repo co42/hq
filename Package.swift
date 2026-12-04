@@ -3,6 +3,8 @@ import PackageDescription
 
 let isolated: [SwiftSetting] = [.defaultIsolation(MainActor.self)]
 let kit: Target.Dependency = .product(name: "HQKit", package: "HQKit")
+let kitTestSupport: Target.Dependency = .product(name: "HQKitTestSupport", package: "HQKit")
+let files: Target.Dependency = .product(name: "HQFiles", package: "HQKit")
 
 let package = Package(
     name: "HQ",
@@ -11,9 +13,9 @@ let package = Package(
     dependencies: [.package(path: "HQKit")],
     targets: [
         // The app: everything but its tests.
-        .target(name: "HQCore", dependencies: [kit], swiftSettings: isolated),
+        .target(name: "HQCore", dependencies: [kit, files], swiftSettings: isolated),
         // The self-test, the UI test, snapshots, the seed, perf runs and the galleries: in the test copy only.
-        .target(name: "HQTesting", dependencies: ["HQCore", kit], swiftSettings: isolated),
+        .target(name: "HQTesting", dependencies: ["HQCore", kit, files, kitTestSupport], swiftSettings: isolated),
         // The user's HQ (./build.sh), with no test code.
         .executableTarget(name: "HQ", dependencies: ["HQCore"], swiftSettings: isolated),
         // The test copy (./build.sh --dev): HQCore built with -enable-testing, and HQTesting.

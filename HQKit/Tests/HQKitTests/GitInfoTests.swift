@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import HQFiles
 @testable import HQKit
 
 @Test func gitInfoReadsBranchAndWorktree() throws {

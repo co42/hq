@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import HQFiles
 import HQKit
 
 /// What a session's files say, read off the main thread (T-683): its repository and branch, and its transcript's titles,
