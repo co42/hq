@@ -12,8 +12,7 @@ extension UITest {
         let route = ModalRoute.slack(url)
         let line = "Can you check the eu-west upload retries before Monday?"
         func copy(_ text: String?) {
-            SlackClipboard.testText = text
-            SlackClipboard.testChange += 1
+            RecordedWorld.clipboard(text)
         }
         func editor() -> NSTextView? { (ui.window.attachedSheet ?? ui.window).firstResponder as? NSTextView }
         func open(_ sheet: ModalRoute) async {
@@ -48,11 +47,11 @@ extension UITest {
         model.selectSection(nil)
         await ui.settle(0.5)
         if let added, let cell = ui.taskCell(added.id, make: false), let token = cell.links.windowPoint(of: route) {
-            let opened = model.slackLog.count
+            let opened = RecordedWorld.opened.count
             await ui.click(token)
             await ui.settle(0.4)
-            await check("a click on the Slack link opens it in Slack", model.slackLog.count == opened + 1 && model.slackLog.last == url
-                       && model.modal == nil, "\(model.slackLog)")
+            await check("a click on the Slack link opens it in Slack", RecordedWorld.opened.count == opened + 1 && RecordedWorld.opened.last == url
+                       && model.modal == nil, "\(RecordedWorld.opened)")
         } else {
             fail("a link on a task's card", "no link on the card")
         }

@@ -69,8 +69,6 @@ extension AppModel {
     static var quitWait: Duration = .seconds(3)
     /// How long after /exit a forced close waits for Claude's question before answering it.
     static var answerWait: Duration = .milliseconds(1500)
-    /// Whether a pid still runs Claude; a test copy fakes it.
-    static var claudeRuns: (Int32) -> Bool = { ClaudeProcess.isRunningClaude($0) }
 
     /// The background tasks a session's Claude runs, as its transcript says; nil for none.
     func runningBackgroundTasks(_ id: String) -> Int? {
@@ -91,7 +89,7 @@ extension AppModel {
     func afterExit(_ id: String, pid: Int32, tty: String, force: Bool, quietly: Bool, restart: Bool = false) {
         Task { [weak self] in
             try? await Task.sleep(for: force ? Self.answerWait : Self.quitWait)
-            guard let self, let item = session(id), item.pid == pid, Self.claudeRuns(pid) else { return }
+            guard let self, let item = session(id), item.pid == pid, world.claude.runs(pid) else { return }
             AppLog.write("\(id.prefix(8)) \(item.name): still running after /exit\(force ? ", answering 1" : quietly ? ", Esc" : ", asking")", to: "sessions.log")
             if force { return perform(.press(.text("1"), tty: tty)) }
             if quietly {
@@ -176,9 +174,9 @@ extension AppModel {
 
     /// A running session Ghostty doesn't have: whether it runs in the background, for its modal.
     func learnBackground(_ id: SessionItem.ID) {
-        guard let item = session(id), item.isRunning, !item.inGhostty, backgroundHandles[id] == nil, !Store.isOverridden else { return }
-        Task {
-            if let handle = await Task.detached(operation: { Self.backgroundHandle(of: id, pid: item.pid) }).value { backgroundHandles[id] = handle }
+        guard let item = session(id), item.isRunning, !item.inGhostty, backgroundHandles[id] == nil else { return }
+        world.claude.backgroundHandle(id, item.pid) { [weak self] handle in
+            if let handle { self?.backgroundHandles[id] = handle }
         }
     }
 

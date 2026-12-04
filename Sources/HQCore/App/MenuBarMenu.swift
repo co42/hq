@@ -91,9 +91,12 @@ extension AppModel {
     }
 
     /// Restart HQ (T-336): it quits, and a small shell opens it again once this process is gone (giving up after a minute,
-    /// should the quit be cancelled). Test runs only count it.
+    /// should the quit be cancelled).
     func restart() {
-        guard !Store.isOverridden else { return restarts += 1 }
+        world.restart()
+    }
+
+    static func relaunch() {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = ["-c", "for i in $(seq 300); do kill -0 \"$1\" 2>/dev/null || break; sleep 0.2; done; kill -0 \"$1\" 2>/dev/null || open \"$0\"",

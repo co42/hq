@@ -122,8 +122,6 @@ extension AppModel {
 
     /// Seconds a tab HQ opened has for its Claude to report.
     static var startDeadline: TimeInterval = Store.isOverridden ? 600 : 30
-    /// A test copy's answer to "does Claude run on its terminal?".
-    static var claudeRunsInTest = false
 
     /// The tab HQ opened for a session (its tty, nil when Ghostty didn't say) and what started it there, typed once more
     /// at the deadline; nil once typed again.
@@ -166,7 +164,7 @@ extension AppModel {
     private func judgeStart(_ id: SessionItem.ID, since: Date) async {
         guard session(id)?.awaitingStart == since, let watch = startWatches[id] else { return }
         let tty = watch.tty ?? ""
-        let runs = Store.isOverridden ? Self.claudeRunsInTest : await Task.detached { Self.claudeRuns(on: tty) }.value
+        let runs = await world.claude.runsOn(tty)
         guard var item = session(id), item.awaitingStart == since else { return }
         if !runs, let typing = watch.typing, !tty.isEmpty {
             if let other = sessions.first(where: { $0.id != id && $0.isRunning && $0.closedAt == nil && $0.tty == tty }) {

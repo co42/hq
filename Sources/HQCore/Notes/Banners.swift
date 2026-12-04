@@ -53,7 +53,7 @@ extension AppModel {
     // MARK: Banners
 
     /// A macOS banner with its sound for what needs the user (DESIGN.md §11, T-657), HQ in front or not; a session's
-    /// ping none while its terminal has the focus. Never in a test run: those keep it in `ghosttyLog`.
+    /// ping none while its terminal has the focus.
     func banner(_ row: Notice) {
         guard !projectFilter.isFiltering || projectFilter.shows(projectLookup.notice(row)) else {
             return AppLog.write("banner skipped: \(noticeLogName(row)): its project is hidden", to: "notices.log")
@@ -64,7 +64,7 @@ extension AppModel {
         }
         Task { [weak self] in
             guard let self else { return }
-            if await self.looksAtTerminal(tty) { return self.noBanner(banner.title, opens: banner.opens) }
+            if await self.looksAtTerminal(tty) { return self.noBanner(banner) }
             self.postBanner(banner, why: self.notLooking(tty))
         }
     }
@@ -122,15 +122,16 @@ extension AppModel {
             guard let self, let item = self.session(id), item.status.needsYou, item.status.since == since else { return }
             let banner = self.sessionBanner(item, id: "\(id)-\(since.timeIntervalSince1970)", body: item.reason ?? item.status.title)
             guard self.shows(item) else { return AppLog.write("banner skipped: \(item.name): its project is hidden", to: "notices.log") }
-            if await self.looksAtTerminal(item.tty) { return self.noBanner(banner.title, opens: banner.opens) }
+            if await self.looksAtTerminal(item.tty) { return self.noBanner(banner) }
             self.postBanner(banner, why: self.notLooking(item.tty))
         }
     }
 
-    /// A banner left out: its terminal has the focus. A test run keeps it in `ghosttyLog`.
-    private func noBanner(_ title: String, opens: String) {
-        AppLog.write("banner skipped: \(title) → \(opens): its terminal has the focus", to: "notices.log")
-        if Store.isOverridden { world.record("no banner \(title): its terminal has the focus") }
+    /// A banner left out: its terminal has the focus.
+    private func noBanner(_ banner: Banner) {
+        let why = "its terminal has the focus"
+        AppLog.write("banner skipped: \(banner.title) → \(banner.opens): \(why)", to: "notices.log")
+        world.leftOut(banner, why)
     }
 
     /// Why the user doesn't look at the terminal on `tty`, for notices.log.
@@ -150,18 +151,14 @@ extension AppModel {
         return await withCheckedContinuation { done in world.focusedTTY { done.resume(returning: $0) } } == tty
     }
 
-    /// The banners a test run posted, for the self-test.
-    static var bannersPosted: [Banner] = []
-
-    /// `why`: why it shows, in notices.log. Its picture goes as an attachment: macOS puts an app's icon on a banner's left,
-    /// and only a communication notification, which HQ's signing can't have, puts a sender's picture there (T-911).
+    /// `why`: why it shows, in notices.log.
     func postBanner(_ banner: Banner, why: String? = nil) {
-        let line = "\(banner.title) → \(banner.opens)\(why.map { ": \($0)" } ?? "")"
-        if Store.isOverridden {
-            Self.bannersPosted.append(banner)
-            AppLog.write("banner shown: \(line)", to: "notices.log")
-            return world.record("banner \(banner.title): \(banner.body) → \(banner.opens)")
-        }
+        world.post(banner, "\(banner.title) → \(banner.opens)\(why.map { ": \($0)" } ?? "")")
+    }
+
+    /// Posts a banner, `line` saying it in notices.log. Its picture goes as an attachment: macOS puts an app's icon on a
+    /// banner's left, and only a communication notification, which HQ's signing can't have, puts a sender's picture there.
+    static func notify(_ banner: Banner, line: String) {
         let center = UNUserNotificationCenter.current()
         let png = banner.picture?.png()
         Task {

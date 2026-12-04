@@ -2,7 +2,7 @@ import AppKit
 
 /// Where HQ keeps its data: ~/Library/Application Support/HQ/. APP_STORE moves it (tests, snapshots).
 enum Store {
-    static var isOverridden: Bool {
+    nonisolated static var isOverridden: Bool {
         !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
     }
 
@@ -53,7 +53,7 @@ enum Store {
         }
     }
 
-    static var url: URL {
+    nonisolated static var url: URL {
         if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
             return URL(fileURLWithPath: path)
         }
@@ -61,7 +61,7 @@ enum Store {
     }
 
     /// Where HQ keeps its files: Application Support, or beside a test store in /tmp.
-    static var directory: URL {
+    nonisolated static var directory: URL {
         if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
             let dir = URL(fileURLWithPath: path + ".d", isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
