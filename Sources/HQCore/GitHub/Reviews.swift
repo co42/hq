@@ -54,13 +54,10 @@ extension AppModel {
     /// A PR row's review status, "Dismissed" for one that waits but was dismissed.
     func reviewText(_ item: GitHubItem) -> String { standing(item).words }
 
-    /// Its window's line, "noor · retry-budget · Waiting for you": what its row says (T-1066); the window's title names it,
-    /// its checks' glyph follows (T-870).
+    /// Its window's line, "noor · retry-budget", before its row's pill (T-1066, T-1150); the window's title names it, its
+    /// checks' glyph follows (T-870).
     func prSummary(_ item: GitHubItem) -> String {
-        var parts = [item.author]
-        if let branch = item.headBranch { parts.append(branch) }
-        if item.kind == .pullRequest { parts.append(reviewText(item)) }
-        return parts.joined(separator: " · ")
+        [item.author, item.headBranch].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// The review's line in a PR's tooltip (`PRStanding.help`).

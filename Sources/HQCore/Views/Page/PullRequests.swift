@@ -381,7 +381,7 @@ struct PRRow: View, Equatable {
                     PRByline(item: item, on: on, narrow: narrow, task: task?.key, fold: fold)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                StatePill(text: standing.words, tone: Self.tone(standing.tone), seal: Self.seal(standing), sealAnchor: "seal:\(item.url)")
+                PRPill(standing: standing, sealAnchor: "seal:\(item.url)")
                     .help(details)
                     .frame(width: Metric.rowStatus, alignment: .trailing)
                     .uiTestAnchor("pill:\(item.url)")
@@ -412,8 +412,18 @@ struct PRRow: View, Equatable {
         .menuPicks()
         .uiTestAnchor("pr:\(item.number)")
     }
+}
 
-    /// The review's seal before the pill's words, as on the PR's chip (T-945): an open PR the user wrote or reviews.
+/// A PR's standing as its row shows it, and its window (DESIGN.md §6): the review's seal before the words, as on the PR's
+/// chip (T-945), for an open PR the user wrote or reviews.
+struct PRPill: View {
+    let standing: PRStanding
+    var sealAnchor = ""
+
+    var body: some View {
+        StatePill(text: standing.words, tone: Self.tone(standing.tone), seal: Self.seal(standing), sealAnchor: sealAnchor)
+    }
+
     private static func seal(_ standing: PRStanding) -> (icon: KitIcon, color: NSColor)? {
         guard standing.item.state == .open, standing.role != .other else { return nil }
         return PRMark.seal(standing.seal)
@@ -427,5 +437,4 @@ struct PRRow: View, Equatable {
         case .quiet: .quiet
         }
     }
-
 }
