@@ -204,11 +204,8 @@ public struct PublishedArtifact: Sendable, Hashable {
     /// claude.ai/artifact/…, claude.ai/code/artifact/…, claude.ai/public/artifacts/…
     nonisolated(unsafe) private static let link = #/https://claude\.ai/(?:[A-Za-z0-9_-]+/)*artifacts?/[A-Za-z0-9_-]+/#
 
-    /// The page's own title: an HTML `<title>`, or a Markdown file's first heading.
-    public static func title(ofPage path: String) -> String? {
-        guard let handle = FileHandle(forReadingAtPath: (path as NSString).expandingTildeInPath) else { return nil }
-        defer { try? handle.close() }
-        let text = String(decoding: (try? handle.read(upToCount: 65_536)) ?? Data(), as: UTF8.self)
+    /// The page's own title, from its first 64 KB: an HTML `<title>`, or a Markdown file's first heading.
+    public static func title(inPage text: String) -> String? {
         if let range = text.range(of: #"(?is)<title[^>]*>(.*?)</title>"#, options: .regularExpression) {
             let title = text[range].replacingOccurrences(of: #"(?is)</?title[^>]*>"#, with: "", options: .regularExpression)
                 .trimmingCharacters(in: .whitespacesAndNewlines)

@@ -1,4 +1,5 @@
 import Foundation
+import HQFiles
 import HQKit
 
 /// What no hook reports (PLAN.md §6): while a session works or waits on the user, Claude Code's own record of it is read

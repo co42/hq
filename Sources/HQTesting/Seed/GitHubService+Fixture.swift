@@ -1,5 +1,6 @@
 import Foundation
 import HQKit
+import HQKitTestSupport
 @testable import HQCore
 
 extension GitHubService {

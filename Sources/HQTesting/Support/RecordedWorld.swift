@@ -49,6 +49,10 @@ enum RecordedWorld {
         },
         windowPlace: (restore: { Store.moveToTestScreen($0) }, save: { _ in }),
         loginItem: { _ in },
+        installPlugin: { script in
+            log.append("install plugin \((script as NSString).lastPathComponent)")
+            return Shell.Result(status: 0, output: Data(), errors: Data())
+        },
         watchesMac: false,
         reopenWait: .milliseconds(300),
         pasteboard: NSPasteboard(name: NSPasteboard.Name("io.github.co42.hq.test.\(getpid())")),

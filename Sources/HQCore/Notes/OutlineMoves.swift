@@ -46,10 +46,10 @@ extension AppModel {
         let tasks = ids.compactMap { task($0) }
         guard !tasks.isEmpty else { return }
         if tasks.contains(where: { $0.status != .backlog }) {
-            for task in tasks where task.status != .backlog { changeTask(task.id, "Move to Backlog") { $0.status = .backlog; $0.done = nil } }
+            for task in tasks where task.status != .backlog { changeTask(task.id, "Move to Backlog") { $0.set(status: .backlog) } }
             reselectOnUndo(ids, "Move to Backlog")
         } else {
-            for task in tasks { changeTask(task.id, "Move Out of the Backlog") { $0.status = .todo } }
+            for task in tasks { changeTask(task.id, "Move Out of the Backlog") { $0.set(status: .todo) } }
         }
     }
 

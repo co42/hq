@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import HQFiles
 @testable import HQKit
 
 private func artifact(_ name: String = "PostToolUse", input: [String: Any]? = nil, response: Any? = nil) throws -> PublishedArtifact? {

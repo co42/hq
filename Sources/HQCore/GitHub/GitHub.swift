@@ -119,7 +119,7 @@ final class GitHubService {
         let notified = await threads
         if let signature { changeSignature = signature }
         guard moved || notified, !polling else { return }
-        NSLog("HQ: GitHub moved (%@): polling now", moved ? "pull requests" : "notifications")
+        AppLog.write("moved (\(moved ? "pull requests" : "notifications")): polling now", to: "github.log")
         poll()
     }
 
@@ -166,7 +166,7 @@ final class GitHubService {
                 return answers
             }
             limitedUntil = answers.compactMap(\.1).max()
-            if let limitedUntil { NSLog("HQ: GitHub's rate limit is nearly spent: next poll after %@", limitedUntil.formatted(.iso8601)) }
+            if let limitedUntil { AppLog.write("the rate limit is nearly spent: next poll after \(limitedUntil.formatted(.iso8601))", to: "github.log") }
             // Read and compared off the main thread; the cache is written there too.
             let cache = Self.cacheURL
             let (snapshot, changed, signature, points) = try await Task.detached {
@@ -179,7 +179,8 @@ final class GitHubService {
                 return (snapshot, changed, GitHubQuery.changeSignature(data), data.map(GitHubQuery.cost).reduce(0, +))
             }.value
             changeSignature = signature
-            NSLog("HQ: GitHub poll: %d points, %d KB, %.1f s", points, answers.map(\.0.count).reduce(0, +) / 1024, Date.now.timeIntervalSince(start))
+            let kilobytes = answers.map(\.0.count).reduce(0, +) / 1024
+            AppLog.write("poll: \(points) points, \(kilobytes) KB, \(String(format: "%.1f", Date.now.timeIntervalSince(start))) s", to: "github.log")
             failures = 0
             for url in linked { asked[url] = start }
             asked = asked.filter { left.contains($0.key) || linked.contains($0.key) }
@@ -196,7 +197,7 @@ final class GitHubService {
             failures += 1
         } catch {
             if case PollError.status(_, _, let until?) = error { limitedUntil = until }
-            NSLog("HQ: GitHub poll failed: %@", String(describing: error))
+            AppLog.write("poll failed: \(error)", to: "github.log")
             failures += 1
             if failures >= 3 { set(.githubFailing) }
         }
@@ -260,9 +261,9 @@ final class GitHubService {
                 if let until { limitedUntil = max(limitedUntil ?? until, until) }
                 let read = GitHubQuery.parseFailing(data, urls: urls)
                 failing.merge(read) { _, new in new }
-                NSLog("HQ: GitHub failing checks: %d PRs, %d read, %d points", urls.count, read.count, GitHubQuery.cost(data))
+                AppLog.write("failing checks: \(urls.count) PRs, \(read.count) read, \(GitHubQuery.cost(data)) points", to: "github.log")
             } catch {
-                NSLog("HQ: GitHub failing checks failed for %d PRs: %@", urls.count, String(describing: error))
+                AppLog.write("failing checks failed for \(urls.count) PRs: \(error)", to: "github.log")
             }
         }
         if failing != model.githubFailing { model.githubFailing = failing }
@@ -345,38 +346,21 @@ final class GitHubService {
             for candidate in ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"] where FileManager.default.isExecutableFile(atPath: candidate) {
                 return candidate
             }
-            let found = Self.run("/bin/zsh", ["-lc", "command -v gh"]).out.trimmingCharacters(in: .whitespacesAndNewlines)
-            return found.hasPrefix("/") ? found : nil
+            let found = Shell.run("/bin/zsh", ["-lc", "command -v gh"])
+            let gh = found.ok ? found.out.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+            return gh.hasPrefix("/") ? gh : nil
         }.value
         model?.setup.ghPath = path
         searched = true
     }
 
-    nonisolated private static func readToken(gh: String?) async -> String? {
+    private static func readToken(gh: String?) async -> String? {
         guard let gh else { return nil }
-        return await Task.detached {
-            let result = run(gh, ["auth", "token"])
-            let token = result.out.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard token.isEmpty || token.contains(" ") else { return token }
-            NSLog("HQ: gh auth token failed: %@", result.error.trimmingCharacters(in: .whitespacesAndNewlines))
-            return nil
-        }.value
-    }
-
-    /// The tool's output when it succeeds, and what it said on stderr.
-    nonisolated private static func run(_ tool: String, _ arguments: [String]) -> (out: String, error: String) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.arguments = arguments
-        let pipe = Pipe()
-        let errors = Pipe()
-        process.standardOutput = pipe
-        process.standardError = errors
-        do { try process.run() } catch { return ("", error.localizedDescription) }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        let said = errors.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return (process.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : "", String(decoding: said, as: UTF8.self))
+        let result = await Task.detached { Shell.run(gh, ["auth", "token"]) }.value
+        let token = result.ok ? result.out.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        guard token.isEmpty || token.contains(" ") else { return token }
+        AppLog.write("gh auth token failed: \(result.err.trimmingCharacters(in: .whitespacesAndNewlines))", to: "github.log")
+        return nil
     }
 
     // MARK: Cache

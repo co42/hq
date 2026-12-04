@@ -1,4 +1,5 @@
 import Foundation
+import HQFiles
 import HQKit
 
 /// A task's web link to an artifact HQ knows becomes the artifact's link to the task: one made before HQ knew it (T-1029).

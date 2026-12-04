@@ -189,12 +189,11 @@ enum MarkdownLine {
         if let cached = cache[source] { return cached }
         let parsed = (try? AttributedString(markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(source)
-        if cache.count > 500 { cache.removeAll() }
         cache[source] = parsed
         return parsed
     }
 
-    private static var cache: [String: AttributedString] = [:]
+    private static var cache = CappedCache<String, AttributedString>(limit: 500)
 }
 
 /// Markdown on a raised card (T-470): a note's with room around its text, a task's description at its column's. Editing, it

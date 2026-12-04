@@ -51,10 +51,13 @@ enum AppLog {
             TestResults.log(name, line)
             return print("  log \(name): \(line)")
         }
-        let file = URL.libraryDirectory.appending(path: "Logs/HQ/\(name)")
+        let file = folder.appending(path: name)
         let now = Date.now
         queue.async { record(line, at: now, in: file) }
     }
+
+    /// ~/Library/Logs/HQ, where every log is.
+    nonisolated static let folder = URL.libraryDirectory.appending(path: "Logs/HQ", directoryHint: .isDirectory)
 
     /// A log past this many bytes keeps its newest half (T-512: one line repeated filled 26 MB in a day).
     nonisolated static let cap = 1_000_000

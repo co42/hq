@@ -1,4 +1,5 @@
 import AppKit
+import HQFiles
 import HQKit
 
 /// What HQ does in a session's terminal. Every Ghostty call a session makes is one of these, through `AppModel.perform`.

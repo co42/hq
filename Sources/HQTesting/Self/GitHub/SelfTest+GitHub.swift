@@ -1,5 +1,6 @@
 import AppKit
 import HQKit
+import HQKitTestSupport
 @testable import HQCore
 
 extension SelfTest {
