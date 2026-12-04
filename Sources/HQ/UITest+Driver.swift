@@ -79,17 +79,15 @@ final class Stall {
     /// While a measure runs: the model's clock skips its tick, which refreshes every row (T-993).
     static private(set) var measuring = false
 
-    /// A budget in ms, held on a release build run alone; a debug build (check.sh --fast) has half again, and so has a
-    /// run beside the snapshots and the self-test (check.sh sets UITEST_BESIDE), which share its CPU.
+    /// A budget in ms, held on a release build run alone; a debug build (check.sh --fast) has half again, and a run
+    /// beside others the slowdown its waits get (UITEST_SLOWDOWN), as they share its CPU.
     static func budget(_ ms: Int) -> Int {
-        var factor = besideFactor
+        var factor = Driver.slowdown
         #if DEBUG
         factor *= 1.5
         #endif
         return Int(Double(ms) * factor)
     }
-
-    static let besideFactor = ProcessInfo.processInfo.environment["UITEST_BESIDE"] == "1" ? 1.5 : 1
 
     /// A budget in millions of the main thread's instructions, held on a release build whatever runs beside it; a debug
     /// build (check.sh --fast) runs up to five times as many for the same step (1 to 4.8 measured, 2026-12-03).

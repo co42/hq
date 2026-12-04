@@ -5,15 +5,13 @@
 # Usage: tools/check.sh                 everything, on the release build HQ ships: 2 minutes at most, or it fails
 #        tools/check.sh --fast          the same on a debug build: seconds to build after an edit, while working
 #        tools/check.sh --release       everything, the perf budgets, then the stamp ./build.sh asks for
-#        CHECK_SKIP=uitest,snap tools/check.sh
 #        UITEST_ONLY=outlineKeys APP_SNAPSHOT_PAGES=cockpit tools/check.sh --fast
 # A failed build stops the run; any other failure is reported and the run goes on. Exit code 1 when any failed.
 set -u
 # Background jobs at full priority: zsh nices them, and macOS then keeps them on the efficiency cores.
 setopt no_bg_nice
 here=${0:A:h:h}
-# CHECK_LOGS: another folder for the logs, for tools/check-flow.sh's run of the gate itself.
-logs=${CHECK_LOGS:-/tmp/HQ-check}
+logs=/tmp/HQ-check
 # The machine to itself: it waits for the test runs and builds going on, and they wait for it (tools/lock.zsh).
 source $here/tools/lib.zsh
 asked=$SECONDS
@@ -21,7 +19,6 @@ test_lock exclusive "tools/check.sh${*:+ $*}"
 waited=$(( SECONDS - asked ))
 rm -rf $logs && mkdir -p $logs
 touch $logs/started
-skip=",${CHECK_SKIP:-},"
 mode=default
 [[ " $* " == *" --fast "* ]] && mode=fast
 [[ " $* " == *" --release "* ]] && mode=release
@@ -48,9 +45,6 @@ trap 'kill $sampler 2>/dev/null' EXIT
 step() {
   local name=$1; shift
   order+=($name)
-  if [[ $skip == *",$name,"* ]]; then print "SKIP  $name" >| $logs/$name.result; return 0; fi
-  # CHECK_FAIL=snap: that step fails at once, for tools/check-flow.sh.
-  [[ ",${CHECK_FAIL:-}," == *",$name,"* ]] && set -- false
   {
     local start=$SECONDS
     # A tool that runs test copies gathers their results into HQ_RESULTS.
@@ -64,32 +58,45 @@ step() {
 }
 # The steps started, not the sampler: with none, a bare `wait` would wait for the sampler for ever (T-1042).
 collect() { (( ${#running} )) && wait $running; running=() }
-verdict() { [[ -f $logs/$1.result ]] && grep -q "^PASS\|^SKIP" $logs/$1.result }
+verdict() { grep -q "^PASS" $logs/$1.result 2>/dev/null }
 
 cd $here
 build=(./build.sh --dev)
 [[ $mode == fast ]] && build+=(--debug)
 # The tree as built and checked: the stamp is for it, not for an edit made during the run.
 tools/stamp.sh hash >| $logs/hash
+# An incremental build leaves a file that only names a type on its old layout when one of its stored members or cases
+# comes or goes (T-1079). Such a change since the sources of the gate's last build, or no record of them, builds the app's
+# module from scratch: its objects go, and the run says why.
+scratch=${HQ_BUILD_DIR:-$HOME/Library/Developer/HQ/$( [[ $mode == fast ]] && print build || print gate-build )}
+objects=$scratch/arm64-apple-macosx/$( [[ $mode == fast ]] && print debug || print release )/HQ.build
+built=$scratch/gate-sources
+cp -cR Sources/HQ $logs/sources
+if [[ -d $built ]]; then changed=(${(f)"$(tools/stored-changed.pl $built $logs/sources)"}); else changed=("no record of the sources it last built"); fi
+if (( ${#changed} )); then
+  print "CLEAN build of the app's module, since its last build: ${(j:, :)changed[1,6]}$( (( ${#changed} > 6 )) && print -n ", and $(( ${#changed} - 6 )) more")"
+  rm -f $objects/*.o(N)
+fi
 step build $build
 step unit nice -n 10 swift test --package-path HQKit --scratch-path ~/Library/Developer/HQ/kit-build
 step lint tools/lint.pl
-step flow tools/check-flow.sh
 collect
 if ! verdict build; then
   cat $logs/build.result; tail -20 $logs/build.log; exit 1
 fi
+# The sources this build compiled, for the next run to compare.
+rm -rf $built && cp -cR $logs/sources $built
 # docs-lint reads `hq help` from the test copy the build just installed.
 step docs-lint tools/docs-lint.sh
 step selftest tools/selftest.sh
-# Beside the self-test and the snapshots, the UI test's timing budgets get half again (UITEST_BESIDE).
-step uitest env UITEST_BESIDE=1 tools/uitest.sh
-step snap env SNAP_ORDER=1 tools/snap.sh
+# Its shards side by side, beside the self-test and the snapshots: their waits and clock bounds get half again (uitest.sh).
+step uitest tools/uitest.sh
+# The order pass (each page after the page before it, in one pass) at release only; every run checks each page's leaks.
+step snap env SNAP_ORDER=$( [[ $mode == release ]] && print 1 ) tools/snap.sh
 # The perf budgets measure the CPU of a test copy at rest: its own, so the runs beside it change it little.
 [[ $mode == release ]] && step perf tools/perf.sh --check
 collect
-# The layout of this run's snapshots, in SNAP_DIR: skipped with them, never judged on an older run's.
-[[ $skip == *",snap,"* ]] && skip+="layout,"
+# The layout of this run's snapshots, in SNAP_DIR: never judged on an older run's.
 verdict snap && step layout zsh -c 'tools/shots.sh layout ${SNAP_DIR:-/tmp/HQ-shots}/*-layout.json'
 collect
 
@@ -98,7 +105,7 @@ kill $sampler 2>/dev/null
 times >| $logs/times
 print -l $order >| $logs/order
 full=0
-[[ -z ${UITEST_ONLY:-}${APP_SNAPSHOT_PAGES:-} && $skip == ",," ]] && full=1
+[[ -z ${UITEST_ONLY:-}${APP_SNAPSHOT_PAGES:-} ]] && full=1
 print -l "mode=$mode" "elapsed=$(( SECONDS - started ))" "waited=$waited" "full=$full" "copy=${(q)copy}" >| $logs/run
 tools/gate-report.sh $logs
 failed=$?

@@ -23,7 +23,8 @@ fi
 # Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh).
 test_lock shared "tools/uitest.sh${UITEST_RUN:+ UITEST_RUN=$UITEST_RUN}${UITEST_ONLY:+ UITEST_ONLY=$UITEST_ONLY}"
 
-# One test copy: its store, vault and log (/tmp/HQ-<run>.*), the groups it runs (or all but some), a slowdown for its waits.
+# One test copy: its store, vault and log (/tmp/HQ-<run>.*), the groups it runs (or all but some), and how much longer
+# its waits and clock bounds may take.
 one() {
   local run=$1 only=$2 except=$3 slowdown=$4
   local store=/tmp/HQ-$run.store vault=/tmp/HQ-$run-vault log=/tmp/HQ-$run.log
@@ -39,20 +40,19 @@ one() {
   [[ ${HQ_FOREGROUND:-0} == 1 ]] || flags=(-g $flags)
   $tools/watchdog.sh $log $store 45 open $flags $app --env APP_STORE=$store --env HQ_VAULT=$vault --env UITEST_VERBOSE=${UITEST_VERBOSE:-0} \
     --env HQ_FOREGROUND=${HQ_FOREGROUND:-0} --env HQ_ONE_SCREEN=${HQ_ONE_SCREEN:-0} --env UITEST_ONLY=$only --env UITEST_EXCEPT=$except --env UITEST_SLOWDOWN=$slowdown \
-    --env UITEST_TIMES=${UITEST_TIMES:-0} --env UITEST_BESIDE=${UITEST_BESIDE:-0} --env HQ_MOTION=${HQ_MOTION:-0} $slow --stdout $log --stderr $log --args --uitest -ApplePersistenceIgnoreState YES
+    --env UITEST_TIMES=${UITEST_TIMES:-0} --env HQ_MOTION=${HQ_MOTION:-0} $slow --stdout $log --stderr $log --args --uitest -ApplePersistenceIgnoreState YES
 }
 
 if [[ -n ${UITEST_ONLY:-} || ${UITEST_SHARDS:-6} == 1 || ${HQ_FOREGROUND:-0} == 1 ]]; then
   # UITEST_RUN=name: its own store, vault and log (/tmp/HQ-<name>.*), to run beside another.
   run=${UITEST_RUN:-ui}
-  # UITEST_REPEAT=5: that many runs in a row, each beside busy loops on half the cores, with the gate's slowdown and clock
-  # bounds, to the first failure: how a new or changed check shows it holds under load before it merges (ITERATION.md).
+  # UITEST_REPEAT=5: that many runs in a row, each beside busy loops on half the cores, with the shards' slowdown of waits
+  # and clock bounds, to the first failure: how a new or changed check shows it holds under load before it merges (ITERATION.md).
   repeat=${UITEST_REPEAT:-1} slowdown=1
   if (( repeat > 1 )); then
     typeset -a load
     for _ in {1..$(( $(sysctl -n hw.ncpu) / 2 ))}; do yes >/dev/null & load+=($!); done
     trap 'kill $load 2>/dev/null' EXIT
-    export UITEST_BESIDE=1
     slowdown=1.5
   fi
   for i in {1..$repeat}; do
@@ -63,66 +63,43 @@ if [[ -n ${UITEST_ONLY:-} || ${UITEST_SHARDS:-6} == 1 || ${HQ_FOREGROUND:-0} == 
       results_verdict UITEST /tmp/HQ-$run.results.tsv
       exit $?
     fi
+    # Each run's results kept (/tmp/HQ-<run>.results-<i>.tsv), its skips and failures printed with it.
+    cp /tmp/HQ-$run.results.tsv /tmp/HQ-$run.results-$i.tsv
     if ! verdict=$(results_verdict UITEST /tmp/HQ-$run.results.tsv); then
       cat /tmp/HQ-$run.log
       print "$verdict in run $i of $repeat under load (load average $(sysctl -n vm.loadavg | awk '{print $2}'))"
       exit 1
     fi
     print "run $i of $repeat: $verdict"
+    awk -F'\t' '$1 == "SKIP" || $1 == "FAIL" { print "  " $1 " " $2 ($3 == "" ? "" : ": " $3) }' /tmp/HQ-$run.results.tsv
   done
   print "UITEST PASS $repeat runs in a row under load"
   exit 0
 fi
 
 # Every group in shards of about the same length, side by side: a timing check judges the work, which they don't change
-# (T-993). The last shard takes every group the others don't name, new ones included.
-shards=(
-  outlineKeys,grid,modal,menuBar,singleSessionFace,prFaces
-  storyFlow,typingKeepsRows,pageSelection,lateChecks
-  slackLinks,rowControls,foldedParentOpens,outlineDrops,sessionDrags
-  pageFixes,taskLinks,copyAndRemind,severalTasks
-  performance,archiveWindow,headerHandOvers,outlineHeight
-)
-# With the group times of the last green run (check.sh saves them), the groups are packed longest first, each into the
-# shard with the least time so far (T-711). hoverPlates' drag never ends in a test copy and holds back alerts: it and
-# the groups after it run in the last shard, where new groups land too. Pairs kept apart, "last" for that shard:
-# severalTasks and storyFlow run after hoverPlates in it; groups after storyFlow find rows outside their outline under load
-# (T-807); sessionDrags after markdownEditing, and severalTasks after sessionDrags, find the menu bar not yet redrawn (T-825).
-apart=(severalTasks:last storyFlow:last storyFlow:severalTasks markdownEditing:sessionDrags sessionDrags:severalTasks)
+# (T-993). The groups are UITest.swift's, each at its time in the last green run (check.sh saves them) or a second, packed
+# longest first, each into the shard with the least time so far (T-711); the last shard also runs any group not found
+# here.
 times=$HOME/Library/Developer/HQ/uitest-times
 count=${UITEST_SHARDS:-6}
-last=(hoverPlates pointerPlates textInView)
 typeset -A cost
-# Without the last run's times, the groups above at one second each, packed into UITEST_SHARDS when it asks another count.
-if [[ -s $times ]]; then while read -r name secs; do cost[$name]=$secs; done < $times
-elif (( count != ${#shards} + 1 )); then for name in ${(s:,:)${(j:,:)shards}}; do cost[$name]=1; done; fi
-(( count == 1 )) && shards=()
-if (( ${#cost} )) && (( count > 1 )); then
-  # Whether group $1 may join shard $2.
-  fits() {
-    local pair other
-    for pair in $apart; do
-      if [[ $1 == ${pair%%:*} ]]; then other=${pair##*:}; elif [[ $1 == ${pair##*:} ]]; then other=${pair%%:*}; else continue; fi
-      [[ $other == last ]] && (( $2 == count )) && return 1
-      [[ ",${bins[$2]}," == *",$other,"* ]] && return 1
-    done
-    return 0
-  }
+for name in ${(f)"$(grep -oE '\("[a-zA-Z]+", [a-zA-Z]+\)' $tools/../Sources/HQ/UITest.swift | cut -d'"' -f2)"}; do cost[$name]=1; done
+[[ -s $times ]] && while read -r name secs; do (( ${+cost[$name]} )) && cost[$name]=$secs; done < $times
+typeset -a shards
+if (( count > 1 )); then
   typeset -a bins loads
   for i in {1..$count}; do bins[$i]=""; loads[$i]=0; done
-  for name in $last; do loads[$count]=$(( loads[count] + ${cost[$name]:-0} )); done
   for name in ${(f)"$(for k v in ${(kv)cost}; do print -r -- "$v $k"; done | sort -rn | awk '{print $2}')"}; do
-    (( ${last[(Ie)$name]} )) && continue
     best=0
     for i in {1..$count}; do
-      fits $name $i || continue
       (( best == 0 || loads[i] < loads[best] )) && best=$i
     done
     bins[$best]+="${bins[$best]:+,}$name"
     loads[$best]=$(( loads[best] + cost[$name] ))
   done
   shards=(${bins[1,count-1]})
-  for i in {1..$count}; do printf 'SHARD %d %.1fs %s\n' $i $loads[$i] "${bins[$i]}$( (( i == count )) && print -n " + ${(j:,:)last}, and new groups")"; done
+  for i in {1..$count}; do printf 'SHARD %d %.1fs %s\n' $i $loads[$i] "${bins[$i]}$( (( i == count )) && print -n ", and any group not found")"; done
 fi
 # UITEST_RUN=name: the copies' stores, vaults and logs are /tmp/HQ-<name>-<n>.*, to run beside another run.
 prefix=${UITEST_RUN:-ui}

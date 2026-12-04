@@ -832,3 +832,8 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | `build.sh --open` | nothing: the user restarts HQ (CLAUDE.md) |
 | `tools/check-layout.swift` | tools/shots.sh layout |
 | `tools/snap-order.swift` | tools/shots.sh order |
+| `check-flow.sh` | nothing: the gate's summary is tools/gate-report.sh's, from its logs folder |
+| `CHECK_SKIP` | UITEST_ONLY, APP_SNAPSHOT_PAGES, or the step's own tool |
+| `CHECK_FAIL` | nothing |
+| `CHECK_LOGS` | nothing: the gate's logs are in /tmp/HQ-check |
+| `UITEST_BESIDE` | UITEST_SLOWDOWN, which scales waits and clock bounds |
