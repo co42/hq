@@ -2,7 +2,7 @@ import Testing
 @testable import HQKit
 
 struct LineCutTests {
-    let long = "Julien in #registry-incidents: Heads-up on the eu-west upload retries: the canary went red again overnight after the S3 client bump, every multipart complete above 5 GB retried three times"
+    let long = "Noor in #registry-incidents: Heads-up on the eu-west upload retries: the canary went red again overnight after the S3 client bump, every multipart complete above 5 GB retried three times"
 
     @Test func shortTextStaysWhole() {
         #expect(LineCut.line("Retry budget canary") == "Retry budget canary")
