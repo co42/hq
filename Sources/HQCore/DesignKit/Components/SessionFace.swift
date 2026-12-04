@@ -130,7 +130,7 @@ struct EmptyFaceSlot: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * FaceArt.corner, style: .continuous)
-            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+            .strokeBorder(style: StrokeStyle(lineWidth: Metric.hairline, dash: [2, 2]))
             .foregroundStyle(.tertiary)
             .frame(width: size, height: size)
             .help("No session on it")

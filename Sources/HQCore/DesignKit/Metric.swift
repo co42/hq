@@ -105,6 +105,8 @@ nonisolated enum Metric {
     static var faceCard: CGFloat { 44 * Zoom.factor }
     /// A face in a row, and the outline's column for faces: the face cell places itself at a card's end.
     static var faceRow: CGFloat { 22 * Zoom.factor }
+    /// A face in a list window's row: Closed Sessions', a task's On it, a session's team.
+    static var faceListRow: CGFloat { faceRow + Space.xs }
     /// A selected card's ring, as a session card's.
     static var selectionRing: CGFloat { 2 * Zoom.factor }
     /// A selected card the focus isn't on, among several: half the selection ring (2026-11-20, T-708).
@@ -157,6 +159,8 @@ nonisolated enum Metric {
     static var cardEndControl: CGFloat { 20 * Zoom.factor }
     /// A list's header row: its title line and 12 pt to its card.
     static var outlineHeader: CGFloat { 44 * Zoom.factor }
+    /// A list's header alone, with no card under it.
+    static var outlineHeaderBar: CGFloat { outlineHeader - Space.md }
     /// Above the Backlog's header: the space between sections.
     static var outlineQuick: CGFloat { 36 * Zoom.factor }
     /// The dashes of the new task's card edge.
@@ -203,6 +207,10 @@ nonisolated enum Metric {
     static var projectsList: CGFloat { 416 * Zoom.factor }
     /// A linked task's chip in a pull request's header, before it truncates.
     static var linkedTaskMax: CGFloat { 240 * Zoom.factor }
+    /// A row's quiet detail in a window, before it truncates: a session's state under a task.
+    static var rowDetailMax: CGFloat { 240 * Zoom.factor }
+    /// Back's title in a window's header, before it truncates.
+    static var backTitleMax: CGFloat { 220 * Zoom.factor }
     /// The field + opens after a list of tags.
     static var tagField: CGFloat { 140 * Zoom.factor }
     // Sheets and Settings grow with the zoom, as what they hold does (T-446, T-448).
@@ -270,6 +278,14 @@ nonisolated enum Metric {
     /// Labels in the task modal's property grid.
     static var propertyLabel: CGFloat { 72 * Zoom.factor }
     static var boxRow: CGFloat { 32 * Zoom.factor }
+    /// A row in a list window: Closed Sessions', a session's team, the Files card's foot.
+    static var listRow: CGFloat { boxRow + Space.xs }
+    /// A question's header column in the answer form's summary.
+    static var answerLabel: CGFloat { boxRow * 3 }
+    /// A line a hairline wide: a tile's rim, a card's sheen, a dashed outline.
+    static let hairline: CGFloat = 1
+    /// A task's glyph beside a window's title, up to the title's size.
+    static let pageGlyphScale: CGFloat = 1.25
     /// A markdown editor in a row grows with its text up to this, then scrolls.
     static var editorMaximum: CGFloat { 480 * Zoom.factor }
     static var messageEditor: CGFloat { 200 * Zoom.factor }

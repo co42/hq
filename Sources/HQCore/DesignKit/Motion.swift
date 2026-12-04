@@ -40,6 +40,8 @@ enum Motion {
     static let disabledOpacity: CGFloat = 0.45
     /// "Copied" on what a click copied (Copy Link, a task's key), in seconds.
     static let copiedSeconds: TimeInterval = 1.5
+    /// How long a closed window's sheet takes to leave, before its host stops drawing it.
+    static let sheetOutSeconds: TimeInterval = 0.6
 
     /// Runs AppKit row and item changes with no animation when `still` asks for it (HQ ignores Reduce Motion, DESIGN.md §12).
     @MainActor static func appKit(still: Bool = false, _ changes: () -> Void) {

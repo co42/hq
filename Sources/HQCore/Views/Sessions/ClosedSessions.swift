@@ -30,7 +30,7 @@ struct ClosedSessionsModal: View {
                                 .uiTestAnchor("reopen-all")
                         }
                         .padding(.horizontal, Space.md)
-                        .frame(height: Metric.boxRow + Space.xs)
+                        .frame(height: Metric.listRow)
                     }
                 }
             }
@@ -100,7 +100,7 @@ struct ClosedSessionsModal: View {
     private func row(_ session: SessionItem, depth: Int) -> some View {
         let state = session.closedAt.map { "Closed " + model.ago($0) } ?? session.stateWords
         return HStack(spacing: Space.sm) {
-            SessionFace(session, size: Metric.faceRow + Space.xs)
+            SessionFace(session, size: Metric.faceListRow)
             Button { model.open(.session(session.id), push: true) } label: {
                 HStack(spacing: Space.sm) {
                     Text(session.name).lineLimit(1)
@@ -124,7 +124,7 @@ struct ClosedSessionsModal: View {
         .kitType(.title)
         .padding(.leading, Space.md + Metric.subtaskIndent * CGFloat(depth))
         .padding(.trailing, Space.md)
-        .frame(height: Metric.boxRow + Space.xs)
+        .frame(height: Metric.listRow)
         .uiTestAnchor("closed:\(session.id)")
     }
 }

@@ -291,7 +291,7 @@ private struct TeamRows: View {
             ForEach(rows, id: \.session.id) { row in
                 let session = row.session
                 HStack(spacing: Space.sm) {
-                    SessionFace(session, size: Metric.faceRow + Space.xs)
+                    SessionFace(session, size: Metric.faceListRow)
                     Text(session.name).kitType(.title).lineLimit(1)
                     if let role = model.role(named: session.role) { RoleChip(role: role) }
                     Spacer(minLength: Space.sm)
@@ -299,7 +299,7 @@ private struct TeamRows: View {
                 }
                 .padding(.leading, Space.sm + Metric.subtaskIndent * CGFloat(row.depth - 1))
                 .padding(.trailing, Space.sm)
-                .frame(height: Metric.boxRow + Space.xs)
+                .frame(height: Metric.listRow)
                 .selectOpen(.session(session.id), push: true)
                 .uiTestAnchor("team-row:\(session.id)")
             }

@@ -255,7 +255,7 @@ struct ArchivedTaskView: View {
                 TaskPageTop(key: entry.key, parent: entry.parent.flatMap { index?.entry($0) }.map { parent in
                     TaskPageTop.Parent(key: parent.key, title: parent.title) { model.open(.archivedTask(parent.id), push: true) }
                 }) {
-                    TaskGlyph(status: entry.status).scaleEffect(1.25)
+                    TaskGlyph(status: entry.status).scaleEffect(Metric.pageGlyphScale)
                 } title: {
                     Text(entry.title).kitType(.pageTitle).textSelection(.enabled)
                 }

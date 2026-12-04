@@ -83,7 +83,7 @@ struct TasksSection: View {
         ZStack(alignment: .top) {
             TaskOutline(width: width)
             OutlineHeader()
-                .frame(height: Metric.outlineHeader - Space.md)
+                .frame(height: Metric.outlineHeaderBar)
         }
         .frame(width: width)
     }

@@ -138,7 +138,7 @@ extension TaskOutlineView {
             return (convert(cell.bounds, from: cell), rep)
         }
         let id = coordinator?.task(atRow: row)
-        let radius = id.flatMap { coordinator?.isBig($0) } == true ? Radius.row + 4 : Radius.row
+        let radius = id.flatMap { coordinator?.isBig($0) } == true ? Radius.storyCard : Radius.row
         let appearance = effectiveAppearance
         return NSImage(size: card.size, flipped: true) { bounds in
             appearance.performAsCurrentDrawingAppearance {

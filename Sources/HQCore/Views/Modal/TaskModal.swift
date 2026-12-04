@@ -154,7 +154,7 @@ private struct NewSubtaskCard: View {
             if typing {
                 shape.strokeBorder(Ink.accent, lineWidth: Metric.selectionRing)
             } else {
-                shape.strokeBorder(Ink.newCardLine, style: StrokeStyle(lineWidth: 1, dash: Metric.newCardDash))
+                shape.strokeBorder(Ink.newCardLine, style: StrokeStyle(lineWidth: Metric.hairline, dash: Metric.newCardDash))
             }
         }
         .contentShape(shape)
@@ -239,7 +239,7 @@ private struct StatusButton: View {
         Menu {
             StatusChoices(current: [status]) { model.setStatus(id, $0) }
         } label: {
-            TaskGlyph(status: status).scaleEffect(1.25)
+            TaskGlyph(status: status).scaleEffect(Metric.pageGlyphScale)
         } primaryAction: {
             model.nextStatus([id])
         }
@@ -387,7 +387,7 @@ struct SessionChip: View {
     var body: some View {
         HStack(spacing: Space.sm) {
             HStack(spacing: Space.sm) {
-                    SessionFace(session, size: Metric.faceRow + Space.xs)
+                    SessionFace(session, size: Metric.faceListRow)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(session.name).kitType(.titleStrong).lineLimit(1)
                         Text(session.reason ?? session.status.title)
@@ -395,7 +395,7 @@ struct SessionChip: View {
                             .foregroundStyle(session.status.needsYou ? AnyShapeStyle(session.status.state == .failed ? Ink.danger.text.color : Ink.attention.text.color) : AnyShapeStyle(.secondary))
                             .lineLimit(1)
                     }
-                    .frame(maxWidth: 240, alignment: .leading)
+                    .frame(maxWidth: Metric.rowDetailMax, alignment: .leading)
                 }
             .selectOpen(.session(session.id), push: true)
             if let unlink {
