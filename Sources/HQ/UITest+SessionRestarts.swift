@@ -51,33 +51,7 @@ extension UITest {
         await check("Rename… is on at its prompt, off while it works (T-905)", idleRename?.isEnabled == true && busyRename?.isEnabled == false,
                     "\(String(describing: idleRename?.isEnabled)) \(String(describing: busyRename?.isEnabled))")
         if let renameMenu = menu(idle), let index = renameMenu.items.firstIndex(where: { $0.title == "Rename…" }) { renameMenu.performActionForItem(at: index) }
-        await ui.until(3) { (ui.window.attachedSheet?.firstResponder as? NSTextView)?.string == "Restart idle" }
-        let field = ui.window.attachedSheet?.firstResponder as? NSTextView
-        await check("it opens the session's window with its name in a field, the keyboard in it", model.modal == .session(idle)
-                    && ui.anchor("session-name-field") != nil && field?.string == "Restart idle", String(describing: model.modal))
-        let renaming = model.ghosttyLog.count
-        field?.selectAll(nil)
-        field?.insertText("Restart renamed", replacementRange: NSRange(location: NSNotFound, length: 0))
-        field?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
-        await ui.until(2) { model.ghosttyLog.count > renaming }
-        await check("Return types /rename in its terminal, its input emptied first, and the window shows the name",
-                    model.ghosttyLog.dropFirst(renaming) == ["clear the input, then type /rename Restart renamed in /dev/ttys901"]
-                    && model.session(idle)?.name == "Restart renamed" && model.renamingSession == nil,
-                    "\(model.ghosttyLog.dropFirst(renaming)) \(model.session(idle)?.name ?? "-")")
-        // Escape drops the name typed, through the app as a real key; the window stays (T-535). The first field gone and the
-        // new one holding the keyboard before anything is typed.
-        await ui.until(2) { ui.anchorFrame("session-name-field") == nil }
-        model.renamingSession = idle
-        await ui.until(3) { ui.anchorFrame("session-name-field") != nil && (ui.window.attachedSheet?.firstResponder as? NSTextView)?.string == "Restart renamed" }
-        await ui.settle(0.3)
-        await check("Rename… again in its open window edits the name, the keyboard in it", model.renamingSession == idle
-                    && (ui.window.attachedSheet?.firstResponder as? NSTextView)?.string == "Restart renamed",
-                    "\(String(describing: model.renamingSession)) \(ui.window.attachedSheet.map { String(describing: $0.firstResponder) } ?? "no sheet")")
-        (ui.window.attachedSheet?.firstResponder as? NSTextView).map { $0.selectAll(nil); $0.insertText("Dropped", replacementRange: NSRange(location: NSNotFound, length: 0)) }
-        await ui.key(.escape)
-        await ui.settle(0.3)
-        await check("Escape in the name drops it and keeps the window", model.session(idle)?.name == "Restart renamed" && model.renamingSession == nil
-                    && model.modal == .session(idle), "\(model.session(idle)?.name ?? "-") \(String(describing: model.modal))")
+        await renameInWindow(model, ui, idle)
         model.closeModal()
         await ui.until(2) { ui.window.attachedSheet == nil }
         await ui.until(2) { MenuState.shared.restartIdleCount == 1 }
@@ -107,6 +81,48 @@ extension UITest {
         model.sessions.removeAll { [idle, busy].contains($0.id) }
         Prefs.defaults.removeObject(forKey: "claude.notified")
         await ui.settle(0.2)
+    }
+
+    /// Rename… in a session's window (T-905): the name in a field with the keyboard, Return types /rename, Rename… again edits
+    /// it in the open window, Escape drops what was typed and keeps the window (T-535). Once the field misses the keyboard,
+    /// one FAIL says what has it and the checks after it don't run.
+    private static func renameInWindow(_ model: AppModel, _ ui: Driver, _ id: String) async {
+        /// The name field's text view, when it has the keyboard: the sheet's first responder, inside the field's anchor.
+        func nameField() -> NSTextView? {
+            guard let sheet = ui.window.attachedSheet, let text = sheet.firstResponder as? NSTextView,
+                  let frame = ui.anchorFrame("session-name-field") else { return nil }
+            return frame.insetBy(dx: -Space.sm, dy: -Space.sm).intersects(text.convert(text.bounds, to: nil)) ? text : nil
+        }
+        func keys() -> String {
+            guard let sheet = ui.window.attachedSheet else { return "no sheet" }
+            let field = ui.anchorFrame("session-name-field").map { "the field at \($0.integral)" } ?? "no name field"
+            return "\(field), the keys in \(sheet.firstResponder.map { "\(type(of: $0))" } ?? "nothing"), editing \(model.renamingSession ?? "nothing")"
+        }
+        let opens = "it opens the session's window with its name in a field, the keyboard in it"
+        await check(opens, model.modal == .session(id) && nameField()?.string == "Restart idle", "\(String(describing: model.modal)): \(keys())", within: 3)
+        guard let field = nameField() else { return }
+        let renaming = model.ghosttyLog.count
+        field.selectAll(nil)
+        field.insertText("Restart renamed", replacementRange: NSRange(location: NSNotFound, length: 0))
+        field.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        await check("Return types /rename in its terminal, its input emptied first, and the window shows the name",
+                    model.ghosttyLog.dropFirst(renaming) == ["clear the input, then type /rename Restart renamed in /dev/ttys901"]
+                    && model.session(id)?.name == "Restart renamed" && model.renamingSession == nil,
+                    "\(model.ghosttyLog.dropFirst(renaming)) \(model.session(id)?.name ?? "-")")
+        // The first field gone and the new one holding the keyboard before anything is typed.
+        await ui.until(2) { ui.anchorFrame("session-name-field") == nil }
+        model.renamingSession = id
+        await check("Rename… again in its open window edits the name, the keyboard in it",
+                    model.renamingSession == id && nameField()?.string == "Restart renamed", keys(), within: 3)
+        guard let again = nameField() else { return }
+        again.selectAll(nil)
+        again.insertText("Dropped", replacementRange: NSRange(location: NSNotFound, length: 0))
+        // Escape reaches HQ's handler as a real key, which drops the edit only while the window still renames.
+        guard await require("the name being edited before Escape", within: 1, { model.renamingSession == id && nameField()?.string == "Dropped" ? true : nil }) != nil else { return }
+        await ui.key(.escape)
+        await ui.settle(0.3)
+        await check("Escape in the name drops it and keeps the window", model.session(id)?.name == "Restart renamed" && model.renamingSession == nil
+                    && model.modal == .session(id), "\(model.session(id)?.name ?? "-") \(String(describing: model.modal))")
     }
 
     /// Sessions open when HQ quit and gone at launch (T-505): Closed Sessions offers them at its top, Reopen All and Dismiss.
