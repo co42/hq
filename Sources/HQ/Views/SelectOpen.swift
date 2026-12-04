@@ -19,9 +19,6 @@ struct SelectOpen: ViewModifier {
                 open()
             }
             .simultaneousGesture(TapGesture().onEnded { select() })
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { open() }
     }
 
     private func select() {

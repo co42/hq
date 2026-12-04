@@ -88,8 +88,6 @@ struct ProjectPicker: View {
                 if let project { LabelColorMenu(kind: .project, name: project) }
             }
             .help(project.map { "\($0): click to change the project, right-click to change its color" } ?? "Pick a project")
-            .accessibilityLabel("Project")
-            .accessibilityValue(project ?? "None")
             .uiTestAnchor("project-picker:\(id.uuidString)")
         }
     }
@@ -165,7 +163,6 @@ struct TagList: View {
                         Button("Remove #\(tag)") { set(tags.filter { $0 != tag }) }
                     }
                     .help("Right-click to change the color or remove the tag")
-                    .accessibilityAction(named: "Remove #\(tag)") { set(tags.filter { $0 != tag }) }
             }
             TagAdder(tags: tags) { set(tags + [$0]) }
         }
@@ -210,7 +207,6 @@ struct TagAdder: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .help("Add a tag")
-            .accessibilityLabel("Add a tag")
             .uiTestAnchor("tag-adder")
         }
     }
@@ -315,7 +311,6 @@ struct TaskFinder: View {
                                 .pickerLine(highlighted: position == index)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityAddTraits(position == index ? .isSelected : [])
                             .id(task.id)
                         }
                         if found.isEmpty {
@@ -327,7 +322,6 @@ struct TaskFinder: View {
                 .onChange(of: index) {
                     guard found.indices.contains(index) else { return }
                     scroller.scrollTo(found[index].id)
-                    AccessibilityNotification.Announcement("\(found[index].key) \(found[index].title)").post()
                 }
             }
             .frame(height: Metric.linkPicker)

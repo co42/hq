@@ -27,7 +27,7 @@ struct FileModal: View {
                             loading: model.fileBody(file.id) == nil || (blocks == nil && !editing) ? "Loading the note…" : nil,
                             placeholder: "No text yet. Double-click to write it.",
                             toggle: { index in model.toggleFileCheckbox(file.id, at: index) },
-                            editing: MarkdownEditing(isOn: editing, draft: $model.fileDraft, label: file.title,
+                            editing: MarkdownEditing(isOn: editing, draft: $model.fileDraft,
                                                      begin: { point in
                                                          model.editorCaret = point
                                                          model.beginFileEdit(file.id)

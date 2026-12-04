@@ -20,7 +20,6 @@ struct MarkdownImage: View {
                     .aspectRatio(image.size, contentMode: .fit)
                     .frame(maxWidth: image.size.width)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                    .accessibilityLabel(alt.isEmpty ? "Image" : alt)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if failed {
                 Text("Couldn’t show the image \(alt.isEmpty ? url.lastPathComponent : alt)").kitType(.secondary).foregroundStyle(.secondary)

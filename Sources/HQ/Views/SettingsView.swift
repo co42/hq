@@ -481,7 +481,7 @@ private struct StatusText: View {
 
     var body: some View {
         HStack(spacing: Space.xs) {
-            (ok ? KitIcon.checkPassed : KitIcon.pending).image.accessibilityHidden(true)
+            (ok ? KitIcon.checkPassed : KitIcon.pending).image
                 .foregroundStyle(ok ? AnyShapeStyle(Ink.done) : AnyShapeStyle(.secondary))
             Text(ok ? yes : no)
                 .foregroundStyle(ok ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))

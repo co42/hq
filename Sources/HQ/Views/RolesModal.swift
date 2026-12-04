@@ -98,8 +98,6 @@ struct RolesModal: View {
             .help("Make a new role: name it, then write what a session with it gets")
             .uiTestAnchor("roles-new")
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Roles")
     }
 
     // MARK: The role
@@ -159,11 +157,6 @@ private struct RoleRow: View {
         .onHover { hovering = $0 }
         .contextMenu { RoleMenu(role: role) }
         .help(role.line.isEmpty ? role.name : "\(role.name): \(role.line)")
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(role.name), \(users) open session\(users == 1 ? "" : "s")")
-        .accessibilityValue(role.line)
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { model.pickRole(role.name) }
         .uiTestAnchor("role:\(role.name)")
     }
 }
@@ -188,8 +181,6 @@ private struct RoleDetail: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(EditOnDoubleClick { _ in model.beginRoleEdit(.name) })
                             .help("Double-click to rename")
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityAction(named: "Rename") { model.beginRoleEdit(.name) }
                             .uiTestAnchor("role-name")
                     }
                     if edit?.field == .line { field(edit, type: .title, prompt: "What it’s for, in one line") } else {
@@ -199,9 +190,6 @@ private struct RoleDetail: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(EditOnDoubleClick { _ in model.beginRoleEdit(.line) })
                             .help("Double-click to edit")
-                            .accessibilityLabel("Line")
-                            .accessibilityValue(role.line)
-                            .accessibilityAction(named: "Edit") { model.beginRoleEdit(.line) }
                             .uiTestAnchor("role-line")
                     }
                 }
@@ -231,7 +219,6 @@ private struct RoleDetail: View {
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     Text("What a session with this role gets").kitType(.groupLabel).foregroundStyle(.secondary)
-                        .accessibilityAddTraits(.isHeader)
                     Text("at start, on resume and after a compact").kitType(.secondary).foregroundStyle(.tertiary)
                 }
                 text(edit)
@@ -285,7 +272,6 @@ private struct RoleDetail: View {
                         toggle: { index in model.toggleRoleCheckbox(role.name, at: index) },
                         editing: MarkdownEditing(isOn: edit?.field == .text,
                                                  draft: Binding(get: { model.roleEdit?.text ?? "" }, set: { model.roleEdit?.text = $0 }),
-                                                 label: "\(role.name)’s text",
                                                  begin: { point in
                                                      model.editorCaret = point
                                                      model.beginRoleEdit(.text)
@@ -333,7 +319,6 @@ private struct UsedBy: View {
         }
         .buttonStyle(.plain)
         .help("\(session.name): select it on the page")
-        .accessibilityLabel("Used by \(session.name)")
         .uiTestAnchor("role-user:\(session.id)")
     }
 }

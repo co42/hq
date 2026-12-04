@@ -71,7 +71,7 @@ struct StartSessionForm: View {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         Text("First message").kitType(.groupLabel).foregroundStyle(.secondary)
                         MarkdownField(text: Binding(get: { model.startDraft?.message ?? "" }, set: { model.startDraft?.message = $0 }),
-                                      label: "First message", focusOnAppear: true, minHeight: Metric.messageEditor,
+                                      focusOnAppear: true, minHeight: Metric.messageEditor,
                                       submit: { model.startFromDraft() }, cancel: { model.closeModal() })
                             .uiTestAnchor("start-message")
                         Text("Sent as the first prompt, after HQ’s line and its role’s text; the task stays as it is.")

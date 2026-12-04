@@ -176,7 +176,7 @@ struct NewTaskForm: View {
                 }
                 GridRow {
                     FormLabel("Description")
-                    MarkdownField(text: $notes, placeholder: "Optional, in markdown", label: "Description",
+                    MarkdownField(text: $notes, placeholder: "Optional, in markdown",
                                   minHeight: Metric.noteField, maxHeight: Metric.noteField, submit: add, cancel: { model.back() })
                         .uiTestAnchor("new-task-notes")
                 }

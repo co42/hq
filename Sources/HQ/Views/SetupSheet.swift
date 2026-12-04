@@ -63,7 +63,6 @@ struct SetupSheet: View {
             icon.image(Metric.iconField)
                 .foregroundStyle(.secondary)
                 .frame(width: Space.section)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Metric.lineGap) {
                 Text(title).kitType(.titleStrong)
                 Text(detail)
@@ -75,7 +74,7 @@ struct SetupSheet: View {
             Spacer(minLength: Space.sm)
             if ok {
                 HStack(spacing: Space.xs) {
-                    KitIcon.checkPassed.image.foregroundStyle(Ink.done).accessibilityHidden(true)
+                    KitIcon.checkPassed.image.foregroundStyle(Ink.done)
                     Text("Ready")
                 }
                 .kitType(.callout)

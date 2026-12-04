@@ -58,7 +58,6 @@ struct WhenPicker: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(choice.date == nil)
-                    .accessibilityAddTraits(position == index ? .isSelected : [])
                     .onHover { if $0 { index = position } }
                     .uiTestAnchor("when:\(choice.id)")
                 }

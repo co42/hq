@@ -152,7 +152,7 @@ struct KitGallery: View {
                                         look: .compact)
                         MarkdownSurface(text: "", look: .compact, placeholder: "No description yet. Double-click to write one.")
                         MarkdownLine.text("Retry budget **ready**: see `T-13` and [the plan](https://example.com).").kitType(.title)
-                        MarkdownField(text: .constant(""), placeholder: "Optional, in markdown", label: "Description", minHeight: Metric.noteField,
+                        MarkdownField(text: .constant(""), placeholder: "Optional, in markdown", minHeight: Metric.noteField,
                                       submit: {}, cancel: {})
                     }
                     .frame(width: 360)

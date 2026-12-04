@@ -337,7 +337,6 @@ private struct ModalMore<Items: View>: View {
 
     var body: some View {
         Menu { items() } label: { KitIcon.more.image }
-            .accessibilityLabel("More")
             .fixedSize()
             .help("More")
             .menuPicks()
@@ -404,7 +403,6 @@ private struct ReloadButton: View {
         }
             .labelStyle(.iconOnly)
             .help(loading ? "Loading…" : "Load the page again (⌘R)")
-            .accessibilityValue(loading ? "Loading" : "")
             .uiTestAnchor("reload")
     }
 }
@@ -466,7 +464,6 @@ private struct CopyButton: View {
         }
         .labelStyle(.iconOnly)
         .help(copied ? "Copied" : help)
-        .accessibilityLabel(copied ? done : title)
         .uiTestAnchor(anchor)
     }
 }
