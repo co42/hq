@@ -456,6 +456,18 @@ extension UITest {
         await check("a poll that drops it leaves its page, never This Item Is Gone",
               Snapshot.goneShown == gone && ui.anchor("reload") != nil && model.modal == .github(pr.url), "gone \(Snapshot.goneShown - gone)")
         await check("and the next poll asks GitHub for what the modal shows", model.modalGitHubURLs == [pr.url])
+
+        // Remove from HQ in an artifact's window closes it: the sheet goes out as it was, never This Item Is Gone.
+        guard let artifact = model.artifacts.first else { return fail("an artifact") }
+        await ui.open(.artifact(artifact.id))
+        await check("the artifact's page shows with its actions", ui.anchor("artifact-more") != nil)
+        let before = Snapshot.goneShown
+        model.removeArtifact(artifact.id)
+        await ui.settle(0.8)
+        await check("Remove from HQ closes its window without This Item Is Gone or its actions",
+                    model.modal == nil && Snapshot.goneShown == before && ui.anchor("artifact-more") == nil,
+                    "modal \(String(describing: model.modal)), gone \(Snapshot.goneShown - before)")
+        await ui.undo()
     }
 
     /// A section's header pins under the toolbar while its section scrolls, over its cards, and its controls take clicks

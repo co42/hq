@@ -92,6 +92,70 @@ private func choice(_ title: String, _ on: Bool, _ action: @escaping () -> Void)
     Toggle(title, isOn: Binding(get: { on }, set: { _ in action() }))
 }
 
+// MARK: Choices
+
+/// Status ▸'s items: each status with its glyph, checked when every item has it.
+struct StatusChoices: View {
+    let current: [TaskStatus]
+    let set: (TaskStatus) -> Void
+
+    var body: some View {
+        ForEach(TaskStatus.allCases) { status in
+            Toggle(isOn: Binding(get: { !current.isEmpty && current.allSatisfy { $0 == status } }, set: { _ in set(status) })) {
+                Label { Text(status.title) } icon: { Image(nsImage: TaskGlyphView.image(status)) }
+            }
+        }
+    }
+}
+
+/// Project ▸'s items: none, every project (in use or made in Settings), checked when every item has it, then New Project….
+struct ProjectChoices: View {
+    let current: [String?]
+    var none = "None"
+    /// The names when the caller holds them (the menu bar's state); else every project.
+    var names: [String]?
+    let set: (String?) -> Void
+    var newProject: (() -> Void)?
+    /// Missing in the menu bar, which passes its names.
+    @Environment(AppModel.self) private var model: AppModel?
+
+    var body: some View {
+        let names = names ?? model?.allProjects ?? []
+        choice(none, !current.isEmpty && current.allSatisfy { $0 == nil }) { set(nil) }
+        if !names.isEmpty { Divider() }
+        ForEach(names, id: \.self) { name in
+            choice(name, !current.isEmpty && current.allSatisfy { $0 == name }) { set(name) }
+        }
+        if let newProject {
+            Divider()
+            Button("New Project…", action: newProject)
+        }
+    }
+}
+
+/// Color ▸'s items: Automatic when the label has one, then each color with its swatch, the current one checked.
+struct ColorChoices: View {
+    /// Nil while it follows its name's own color.
+    let current: LabelColor?
+    var automatic = false
+    let set: (LabelColor?) -> Void
+
+    var body: some View {
+        if automatic {
+            choice("Automatic", current == nil) { set(nil) }
+            Divider()
+        }
+        ForEach(LabelColor.allCases) { color in
+            Toggle(isOn: Binding(get: { current == color }, set: { _ in set(color) })) { color.menuLabel }
+        }
+    }
+}
+
+extension LabelColor {
+    /// Its name with its swatch, as menus and pickers show it.
+    var menuLabel: some View { Label { Text(title) } icon: { Image(nsImage: swatch) } }
+}
+
 // MARK: Tasks
 
 /// A task's menu, or what applies to several selected rows.
@@ -192,20 +256,14 @@ struct TaskMenu: View {
 
     private func statusMenu(_ tasks: [TaskItem]) -> some View {
         Menu("Status") {
-            ForEach(TaskStatus.allCases) { status in
-                choice(status.title, tasks.allSatisfy { $0.status == status }) { for task in tasks { model.setStatus(task.id, status) } }
-            }
+            StatusChoices(current: tasks.map(\.status)) { status in for task in tasks { model.setStatus(task.id, status) } }
         }
     }
 
     private func projectMenu(_ tasks: [TaskItem], _ context: MenuContext) -> some View {
         Menu("Project") {
-            choice("None", tasks.allSatisfy { $0.project == nil }) { for task in tasks { model.setProject(task.id, nil) } }
-            ForEach(model.projects, id: \.self) { name in
-                choice(name, tasks.allSatisfy { $0.project == name }) { for task in tasks { model.setProject(task.id, name) } }
-            }
-            Divider()
-            Button("New Project…") { context.pick(.newProject(tasks.map(\.id))) }
+            ProjectChoices(current: tasks.map(\.project), set: { name in for task in tasks { model.setProject(task.id, name) } },
+                           newProject: { context.pick(.newProject(tasks.map(\.id))) })
         }
     }
 }
@@ -272,11 +330,7 @@ struct SessionMenu: View {
         }
         // Its own project, else its team's tasks and folder say (T-863): the Projects menu shows or hides it with that one.
         Menu("Project") {
-            choice("From Its Tasks and Folder", session.project == nil) { model.setSessionProject(session.id, nil) }
-            Divider()
-            ForEach(model.allProjects, id: \.self) { name in
-                choice(name, session.project == name) { model.setSessionProject(session.id, name) }
-            }
+            ProjectChoices(current: [session.project], none: "From Its Tasks and Folder") { model.setSessionProject(session.id, $0) }
         }
         Divider()
         Menu("Copy") {
@@ -462,11 +516,7 @@ struct RoleColorMenu: View {
 
     var body: some View {
         Menu("Color") {
-            ForEach(LabelColor.allCases) { color in
-                Toggle(isOn: Binding(get: { role.color == color }, set: { _ in model.changeRole(role.name, "Change Color") { $0.color = color } })) {
-                    Label { Text(color.title) } icon: { Image(nsImage: color.swatch) }
-                }
-            }
+            ColorChoices(current: role.color) { color in if let color { model.changeRole(role.name, "Change Color") { $0.color = color } } }
         }
     }
 }
