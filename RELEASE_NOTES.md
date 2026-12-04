@@ -1,5 +1,15 @@
 # Release notes
 
+## v21.3 · 2026-12-04 · v22 rework, part one: checks to trust, dead code out (plugin 21.3)
+
+- Spacing: every gap is on the 4-point scale. Rows sit 8 pt inside their card with 8 pt corners; header and window buttons are 8 pt apart. Chips and counts keep their width, so a full card shows what it did.
+- Find in a web page takes its highlight's repaint off only once WebKit has drawn, so no old mark stays painted.
+- A description's editor no longer shows a scroll bar for half a point of text.
+- `hq`: names retired for releases are refused with `hq help` (`notify`, `notification`, `link`, `show`, `tag`, `task ls`, `remind --important` and other old flags), `hq help --all` prints every command's help at once, and the hq skill is a third shorter, so new sessions read less at start.
+- Settings › Keys no longer lists the removed notification center's keys.
+- Under the hood: about 1,000 lines fewer in the app. The finished migrations (v9 reviews, v16 one list, v19 notifications) and the code only they kept, the dead multi-face stack, and all VoiceOver code are gone. The checks judge more and lie less: one shared reset with a leak check between groups and pages, lookups that fail by name, 13 checks that now judge in the background, test copies writing their results, one lint table, and the gate rebuilds from scratch after a stored field changes.
+- Fixes: a reminder keeps its project across launches; a pinged session's face on a PR row shows its badge.
+
 ## v21.2 · 2026-12-03 · Dismissed and archived fold on the foot (plugin 21.2)
 
 - Pull Requests: the PRs you dismissed fold on their own line at the card's foot, "N dismissed" with Show, out of Drafts and Waiting on others, until they change.
