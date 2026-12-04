@@ -29,39 +29,12 @@ struct HoldPicker: View {
                     Button(editing ? "Save" : "Block", action: block).keyboardShortcut(.defaultAction)
                 }
             } else {
-                let matches = Array(Self.matches(model, task: task, kind: kind, query: query).prefix(LinkPicker.shown))
-                TextField("Search a task, or type its key", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($focused)
-                    .onChange(of: query) { index = 0 }
-                    .onKeyPress(.downArrow) { index = min(index + 1, max(matches.count - 1, 0)); return .handled }
-                    .onKeyPress(.upArrow) { index = max(index - 1, 0); return .handled }
-                    .uiTestAnchor("hold-picker")
-                    .onSubmit { if matches.indices.contains(index) { link(matches[index]) } }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(matches.enumerated()), id: \.element) { position, id in
-                            Button { link(id) } label: {
-                                HStack(spacing: Space.sm) {
-                                    if let other = model.task(id) { TaskGlyph(status: other.status).frame(width: Metric.glyphSlot) }
-                                    KeyLabel(key: model.task(id)?.key ?? "T-\(id)")
-                                    Text(model.task(id)?.title ?? "").kitType(.title).lineLimit(1)
-                                    Spacer(minLength: 0)
-                                }
-                                .pickerLine(highlighted: position == index)
-                            }
-                            .buttonStyle(.plain)
-                            .onHover { if $0 { index = position } }
-                            .uiTestAnchor("hold-match:T-\(id)")
-                        }
-                        if matches.isEmpty {
-                            Text(query.isEmpty ? "No task to offer." : "No task matches “\(query)”.")
-                                .kitType(.callout).foregroundStyle(.secondary).padding(Space.xs)
-                        }
-                    }
-                    .uiTestAnchors()
+                PickList(prompt: "Search a task, or type its key", query: $query,
+                         items: Array(Self.matches(model, task: task, kind: kind, query: query).prefix(LinkPicker.shown)),
+                         empty: query.isEmpty ? "No task to offer." : "No task matches “\(query)”.", anchor: "hold-picker",
+                         rowAnchor: { "hold-match:T-\($0)" }, pick: link) { id in
+                    if let other = model.task(id) { TaskPickRow(task: other) }
                 }
-                .frame(height: Metric.linkPicker)
                 Text(kind == .after ? "Nothing moves: the task's window lists what it comes after." : "It lets go on its own once that task is done.")
                     .kitType(.meta).foregroundStyle(.secondary)
             }

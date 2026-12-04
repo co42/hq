@@ -25,8 +25,6 @@ struct LinkPicker: View {
     let done: () -> Void
     @Environment(AppModel.self) private var model
     @State private var query = ""
-    @State private var index = 0
-    @FocusState private var focused: Bool
 
     init(task: Int, done: @escaping () -> Void) {
         self.task = task
@@ -43,58 +41,31 @@ struct LinkPicker: View {
         let matches = Array((task.map { Self.matches(model, task: $0, query: query) } ?? Self.matches(model, query: query, leaving: Set(linked)))
             .prefix(Self.shown))
         VStack(alignment: .leading, spacing: Space.sm) {
-            TextField("Search, or paste a link", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .focused($focused)
-                .onChange(of: query) { index = 0 }
-                .onKeyPress(.downArrow) { index = min(index + 1, max(matches.count - 1, 0)); return .handled }
-                .onKeyPress(.upArrow) { index = max(index - 1, 0); return .handled }
-                .uiTestAnchor("link-picker")
-                .onSubmit { if matches.indices.contains(index) { choose(matches[index]) } }
-            ScrollViewReader { scroller in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(matches.enumerated()), id: \.element) { position, route in
-                        Button { choose(route) } label: {
-                            HStack(spacing: Space.sm) {
-                                Group {
-                                    switch route {
-                                    case .github(let url): GitHubStateIcon(url: url, item: model.githubItem(url))
-                                    case .file: KitIcon.file.image.foregroundStyle(.secondary)
-                                    case .task(let id): if let task = model.task(id) { TaskGlyph(status: task.status) }
-                                    case .web: KitIcon.link.image.foregroundStyle(.secondary)
-                                    case .slack: KitIcon.slack.image.foregroundStyle(.secondary)
-                                    case .artifact: KitIcon.artifact.image.foregroundStyle(.secondary)
-                                    default: EmptyView()
-                                    }
-                                }
-                                .frame(width: Metric.glyphSlot)
-                                Text(Self.name(route, model)).kitType(.title).lineLimit(1)
-                                if case .github(let url) = route, let item = model.githubItem(url) { PRMark(item: item) }
-                                Spacer(minLength: 0)
-                                Text(Self.kind(route, model)).kitType(.meta).foregroundStyle(.secondary)
-                            }
-                            .pickerLine(highlighted: position == index)
+            PickList(prompt: "Search, or paste a link", query: $query, items: matches,
+                     empty: query.isEmpty ? "Nothing left to link." : "No match for “\(query)”.", anchor: "link-picker",
+                     rowAnchor: { "link-match:\($0.selectionKey)" }, pick: choose) { route in
+                HStack(spacing: Space.sm) {
+                    Group {
+                        switch route {
+                        case .github(let url): GitHubStateIcon(url: url, item: model.githubItem(url))
+                        case .file: KitIcon.file.image.foregroundStyle(.secondary)
+                        case .task(let id): if let task = model.task(id) { TaskGlyph(status: task.status) }
+                        case .web: KitIcon.link.image.foregroundStyle(.secondary)
+                        case .slack: KitIcon.slack.image.foregroundStyle(.secondary)
+                        case .artifact: KitIcon.artifact.image.foregroundStyle(.secondary)
+                        default: EmptyView()
                         }
-                        .buttonStyle(.plain)
-                        .onHover { if $0 { index = position } }
-                        .id(position)
-                        .uiTestAnchor("link-match:\(route.selectionKey)")
                     }
-                    if matches.isEmpty {
-                        Text(query.isEmpty ? "Nothing left to link." : "No match for “\(query)”.")
-                            .kitType(.callout).foregroundStyle(.secondary).padding(Space.xs)
-                    }
+                    .frame(width: Metric.glyphSlot)
+                    Text(Self.name(route, model)).kitType(.title).lineLimit(1)
+                    if case .github(let url) = route, let item = model.githubItem(url) { PRMark(item: item) }
+                    Spacer(minLength: 0)
+                    Text(Self.kind(route, model)).kitType(.meta).foregroundStyle(.secondary)
                 }
-                .uiTestAnchors()
             }
-            .onChange(of: index) { scroller.scrollTo(index) }
-            }
-            .frame(height: Metric.linkPicker)
         }
         .padding(Space.md)
         .frame(width: Metric.sheetWidth)
-        .onInWindow { focused = true }
     }
 
     static let shown = 40
@@ -150,5 +121,19 @@ struct LinkPicker: View {
     private func choose(_ route: ModalRoute) {
         if let task { model.link(route, to: task) } else { pick?(route) }
         done()
+    }
+}
+
+/// A task in a pick list: its glyph, its key, its title.
+struct TaskPickRow: View {
+    let task: TaskItem
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            TaskGlyph(status: task.status).frame(width: Metric.glyphSlot)
+            KeyLabel(key: task.key)
+            Text(task.title).kitType(.title).lineLimit(1)
+            Spacer(minLength: 0)
+        }
     }
 }
