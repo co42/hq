@@ -91,8 +91,8 @@ final class TaskCell: NSTableCellView {
     /// A Blocked task's reason, under its title.
     let reason = NSTextField(labelWithString: "")
     private let reasonMark = NSImageView()
-    /// A top-level task's progress, under its title.
-    private(set) var storyHost: HostedRoot?
+    /// A folded story's progress, under its title.
+    let story = BlockProgressView(.story)
     private(set) var descriptionHost: HostedRoot?
     /// The task's PRs, issues, files, artifacts, Slack messages and web pages, at the line's end.
     let links = LinkTokensView()
@@ -164,7 +164,7 @@ final class TaskCell: NSTableCellView {
         reasonMark.contentTintColor = Ink.danger.mark.ns
         reasonMark.imageScaling = .scaleProportionallyDown
         addSubview(plate)
-        for view in [glyph, key, reminderMark, fold, note, filter, title, project, labels, blockers, links, progress, age, reasonMark, reason] as [NSView] {
+        for view in [glyph, key, reminderMark, fold, note, filter, title, project, labels, blockers, links, progress, story, age, reasonMark, reason] as [NSView] {
             addSubview(view)
         }
     }
@@ -196,18 +196,8 @@ final class TaskCell: NSTableCellView {
         reason.toolTip = because
         shownDescription = coordinator.descriptionShown(id)
         stack = Self.stack(model, id, size: size, description: shownDescription, folded: coordinator.showsProgress(id))
-        // Its hosted views observe the model themselves: made again only for another task (T-891).
-        if stack.story {
-            let host = storyHost ?? HostedRoot(counter: "row host")
-            if storyHost == nil {
-                addSubview(host)
-                storyHost = host
-            }
-            host.show(id) { AnyView(StorySummary(id: id).environment(model)) }
-        } else if let storyHost {
-            storyHost.removeFromSuperview()
-            self.storyHost = nil
-        }
+        story.isHidden = !stack.story
+        story.show(stack.story ? flow.tally(of: id) : TaskFlow.Tally())
         if changed { glyph.pop() }
         glyph.onPick = { [weak model] status in model?.setStatus(id, status) }
         glyph.onNext = { [weak model] in model?.nextStatus([id]) }
@@ -257,6 +247,7 @@ final class TaskCell: NSTableCellView {
         age.toolTip = days > 0 ? task.doing.map { "Doing since " + $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } : nil
         key.stringValue = task.key
         key.copied = model.line(of: .task(id))
+        // Its hosted view observes the model itself: made again only for another task (T-891).
         if shownDescription {
             let host = descriptionHost ?? HostedRoot(counter: "row host")
             if descriptionHost == nil {
@@ -419,9 +410,9 @@ final class TaskCell: NSTableCellView {
                                   width: max(bounds.width - underX - mark - Space.xs, 0), height: height)
             below += Metric.reasonLine
         }
-        if let storyHost {
+        if stack.story {
             below += Self.progressGap
-            storyHost.frame = NSRect(x: underX, y: below, width: max(bounds.width - underX, 0), height: Metric.storyProgress)
+            story.frame = NSRect(x: underX, y: below, width: max(bounds.width - underX, 0), height: Metric.storyProgress)
         }
         if let descriptionHost {
             let start = gap + stack.descriptionTop

@@ -68,19 +68,19 @@ extension UITest {
         // One card, its tray: its header bare on it, no card of its own but a selection's or Blocked ring (T-991).
         func bare() -> Bool { outline.cardsView.shapes.contains { $0.key == "tray:\(id)" } && shape().map { $0.kind == .flat && $0.ring != nil } ?? true }
         await check("its first subtask makes it a story, one line open bare on its tray: its title on the glyph's line, no progress, its padding even",
-                    coordinator.isBig(id) && abs(cardHeight() - openHeight) < 0.5 && titleOnFirstLine() && cell()?.storyHost == nil
+                    coordinator.isBig(id) && abs(cardHeight() - openHeight) < 0.5 && titleOnFirstLine() && cell()?.story.isHidden == true
                     && cell()?.title.font == KitType.storyTitle.nsFont && even() && bare(),
-                    "height \(cardHeight()) padding \(padding()) progress \(String(describing: cell()?.storyHost?.frame)) shape \(String(describing: shape()))")
+                    "height \(cardHeight()) padding \(padding()) progress \(String(describing: cell()?.story.frame)) shape \(String(describing: shape()))")
         await check("its header on its tray's edges, its glyph where the one-line card's was",
                     outline.cardsView.shapes.first { $0.key == "tray:\(id)" }?.rect.minX == outline.cardFrame(ofRow: row())?.minX
                     && looseGlyph.flatMap { was in glyphX().map { abs($0 - was) < 0.5 } } == true, "glyph \(String(describing: glyphX())) was \(String(describing: looseGlyph))")
         await check("open, its glyph's tooltip says its progress", cell()?.glyph.toolTip?.hasSuffix("0 of 1 done") == true, "\(String(describing: cell()?.glyph.toolTip))")
         coordinator.toggleFold(id)
         await check("folded: its progress under its line, its padding even on its four sides, one tray and no card in it",
-                    coordinator.isBig(id) && cell()?.storyHost != nil && bare() && abs(cardHeight() - foldedHeight) < 0.5 && even(),
+                    coordinator.isBig(id) && cell()?.story.isHidden == false && cell()?.story.tally.total == 1 && bare() && abs(cardHeight() - foldedHeight) < 0.5 && even(),
                     "height \(cardHeight()) padding \(padding()) shape \(String(describing: shape()))")
         coordinator.toggleFold(id)
-        await check("open again: one line", abs(cardHeight() - openHeight) < 0.5 && cell()?.storyHost == nil && even(), "height \(cardHeight()) padding \(padding())")
+        await check("open again: one line", abs(cardHeight() - openHeight) < 0.5 && cell()?.story.isHidden == true && even(), "height \(cardHeight()) padding \(padding())")
         func stepHeight() -> CGFloat {
             let row = ui.row(step.id, in: outline)
             return row < 0 ? 0 : outline.rect(ofRow: row).height - coordinator.gap(of: step.id)

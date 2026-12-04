@@ -29,7 +29,7 @@ extension UITest {
               placed(), "\(String(describing: storyCard(goal.id))) \(String(describing: storyCard(first.id))) \(String(describing: storyCard(part.id)))")
         await check("two trays and a raised card per task show behind the rows", outline.cardsView.shapes.filter { $0.kind == .tray }.count >= 2
               && outline.cardsView.shapes.contains { $0.kind == .card && abs($0.rect.minY - (storyCard(first.id)?.minY ?? -1)) < 0.5 })
-        await check("open, the goal's header is one line: its subtasks show its progress (T-962)", ui.taskCell(goal.id)?.storyHost == nil && ui.taskCell(first.id)?.storyHost == nil)
+        await check("open, the goal's header is one line: its subtasks show its progress (T-962)", ui.taskCell(goal.id)?.story.isHidden == true && ui.taskCell(first.id)?.story.isHidden == true)
         // A block in a block: each card and tray sits its tray's padding inside it, on the right as on the left (T-445).
         if let piece = model.addSubtask(to: part.id, title: "A piece of the part") {
             await endUndoGroup(model)
