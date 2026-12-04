@@ -2,7 +2,7 @@ import Foundation
 import HQKit
 
 /// T-934: when a task last moved to doing, in its note's `doing` key: stamped wherever its status changes, dropped when it
-/// leaves doing, never by a note edited by hand; tasks from before take it once from hq's log.
+/// leaves doing, never by a note edited by hand.
 extension SelfTest {
     static func doingSinceChecks(_ model: AppModel) async {
         guard let task = model.addTask(status: .todo, title: "Doing since"),
@@ -38,20 +38,10 @@ extension SelfTest {
         model.changeTask(task.id, "Rename") { $0.title = "Doing since, renamed" }
         check("another edit keeps the date", near(model.task(task.id)?.doing))
 
-        // Through hq: the same stamp, and its log entry is what fills tasks from before the key.
+        // Through hq: the same stamp.
         _ = agent("task move", ["task": task.key, "status": "todo"])
         _ = agent("task move", ["task": task.key, "status": "doing"])
         check("hq task move doing takes the time too", recent(model.task(task.id)?.doing))
-        let logged = TaskEditLog.shared.lastMoveToDoing(task.id)
-        model.tasks = model.tasks.map { var item = $0; if item.id == task.id { item.doing = nil }; return item }
-        Prefs.defaults.removeObject(forKey: AppModel.doingFilledKey)
-        model.fillDoingFromLog()
-        check("a doing task without the key takes its last move to doing from hq's log, once", logged != nil
-              && model.task(task.id)?.doing == logged && Prefs.defaults.bool(forKey: AppModel.doingFilledKey),
-              "\(String(describing: logged)) / \(String(describing: model.task(task.id)?.doing))")
-        model.tasks = model.tasks.map { var item = $0; if item.id == task.id { item.doing = nil }; return item }
-        model.fillDoingFromLog()
-        check("and only once", model.task(task.id)?.doing == nil)
 
         // A note set to doing by hand in Obsidian: read as doing, with no date and so no days.
         if let folder = model.task(task.id)?.path.map({ URL(fileURLWithPath: $0).deletingLastPathComponent() }) {

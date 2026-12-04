@@ -15,13 +15,13 @@ extension UITest {
     /// height changing as the tray above it closes (T-960): an empty task dropped by Escape, Delete, Done hidden by its
     /// toggle, Archive. `last` is the row after `parent`'s.
     static func rowViewsGo(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, under parent: Int, before last: Int) async {
-        guard let coordinator = outline.coordinator else { return await check("the outline's coordinator", false) }
+        guard let coordinator = outline.coordinator else { return fail("the outline's coordinator") }
         let showDone = model.showDone
         for path in ["Escape", "Delete", "Done hidden", "Archive"] {
             coordinator.select(parent)
             await ui.key("n")
             await ui.settle(0.5)
-            guard let gone = model.focusedTask else { await check("(\(path)) N adds a task", false); continue }
+            guard let gone = model.focusedTask else { fail("(\(path)) N adds a task"); continue }
             if path != "Escape" { await ui.type("Gone") }
             if path == "Archive" {
                 // A story with a subtask: its tray closes as it goes.
@@ -69,7 +69,7 @@ extension UITest {
         let ids = await makeTree(model)
         await ui.settle(0.8)
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
-              let a = ids["A"], let b = ids["B"], let c = ids["C"], let a2 = ids["A2"] else { return await check("the outline's tasks", false) }
+              let a = ids["A"], let b = ids["B"], let c = ids["C"], let a2 = ids["A2"] else { return fail("the outline's tasks") }
         let tree = { model.taskTree }
         let rows = { ui.window.firstResponder === outline }
         let state = { "selected \(model.selectedTasks) focused \(String(describing: model.focusedTask)) responder \(ui.responder)" }
@@ -77,13 +77,14 @@ extension UITest {
 
         // A click selects, a double-click edits.
         await ui.click(ui.titlePoint(b))
-        await tableCheck(ui, "a click on a title selects its row without editing", model.selectedTasks == [b] && !ui.isTyping, state())
+        await tableCheck(ui, "a click on a title selects its row without editing", model.selectedTasks == [b] && !ui.isTyping, state(), because: Driver.onTitle)
         // A click on the selected row's status moves it on; the row stays selected.
+        if !ui.canClickTables { coordinator.select(b) }
         if let cell = require("the selected row's cell", outline.view(atColumn: 1, row: outline.row(forItem: coordinator.node(.task(b))), makeIfNecessary: false) as? TaskCell) {
             let glyph = cell.glyph.convert(NSPoint(x: cell.glyph.bounds.midX, y: cell.glyph.bounds.midY), to: nil)
             await ui.click(glyph)
-            await tableCheck(ui, "a click on a selected row's status moves it on and keeps the row selected",
-                       model.task(b)?.status == .doing && model.selectedTasks == [b], "\(String(describing: model.task(b)?.status)) \(state())")
+            await check("a click on a selected row's status moves it on and keeps the row selected",
+                        model.task(b)?.status == .doing && model.selectedTasks == [b], "\(String(describing: model.task(b)?.status)) \(state())")
             model.setStatus(b, .todo)
             await ui.settle(0.2)
         }
@@ -501,16 +502,14 @@ extension UITest {
             await ui.key(.escape)
             await ui.settle(0.4)
         } else {
-            await check("the description shows under its row", false)
+            fail("the description shows under its row")
         }
-        if ui.canClickTables, let point = ui.descriptionPoint(b) {
+        if let point = require("the description's point", ui.descriptionPoint(b)) {
             await ui.click(point, count: 2)
             await ui.settle(0.6)
             await check("a real double-click on a description edits it", model.editingDescription == b && ui.isTyping, state())
             await ui.key(.escape)
             await ui.settle(0.4)
-        } else {
-            skip("a real double-click on a description edits it")
         }
         // A table in a description: a click on a cell's text is the card's, on its link the link's (T-460).
         let body = model.task(b)?.body ?? ""
@@ -524,7 +523,7 @@ extension UITest {
                         !(onText is MarkdownCell) && !(onText is MarkdownTableView) && onLink is MarkdownCell,
                         "text hits \(onText.map { String(describing: type(of: $0)) } ?? "none"), link hits \(onLink.map { String(describing: type(of: $0)) } ?? "none")")
         } else {
-            await check("a table shows in a card's description", false)
+            fail("a table shows in a card's description")
         }
         model.changeTask(b, "Edit Task") { $0.body = body }
         await ui.settle(0.3)

@@ -6,12 +6,12 @@ import WebKit
 extension UITest {
     static func webProcessEnds(_ model: AppModel, _ ui: Driver) async {
         model.closeModal()
-        guard let artifact = model.artifacts.first else { return await check("an artifact to open", false) }
+        guard let artifact = model.artifacts.first else { return fail("an artifact to open") }
         model.open(.artifact(artifact.id))
         await endsTwice(model, ui, kind: "an artifact's page")
         model.closeModal()
         await ui.settle(0.3)
-        guard let pr = (model.github?.items ?? []).first(where: { $0.kind == .pullRequest }) else { return await check("a PR to open", false) }
+        guard let pr = (model.github?.items ?? []).first(where: { $0.kind == .pullRequest }) else { return fail("a PR to open") }
         model.open(.github(pr.url))
         await endsTwice(model, ui, kind: "a PR's page")
         model.closeModal()
@@ -21,7 +21,7 @@ extension UITest {
     private static func endsTwice(_ model: AppModel, _ ui: Driver, kind: String) async {
         func web() -> WKWebView? { model.pageFind?.web?.web }
         await ui.until(5) { web().map { !$0.isLoading && $0.url != nil } == true }
-        guard let page = web() else { return await check("\(kind): a web page", false) }
+        guard let page = web() else { return fail("\(kind): a web page") }
         let first = process(of: page)
         AppLog.expected += ["web process ended: loads again", "web process ended: shows its failure"]
         kill(first, SIGKILL)

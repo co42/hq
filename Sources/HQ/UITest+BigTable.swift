@@ -8,7 +8,7 @@ extension UITest {
         let header = "| # | Namespace | Kind | Plan | Endpoints | Calls | Status | Last call |\n|--:|:--|:--|:--|--:|--:|:--|:--|\n"
         let rows = (1...1100).map { "| \($0) | `namespace-\($0)` | org | free | \($0 % 7 + 1) | \(1_000_000 / $0) | **succeed** | 2026-11-12 13:\($0 % 60) |" }
         guard let file = model.addFile(title: "Big table", body: "# Big table\n\nEvery caller, sorted by calls.\n\n" + header + rows.joined(separator: "\n") + "\n") else {
-            return await check("the note with a big table", false)
+            return fail("the note with a big table")
         }
         await model.loadFileBody(file.id)
         var scroll: NSScrollView?
@@ -17,7 +17,7 @@ extension UITest {
             scroll = PerfOpen.sheetScroll(model)
             return (scroll?.documentView?.frame.height ?? 0) > 20_000
         }
-        guard let scroll else { return await check("the note with a big table shows", false) }
+        guard let scroll else { return fail("the note with a big table shows") }
         let end = min(max((scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height, 0), 4000)
         let steps = Array(stride(from: 0, through: end, by: 40))
         let glide = await Stall.measure((steps + steps.reversed()).map { y in {

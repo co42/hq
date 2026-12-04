@@ -15,7 +15,7 @@ extension UITest {
         await scenario(model, ui)
         // The date column, as wide windows draw it: under 900 pt a PR's date is in its byline (T-961).
         let wide = await ui.atLeast(width: Metric.narrowWindow + Space.section) { await dateColumns(model, ui) }
-        if !wide { await check("a screen wider than 900 pt", false, "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
+        if !wide { fail("a screen wider than 900 pt", "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
         await scenario(model, ui)
         await keysPastFive(model, ui)
         await scenario(model, ui)
@@ -205,7 +205,7 @@ extension UITest {
         let pr = "https://github.com/acme/registry/pull/9001", issue = SeedData.unfetchedIssue
         guard let task = model.addTask(status: .todo, title: "Every kind of link"), let file = model.addFile(title: "Linked note"),
               let artifact = model.artifacts.first?.id, model.githubItem(pr) == nil, model.githubItem(issue) == nil else {
-            return await check("a task, a file, an artifact and two GitHub links HQ hasn't fetched", false)
+            return fail("a task, a file, an artifact and two GitHub links HQ hasn't fetched")
         }
         let routes: [ModalRoute] = [.github(pr), .github(issue), .file(file.id), .artifact(artifact), .slack(SlackService.fixtureLink), .web(SeedData.webLink)]
         for route in routes { model.link(route, to: task.id) }
@@ -251,7 +251,7 @@ extension UITest {
         await ui.settle(0.5)
         let pr = model.sectionRoutes(.pullRequests).first, file = model.listedFiles.first, artifact = model.listedArtifacts.first
         guard let pr, let file, let artifact else {
-            return await check("a PR, a file and an artifact", false, "\(model.sectionRoutes(.pullRequests).count) PRs, \(model.listedFiles.count) files, \(model.listedArtifacts.count) artifacts")
+            return fail("a PR, a file and an artifact", "\(model.sectionRoutes(.pullRequests).count) PRs, \(model.listedFiles.count) files, \(model.listedArtifacts.count) artifacts")
         }
         let keys = ["inbox": pr.selectionKey, "files": ModalRoute.file(file.id).selectionKey, "artifacts": ModalRoute.artifact(artifact.id).selectionKey]
         // How far each card's date column ends from the card's right edge.
@@ -364,7 +364,7 @@ extension UITest {
         await check("Hide folds them back into the line", model.prFilter == .active && drawn().isEmpty)
         // T-1039: a dismissed PR folds into a line of its own, apart from what waits on others.
         guard let review = model.reviewRequests.first(where: model.waitsForReview) else {
-            await check("a review waits in the seed", false)
+            fail("a review waits in the seed")
             return
         }
         model.dismissReview(review.url)
@@ -388,7 +388,7 @@ extension UITest {
         // A row the card draws: a folded stack's PRs aren't.
         let drawnRows = [RowCard.review, .fix, .merge].flatMap { model.drawnRows(model.prStacks($0)) }
         let row = drawnRows.first { !model.tasks(linking: $0.url).isEmpty } ?? drawnRows.first
-        guard let row else { return await check("a PR row", false) }
+        guard let row else { return fail("a PR row") }
         let key = ModalRoute.github(row.url).selectionKey
         model.scrollTarget = key
         let placed = { () -> (date: NSRect, pill: NSRect)? in
@@ -408,7 +408,7 @@ extension UITest {
             await check("wider than 900 pt its date is in its column, right of its pill", placed().map { $0.date.minX > $0.pill.maxX } == true,
                         "\(String(describing: placed()))")
         }
-        if !ran { await check("a screen wider than 900 pt", false, "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
+        if !ran { fail("a screen wider than 900 pt", "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
     }
 
     /// Show N More: the arrows reach every row it shows, Return opens one past the fifth; a filter that shows every row
@@ -417,7 +417,7 @@ extension UITest {
         let made = (1...7).compactMap { model.addFile(title: "Page note \($0)") }
         await ui.settle(0.5)
         let rows = model.listedFiles.map { ModalRoute.file($0.id).selectionKey }
-        guard made.count == 7, rows.count == 7 else { return await check("seven files to walk", false, "\(rows.count)") }
+        guard made.count == 7, rows.count == 7 else { return fail("seven files to walk", "\(rows.count)") }
         await ui.click(ui.anchor("show-more:files"))
         await check("Show 2 More shows every file", model.expandedCards.contains(.files) && ui.anchorFrame("item:\(rows[6])") != nil)
         await ui.click(ui.anchor("item:\(rows[0])"))
@@ -448,7 +448,7 @@ extension UITest {
         await ui.until(5) { readBack() }
         await ui.settle(0.3)
         let pinned = listed()
-        guard readBack(), pinned.count == made.count else { return await check("the pinned notes are read back from disk", false, "\(pinned)") }
+        guard readBack(), pinned.count == made.count else { return fail("the pinned notes are read back from disk", "\(pinned)") }
         await ui.click(await ui.steadyAnchor("item:\(pinned[0])"))
         await check("with Pinned Only, a click selects the first pinned file", model.selectedItem == pinned.first, model.selectedItem ?? "none")
         var unshown: [String] = []
@@ -469,7 +469,7 @@ extension UITest {
         let made = (1...24).compactMap { model.addFile(title: "Long list \($0)") }
         await ui.settle(0.5)
         let rows = model.listedFiles.map { ModalRoute.file($0.id).selectionKey }
-        guard made.count == 24, rows.count > PRCards.scrollsPast else { return await check("more than twenty files", false, "\(rows.count)") }
+        guard made.count == 24, rows.count > PRCards.scrollsPast else { return fail("more than twenty files", "\(rows.count)") }
         let tall = CGFloat(PRCards.scrollsPast) * Metric.itemRow
         // The card's title line, twenty rows, Show Fewer and the foot's inset.
         let most = Metric.boxRow + Space.xs + tall + Metric.boxRow + Space.sm
@@ -493,7 +493,7 @@ extension UITest {
         await check("↓ past the twentieth row scrolls the card to it", model.selectedItem == rows.last && shown(rows.last!) >= Metric.itemRow - 1,
                     "at \(model.selectedItem ?? "none"), \(shown(rows.last!)) pt of it shown")
 
-        guard let fewer = await ui.steadyAnchor("show-more:files") else { return await check("Show Fewer under the rows", false) }
+        guard let fewer = await ui.steadyAnchor("show-more:files") else { return fail("Show Fewer under the rows") }
         let top = ui.anchorFrame("card:files")?.maxY ?? 0
         let page = UITest.anchors["card:files", default: []].compactMap(\.view).last { $0.window != nil }?.enclosingScrollView
         func scrolled() -> String { page.map { "offset \($0.contentView.bounds.minY) of \(($0.documentView?.frame.height ?? 0) - $0.contentView.bounds.height)" } ?? "no page" }
@@ -522,7 +522,7 @@ extension UITest {
     /// A row clicked in the modal selects there: the page's selection is still the one thing selected once it closes.
     private static func modalSelection(_ model: AppModel, _ ui: Driver) async {
         guard let pr = model.reviewRequests.first ?? model.ownPullRequests.first, let file = model.addFile(title: "Linked note"),
-              let task = model.addTask(status: .todo, title: "Has a note") else { return await check("a PR, a file and a task", false) }
+              let task = model.addTask(status: .todo, title: "Has a note") else { return fail("a PR, a file and a task") }
         model.link(.file(file.id), to: task.id)
         await endUndoGroup(model)
         await ui.settle(0.4)
@@ -633,14 +633,14 @@ extension UITest {
     /// A card dropped while the search filters the grid lands right before the card it was dropped before.
     private static func filteredGridDrag(_ model: AppModel, _ ui: Driver) async {
         guard let collection = ui.find(SessionGrid.CardCollection.self),
-              let coordinator = collection.delegate as? SessionGrid.Coordinator else { return await check("the session grid", false) }
+              let coordinator = collection.delegate as? SessionGrid.Coordinator else { return fail("the session grid") }
         // Two top-level cards say main; the first card doesn't.
         model.search = "main"
         await ui.until(2) { coordinator.ids == model.shownRoots.map(\.id) }
         let shown = model.shownRoots.map(\.id)
         let all = model.gridRoots.map(\.id)
         guard shown.count >= 2, let first = all.firstIndex(of: shown[0]), first > 0, let moving = shown.last else {
-            return await check("a search that hides a card before the first one it shows", false, "\(shown.count) of \(all.count)")
+            return fail("a search that hides a card before the first one it shows", "\(shown.count) of \(all.count)")
         }
         let info = FakeDrag(session: moving, source: collection, at: cardEdge(0, after: false, collection, coordinator))
         _ = validate(coordinator, collection, info, item: 0, operation: .before)
@@ -660,11 +660,11 @@ extension UITest {
     /// said; an index past the cards puts the card last.
     private static func gridHoldsUnderDrag(_ model: AppModel, _ ui: Driver) async {
         guard let collection = ui.find(SessionGrid.CardCollection.self), let coordinator = collection.delegate as? SessionGrid.Coordinator,
-              let task = model.addTask(status: .todo, title: "Drop me on a card") else { return await check("the grid and a task", false) }
+              let task = model.addTask(status: .todo, title: "Drop me on a card") else { return fail("the grid and a task") }
         await endUndoGroup(model)
         await ui.settle(0.4)
         let before = coordinator.ids
-        guard before.count >= 3 else { return await check("three cards", false) }
+        guard before.count >= 3 else { return fail("three cards") }
         let target = before[1], leaving = before[0]
         let drag = FakeDrag(tasks: [task.id], source: nil)
         _ = validate(coordinator, collection, drag, item: 1, operation: .before)
@@ -692,7 +692,7 @@ extension UITest {
 
     /// A PR's page in the modal stays when a poll no longer brings its item (a read notification's thread, a merge from HQ).
     private static func prPageStays(_ model: AppModel, _ ui: Driver) async {
-        guard let pr = model.ownPullRequests.first ?? model.reviewRequests.first else { return await check("a PR", false) }
+        guard let pr = model.ownPullRequests.first ?? model.reviewRequests.first else { return fail("a PR") }
         model.open(.github(pr.url))
         await ui.until(2) { ui.window.attachedSheet != nil }
         await ui.settle(0.6)
@@ -709,7 +709,7 @@ extension UITest {
     /// there (T-542): Sessions over its grid, Tasks over its outline, both AppKit.
     private static func pinnedHeaders(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.find(TaskOutlineView.self), let scroll = outline.enclosingScrollView, let document = scroll.documentView,
-              let grid = ui.find(SessionGrid.GridView.self) else { return await check("the page scrolls", false) }
+              let grid = ui.find(SessionGrid.GridView.self) else { return fail("the page scrolls") }
         let under = ui.window.contentLayoutRect.maxY
         // Its top `by` points above the page's visible top.
         func scrollPast(_ view: NSView, by: CGFloat) async {
@@ -738,7 +738,7 @@ extension UITest {
             await scrollPast(grid, by: grid.bounds.height + Metric.skyHeight / 2)
             await check("an open team folds once Pull Requests' header pins, never over it", model.openTeam == nil)
         } else {
-            await check("a seed team to open", false)
+            fail("a seed team to open")
         }
         await scrollPast(outline, by: outline.bounds.height / 3)
         let backlog = model.showBacklog
@@ -764,13 +764,13 @@ extension UITest {
     /// ⇧⌘B in a task's window moves the selected subtask to the backlog, as B and ⌘⌫ act on it, not the window's task.
     private static func subtaskToBacklog(_ model: AppModel, _ ui: Driver) async {
         guard let parent = model.addTask(status: .todo, title: "Window's task"), let sub = model.addSubtask(to: parent.id, title: "Its subtask") else {
-            return await check("a task with a subtask", false)
+            return fail("a task with a subtask")
         }
         await endUndoGroup(model)
         model.open(.task(parent.id))
         await ui.until(2) { ui.window.attachedSheet != nil }
         await ui.settle(0.8)
-        guard let sheet = ui.window.attachedSheet, let scoped = OutlineCoordinator.scoped(parent.id) else { return await check("the task's window and its outline", false) }
+        guard let sheet = ui.window.attachedSheet, let scoped = OutlineCoordinator.scoped(parent.id) else { return fail("the task's window and its outline") }
         scoped.select(sub.id)
         await ui.settle(0.3)
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .shift], timestamp: ProcessInfo.processInfo.systemUptime,

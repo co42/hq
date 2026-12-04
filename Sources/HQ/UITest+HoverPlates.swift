@@ -164,7 +164,7 @@ extension UITest {
             return NSPoint(x: frame.midX, y: frame.midY)
         }
         var kinds: [PlateKind] = [
-            PlateKind(name: "a task's face", point: { center(faces.subviews.first { $0 is FaceStackView && !$0.isHidden } ?? faces.noSession) }, shape: .face(Metric.faceRow)),
+            PlateKind(name: "a task's face", point: { center(faces.subviews.first { $0 is FaceView && !$0.isHidden } ?? faces.noSession) }, shape: .face(Metric.faceRow)),
             PlateKind(name: "a task's status glyph", point: { center(cell.glyph) }, shape: .circle),
             PlateKind(name: "a task's key", point: { center(cell.key).map { NSPoint(x: $0.x - cell.key.frame.width / 2 + ceil(cell.key.intrinsicContentSize.width) / 2, y: $0.y) } }, shape: .capsule),
             PlateKind(name: "a task's project chip", point: { center(cell.project) }, shape: .capsule),

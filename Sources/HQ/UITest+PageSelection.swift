@@ -9,7 +9,7 @@ extension UITest {
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
               let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
               let pr = model.reviewRequests.first ?? model.ownPullRequests.first,
-              let task = model.addTask(status: .todo, title: "Select me") else { return await check("a task, a card and a PR to select", false) }
+              let task = model.addTask(status: .todo, title: "Select me") else { return fail("a task, a card and a PR to select") }
         await endUndoGroup(model)
         await ui.settle(0.4)
         coordinator.select(task.id)
@@ -17,11 +17,8 @@ extension UITest {
         await check("a selected row gives the tasks the page's selection", model.selectedSection == .tasks && model.selectedTasks == [task.id],
               "\(String(describing: model.selectedSection))")
         let prKey = ModalRoute.github(pr.url).selectionKey
-        if ui.canClickTables {
-            await ui.click(ui.anchor("pr:\(pr.number)"))
-            await ui.until { model.selectedItem == prKey && outline.selectedRowIndexes.isEmpty }
-        }
-        await tableCheck(ui, "a click on a PR selects it, and the task's row unselects", model.selectedItem == prKey && model.selectedSection == .pullRequests
+        await ui.click(ui.anchor("pr:\(pr.number)"))
+        await check("a click on a PR selects it, and the task's row unselects", model.selectedItem == prKey && model.selectedSection == .pullRequests
                    && outline.selectedRowIndexes.isEmpty, "\(model.selectedItem ?? "-"), \(outline.selectedRowIndexes.count) rows")
         // What the click does, for a background run, whose SwiftUI rows take no synthetic clicks.
         model.selectedItem = prKey
@@ -37,16 +34,16 @@ extension UITest {
         for (spot, point) in ui.emptySpots(collection) {
             grid.collectionView(collection, didSelectItemsAt: [IndexPath(item: 0, section: 0)])
             await ui.settle(0.3)
-            guard let at = point() else { await check("a spot with nothing on it: \(spot)", false); continue }
+            guard let at = point() else { fail("a spot with nothing on it: \(spot)"); continue }
             let off = ui.offThePage(at)
             await check("a click on nothing lands on the page: \(spot)", off == nil, off ?? "")
-            if ui.canClickTables {
-                await ui.click(at)
-                await ui.until { model.selectedSession == nil }
-            }
-            await tableCheck(ui, "a click on nothing unselects everything: \(spot)", model.selectedSession == nil && model.selectedItem == nil
-                       && model.selectedSection == nil && collection.selectionIndexPaths.isEmpty,
-                       "\(model.selectedSession ?? "-") \(String(describing: model.selectedSection))")
+            // A spot between cards is the grid's, which takes a background click; the others reach no view there.
+            let inGrid = collection.convert(collection.bounds, to: nil).contains(at)
+            let name = "a click on nothing unselects everything: \(spot)"
+            guard ui.canClickTables || inGrid else { skip(name, because: Driver.outsideTables); continue }
+            await ui.click(at)
+            await check(name, model.selectedSession == nil && model.selectedItem == nil && model.selectedSection == nil && collection.selectionIndexPaths.isEmpty,
+                        "\(model.selectedSession ?? "-") \(String(describing: model.selectedSection))")
         }
         model.selectSection(nil)
         await ui.settle(0.3)
@@ -106,7 +103,7 @@ extension UITest {
                 await check("a click on a card's face focuses its session in every state", missed.isEmpty, "missed: \(missed.joined(separator: ", "))")
             }
         } else {
-            await check("the first card's face", false)
+            fail("the first card's face")
         }
         FaceMenu.show = showMenu
         model.deleteTasks([task.id])

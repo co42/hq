@@ -23,7 +23,7 @@ extension UITest {
         if Store.background { await check("HQ is behind another app", !NSApp.isActive) } else { skip("HQ is behind another app", because: "a front run's copy is the active app") }
         await check("the page's tooltips show while HQ is behind", ui.window.allowsToolTipsWhenApplicationIsInactive)
         guard let pr = model.github?.items.first(where: { $0.checks == .failed && model.failingChecks($0)?.isEmpty == false }) else {
-            return await check("a PR whose failing checks were read", false)
+            return fail("a PR whose failing checks were read")
         }
         await check("its glyph's tooltip names them", model.prDetails(pr).contains("\nCI · test (ubuntu-latest)\n"), model.prDetails(pr))
         model.open(.github(pr.url))
@@ -80,7 +80,7 @@ extension UITest {
     private static func plusOnePicks(_ model: AppModel, _ ui: Driver) async {
         let gh = "https://github.com/acme/"
         let third = gh + "registry/pull/9999"
-        guard let task = model.addTask(status: .todo, title: "Three PRs") else { return await check("a task with three PRs", false) }
+        guard let task = model.addTask(status: .todo, title: "Three PRs") else { return fail("a task with three PRs") }
         for url in [gh + "registry/pull/418", gh + "registry/pull/405", third] { model.link(.github(url), to: task.id) }
         await endUndoGroup(model)
         await ui.settle(0.4)
@@ -145,7 +145,7 @@ extension UITest {
               let child = model.addSubtask(to: parent.id, title: "Every kind, on a subtask"),
               let file = model.addFile(title: "Linked note", body: "# Linked note\n"),
               let artifact = model.artifacts.first?.id else {
-            return await check("a task, a subtask, a file and an artifact to link", false)
+            return fail("a task, a subtask, a file and an artifact to link")
         }
         model.slackMessages = SlackService.fixtures
         model.slackMessages[SeedData.longSlackLink] = SeedData.longSlackMessage
@@ -215,7 +215,7 @@ extension UITest {
     private static func longDescriptionScroll(_ model: AppModel, _ ui: Driver) async {
         let paragraphs = (1...40).map { "Paragraph \($0): the retry budget holds per upload, so a slow part never starves the others in the push." }
         guard let task = model.addTask(status: .todo, title: "A long description", body: paragraphs.joined(separator: "\n\n")) else {
-            return await check("a task with a long description", false)
+            return fail("a task with a long description")
         }
         await endUndoGroup(model)
         model.open(.task(task.id))
@@ -225,7 +225,7 @@ extension UITest {
         guard let sheet = ui.window.attachedSheet, let editor = sheet.firstResponder as? MarkdownEditor.EditorTextView,
               let box = editor.enclosingScrollView, let page = box.enclosingScrollView else {
             model.closeModal()
-            return await check("the task's window edits its description, in a page that scrolls", false)
+            return fail("the task's window edits its description, in a page that scrolls")
         }
         // The caret on the last paragraph's line, shown.
         let length = (editor.string as NSString).length

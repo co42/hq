@@ -19,7 +19,7 @@ extension UITest {
         model.showBacklog = false
         await ui.settle(3)
         guard let outline = ui.find(TaskOutlineView.self), let scroll = outline.enclosingScrollView else {
-            return await check("the outline with the large seed", false)
+            return fail("the outline with the large seed")
         }
         func scrollPage(to y: CGFloat) {
             scroll.contentView.scroll(to: NSPoint(x: 0, y: y))

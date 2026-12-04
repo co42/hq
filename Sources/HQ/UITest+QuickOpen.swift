@@ -4,7 +4,7 @@ extension UITest {
     /// Quick Open's field has the keyboard from the first ⌘K after launch, and every one after it (T-684); typed, row 1 is
     /// the top hit, Tab shows all of the selected row's kind, and a closed session resumes on ⌘Return (T-966).
     static func quickOpenFocus(_ model: AppModel, _ ui: Driver) async {
-        guard let app = AppDelegate.shared else { return await check("the app delegate", false) }
+        guard let app = AppDelegate.shared else { return fail("the app delegate") }
         app.freshQuickOpen()
         for round in ["the first", "a second"] {
             await ui.key("k", .command, code: 40)
@@ -18,7 +18,7 @@ extension UITest {
 
         // A closed session, typed: the top hit, Resume on ⌘Return.
         guard let closed = model.sessions.first(where: { $0.name == "CDN pull cron analysis" && $0.closedAt != nil }) else {
-            return await check("the seed has a closed session", false)
+            return fail("the seed has a closed session")
         }
         await ui.key("k", .command, code: 40)
         await ui.type("cdn pull")
@@ -39,7 +39,7 @@ extension UITest {
             list.headings.values.contains { $0.kind == list.results[at].kind && $0.more > 0 }
         }) else {
             app.quickOpenPanel.dismiss()
-            return await check("“re” has a kind with more than three", false)
+            return fail("“re” has a kind with more than three")
         }
         let picked = list.results[row]
         for _ in 0..<row { await ui.key(.down) }

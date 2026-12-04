@@ -10,7 +10,7 @@ extension UITest {
         await ui.settle(0.8)
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
               let a = ids["A"], let a1 = ids["A1"], let a2 = ids["A2"], let b = ids["B"], let c = ids["C"] else {
-            return await check("the outline's tasks", false)
+            return fail("the outline's tasks")
         }
         let state = {
             "selected \(model.selectedTasks) focus \(String(describing: coordinator.focus)) menu \(MenuState.shared.tasks) on \(String(describing: MenuState.shared.task)) responder \(ui.responder)"
@@ -105,14 +105,14 @@ extension UITest {
         // Clicks: ⌘-click adds and removes, ⇧-click a range, a plain click back to one.
         await ui.click(ui.titlePoint(b))
         await ui.click(ui.titlePoint(c), flags: .command)
-        await tableCheck(ui, "Command-click adds a task; the focus goes to it", model.selectedTasks == [b, c] && coordinator.focus == c && rings(selected: [b, c]), state())
+        await tableCheck(ui, "Command-click adds a task; the focus goes to it", model.selectedTasks == [b, c] && coordinator.focus == c && rings(selected: [b, c]), state(), because: Driver.onTitle)
         await ui.click(ui.titlePoint(b), flags: .command)
-        await tableCheck(ui, "Command-click on a selected task takes it out", model.selectedTasks == [c] && coordinator.focus == nil, state())
+        await tableCheck(ui, "Command-click on a selected task takes it out", model.selectedTasks == [c] && coordinator.focus == nil, state(), because: Driver.onTitle)
         await ui.click(ui.titlePoint(a))
         await ui.click(ui.titlePoint(b), flags: .shift)
-        await tableCheck(ui, "Shift-click selects the range", model.selectedTasks == [a, a1, a2, b] && coordinator.focus == b, state())
+        await tableCheck(ui, "Shift-click selects the range", model.selectedTasks == [a, a1, a2, b] && coordinator.focus == b, state(), because: Driver.onTitle)
         await ui.click(ui.titlePoint(a1))
-        await tableCheck(ui, "a plain click goes back to one task", model.selectedTasks == [a1] && coordinator.focus == nil && rings(selected: [a1]), state())
+        await tableCheck(ui, "a plain click goes back to one task", model.selectedTasks == [a1] && coordinator.focus == nil && rings(selected: [a1]), state(), because: Driver.onTitle)
 
         await severalUpdates(model, ui, outline, coordinator, ids, state)
         await severalDrag(model, ui, outline, coordinator, b, c, a)
@@ -122,7 +122,7 @@ extension UITest {
     /// focused task (T-712).
     private static func severalUpdates(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator, _ ids: [String: Int],
                                        _ state: () -> String) async {
-        guard let a = ids["A"], let a2 = ids["A2"], let b = ids["B"], let c = ids["C"] else { return await check("the outline's tasks", false) }
+        guard let a = ids["A"], let a2 = ids["A2"], let b = ids["B"], let c = ids["C"] else { return fail("the outline's tasks") }
         if ui.window.firstResponder !== outline { ui.window.makeFirstResponder(outline) }
         coordinator.select(a)
         await ui.settle(0.2)
@@ -164,7 +164,7 @@ extension UITest {
         coordinator.select([b, c])
         await ui.settle(0.3)
         let row = outline.row(forItem: coordinator.node(.task(b)))
-        guard row >= 0, let card = outline.cardFrame(ofRow: row) else { return await check("B's card for the drag", false) }
+        guard row >= 0, let card = outline.cardFrame(ofRow: row) else { return fail("B's card for the drag") }
         let start = outline.convert(NSPoint(x: card.minX + card.width * 0.75, y: card.midY), to: nil)
         func event(_ type: NSEvent.EventType, _ dy: CGFloat) -> NSEvent? {
             NSEvent.mouseEvent(with: type, location: NSPoint(x: start.x, y: start.y - dy), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -211,7 +211,7 @@ extension UITest {
         let rowB = outline.row(forItem: coordinator.node(.task(b)))
         let rowA = outline.row(forItem: coordinator.node(.task(a)))
         guard rowB >= 0, rowA >= 0, let from = outline.cardFrame(ofRow: rowB), let onto = outline.cardFrame(ofRow: rowA) else {
-            return await check("A's and B's cards for the real drag", false)
+            return fail("A's and B's cards for the real drag")
         }
         let start = outline.convert(NSPoint(x: from.minX + from.width * 0.75, y: from.midY), to: nil)
         let end = outline.convert(NSPoint(x: onto.minX + onto.width * 0.75, y: onto.minY + min(Metric.dropEdge, onto.height / 4) / 2), to: nil)

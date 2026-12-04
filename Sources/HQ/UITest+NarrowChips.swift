@@ -8,7 +8,7 @@ extension UITest {
         let long = "Retry budget for blob uploads that time out on slow mirrors, with a jitter per part and a cap per push"
         guard let card = model.addTask(status: .todo, title: long),
               let story = model.addTask(status: .todo, title: "Prefetch window for the CDN workers moved to the machines of the new region"),
-              model.addSubtask(to: story.id, title: "Measure the window") != nil else { return await check("a card and a story with chips", false) }
+              model.addSubtask(to: story.id, title: "Measure the window") != nil else { return fail("a card and a story with chips") }
         for id in [card.id, story.id] {
             model.setProject(id, "Registry")
             model.setTags(id, ["perf", "infra"])
