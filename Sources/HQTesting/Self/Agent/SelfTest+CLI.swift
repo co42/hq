@@ -43,7 +43,6 @@ extension SelfTest {
         let silent = AgentCommands.all.filter { $0.output.isEmpty }.map(\.name)
         check("every command's help ends with the shape of its JSON", silent.isEmpty && command("ls").map { AgentCLI.usage($0).contains("\nJSON: {") } == true,
               silent.joined(separator: ", "))
-        check("a build stamp orders two builds", AgentVersion.build("17-dev (202611111020)") == 202_611_111_020 && AgentVersion.build("dev") == nil)
 
         // Lists say when they're cut, and refuse a filter that doesn't apply.
         runRows([
@@ -283,7 +282,12 @@ extension SelfTest {
         let needless = agentReply("task edit", ["task": key(mine), "add-tag": "cli", "not-mine": "true", "_session": session])
         check("a needless --not-mine is said as done, not as a failure (T-510), and the command runs", (needless["warnings"] as? [String])?.first == "done: \(key(mine)) is yours already, so --not-mine wasn't needed"
               && model.task(id(mine))?.tags.contains("cli") == true, "\(needless["warnings"] ?? "none")")
-        check("every reply names the build that runs", needless["app"] as? String == AgentVersion.atLaunch)
+        runRows([
+            CLIRow("an argument HQ doesn't take is refused, naming a restart: a newer hq on an older HQ (T-1076)", "task show", ["task": key(mine), "fresh": "true"],
+                   .refused(code: "app_outdated", has: ["--fresh", "restart HQ"])),
+            CLIRow("so is a command it doesn't have", "task fly", [:], .refused(code: "app_outdated", has: ["\"task fly\"", "restart HQ"])),
+            CLIRow("--yes is taken by a destructive command only", "task show", ["task": key(mine), "yes": "true"], .refused(code: "app_outdated")),
+        ])
         // The release notes' top entry, the test copy marked dev (T-546): `17-dev (202611171700)`.
         check("the test copy's version is the release notes' top entry, marked dev", AgentVersion.atLaunch.wholeMatch(of: /\d+(\.\d+)*-dev \(\d{12}\)/) != nil,
               AgentVersion.atLaunch)

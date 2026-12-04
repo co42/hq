@@ -9,7 +9,7 @@ import HQKit
 ///   hq status --json                one JSON object on stdout
 ///   hq task add "Title" -q          the new item's key alone
 ///   hq hook                         a hook event on stdin; always exits 0, never opens the app
-/// Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 app not running, 5 a task this session isn't on.
+/// Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 HQ not running or older than hq, 5 a task this session isn't on.
 enum AgentCLI {
     /// nil when the app should open normally.
     static func runIfRequested() -> Int32? {
@@ -182,7 +182,6 @@ enum AgentCLI {
         guard let object = try? JSONSerialization.jsonObject(with: reply) as? JSONObject else {
             throw AgentError.invalid("the app sent no answer")
         }
-        checkBuild(running: object["app"] as? String)
         // After the result: a note never reads as the command's failure (T-510).
         defer {
             fflush(stdout)
@@ -206,7 +205,7 @@ enum AgentCLI {
         let error = object["error"] as? JSONObject ?? [:]
         let code = error["code"] as? String ?? "error"
         throw AgentError(code: code, message: error["message"] as? String ?? "unknown error",
-                         exit: ["usage": 2, "not_found": 3, "app_unavailable": 4, "not_mine": 5][code] ?? 1)
+                         exit: ["usage": 2, "not_found": 3, "app_unavailable": 4, "app_outdated": 4, "not_mine": 5][code] ?? 1)
     }
 
     /// `session close`: its Claude gets a few seconds to quit. One still running asked about background work its transcript
@@ -327,29 +326,6 @@ enum AgentCLI {
         return (String(name), name.count < body.count ? String(body.dropFirst(name.count + 1)) : nil)
     }
 
-    // MARK: The running build
-
-    /// Once per session: HQ runs an older build than this hq, so what hq knows may not be there yet.
-    private static func checkBuild(running app: String?) {
-        let mine = AgentVersion.onDisk()
-        guard let build = AgentVersion.build(mine) else { return }
-        if let app, let running = AgentVersion.build(app), running >= build { return }
-        if let app, AgentVersion.build(app) == nil { return }
-        guard once("build \(app ?? "old") \(build)") else { return }
-        note("HQ runs \(app ?? "an older build"), hq is \(mine): ask the user to restart HQ. Until then, what is new in hq may not work")
-    }
-
-    /// True the first time this session (or this terminal) asks with `key`.
-    private static func once(_ key: String) -> Bool {
-        let session = ProcessInfo.processInfo.environment["CLAUDE_CODE_SESSION_ID"].flatMap { $0.isEmpty ? nil : $0 } ?? "terminal"
-        let line = "\(session) \(key)"
-        let url = Store.directory.appending(path: "hq-warned")
-        let seen = ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) // io: ok the hq command, not the app
-        guard !seen.contains(line) else { return false }
-        try? ((seen.suffix(200) + [line]).joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
-        return true
-    }
-
     // MARK: Help
 
     private static func help(_ words: [String], json: Bool) -> Int32 {
@@ -376,7 +352,7 @@ enum AgentCLI {
             lines.append("  " + command.name.padding(toLength: width, withPad: " ", startingAt: 0) + command.summary)
         }
         lines += ["", "More: hq help <command> (its options, an example, its JSON), hq help --all (every command's), hq help --json (every command as a schema).",
-                  "Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 app not running, 5 a task this session isn't on (--not-mine)."]
+                  "Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 HQ not running or older than hq (restart it), 5 a task this session isn't on (--not-mine)."]
         print(lines.joined(separator: "\n"))
         return 0
     }
