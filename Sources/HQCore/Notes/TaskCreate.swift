@@ -8,14 +8,12 @@ extension AppModel {
                  project: String? = nil, tags: [String] = [], body: String = "", session: String? = nil, links: [URL] = [],
                  renumber: [Int: TaskTree.Placement] = [:]) -> TaskItem? {
         let split = TitleTags.split(title)
-        var item = TaskItem(id: nextTaskID, title: split.title, status: status,
-                            project: project, tags: tags,
+        var item = TaskItem(id: nextTaskID, title: split.title, project: project, tags: tags,
                             parent: placement.parent, order: placement.order,
-                            done: status == .done ? .now : nil,
                             sessions: session.map { [$0] } ?? [], created: .now, modified: .now, body: body)
         item.links = links
+        item.set(status: status)
         apply(split.tags, to: &item)
-        Self.stampDoing(&item, was: nil)
         if let vault {
             do {
                 item = try vault.create(item)
@@ -28,6 +26,7 @@ extension AppModel {
         place(renumber, "New Task")
         tasks.append(item)
         registerUndo("New Task") { $0.deleteTasks([item.id], action: "New Task") }
+        backlogParentsFollow(item.id, was: nil, "New Task")
         return item
     }
 
@@ -63,20 +62,19 @@ extension AppModel {
     /// The title as typed: `#word` sets the status or the project it names, else becomes a tag.
     func setTitle(_ id: Int, _ text: String) {
         let split = TitleTags.split(text)
+        let was = task(id)?.status
         changeTask(id, "Rename Task") { task in
             task.title = split.title
             apply(split.tags, to: &task)
         }
+        backlogParentsFollow(id, was: was, "Rename Task")
     }
 
     /// `#words` typed in a title, applied to the task.
     private func apply(_ words: [String], to task: inout TaskItem) {
         for word in words {
             switch titleWord(word) {
-            case .status(let status):
-                guard task.status != status else { continue }
-                task.status = status
-                task.done = status == .done ? .now : nil
+            case .status(let status): task.set(status: status)
             case .project(let project): task.project = project
             case .tag(let tag): if !task.tags.contains(tag) { task.tags.append(tag) }
             }
