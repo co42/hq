@@ -12,7 +12,6 @@ enum PerfPage {
         func runs(_ name: String, among names: [String]) -> Bool { !only.contains(where: names.contains) || only.contains(name) }
         Task { @MainActor in
             for _ in 0..<300 where model.tasks.isEmpty || model.window == nil { try? await Task.sleep(for: .milliseconds(100)) }
-            await Stall.afterFirstPrune()
             guard let window = model.window, let screen = window.screen ?? NSScreen.main else { return report("no window") }
             let full = screen.visibleFrame
             let half = NSRect(x: full.minX, y: full.minY, width: (full.width / 2).rounded(), height: full.height)

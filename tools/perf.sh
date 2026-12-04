@@ -30,7 +30,7 @@ log=/tmp/HQ-$run.log
 notes="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Notes"
 perf_history="$HOME/Library/Developer/HQ/perf-history.tsv"
 # Ended, failed or interrupted: no test copy outlives the run (T-715).
-trap 'for p in ${(f)"$(lsof -t $store 2>/dev/null)"}; do kill $p 2>/dev/null; done' EXIT
+trap 'for p in ${(f)"$(lsof -t $store.sock 2>/dev/null)"}; do kill $p 2>/dev/null; done' EXIT
 trap 'exit 130' INT TERM HUP
 
 # Budgets for --check: loose enough for any machine, tight enough to catch a redraw loop or SwiftUI's GPU renderer. A line
@@ -50,7 +50,7 @@ budgets=(
   "rest gpu max 20 MB GPU memory at rest"
   # 1.5; 28 before.
   "busy cpu max 5 % CPU with tool calls coming in, 10 a second"
-  # The store and its log (the user's held 161 MB of history before it was pruned, 2026-11-16).
+  # The JSON store (sessions, artifacts, seen marks: under 1 MB on the user's, 2026-12-04).
   "busy store max 5 MB store size after the busy run"
 )
 
@@ -90,22 +90,20 @@ measure() {
         print $f "---\ntitle: Archived task $i\nstatus: done\n$up\norder: $i\ndone: 2026-10-20T10:00\n---\nA description.\n"; close $f }' $PERF_ARCHIVE $vault/hq/tasks/archive
     fi
   else
-    sqlite3 "$HOME/Library/Application Support/HQ/HQ.store" ".backup $store"
+    # Your store (lib.zsh), reminders, preferences and GitHub's last answer as your HQ has them: the projects it hides among
+    # them (T-867); GitHub never asked again.
+    copy_store $store
     cp -R "$notes/hq" $vault/
-    # Its notifications and preferences too, as your HQ has them: the projects it hides among them (T-867).
-    cp "$HOME/Library/Application Support/HQ/notifications.json" $store.d/ 2>/dev/null
-    # GitHub's last answer, as your HQ shows it; never asked again.
-    cp "$HOME/Library/Application Support/HQ/github.json" $store.d/ 2>/dev/null
     env[${env[(i)HQ_GITHUB=fixtures]}]=HQ_GITHUB=cache
     env+=(--env HQ_PREFS=copy)
   fi
   local front=(-g)
   [[ ${HQ_FOREGROUND:-0} == 1 ]] && front=()
   open $front -n "$app" $env --stdout $log --stderr $log --args -ApplePersistenceIgnoreState YES
-  # The test copy is the process with its store open: other test copies may start beside it.
+  # The test copy is the process listening on its socket: other test copies may start beside it.
   local pid=""
   for _ in {1..50}; do
-    pid=$(lsof -t $store 2>/dev/null | head -1)
+    pid=$(lsof -t $store.sock 2>/dev/null | head -1)
     [[ -n $pid ]] && break
     sleep 0.2
   done
@@ -156,7 +154,7 @@ measure() {
   metric memory $memory MB
   metric peak $peak MB
   metric gpu $gpu MB
-  metric store $(( ($(stat -f %z $store) + $(stat -f %z $store-wal 2>/dev/null || print 0)) / 1048576.0 )) MB
+  metric store $(( $(cat $store.d/{sessions,artifacts,seen}.json(N) /dev/null | wc -c) / 1048576.0 )) MB
   metric events $events events
   printf "END\tperf\n" >> $store.results.tsv
 }
@@ -170,7 +168,7 @@ if [[ ${1:-} == --check ]]; then
     (
       run=$run-$name
       store=/tmp/HQ-$run.store vault=/tmp/HQ-$run-vault log=/tmp/HQ-$run.log
-      trap 'for p in ${(f)"$(lsof -t $store 2>/dev/null)"}; do kill $p 2>/dev/null; done' EXIT
+      trap 'for p in ${(f)"$(lsof -t $store.sock 2>/dev/null)"}; do kill $p 2>/dev/null; done' EXIT
       case $name in
         rest) measure 15 10;;
         busy) PERF_BUSY=10 measure 15 10;;

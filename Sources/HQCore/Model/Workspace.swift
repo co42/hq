@@ -206,6 +206,14 @@ extension SessionItem: Editable {
     static var fieldGroups: [Set<String>] { [["parent", "order"]] }
 }
 
+/// What sessions.json keeps of a session: all but what HQ reads again from its terminal, transcript and pings.
+extension SessionItem: Codable {
+    enum CodingKeys: String, CodingKey {
+        case id, customName, title, renamed, firstPrompt, live, cwd, repo, branch, origin, started, pid, tty, inGhostty, transcriptPath
+        case order, closedAt, faceSalt, links, faceID, parent, role, project
+    }
+}
+
 /// A session's ping (T-893): what it said, what it links and when, until the user looks at it.
 nonisolated struct SessionPing: Hashable, Sendable {
     var id: UUID
@@ -292,6 +300,8 @@ nonisolated struct ArtifactItem: Identifiable, Hashable, Sendable {
 
     var searchText: String { "\(title) \(tags.map { "#\($0)" }.joined(separator: " ")) \(project ?? "")" }
 }
+
+extension ArtifactItem: Codable {}
 
 extension ArtifactItem: Editable {
     static var editFields: [ItemField<ArtifactItem>] {

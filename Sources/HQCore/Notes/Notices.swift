@@ -1,4 +1,5 @@
 import AppKit
+import HQFiles
 import HQKit
 import UniformTypeIdentifiers
 import UserNotifications
@@ -165,15 +166,19 @@ extension AppModel {
     static let noticesFile = "reminders.json"
 
     func loadNotices() {
-        let url = Store.directory.appending(path: Self.noticesFile)
         // No file: nothing yet. A file that doesn't decode, whole or a row of it, goes aside before HQ saves over it.
-        if let data = try? Data(contentsOf: url) { // io: ok HQ's own file, once at launch
-            let store = try? Self.noticeDecoder.decode(NoticeStore.self, from: data)
-            if store == nil || store?.dropped ?? 0 > 0 {
-                if let aside = Store.moveAside(url) { movedAside.append(aside.path) }
-                problem = .movedAside
-            }
-            if let store { noticeStore = store }
+        var aside: URL?
+        switch storage.reminders.read() {
+        case .missing: break
+        case .read(let store):
+            if store.dropped > 0 { aside = JSONFile<NoticeStore>.moveAside(storage.reminders.url) }
+            noticeStore = store
+        case .unreadable(let moved, _): aside = moved
+        }
+        if let aside {
+            AppLog.write("moved \(Self.noticesFile) aside to \(aside.lastPathComponent): HQ couldn't read all of it", to: "store.log")
+            movedAside.append(aside.path)
+            problem = .movedAside
         }
         // Read pings and done reminders go after two weeks.
         let cutoff = Date.now.addingTimeInterval(-14 * 86_400)
@@ -184,26 +189,9 @@ extension AppModel {
         fireDue()
     }
 
-    func saveNoticesSoon() {
-        guard noticeSave == nil else { return }
-        noticeSave = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
-            guard let self else { return }
-            self.noticeSave = nil
-            self.saveNoticesNow()
-        }
-    }
-
-    /// Writes `reminders.json` now: a second after a change, and at quit.
+    /// At quit: `reminders.json` as it is, written with the rest (`Storage.flush`).
     func saveNoticesNow() {
-        noticeSave?.cancel()
-        noticeSave = nil
-        let url = Store.directory.appending(path: Self.noticesFile)
-        do {
-            try Self.noticeEncoder.encode(noticeStore).write(to: url, options: .atomic)
-        } catch {
-            AppLog.write("couldn't save the reminders: \(error.localizedDescription)", to: "store.log")
-        }
+        storage.reminders.save(noticeStore)
     }
 
     nonisolated static let noticeEncoder: JSONEncoder = {

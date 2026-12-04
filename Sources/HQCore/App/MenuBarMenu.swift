@@ -86,8 +86,7 @@ extension AppModel {
         closeModal()
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         saveNoticesNow()
-        saveAttentionNow()
-        saveSessionsNow()
+        storage.flush()
     }
 
     /// Restart HQ (T-336): it quits, and a small shell opens it again once this process is gone (giving up after a minute,

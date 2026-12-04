@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 
 /// Where HQ keeps its data: ~/Library/Application Support/HQ/. APP_STORE moves it (tests, snapshots).
 enum Store {
@@ -26,20 +26,5 @@ enum Store {
         let dir = URL.applicationSupportDirectory.appending(path: "HQ", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
-    }
-
-    /// A file HQ can't read, renamed beside itself (`notifications.unreadable-20261111-0930.json`) so nothing writes
-    /// over it; with its SQLite companions for the store. Nil when it couldn't be moved.
-    static func moveAside(_ url: URL) -> URL? {
-        let stamp = Date.now.formatted(.verbatim("\(year: .defaultDigits)\(month: .twoDigits)\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)",
-                                                 timeZone: .current, calendar: .current))
-        let ext = url.pathExtension
-        let aside = url.deletingPathExtension().appendingPathExtension("unreadable-\(stamp)").appendingPathExtension(ext)
-        guard (try? FileManager.default.moveItem(at: url, to: aside)) != nil else { return nil }
-        for suffix in ["-shm", "-wal"] {
-            try? FileManager.default.moveItem(atPath: url.path + suffix, toPath: aside.path + suffix)
-        }
-        AppLog.write("moved \(url.lastPathComponent) aside to \(aside.lastPathComponent): HQ couldn't read it", to: "store.log")
-        return aside
     }
 }

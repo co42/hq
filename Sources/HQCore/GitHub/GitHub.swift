@@ -39,10 +39,10 @@ final class GitHubService {
         switch model.world.github {
         case .none: return
         // A perf run on copies of the user's data (tools/perf.sh): their last answer, never asked again.
-        case .cache: model.github = Self.loadCache(); return
+        case .cache: model.github = model.storage.github.read().value; return
         case .live: asks = true
         }
-        model.github = Self.loadCache()
+        model.github = model.storage.github.read().value
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.pollOnReturn() }
@@ -168,14 +168,14 @@ final class GitHubService {
             limitedUntil = answers.compactMap(\.1).max()
             if let limitedUntil { AppLog.write("the rate limit is nearly spent: next poll after \(limitedUntil.formatted(.iso8601))", to: "github.log") }
             // Read and compared off the main thread; the cache is written there too.
-            let cache = Self.cacheURL
+            let cache = model.storage.github
             let (snapshot, changed, signature, points) = try await Task.detached {
                 let data = answers.map(\.0)
                 var snapshot = try GitHubQuery.parse(data, linked: linked)
                 snapshot.keep(left, from: previous)
                 snapshot.threads = previous?.threads
                 let changed = snapshot.viewer != previous?.viewer || snapshot.items != previous?.items
-                if changed { Self.saveCache(snapshot, to: cache) }
+                if changed { cache.save(snapshot) }
                 return (snapshot, changed, GitHubQuery.changeSignature(data), data.map(GitHubQuery.cost).reduce(0, +))
             }.value
             changeSignature = signature
@@ -290,10 +290,7 @@ final class GitHubService {
             threads.append(thread)
         }
         model.noteThreads(threads)
-        if let snapshot = model.github {
-            let cache = Self.cacheURL
-            Task.detached { Self.saveCache(snapshot, to: cache) }
-        }
+        if let snapshot = model.github { model.storage.github.save(snapshot) }
     }
 
     /// The threads the user takes part in, updated since `floor`.
@@ -361,20 +358,6 @@ final class GitHubService {
         guard token.isEmpty || token.contains(" ") else { return token }
         AppLog.write("gh auth token failed: \(result.err.trimmingCharacters(in: .whitespacesAndNewlines))", to: "github.log")
         return nil
-    }
-
-    // MARK: Cache
-
-    private static var cacheURL: URL { Store.directory.appending(path: "github.json") }
-
-    private static func loadCache() -> GitHubSnapshot? {
-        guard let data = try? Data(contentsOf: cacheURL) else { return nil } // io: ok HQ's own cache, once at launch
-        return try? JSONDecoder().decode(GitHubSnapshot.self, from: data)
-    }
-
-    nonisolated private static func saveCache(_ snapshot: GitHubSnapshot, to url: URL) {
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? data.write(to: url, options: .atomic)
     }
 }
 
