@@ -325,6 +325,10 @@ extension UITest {
         await ui.click(ui.anchor("resume:\(team.worker.id)"), inSheet: true)
         await check("Resume on a team's session resumes that one", model.ghosttyLog.count > log
                     && model.ghosttyLog.last?.contains("--resume \(team.worker.id)") == true, model.ghosttyLog.last ?? "-")
+        // Its rows act as the session window's team rows (T-1148).
+        await ui.click(ui.anchor("closed:\(team.helper.id)"), count: 2, inSheet: true)
+        await check("a double-click on a closed session's row opens its window over Closed Sessions",
+                    model.modal == .session(team.helper.id) && model.modalStack.last == .closedSessions, "\(String(describing: model.modal))")
         await ui.closeModal()
     }
 

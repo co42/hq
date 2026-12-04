@@ -96,21 +96,9 @@ struct ClosedSessionsModal: View {
         .uiTestAnchor("closed-fold:\(group.id)")
     }
 
-    /// A session: its face, name and role; when it closed, or its state while it runs; Resume, or Focus while it runs.
+    /// A session: its face, name, role and state's capsule; Resume, or Focus while it runs; a click on it opens its window.
     private func row(_ session: SessionItem, depth: Int) -> some View {
-        let state = session.closedAt.map { "Closed " + model.ago($0) } ?? session.stateWords
-        return HStack(spacing: Space.sm) {
-            SessionFace(session, size: Metric.faceRow + Space.xs)
-            Button { model.open(.session(session.id), push: true) } label: {
-                HStack(spacing: Space.sm) {
-                    Text(session.name).lineLimit(1)
-                    if let role = model.role(named: session.role) { RoleChip(role: role) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Text(state).kitType(.secondary).foregroundStyle(.secondary).lineLimit(1)
+        SessionRowLine(session: session, indent: depth, inset: Space.md) {
             if session.isRunning {
                 Button("Focus") { model.open(session.id) }
                     .help("Bring its terminal forward in Ghostty")
@@ -121,10 +109,7 @@ struct ClosedSessionsModal: View {
                     .uiTestAnchor("resume:\(session.id)")
             }
         }
-        .kitType(.title)
-        .padding(.leading, Space.md + Metric.subtaskIndent * CGFloat(depth))
-        .padding(.trailing, Space.md)
-        .frame(height: Metric.boxRow + Space.xs)
+        .selectOpen(.session(session.id), push: true)
         .uiTestAnchor("closed:\(session.id)")
     }
 }
