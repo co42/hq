@@ -17,7 +17,7 @@ my $src = "Sources/HQ";
 my $test = qr{/Testing/};
 my $kit = qr{/DesignKit/};
 # The token files and the faces' own 40-unit art draw on their own grid.
-my $ownGrid = qr{/(?:Theme|Grid|Tokens)\.swift$|Art\.swift$};
+my $ownGrid = qr{/(?:Theme|Grid|Ink|Metric|Motion|Scale)\.swift$|Art\.swift$};
 my $never = qr{^$};
 # Where a spacing or a size goes: padding, spacing, width, height and corner radius arguments.
 my $label = qr/(?:\.padding\((?:\.\w+|\[[^\]]*\])?,?\s*|(?<![\w.])(?:spacing|(?:min|max|ideal)(?:Width|Height)|width|height|cornerRadius):\s*)/;
@@ -36,7 +36,7 @@ my @rules = (
   [code => qr//, $never, sub { /\.(?:onAppear|task) \{[^}]*\b[a-z]*[Ff]ocus(?:ed)?(?:\.wrappedValue)? = / }, "focus set on appear: use .onInWindow, SwiftUI drops it before the field is in its window"],
   [code => qr//, $never, sub { /\bNSPasteboard\.general\b/ }, "the system pasteboard: use Pasteboard.board"],
   [code => qr//, qr{$kit|$test}, sub { /\bNSHostingView\(/ }, "a hosted SwiftUI root outside DesignKit: use HostedRoot"],
-  [code => qr//, qr{/(?:HoverPlate|Tokens)\.swift$}, sub { /\bInk\.plate(?:Pressed)?NS\b/ }, "the plate color outside HoverPlate"],
+  [code => qr//, qr{/(?:HoverPlate|Ink)\.swift$}, sub { /\bInk\.plate(?:Pressed)?NS\b/ }, "the plate color outside HoverPlate"],
   [code => qr//, qr{$kit|$test}, sub { /\b(?:NS)?Color\((?:red|white|hue|srgbRed|calibratedRed):/ }, "a raw color"],
   [code => qr//, qr{$kit|$test}, sub { /\.(?:system|monospacedSystemFont)\((?:size|ofSize):/ }, "a raw font size"],
   [code => qr//, qr{$kit|$test}, sub { /(?:systemName|systemSymbolName):\s*"/ }, "an SF Symbol by name"],

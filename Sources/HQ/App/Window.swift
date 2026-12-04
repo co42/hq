@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// The main window's place and size as HQ quit, one per screen setup (T-373): restored at launch while it's on a screen.
 @MainActor
@@ -34,5 +35,29 @@ enum WindowFrame {
         guard let frame = saved(in: defaults) else { return false }
         window.setFrame(frame, display: false)
         return true
+    }
+}
+
+/// Hands the hosting NSWindow to a closure once the view is in it.
+struct WindowAccessor: NSViewRepresentable {
+    let found: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = Probe()
+        view.found = found
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class Probe: NSView {
+        var found: ((NSWindow) -> Void)?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { DispatchQueue.main.async { self.found?(window) } }
+        }
     }
 }

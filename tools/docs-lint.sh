@@ -3,7 +3,7 @@
 # options it uses (checked against `hq help --json` of the test copy), `hq ls` only gets the filters its kind takes,
 # a skill a doc names exists, and no doc uses a retired name.
 # Docs: README.md, CLAUDE.md, PLAN.md, DESIGN.md, ITERATION.md, the plugin's skills, `hq help` for every command and
-# the hook's start text (Sessions.swift startContext). The HQ section of ~/.claude/CLAUDE.md is read too, as warnings:
+# the hook's start text (StartContext.swift). The HQ section of ~/.claude/CLAUDE.md is read too, as warnings:
 # it's the user's file. RELEASE_NOTES.md keeps history and is skipped.
 # Usage: tools/docs-lint.sh [files…]      (after ./build.sh --dev, so the help matches this branch)
 # Silence one line with a reason: <!-- docs: ok <why> -->. DESIGN.md §19 (Gone) names retired things on purpose: its
@@ -32,7 +32,7 @@ if (( ! $# )); then
   # Its usage and example lines read as code, the rest as prose (its `hq …` in backticks).
   "$bin" help --all \
     | perl -pe 's/^((?:  hq |Example: ).*)$/```\n$1\n```/' >| $work/hq-help
-  { print '```'; sed -n '/func startContext/,/^    }/p' "$here/Sources/HQ/Sessions/Sessions.swift" | grep -o '"[^"]*"' | tr -d '"'; print '```' } >| $work/start-text
+  { print '```'; sed -n '/func startContext/,/^    }/p' "$here/Sources/HQ/Sessions/StartContext.swift" | grep -o '"[^"]*"' | tr -d '"'; print '```' } >| $work/start-text
   files=("$here"/{README,CLAUDE,PLAN,DESIGN,ITERATION}.md "$here"/plugin/skills/*/SKILL.md $work/hq-help $work/start-text)
 fi
 skills=(${(f)"$(command ls "$here/plugin/skills")"})

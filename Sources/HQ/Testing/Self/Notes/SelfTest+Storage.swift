@@ -72,3 +72,18 @@ extension SelfTest {
               && text.hasPrefix("(older lines dropped") && kept.dropFirst().allSatisfy { $0.count == 99 }, "\(size) bytes")
     }
 }
+
+extension SelfTest {
+    /// A store written by an older HQ (folders, archived sessions) opens, with its sessions.
+    static func oldStore() {
+        guard let path = ProcessInfo.processInfo.environment["HQ_OLD_STORE"], !path.isEmpty else { return }
+        do {
+            let storage = try Storage(url: URL(fileURLWithPath: path))
+            let sessions = storage.sessions()
+            check("an older store opens with its sessions", !sessions.isEmpty, "\(sessions.count) sessions")
+            check("its ended sessions are closed", sessions.filter { $0.status.state == .ended }.allSatisfy { $0.closedAt != nil })
+        } catch {
+            check("an older store opens with its sessions", false, "\(error)")
+        }
+    }
+}

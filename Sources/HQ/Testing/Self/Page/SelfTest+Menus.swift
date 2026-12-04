@@ -142,3 +142,63 @@ extension SelfTest {
         model.selectedTasks = selectedTasks
     }
 }
+
+extension SelfTest {
+    /// The menu bar shows HQ's ring and dot): a template at rest, orange while something needs the user.
+    static func menuBarChecks() {
+        func ink(_ image: NSImage, _ x: Int, _ y: Int) -> CGFloat {
+            guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: [.ctm: AffineTransform(scale: 2)]) else { return 0 }
+            return NSBitmapImageRep(cgImage: cg).colorAt(x: x * cg.width / 18, y: y * cg.height / 18)?.alphaComponent ?? 0
+        }
+        let quiet = MenuBarIcon.mark(color: nil)
+        let needs = MenuBarIcon.mark(color: Ink.needsYouNS)
+        // In an 18 pt square: the ring's right side at (15, 9), the dot at (5, 5), nothing at the center.
+        check("the menu bar mark is HQ's ring and dot, not a bell", ink(quiet, 15, 9) > 0.5 && ink(quiet, 5, 5) > 0.5 && ink(quiet, 9, 9) < 0.1,
+              "ring \(ink(quiet, 15, 9)), dot \(ink(quiet, 5, 5)), center \(ink(quiet, 9, 9))")
+        check("a template at rest, orange while something needs the user", quiet.isTemplate && !needs.isTemplate)
+        let count = MenuBarIcon.countTitle(3)
+        check("its count is drawn orange, never in the menu bar's dark text", count.string == "3"
+              && (count.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor) == Ink.needsYouNS)
+    }
+
+    /// Settings › Keys and the menus agree both ways: it lists every menu shortcut, and each ⌘ key it lists under Everywhere is a menu's.
+    static func keysChecks() {
+        // The system adds these to the Edit menu itself.
+        let system: Set<Selector?> = [NSSelectorFromString("orderFrontCharacterPalette:"), NSSelectorFromString("startDictation:")]
+        func shortcut(_ item: NSMenuItem) -> String? {
+            guard !item.keyEquivalent.isEmpty, !system.contains(item.action) else { return nil }
+            let key = item.keyEquivalent
+            var flags = item.keyEquivalentModifierMask
+            if key.count == 1, key.uppercased() == key, key.lowercased() != key { flags.insert(.shift) }
+            let names: [String: String] = ["\r": "Return", "\u{7f}": "⌫", "\u{8}": "⌫", "-": "−",
+                                           String(UnicodeScalar(UInt16(NSUpArrowFunctionKey))!): "↑",
+                                           String(UnicodeScalar(UInt16(NSDownArrowFunctionKey))!): "↓"]
+            let mods = [(NSEvent.ModifierFlags.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
+                .filter { flags.contains($0.0) }.map(\.1).joined()
+            return mods + (names[key] ?? key.uppercased())
+        }
+        var menus: [String: String] = [:]
+        // Hidden items too: a second key for one command (Quick Open's ⌘P) is a hidden item.
+        var hidden: Set<String> = []
+        func walk(_ menu: NSMenu) {
+            menu.update()
+            for item in menu.items {
+                if let key = shortcut(item) { if item.isHidden || item.isAlternate { hidden.insert(key) } else { menus[key] = item.title } }
+                if let sub = item.submenu { walk(sub) }
+            }
+        }
+        if let main = NSApp.mainMenu { walk(main) }
+        func tokens(_ list: [(String, String)]) -> Set<String> {
+            Set(list.flatMap { $0.1.split(whereSeparator: { $0 == " " || $0 == "," }).map(String.init) })
+        }
+        // The Mac's own: every app has them, Settings › Keys doesn't repeat them.
+        let standard: Set<String> = ["⌘Q", "⌘H", "⌥⌘H", "⌘W", "⌥⌘W", "⌘M", "⌘C", "⌘X", "⌘V", "⌥⇧⌘V", "⌘A", "⌘Z", "⇧⌘Z", "⌘,", "⌃⌘F", "⌘?"]
+        let listed = tokens(KeysSettings.all)
+        let unlisted = menus.filter { !standard.contains($0.key) && !listed.contains($0.key) }.map { "\($0.value) \($0.key)" }.sorted()
+        check("Settings › Keys lists every menu shortcut (\(menus.count) in the menus)", !menus.isEmpty && unlisted.isEmpty, unlisted.joined(separator: ", "))
+        // App.swift's key monitor: second keys for Quick Open and Zoom In.
+        let monitored: Set<String> = ["⌘P", "⌘="]
+        let missing = tokens(KeysSettings.keys).filter { $0.contains("⌘") && menus[$0] == nil && !hidden.contains($0) && !monitored.contains($0) }.sorted()
+        check("each ⌘ key Settings › Keys lists is in a menu", missing.isEmpty, missing.joined(separator: ", "))
+    }
+}
