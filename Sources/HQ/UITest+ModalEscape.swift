@@ -6,7 +6,7 @@ import HQKit
 extension UITest {
     static func modalEscape(_ model: AppModel, _ ui: Driver) async {
         guard let task = model.addTask(status: .todo, title: "Escape here", body: "Its description."),
-              let sub = model.addSubtask(to: task.id, title: "A subtask") else { return await check("a task with a subtask", false) }
+              let sub = model.addSubtask(to: task.id, title: "A subtask") else { return fail("a task with a subtask") }
         model.setTags(task.id, ["kept"])
         await endUndoGroup(model)
         func open() async {
@@ -48,7 +48,7 @@ extension UITest {
                         "project \(model.task(task.id)?.project ?? "none") \(state())")
             model.setProject(task.id, nil)
         } else {
-            await check("the task window has a project picker", false)
+            fail("the task window has a project picker")
         }
 
         // The description's editor: Escape saves it and ends the edit.
@@ -64,7 +64,7 @@ extension UITest {
         // A subtask's title: Escape keeps it and selects its row; again, unselects it; again, closes the window.
         await open()
         guard let scoped = OutlineCoordinator.scoped(task.id), let sheet = ui.window.attachedSheet,
-              let inner = ui.find(TaskOutlineView.self, in: sheet.contentView) else { return await check("the window's subtasks", false) }
+              let inner = ui.find(TaskOutlineView.self, in: sheet.contentView) else { return fail("the window's subtasks") }
         func selected() -> [Int] { inner.selectedRowIndexes.compactMap { (inner.item(atRow: $0) as? OutlineNode)?.task } }
         scoped.beginEditing(sub.id)
         await ui.until(2) { ui.sheetIsTyping }

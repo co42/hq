@@ -59,7 +59,7 @@ extension UITest {
                         "\(before) turning before, \(rings().filter(\.spins).count) after")
             if let shown { model.put(shown) }
         } else {
-            await check("the seed has a running session on the grid", false)
+            fail("the seed has a running session on the grid")
         }
         let before = ThreadWork.instructions()
         await ui.wait(2)

@@ -44,7 +44,7 @@ extension UITest {
     private static func clicks(_ reminder: Notice, _ model: AppModel, _ ui: Driver, _ mouse: RealMouse) async {
         let row = "reminder:\(reminder.id.uuidString)"
         let done = "reminder-done:\(reminder.id.uuidString)"
-        guard let at = ui.popoverPoint(row) else { return await check("the reminder's row in the popover", false) }
+        guard let at = ui.popoverPoint(row) else { return fail("the reminder's row in the popover") }
         guard await mouse.click(at: at.point, in: at.window) else { return }
         await ui.until(1) { ui.popoverWindow(done) != nil }
         await check("a click on a reminder edits nothing, the popover stays, its actions show under the pointer",
@@ -59,7 +59,7 @@ extension UITest {
         // The row came back under a still pointer: a move shows its actions again.
         guard let again = ui.popoverPoint(row), await mouse.move(to: NSPoint(x: again.point.x + 2, y: again.point.y), in: again.window) else { return }
         await ui.until(1) { ui.popoverWindow(done) != nil }
-        guard let button = ui.popoverPoint(done) else { return await check("Done shows under the pointer", false) }
+        guard let button = ui.popoverPoint(done) else { return fail("Done shows under the pointer") }
         guard await mouse.click(at: button.point, in: button.window) else { return }
         await ui.until(2) { model.notices.first { $0.id == reminder.id }?.readAt != nil }
         await check("Done completes it", model.notices.first { $0.id == reminder.id }?.readAt != nil && !model.dueReminders.contains { $0.id == reminder.id })

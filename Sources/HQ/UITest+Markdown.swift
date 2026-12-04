@@ -12,11 +12,11 @@ extension UITest {
         for index in 1...40 { rows.append("| region-\(String(format: "%02d", 41 - index)) | \(index * 7) | \(index == 3 ? long : "fine") |") }
         let body = "# Wide blocks\n\n" + String(repeating: "Some text above.\n\n", count: 30) + "## Errors by region\n\n" + rows.joined(separator: "\n")
             + "\n\n## The retry path\n\n```mermaid\ngraph LR\n  a[Upload part] -->|503| b{Budget left?}\n  b -->|yes| a\n  b -->|no| c[Return the error]\n```\n"
-        guard let file = model.addFile(title: "Wide blocks", body: body) else { return await check("a note with a wide table", false) }
+        guard let file = model.addFile(title: "Wide blocks", body: body) else { return fail("a note with a wide table") }
         model.open(.file(file.id))
         await ui.until(3) { tableView(ui) != nil }
         guard let shown = tableView(ui) else {
-            return await check("the note shows its table", false)
+            return fail("the note shows its table")
         }
         // In place: every row, its cut edge fading; Expand in its corner under the pointer (the switch stands in for it).
         await check("in place, the table keeps every row; cut sideways, its right edge fades, its left doesn't yet",
@@ -35,7 +35,7 @@ extension UITest {
         await sheetKey(ui, "\u{1b}", code: 53)
         model.showBlockControls = false
         await ui.until(3) { tableView(ui) != nil && model.modal == .file(file.id) }
-        guard let table = tableView(ui), let page = pageScroll(ui) else { return await check("back, the note shows its table", false) }
+        guard let table = tableView(ui), let page = pageScroll(ui) else { return fail("back, the note shows its table") }
         // Scrolled halfway down, then the table expanded from its menu.
         let reach = (page.documentView?.frame.height ?? 0) - page.contentView.bounds.height
         page.contentView.scroll(to: NSPoint(x: 0, y: (reach / 2).rounded()))
@@ -43,12 +43,12 @@ extension UITest {
         await ui.settle(0.4)
         let scrolled = page.contentView.bounds.origin.y
         guard let menu = table.blockMenu(text: nil), let expand = menu.items.first(where: { $0.title == "Expand" }) else {
-            return await check("a table's menu has Expand", false, "items \(table.blockMenu(text: nil)?.items.map(\.title) ?? []), expand \(table.expand != nil), layout \(table.layout != nil)")
+            return fail("a table's menu has Expand", "items \(table.blockMenu(text: nil)?.items.map(\.title) ?? []), expand \(table.expand != nil), layout \(table.layout != nil)")
         }
         await check("a table's menu: Expand, Copy Table", menu.items.map(\.title) == ["Expand", "Copy Table"], menu.items.map(\.title).joined(separator: ", "))
         menu.performActionForItem(at: menu.index(of: expand))
         await ui.until(3) { expandedTable(ui) != nil }
-        guard let expanded = expandedTable(ui) else { return await check("Expand shows the whole table in the sheet", false, "\(String(describing: model.modal))") }
+        guard let expanded = expandedTable(ui) else { return fail("Expand shows the whole table in the sheet", "\(String(describing: model.modal))") }
         let titled: Bool = if case .block(let block) = model.modal { block.title == "Errors by region" } else { false }
         await check("Expand shows the whole table in the sheet, named by its heading, Back to the note under it",
                     titled && model.modalStack == [.file(file.id)] && expanded.numberOfRows == 40 && ui.anchor("expanded-rows") != nil,
@@ -78,7 +78,7 @@ extension UITest {
         // The diagram: fit, zoom by the keys, pan by a drag, back.
         model.expand(ExpandedBlock(heading: "The retry path", content: .diagram("graph LR\n  a[Upload part] -->|503| b{Budget left?}\n  b -->|yes| a\n  b -->|no| c[Return the error]")))
         await ui.until(5) { diagramScroll(ui) != nil }
-        guard let diagram = diagramScroll(ui) else { return await check("Expand shows the diagram in the sheet", false) }
+        guard let diagram = diagramScroll(ui) else { return fail("Expand shows the diagram in the sheet") }
         await ui.settle(0.4)
         let fit = model.diagramZoom.scale
         let size = diagram.documentView?.frame.size ?? .zero
@@ -119,7 +119,7 @@ extension UITest {
                         "\(String(describing: model.modal)), editing \(model.editingFile ?? "-")")
             await sheetKey(ui, "\u{1b}", code: 53)
         } else {
-            await check("the note draws its diagram", false)
+            fail("the note draws its diagram")
         }
 
         // Opened with Expand already showing, the table starts at its left edge.
@@ -159,7 +159,7 @@ extension UITest {
                 await check("the hand over a link in a description, as the window gives it, the arrow beside",
                             ui.cursorShown(at: over) == .pointingHand && ui.cursorShown(at: beside) != .pointingHand, "\(part)")
             } else {
-                await check("a description's link draws where the hand shows", false)
+                fail("a description's link draws where the hand shows")
             }
             model.deleteTasks([task.id])
         }
@@ -190,7 +190,7 @@ extension UITest {
                 await sheetKey(ui, "\u{1b}", code: 53)
                 await check("and Escape closes it", model.modal == nil)
             } else {
-                await check("a card's description draws its diagram", false)
+                fail("a card's description draws its diagram")
             }
             model.deleteTasks([task.id])
             await ui.settle(0.4)

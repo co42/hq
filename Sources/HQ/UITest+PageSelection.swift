@@ -9,7 +9,7 @@ extension UITest {
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
               let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
               let pr = model.reviewRequests.first ?? model.ownPullRequests.first,
-              let task = model.addTask(status: .todo, title: "Select me") else { return await check("a task, a card and a PR to select", false) }
+              let task = model.addTask(status: .todo, title: "Select me") else { return fail("a task, a card and a PR to select") }
         await endUndoGroup(model)
         await ui.settle(0.4)
         coordinator.select(task.id)
@@ -37,7 +37,7 @@ extension UITest {
         for (spot, point) in ui.emptySpots(collection) {
             grid.collectionView(collection, didSelectItemsAt: [IndexPath(item: 0, section: 0)])
             await ui.settle(0.3)
-            guard let at = point() else { await check("a spot with nothing on it: \(spot)", false); continue }
+            guard let at = point() else { fail("a spot with nothing on it: \(spot)"); continue }
             let off = ui.offThePage(at)
             await check("a click on nothing lands on the page: \(spot)", off == nil, off ?? "")
             if ui.canClickTables {
@@ -106,7 +106,7 @@ extension UITest {
                 await check("a click on a card's face focuses its session in every state", missed.isEmpty, "missed: \(missed.joined(separator: ", "))")
             }
         } else {
-            await check("the first card's face", false)
+            fail("the first card's face")
         }
         FaceMenu.show = showMenu
         model.deleteTasks([task.id])

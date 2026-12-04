@@ -57,7 +57,7 @@ enum UITest {
                 try? await Task.sleep(for: .seconds(0.5))
             }
             guard let window = model.window else {
-                await check("the main window opened", false)
+                fail("the main window opened")
                 SelfTest.finish(code: 1)
                 return
             }
@@ -187,6 +187,22 @@ enum UITest {
             passed = ok()
         }
         record(name, passed, passed ? "" : detail())
+    }
+
+    /// `check` for a condition that awaits, such as a web page's answer.
+    static func check(_ name: String, _ detail: @autoclosure () -> String = "", within seconds: Double = 2, _ ok: () async -> Bool) async {
+        var passed = await ok()
+        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
+        while !passed && Date.now < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+            passed = await ok()
+        }
+        record(name, passed, passed ? "" : detail())
+    }
+
+    /// A check whose fixture failed: no condition to wait for, it records at once.
+    static func fail(_ name: String, _ detail: String = "") {
+        record(name, false, detail)
     }
 
     /// What a check needs, found within `seconds`: a lookup that finds nothing records one FAIL naming it.

@@ -73,7 +73,7 @@ extension UITest {
         defer { model.projectLinks = links }
         await ui.settle(0.2)
         let rows = model.projectRows.filter { !$0.isDefault }
-        guard rows.count >= 3 else { return await check("the seed has three projects for the popover", false, "\(rows.map(\.name))") }
+        guard rows.count >= 3 else { return fail("the seed has three projects for the popover", "\(rows.map(\.name))") }
         func open() -> Bool { model.projectsOpen && ui.popoverWindow("projects-picker")?.isVisible == true }
         await ui.click(ui.anchor("projects"))
         await ui.until(2) { open() }
