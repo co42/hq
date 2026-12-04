@@ -32,7 +32,8 @@ struct FileModal: View {
                                                          model.editorCaret = point
                                                          model.beginFileEdit(file.id)
                                                      },
-                                                     done: { model.saveModalEdits() }),
+                                                     done: { model.saveModalEdits() },
+                                                     end: { if model.editingFile == file.id { model.saveModalEdits() } }),
                             anchors: MarkdownAnchors(text: "file-text", editor: "file-editor", loading: "file-loading"),
                             find: find.markdown)
                 .uiTestAnchor("file-card")
