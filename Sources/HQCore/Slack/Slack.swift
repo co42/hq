@@ -81,7 +81,7 @@ final class SlackService {
 
     init(model: AppModel) {
         self.model = model
-        guard !Store.isOverridden else { return }
+        guard case .live = model.world.slack else { return }
         let cache = Self.loadCache()
         model.slackMessages = cache?.messages ?? [:]
         model.slackAccount = cache?.account
@@ -108,8 +108,8 @@ final class SlackService {
 
     func checkAccount() async {
         guard let model else { return }
-        if Store.isOverridden {
-            model.slackAccount = token.map { _ in Self.fixtureAccount }
+        if case .fixed(let account, _) = model.world.slack {
+            model.slackAccount = token.map { _ in account }
             return
         }
         guard token != nil else {
@@ -141,8 +141,8 @@ final class SlackService {
     /// Reads the message a link points to, once: its channel, its author, its text.
     func resolve(_ url: String) {
         guard let model, model.slackMessages[url] == nil, let link = SlackLink(url) else { return }
-        if Store.isOverridden {
-            model.slackMessages[url] = Self.fixtures[url]
+        if case .fixed(_, let messages) = model.world.slack {
+            model.slackMessages[url] = messages[url]
             return
         }
         guard token != nil, asked.insert(url).inserted else { return }
@@ -207,18 +207,6 @@ final class SlackService {
         }
     }
 
-    // MARK: Fixtures
-
-    /// A message link that seed data and test runs show, and what it says.
-    static let fixtureLink = "https://example.slack.com/archives/C0EXAMPLE1/p1762500000000100"
-    /// A message whose first line runs for a paragraph (T-877).
-    static let longFixtureLink = "https://example.slack.com/archives/C0EXAMPLE1/p1762500000000200"
-    static let fixtures: [String: SlackMessage] = [
-        fixtureLink: SlackMessage(channel: "registry", author: "Noor", text: "Can you check the eu-west upload retries before Monday?\nThe canary is red again."),
-        longFixtureLink: SlackMessage(channel: "registry", author: "Noor", text: "Before we freeze on Thursday, could someone look at why the eu-west canary keeps retrying large layer uploads three times even with the new budget, and whether the S3 client timeout should move with it, since p99 complete times climb every afternoon"),
-    ]
-    static let fixtureAccount = SlackAccount(user: "tester", team: "Example")
-
     // MARK: Cache
 
     private struct Cache: Codable {
@@ -234,7 +222,7 @@ final class SlackService {
     }
 
     private func saveCache() {
-        guard let model, !Store.isOverridden,
+        guard let model, case .live = model.world.slack,
               let data = try? JSONEncoder().encode(Cache(account: model.slackAccount, messages: model.slackMessages)) else { return }
         try? data.write(to: Self.cacheURL, options: .atomic)
     }

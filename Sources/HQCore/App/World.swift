@@ -26,6 +26,8 @@ struct World {
     var pasteboard: NSPasteboard
     /// Slack's user token, kept in the Keychain; nil or empty removes it.
     var slackToken: (load: @MainActor () -> String?, save: @MainActor (String?) -> Void)
+    /// Where Slack's messages and account come from.
+    var slack: SlackSource
     /// Where the PRs and issues come from.
     var github: GitHubSource
     /// A PR's or an artifact's page shown in place of the web's; nil asks the web.
@@ -39,6 +41,13 @@ struct World {
         case cache
         /// None asked: what the store has.
         case none
+    }
+
+    enum SlackSource {
+        /// Slack's web API with the token, its answers kept in the store's folder.
+        case live
+        /// This account once a token is set, and these messages, at once; nothing kept.
+        case fixed(account: SlackAccount, messages: [String: SlackMessage])
     }
 
     /// Claude Code on this Mac: its records of the sessions it runs, and its processes.
@@ -119,6 +128,7 @@ struct World {
         open: { NSWorkspace.shared.open($0) },
         pasteboard: .general,
         slackToken: (load: SlackToken.load, save: SlackToken.save),
+        slack: .live,
         github: .live,
         githubPage: nil,
         artifactPage: nil
