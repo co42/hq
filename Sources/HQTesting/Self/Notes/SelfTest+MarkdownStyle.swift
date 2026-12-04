@@ -41,7 +41,7 @@ extension SelfTest {
         var offsets: [String] = []
         for (sample, title) in samples.map({ ($0, false) }) + titled.map({ ($0, true) }) {
             let width: CGFloat = 400
-            let rendered = NSHostingView(rootView: MarkdownView(sample, title: title).environment(model).frame(width: width).fixedSize(horizontal: false, vertical: true))
+            let rendered = NSHostingView(rootView: MarkdownView(ViewerBlock.prepared(sample), title: title).environment(model).frame(width: width).fixedSize(horizontal: false, vertical: true))
             let renderedHeight = rendered.fittingSize.height
             let storage = NSTextStorage(string: sample)
             MarkdownStyle.apply(to: storage, title: title)

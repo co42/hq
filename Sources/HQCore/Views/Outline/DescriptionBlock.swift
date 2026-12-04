@@ -57,7 +57,7 @@ struct DescriptionBlock: View {
         MarkdownEditing(isOn: on,
                         draft: Binding(get: { model.outlineDraft?.text ?? "" }, set: { if model.outlineDraft?.id == id { model.outlineDraft?.text = $0 } }),
                         begin: { _ in },
-                        commit: { save(then: .row(id)) }, cancel: { save(then: .row(id)) }, end: { save(then: .left(id)) },
+                        done: { save(then: .row(id)) }, end: { save(then: .left(id)) },
                         tab: { backward in save(then: .title(id, by: backward ? 0 : 1)) },
                         box: Binding(get: { model.descriptionEditorHeight }, set: { model.descriptionEditorHeight = $0 }))
     }

@@ -350,8 +350,8 @@ private struct DescriptionCard: View {
         MarkdownSurface(text: model.task(id)?.body ?? "", look: .compact, placeholder: "No description yet. Double-click to write one.",
                         toggle: { index in model.toggleCheckbox(id, at: index) },
                         editing: MarkdownEditing(isOn: model.modalEditingDescription, draft: $model.descriptionDraft,
-                                                 begin: { point in edit(at: point) }, commit: { model.saveModalEdits() },
-                                                 cancel: { model.saveModalEdits() }, end: { model.saveModalEdits() }),
+                                                 begin: { point in edit(at: point) }, done: { model.saveModalEdits() },
+                                                 end: { model.saveModalEdits() }),
                         anchors: MarkdownAnchors(text: "modal-description", editor: "modal-description-editor"))
     }
 

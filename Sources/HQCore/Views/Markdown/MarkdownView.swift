@@ -16,18 +16,11 @@ struct MarkdownView: View {
     var find: MarkdownFind?
     @Environment(AppModel.self) private var model
 
-    init(_ text: String, selectable: Bool = true, title: Bool = false, toggle: ((Int) -> Void)? = nil) {
-        blocks = ViewerBlock.prepare(Markdown.blocks(text), style: .current)
+    init(_ blocks: [ViewerBlock], selectable: Bool = true, title: Bool = false, find: MarkdownFind? = nil, toggle: ((Int) -> Void)? = nil) {
+        self.blocks = blocks
         self.selectable = selectable
         self.title = title
-        self.toggle = toggle
-    }
-
-    /// Blocks prepared before: a note's, off the main thread.
-    init(prepared blocks: [ViewerBlock], title: Bool = false, find: MarkdownFind? = nil, toggle: ((Int) -> Void)? = nil) {
-        self.blocks = blocks
         self.find = find
-        self.title = title
         self.toggle = toggle
     }
 
@@ -81,6 +74,17 @@ nonisolated enum ViewerBlock: Sendable {
     case quote([ViewerBlock])
     case table(MarkdownTableLayout)
     case callout(kind: String, title: String, fold: String, blocks: [ViewerBlock])
+
+    /// A text's blocks at the current zoom, prepared once and kept: a view that shows it is made again on every update.
+    @MainActor static func prepared(_ text: String) -> [ViewerBlock] {
+        let key = "\(KitType.body.nsFont.pointSize)\n\(text)"
+        if let kept = kept[key] { return kept }
+        let blocks = prepare(Markdown.blocks(text), style: .current)
+        kept[key] = blocks
+        return blocks
+    }
+
+    @MainActor private static var kept = CappedCache<String, [ViewerBlock]>(limit: 200)
 
     static func prepare(_ blocks: [MarkdownBlock], style: MarkdownTableLayout.Style) -> [ViewerBlock] {
         blocks.map { block in
@@ -263,16 +267,14 @@ struct MermaidDiagram: View {
     let source: String
     /// Opens it to the whole sheet (T-490).
     var expand: (() -> Void)?
-    @Environment(\.colorScheme) private var scheme
     @Environment(AppModel.self) private var model
-    @State private var result: MermaidRenderer.Result?
     /// Drawn at less than 80% of its size: Expand shows under the pointer.
     @State private var scaled = false
     @State private var hovering = false
 
     var body: some View {
-        Group {
-            switch MermaidRenderer.shared.cached(source, dark: scheme == .dark) ?? result {
+        MermaidResult(source: source) { result in
+            switch result {
             case .image(let image):
                 DiagramImage(image: image, expand: expand)
                     .aspectRatio(image.size, contentMode: .fit)
@@ -300,9 +302,19 @@ struct MermaidDiagram: View {
             if let expand { Button("Expand", action: expand) }
             Button("Copy Diagram Source") { Pasteboard.copy(source) }
         }
-        .task(id: "\(scheme)\n\(source)") {
-            result = await MermaidRenderer.shared.render(source, dark: scheme == .dark)
-        }
+    }
+}
+
+/// A Mermaid diagram's drawing for the current appearance: the one drawn before at once, else nil until it's drawn.
+struct MermaidResult<Content: View>: View {
+    let source: String
+    @ViewBuilder let content: (MermaidRenderer.Result?) -> Content
+    @Environment(\.colorScheme) private var scheme
+    @State private var drawn: MermaidRenderer.Result?
+
+    var body: some View {
+        content(MermaidRenderer.shared.cached(source, dark: scheme == .dark) ?? drawn)
+            .task(id: "\(scheme)\n\(source)") { drawn = await MermaidRenderer.shared.render(source, dark: scheme == .dark) }
     }
 }
 
@@ -342,84 +354,6 @@ final class DiagramImageView: NSView {
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2, let expand { return expand() }
         super.mouseDown(with: event)
-    }
-}
-
-/// A double-click on rendered markdown edits it at the spot (T-368): behind the text, it hands where the double-click landed,
-/// from the text's top-left, and keeps that click from selecting a word. A single click, a link or a checkbox work as before.
-/// A double-click a monitor takes, press and release: a release left to pass reaches the view under it with no press,
-/// which takes the keyboard back from the editor the press opened (T-533).
-final class ClickTaker {
-    private var releasing = false
-
-    /// The event to pass on, nil for a press `take` took and the release after it.
-    func pass(_ event: NSEvent, take: (NSEvent) -> NSEvent?) -> NSEvent? {
-        if event.type == .leftMouseUp {
-            guard releasing else { return event }
-            releasing = false
-            return nil
-        }
-        guard take(event) == nil else { return event }
-        releasing = true
-        return nil
-    }
-}
-
-struct EditOnDoubleClick: NSViewRepresentable {
-    let edit: (CGPoint) -> Void
-
-    func makeNSView(context: Context) -> CatcherView { CatcherView() }
-    func updateNSView(_ view: CatcherView, context: Context) { view.edit = edit }
-
-    final class CatcherView: NSView {
-        var edit: ((CGPoint) -> Void)?
-        private var monitor: Any?
-        private let clicks = ClickTaker()
-
-        nonisolated override var isFlipped: Bool { true }
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
-                guard let self else { return event }
-                return self.clicks.pass(event) { self.take($0) }
-            }
-        }
-
-        /// A press in the window: a double-click over the text edits it and goes no further; anything else goes on.
-        func take(_ event: NSEvent) -> NSEvent? {
-            guard let window, event.window === window, event.clickCount == 2,
-                  event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty else { return event }
-            let point = convert(event.locationInWindow, from: nil)
-            // In its own bounds: a view SwiftUI hosts can report a visible rect far bigger than itself (T-372).
-            guard bounds.contains(point) else { return event }
-            // Only when its text is what's under the pointer: a task window's subtasks below its description take their own
-            // double-clicks (T-372).
-            let hit = window.contentView?.superview?.hitTest(event.locationInWindow)
-            guard visibleRect.contains(point), !OwnClicks.Mark.covers(event.locationInWindow, in: window), let hit else {
-                // Why a double-click on it edits nothing: a front run saw a role's name not edit (T-535).
-                AppLog.write("a double-click on editable text passed on: visible \(visibleRect.contains(point)), marked \(OwnClicks.Mark.covers(event.locationInWindow, in: window)), hit \(hit.map { "\(type(of: $0))" } ?? "none")", to: "focus.log")
-                return event
-            }
-            guard !Self.covered(self, by: hit) else { return event }
-            edit?(point)
-            return nil
-        }
-
-        /// A list is between the view under the pointer and what it shares with the catcher.
-        static func covered(_ catcher: NSView, by hit: NSView) -> Bool {
-            for view in sequence(first: hit, next: \.superview) {
-                if catcher.isDescendant(of: view) { return false }
-                if view is NSTableView, !(view is MarkdownTableView) { return true }
-                // A diagram takes its own double-click: it expands (T-490).
-                if view is DiagramImageView { return true }
-            }
-            return true
-        }
     }
 }
 

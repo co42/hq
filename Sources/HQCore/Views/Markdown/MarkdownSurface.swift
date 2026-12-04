@@ -92,13 +92,8 @@ struct MarkdownSurface: View {
         .environment(\.markdownFind, find)
     }
 
-    @ViewBuilder
     private var viewer: some View {
-        if let prepared {
-            MarkdownView(prepared: prepared, title: title, find: find, toggle: toggle)
-        } else {
-            MarkdownView(text, selectable: selectable, title: title, toggle: toggle)
-        }
+        MarkdownView(prepared ?? ViewerBlock.prepared(text), selectable: selectable, title: title, find: find, toggle: toggle)
     }
 
     @ViewBuilder
@@ -106,7 +101,7 @@ struct MarkdownSurface: View {
         let editor = MarkdownEditor(text: editing.draft, focusOnAppear: true, caretPoint: model.editorCaret, title: hasTitle,
                                     grows: true, width: renderedWidth, onHeight: editing.box.map { box in { box.wrappedValue = $0 } },
                                     maxHeight: editing.box == nil ? .infinity : Metric.editorMaximum,
-                                    onCommit: editing.commit, onCancel: editing.cancel, onEnd: editing.end, onTab: editing.tab,
+                                    onCommit: editing.done, onCancel: editing.done, onEnd: editing.end, onTab: editing.tab,
                                     completions: model.markdownCompletions)
             .onAppear { model.editorCaret = nil }
             .uiTestAnchor(anchors.editor ?? "markdown-editor")
@@ -132,8 +127,9 @@ struct MarkdownEditing {
     var draft: Binding<String>
     /// A double-click at a point of the rendered text, from its top-left; nil from the placeholder.
     var begin: (CGPoint?) -> Void
-    var commit: () -> Void
-    var cancel: () -> Void
+    /// Escape or ⌘Return: the edit is saved and done.
+    var done: () -> Void
+    /// The editor lost the keyboard.
     var end: () -> Void = {}
     /// Tab and ⇧Tab leave it, off a list line.
     var tab: ((Bool) -> Void)?
