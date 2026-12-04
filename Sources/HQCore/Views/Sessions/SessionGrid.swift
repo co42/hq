@@ -41,9 +41,6 @@ struct SessionGrid: NSViewRepresentable {
         return CGFloat(rows) * Metric.card + CGFloat(max(rows - 1, 0)) * Metric.cardGap
     }
 
-    /// The UI test picks from the drop menu instead of opening it.
-    static var pickDropChoice: ((NSMenu) -> NSMenuItem?)?
-
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
     func makeNSView(context: Context) -> GridView {
@@ -76,7 +73,7 @@ struct SessionGrid: NSViewRepresentable {
     // MARK: Views
 
     /// The collection view in a plain view that reports its height to SwiftUI.
-    final class GridView: NSView {
+    final class GridView: FillingView {
         let collection = CardCollection()
         private let flow = NSCollectionViewFlowLayout()
         weak var coordinator: Coordinator? {
@@ -102,34 +99,21 @@ struct SessionGrid: NSViewRepresentable {
             collection.register(NoGap.self, forSupplementaryViewOfKind: NSCollectionView.elementKindInterItemGapIndicator, withIdentifier: NoGap.id)
             collection.onKey = { [weak self] event in self?.coordinator?.key(event) ?? false }
             collection.onMenu = { [weak self] point in self?.coordinator?.menu(at: point) }
-            collection.onDoubleClick = { [weak self] path in self?.coordinator?.doubleClicked(at: path) }
             collection.onFaceClick = { [weak self] path in self?.coordinator?.faceClicked(at: path) }
-            collection.onSpot = { [weak self] path, spot in self?.coordinator?.spotClicked(at: path, spot) }
+            collection.onPress = { [weak self] path, hit, clicks in self?.coordinator?.press(hit, at: path, clickCount: clicks) }
             collection.onEmptyClick = { [weak self] in self?.coordinator?.model.selectSection(nil) }
             collection.onDragLeft = { [weak self] in self?.coordinator?.dragEnded() }
             collection.onCopy = { [weak self] in self?.coordinator?.copySelection() }
             collection.onKeyboard = { [weak self] has in self?.coordinator?.model.cardsKeyboard = has }
             addSubview(collection)
             addSubview(lineView)
+            filling = [collection, lineView]
         }
 
         /// Where a dragged session lands between cards, over them.
         let lineView = DropLineView()
 
         required init?(coder: NSCoder) { fatalError() }
-
-        // The cards fill the view whatever size their layout gave them: cards outside its frame take no clicks.
-        override func setFrameSize(_ newSize: NSSize) {
-            super.setFrameSize(newSize)
-            if collection.frame != bounds { collection.frame = bounds }
-            if lineView.frame != bounds { lineView.frame = bounds }
-        }
-
-        override func layout() {
-            super.layout()
-            if collection.frame != bounds { collection.frame = bounds }
-            if lineView.frame != bounds { lineView.frame = bounds }
-        }
 
         func layout(width: CGFloat) {
             flow.itemSize = NSSize(width: SessionGrid.itemWidth(width), height: Metric.card)
@@ -151,15 +135,14 @@ struct SessionGrid: NSViewRepresentable {
     final class CardCollection: NSCollectionView {
         var onKey: ((NSEvent) -> Bool)?
         var onMenu: ((NSPoint) -> NSMenu?)?
-        var onDoubleClick: ((IndexPath) -> Void)?
         var onFaceClick: ((IndexPath) -> Void)?
-        /// A team's toggle, one of its faces or the state capsule, pressed.
-        var onSpot: ((IndexPath, CardView.Spot) -> Void)?
+        /// A press that acts at once: a team's toggle, a state capsule, a face in a tray, a double-click.
+        var onPress: ((IndexPath, SessionCard.Hit, Int) -> Void)?
         var onEmptyClick: (() -> Void)?
         /// The cards took or gave up the keyboard.
         var onKeyboard: ((Bool) -> Void)?
         /// A press on a face: its card and where it started.
-        private var facePress: (path: IndexPath, at: NSPoint)?
+        private var facePress: Press<IndexPath>?
         /// A drag left the grid or ended, wherever it started.
         var onDragLeft: (() -> Void)?
         /// ⌘C, Edit › Copy: the selected card's session line (T-358).
@@ -219,19 +202,17 @@ struct SessionGrid: NSViewRepresentable {
                 onEmptyClick?()
                 return super.mouseDown(with: event)
             }
-            // A team's toggle, its faces and the state capsule act on the press, and select nothing; the toggle on every
-            // click, a face and the capsule on the first.
-            if let card = item(at: path)?.view as? CardView, let spot = card.spot(at: card.convert(event.locationInWindow, from: nil)) {
-                if spot == .toggle || event.clickCount == 1 { onSpot?(path, spot) }
-                return
-            }
-            let face = onFace(path, event)
-            if event.clickCount == 2, !face {
-                onDoubleClick?(path)
+            let card = item(at: path)?.view as? CardView
+            let hit = card.flatMap { $0.hit(at: $0.convert(event.locationInWindow, from: nil)) }
+            let face = hit?.row?.face == true
+            // A team's toggle, a state capsule, a tray's face and a double-click off the face act on the press, and select
+            // nothing (Coordinator.press).
+            if let hit, hit.row == nil || (event.clickCount == 2 && !face) {
+                onPress?(path, hit, event.clickCount)
                 return
             }
             // A face acts on its first click only: a double-click focuses once.
-            facePress = face && event.clickCount == 1 ? (path, event.locationInWindow) : nil
+            facePress = face && event.clickCount == 1 ? Press(path, event) : nil
             if face { AppLog.write("face press on card \(path.item)", to: "clicks.log") }
             super.mouseDown(with: event)
             // The collection view may track the press itself, up to its release.
@@ -247,16 +228,10 @@ struct SessionGrid: NSViewRepresentable {
         private func faceReleased(_ event: NSEvent) {
             guard let press = facePress else { return }
             facePress = nil
-            guard hypot(event.locationInWindow.x - press.at.x, event.locationInWindow.y - press.at.y) < 4 else {
-                return AppLog.write("face press on card \(press.path.item) moved: a drag, not a click", to: "clicks.log")
+            guard !press.moved(event) else {
+                return AppLog.write("face press on card \(press.target.item) moved: a drag, not a click", to: "clicks.log")
             }
-            onFaceClick?(press.path)
-        }
-
-        private func onFace(_ path: IndexPath, _ event: NSEvent) -> Bool {
-            guard let card = item(at: path)?.view else { return false }
-            let local = card.convert(event.locationInWindow, from: nil)
-            return CardView.face.contains(card.isFlipped ? local : NSPoint(x: local.x, y: card.bounds.height - local.y))
+            onFaceClick?(press.target)
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
@@ -325,21 +300,6 @@ struct SessionGrid: NSViewRepresentable {
 
     /// The card's root: clicks go to the collection view.
     final class CardView: NSView {
-        /// What a press on the card's own controls reaches: its team's tray, its state capsule.
-        enum Spot: Equatable, CustomStringConvertible {
-            case toggle
-            case face(String)
-            case state(String)
-
-            var description: String {
-                switch self {
-                case .toggle: "team toggle"
-                case .face(let id): "team face \(id.prefix(8))"
-                case .state(let id): "state capsule \(id.prefix(8))"
-                }
-            }
-        }
-
         var content: CardContent?
         /// Where its tray and state capsule sit in the card, as SwiftUI laid them out.
         var parts: [SessionCard.Part: CGRect] = [:]
@@ -353,13 +313,9 @@ struct SessionGrid: NSViewRepresentable {
         /// The face, at the card's top left inside its padding.
         static var face: NSRect { NSRect(x: Space.md, y: Space.md, width: Metric.faceCard, height: Metric.faceCard) }
 
-        /// The state capsule, the team's toggle or one of its faces under a point of the card.
-        func spot(at point: NSPoint) -> Spot? {
-            if let content, stateCapsule?.contains(point) == true { return .state(content.session.id) }
-            guard let content, !content.team.isEmpty, tray.insetBy(dx: -Metric.lineGap, dy: -Metric.lineGap).contains(point) else { return nil }
-            let spots = SessionCard.traySpots(content, in: tray)
-            if spots.toggle.insetBy(dx: -Metric.lineGap, dy: -Metric.lineGap).contains(point) { return .toggle }
-            return spots.faces.first { $0.rect.contains(point) }.map { .face($0.id) }
+        /// What a press at a point of the card reaches.
+        func hit(at point: NSPoint) -> SessionCard.Hit? {
+            content.flatMap { SessionCard.hit($0, parts: parts, at: point, open: false, width: bounds.width) }
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }

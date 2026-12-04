@@ -57,5 +57,20 @@ extension UITest {
         await endUndoGroup(model)
         coordinator.dragEnded()
         await check("a card let go past the last one goes last", model.gridRoots.last?.id == moving && coordinator.ids.last == moving)
+
+        // A drag whose end never comes: the cards go 3 s after the button is up, with no change after it (T-1069).
+        DragHold.buttonDown = { false }
+        defer { DragHold.buttonDown = { NSEvent.pressedMouseButtons & 1 != 0 } }
+        let held = coordinator.ids
+        _ = validate(coordinator, collection, drag, item: 0, operation: .before)
+        AppLog.expected.append("grid: a drag never ended")
+        model.sessions.removeAll { $0.id == held[0] }
+        await ui.settle(0.4)
+        let stayed = coordinator.ids == held
+        await check("a drag that never ends holds the cards until the button has been up 3 s, then lets them go",
+                    stayed && coordinator.ids == model.shownRoots.map(\.id) && AppLog.expected.isEmpty,
+                    "stayed \(stayed), \(coordinator.ids.count) cards of \(model.shownRoots.count)", within: 5)
+        AppLog.expected = []
+        coordinator.dragEnded()
     }
 }

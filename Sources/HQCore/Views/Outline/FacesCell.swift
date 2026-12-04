@@ -90,9 +90,7 @@ final class FacesCell: NSTableCellView {
         let local = convert(event.locationInWindow, from: nil)
         if !noSession.isHidden, noSession.frame.contains(local) {
             let menu = NSMenu()
-            let item = NSMenuItem(title: "Start Session…", action: #selector(startSession), keyEquivalent: "")
-            item.target = self
-            menu.addItem(item)
+            menu.addItem(MenuAction.item("Start Session…") { [weak self] in self?.start() })
             FaceMenu.show(menu, "no-session", NSPoint(x: noSession.frame.minX, y: noSession.frame.maxY + Space.xs), self)
             return true
         }
@@ -100,8 +98,6 @@ final class FacesCell: NSTableCellView {
         onMenu(session, NSPoint(x: face.frame.minX, y: face.frame.maxY + Space.xs), self)
         return true
     }
-
-    @objc private func startSession() { start() }
 }
 
 /// A task's face in its cell: it takes the cell's click, first in an inactive window too.

@@ -194,5 +194,10 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     var rowsMove = false
     /// Where the last move between cards was proposed: its parent and index.
     var proposedBetween: OutlineDrop?
-    var dragWatch: Task<Void, Never>?
+    /// A drag from the rows holds them still until it ends.
+    lazy var dragHold = DragHold(log: "outline.log", what: { [weak self] in "outline: a drag of \(self?.dragged ?? [])" }) { [weak self] in
+        self?.dragged = []
+        self?.refreshVisibleCells()
+        self?.refresh()
+    }
 }

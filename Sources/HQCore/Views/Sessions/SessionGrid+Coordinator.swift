@@ -20,8 +20,11 @@ extension SessionGrid {
         var drop: SessionDrop?
         /// A session landed where it was let go: the cards it moved take their places at once, nothing slides.
         var landing = false
-        /// A drag from or over the grid, since then: the cards hold still until it ends, so AppKit's indexes stay true.
-        private(set) var heldSince: Date?
+        /// A drag from or over the grid: the cards hold still until it ends, then the cards that came or went show.
+        lazy var dragHold = DragHold(log: "clicks.log", what: { "grid: a drag" }) { [weak self] in
+            guard let self, let latest else { return }
+            apply(latest.sessions, width: latest.width, now: now, selected: model.selectedSession, open: model.openTeam)
+        }
         /// The last cards asked for, shown once a drag ends.
         private var latest: (sessions: [SessionItem], width: CGFloat, selected: String?, open: String?)?
 
@@ -41,17 +44,12 @@ extension SessionGrid {
             self.now = now
             latest = (sessions, width, selected, open)
             let newIDs = sessions.map(\.id)
-            // A drag whose end never came lets the cards go 3 s after the button is up.
-            if let since = heldSince, Date.now.timeIntervalSince(since) > 3, !OutlineCoordinator.buttonDown() {
-                AppLog.write("grid: a drag never ended; cards move again", to: "clicks.log")
-                heldSince = nil
-            }
             let tree = model.sessionTree
             let item = SessionGrid.itemWidth(width)
             let built = Dictionary(sessions.map { ($0.id, model.cardContent($0, tree: tree, open: open, selected: selected, width: item)) },
                                    uniquingKeysWith: { first, _ in first })
             reveal(selected, among: newIDs, tree: tree, open: open)
-            if heldSince != nil, newIDs != ids {
+            if dragHold.held, newIDs != ids {
                 for (id, content) in built where contents[id] != nil { contents[id] = content }
                 refreshVisible()
                 return
@@ -184,47 +182,42 @@ extension SessionGrid {
         }
 
         /// A double-click outside the face shows the session.
-        func doubleClicked(at path: IndexPath) {
-            guard ids.indices.contains(path.item) else { return }
-            model.open(.session(ids[path.item]))
-        }
-
         /// The arrows walk the cards, ↓ an open team's rows first; ⌘↓ ⌘↑ show and hide the selected team's sessions; Escape
         /// folds it; Return opens the selected session in Ghostty, Space shows its details (DESIGN.md §18).
         func key(_ event: NSEvent) -> Bool {
-            let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
-            if event.keyCode == 48, flags.subtracting(.shift).isEmpty {
+            let flags = event.chordFlags
+            if event.keyCode == KeyCode.tab, flags.subtracting(.shift).isEmpty {
                 // The card unselects, kept aside by the model for when Tab comes back.
                 model.moveSection(from: .sessions, by: flags.contains(.shift) ? -1 : 1)
                 return true
             }
             switch (event.keyCode, flags) {
-            case (53, []):
+            case (KeyCode.escape, []):
                 guard model.openTeam != nil else { return false }
                 model.foldTeam()
                 return true
-            case (125, [.command]), (126, [.command]):
+            case (KeyCode.down, [.command]), (KeyCode.up, [.command]):
                 guard let id = model.selectedSession, reaches(id) else { return false }
                 let root = model.sessionTree.root(of: id)
-                if event.keyCode == 125 {
+                if event.keyCode == KeyCode.down {
                     if model.openTeam != root { model.toggleTeam(root) }
                 } else if model.openTeam == root {
                     model.foldTeam()
                 }
                 return true
-            case (123...126, [.shift]):
+            case (KeyCode.left...KeyCode.up, [.shift]):
                 guard let id = model.selectedSession, reaches(id) else { return false }
                 move(id, event.keyCode, held: event.isARepeat)
                 return true
-            case (123...126, []):
+            case (KeyCode.left...KeyCode.up, []):
                 walk(event.keyCode)
                 return true
             default: break
             }
             guard let id = model.selectedSession, reaches(id), flags.isEmpty else { return false }
             switch event.keyCode {
-            case 36, 76: model.open(id)
-            case 49: model.open(.session(id))
+            case KeyCode.returnKey, KeyCode.enter: model.open(id)
+            case KeyCode.space: model.open(.session(id))
             default: return false
             }
             return true
@@ -234,9 +227,9 @@ extension SessionGrid {
         /// key moves among siblings only; a card on two columns moves on screen. It stays selected, its team open (DESIGN.md §5).
         func move(_ id: String, _ code: UInt16, held: Bool = false) {
             let move: SessionMove = switch code {
-            case 126: .up
-            case 125: .down
-            case 124: .right
+            case KeyCode.up: .up
+            case KeyCode.down: .down
+            case KeyCode.right: .right
             default: .left
             }
             model.move(session: id, move, held: held)
@@ -254,9 +247,9 @@ extension SessionGrid {
             let row = current == root ? -1 : rows.firstIndex(of: current) ?? -1
             func card(_ offset: Int) -> String { ids.indices.contains(index + offset) ? ids[index + offset] : current }
             let next = switch code {
-            case 125: !rows.isEmpty && row < rows.count - 1 ? rows[row + 1] : card(columns)
-            case 126: row > 0 ? rows[row - 1] : row == 0 ? root : card(-columns)
-            case 124: card(1)
+            case KeyCode.down: !rows.isEmpty && row < rows.count - 1 ? rows[row + 1] : card(columns)
+            case KeyCode.up: row > 0 ? rows[row - 1] : row == 0 ? root : card(-columns)
+            case KeyCode.right: card(1)
             default: card(-1)
             }
             select(next)
@@ -279,17 +272,25 @@ extension SessionGrid {
             model.openFace(ids[path.item])
         }
 
-        /// A team's toggle shows or hides its rows; one of its faces focuses that session's terminal; the state capsule opens
-        /// the session's window, on its answer form when HQ holds its prompt. All act on the press.
-        func spotClicked(at path: IndexPath, _ spot: CardView.Spot) {
+        func press(_ hit: SessionCard.Hit, at path: IndexPath, clickCount: Int) {
             guard ids.indices.contains(path.item) else { return }
-            AppLog.write("\(spot) on card \(path.item)", to: "clicks.log")
-            switch spot {
+            press(hit, on: ids[path.item], clickCount: clickCount)
+        }
+
+        /// A press on a card, on the grid or the open team's, that acts at once and selects nothing: a team's toggle shows or
+        /// hides its rows, on every click; a state capsule opens its session's window (on its answer form when HQ holds its
+        /// prompt) and a tray's face focuses its session's terminal, on the first click; a double-click off a face opens the
+        /// session's window. A row's single press is its view's: it selects, and its face acts on the release.
+        func press(_ hit: SessionCard.Hit, on card: String, clickCount: Int) {
+            AppLog.write("\(hit) pressed on card \(card.prefix(8)), click \(clickCount)", to: "clicks.log")
+            switch hit {
             case .toggle:
-                model.toggleTeam(ids[path.item])
+                model.toggleTeam(card)
                 takeKeys()
-            case .face(let id): model.openFace(id)
-            case .state(let id): model.openState(id)
+            case .state(let id) where clickCount == 1: model.openState(id)
+            case .trayFace(let id) where clickCount == 1: model.openFace(id)
+            case .row(let id, face: false) where clickCount == 2: model.open(.session(id))
+            default: break
             }
         }
 
@@ -300,23 +301,17 @@ extension SessionGrid {
 
         /// A drag starts over the grid: what came or went since the last one shows first, then the cards hold still.
         func hold() {
-            guard heldSince == nil else { return }
+            guard !dragHold.held else { return }
             if let latest, latest.sessions.map(\.id) != ids {
                 apply(latest.sessions, width: latest.width, now: now, selected: latest.selected, open: latest.open)
             }
-            heldSince = .now
+            dragHold.begin()
         }
 
         /// A drag ended, dropped or not: no card stays marked, and the cards that came or went while it lasted show.
         func dragEnded() {
             show(nil)
-            guard heldSince != nil else { return }
-            heldSince = nil
-            // After AppKit is done with the drag session.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.heldSince == nil, let latest = self.latest else { return }
-                self.apply(latest.sessions, width: latest.width, now: self.now, selected: self.model.selectedSession, open: self.model.openTeam)
-            }
+            dragHold.end()
         }
 
         func copySelection() {

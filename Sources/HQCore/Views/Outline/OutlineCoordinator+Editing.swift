@@ -40,34 +40,9 @@ extension OutlineCoordinator {
 
     /// The Task menu's chords, typed in a title: they come before the menu bar, whatever its state.
     func chord(_ field: TitleField, _ id: Int, event: NSEvent? = NSApp.currentEvent) -> Bool {
-        guard let event, event.type == .keyDown else { return false }
-        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        let letter = event.charactersIgnoringModifiers?.lowercased()
-        switch (event.keyCode, flags) {
-        case (36, .command), (76, .command):
-            commitTitle(field)
-            model.nextStatus([id])
-        case (36, [.command, .option]), (76, [.command, .option]):
-            commitTitle(field)
-            model.beginStart(task: id)
-        case (36, .shift), (76, .shift):
-            commitTitle(field)
-            editDescription(id)
-        case (11, [.command, .shift]):
-            commitTitle(field)
-            model.toggleBacklog([id])
-        case (_, [.command, .control]) where letter == "a":
-            commitTitle(field)
-            model.archive([id])
-        case (34, .command):
-            commitTitle(field)
-            model.open(.task(id))
-        case (51, .command):
-            commitTitle(field)
-            model.deleteTasks([id])
-        default:
-            return false
-        }
+        guard let event, event.type == .keyDown, let chord = TaskChord(event) else { return false }
+        commitTitle(field)
+        run(chord, on: [id], focused: id, inTitle: true)
         return true
     }
 

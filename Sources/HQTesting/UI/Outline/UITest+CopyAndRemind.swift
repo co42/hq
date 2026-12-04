@@ -30,11 +30,11 @@ extension UITest {
         await check("no grip: no open hand over the outline", !outline.trackingAreas.contains { $0.owner === outline && $0.options.contains(.cursorUpdate) })
         // Onto another task: the drop menu's Link to.
         let drag = FakeDrag(tasks: [carried.id], source: outline)
-        let pick = OutlineCoordinator.pickDropChoice
-        OutlineCoordinator.pickDropChoice = { menu, _ in menu.items.first { $0.title.hasPrefix("Link to") } }
+        let pick = DropMenu.pick
+        DropMenu.pick = { menu, _ in menu.items.first { $0.title.hasPrefix("Link to") } }
         ui.drop(drag, on: target.id)
         await ui.settle(0.4)
-        OutlineCoordinator.pickDropChoice = pick
+        DropMenu.pick = pick
         await endUndoGroup(model)
         await check("Link to: the task links to the target only, and neither moved", model.isLinked(.task(carried.id), to: target.id)
               && model.taskTree.parent(of: carried.id) == nil && model.outputs(ofTask: target.id).contains(.task(carried.id))

@@ -73,24 +73,22 @@ extension SessionGrid.Coordinator {
         let frame = frames[index]
         let after: Bool
         if columns > 1 {
-            let side = frame.width / 6
-            if point.x < frame.minX + side {
-                after = false
-            } else if point.x > frame.maxX - side {
-                after = true
-            } else if point.y >= frame.minY, point.y <= frame.maxY {
+            switch DropZone.of(point, in: frame, along: .horizontal) {
+            case .before: after = false
+            case .after: after = true
+            case .onto:
+                // Above or below a card, between its sixths: the gap on the side nearest.
+                guard point.y >= frame.minY, point.y <= frame.maxY else {
+                    after = point.x > frame.midX
+                    break
+                }
                 return model.canDrop(id, on: ids[index]) ? .onto(ids[index]) : nil
-            } else {
-                after = point.x > frame.midX
             }
         } else {
-            let edge = min(Metric.dropEdge, frame.height / 4)
-            if point.y < frame.minY + edge {
-                after = false
-            } else if point.y > frame.maxY - edge {
-                after = true
-            } else {
-                return model.canDrop(id, on: ids[index]) ? .onto(ids[index]) : nil
+            switch DropZone.of(point, in: frame) {
+            case .before: after = false
+            case .after: after = true
+            case .onto: return model.canDrop(id, on: ids[index]) ? .onto(ids[index]) : nil
             }
         }
         return gridPlace(beside: index, after: after)
@@ -222,11 +220,7 @@ extension SessionGrid.Coordinator {
             guard let self else { return }
             model.logDrop("Cancel: \(model.dragLabel(id)) stays \(model.dragPlace(model.sessionTree.parent(of: id)))")
         })
-        if let pick = SessionGrid.pickDropChoice {
-            if let item = pick(menu) { (item.representedObject as? MenuAction)?.run() }
-            return
-        }
-        menu.popUp(positioning: nil, at: point, in: view)
+        DropMenu.show(menu, .session, at: point, in: view)
     }
 
     enum DropChoice: String {

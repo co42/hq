@@ -114,6 +114,56 @@ struct SessionCard: View {
     /// How far a row sits in: a level each, deeper ones as the third.
     static func indent(_ depth: Int) -> CGFloat { Metric.teamIndent * CGFloat(min(max(depth, 1), 3) - 1) }
 
+    /// The open card's row at a height, counted from its first: below zero above the rows, past the last below them.
+    static func rowIndex(atY y: CGFloat) -> Int { Int(((y - Metric.card - rowsTop) / Metric.teamRow).rounded(.down)) }
+
+    /// The open card's row `index`, on a card this wide.
+    static func rowFrame(index: Int, width: CGFloat) -> CGRect {
+        CGRect(x: Space.sm, y: Metric.card + rowsTop + CGFloat(index) * Metric.teamRow, width: width - Space.sm * 2, height: Metric.teamRow)
+    }
+
+    /// What a press on a card reaches (DESIGN.md §5, §18): its team's toggle, a state capsule, a face in its tray, or a
+    /// session's row, on its face or not.
+    enum Hit: Equatable, CustomStringConvertible {
+        case toggle
+        case state(String)
+        case trayFace(String)
+        case row(String, face: Bool)
+
+        /// The session whose row it is, and whether on its face.
+        var row: (id: String, face: Bool)? { if case .row(let id, let face) = self { (id, face) } else { nil } }
+
+        var description: String {
+            switch self {
+            case .toggle: "team toggle"
+            case .state(let id): "state capsule \(id.prefix(8))"
+            case .trayFace(let id): "team face \(id.prefix(8))"
+            case .row(let id, let face): "\(face ? "face" : "row") \(id.prefix(8))"
+            }
+        }
+    }
+
+    /// What's under a point of a card, as SwiftUI laid out its parts: on the grid the whole card is its session's row, open
+    /// each of its team's sessions has one under it.
+    static func hit(_ content: CardContent, parts: [Part: CGRect], at point: CGPoint, open: Bool, width: CGFloat) -> Hit? {
+        let reach = -Metric.lineGap
+        let spots = content.team.isEmpty ? nil : traySpots(content, in: parts[.tray] ?? .zero)
+        if let spots, spots.toggle.insetBy(dx: reach, dy: reach).contains(point) { return .toggle }
+        if let id = content.everyone.first(where: { parts[.state($0.id)]?.contains(point) == true })?.id { return .state(id) }
+        if let face = spots?.faces.first(where: { $0.rect.contains(point) }) { return .trayFace(face.id) }
+        return row(content, at: point, open: open, width: width).map { .row($0.id, face: $0.face) }
+    }
+
+    /// The session whose row is under a point of a card, and whether the point is on its face.
+    static func row(_ content: CardContent, at point: CGPoint, open: Bool, width: CGFloat) -> (id: String, face: Bool)? {
+        if !open || point.y < Metric.card { return (content.session.id, SessionGrid.CardView.face.contains(point)) }
+        let index = rowIndex(atY: point.y)
+        guard content.team.indices.contains(index) else { return nil }
+        let member = content.team[index]
+        let face = rowFace(depth: member.depth).offsetBy(dx: 0, dy: rowFrame(index: index, width: width).minY)
+        return (member.id, face.insetBy(dx: -Metric.lineGap, dy: -Metric.lineGap).contains(point))
+    }
+
     private var session: SessionItem { content.session }
     private var closed: Bool { !session.isRunning }
     private var hovered: Bool { forced.map { $0 == .hover } ?? hovering }

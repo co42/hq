@@ -180,15 +180,6 @@ struct StoryBar: View {
     }
 }
 
-/// One choice of the drop menu: what it does when picked.
-final class DropChoice: NSObject {
-    let run: () -> Void
-
-    init(_ run: @escaping () -> Void) {
-        self.run = run
-    }
-}
-
 extension ModalRoute {
     /// The task it opens, if it opens one.
     var taskID: Int? { if case .task(let id) = self { id } else { nil } }

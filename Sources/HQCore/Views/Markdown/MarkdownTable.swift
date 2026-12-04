@@ -232,18 +232,11 @@ final class MarkdownTableView: NSTableView, NSTableViewDataSource, NSTableViewDe
             menu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "").target = text
             menu.addItem(.separator())
         }
-        func add(_ title: String, _ run: @escaping () -> Void) {
-            let item = NSMenuItem(title: title, action: #selector(runChoice(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = DropChoice(run)
-            menu.addItem(item)
-        }
+        func add(_ title: String, _ run: @escaping () -> Void) { menu.addItem(MenuAction.item(title, run)) }
         if let expand { add("Expand", expand) }
         add("Copy Table") { Pasteboard.copy(layout.markdown) }
         return menu
     }
-
-    @objc private func runChoice(_ item: NSMenuItem) { (item.representedObject as? DropChoice)?.run() }
 
     func show(_ layout: MarkdownTableLayout, selectable: Bool, marks: String = "", mark: ((Int, Int, NSAttributedString) -> NSAttributedString)? = nil) {
         self.mark = mark

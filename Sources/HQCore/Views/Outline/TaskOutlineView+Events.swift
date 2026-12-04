@@ -30,10 +30,7 @@ extension TaskOutlineView {
                 } else {
                     let menu = NSMenu()
                     for id in ids {
-                        let item = NSMenuItem(cutting: "T-\(id) " + (coordinator.model.task(id)?.title ?? ""), action: #selector(pickLink(_:)))
-                        item.target = self
-                        item.representedObject = DropChoice { [weak coordinator] in coordinator?.reveal(id) }
-                        menu.addItem(item)
+                        menu.addItem(MenuAction.item(cutting: "T-\(id) " + (coordinator.model.task(id)?.title ?? "")) { [weak coordinator] in coordinator?.reveal(id) })
                     }
                     FaceMenu.show(menu, "blockers:\(ids.map(String.init).joined(separator: ","))", NSPoint(x: point.x, y: point.y + Space.md), self)
                 }
@@ -112,15 +109,10 @@ extension TaskOutlineView {
         let menu = NSMenu()
         guard let model = coordinator?.model else { return menu }
         for route in routes {
-            let item = NSMenuItem(cutting: model.title(of: route), middle: route.isWeb, action: #selector(pickLink(_:)))
-            item.target = self
-            item.representedObject = DropChoice { model.open(route) }
-            menu.addItem(item)
+            menu.addItem(MenuAction.item(cutting: model.title(of: route), middle: route.isWeb) { model.open(route) })
         }
         return menu
     }
-
-    @objc private func pickLink(_ item: NSMenuItem) { (item.representedObject as? DropChoice)?.run() }
 
     override func becomeFirstResponder() -> Bool {
         let accepted = super.becomeFirstResponder()

@@ -115,8 +115,10 @@ enum UITest {
             let ui = Driver(window: window, model: model)
             WindowSweep.start()
             // UITEST_ONLY=a,b runs those groups alone.
-            // A drop on a task picks what it did before its menu: the grip's move a subtask, a carried task a link.
-            OutlineCoordinator.pickDropChoice = { menu, moved in menu.items.first { $0.title.hasPrefix(moved ? "Add as Subtask" : "Link to") } }
+            // A drop on a task picks what it did before its menu: the grip's move a subtask, a carried task a link; a session nothing.
+            DropMenu.pick = { menu, dropped in
+                dropped == .session ? nil : menu.items.first { $0.title.hasPrefix(dropped == .movedTasks ? "Add as Subtask" : "Link to") }
+            }
             let only = ProcessInfo.processInfo.environment["UITEST_ONLY"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
             // UITEST_EXCEPT=a,b runs every other group: the shard that takes what no other names.
             let except = Set((ProcessInfo.processInfo.environment["UITEST_EXCEPT"] ?? "").split(separator: ",").map(String.init))

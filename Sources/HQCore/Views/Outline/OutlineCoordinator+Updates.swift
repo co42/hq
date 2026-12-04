@@ -26,7 +26,7 @@ extension OutlineCoordinator {
     private func refreshNow() {
         // Rows hold still until AppKit ends the drag: it closes the drop gap on the rows it had, after the drop elsewhere
         // and after a refused drag's image slides back, with the button already up (T-353).
-        guard dragged.isEmpty else { return holdUntilDragEnds() }
+        guard !dragHold.held else { return }
         // No rows before the outline has its width: they'd be laid out and measured at another.
         guard let outline, !refreshing, width > 0 else { return }
         // Made at another zoom, it's on its way out: its rows hold still in the frame SwiftUI gave them until it goes.

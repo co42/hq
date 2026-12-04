@@ -51,14 +51,17 @@ extension OutlineCoordinator {
         Self.dragStarted?(dragged)
     }
 
-    func dragBegan(_ ids: [Int]) { dragged = ids }
+    func dragBegan(_ ids: [Int]) {
+        dragged = ids
+        dragHold.begin()
+    }
     /// The UI test hears AppKit start a drag, with its tasks.
     static var dragStarted: (([Int]) -> Void)?
     /// The UI test hears each task AppKit's tracking would drag, instead of a drag.
     static var dragHeard: ((Int) -> Void)?
 
     /// A change or a drag holds the row views AppKit no longer tracks: they go once it ends.
-    var holdsRowViews: Bool { changingRows || !dragged.isEmpty }
+    var holdsRowViews: Bool { changingRows || dragHold.held }
 
     func tableView(_ tableView: NSTableView, validateDrop info: NSDraggingInfo, proposedRow row: Int,
                    proposedDropOperation dropOperation: NSTableView.DropOperation) -> NSDragOperation {
@@ -120,9 +123,11 @@ extension OutlineCoordinator {
         if let id = task(atRow: row), let card = outline.cardFrame(ofRow: row) {
             // Over its own card or one under it: nowhere.
             if let ids = draggedIDs(info), ids.contains(where: { model.taskTree.subtree(of: $0).contains(id) }) { return nil }
-            let edge = min(Metric.dropEdge, card.height / 4)
-            if point.y > card.minY + edge, point.y < card.maxY - edge { return .onto(id) }
-            gap = point.y < card.midY ? row : row + 1
+            switch DropZone.of(point, in: card) {
+            case .onto: return .onto(id)
+            case .before: gap = row
+            case .after: gap = row + 1
+            }
         } else if row >= 0 {
             // The header row: before the first task.
             gap = snapshot.row(at: row) == .header ? row + 1 : row
@@ -216,11 +221,7 @@ extension OutlineCoordinator {
         let one = ids.count == 1
         let these = one ? "T-\(ids[0])" : "These \(ids.count)"
         func add(_ title: String, _ enabled: Bool, _ run: @escaping () -> Void) {
-            let item = NSMenuItem(title: title, action: #selector(runDropChoice(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = DropChoice(run)
-            item.isEnabled = enabled
-            menu.addItem(item)
+            menu.addItem(MenuAction.item(title, enabled: enabled, run))
         }
         if let container = tree.container(of: target), let index = tree.index(of: target) {
             add(one ? "Add as Subtask of \(key)" : "Add as Subtasks of \(key)", tree.canMove(ids, to: .task(target))) { [weak self] in
@@ -244,17 +245,8 @@ extension OutlineCoordinator {
         add("\(these) \(one ? "Comes" : "Come") After \(key)", ids.allSatisfy { flow.refusal($0, .after, target) == nil }) {
             for id in ids { model.addLink(id, .after, target) }
         }
-        if let pick = Self.pickDropChoice {
-            if let item = pick(menu, moved) { runDropChoice(item) }
-            return
-        }
-        menu.popUp(positioning: nil, at: point, in: outline)
+        DropMenu.show(menu, moved ? .movedTasks : .carriedTasks, at: point, in: outline)
     }
-
-    /// The UI test picks from the drop menu instead of opening it: the grip's move or the carried task's, and what it chose.
-    static var pickDropChoice: ((NSMenu, Bool) -> NSMenuItem?)?
-
-    @objc private func runDropChoice(_ item: NSMenuItem) { (item.representedObject as? DropChoice)?.run() }
 
     /// The dropped rows stay selected where they landed.
     private func drop(_ ids: [Int], into container: TaskTree.Container, at index: Int) {
@@ -276,33 +268,7 @@ extension OutlineCoordinator {
     func dragEnded() {
         dragged = []
         outline?.clearDrop()
-        DispatchQueue.main.async { [weak self] in
-            self?.refreshVisibleCells()
-            self?.refresh()
-        }
-    }
-
-    /// The mouse button is down: the system's, which a UI test sets so the user's own clicks beside it don't count.
-    static var buttonDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
-
-    /// A drag whose end never comes (its source gone) holds the rows until the button has been up 3 s.
-    func holdUntilDragEnds() {
-        guard dragWatch == nil else { return }
-        dragWatch = Task { [weak self] in
-            var upSince: Date?
-            while let self, !self.dragged.isEmpty {
-                try? await Task.sleep(for: .milliseconds(250))
-                guard !Self.buttonDown() else { upSince = nil; continue }
-                let since = upSince ?? .now
-                upSince = since
-                if Date.now.timeIntervalSince(since) >= 3 {
-                    AppLog.write("outline: a drag of \(self.dragged) never ended; rows move again", to: "outline.log")
-                    self.dragged = []
-                }
-            }
-            self?.dragWatch = nil
-            self?.refresh()
-        }
+        dragHold.end()
     }
 
     /// What of the carried items can link to a task: not the task itself, nor what's linked there already.

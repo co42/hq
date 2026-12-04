@@ -14,9 +14,9 @@ extension UITest {
             guard let (collection, grid) = ui.grid, let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
                 return fail("the seed's team on the grid")
             }
-            let picked = SessionGrid.pickDropChoice
+            let picked = DropMenu.pick
             await run(model, ui, collection, grid, lead)
-            SessionGrid.pickDropChoice = picked
+            DropMenu.pick = picked
         }
     }
 
@@ -377,12 +377,12 @@ extension UITest {
         }
         var titles: [String] = []
         var choice = ""
-        let picked = SessionGrid.pickDropChoice
-        SessionGrid.pickDropChoice = { menu in
+        let picked = DropMenu.pick
+        DropMenu.pick = { menu, _ in
             titles = menu.items.map(\.title)
             return menu.items.first { $0.title.hasPrefix(choice) }
         }
-        defer { SessionGrid.pickDropChoice = picked }
+        defer { DropMenu.pick = picked }
 
         // A card dropped on the middle of another: Move Under it, with Undo.
         let middle = center(leadCard.bounds, in: leadCard)

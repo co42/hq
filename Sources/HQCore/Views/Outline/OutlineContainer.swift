@@ -5,7 +5,7 @@ import SwiftUI
 // MARK: Container
 
 /// Holds the outline; its height goes to SwiftUI through the coordinator.
-final class OutlineContainer: NSView {
+final class OutlineContainer: FillingView {
     let outline = TaskOutlineView()
 
     init(coordinator: OutlineCoordinator) {
@@ -42,27 +42,13 @@ final class OutlineContainer: NSView {
         outline.target = coordinator
         outline.doubleAction = #selector(OutlineCoordinator.doubleClicked(_:))
         addSubview(outline)
+        filling = [outline]
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     // AppKit reads it off the main thread while a drag of several items starts.
     nonisolated override var isFlipped: Bool { true }
-
-    // The outline fills the container: rows outside its frame take no clicks.
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        fill()
-    }
-
-    override func layout() {
-        super.layout()
-        fill()
-    }
-
-    func fill() {
-        if outline.frame != bounds { outline.frame = bounds }
-    }
 
     /// The rows' height, whatever the frame is now.
     var contentHeight: CGFloat {

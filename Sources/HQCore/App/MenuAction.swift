@@ -10,11 +10,20 @@ final class MenuAction: NSObject {
         self.run = run
     }
 
-    @objc func perform(_ sender: Any?) { run() }
+    @objc func fire(_ sender: Any?) { run() }
 
     static func item(_ title: String, enabled: Bool = true, _ run: @escaping () -> Void) -> NSMenuItem {
+        attach(run, to: NSMenuItem(title: title, action: nil, keyEquivalent: ""), enabled: enabled)
+    }
+
+    /// An item named by a link's or a task's title, cut to one line (`NSMenuItem(cutting:)`).
+    static func item(cutting title: String, middle: Bool = false, _ run: @escaping () -> Void) -> NSMenuItem {
+        attach(run, to: NSMenuItem(cutting: title, middle: middle, action: nil), enabled: true)
+    }
+
+    private static func attach(_ run: @escaping () -> Void, to item: NSMenuItem, enabled: Bool) -> NSMenuItem {
         let action = MenuAction(run)
-        let item = NSMenuItem(title: title, action: #selector(perform(_:)), keyEquivalent: "")
+        item.action = #selector(MenuAction.fire(_:))
         item.target = action
         // The item keeps its action alive: a target is weak.
         item.representedObject = action
