@@ -87,6 +87,10 @@ extension UITest {
             editor.setSelectedRange(NSRange(location: at("Last line.") + 10, length: 0))
             editor.insertText(" T-", replacementRange: editor.selectedRange())
             await check("`T-` starting a word opens the list", editor.justOpenedCompletion && editor.completionContext()?.0 == .task)
+            // A list open here would hold the main thread until a key no background copy gets.
+            await ui.settle(0.3)
+            await check("a window that isn't key opens no list, which nothing could answer (T-1107)",
+                        !NSApp.windows.contains { $0.isVisible && String(describing: type(of: $0)).contains("Completion") })
             editor.insertText("write", replacementRange: editor.selectedRange())
             let tasks = rows()
             await check("the tasks narrow by a word of their title", tasks.first == "T-\(task.id) Write it down", "\(tasks.prefix(3))")
