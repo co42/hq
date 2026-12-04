@@ -75,7 +75,7 @@ extension AppModel {
         case .task(let id): return ItemLine.line("Task", "T-\(id)", task(id)?.title)
         case .session(let id): return ItemLine.line("Session", id, session(id)?.name)
         case .file(let id): return ItemLine.file(id)
-        case .artifact(let url): return ItemLine.line("Artifact", url.absoluteString, artifacts.first { $0.id == url }?.title)
+        case .artifact(let url): return ItemLine.line("Artifact", url.absoluteString, artifactItem(url)?.title)
         case .github(let url):
             if let item = githubItem(url) { return ItemLine.line(item.kind == .issue ? "Issue" : "PR", "\(item.repo)#\(item.number)", item.title) }
             if let named = ItemLine.github(url) { return ItemLine.line(named.kind, named.key, nil) }

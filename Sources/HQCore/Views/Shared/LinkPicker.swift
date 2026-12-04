@@ -87,7 +87,7 @@ struct LinkPicker: View {
         func hit(_ words: String) -> Bool { text.isEmpty || words.localizedStandardContains(text) }
         var routes: [ModalRoute] = []
         if let url = URL(string: text), url.scheme == "https" || url.scheme == "http", url.host() != nil {
-            routes.append(model.artifacts.first { $0.id == url }.map { .artifact($0.id) }
+            routes.append(model.artifactItem(url).map { .artifact($0.id) }
                           ?? (GitHubLinks.isItem(text) ? .github(text) : SlackLink.isLink(text) ? .slack(text) : .web(text)))
         }
         if text.uppercased().hasPrefix("T-") || Int(text) != nil, let id = TaskItem.key(text), model.task(id) != nil { routes.append(.task(id)) }

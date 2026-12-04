@@ -219,9 +219,8 @@ final class ProjectLookup {
         return ProjectFilter.defaultKey
     }
 
-    func file(_ item: FileItem) -> String { item.project.map(AppModel.projectKey) ?? task(item.tasks.first) }
-
-    func artifact(_ item: ArtifactItem) -> String { item.project.map(AppModel.projectKey) ?? task(item.tasks.first) }
+    /// A file or an artifact: its own project, else its first task's.
+    func output(_ item: some PageOutput) -> String { item.project.map(AppModel.projectKey) ?? task(item.tasks.first) }
 
     /// A notification or a reminder: its session or PR, else the first thing it links, else a reminder's own project.
     func notice(_ notice: Notice) -> String {
@@ -236,8 +235,8 @@ final class ProjectLookup {
             case .task(let id): return task(id)
             case .session(let id): if let session = model.session(id) { return self.session(session) }
             case .github(let url): if let key = github(url) { return key }
-            case .file(let id): if let file = files[id] { return self.file(file) }
-            case .artifact(let url): if let artifact = artifacts[url] { return self.artifact(artifact) }
+            case .file(let id): if let file = files[id] { return output(file) }
+            case .artifact(let url): if let artifact = artifacts[url] { return output(artifact) }
             default: continue
             }
         }
@@ -513,7 +512,7 @@ extension AppModel {
         let tasks = tasks.count { $0.status != .done && lookup.task($0.id) == key }
         let sessions = gridSessions.count { lookup.session($0) == key }
         let prs = (github?.items ?? []).count { $0.kind == .pullRequest && ($0.state == .open || $0.state == .draft) && lookup.pullRequest($0) == key }
-        let files = files.count { lookup.file($0) == key }, artifacts = artifacts.count { lookup.artifact($0) == key }
+        let files = files.count { lookup.output($0) == key }, artifacts = artifacts.count { lookup.output($0) == key }
         func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
         return "Now in \(projectName(ofKey: key)): " + [count(tasks, "open task"), count(sessions, "session"), count(prs, "pull request"),
                                                       count(files, "file"), count(artifacts, "artifact")].joined(separator: " · ")

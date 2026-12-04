@@ -15,10 +15,7 @@ struct FileModal: View {
         ModalPage(width: model.wideNotes ? .infinity : Metric.pageWidth) {
             VStack(alignment: .leading, spacing: Space.sm) {
                 Text(byLine).kitType(.secondary).foregroundStyle(.secondary)
-                ItemLabels(project: file.project, tags: file.tags, pinned: file.pinned,
-                           setProject: { model.setFileLabels(file.id, project: .some($0)) },
-                           setTags: { model.setFileLabels(file.id, tags: $0) },
-                           setPinned: { model.setFileLabels(file.id, pinned: $0) })
+                ItemLabels(route: .file(file.id))
             }
             let editing = model.editingFile == file.id
             let blocks = model.fileMarkdown(file.id)

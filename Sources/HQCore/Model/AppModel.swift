@@ -52,7 +52,7 @@ final class AppModel {
     /// The roles a session can start with: notes in <vault>/hq/roles/, Leader and Worker first.
     var roles: [RoleItem] = [] { didSet { if roles.map(\.name) != oldValue.map(\.name) { syncMenu() } } }
     /// Pages Claude published, captured from its hooks. Saved a second after a change.
-    var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; if artifacts != oldValue { storage.save(artifacts: artifacts) } } }
+    var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; artifactIndex = nil; if artifacts != oldValue { storage.save(artifacts: artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
     var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; githubIndex = nil; syncMenuSoon() } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
@@ -502,6 +502,8 @@ final class AppModel {
     @ObservationIgnored var linkingCache: (version: Int, byURL: [String: [Int]])?
     /// Each GitHub item's place in `github`, by its URL (`githubItem`).
     @ObservationIgnored var githubIndex: [String: Int]?
+    /// Each artifact's place in `artifacts`, by its URL (`artifactItem`).
+    @ObservationIgnored var artifactIndex: [URL: Int]?
     /// Every task's outputs, by task.
     @ObservationIgnored var outputsCache: [Int: [ModalRoute]]?
     /// Open reminders by the selection key of what they link, the soonest first (T-311).

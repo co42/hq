@@ -214,22 +214,20 @@ struct TagAdder: View {
 
 /// A file's or an artifact's project, tags and pin, on one line.
 struct ItemLabels: View {
-    let project: String?
-    let tags: [String]
-    let pinned: Bool
-    let setProject: (String?) -> Void
-    let setTags: ([String]) -> Void
-    let setPinned: (Bool) -> Void
+    let route: ModalRoute
+    @Environment(AppModel.self) private var model
 
     var body: some View {
+        let item = model.output(route)
+        let pinned = item?.pinned ?? false
         HStack(alignment: .center, spacing: Space.md) {
-            Button { setPinned(!pinned) } label: {
+            Button { model.setPinned(route, !pinned) } label: {
                 Label(pinned ? "Pinned" : "Pin", icon: pinned ? .pinned : .pin)
             }
             .buttonStyle(.borderless)
             .help(pinned ? "Unpin it" : "Pin it to the top of Files and Artifacts")
-            ProjectPicker(project: project, empty: "No project", set: setProject)
-            TagList(tags: tags, set: setTags)
+            ProjectPicker(project: item?.project, empty: "No project") { model.setProject(of: route, $0) }
+            TagList(tags: item?.tags ?? []) { model.setTags(of: route, $0) }
         }
         .kitType(.callout)
     }
