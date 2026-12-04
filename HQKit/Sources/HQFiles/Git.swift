@@ -1,4 +1,5 @@
 import Foundation
+import HQKit
 
 /// The repository and branch of a directory, read from `.git` without running git.
 public enum GitInfo {

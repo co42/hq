@@ -1,5 +1,6 @@
 import Foundation
 import HQKit
+import HQKitTestSupport
 @testable import HQCore
 
 /// Sample data for snapshots and tests (`APP_SEED=1` with APP_STORE in /tmp): the mockup's day.

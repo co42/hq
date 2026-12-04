@@ -1,5 +1,6 @@
 import Foundation
 @testable import HQKit
+import HQKitTestSupport
 
 /// The user's calendar, in Paris.
 let paris: Calendar = {

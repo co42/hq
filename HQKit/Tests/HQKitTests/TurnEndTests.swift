@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import HQFiles
 @testable import HQKit
 
 /// Every way a turn ends without a Stop: what the transcript's end says, and what Claude Code's own session record says.

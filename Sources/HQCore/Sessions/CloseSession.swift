@@ -1,4 +1,5 @@
 import AppKit
+import HQFiles
 import HQKit
 
 extension AppModel {

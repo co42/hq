@@ -1,4 +1,5 @@
 import Foundation
+import HQFiles
 import HQKit
 
 /// The app binary is also its CLI. With a command after it, it runs that

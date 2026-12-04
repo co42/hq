@@ -1,4 +1,5 @@
 import AppKit
+import HQFiles
 import HQKit
 import SwiftUI
 @testable import HQCore

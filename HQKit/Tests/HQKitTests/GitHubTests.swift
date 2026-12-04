@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import HQKit
+import HQKitTestSupport
 
 // MARK: The poll's items
 
