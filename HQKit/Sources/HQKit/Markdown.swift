@@ -123,7 +123,7 @@ public enum Markdown {
 
     /// `[[Note]]` and `[[Note|label]]` become links, and so do a task key, `T-12`, and a GitHub reference, `owner/repo#43`,
     /// outside code, addresses and links.
-    static func linkNotes(_ text: String) -> String {
+    public static func linkNotes(_ text: String) -> String {
         guard text.contains("[[") || text.contains("T-") || text.contains(/\/[\w.-]+#\d/) else { return text }
         var fences = MarkdownSyntax.Fences()
         return text.components(separatedBy: "\n").map { line in
