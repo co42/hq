@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import HQKit
 
 /// What HQ reaches outside itself, chosen once at launch: `.live` in the user's HQ; a test copy's comes from HQTesting
@@ -22,6 +23,8 @@ struct World {
     var restart: @MainActor () -> Void
     /// A link handed to the app it belongs to.
     var open: @MainActor (URL) -> Void
+    /// Files shown selected in the Finder.
+    var reveal: @MainActor ([URL]) -> Void
     /// The clipboard.
     var pasteboard: NSPasteboard
     /// Slack's user token, kept in the Keychain; nil or empty removes it.
@@ -126,6 +129,7 @@ struct World {
         claude: .live,
         restart: { AppModel.relaunch() },
         open: { NSWorkspace.shared.open($0) },
+        reveal: { NSWorkspace.shared.activateFileViewerSelecting($0) },
         pasteboard: .general,
         slackToken: (load: SlackToken.load, save: SlackToken.save),
         slack: .live,
@@ -149,5 +153,16 @@ extension AppModel {
     /// An alert on HQ's window; `then` gets whether its first button was chosen.
     func ask(_ question: Question, then: @escaping @MainActor (Bool) -> Void = { _ in }) {
         world.ask(question, window, then)
+    }
+}
+
+extension World {
+    /// The world chosen at launch, for code with no model at hand.
+    static var current: World { LaunchHooks.world }
+
+    /// SwiftUI's links: a web address goes to its app through the world.
+    static let links = OpenURLAction { url in
+        current.open(url)
+        return .handled
     }
 }

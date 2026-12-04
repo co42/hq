@@ -262,7 +262,7 @@ private struct ModalActions: View {
             ReloadButton(page: url.absoluteString)
             RemindMeButton(route: .artifact(url))
             CopyItemButton(route: .artifact(url))
-            Button("Open in Browser") { NSWorkspace.shared.open(url) }
+            Button("Open in Browser") { model.world.open(url) }
                 .mainButton()
                 .help("Open the artifact in the browser (⇧⌘O)")
                 .uiTestAnchor("artifact-main-action")
@@ -279,7 +279,7 @@ private struct ModalActions: View {
                         .help("Open the next PR of Reviews: \(model.title(of: .github(next.url)))")
                         .uiTestAnchor("next-review")
                 } else {
-                    Button("Open on GitHub") { if let link = URL(string: url) { NSWorkspace.shared.open(link) } }
+                    Button("Open on GitHub") { if let link = URL(string: url) { model.world.open(link) } }
                         .mainButton()
                         .help("Open it on github.com (⇧⌘O)")
                 }
@@ -288,7 +288,7 @@ private struct ModalActions: View {
                 // Not read from GitHub yet (T-888): its page, without what HQ knows of it.
                 ReloadButton(page: url)
                 CopyItemButton(route: .github(url))
-                Button("Open on GitHub") { if let link = URL(string: url) { NSWorkspace.shared.open(link) } }
+                Button("Open on GitHub") { if let link = URL(string: url) { model.world.open(link) } }
                     .mainButton()
                     .help("Open it on github.com (⇧⌘O)")
             }

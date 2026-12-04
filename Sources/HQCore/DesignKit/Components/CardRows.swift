@@ -88,7 +88,7 @@ struct OpenOnGitHubButton: View {
     let url: String
 
     var body: some View {
-        Button("Open on GitHub", icon: .openExternal) { if let link = URL(string: url) { NSWorkspace.shared.open(link) } }
+        Button("Open on GitHub", icon: .openExternal) { if let link = URL(string: url) { World.current.open(link) } }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)

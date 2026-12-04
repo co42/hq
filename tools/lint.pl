@@ -40,6 +40,7 @@ my @rules = (
   [code => qr//, $never, sub { /\.(?:onAppear|task) \{[^}]*\b[a-z]*[Ff]ocus(?:ed)?(?:\.wrappedValue)? = / }, "focus set on appear: use .onInWindow, SwiftUI drops it before the field is in its window"],
   [code => qr//, $never, sub { /\bNSPasteboard\.general\b/ }, "the system pasteboard: use Pasteboard.board"],
   [code => qr//, qr{/(?:World|Terminal|Ghostty)\.swift$|$test}, sub { $c{code} =~ /\bGhostty\.((?:focus|focusedTTY|newTab|type|press|close|terminals|waitForPrompt)\(|access\(ask:)/ ? ($1 =~ s{\(.*}{}r) : () }, "a Ghostty call outside the world: only World and TerminalAction's run take it off the main thread"],
+  [code => qr//, qr{/World\.swift$|$test}, sub { $c{code} =~ /\bNSWorkspace\.shared\.(open\w*|activateFileViewerSelecting|selectFile)\(/ ? $1 : () }, "an app opened outside the world: a link, an app or a file goes through world.open or world.reveal, which a test copy records"],
   [code => qr//, qr{$kit|$test}, sub { /\bNSHostingView\(/ }, "a hosted SwiftUI root outside DesignKit: use HostedRoot"],
   [code => qr//, qr{/(?:HoverPlate|Ink)\.swift$}, sub { /\bInk\.plate(?:Pressed)?NS\b/ }, "the plate color outside HoverPlate"],
   [code => qr//, qr{$kit|$test}, sub { /\b(?:NS)?Color\((?:red|white|hue|srgbRed|calibratedRed):/ }, "a raw color"],

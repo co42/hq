@@ -106,7 +106,7 @@ struct GitHubWebView: NSViewRepresentable {
             guard action.navigationType == .linkActivated, action.targetFrame?.isMainFrame ?? true,
                   let url = action.request.url, !GitHubWebView.isGitHub(url), url.scheme?.hasPrefix("http") == true,
                   let current = web.url, GitHubWebView.isGitHub(current) else { return decisionHandler(.allow) }
-            NSWorkspace.shared.open(url)
+            World.current.open(url)
             decisionHandler(.cancel)
         }
 
@@ -146,7 +146,7 @@ struct GitHubWebView: NSViewRepresentable {
             if GitHubWebView.isGitHub(url) {
                 web.load(action.request)
             } else {
-                NSWorkspace.shared.open(url)
+                World.current.open(url)
             }
             return nil
         }

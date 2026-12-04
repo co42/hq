@@ -40,12 +40,12 @@ extension AppModel {
     func openInObsidian(_ path: String?) {
         guard let path, var url = URLComponents(string: "obsidian://open") else { return }
         url.queryItems = [URLQueryItem(name: "path", value: path)]
-        if let link = url.url { NSWorkspace.shared.open(link) }
+        if let link = url.url { world.open(link) }
     }
 
     /// A `[[link]]` in a note: Obsidian finds the note by its name.
     func openNoteInObsidian(named name: String) {
-        if let link = obsidianLink(named: name) { NSWorkspace.shared.open(link) }
+        if let link = obsidianLink(named: name) { world.open(link) }
     }
 
     /// Obsidian's link to a note by its name alone: it finds the note in any folder, an archived task's too.

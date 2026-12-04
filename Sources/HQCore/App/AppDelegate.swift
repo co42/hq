@@ -21,6 +21,7 @@ struct HQApp: App {
         Window("HQ", id: "main") {
             RootView()
             .environment(delegate.model)
+            .environment(\.openURL, World.links)
             .overlay { if GridOverlay.enabled { GridOverlay() } }
             .frame(minWidth: Metric.windowMin.width, minHeight: Metric.windowMin.height)
             .hqWindow()
@@ -39,6 +40,7 @@ struct HQApp: App {
         Settings {
             SettingsView()
                 .environment(delegate.model)
+                .environment(\.openURL, World.links)
         }
         .windowResizability(.contentSize)
     }

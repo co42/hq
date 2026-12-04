@@ -82,13 +82,13 @@ extension AppModel {
         Task {
             if !Ghostty.isRunning {
                 if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Ghostty.bundleID) {
-                    _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+                    world.open(url)
                 }
                 try? await Task.sleep(for: .seconds(1))
             }
             let access = await Ghostty.requestAccess()
             if access == .denied, let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
-                NSWorkspace.shared.open(pane)
+                world.open(pane)
             }
             checkSetup()
         }
@@ -97,7 +97,7 @@ extension AppModel {
     /// Settings › Ghostty: the Automation pane, to change the answer.
     func openAutomationSettings() {
         if let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
-            NSWorkspace.shared.open(pane)
+            world.open(pane)
         }
     }
 
@@ -134,7 +134,7 @@ extension AppModel {
             rescanVault()
         case .movedAside:
             self.problem = nil
-            NSWorkspace.shared.activateFileViewerSelecting(movedAside.map { URL(fileURLWithPath: $0) })
+            world.reveal(movedAside.map { URL(fileURLWithPath: $0) })
         }
     }
 

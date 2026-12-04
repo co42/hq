@@ -41,6 +41,7 @@ enum RecordedWorld {
         ),
         restart: { restarts += 1 },
         open: { opened.append($0.absoluteString) },
+        reveal: { opened += $0.map { "reveal \($0.path)" } },
         pasteboard: NSPasteboard(name: NSPasteboard.Name("io.github.co42.hq.test.\(getpid())")),
         slackToken: (load: { slackToken }, save: { slackToken = $0 }),
         slack: .fixed(account: SlackService.fixtureAccount, messages: SlackService.fixtures),
@@ -65,7 +66,7 @@ enum RecordedWorld {
 
     /// How many times HQ would have restarted.
     static var restarts = 0
-    /// The links HQ would have opened in their apps.
+    /// The links HQ would have opened in their apps, and the files it would have shown in the Finder.
     static var opened: [String] = []
     static var slackToken: String?
 

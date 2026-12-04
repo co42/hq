@@ -620,7 +620,7 @@ final class AppModel {
         restoreScroll = nil
         // A web page opens in the browser, a Slack link in Slack: HQ shows its own items only.
         if case .web(let url) = route {
-            if let address = URL(string: url) { NSWorkspace.shared.open(address) }
+            if let address = URL(string: url) { world.open(address) }
             return
         }
         if case .slack(let url) = route { return openInSlack(url) }
