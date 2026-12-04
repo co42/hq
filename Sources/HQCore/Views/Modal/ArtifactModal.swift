@@ -7,7 +7,7 @@ import SwiftUI
 struct ArtifactReader: View {
     let artifact: ArtifactItem
     @Environment(AppModel.self) private var model
-    @State private var load = ArtifactLoad.loading
+    @State private var load = WebLoad.loading
     @State private var find = PageFind(WebFind())
 
     var body: some View {
@@ -32,7 +32,7 @@ struct ArtifactReader: View {
             .padding(.horizontal, Space.lg)
             .frame(height: Metric.boxRow)
             Divider()
-            ArtifactWebView(url: artifact.id, standIn: model.world.artifactPage?(artifact), state: $load, reloads: model.artifactReloads, find: find.web,
+            SignedInWebView(site: .claude, url: artifact.id, standIn: model.world.artifactPage?(artifact), state: $load, reloads: model.artifactReloads, find: find.web,
                             onTitle: { model.setArtifactTitle(artifact.id, $0) })
                 .overlay { overlay }
                 .reportsLoading(load, page: artifact.id.absoluteString)
@@ -73,7 +73,7 @@ extension AppModel {
 
 extension View {
     /// Tells the modal's Reload that this page loads.
-    func reportsLoading(_ load: ArtifactLoad, page: String) -> some View {
+    func reportsLoading(_ load: WebLoad, page: String) -> some View {
         modifier(LoadingReport(loading: load == .loading, page: page))
     }
 }
