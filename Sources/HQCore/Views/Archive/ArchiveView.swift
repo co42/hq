@@ -252,25 +252,12 @@ struct ArchivedTaskView: View {
             // As a task's window, part for part (T-525): its place line, glyph and title, project and tags, then the groups in
             // the same order; read only, Unarchive in the header.
             ModalPage {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    HStack(spacing: Space.xs) {
-                        let parent = entry.parent.flatMap { index?.entry($0) }
-                        KeyLabel(key: entry.key)
-                        if let parent {
-                            Text("Subtask of").padding(.leading, Space.xs)
-                            KeyLabel(key: parent.key)
-                            Button(parent.title) { model.open(.archivedTask(parent.id), push: true) }
-                                .buttonStyle(.link)
-                                .lineLimit(1)
-                                .help("Open \(parent.key)")
-                        }
-                    }
-                    .kitType(.secondary)
-                    .foregroundStyle(.secondary)
-                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                        TaskGlyph(status: entry.status).scaleEffect(1.25)
-                        Text(entry.title).kitType(.pageTitle).textSelection(.enabled)
-                    }
+                TaskPageTop(key: entry.key, parent: entry.parent.flatMap { index?.entry($0) }.map { parent in
+                    TaskPageTop.Parent(key: parent.key, title: parent.title) { model.open(.archivedTask(parent.id), push: true) }
+                }) {
+                    TaskGlyph(status: entry.status).scaleEffect(1.25)
+                } title: {
+                    Text(entry.title).kitType(.pageTitle).textSelection(.enabled)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: Space.md) {
                     if entry.project != nil || !entry.tags.isEmpty {

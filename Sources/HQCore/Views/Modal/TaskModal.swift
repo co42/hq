@@ -16,22 +16,22 @@ struct TaskModal: View {
             // The top as Things and Linear draw it (2026-11-11): the status glyph at the title's left, its project and tags on
             // one line, then what blocks it (T-760); then the groups by use, each one's action at the end of its label line.
             ModalPage {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    placeLine(task)
-                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                        StatusButton(id: id, status: task.status)
-                        TextField("New task", text: $title, axis: .vertical) // lint: ok a title wraps; it is not markdown
-                            .textFieldStyle(.plain)
-                            .kitType(.pageTitle)
-                            .lineLimit(1...4)
-                            .focused($titleFocused)
-                            .onSubmit { commitTitle() }
-                            .onChange(of: titleFocused) { if titleFocused { titleBase = title } else { commitTitle() } }
-                            .onAppear { title = task.title }
-                            .onChange(of: task.title) { if !titleFocused { title = task.title } }
-                            .oneLine($title)
-                            .uiTestAnchor("modal-title")
-                    }
+                TaskPageTop(key: task.key, parent: model.task(task.parent).map { parent in
+                    TaskPageTop.Parent(key: parent.key, title: parent.title) { model.open(.task(parent.id), push: true) }
+                }) {
+                    StatusButton(id: id, status: task.status)
+                } title: {
+                    TextField("New task", text: $title, axis: .vertical) // lint: ok a title wraps; it is not markdown
+                        .textFieldStyle(.plain)
+                        .kitType(.pageTitle)
+                        .lineLimit(1...4)
+                        .focused($titleFocused)
+                        .onSubmit { commitTitle() }
+                        .onChange(of: titleFocused) { if titleFocused { titleBase = title } else { commitTitle() } }
+                        .onAppear { title = task.title }
+                        .onChange(of: task.title) { if !titleFocused { title = task.title } }
+                        .oneLine($title)
+                        .uiTestAnchor("modal-title")
                 }
                 // A story's progress, as on its header.
                 if !model.taskTree.children(of: id).isEmpty { StoryProgress(tally: model.taskFlow.tally(of: id)).frame(height: Metric.storyLine) }
@@ -53,25 +53,6 @@ struct TaskModal: View {
                 } actions: { LinkButton(task: id) }
             }
         }
-    }
-
-    /// Its key, and a subtask's parent as a link to it, over this window (Back returns); the glyph says the rest.
-    @ViewBuilder
-    private func placeLine(_ task: TaskItem) -> some View {
-        HStack(spacing: Space.xs) {
-            KeyLabel(key: task.key)
-            if let parent = model.task(task.parent) {
-                Text("Subtask of").padding(.leading, Space.xs)
-                KeyLabel(key: parent.key)
-                Button(parent.title.isEmpty ? "New task" : parent.title) { model.open(.task(parent.id), push: true) }
-                    .buttonStyle(.link)
-                    .lineLimit(1)
-                    .help("Open \(parent.key)")
-                    .uiTestAnchor("modal-parent")
-            }
-        }
-        .kitType(.secondary)
-        .foregroundStyle(.secondary)
     }
 
     private func commitTitle() {
@@ -106,6 +87,44 @@ struct TaskModal: View {
                 .uiTestAnchor("subtask-outline")
         }
         NewSubtaskCard(id: id)
+    }
+}
+
+/// A task window's top, live or archived: its key, a subtask's parent as a link over this window (Back returns), then its glyph
+/// and title.
+struct TaskPageTop<Glyph: View, Title: View>: View {
+    struct Parent {
+        let key: String
+        let title: String
+        let open: () -> Void
+    }
+
+    let key: String
+    let parent: Parent?
+    @ViewBuilder let glyph: Glyph
+    @ViewBuilder let title: Title
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
+                KeyLabel(key: key)
+                if let parent {
+                    Text("Subtask of").padding(.leading, Space.xs)
+                    KeyLabel(key: parent.key)
+                    Button(parent.title.isEmpty ? "New task" : parent.title, action: parent.open)
+                        .buttonStyle(.link)
+                        .lineLimit(1)
+                        .help("Open \(parent.key)")
+                        .uiTestAnchor("modal-parent")
+                }
+            }
+            .kitType(.secondary)
+            .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                glyph
+                title
+            }
+        }
     }
 }
 
