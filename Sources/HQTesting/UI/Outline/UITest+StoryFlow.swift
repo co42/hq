@@ -267,6 +267,19 @@ extension UITest {
             }
         }
         await ui.closeModal()
+        // ⌘I in a subtask's title, in the story's window: the subtask opens over it, so Back returns (T-1066).
+        await ui.open(.task(goal.id))
+        if let scoped = require("the window's outline coordinator", OutlineCoordinator.scoped(goal.id)),
+           let inner = require("the window's outline", ui.inSheet(TaskOutlineView.self)),
+           let title = require("a subtask's title", ui.taskCell(first.id, in: inner)?.title),
+           let event = require("a ⌘I key", ui.keyEvent("i", .command, code: KeyCode.i, in: ui.window.attachedSheet)) {
+            _ = scoped.chord(title, first.id, event: event)
+            await check("⌘I in a subtask's title opens it over the story's window", model.modal == .task(first.id) && model.modalStack.last == .task(goal.id),
+                        "\(String(describing: model.modal)) over \(model.modalStack)")
+            model.back()
+            await check("and Back returns to the story", model.modal == .task(goal.id), String(describing: model.modal))
+        }
+        await ui.closeModal()
         // The task's window (T-760): what blocks it in one row under its labels, the reason edited in place, each blocking task
         // with ×; Related tasks keeps After… and what comes after or waits on it.
         for other in [first.id, second.id] where model.task(third.id)?.blockedBy.contains(other) == false { model.addLink(third.id, .blockedBy, other) }

@@ -184,11 +184,11 @@ struct QuestionForm: View {
 
     private static func key(_ event: NSEvent) -> QuestionDraft.Key? {
         switch event.keyCode {
-        case 53: .escape
-        case 125: .down
-        case 126: .up
-        case 49: .space
-        case 48: event.modifierFlags.contains(.shift) ? .backTab : .tab
+        case KeyCode.escape: .escape
+        case KeyCode.down: .down
+        case KeyCode.up: .up
+        case KeyCode.space: .space
+        case KeyCode.tab: event.modifierFlags.contains(.shift) ? .backTab : .tab
         default: event.charactersIgnoringModifiers.flatMap(Int.init).map(QuestionDraft.Key.digit)
         }
     }

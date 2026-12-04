@@ -190,39 +190,39 @@ extension SessionGrid {
         /// The arrows walk the cards, ↓ an open team's rows first; ⌘↓ ⌘↑ show and hide the selected team's sessions; Escape
         /// folds it; Return opens the selected session in Ghostty, Space shows its details (DESIGN.md §18).
         func key(_ event: NSEvent) -> Bool {
-            let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
-            if event.keyCode == 48, flags.subtracting(.shift).isEmpty {
+            let flags = event.chordFlags
+            if event.keyCode == KeyCode.tab, flags.subtracting(.shift).isEmpty {
                 // The card unselects, kept aside by the model for when Tab comes back.
                 model.moveSection(from: .sessions, by: flags.contains(.shift) ? -1 : 1)
                 return true
             }
             switch (event.keyCode, flags) {
-            case (53, []):
+            case (KeyCode.escape, []):
                 guard model.openTeam != nil else { return false }
                 model.foldTeam()
                 return true
-            case (125, [.command]), (126, [.command]):
+            case (KeyCode.down, [.command]), (KeyCode.up, [.command]):
                 guard let id = model.selectedSession, reaches(id) else { return false }
                 let root = model.sessionTree.root(of: id)
-                if event.keyCode == 125 {
+                if event.keyCode == KeyCode.down {
                     if model.openTeam != root { model.toggleTeam(root) }
                 } else if model.openTeam == root {
                     model.foldTeam()
                 }
                 return true
-            case (123...126, [.shift]):
+            case (KeyCode.left...KeyCode.up, [.shift]):
                 guard let id = model.selectedSession, reaches(id) else { return false }
                 move(id, event.keyCode, held: event.isARepeat)
                 return true
-            case (123...126, []):
+            case (KeyCode.left...KeyCode.up, []):
                 walk(event.keyCode)
                 return true
             default: break
             }
             guard let id = model.selectedSession, reaches(id), flags.isEmpty else { return false }
             switch event.keyCode {
-            case 36, 76: model.open(id)
-            case 49: model.open(.session(id))
+            case KeyCode.returnKey, KeyCode.enter: model.open(id)
+            case KeyCode.space: model.open(.session(id))
             default: return false
             }
             return true
@@ -232,9 +232,9 @@ extension SessionGrid {
         /// key moves among siblings only; a card on two columns moves on screen. It stays selected, its team open (DESIGN.md §5).
         func move(_ id: String, _ code: UInt16, held: Bool = false) {
             let move: SessionMove = switch code {
-            case 126: .up
-            case 125: .down
-            case 124: .right
+            case KeyCode.up: .up
+            case KeyCode.down: .down
+            case KeyCode.right: .right
             default: .left
             }
             model.move(session: id, move, held: held)
@@ -252,9 +252,9 @@ extension SessionGrid {
             let row = current == root ? -1 : rows.firstIndex(of: current) ?? -1
             func card(_ offset: Int) -> String { ids.indices.contains(index + offset) ? ids[index + offset] : current }
             let next = switch code {
-            case 125: !rows.isEmpty && row < rows.count - 1 ? rows[row + 1] : card(columns)
-            case 126: row > 0 ? rows[row - 1] : row == 0 ? root : card(-columns)
-            case 124: card(1)
+            case KeyCode.down: !rows.isEmpty && row < rows.count - 1 ? rows[row + 1] : card(columns)
+            case KeyCode.up: row > 0 ? rows[row - 1] : row == 0 ? root : card(-columns)
+            case KeyCode.right: card(1)
             default: card(-1)
             }
             select(next)

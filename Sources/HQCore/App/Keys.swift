@@ -20,14 +20,14 @@ extension AppDelegate {
                 if flags.contains(.shift) { find.previous() } else { find.next() }
                 return nil
             }
-            if event.keyCode == 53, flags.isEmpty {
+            if event.keyCode == KeyCode.escape, flags.isEmpty {
                 find.close()
                 return nil
             }
         }
         // A role's name or line, a session's name, an inline field's (a new project, a tag, a blocked reason): Escape drops the
         // edit before its field ends editing, which would keep it (T-535, T-912).
-        if event.keyCode == 53, flags.isEmpty {
+        if event.keyCode == KeyCode.escape, flags.isEmpty {
             if model.escapeDrops != nil {
                 model.escapeDrops = nil
                 return nil
@@ -42,7 +42,7 @@ extension AppDelegate {
             }
         }
         // In a sheet, the AppKit view that ends its own edit on Escape takes it before SwiftUI's shortcuts, the header's Close (T-889).
-        if event.keyCode == 53, flags.isEmpty, let window = event.window, let sheet = window.attachedSheet ?? (window.sheetParent != nil ? window : nil),
+        if event.keyCode == KeyCode.escape, flags.isEmpty, let window = event.window, let sheet = window.attachedSheet ?? (window.sheetParent != nil ? window : nil),
            let responder = sheet.firstResponder, ModalHost.takesEscape(responder) {
             responder.keyDown(with: event)
             return nil

@@ -26,7 +26,7 @@ extension OutlineCoordinator {
     /// Keys on selected rows, DESIGN.md §7. Return and Tab never reach the table, which would edit a title.
     func key(_ event: NSEvent) -> Bool {
         let ids = selectedIDs
-        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let flags = event.chordFlags
         let letter = event.charactersIgnoringModifiers?.lowercased()
         let newTask = letter == "n" && flags.subtracting(.shift).isEmpty
         guard let first = ids.first, let last = ids.last, let focused = focusedID else {
@@ -34,39 +34,37 @@ extension OutlineCoordinator {
             if newTask { model.beginTask(.todo) }
             return newTask
         }
+        if let chord = TaskChord(event) {
+            run(chord, on: ids, focused: focused)
+            return true
+        }
         // B, ⇧B and A on one task only; the one-task keys act on the focus (2026-11-20, T-568).
         let one = ids.count == 1
         switch (event.keyCode, flags) {
-        case (36, []), (76, []): beginEditing(focused)
-        case (36, .shift), (76, .shift): model.toggleDescriptions(ids)
-        case (36, .command), (76, .command): model.nextStatus(ids)
-        case (36, [.command, .option]), (76, [.command, .option]): model.beginStart(task: focused)
-        case (36, _), (76, _): break
-        case (48, []) where root != nil, (48, .shift) where root != nil: return false
-        case (48, []), (48, .shift): leaveSection(by: flags.contains(.shift) ? -1 : 1)
-        case (48, _): break
+        case (_, []) where event.isReturn: beginEditing(focused)
+        case (_, _) where event.isReturn: break
+        case (KeyCode.tab, []) where root != nil, (KeyCode.tab, .shift) where root != nil: return false
+        case (KeyCode.tab, []), (KeyCode.tab, .shift): leaveSection(by: flags.contains(.shift) ? -1 : 1)
+        case (KeyCode.tab, _): break
         // A held key moves among siblings only: it never indents, outdents or leaves the parent.
-        case (124, .shift): if !event.isARepeat { model.indentTasks(ids) }
-        case (123, .shift): if !event.isARepeat { model.outdentTasks(ids) }
-        case (126, .shift): model.shiftTasks(ids, by: -1, leavingParent: !event.isARepeat)
-        case (125, .shift): model.shiftTasks(ids, by: 1, leavingParent: !event.isARepeat)
+        case (KeyCode.right, .shift): if !event.isARepeat { model.indentTasks(ids) }
+        case (KeyCode.left, .shift): if !event.isARepeat { model.outdentTasks(ids) }
+        case (KeyCode.up, .shift): model.shiftTasks(ids, by: -1, leavingParent: !event.isARepeat)
+        case (KeyCode.down, .shift): model.shiftTasks(ids, by: 1, leavingParent: !event.isARepeat)
         // Among several kept, the arrows move the focus and the selection stays.
-        case (126, []) where focus != nil: moveFocus(by: -1)
-        case (125, []) where focus != nil: moveFocus(by: 1)
+        case (KeyCode.up, []) where focus != nil: moveFocus(by: -1)
+        case (KeyCode.down, []) where focus != nil: moveFocus(by: 1)
         case (_, []) where letter == "x": toggleKept()
         // ↓ on a task window's last subtask: its new subtask's card.
-        case (125, []) where newSubtaskBelow(last):
+        case (KeyCode.down, []) where newSubtaskBelow(last):
             outline?.deselectAll(nil)
             if let root { model.newSubtaskFocus = root }
-        case (123, []), (123, .option): foldLeft(ids, deep: flags == .option)
-        case (124, []), (124, .option): foldRight(ids, deep: flags == .option)
-        case (49, []), (34, .command): model.open(.task(focused), push: root != nil)
-        // In a task's window too, the selected subtask moves, not the window's task.
-        case (11, [.command, .shift]): model.toggleBacklog(ids)
-        case (_, [.command, .control]) where letter == "a": model.archive(ids)
+        case (KeyCode.left, []), (KeyCode.left, .option): foldLeft(ids, deep: flags == .option)
+        case (KeyCode.right, []), (KeyCode.right, .option): foldRight(ids, deep: flags == .option)
+        case (KeyCode.space, []): run(.open, on: ids, focused: focused)
         // Escape goes back to one task, then unselects: nothing stays dimmed.
-        case (53, []): if focus != nil { backToOne() } else { outline?.deselectAll(nil) }
-        case (51, []), (117, []), (51, .command): model.deleteTasks(ids)
+        case (KeyCode.escape, []): if focus != nil { backToOne() } else { outline?.deselectAll(nil) }
+        case (KeyCode.delete, []), (KeyCode.forwardDelete, []): run(.delete, on: ids, focused: focused)
         // B blocks or unblocks, ⇧B asks what blocks it, A what it comes after: by the letter, whatever the layout.
         case (_, []) where !one && (letter == "b" || letter == "a"), (_, .shift) where !one && letter == "b": break
         case (_, []) where letter == "b":
@@ -81,6 +79,20 @@ extension OutlineCoordinator {
             refresh()
         }
         return true
+    }
+
+    /// A Task menu chord on the selected rows, or on the task whose title is edited. In a task's window it acts on the
+    /// subtasks, not the window's task, and a subtask opens over the window: Back returns.
+    func run(_ chord: TaskChord, on ids: [Int], focused: Int, inTitle: Bool = false) {
+        switch chord {
+        case .nextStatus: model.nextStatus(ids)
+        case .startSession: model.beginStart(task: focused)
+        case .description: if inTitle { editDescription(focused) } else { model.toggleDescriptions(ids) }
+        case .backlog: model.toggleBacklog(ids)
+        case .archive: model.archive(ids)
+        case .open: model.open(.task(focused), push: root != nil)
+        case .delete: model.deleteTasks(ids)
+        }
     }
 
     // MARK: Folding

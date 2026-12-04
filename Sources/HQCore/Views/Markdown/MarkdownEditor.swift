@@ -368,7 +368,7 @@ struct MarkdownEditor: NSViewRepresentable {
         }
 
         override func keyDown(with event: NSEvent) {
-            if event.keyCode == 36 || event.keyCode == 76, event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command {
+            if event.isReturn, event.chordFlags == .command {
                 coordinator?.commit()
                 return
             }
@@ -378,7 +378,7 @@ struct MarkdownEditor: NSViewRepresentable {
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
             guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
             let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
-            if event.keyCode == 36 || event.keyCode == 76, flags == .command {
+            if event.isReturn, flags == .command {
                 coordinator?.commit()
                 return true
             }
