@@ -83,6 +83,8 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
 
 ## 5. Model
 
+**Edits and Undo** (2026-12-04, T-1074): the user's edit of tasks, files, artifacts, sessions, reminders and pings goes through one `AppModel.edit` (`changeTask`, `changeFile`, `changeArtifact`, `changeSession`, `changeNotice` for one item): HQKit's `ItemEdit` keeps, per item it changed, the fields that differ (`Editable.editFields`; a place's parent and order together) and the old copy, and its one Undo step puts back those fields on the items still there. What a session, a hook or Obsidian changed since stays, and so does an item added since (a project's rename once dropped the sessions started after it: T-1058). Deletions, the Archive and roles (a rename moves the note) keep their own Undo.
+
 ### Task: `<vault>/hq/tasks/T-<n>.md`
 
 ```yaml
