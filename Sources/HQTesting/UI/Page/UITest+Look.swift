@@ -63,7 +63,22 @@ extension UITest {
                         CardShape(rect: CGRect(x: 20, y: 80, width: 300, height: 40), radius: Radius.card, dimmed: true)])
         await check("a done card and a faded one show the page through them, never the sky (T-1085)",
                     cardsView.shapes.count == 2 && cardsView.seeThrough.isEmpty, cardsView.seeThrough.joined(separator: ", "))
+        await storyTrays(model, ui)
         await cardNamesWhole(model, ui)
+    }
+
+    /// A story open with a block inside it, and one folded: the trays on the page have the page's color under them, never
+    /// the sky, as cards do; the block's tray inside the story stays a shade of it (T-1125).
+    private static func storyTrays(_ model: AppModel, _ ui: Driver) async {
+        let ids = await makeTree(model)
+        guard let outline = ui.outline, let a1 = ids["A1"], let b = ids["B"], model.addSubtask(to: a1, title: "A1a") != nil,
+              model.addSubtask(to: b, title: "B1") != nil else { return fail("a story with a block inside it, and one to fold") }
+        model.setFold(b, .hidden)
+        await endUndoGroup(model)
+        let cards = outline.cardsView
+        func trays() -> Int { cards.shapes.filter { $0.kind == .tray }.count }
+        await check("the task list's cards and its stories' trays show the page through them, never the sky (T-1125)",
+                    trays() == 3 && cards.seeThrough.isEmpty, "\(trays()) trays of \(cards.shapes.count) shapes; " + cards.seeThrough.joined(separator: ", "))
     }
 
     /// On a half-laptop window, at 100% and the user's 115%, every card's name up to 200 pt shows whole beside its state

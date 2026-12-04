@@ -32,7 +32,7 @@ enum Motion {
     static let popSeconds: TimeInterval = 0.34
     /// How long the pointer rests before a tooltip shows, in milliseconds (AppKit's own is about a second).
     static let tooltipMilliseconds = 100
-    /// Cards and trays sliding with the outline's rows as a task folds or unfolds, about AppKit's own.
+    /// The outline's rows, cards and trays sliding to their new places after a change.
     static var rowsSeconds: TimeInterval { still ? 0 : 0.25 }
     /// A selected task with blocked-by or after links: the content of unrelated cards fades to this, still readable (2026-11-11).
     static let dimmedOpacity: CGFloat = 0.62

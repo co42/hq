@@ -135,8 +135,9 @@ extension TaskOutlineView {
         return resigned
     }
 
-    /// A dragged task's image: its card alone, as it looks (2026-11-10), not its row with the gap and tray around it.
-    func cardImage(ofRow row: Int) -> NSImage? {
+    /// A dragged task's image: its card alone, as it looks (2026-11-10), not its row with the gap and tray around it; without
+    /// `background`, its content alone (a row that goes fades as it, over its card's own fade).
+    func cardImage(ofRow row: Int, background: Bool = true) -> NSImage? {
         guard let card = cardFrame(ofRow: row), card.width > 0, card.height > 0 else { return nil }
         let cells = [view(atColumn: 0, row: row, makeIfNecessary: false), view(atColumn: 1, row: row, makeIfNecessary: false)].compactMap { $0 }
         let shots = cells.compactMap { cell -> (NSRect, NSBitmapImageRep)? in
@@ -150,10 +151,12 @@ extension TaskOutlineView {
         return NSImage(size: card.size, flipped: true) { bounds in
             appearance.performAsCurrentDrawingAppearance {
                 let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius)
-                Ink.card.ns.setFill()
-                shape.fill()
-                Ink.cardHairline.ns.setStroke()
-                shape.stroke()
+                if background {
+                    Ink.card.ns.setFill()
+                    shape.fill()
+                    Ink.cardHairline.ns.setStroke()
+                    shape.stroke()
+                }
                 shape.addClip()
                 for (frame, rep) in shots {
                     rep.draw(in: frame.offsetBy(dx: -card.minX, dy: -card.minY), from: .zero, operation: .sourceOver, fraction: 1,

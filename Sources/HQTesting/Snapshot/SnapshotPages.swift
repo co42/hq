@@ -129,6 +129,13 @@ extension Snapshot {
                 await ready()
                 scroll(toTopOf: TaskOutlineView.self, below: Metric.skyHeight / 4)
             },
+            // A folded story and open ones at the window's foot, under the bottom light: the page's color under their trays,
+            // as under cards, never the sky (T-1125).
+            Page(name: "cockpit-stories-foot") { model in
+                model.setFold(22, .hidden)
+                await ready()
+                scroll(task: 22, above: Metric.skyHeight / 4)
+            },
             // Sessions' header pinned under the toolbar, its cards passing under it (T-542).
             Page(name: "cockpit-pinned") { _ in
                 await ready()
@@ -510,6 +517,20 @@ extension Snapshot {
 
     /// The same, for the window's first view of a type: the outline, the sessions' grid.
     private static func scroll<T: NSView>(toTopOf type: T.Type, below: CGFloat) { scroll(toTopOf: type) { _ in below } }
+
+    /// The page scrolled so a task's row ends `above` points over the window's foot.
+    private static func scroll(task id: Int, above: CGFloat) {
+        guard let root = mainWindow?.contentView, let outline = views(TaskOutlineView.self, in: root).first, let coordinator = outline.coordinator,
+              let scroll = TestReset.pageScroll(mainWindow), let document = scroll.documentView else { return }
+        let row = outline.row(forItem: coordinator.node(.task(id)))
+        guard row >= 0 else { return }
+        let frame = outline.convert(outline.rect(ofRow: row), to: document)
+        let bottom = document.isFlipped ? frame.maxY : document.frame.height - frame.minY
+        let top = -scroll.contentView.contentInsets.top
+        let y = bottom + above - scroll.contentView.bounds.height
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: min(max(top, y), document.frame.height - scroll.contentView.bounds.height)))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
 
     private static func scroll<T: NSView>(toTopOf type: T.Type, below: (T) -> CGFloat) {
         guard let view = mainWindow?.contentView.flatMap({ views(type, in: $0).first }) else { return }

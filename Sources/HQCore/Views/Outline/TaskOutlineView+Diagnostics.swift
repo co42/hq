@@ -41,22 +41,18 @@ extension TaskOutlineView {
     /// The cards' layers, for the UI test.
     var cardsView: CardsView { cards }
 
-    /// Every row view AppKit shows sits on its row: no slide is moving them, none left them off (T-514).
-    var rowsInPlace: Bool {
-        var placed = true
-        enumerateAvailableRowViews { rowView, row in
-            guard placed, row >= 0, row < numberOfRows else { return }
-            let rect = rect(ofRow: row)
-            if abs(rowView.frame.minY - rect.minY) > 0.5 || abs(rowView.frame.height - rect.height) > 0.5 { placed = false }
-        }
-        return placed
+    /// After a change, at the next layout: every row on its place.
+    func verifyAtLayout() {
+        verifying = true
+        needsLayout = true
     }
 
-    /// Where the row views AppKit shows are now: unchanged from one look to the next, the rows hold still.
-    var rowViewFrames: [NSRect] {
-        var frames: [NSRect] = []
-        enumerateAvailableRowViews { rowView, _ in frames.append(rowView.frame) }
-        return frames
+    /// Rows off their place are a defect, logged and put back (T-954): rows land at once, so none should be.
+    func checkRowsPlaced() {
+        verifying = false
+        let broken = brokenRows()
+        guard !broken.isEmpty else { return }
+        DispatchQueue.main.async { [weak self] in self?.coordinator?.putBack(broken) }
     }
 
     /// Task rows whose card isn't drawn on its row: a row view off its row or faded out, a card cell missing, hidden,

@@ -16,6 +16,8 @@ struct CardShape: Equatable {
     var key = ""
     /// Unrelated to the selected tasks: faded (2026-11-10).
     var dimmed = false
+    /// A tray on the page, a story's: the page's color under it, as under a card (T-1125); a tray inside it is a shade of it.
+    var onPage = false
 }
 
 /// Raised cards in AppKit, as Core Animation layers (DESIGN.md §12): the surface, its hairline, a contact and a far
@@ -86,10 +88,14 @@ final class CardsView: NSView {
         }
     }
 
-    /// The cards, trays aside, whose layers let what's under them through while they aren't frosted: the UI test reads them.
+    /// The cards and the trays on the page (a story's) whose layers let what's under them through while they aren't
+    /// frosted; a tray inside another is a shade of it. The UI test reads them.
     var seeThrough: [String] {
         guard Look.shared.cardOpacity == 1 else { return [] }
-        return shapes.enumerated().filter { $0.element.kind != .tray }.compactMap { index, shape in
+        let trays = shapes.filter { $0.kind == .tray }.map(\.rect)
+        return shapes.enumerated().filter { _, shape in
+            shape.kind != .tray || !trays.contains { $0 != shape.rect && $0.contains(shape.rect) }
+        }.compactMap { index, shape in
             let key = shape.key.isEmpty ? "#\(index)" : shape.key
             guard let card = cards[key] else { return nil }
             let ground = card.far.opacity == 1 && card.far.backgroundColor?.alpha == 1
@@ -104,7 +110,29 @@ final class CardsView: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// The shapes, each on the layers it had: `animated`, they slide and fade with the rows around them; new ones fade in.
+    /// A card's layer from where it was to its new frame, already set: additive, so a change mid-slide goes on from where it
+    /// shows (T-954).
+    private func slide(_ layer: CALayer, from: CGRect, to: CGRect) {
+        let move = CABasicAnimation(keyPath: "position")
+        move.fromValue = CGPoint(x: from.midX - to.midX, y: from.midY - to.midY)
+        let size = CABasicAnimation(keyPath: "bounds.size")
+        size.fromValue = CGSize(width: from.width - to.width, height: from.height - to.height)
+        let group = CAAnimationGroup()
+        for animation in [move, size] {
+            animation.toValue = animation === move ? CGPoint.zero : CGSize.zero
+            animation.isAdditive = true
+        }
+        group.animations = [move, size]
+        group.duration = Motion.rowsSeconds
+        group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        slides += 1
+        layer.add(group, forKey: "slide-\(slides)")
+    }
+    private var slides = 0
+
+    /// The shapes, each on the layers it had: `animated`, they slide from where they were with the rows around them, new ones
+    /// fade in and gone ones fade out. The layers take their new frames at once; the slide is an additive animation over them,
+    /// so a change mid-slide goes on from where the card shows (T-954).
     func show(_ shapes: [CardShape], animated: Bool = false) {
         let keyed = shapes.enumerated().map { index, shape in shape.key.isEmpty ? "#\(index)" : shape.key }
         guard shapes != self.shapes || Set(keyed) != Set(cards.keys) else { return }
@@ -127,10 +155,12 @@ final class CardsView: NSView {
             let path = CGPath(roundedRect: CGRect(origin: .zero, size: shape.rect.size), cornerWidth: shape.radius, cornerHeight: shape.radius, transform: nil)
             CATransaction.begin()
             // A new card starts where it lands; only its fade shows.
-            if fresh { CATransaction.setDisableActions(true) }
+            CATransaction.setDisableActions(true)
+            let was = card.body.frame
             for (offset, part) in [card.far, card.body].enumerated() {
                 part.zPosition = CGFloat(index * 2 + offset)
                 part.frame = shape.rect
+                if animated, !fresh, !Motion.still, was != shape.rect { slide(part, from: was, to: shape.rect) }
                 part.shadowPath = path
                 part.cornerRadius = shape.radius
                 part.cornerCurve = .continuous
@@ -157,8 +187,20 @@ final class CardsView: NSView {
         }
         let kept = Set(keyed)
         for (key, card) in cards where !kept.contains(key) {
-            card.body.removeFromSuperlayer()
-            card.far.removeFromSuperlayer()
+            if animated, !Motion.still {
+                CATransaction.begin()
+                CATransaction.setAnimationDuration(Motion.appearSeconds)
+                CATransaction.setCompletionBlock { [far = card.far, body = card.body] in
+                    far.removeFromSuperlayer()
+                    body.removeFromSuperlayer()
+                }
+                card.body.opacity = 0
+                card.far.opacity = 0
+                CATransaction.commit()
+            } else {
+                card.body.removeFromSuperlayer()
+                card.far.removeFromSuperlayer()
+            }
             cards[key] = nil
             painted[key] = nil
         }
@@ -211,8 +253,9 @@ final class CardsView: NSView {
             for (index, shape) in shapes.enumerated() {
                 let key = shape.key.isEmpty ? "#\(index)" : shape.key
                 guard let card = cards[key] else { continue }
-                // The ground: frosted cards let the sky through, and a tray is a shade of what's under it.
-                let paint = CardPaint.resolve(shape.kind, ring: shape.ring, look: look), ground = shape.kind != .tray && look.cardOpacity == 1
+                // The ground: frosted cards let the sky through, and a tray inside a story is a shade of it.
+                let paint = CardPaint.resolve(shape.kind, ring: shape.ring, look: look)
+                let ground = (shape.kind != .tray || shape.onPage) && look.cardOpacity == 1
                 guard painted[key] != Painted(paint: paint, ground: ground) else { continue }
                 painted[key] = Painted(paint: paint, ground: ground)
                 let far = paint.far ?? CardPaint.Shadow(color: Ink.shadowFar, opacity: 0, radius: Metric.shadowFarRadius, y: Metric.shadowFarY)

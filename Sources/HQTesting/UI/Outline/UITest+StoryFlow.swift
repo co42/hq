@@ -79,23 +79,25 @@ extension UITest {
         coordinator.select(second.id)
         ui.window.makeFirstResponder(outline)
         await ui.settle(0.3)
-        if ui.window.isKeyWindow {
-            func lit() -> Set<Int> { coordinator.lit() ?? [] }
-            await check("selected, a task lights what it comes after, its parent and its subtasks; the rest fades",
-                  restAtRest && lit().isSuperset(of: [second.id, first.id, goal.id, part.id]) && dimmed(first.id) == false && dimmed(third.id) == true,
-                  "lit \(lit().sorted()), first \(String(describing: dimmed(first.id))), third \(String(describing: dimmed(third.id)))")
-            coordinator.select(third.id)
-            await ui.settle(0.3)
-            await check("selected, a blocked task lights what blocks it", coordinator.lit()?.contains(first.id) == true)
-        } else {
+        if !ui.window.isKeyWindow {
             // A background run's window is never key: as when the user is in another app, nothing fades.
             await check("while HQ's window isn't key, a selection fades nothing", restAtRest && coordinator.lit() == nil
                         && [first.id, second.id, third.id].allSatisfy { dimmed($0) != true },
                         "rest \(restAtRest) lit \(String(describing: coordinator.lit())) dimmed \([first.id, second.id, third.id].map(dimmed)) key \(ui.window.isKeyWindow) keyboard \(outline.hasKeyboard)")
-            skip("selected, a task lights what it comes after, its parent and its subtasks; the rest fades")
-            coordinator.select(third.id)
+            // Then as in the key window, to judge the fade it draws there.
+            TestRun.keyWindow = true
+            coordinator.keyboardChanged()
             await ui.settle(0.3)
         }
+        func lit() -> Set<Int> { coordinator.lit() ?? [] }
+        await check("selected, a task lights what it comes after, its parent and its subtasks; the rest fades",
+              restAtRest && lit().isSuperset(of: [second.id, first.id, goal.id, part.id]) && dimmed(first.id) == false && dimmed(third.id) == true,
+              "lit \(lit().sorted()), first \(String(describing: dimmed(first.id))), third \(String(describing: dimmed(third.id)))")
+        coordinator.select(third.id)
+        await ui.settle(0.3)
+        await check("selected, a blocked task lights what blocks it", coordinator.lit()?.contains(first.id) == true)
+        TestRun.keyWindow = false
+        coordinator.keyboardChanged()
         // A click on a blocking task's chip selects that task.
         if let point = ui.taskCell(third.id)?.blockers.windowPoint(of: first.id), let click = ui.mouseDown(point, clicks: 1) {
             outline.mouseDown(with: click)
