@@ -83,7 +83,7 @@ extension AgentCommands {
         }
         var notes: [String] = []
         if let name {
-            if session.isRunning, model.promptBlocked(session) == nil, name.trimmingCharacters(in: .whitespaces) != session.name,
+            if session.isRunning, name.trimmingCharacters(in: .whitespaces) != session.name,
                let refused = model.terminalRefusal(session, action: "rename it") {
                 throw AgentError.invalid(refused)
             }
@@ -91,7 +91,8 @@ extension AgentCommands {
                 throw AgentError.invalid("“\(session.name)” (\(session.id.prefix(8))) can't be renamed now: \(refused)")
             }
             let typed = session.isRunning && name.trimmingCharacters(in: .whitespaces) != session.name
-            notes.append(typed ? "Renamed: /rename typed in its terminal, so its Claude takes the name too" : "Renamed in HQ")
+            notes.append(model.queuedRenames[session.id] != nil ? "Renamed in HQ: /rename waits for its next prompt, typed then so its Claude takes the name too"
+                         : typed ? "Renamed: /rename typed in its terminal, so its Claude takes the name too" : "Renamed in HQ")
         }
         if let move {
             if model.sessionTree.parent(of: session.id) == move?.id {

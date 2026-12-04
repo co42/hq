@@ -85,7 +85,8 @@ extension AppModel {
 
     /// Rename (T-905): a running session gets /rename typed at its prompt, its input emptied first, so Claude's title and
     /// HQ's stay one; HQ reads the name back from its transcript and shows it meanwhile. An ended one is renamed in HQ only.
-    /// Nil once done, else why not: one that works or waits on the user gets no keys.
+    /// One that works or waits on the user shows the name at once and gets /rename at its next prompt (T-1062): a session
+    /// renames itself while it works. Nil once done or queued, else why not.
     @discardableResult
     func rename(session id: String, to raw: String) -> String? {
         guard let item = session(id) else { return "It's gone" }
@@ -95,10 +96,28 @@ extension AppModel {
             renameSession(id, to: name)
             return nil
         }
-        if let blocked = promptBlocked(item) { return blocked }
+        if let blocked = promptBlocked(item) {
+            guard item.inGhostty, item.tty != nil, backgroundHandles[id] == nil else { return blocked }
+            queuedRenames[id] = name
+            var named = item
+            named.customName = name
+            put(named)
+            AppLog.write("\(id.prefix(8)) \(item.name): renaming to \(name) at its next prompt", to: "sessions.log")
+            return nil
+        }
+        queuedRenames[id] = nil
         guard item.tty != nil, name != item.name else { return nil }
         whenTheirs(item) { [weak self] in self?.typeRename(id, to: name) }
         return nil
+    }
+
+    /// A queued name typed once its session is at its prompt; dropped once it ends.
+    func typeQueuedRename(_ item: SessionItem) {
+        guard let name = queuedRenames[item.id] else { return }
+        if !item.isRunning { queuedRenames[item.id] = nil }
+        guard canChangeRun(item) else { return }
+        queuedRenames[item.id] = nil
+        whenTheirs(item) { [weak self] in self?.typeRename(item.id, to: name) }
     }
 
     private func typeRename(_ id: String, to name: String) {

@@ -424,9 +424,16 @@ extension SelfTest {
         check("its transcript's /rename keeps the name", model.session(lead)?.name == "CLI lead renamed", model.session(lead)?.name ?? "-")
         model.edit(session: lead) { $0.status = SessionStatus(state: .waiting(.question), since: .now) }
         log = model.ghosttyLog.count
-        let asking = failure(agent("session edit", ["session": lead, "name": "CLI lead asks"]))
-        check("one that waits on the user is refused, no keys typed", asking?.code == "invalid" && model.ghosttyLog.count == log
-              && model.session(lead)?.name == "CLI lead renamed", asking?.message ?? "-")
+        let asking = agent("session edit", ["session": lead, "name": "CLI lead asks"])
+        check("one away from its prompt shows the name at once, no keys typed, /rename queued (T-1062)",
+              model.ghosttyLog.count == log && model.session(lead)?.name == "CLI lead asks"
+                && (asking["note"] as? String)?.hasPrefix("Renamed in HQ: /rename waits for its next prompt") == true, "\(asking)")
+        hook("Stop", lead)
+        check("and /rename is typed when it reaches its prompt", model.ghosttyLog.count == log + 1
+              && model.ghosttyLog.last == "clear the input, then type /rename CLI lead asks in /dev/ttys077" && model.queuedRenames[lead] == nil,
+              model.ghosttyLog.last ?? "-")
+        model.edit(session: lead) { _ = AppModel.applyTitles(.init(renamed: "CLI lead asks"), to: &$0) }
+        log = model.ghosttyLog.count
         model.edit(session: lead) { $0.status = SessionStatus(state: .idle, since: .now) }
         model.edit(session: other) { $0.status = SessionStatus(state: .ended, since: .now) }
         let ended = agent("session edit", ["session": other, "name": "CLI other renamed"])
