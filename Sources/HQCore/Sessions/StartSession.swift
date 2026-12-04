@@ -113,23 +113,8 @@ extension AppModel {
 
     /// `command` typed in a new tab once its shell is at its prompt: Ghostty and the wait run off the main thread.
     private func newTab(in directory: String, command: String, beside tty: String? = nil, behind: Bool, done: @escaping (Bool, Ghostty.Opened?) -> Void) {
-        if Store.isOverridden {
-            ghosttyLog.append("new tab \(tty.map { "in the window of \($0), " } ?? "")in \(directory): \(command)\(behind ? " (behind)" : "")")
-            done(!ghosttyFails, Self.newTabTTYInTest.map { Ghostty.Opened(tty: $0, waited: 0, atPrompt: true) })
-            if ghosttyFails { problem = .ghosttyUnreachable }
-            return
-        }
-        let typing = Self.typing(command, in: directory)
-        Task {
-            let outcome = await Task.detached { () -> Result<Ghostty.Opened?, Ghostty.Failure> in
-                do throws(Ghostty.Failure) {
-                    return .success(try Ghostty.newTab(in: directory, typing: typing, beside: tty, behind: behind))
-                } catch {
-                    return .failure(error)
-                }
-            }.value
-            ghostty { if case .failure(let failure) = outcome { throw failure } }
-            if case .success(let made) = outcome { done(true, made) } else { done(false, nil) }
+        perform(.newTab(directory: directory, command: command, beside: tty, behind: behind)) { outcome in
+            if case .opened(let made) = outcome { done(true, made) } else { done(false, nil) }
         }
     }
 
@@ -139,8 +124,6 @@ extension AppModel {
     static var startDeadline: TimeInterval = Store.isOverridden ? 600 : 30
     /// A test copy's answer to "does Claude run on its terminal?".
     static var claudeRunsInTest = false
-    /// The tty a test copy's new tab gets, nil by default.
-    static var newTabTTYInTest: String?
 
     /// The tab HQ opened for a session (its tty, nil when Ghostty didn't say) and what started it there, typed once more
     /// at the deadline; nil once typed again.
@@ -150,7 +133,7 @@ extension AppModel {
     }
 
     /// The text that starts a session in a shell in any folder.
-    static func typing(_ command: String, in directory: String) -> String {
+    nonisolated static func typing(_ command: String, in directory: String) -> String {
         "cd \(shellQuoted((directory as NSString).expandingTildeInPath)) && \(command)"
     }
 
@@ -191,7 +174,7 @@ extension AppModel {
                              + "typed nothing: \(other.id.prefix(8)) \(other.name) runs there", to: "sessions.log")
             } else {
                 AppLog.write("\(id.prefix(8)) \(item.name): no Claude on \(tty) \(Int(Self.startDeadline)) s after its tab opened, its command typed again", to: "sessions.log")
-                typeAgain(typing, tty: tty)
+                perform(.typeAgain(typing, tty: tty), of: item)
                 return awaitStart(id, tty: tty)
             }
         }
@@ -205,17 +188,6 @@ extension AppModel {
         guard !item.startedBySession else { return }
         let then = trouble == .didntStart ? "Start Again from its card." : "Close it from its card."
         postBanner(sessionBanner(item, id: "start-\(id)", body: trouble.because.prefix(1).uppercased() + trouble.because.dropFirst() + ". " + then))
-    }
-
-    /// The shell's line emptied (Control-C), then `text` and Return.
-    private func typeAgain(_ text: String, tty: String) {
-        if Store.isOverridden { return ghosttyLog.append("type again \(text) in \(tty)") }
-        Task {
-            let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
-                do throws(Ghostty.Failure) { return .success(try Ghostty.type(text, tty: tty, clearing: true)) } catch { return .failure(error) }
-            }.value
-            ghostty { if case .failure(let failure) = typed { throw failure } }
-        }
     }
 
     /// A `claude` process runs on the terminal `tty` (/dev/ttys012): off the main thread.

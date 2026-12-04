@@ -59,7 +59,7 @@ enum Ghostty {
     }
 
     /// A tab opened for a session: its terminal's tty, and how long its shell took to reach its prompt.
-    struct Opened: Sendable {
+    struct Opened: Sendable, Equatable {
         let tty: String
         let waited: TimeInterval
         /// False when the shell never left canonical mode within `promptWait` and the command was typed anyway.
@@ -231,7 +231,7 @@ enum Ghostty {
     }
 
     /// A key in the terminal on `tty`, without Return: an answer to Claude's question when /exit would stop background work.
-    enum Key: Sendable { case text(String), escape }
+    enum Key: Sendable, Equatable { case text(String), escape }
 
     nonisolated static func press(_ key: Key, tty: String) throws(Failure) -> Bool {
         guard reachable else { return false }
@@ -364,19 +364,3 @@ enum Ghostty {
     }
 }
 
-extension AppModel {
-    /// Runs a Ghostty call; a missing Automation grant or an unreachable Ghostty shows the banner.
-    func ghostty(_ call: () throws -> Void) {
-        do {
-            try call()
-            if problem == .ghosttyAccess || problem == .ghosttyUnreachable { problem = nil }
-            setup.ghosttyAllowed = true
-        } catch Ghostty.Failure.notPermitted {
-            setup.ghosttyAllowed = false
-            problem = .ghosttyAccess
-        } catch {
-            problem = .ghosttyUnreachable
-            FileHandle.standardError.write(Data("HQ: Ghostty: \(error)\n".utf8))
-        }
-    }
-}

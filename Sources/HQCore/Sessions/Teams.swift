@@ -66,7 +66,7 @@ extension AppModel {
             for item in closing.reversed() { self?.closeSession(item.id, force: true) }
         }
         if Store.isOverridden {
-            ghosttyLog.append("confirm close team \(id), \(open.count) sessions" + tasks)
+            world.record("confirm close team \(id), \(open.count) sessions" + tasks)
             return close()
         }
         let alert = NSAlert()

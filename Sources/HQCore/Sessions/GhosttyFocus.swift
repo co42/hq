@@ -6,17 +6,7 @@ extension AppModel {
 
     /// The terminal a closed session ran in, once its shell is back at the prompt.
     func closeTerminal(_ tty: String) {
-        if Store.isOverridden {
-            ghosttyLog.append("close \(tty)")
-            return
-        }
-        Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            let result = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
-                do throws(Ghostty.Failure) { return .success(try Ghostty.close(tty: tty)) } catch { return .failure(error) }
-            }.value
-            ghostty { _ = try result.get() }
-        }
+        perform(.close(tty: tty))
     }
 
     /// Double-click, Return, Open in Ghostty: its terminal forward, or a resume.
@@ -32,40 +22,19 @@ extension AppModel {
         // A background session has no terminal of its own: the Ghostty tab that shows it comes forward, the only one titled
         // with its name that runs Claude (Claude's agent view titles it so), whichever session owns that tab. HQ never
         // opens one: without such a tab, its modal says where it runs.
-        let known = backgroundHandles[id]
-        if Store.isOverridden {
-            ghosttyLog.append(known.map { _ in "focus the tab titled \(item.name)" } ?? "focus \(tty)")
-            return
-        }
-        Task {
-            let result = await Task.detached { () -> Result<Reached, Ghostty.Failure> in
-                do throws(Ghostty.Failure) {
-                    if known == nil, try Ghostty.focus(tty: tty) { return .success(.terminal) }
-                    guard let handle = known ?? Self.backgroundHandle(of: id, pid: item.pid) else { return .success(.nowhere) }
-                    if let shown = BackgroundSession.terminal(showing: item.name, among: try Ghostty.terminals(),
-                                                              runsClaude: ClaudeProcess.runsClaude(tty:)),
-                       try Ghostty.focus(tty: shown) {
-                        return .success(.shown(handle: handle, tty: shown))
-                    }
-                    return .success(.background(handle: handle))
-                } catch {
-                    return .failure(error)
-                }
-            }.value
-            AppLog.write("focus \(item.name) (\(item.status.state)) on \(tty): \(result)", to: "clicks.log")
-            ghostty {
-                switch try result.get() {
-                case .terminal: self.setInGhostty(id, true)
-                case .shown(let handle, _):
-                    self.backgroundHandles[id] = handle
-                    self.setInGhostty(id, false)
-                case .background(let handle):
-                    self.backgroundHandles[id] = handle
-                    fallthrough
-                case .nowhere:
-                    self.setInGhostty(id, false)
-                    if self.modal != .session(id) { self.open(.session(id)) }
-                }
+        perform(.focus(session: id, name: item.name, pid: item.pid, tty: tty, background: backgroundHandles[id]), of: item) { [weak self] outcome in
+            guard let self, case .reached(let reached) = outcome else { return }
+            switch reached {
+            case .terminal: setInGhostty(id, true)
+            case .shown(let handle, _):
+                backgroundHandles[id] = handle
+                setInGhostty(id, false)
+            case .background(let handle):
+                backgroundHandles[id] = handle
+                fallthrough
+            case .nowhere:
+                setInGhostty(id, false)
+                if modal != .session(id) { open(.session(id)) }
             }
         }
     }
@@ -76,7 +45,7 @@ extension AppModel {
         guard let item = session(id) else { return }
         guard !item.isRunning else { return open(id) }
         if Store.isOverridden {
-            ghosttyLog.append("ask resume \(id)")
+            world.record("ask resume \(id)")
             return
         }
         let alert = NSAlert()

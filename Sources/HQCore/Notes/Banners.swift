@@ -130,7 +130,7 @@ extension AppModel {
     /// A banner left out: its terminal has the focus. A test run keeps it in `ghosttyLog`.
     private func noBanner(_ title: String, opens: String) {
         AppLog.write("banner skipped: \(title) → \(opens): its terminal has the focus", to: "notices.log")
-        if Store.isOverridden { ghosttyLog.append("no banner \(title): its terminal has the focus") }
+        if Store.isOverridden { world.record("no banner \(title): its terminal has the focus") }
     }
 
     /// Why the user doesn't look at the terminal on `tty`, for notices.log.
@@ -160,7 +160,7 @@ extension AppModel {
         if Store.isOverridden {
             Self.bannersPosted.append(banner)
             AppLog.write("banner shown: \(line)", to: "notices.log")
-            return ghosttyLog.append("banner \(banner.title): \(banner.body) → \(banner.opens)")
+            return world.record("banner \(banner.title): \(banner.body) → \(banner.opens)")
         }
         let center = UNUserNotificationCenter.current()
         let png = banner.picture?.png()

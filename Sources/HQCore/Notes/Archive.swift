@@ -174,7 +174,7 @@ extension AppModel {
         }
         let count = stories.count == 1 ? "1 done story" : "\(stories.count) done stories"
         if Store.isOverridden {
-            ghosttyLog.append("confirm archive all done, \(stories.count)")
+            world.record("confirm archive all done, \(stories.count)")
             return archive(stories)
         }
         let alert = NSAlert()

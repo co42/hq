@@ -51,7 +51,7 @@ extension AppModel {
         let name = session(terminal.session)?.name ?? String(terminal.session.prefix(8))
         AppLog.write("\(terminal.session.prefix(8)) \(name): typed nothing in \(terminal.tty), "
                      + (runs.map { "its Claude runs \($0.prefix(8))" } ?? "\(terminal.claimedBy?.prefix(8) ?? "?") claims it too"), to: "clicks.log")
-        if Store.isOverridden { return ghosttyLog.append("not its terminal \(terminal.session) on \(terminal.tty)") }
+        if Store.isOverridden { return world.record("not its terminal \(terminal.session) on \(terminal.tty)") }
         guard !quietly else { return }
         let runner = other.flatMap { session($0)?.name }.map { "“\($0)”" } ?? "another session"
         offerFocus(terminal.session, title: "“\(name)” doesn't run in its terminal",

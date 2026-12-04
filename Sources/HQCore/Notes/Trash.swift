@@ -115,7 +115,7 @@ extension AppModel {
     /// Delete that left its note: the item stays, and an alert says why. `place` is where it stays: "Tasks".
     func tellNoteStayed(_ name: String, _ stayed: NoteStayed, stays place: String, several: Bool = false) {
         NSSound.beep()
-        if Store.isOverridden { return ghosttyLog.append("note stayed \(name): \(stayed.reason)") }
+        if Store.isOverridden { return world.record("note stayed \(name): \(stayed.reason)") }
         let alert = NSAlert()
         alert.messageText = "\(name) \(several ? "weren't" : "wasn't") deleted"
         alert.informativeText = several

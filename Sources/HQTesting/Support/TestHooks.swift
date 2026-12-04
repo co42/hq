@@ -15,5 +15,6 @@ public enum TestHooks {
         LaunchHooks.exitCode = { SelfTest.exitCode }
         LaunchHooks.githubPage = SeedData.githubPage
         LaunchHooks.artifactPage = SeedData.artifactPage
+        LaunchHooks.world = RecordedWorld.world
     }
 }

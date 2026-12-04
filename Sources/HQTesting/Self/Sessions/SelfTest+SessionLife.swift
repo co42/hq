@@ -185,8 +185,8 @@ extension SelfTest {
                               branch: "", started: .now, tty: old, order: model.nextGridOrder, closedAt: .now))
         model.put(SessionItem(id: holder, customName: "On its old tty", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "",
                               branch: "", started: .now, tty: old, order: model.nextGridOrder))
-        AppModel.newTabTTYInTest = fresh
-        defer { AppModel.newTabTTYInTest = nil }
+        RecordedWorld.newTabTTY = fresh
+        defer { RecordedWorld.newTabTTY = nil }
         let into = { (tty: String) in model.ghosttyLog.filter { $0 == "type again cd '/tmp' && claude --resume \(resumed) in \(tty)" }.count }
         model.resume(resumed)
         await expect("a resume's card takes its new tab's tty, and at the deadline its command is typed again there", into(fresh) == 1
