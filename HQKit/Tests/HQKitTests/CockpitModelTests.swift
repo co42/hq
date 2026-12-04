@@ -110,7 +110,7 @@ private func fixture() throws -> GitHubSnapshot {
     #expect(cdn.reviewRequested && !cdn.mine && cdn.review == .required && cdn.checks == .passed && cdn.reference == "static-cdn #512")
     #expect(cdn.waitsForReview)
     let tokio = try #require(snapshot.items.first { $0.number == 430 })
-    #expect(tokio.checks == .running && tokio.checkRuns == [.init(name: "ci / test", checks: .running)])
+    #expect(tokio.checks == .running && tokio.checkCount == .init(running: 1))
     // The user commented after the last commit: quiet until the next commit.
     let shard = try #require(snapshot.items.first { $0.number == 233 })
     #expect(shard.myReviewAt != nil && !shard.waitsForReview)
@@ -140,7 +140,7 @@ private func fixture() throws -> GitHubSnapshot {
     let items = try fixture().items
     let approved = try #require(items.first { $0.number == 418 })
     #expect(approved.mine && approved.review == .approved && approved.reviewers == ["noor"] && approved.headBranch == "retry-budget")
-    #expect(approved.checkRuns.map(\.name) == ["ci / test", "ci / clippy", "canary / registry-staging"])
+    #expect(approved.checkCount == .init(passed: 3))
     let changes = try #require(items.first { $0.number == 80 })
     #expect(changes.review == .changesRequested && changes.reviewers == ["theo"])
     let draft = try #require(items.first { $0.number == 44 })
@@ -153,19 +153,13 @@ private func fixture() throws -> GitHubSnapshot {
     #expect(issue.kind == .issue && issue.state == .open && issue.author == "theo" && issue.body?.contains("99%") == true)
 }
 
-/// A PR whose rollup GitHub answers with `runs` and `statuses` counted by state, its first 30 contexts as nodes, and
-/// the review status asked by name when it has one.
+/// A PR whose rollup GitHub answers with `runs` and `statuses` counted by state, and the review
+/// status asked by name when it has one.
 private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String: Int] = [:], review: String? = nil,
                        named name: String = "workloads-review") throws -> GitHubItem {
     func counts(_ states: [String: Int]) -> [[String: Any]] { states.map { ["state": $0.key, "count": $0.value] } }
-    var nodes: [[String: Any]] = runs.flatMap { state, count in
-        let done = ["SUCCESS", "SKIPPED", "FAILURE"].contains(state)
-        return (0..<count).map { ["__typename": "CheckRun", "name": "ci / \(state.lowercased()) \($0)", "status": done ? "COMPLETED" : state,
-                                  "conclusion": done ? state : NSNull()] as [String: Any] }
-    }
-    if let review { nodes.append(["__typename": "StatusContext", "context": name, "state": review]) }
     var commit: [String: Any] = ["statusCheckRollup": ["state": rollup, "contexts": [
-        "checkRunCountsByState": counts(runs), "statusContextCountsByState": counts(statuses), "nodes": Array(nodes.prefix(30))]]]
+        "checkRunCountsByState": counts(runs), "statusContextCountsByState": counts(statuses)]]]
     if let review { commit["status"] = ["review\(GitHubQuery.reviewChecks.firstIndex(of: name) ?? GitHubQuery.reviewChecks.count)": ["state": review]] }
     let node: [String: Any] = ["__typename": "PullRequest", "url": "https://github.com/a/workloads/pull/1", "number": 1, "title": "T",
                                "author": ["login": "alex"], "repository": ["nameWithOwner": "a/workloads"],
@@ -176,7 +170,7 @@ private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String:
 @Test func githubReviewCheckLeftOut() throws {
     // Pending only for its review: passed, and the review isn't one of its checks (T-822).
     let waits = try checkedPR("PENDING", runs: ["SUCCESS": 1], statuses: ["PENDING": 1], review: "PENDING")
-    #expect(waits.checks == .passed && waits.checkRuns.map(\.name) == ["ci / success 0"])
+    #expect(waits.checks == .passed)
     #expect(waits.checkCount == .init(passed: 1))
     #expect(try checkedPR("PENDING", runs: ["SUCCESS": 1, "QUEUED": 1], statuses: ["PENDING": 1], review: "PENDING").checks == .running)
     #expect(try checkedPR("FAILURE", runs: [:], statuses: ["FAILURE": 1], review: "FAILURE").checks == GitHubItem.Checks.none)
@@ -189,7 +183,6 @@ private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String:
     // Failing until someone reviews, it stands for the review as workloads-review does (T-944).
     let waits = try checkedPR("FAILURE", runs: ["SUCCESS": 3], statuses: ["FAILURE": 1], review: "FAILURE", named: "require-moon-landing-review")
     #expect(waits.checks == .passed && waits.checkCount == .init(passed: 3))
-    #expect(!waits.checkRuns.contains { $0.name == "require-moon-landing-review" })
     #expect(try checkedPR("FAILURE", runs: ["SUCCESS": 2, "FAILURE": 1], statuses: ["FAILURE": 1], review: "FAILURE",
                           named: "require-moon-landing-review").checks == .failed)
 }
@@ -198,7 +191,6 @@ private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String:
     // 92 checks: the review status is past the first 30 contexts, and every check is counted (T-871).
     let many = try checkedPR("PENDING", runs: ["SUCCESS": 89, "SKIPPED": 3], statuses: ["PENDING": 1], review: "PENDING")
     #expect(many.checks == .passed && many.checkCount == .init(passed: 92))
-    #expect(!many.checkRuns.contains { $0.name == "workloads-review" })
     let failing = try checkedPR("FAILURE", runs: ["SUCCESS": 40, "FAILURE": 2], statuses: ["PENDING": 1], review: "PENDING")
     #expect(failing.checks == .failed && failing.checkCount == .init(passed: 40, failed: 2))
 }
