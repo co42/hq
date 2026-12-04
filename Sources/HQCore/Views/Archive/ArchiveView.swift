@@ -357,3 +357,20 @@ private struct ArchivedSubtaskCard: View {
         .uiTestAnchor("archived-subtask:\(entry.id)")
     }
 }
+
+/// An archived task's actions, read only: Copy, Unarchive (its story, for a task under one), prominent, then ⋯.
+struct ArchivedTaskActions: View {
+    let id: Int
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let story = model.archiveShown?.index.entry(id)?.root ?? id
+        CopyItemButton(route: .archivedTask(id))
+        Button(story == id ? "Unarchive" : "Unarchive T-\(story)", icon: .unarchive) { model.unarchiveFromWindow(story) }
+            .labelStyle(.titleAndIcon)
+            .mainButton()
+            .help("Bring it back to Tasks, at the end of the list (⌃⌘A)")
+            .uiTestAnchor("unarchive-task")
+        ModalMore(anchor: "archived-more") { ArchivedMenu(id: id) }
+    }
+}

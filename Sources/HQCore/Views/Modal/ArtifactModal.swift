@@ -8,14 +8,11 @@ struct ArtifactReader: View {
     let artifact: ArtifactItem
     @Environment(AppModel.self) private var model
     @State private var load = WebLoad.loading
-    @State private var find = PageFind(WebFind())
 
     var body: some View {
-        page.findsInPage(find)
-    }
-
-    private var page: some View {
-        VStack(spacing: 0) {
+        WebItemPage(site: .claude, url: artifact.id, page: artifact.id.absoluteString, standIn: model.world.artifactPage?(artifact),
+                    failure: "Can’t Load This Artifact", outside: "Open in Browser", anchor: "artifact-page",
+                    onTitle: { model.setArtifactTitle(artifact.id, $0) }, load: $load) {
             HStack {
                 Text(load == .signIn ? "Sign in to claude.ai once to see artifacts in HQ." : model.artifactDetail(artifact))
                     .kitType(.secondary)
@@ -29,35 +26,7 @@ struct ArtifactReader: View {
                            setPinned: { model.setArtifactLabels(item.id, pinned: $0) })
                     .fixedSize()
             }
-            .padding(.horizontal, Space.lg)
             .frame(height: Metric.boxRow)
-            Divider()
-            SignedInWebView(site: .claude, url: artifact.id, standIn: model.world.artifactPage?(artifact), state: $load, reloads: model.artifactReloads, find: find.web,
-                            onTitle: { model.setArtifactTitle(artifact.id, $0) })
-                .overlay { overlay }
-                .reportsLoading(load, page: artifact.id.absoluteString)
-                .uiTestAnchor("artifact-page")
-                // Only the page is white: the sky shows behind the line above it.
-                .background(Ink.editor)
-        }
-    }
-
-    @ViewBuilder
-    private var overlay: some View {
-        switch load {
-        case .failed(let message):
-            ContentUnavailableView {
-                Label("Can’t Load This Artifact", icon: .problem)
-            } description: {
-                Text(message)
-            } actions: {
-                Button("Try Again") { model.artifactReloads += 1 }
-                    .uiTestAnchor("page-try-again")
-                Button("Open in Browser") { model.world.open(artifact.id) }
-            }
-            .background(Ink.editor)
-        case .loading, .shown, .signIn:
-            EmptyView()
         }
     }
 }
@@ -71,25 +40,18 @@ extension AppModel {
     }
 }
 
-extension View {
-    /// Tells the modal's Reload that this page loads.
-    func reportsLoading(_ load: WebLoad, page: String) -> some View {
-        modifier(LoadingReport(loading: load == .loading, page: page))
-    }
-}
-
-private struct LoadingReport: ViewModifier {
-    let loading: Bool
-    let page: String
+/// An artifact window's actions: Reload, Remind Me…, Copy, Open in Browser, then ⋯; none once it's removed from HQ.
+struct ArtifactActions: View {
+    let url: URL
     @Environment(AppModel.self) private var model
 
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: loading, initial: true) { _, loading in
-                let next = loading ? page : model.loadingPage == page ? nil : model.loadingPage
-                if model.loadingPage != next { model.loadingPage = next }
-            }
-            .onDisappear { if model.loadingPage == page { model.loadingPage = nil } }
+    var body: some View {
+        if model.artifacts.contains(where: { $0.id == url }) {
+            ReloadButton(page: url.absoluteString)
+            RemindMeButton(route: .artifact(url))
+            CopyItemButton(route: .artifact(url))
+            OpenOutsideButton(title: "Open in Browser", help: "Open the artifact in the browser", url: url.absoluteString, anchor: "artifact-main-action")
+            ModalMore(anchor: "artifact-more") { OutputMenu(route: .artifact(url)) }
+        }
     }
 }
-

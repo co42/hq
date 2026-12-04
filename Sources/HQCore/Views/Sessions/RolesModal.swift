@@ -310,3 +310,26 @@ private struct UsedBy: View {
         .uiTestAnchor("role-user:\(session.id)")
     }
 }
+
+/// The Roles window's actions for the picked role, in a note's order: Copy, Edit, then ⋯; while it's edited, Cancel and Save.
+struct RoleActions: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let role = model.pickedRole {
+            if model.roleEdit != nil {
+                EditButtons(cancelHelp: "Drop the changes (Escape in a name or a line)",
+                            saveHelp: "Save the changes (Return in a name or a line; Escape or ⌘Return in the text)", anchor: "role",
+                            cancel: { model.cancelRoleEdit() }, save: { model.commitRoleEdit() })
+            } else {
+                CopyButton(text: { model.line(ofRole: role) }, title: "Copy", icon: .copy, done: "Copied",
+                           help: "Copy \u{201C}\(model.line(ofRole: role))\u{201D}", anchor: "copy-item")
+                Button("Edit") { model.beginRoleEdit(.text) }
+                    .mainButton()
+                    .help("Edit what a session with this role gets (⌘E)")
+                    .uiTestAnchor("role-edit")
+                ModalMore(anchor: "role-more") { RoleMenu(role: role) }
+            }
+        }
+    }
+}

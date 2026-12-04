@@ -9,14 +9,13 @@ struct GitHubModal: View {
     var fetched = true
     @Environment(AppModel.self) private var model
     @State private var load = WebLoad.loading
-    @State private var find = PageFind(WebFind())
 
     var body: some View {
-        page.findsInPage(find)
-    }
-
-    private var page: some View {
-        VStack(spacing: 0) {
+        // At the review or comment a notification told of, else the PR (T-328).
+        let url = URL(string: model.githubPage.flatMap { $0.pr == item.url ? $0.page : nil } ?? item.url)
+        WebItemPage(site: .github, url: url, page: item.url, standIn: model.world.githubPage?(item),
+                    failure: "Can’t Load This Page", outside: "Open on GitHub", anchor: "github-page",
+                    onSubmit: { model.pollGitHubSoon() }, load: $load) {
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(spacing: Space.sm) {
                     if fetched { state } else { LoadingLine(title: "Asking GitHub about it…") }
@@ -40,17 +39,7 @@ struct GitHubModal: View {
                         .kitType(.secondary).foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, Space.lg)
             .padding(.vertical, Space.sm)
-            Divider()
-            // At the review or comment a notification told of, else the PR (T-328).
-            if let url = URL(string: model.githubPage.flatMap { $0.pr == item.url ? $0.page : nil } ?? item.url) {
-                SignedInWebView(site: .github, url: url, standIn: model.world.githubPage?(item), state: $load, reloads: model.artifactReloads, find: find.web, onSubmit: { model.pollGitHubSoon() })
-                    .overlay { overlay(url) }
-                    .reportsLoading(load, page: item.url)
-                    .uiTestAnchor("github-page")
-                    .background(Ink.editor)
-            }
         }
     }
 
@@ -108,22 +97,6 @@ struct GitHubModal: View {
             .help("Link it to a task or a session")
         }
     }
-
-    @ViewBuilder
-    private func overlay(_ url: URL) -> some View {
-        if case .failed(let message) = load {
-            ContentUnavailableView {
-                Label("Can’t Load This Page", icon: .problem)
-            } description: {
-                Text(message)
-            } actions: {
-                Button("Try Again") { model.artifactReloads += 1 }
-                    .uiTestAnchor("page-try-again")
-                Button("Open on GitHub") { model.world.open(url) }
-            }
-            .background(Ink.editor)
-        }
-    }
 }
 
 extension GitHubItem {
@@ -137,3 +110,26 @@ extension GitHubItem {
     }
 }
 
+
+/// A PR window's actions: Reload, Remind Me…, Copy, Next Review while Reviews lists another PR (T-456) else Open on GitHub,
+/// then ⋯. One HQ hasn't read from GitHub yet (T-888) has its page's alone.
+struct GitHubActions: View {
+    let url: String
+    let item: GitHubItem?
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ReloadButton(page: url)
+        if item != nil { RemindMeButton(route: .github(url)) }
+        CopyItemButton(route: .github(url))
+        if item != nil, let next = model.nextReview(after: url) {
+            Button("Next Review") { model.goToNextReview(from: url) }
+                .mainButton()
+                .help("Open the next PR of Reviews: \(model.title(of: .github(next.url)))")
+                .uiTestAnchor("next-review")
+        } else {
+            OpenOutsideButton(title: "Open on GitHub", help: "Open it on github.com", url: url, anchor: "github-main-action")
+        }
+        if let item { ModalMore(anchor: "github-more") { PullRequestMenu(item: item) } }
+    }
+}

@@ -20,16 +20,14 @@ struct ModalHost: View {
         let page: GitHubItem? = if case .github(let url) = route { model.githubItem(url) ?? (kept?.url == url ? kept : nil) } else { nil }
         let small = route == .closedSessions
         // Never bigger than the window, at any zoom (T-544); a form's fields scroll there, its buttons stay (T-564).
-        let room = CGSize(width: model.windowSize.width > 0 ? model.windowSize.width : Metric.modalMin.width,
-                          height: model.windowSize.height > 0 ? model.windowSize.height : Metric.modalMin.height)
+        let room = Metric.modalRoom(window: model.windowSize)
         let size = switch route {
         case .start: Metric.startSheet
         case .newTask: Metric.taskSheet
         case .newReminder: Metric.reminderSheet
         case .newFile: Metric.fileSheet
         case .importArtifact: Metric.importSheet
-        default: small ? Metric.modalMin : CGSize(width: max(Metric.modalMin.width, (model.windowSize.width * Metric.modalShare).rounded()),
-                                                  height: max(Metric.modalMin.height, (model.windowSize.height * Metric.modalShare).rounded()))
+        default: small ? Metric.modalMin : Metric.modalSize(window: model.windowSize)
         }
         VStack(spacing: 0) {
             ModalHeader(route: route, page: page, stack: model.modal == nil ? shown?.stack ?? [] : model.modalStack, escapes: !contentEscapes)
@@ -92,9 +90,12 @@ struct ModalHost: View {
         }
     }
 
-    private var gone: some View {
-        ContentUnavailableView("This Item Is Gone", icon: .trash)
-            .onAppear { TestRun.goneShown += 1 }
+    /// An item removed while its window shows; nothing while the sheet goes out after it was removed from there.
+    @ViewBuilder private var gone: some View {
+        if model.modal != nil {
+            ContentUnavailableView("This Item Is Gone", icon: .trash)
+                .onAppear { TestRun.goneShown += 1 }
+        }
     }
 }
 
@@ -202,232 +203,22 @@ private struct ModalHeader: View {
     }
 }
 
-/// The open item's actions (DESIGN.md §8): icons, one prominent action, then ⋯, its right-click menu.
+/// The open item's actions (DESIGN.md §8): icons, one prominent action, then ⋯, its right-click menu. Each kind's are in its file.
 private struct ModalActions: View {
     let route: ModalRoute?
     let page: GitHubItem?
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         switch route {
-        case .task(let id):
-            if model.task(id) != nil {
-                RemindMeButton(route: .task(id))
-                CopyItemButton(route: .task(id))
-                if let session = model.byImportance(model.sessions(on: id)).first(where: \.isRunning), session.tty != nil {
-                    Button("Focus") { model.open(session.id) }
-                        .mainButton()
-                        .help("Bring \(session.name)’s terminal forward")
-                        .uiTestAnchor("task-main-action")
-                } else {
-                    Button("Start Session…") { model.beginStart(task: id, push: true) }
-                        .mainButton()
-                        .help("Start a Claude session on this task (⌥⌘Return)")
-                        .uiTestAnchor("task-main-action")
-                }
-                ModalMore(anchor: "task-more") { TaskMenu(ids: [id]) }
-            }
-        case .session(let id):
-            if let session = model.session(id) {
-                Button("Randomize Face", icon: .randomize) { model.randomizeFace(id) }
-                    .labelStyle(.iconOnly)
-                    .help("Give it another face")
-                    .uiTestAnchor("randomize-face")
-                CopyItemButton(route: .session(id))
-                Button(session.isRunning ? "Focus" : "Resume") { model.open(id) }
-                    .disabled(session.isRunning && session.tty == nil)
-                    .mainButton()
-                    .help(session.isRunning ? "Bring its terminal forward (⌘O)" : "Resume it in a new Ghostty tab (⌘O)")
-                    .uiTestAnchor("session-main-action")
-                ModalMore(anchor: "session-more") { SessionMenu(session: session) }
-            }
-        case .file(let id):
-            if model.file(id) != nil {
-                if model.editingFile == id {
-                    Button("Cancel") { model.editingFile = nil }.help("Drop the changes")
-                    Button("Save") { model.saveModalEdits() }
-                        .mainButton()
-                        .help("Save the changes (Escape or ⌘Return)")
-                } else {
-                    RemindMeButton(route: .file(id))
-                    CopyItemButton(route: .file(id))
-                    Button("Edit") { model.beginFileEdit(id) }
-                        .mainButton()
-                        .help("Edit the note in markdown (⌘E)")
-                        .uiTestAnchor("file-edit")
-                    ModalMore(anchor: "file-more") { OutputMenu(route: .file(id)) }
-                }
-            }
-        case .artifact(let url):
-            ReloadButton(page: url.absoluteString)
-            RemindMeButton(route: .artifact(url))
-            CopyItemButton(route: .artifact(url))
-            Button("Open in Browser") { model.world.open(url) }
-                .mainButton()
-                .help("Open the artifact in the browser (⇧⌘O)")
-                .uiTestAnchor("artifact-main-action")
-            ModalMore(anchor: "artifact-more") { OutputMenu(route: .artifact(url)) }
-        case .github(let url):
-            if let item = page {
-                ReloadButton(page: url)
-                RemindMeButton(route: .github(url))
-                CopyItemButton(route: .github(url))
-                // Next Review while Reviews lists another PR, else Open on GitHub (T-456).
-                if let next = model.nextReview(after: url) {
-                    Button("Next Review") { model.goToNextReview(from: url) }
-                        .mainButton()
-                        .help("Open the next PR of Reviews: \(model.title(of: .github(next.url)))")
-                        .uiTestAnchor("next-review")
-                } else {
-                    Button("Open on GitHub") { if let link = URL(string: url) { model.world.open(link) } }
-                        .mainButton()
-                        .help("Open it on github.com (⇧⌘O)")
-                }
-                ModalMore(anchor: "github-more") { PullRequestMenu(item: item) }
-            } else {
-                // Not read from GitHub yet (T-888): its page, without what HQ knows of it.
-                ReloadButton(page: url)
-                CopyItemButton(route: .github(url))
-                Button("Open on GitHub") { if let link = URL(string: url) { model.world.open(link) } }
-                    .mainButton()
-                    .help("Open it on github.com (⇧⌘O)")
-            }
-        case .roles:
-            // The picked role's actions, in the File modal's order; while editing, Cancel and Save.
-            if let role = model.pickedRole {
-                if model.roleEdit != nil {
-                    Button("Cancel") { model.cancelRoleEdit() }.help("Drop the changes (Escape in a name or a line)")
-                        .uiTestAnchor("role-cancel")
-                    Button("Save") { model.commitRoleEdit() }
-                        .mainButton()
-                        .help("Save the changes (Return in a name or a line; Escape or ⌘Return in the text)")
-                        .uiTestAnchor("role-save")
-                } else {
-                    CopyButton(text: { model.line(ofRole: role) }, title: "Copy", icon: .copy, done: "Copied",
-                               help: "Copy \u{201C}\(model.line(ofRole: role))\u{201D}", anchor: "copy-item")
-                    Button("Edit") { model.beginRoleEdit(.text) }
-                        .mainButton()
-                        .help("Edit what a session with this role gets (⌘E)")
-                        .uiTestAnchor("role-edit")
-                    ModalMore(anchor: "role-more") { RoleMenu(role: role) }
-                }
-            }
-        case .archivedTask(let id):
-            // Read only: Copy, Unarchive (its story, for a task under one), prominent, then ⋯.
-            let story = model.archiveShown?.index.entry(id)?.root ?? id
-            CopyItemButton(route: .archivedTask(id))
-            Button(story == id ? "Unarchive" : "Unarchive T-\(story)", icon: .unarchive) { model.unarchiveFromWindow(story) }
-                .labelStyle(.titleAndIcon)
-                .mainButton()
-                .help("Bring it back to Tasks, at the end of the list (⌃⌘A)")
-                .uiTestAnchor("unarchive-task")
-            ModalMore(anchor: "archived-more") { ArchivedMenu(id: id) }
-        case .block(let block):
-            ExpandedActions(block: block)
-        case .archive, .start, .closedSessions, .web, .slack, .newTask, .newReminder, .newFile, .importArtifact, nil:
-            EmptyView()
+        case .task(let id): TaskActions(id: id)
+        case .session(let id): SessionActions(id: id)
+        case .file(let id): FileActions(id: id)
+        case .artifact(let url): ArtifactActions(url: url)
+        case .github(let url): GitHubActions(url: url, item: page)
+        case .roles: RoleActions()
+        case .archivedTask(let id): ArchivedTaskActions(id: id)
+        case .block(let block): ExpandedActions(block: block)
+        case .archive, .start, .closedSessions, .web, .slack, .newTask, .newReminder, .newFile, .importArtifact, nil: EmptyView()
         }
-    }
-}
-
-/// ⋯ at the far right of a header: the item's right-click menu, from the same builder; its pickers open under it.
-private struct ModalMore<Items: View>: View {
-    let anchor: String
-    @ViewBuilder let items: () -> Items
-
-    var body: some View {
-        Menu { items() } label: { KitIcon.more.image }
-            .fixedSize()
-            .help("More")
-            .menuPicks()
-            .uiTestAnchor(anchor)
-    }
-}
-
-/// An expanded block's actions (T-490): a table's row count and Copy, a diagram's zoom and Copy Source.
-private struct ExpandedActions: View {
-    let block: ExpandedBlock
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        switch block.content {
-        case .table(let layout):
-            let rows = layout.cells.count - 1
-            Text(rows == 1 ? "1 row" : "\(rows.formatted()) rows").kitType(.secondary).foregroundStyle(.secondary)
-                .uiTestAnchor("expanded-rows")
-            CopyButton(text: { layout.markdown }, title: "Copy", icon: .copy, done: "Copied", help: "Copy the table as markdown", anchor: "copy-table")
-        case .diagram(let source):
-            zoomControls
-            CopyButton(text: { source }, title: "Copy Source", icon: .copy, done: "Copied", help: "Copy the diagram’s Mermaid source", anchor: "copy-source")
-        case .image:
-            zoomControls
-        }
-    }
-
-    /// Zoom Out, the zoom in % (a click fits), Zoom In: a diagram's and a picture's.
-    @ViewBuilder
-    private var zoomControls: some View {
-        let zoom = model.diagramZoom
-        Button("Zoom Out", icon: .zoomOut) { zoom.step(-1) }
-            .labelStyle(.iconOnly)
-            .help("Zoom Out (⌘−)")
-        Button { zoom.fit() } label: {
-            // As wide at every zoom: the glass doesn't move.
-            ZStack {
-                Text("400%").hidden()
-                Text("\(Int((zoom.scale * 100).rounded()))%")
-            }
-            .monospacedDigit()
-        }
-        .help("Zoom to Fit (⌘9)")
-        .uiTestAnchor("diagram-zoom")
-        Button("Zoom In", icon: .zoomIn) { zoom.step(1) }
-            .labelStyle(.iconOnly)
-            .help("Zoom In (⌘+)")
-    }
-}
-
-/// Loads the page again; it turns while the page loads.
-private struct ReloadButton: View {
-    let page: String
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let loading = model.loadingPage == page
-        Button { model.artifactReloads += 1 } label: {
-            Label {
-                Text("Reload")
-            } icon: {
-                if loading { SpinningIcon(icon: .reload, box: Metric.icon, color: Ink.secondaryText.ns) } else { KitIcon.reload.image }
-            }
-        }
-            .labelStyle(.iconOnly)
-            .help(loading ? "Loading…" : "Load the page again (⌘R)")
-            .uiTestAnchor("reload")
-    }
-}
-
-/// Copy (T-358): the open item's link when it has one, as Copy Link (a PR, an artifact; T-619), else its line, its kind,
-/// key and title, for a session or a note; a checkmark says it's done.
-private struct CopyItemButton: View {
-    let route: ModalRoute
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let text = { model.link(of: route) ?? route.address ?? model.line(of: route) }
-        CopyButton(text: text, title: "Copy", icon: .copy, done: "Copied", help: "Copy \u{201C}\(text())\u{201D}", anchor: "copy-item")
-    }
-}
-
-/// Remind Me… (T-343): a reminder linked to the open item.
-private struct RemindMeButton: View {
-    let route: ModalRoute
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Button("Remind Me…", icon: .reminder) { model.beginReminder(about: route) }
-            .labelStyle(.iconOnly)
-            .help("Set a reminder linked to it")
-            .uiTestAnchor("item-remind-me")
     }
 }
