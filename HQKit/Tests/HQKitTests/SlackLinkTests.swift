@@ -40,11 +40,11 @@ import Testing
 }
 
 @Test func slackMessageText() {
-    let message = SlackMessage(channel: "infra", author: "Julien",
+    let message = SlackMessage(channel: "infra", author: "Noor",
                                text: "\n<@U123> can you look at <https://x.dev/a|the dashboard> in <#C1|infra> &amp; <!here>?\nmore")
     #expect(message.firstLine == "@someone can you look at the dashboard in #infra & @here?")
-    #expect(message.title == "Julien in #infra: @someone can you look at the dashboard in #infra & @here?")
-    #expect(SlackMessage(channel: nil, author: "Julien", text: "hi").title == "Julien: hi")
+    #expect(message.title == "Noor in #infra: @someone can you look at the dashboard in #infra & @here?")
+    #expect(SlackMessage(channel: nil, author: "Noor", text: "hi").title == "Noor: hi")
     #expect(SlackMessage(channel: nil, author: nil, text: "").title == "Slack message")
     #expect(SlackMessage(channel: "infra", author: nil, text: "").title == "#infra")
     #expect(SlackMessage.plain("<@U1|noor> <!channel> <https://a.b>") == "@noor @channel https://a.b")

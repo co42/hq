@@ -72,7 +72,7 @@ public struct SlackMessage: Codable, Hashable, Sendable {
         return plain.split(whereSeparator: \.isNewline).lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
     }
 
-    /// "Julien in #infra: can you look at…", "Julien: …" in a direct message, "#infra" for a channel.
+    /// "Noor in #infra: can you look at…", "Noor: …" in a direct message, "#infra" for a channel.
     public var title: String {
         let line = firstLine
         let who = switch (author, channel) {

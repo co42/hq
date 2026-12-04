@@ -153,14 +153,15 @@ private func fixture() throws -> GitHubSnapshot {
     #expect(issue.kind == .issue && issue.state == .open && issue.author == "theo" && issue.body?.contains("99%") == true)
 }
 
-/// A PR whose rollup GitHub answers with `runs` and `statuses` counted by state, and the review
-/// status asked by name when it has one.
+/// A PR whose rollup GitHub answers with `runs` and `statuses` counted by state, and its commit's statuses by name: `review`'s
+/// state under `name`, beside a passing deploy.
 private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String: Int] = [:], review: String? = nil,
-                       named name: String = "workloads-review") throws -> GitHubItem {
+                       named name: String = "team-review") throws -> GitHubItem {
     func counts(_ states: [String: Int]) -> [[String: Any]] { states.map { ["state": $0.key, "count": $0.value] } }
     var commit: [String: Any] = ["statusCheckRollup": ["state": rollup, "contexts": [
         "checkRunCountsByState": counts(runs), "statusContextCountsByState": counts(statuses)]]]
-    if let review { commit["status"] = ["review\(GitHubQuery.reviewChecks.firstIndex(of: name) ?? GitHubQuery.reviewChecks.count)": ["state": review]] }
+    let named: [[String: Any]] = review.map { [["context": name, "state": $0]] } ?? []
+    commit["status"] = ["contexts": named + [["context": "deploy/preview", "state": "SUCCESS"]]]
     let node: [String: Any] = ["__typename": "PullRequest", "url": "https://github.com/a/workloads/pull/1", "number": 1, "title": "T",
                                "author": ["login": "alex"], "repository": ["nameWithOwner": "a/workloads"],
                                "commits": ["nodes": [["commit": commit]]]]
@@ -179,12 +180,19 @@ private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String:
     #expect(try checkedPR("PENDING", runs: ["SUCCESS": 1], statuses: ["PENDING": 1]).checks == .running)
 }
 
-@Test func githubMoonLandingReviewLeftOut() throws {
-    // Failing until someone reviews, it stands for the review as workloads-review does (T-944).
-    let waits = try checkedPR("FAILURE", runs: ["SUCCESS": 3], statuses: ["FAILURE": 1], review: "FAILURE", named: "require-moon-landing-review")
+@Test(arguments: ["team-review", "Require-Code-Review", "reviewbot/approval"])
+func githubAnyReviewStatusLeftOut(_ name: String) throws {
+    // Failing until someone reviews, a status named for a review stands for the review (T-944, T-1065).
+    let waits = try checkedPR("FAILURE", runs: ["SUCCESS": 3], statuses: ["FAILURE": 1], review: "FAILURE", named: name)
     #expect(waits.checks == .passed && waits.checkCount == .init(passed: 3))
     #expect(try checkedPR("FAILURE", runs: ["SUCCESS": 2, "FAILURE": 1], statuses: ["FAILURE": 1], review: "FAILURE",
-                          named: "require-moon-landing-review").checks == .failed)
+                          named: name).checks == .failed)
+}
+
+@Test(arguments: ["deploy/staging", "vercel/preview", "previewer"])
+func githubOtherStatusesStayChecks(_ name: String) throws {
+    let failing = try checkedPR("FAILURE", runs: ["SUCCESS": 3], statuses: ["FAILURE": 1], review: "FAILURE", named: name)
+    #expect(failing.checks == .failed && failing.checkCount == .init(passed: 3, failed: 1))
 }
 
 @Test func githubReviewCheckPastThirtyChecks() throws {
@@ -195,10 +203,10 @@ private func checkedPR(_ rollup: String, runs: [String: Int], statuses: [String:
     #expect(failing.checks == .failed && failing.checkCount == .init(passed: 40, failed: 2))
 }
 
-@Test func githubAsksReviewChecksByName() {
+@Test func githubAsksEveryStatusByName() {
     let query = GitHubQuery.queries(linked: []).joined()
-    #expect(query.contains(#"review0: context(name: "workloads-review") { state }"#)
-            && query.contains(#"review1: context(name: "require-moon-landing-review") { state }"#) && query.contains("checkRunCountsByState"))
+    #expect(query.contains("status { contexts { context state } }") && query.contains("checkRunCountsByState"))
+    #expect(!query.contains("context(name:"))
 }
 
 @Test func githubErrorsAndQuery() {

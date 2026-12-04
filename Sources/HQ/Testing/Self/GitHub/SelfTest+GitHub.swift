@@ -14,23 +14,23 @@ extension SelfTest {
         await mermaidChecks()
     }
 
-    /// require-moon-landing-review, failing until someone reviews, stands for the review: not a failed check (T-944).
+    /// require-review, failing until someone reviews, stands for the review: not a failed check (T-944).
     private static func reviewStatusLeftOut(_ model: AppModel) {
         let answer = Data(#"""
         {"data": {"viewer": {"login": "alex"}, "mine": {"nodes": [
-          {"__typename": "PullRequest", "url": "https://github.com/acme/moon-landing/pull/21450", "number": 21450,
+          {"__typename": "PullRequest", "url": "https://github.com/acme/portal/pull/21450", "number": 21450,
            "title": "Gate reviews", "isDraft": false, "state": "OPEN", "merged": false, "updatedAt": "2026-11-04T15:00:00Z",
-           "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/moon-landing"}, "reviewDecision": "REVIEW_REQUIRED",
-           "commits": {"nodes": [{"commit": {"oid": "c0ffee", "status": {"review1": {"state": "FAILURE"}},
+           "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/portal"}, "reviewDecision": "REVIEW_REQUIRED",
+           "commits": {"nodes": [{"commit": {"oid": "c0ffee", "status": {"contexts": [{"context": "require-review", "state": "FAILURE"}]},
              "statusCheckRollup": {"state": "FAILURE", "contexts": {
                "checkRunCountsByState": [{"state": "SUCCESS", "count": 2}], "statusContextCountsByState": [{"state": "FAILURE", "count": 1}],
                "nodes": [{"__typename": "CheckRun", "name": "ci / test", "conclusion": "SUCCESS", "status": "COMPLETED"},
                          {"__typename": "CheckRun", "name": "ci / lint", "conclusion": "SUCCESS", "status": "COMPLETED"},
-                         {"__typename": "StatusContext", "context": "require-moon-landing-review", "state": "FAILURE",
+                         {"__typename": "StatusContext", "context": "require-review", "state": "FAILURE",
                           "creator": {"login": "github-actions[bot]"}}]}}}}]}}]}}}
         """#.utf8)
-        guard let item = (try? GitHubQuery.parse([answer], linked: []))?.items.first else { return check("the moon-landing PR parses", false) }
-        check("a PR whose only failing check is require-moon-landing-review: its checks passed, not in Fix, no ✗ on its chip",
+        guard let item = (try? GitHubQuery.parse([answer], linked: []))?.items.first else { return check("the portal PR parses", false) }
+        check("a PR whose only failing check is require-review: its checks passed, not in Fix, no ✗ on its chip",
               item.checks == .passed && model.prGroup(item) != .fix && PRMark.mark(item, waits: false)?.icon != .checkFailed
               && ChecksGlyph.help(item, failing: nil) == "Checks passed: 2",
               "\(item.checks), \(model.prGroup(item)), \(ChecksGlyph.help(item, failing: nil))")

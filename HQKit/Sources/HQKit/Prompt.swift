@@ -31,7 +31,7 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
     /// A permission's input in one line, its description.
     public var summary: String?
     public var detail: String?
-    /// What Always Allow allows from now on, as the terminal words it: "access to /Users/co and rm -f commands".
+    /// What Always Allow allows from now on, as the terminal words it: "access to ~/src and rm -f commands".
     public var allows: String?
     /// The kinds of permission_suggestions Claude Code sent, for the log: "addDirectories", "addRules".
     public var suggested: [String] = []
@@ -99,7 +99,7 @@ public struct PendingPrompt: Sendable, Hashable, Identifiable {
         }
     }
 
-    /// "access to /Users/co and rm -f commands": folders and Read rules as places, Bash rules as commands, other rules as written.
+    /// "access to ~/src and rm -f commands": folders and Read rules as places, Bash rules as commands, other rules as written.
     static func allows(_ adds: [[String: Any]]) -> String? {
         var places: [String] = [], commands: [String] = [], others: [String] = []
         for add in adds {
