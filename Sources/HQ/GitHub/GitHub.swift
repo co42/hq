@@ -463,3 +463,12 @@ extension AppModel {
         ([modal].compactMap(\.self) + modalStack).compactMap { if case .github(let url) = $0 { url } else { nil } }
     }
 }
+
+extension AppModel {
+    /// A PR's checks and review in lines, the same on its chip, its pill and its checks glyph (T-945):
+    /// "Checks failed: 3 of 12", each failing job, then "Approved by noor". An issue, its state.
+    func prDetails(_ item: GitHubItem) -> String {
+        guard item.kind == .pullRequest else { return reviewText(item) }
+        return ChecksGlyph.help(item, failing: failingChecks(item)) + "\n" + reviewHelp(item)
+    }
+}
