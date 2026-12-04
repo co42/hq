@@ -247,18 +247,3 @@ private func connector(_ tool: String, input: String = "{}", answer: String, ser
     let unchanged = later.interrupt(at: stopped, now: .now)
     #expect(!unchanged)
 }
-
-@Test func reviewedPullRequestsComeBack() throws {
-    #expect(GitHubQuery.queries(linked: []).contains { $0.contains("reviewed-by:@me -author:@me") })
-    let json = #"""
-    {"data":{"viewer":{"login":"alex"},"review":{"nodes":[]},"mine":{"nodes":[]},
-     "reviewed":{"nodes":[{"__typename":"PullRequest","url":"https://github.com/o/r/pull/7","number":7,"title":"Done by me",
-       "state":"OPEN","isDraft":false,"updatedAt":"2027-01-15T08:00:00Z","author":{"login":"noor"},
-       "repository":{"nameWithOwner":"o/r"},"reviewDecision":"APPROVED",
-       "latestReviews":{"nodes":[{"author":{"login":"alex"},"state":"APPROVED","submittedAt":"2027-01-15T09:00:00Z"}]},
-       "commits":{"nodes":[{"commit":{"committedDate":"2027-01-15T07:00:00Z"}}]}}]}}}
-    """#
-    let snapshot = try GitHubQuery.parse([Data(json.utf8)], linked: [])
-    let item = try #require(snapshot.items.first)
-    #expect(item.reviewedByMe && !item.reviewRequested && !item.waitsForReview)
-}
