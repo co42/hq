@@ -294,8 +294,8 @@ enum Ghostty {
 
     /// A script, on the serial queue, Ghostty given `timeout` seconds per Apple event.
     @discardableResult
-    nonisolated private static func run(_ body: String, timeout: Int = Ghostty.timeout) throws(Failure) -> NSAppleEventDescriptor {
-        let source = "with timeout of \(timeout) seconds\n\(body)\nend timeout"
+    nonisolated static func run(_ body: String, timeout: Int = Ghostty.timeout) throws(Failure) -> NSAppleEventDescriptor {
+        let source = wrapped(body, timeout: timeout)
         let outcome = queue.sync { () -> (NSAppleEventDescriptor?, NSDictionary?) in
             var error: NSDictionary?
             let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
@@ -308,6 +308,11 @@ enum Ghostty {
             throw .script(error[NSAppleScript.errorMessage] as? String ?? "AppleScript error \(code)")
         }
         return outcome.0 ?? NSAppleEventDescriptor()
+    }
+
+    /// A script given `timeout` seconds per Apple event.
+    nonisolated static func wrapped(_ body: String, timeout: Int) -> String {
+        "with timeout of \(timeout) seconds\n\(body)\nend timeout"
     }
 
     nonisolated private static func escape(_ text: String) -> String {

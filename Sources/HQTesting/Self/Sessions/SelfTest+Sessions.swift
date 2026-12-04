@@ -12,6 +12,7 @@ extension SelfTest {
         await bannerChecks(model)
         await bannerClickChecks(model)
         await bannerContentChecks(model)
+        await ghosttyQueueChecks()
         subagentChecks(model)
         await closeKeysChecks(model)
         terminalOwnerChecks(model)
@@ -226,6 +227,19 @@ extension SelfTest {
             check("the \(picture.name) picture makes a banner's attachment", attachment?.type == UTType.png.identifier, String(describing: attachment?.type))
             if let url = attachment?.url { try? FileManager.default.removeItem(at: url) }
         }
+    }
+
+    /// Ghostty's one way in, on scripts that send no Apple event: four callers at once take turns.
+    private static func ghosttyQueueChecks() async {
+        let start = Date.now
+        let calls = (0..<4).map { _ in Task.detached { (try? Ghostty.run("delay 0.05\nreturn 1"))?.int32Value } }
+        var answers: [Int32?] = []
+        for call in calls { answers.append(await call.value) }
+        let took = Date.now.timeIntervalSince(start)
+        check("Ghostty's scripts run one at a time, whoever calls", took >= 0.19 && answers.allSatisfy { $0 == 1 },
+              String(format: "%.2f s for 4 scripts of 0.05 s, ", took) + "\(answers)")
+        check("each gives Ghostty \(Ghostty.timeout) s to answer",
+              Ghostty.wrapped("return 1", timeout: Ghostty.timeout) == "with timeout of \(Ghostty.timeout) seconds\nreturn 1\nend timeout")
     }
 
     private static func subagentChecks(_ model: AppModel) {
