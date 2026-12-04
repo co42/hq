@@ -14,5 +14,7 @@ extension SelfTest {
         check("an installed plugin of another version is not current", !AppModel.pluginCurrent(installed: "20.1", bundled: "20.2"))
         check("an installed plugin of the bundled version is current", AppModel.pluginCurrent(installed: "20.2", bundled: "20.2"))
         check("no installed plugin is not current", !AppModel.pluginCurrent(installed: nil, bundled: "20.2"))
+        check("an installed plugin of another version is not Ready, in Setup and Settings alike", !SetupCheck.plugin.ready(SetupStatus(pluginInstalled: true, pluginCurrent: false))
+              && SetupCheck.plugin.ready(SetupStatus(pluginInstalled: true, pluginCurrent: true)))
     }
 }

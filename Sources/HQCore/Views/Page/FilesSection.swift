@@ -14,7 +14,7 @@ struct FilesSection: View {
         let artifacts = artifactLists.kept
         // At rest the cards count what they list, the put away left out for their foot (T-776, T-1040); a filter counts
         // against them all.
-        let total = model.inShownProjects(model.files) { $0.file($1) }.count + model.inShownProjects(model.artifacts) { $0.artifact($1) }.count
+        let total = model.inShownProjects(model.files) { $0.output($1) }.count + model.inShownProjects(model.artifacts) { $0.output($1) }.count
         let filtered = model.filesFiltered
         // Both cards with nothing in them, put away or not: the header's line alone (T-902).
         let empty = files.isEmpty && artifacts.isEmpty && fileLists.away.isEmpty && artifactLists.away.isEmpty && !model.vaultLoading
@@ -38,13 +38,13 @@ struct FilesSection: View {
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: Metric.cardGap))
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Metric.cardGap))
                 layout {
-                    ItemGroup(title: "Files", card: .files, routes: files.map { .file($0.id) }, total: filtered ? model.files.count : files.count,
+                    ItemGroup(title: "Files", card: .files, routes: files.map(\.route), total: filtered ? model.files.count : files.count,
                               filtered: filtered, empty: emptyText(kind: "files"),
-                              archivedCard: .archivedFiles, archived: fileLists.away.map { .file($0.id) })
-                    ItemGroup(title: "Artifacts", card: .artifacts, routes: artifacts.map { .artifact($0.id) },
+                              archivedCard: .archivedFiles, archived: fileLists.away.map(\.route))
+                    ItemGroup(title: "Artifacts", card: .artifacts, routes: artifacts.map(\.route),
                               total: filtered ? model.artifacts.count : artifacts.count,
                               filtered: filtered, empty: emptyText(kind: "artifacts"),
-                              archivedCard: .archivedArtifacts, archived: artifactLists.away.map { .artifact($0.id) })
+                              archivedCard: .archivedArtifacts, archived: artifactLists.away.map(\.route))
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -165,7 +165,7 @@ private struct ItemRow: View, Equatable {
 
     var body: some View {
         let _ = PerfCount.count("item row body")
-        let item = model.listed(route)
+        let item = model.output(route), pinned = item?.pinned ?? false
         PageRow(route: route, section: .files, height: Metric.itemRow,
                 help: maker.map { "\(model.title(of: route))\n\($0.name)" } ?? model.title(of: route),
                 anchor: "item:\(route.selectionKey)", menu: { OutputMenu(route: route) }) { hovering in
@@ -183,19 +183,19 @@ private struct ItemRow: View, Equatable {
                             .lineLimit(1)
                     }
                     HStack(spacing: Space.xs) {
-                        ProjectPicker(project: item.project, iconOnly: true) { model.setProject(of: route, $0) }
-                        ForEach(item.tags.prefix(2), id: \.self) { tag in
+                        ProjectPicker(project: item?.project, iconOnly: true) { model.setProject(of: route, $0) }
+                        ForEach((item?.tags ?? []).prefix(2), id: \.self) { tag in
                             TagChip(name: tag)
                         }
                     }
                     .fixedSize()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                ItemDate(what: route.isFile ? "Changed" : "Published", date: item.date)
+                ItemDate(what: route.isFile ? "Changed" : "Published", date: item?.changed ?? .distantPast)
                     .uiTestAnchor("date:\(route.selectionKey)")
-                RowIconButton(item.pinned ? "Unpin" : "Pin", icon: item.pinned ? .pinned : .pin, help: item.pinned ? "Unpin" : "Pin to the top",
-                              on: item.pinned) { model.setPinned(route, !item.pinned) }
-                    .opacity(item.pinned || hovering ? 1 : 0)
+                RowIconButton(pinned ? "Unpin" : "Pin", icon: pinned ? .pinned : .pin, help: pinned ? "Unpin" : "Pin to the top",
+                              on: pinned) { model.setPinned(route, !pinned) }
+                    .opacity(pinned || hovering ? 1 : 0)
                     .frame(width: Metric.rowKey, alignment: .trailing)
             }
         }

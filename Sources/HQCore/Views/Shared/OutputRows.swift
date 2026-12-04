@@ -51,7 +51,7 @@ struct OutputRows: View {
     private func detail(_ route: ModalRoute) -> String {
         switch route {
         case .file(let id): "File · " + (model.file(id).map { model.ago($0.modified) } ?? "")
-        case .artifact(let url): "Artifact · " + (model.artifacts.first { $0.id == url }.map { model.ago($0.published) } ?? "")
+        case .artifact(let url): "Artifact · " + (model.artifactItem(url).map { model.ago($0.published) } ?? "")
         // A PR says where it stands, as on the task's card: "PR · Approved · 2 hours ago" (T-393).
         case .github(let url): githubDetail(url, model.githubItem(url))
         case .web: "Link · opens in the browser"

@@ -224,7 +224,7 @@ struct ClaudeSettings: View {
         Section {
             LabeledContent("Plugin") {
                 HStack(spacing: Space.sm) {
-                    StatusText(ok: model.setup.pluginInstalled && model.setup.pluginCurrent, yes: "Installed",
+                    StatusText(ok: SetupCheck.plugin.ready(model.setup), yes: "Installed",
                                no: model.setup.pluginInstalled ? "Version \(model.setup.pluginVersion ?? "unknown") installed" : "Not installed")
                     Button(model.pluginInstalling ? "Installing…" : model.setup.pluginInstalled ? "Update" : "Install") { model.installPlugin() }
                         .disabled(model.pluginInstalling)
@@ -252,7 +252,7 @@ struct GhosttySettings: View {
         Section {
             LabeledContent("Automation") {
                 HStack(spacing: Space.sm) {
-                    StatusText(ok: model.setup.ghosttyAllowed, yes: "Allowed", no: "Not allowed")
+                    StatusText(ok: SetupCheck.ghostty.ready(model.setup), yes: "Allowed", no: "Not allowed")
                     if model.setup.ghosttyAllowed {
                         Button("Open System Settings…") { model.openAutomationSettings() }
                     } else {
@@ -277,7 +277,7 @@ struct GitHubSettings: View {
             }
             LabeledContent("Account") {
                 HStack(spacing: Space.sm) {
-                    StatusText(ok: model.setup.githubAccount != nil, yes: model.setup.githubAccount ?? "", no: "Signed out")
+                    StatusText(ok: SetupCheck.github.ready(model.setup), yes: model.setup.githubAccount ?? "", no: "Signed out")
                     if model.setup.githubAccount == nil {
                         Button("Copy Command") { Pasteboard.copy("gh auth login") }
                             .help("Copy gh auth login, to run in a terminal")
@@ -468,24 +468,6 @@ struct KeysSettings: View {
             LabeledContent(title) {
                 Text(key).kitType(.key).foregroundStyle(.secondary)
             }
-        }
-    }
-}
-
-/// A status word with a symbol, so color never carries it alone. The word stays primary.
-private struct StatusText: View {
-    let ok: Bool
-    let yes: String
-    let no: String
-
-    var body: some View {
-        HStack(spacing: Space.xs) {
-            (ok ? KitIcon.checkPassed : KitIcon.pending).image
-                .foregroundStyle(ok ? AnyShapeStyle(Ink.success.mark.color) : AnyShapeStyle(.secondary))
-            Text(ok ? yes : no)
-                .foregroundStyle(ok ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                .lineLimit(1)
-                .truncationMode(.middle)
         }
     }
 }

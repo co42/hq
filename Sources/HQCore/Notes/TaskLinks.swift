@@ -70,7 +70,7 @@ extension AppModel {
         case .web(let url):
             // A claude.ai artifact is linked as one, recorded when HQ doesn't know it (T-1029).
             if let artifact = Self.artifactURL(url) {
-                if artifacts.contains(where: { $0.id == artifact }) { link(.artifact(artifact), to: id) } else { importArtifact(artifact, title: "", task: id) }
+                if artifactItem(artifact) != nil { link(.artifact(artifact), to: id) } else { importArtifact(artifact, title: "", task: id) }
             } else if let address = URL(string: url) {
                 link(task: id, url: address)
             }
@@ -108,7 +108,7 @@ extension AppModel {
     func isLinked(_ route: ModalRoute, to id: Int) -> Bool {
         switch route {
         case .file(let name): file(name)?.tasks.contains(id) ?? false
-        case .artifact(let url): artifacts.first { $0.id == url }?.tasks.contains(id) ?? false
+        case .artifact(let url): artifactItem(url)?.tasks.contains(id) ?? false
             || task(id)?.links.contains { Self.artifactURL($0.absoluteString) == url } ?? false
         case .github(let url), .web(let url), .slack(let url): task(id)?.links.contains { $0.absoluteString == url } ?? false
         case .task(let other): task(id)?.related.contains(other) == true
@@ -145,7 +145,7 @@ extension AppModel {
         switch route {
         case .file(let name): return (file(name)?.tasks ?? []).compactMap { task($0) }
         case .artifact(let url):
-            let own = artifacts.first { $0.id == url }?.tasks ?? []
+            let own = artifactItem(url)?.tasks ?? []
             let byLink = tasks.filter { $0.links.contains { Self.artifactURL($0.absoluteString) == url } }.map(\.id)
             return (own + byLink.filter { !own.contains($0) }).compactMap { task($0) }
         case .github(let url): return tasks(linking: url)

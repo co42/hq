@@ -37,7 +37,7 @@ struct ModalHost: View {
                 case .session(let id): if model.session(id) != nil { SessionModal(id: id).id(id) } else { gone }
                 case .file(let id): if let file = model.file(id) { FileModal(file: file).id(id) } else { gone }
                 case .artifact(let url):
-                    if let artifact = model.artifacts.first(where: { $0.id == url }) { ArtifactReader(artifact: artifact).id(url) } else { gone }
+                    if let artifact = model.artifactItem(url) { ArtifactReader(artifact: artifact).id(url) } else { gone }
                 case .github(let url):
                     // One HQ hasn't read from GitHub yet shows its page all the same, never the browser (T-888).
                     if let item = page ?? GitHubItem.unfetched(url) { GitHubModal(item: item, fetched: page != nil).id(url) } else { gone }

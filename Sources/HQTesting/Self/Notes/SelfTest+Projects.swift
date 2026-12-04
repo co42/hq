@@ -33,7 +33,7 @@ extension SelfTest {
               && model.waitingItems.compactMap(\.session).allSatisfy { lookup.session($0) != registry }, "\(all) → \(model.shownSessions.count)")
         check("its PRs, files, artifacts and notifications leave the page and the center",
               (model.reviewRequests + model.ownPullRequests).allSatisfy { lookup.pullRequest($0) != registry }
-              && model.listedFiles.allSatisfy { lookup.file($0) != registry } && model.listedArtifacts.allSatisfy { lookup.artifact($0) != registry }
+              && model.listedFiles.allSatisfy { lookup.output($0) != registry } && model.listedArtifacts.allSatisfy { lookup.output($0) != registry }
               && model.shownNotices.allSatisfy { lookup.notice($0) != registry })
         let routes = QuickOpen.results(model, query: "").map(\.route)
         check("Quick Open finds only what shows", !routes.contains { route in

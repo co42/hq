@@ -23,11 +23,7 @@ struct ArtifactReader: View {
                 LinkToTaskButton(route: .artifact(artifact.id))
                     .buttonStyle(.borderless)
                     .kitType(.callout)
-                let item = model.artifacts.first { $0.id == artifact.id } ?? artifact
-                ItemLabels(project: item.project, tags: item.tags, pinned: item.pinned,
-                           setProject: { model.setArtifactLabels(item.id, project: .some($0)) },
-                           setTags: { model.setArtifactLabels(item.id, tags: $0) },
-                           setPinned: { model.setArtifactLabels(item.id, pinned: $0) })
+                ItemLabels(route: .artifact(artifact.id))
                     .fixedSize()
             }
             .frame(height: Metric.boxRow)
@@ -50,7 +46,7 @@ struct ArtifactActions: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if model.artifacts.contains(where: { $0.id == url }) {
+        if model.artifactItem(url) != nil {
             ReloadButton(page: url.absoluteString)
             RemindMeButton(route: .artifact(url))
             CopyItemButton(route: .artifact(url))

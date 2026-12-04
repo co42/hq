@@ -178,6 +178,21 @@ enum Problem: String, CaseIterable {
     }
 }
 
+/// One thing HQ needs, judged alike in the setup sheet and Settings (DESIGN.md §15).
+enum SetupCheck {
+    case plugin, ghostty, vault, github
+
+    /// The plugin installed at this HQ's version, Ghostty allowed, the vault found, gh signed in.
+    func ready(_ setup: SetupStatus) -> Bool {
+        switch self {
+        case .plugin: setup.pluginInstalled && setup.pluginCurrent
+        case .ghostty: setup.ghosttyAllowed
+        case .vault: setup.vaultPath != nil
+        case .github: setup.githubAccount != nil
+        }
+    }
+}
+
 /// The things HQ needs (DESIGN.md §15).
 struct SetupStatus: Hashable {
     var pluginInstalled = false

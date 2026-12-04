@@ -117,10 +117,10 @@ extension AppModel {
     func cardRoutes(_ card: RowCard) -> [ModalRoute] {
         switch card {
         case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: drawnRows(prStacks(card)).map { .github($0.url) }
-        case .files: listedFiles.map { .file($0.id) }
-        case .archivedFiles: fileLists.away.map { .file($0.id) }
-        case .artifacts: listedArtifacts.map { .artifact($0.id) }
-        case .archivedArtifacts: artifactLists.away.map { .artifact($0.id) }
+        case .files: listedFiles.map(\.route)
+        case .archivedFiles: fileLists.away.map(\.route)
+        case .artifacts: listedArtifacts.map(\.route)
+        case .archivedArtifacts: artifactLists.away.map(\.route)
         }
     }
 

@@ -89,7 +89,7 @@ extension AppModel {
         let artifact = artifacts.remove(at: index)
         leaveModal { $0 == .artifact(url) }
         registerUndo("Remove from HQ") { model in
-            if !model.artifacts.contains(where: { $0.id == url }) { model.artifacts.insert(artifact, at: min(index, model.artifacts.count)) }
+            if model.artifactItem(url) == nil { model.artifacts.insert(artifact, at: min(index, model.artifacts.count)) }
             model.registerUndo("Remove from HQ") { $0.removeArtifact(url) }
         }
     }

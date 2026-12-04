@@ -68,7 +68,7 @@ extension SelfTest {
         }
         // Its own file on a task: one left by another check isn't to be counted on (T-909).
         if let task = model.tasks.first?.id, let file = model.addFile(title: "Menu note", task: task) {
-            let pin = model.listed(.file(file.id)).pinned ? "Unpin" : "Pin"
+            let pin = model.output(.file(file.id))?.pinned == true ? "Unpin" : "Pin"
             menu("a file's menu", OutputMenu(route: .file(file.id)), model, ["Open", "Open in Obsidian", "—", "Link to Task…", pin, "—",
                  "Remind Me…", "Copy", "—", "Delete"])
             menu("a file's chip on its task", LinkMenu(route: .file(file.id), task: task), model, ["Open", "Open in Obsidian", "—",
@@ -78,7 +78,7 @@ extension SelfTest {
             check("a task and a file on it for their menus", false)
         }
         if let artifact = model.artifacts.first {
-            let pin = model.listed(.artifact(artifact.id)).pinned ? "Unpin" : "Pin"
+            let pin = model.output(.artifact(artifact.id))?.pinned == true ? "Unpin" : "Pin"
             menu("an artifact's menu", OutputMenu(route: .artifact(artifact.id)), model, ["Open", "Open in Browser", "—", "Link to Task…", pin,
                  "—", "Remind Me…", "Copy ▸", "—", "Remove from HQ"])
         }
