@@ -204,8 +204,9 @@ extension World {
     /// The world chosen at launch, for code with no model at hand.
     static var current: World { LaunchHooks.world }
 
-    /// SwiftUI's links: a web address goes to its app through the world.
+    /// SwiftUI's links: a task key or a note HQ opens itself, a web address goes to its app through the world.
     static let links = OpenURLAction { url in
+        if let model = AppDelegate.shared?.model, model.openMarkdownLink(url) { return .handled }
         current.open(url)
         return .handled
     }

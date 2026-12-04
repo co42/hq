@@ -62,6 +62,20 @@ extension SelfTest {
             model.deleteFile(file.id)
             model.artifacts.removeAll { $0.id == artifact.id }
         }
+        // A ping's or a reminder's line links T-12 and [[Note]] as a description does, and every link HQ draws opens them
+        // in HQ (T-1150): a reminder's, an expanded table's.
+        let line = MarkdownLine.text("Check T-13 and [[Retry budget plan|the plan]]").text
+        let links = line.runs.compactMap(\.link)
+        check("a ping's and a reminder's line link a task key and a note", links.contains { Markdown.taskID($0) == 13 }
+              && links.contains { Markdown.noteName($0) == "Retry budget plan" } && String(line.characters) == "Check T-13 and the plan",
+              "\(links)")
+        let shown = model.modal
+        if let task = model.tasks.first(where: { $0.status.isOpen }), let url = URL(string: "\(Markdown.taskScheme):\(task.id)") {
+            World.links(url)
+            check("a task key's link opens the task in HQ, from any view", model.modal == .task(task.id), String(describing: model.modal))
+            model.closeModal()
+        }
+        if let shown { model.open(shown) }
         // Remove from HQ takes an artifact off the list; the page stays on claude.ai.
         let elsewhere = ArtifactItem(id: URL(string: "https://claude.ai/artifact/selftest-v3")!, title: "Pitch visuals", session: "s-2",
                                      published: .now, tasks: [])
