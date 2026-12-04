@@ -111,8 +111,6 @@ enum KitIcon: String, CaseIterable {
     case permission = "warning-circle-fill"
     case question = "question-fill"
 
-    var name: String { rawValue }
-
     /// A file's kind tile, a story's filter: the same icon as another case.
     static let fileTile = KitIcon.file
     static let storyFilter = KitIcon.filter

@@ -695,7 +695,7 @@ final class AppModel {
         artifacts = storage?.artifacts() ?? []
         seen = storage?.seen() ?? [:]
         storage?.pruneHistoryRegularly()
-        TaskEditLog.shared.load { [weak self] in self?.fillDoingFromLog() }
+        TaskEditLog.shared.load()
         loadNotices()
         // A test run starts on its own empty preferences (Prefs): zoom 1, nothing folded.
         Zoom.factor = zoom

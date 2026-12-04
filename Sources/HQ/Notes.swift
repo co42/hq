@@ -95,7 +95,6 @@ extension AppModel {
             migrateLabelColors()
             adoptArtifactLinks()
             adoptArchivedArtifactLinks()
-            fillDoingFromLog()
             repairContinuedSessions()
             // A session whose tasks are still in iCloud isn't empty.
             if !vaultLoading { forgetEmptySessions() }

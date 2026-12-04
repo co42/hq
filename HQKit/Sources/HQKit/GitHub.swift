@@ -101,8 +101,6 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
     public var reviewRequested: Bool
     public var mine: Bool
     public var body: String?
-    /// Its first checks, for their names: GitHub sends 30 at most.
-    public var checkRuns: [Check]
     /// All its checks by state, the review checks left out; nil from a cache written before HQ counted them.
     public var checkCount: CheckCount?
     /// Its latest reviews and comments, newest last: what its row counts as new (T-893).
@@ -125,7 +123,7 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
     public init(url: String, kind: Kind, number: Int, repo: String, title: String, author: String, state: State,
                 updatedAt: Date, headBranch: String? = nil, baseBranch: String? = nil, review: Review = .none, reviewers: [String] = [],
                 checks: Checks = .none, lastCommitAt: Date? = nil, myReviewAt: Date? = nil,
-                reviewRequested: Bool = false, mine: Bool = false, body: String? = nil, checkRuns: [Check] = []) {
+                reviewRequested: Bool = false, mine: Bool = false, body: String? = nil) {
         self.url = url
         self.kind = kind
         self.number = number
@@ -144,7 +142,6 @@ public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
         self.reviewRequested = reviewRequested
         self.mine = mine
         self.body = body
-        self.checkRuns = checkRuns
     }
 
     /// Waits for the user's review: requested, open, and not reviewed since the last commit or the last time their review
@@ -308,16 +305,12 @@ public enum GitHubQuery {
 
     static let prFragment = pullRequest("pr", detail: false)
 
-    /// The user's own PRs add the text of reviews and comments, for what's new on their rows (T-893), and the first checks'
-    /// names. One fragment, not two spread together: GitHub charges a connection each time it's asked.
+    /// The user's own PRs add the text of reviews and comments, for what's new on their rows (T-893). One
+    /// fragment, not two spread together: GitHub charges a connection each time it's asked.
     static let detailFragment = pullRequest("detail", detail: true)
 
     static func pullRequest(_ name: String, detail: Bool) -> String {
         let text = detail ? " bodyText" : ""
-        let names = detail ? """
-             nodes {
-                __typename ... on CheckRun { name conclusion status } ... on StatusContext { context state } }
-            """ : ""
         return """
             fragment \(name) on PullRequest {
               url number title isDraft state merged updatedAt body
@@ -327,7 +320,7 @@ public enum GitHubQuery {
               timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 10) { nodes { ... on ReviewRequestedEvent {
                 createdAt requestedReviewer { __typename ... on User { login } } } } }
               commits(last: 1) { nodes { commit { oid committedDate \(reviewStatuses) statusCheckRollup { state contexts(first: 30) {
-                checkRunCountsByState { state count } statusContextCountsByState { state count }\(names) } } } } }
+                checkRunCountsByState { state count } statusContextCountsByState { state count } } } } } }
             }
             """
     }
@@ -437,8 +430,6 @@ public enum GitHubQuery {
         item.headOid = commit?["oid"] as? String
         let rollup = commit?["statusCheckRollup"] as? [String: Any]
         item.checks = checks(rollup?["state"] as? String)
-        let contexts = ((rollup?["contexts"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []
-        item.checkRuns = contexts.compactMap(check)
         guard let connection = rollup?["contexts"] as? [String: Any],
               connection["checkRunCountsByState"] != nil || connection["statusContextCountsByState"] != nil else { return item }
         var count = checkCount(connection)
