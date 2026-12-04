@@ -26,6 +26,8 @@ struct World {
     var open: @MainActor (URL) -> Void
     /// Files shown selected in the Finder.
     var reveal: @MainActor ([URL]) -> Void
+    /// A file moved to the Trash; where it went.
+    var trash: @MainActor (URL) throws -> URL?
     /// Where HQ's window opens, and where it's kept as the user moves it.
     var windowPlace: (restore: @MainActor (NSWindow) -> Void, save: @MainActor (NSWindow) -> Void)
     /// HQ opens at login, or not.
@@ -140,6 +142,11 @@ struct World {
         restart: { AppModel.relaunch() },
         open: { NSWorkspace.shared.open($0) },
         reveal: { NSWorkspace.shared.activateFileViewerSelecting($0) },
+        trash: { url in
+            var result: NSURL?
+            try FileManager.default.trashItem(at: url, resultingItemURL: &result)
+            return result as URL?
+        },
         windowPlace: (restore: { _ = WindowFrame.restore($0) }, save: { WindowFrame.save($0) }),
         loginItem: { on in
             if on {
