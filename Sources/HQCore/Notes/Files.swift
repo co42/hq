@@ -57,6 +57,14 @@ extension AppModel {
         id.flatMap { id in files.first { $0.id == id } }
     }
 
+    /// The artifact at an address, from an index built once per change to the list.
+    func artifactItem(_ url: URL?) -> ArtifactItem? {
+        guard let url else { return nil }
+        let artifacts = artifacts
+        if artifactIndex == nil { artifactIndex = Dictionary(artifacts.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }) }
+        return artifactIndex?[url].map { artifacts[$0] }
+    }
+
     /// A file by its path under hq/files, its full path, or its name (with or without `.md`).
     func file(ref: String) -> FileItem? {
         var name = ref.hasPrefix("hq/files/") ? String(ref.dropFirst(9)) : ref
@@ -236,27 +244,15 @@ extension AppModel {
         artifact.project = project(ofTask: task)
         artifacts.append(artifact)
         adoptArtifactLinks(only: [url])
-        return artifacts.first { $0.id == url } ?? artifact
+        return artifactItem(url) ?? artifact
     }
 
-    /// What a file's or an artifact's row shows.
-    struct ListedItem {
-        var project: String?
-        var tags: [String] = []
-        var pinned = false
-        var date = Date.distantPast
-    }
-
-    func listed(_ route: ModalRoute) -> ListedItem {
+    /// A file or an artifact, by its route.
+    func output(_ route: ModalRoute) -> (any PageOutput)? {
         switch route {
-        case .file(let id):
-            guard let file = file(id) else { return ListedItem() }
-            return ListedItem(project: file.project, tags: file.tags, pinned: file.pinned, date: file.modified)
-        case .artifact(let url):
-            guard let artifact = artifacts.first(where: { $0.id == url }) else { return ListedItem() }
-            return ListedItem(project: artifact.project, tags: artifact.tags, pinned: artifact.pinned, date: artifact.published)
-        default:
-            return ListedItem()
+        case .file(let id): file(id)
+        case .artifact(let url): artifactItem(url)
+        default: nil
         }
     }
 
@@ -265,21 +261,17 @@ extension AppModel {
 
     var listedArtifacts: [ArtifactItem] { artifactLists.kept }
 
-    /// A card's files, the searches and Pinned Only applied: those it lists, and those put away, which its foot shows (T-1040).
-    var fileLists: (kept: [FileItem], away: [FileItem]) {
-        let away = putAway
-        let items = inShownProjects(files) { $0.file($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
-            && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) }
-            .sorted { ($0.pinned ? 1 : 0, $0.modified) > ($1.pinned ? 1 : 0, $1.modified) }
-        return (items.filter { !away($0.tasks, $0.pinned) }, items.filter { away($0.tasks, $0.pinned) })
-    }
+    var fileLists: (kept: [FileItem], away: [FileItem]) { lists(files) }
 
-    var artifactLists: (kept: [ArtifactItem], away: [ArtifactItem]) {
+    var artifactLists: (kept: [ArtifactItem], away: [ArtifactItem]) { lists(artifacts) }
+
+    /// A card's items, the searches and Pinned Only applied: those it lists, and those put away, which its foot shows (T-1040).
+    func lists<Item: PageOutput>(_ items: [Item]) -> (kept: [Item], away: [Item]) {
         let away = putAway
-        let items = inShownProjects(artifacts) { $0.artifact($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
+        let shown = inShownProjects(items) { $0.output($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
             && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) }
-            .sorted { ($0.pinned ? 1 : 0, $0.published) > ($1.pinned ? 1 : 0, $1.published) }
-        return (items.filter { !away($0.tasks, $0.pinned) }, items.filter { away($0.tasks, $0.pinned) })
+            .sorted { ($0.pinned ? 1 : 0, $0.changed) > ($1.pinned ? 1 : 0, $1.changed) }
+        return (shown.filter { !away($0.tasks, $0.pinned) }, shown.filter { away($0.tasks, $0.pinned) })
     }
 
     /// Put away (T-776): a file or an artifact whose tasks have all left the list, archived or deleted, leaves the card's
@@ -303,6 +295,14 @@ extension AppModel {
         switch route {
         case .file(let id): setFileLabels(id, pinned: pinned)
         case .artifact(let url): setArtifactLabels(url, pinned: pinned)
+        default: break
+        }
+    }
+
+    func setTags(of route: ModalRoute, _ tags: [String]) {
+        switch route {
+        case .file(let id): setFileLabels(id, tags: tags)
+        case .artifact(let url): setArtifactLabels(url, tags: tags)
         default: break
         }
     }

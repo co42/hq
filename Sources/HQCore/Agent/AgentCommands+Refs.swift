@@ -39,7 +39,7 @@ extension AgentCommands {
     static func item(_ ref: String, _ model: AppModel) throws -> ModalRoute {
         if ref.uppercased().hasPrefix("T-"), TaskItem.key(ref) != nil { return .task(try task(ref, model).id) }
         if let artifact = model.artifacts.first(where: { $0.id.absoluteString == ref }) ?? AppModel.artifactURL(ref).flatMap({ url in
-            model.artifacts.first { $0.id == url }
+            model.artifactItem(url)
         }) {
             return .artifact(artifact.id)
         }

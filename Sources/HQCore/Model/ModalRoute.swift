@@ -40,7 +40,7 @@ extension AppModel {
     func maker(of route: ModalRoute) -> SessionItem? {
         switch route {
         case .file(let id): session(file(id)?.sessions.last)
-        case .artifact(let url): session(artifacts.first { $0.id == url }?.session)
+        case .artifact(let url): session(artifactItem(url)?.session)
         case .github(let url): githubItem(url).flatMap { sessions(onPullRequest: $0).first }
         default: nil
         }
@@ -52,7 +52,7 @@ extension AppModel {
         case .task(let id): task(id)?.title ?? "T-\(id)"
         case .session(let id): session(id)?.name ?? "Session"
         case .file(let id): file(id)?.title ?? id
-        case .artifact(let url): artifacts.first { $0.id == url }?.title ?? url.lastPathComponent
+        case .artifact(let url): artifactItem(url)?.title ?? url.lastPathComponent
         case .github(let url): githubItem(url).map { "#\($0.number) \($0.title)" } ?? ItemLine.github(url)?.key ?? url
         case .web(let url): Self.webName(url)
         case .slack(let url): slackMessages[url]?.title ?? (SlackLink(url)?.ts == nil ? "Slack channel" : "Slack message")

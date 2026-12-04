@@ -275,8 +275,6 @@ nonisolated struct FileItem: Identifiable, Hashable, Sendable {
     var pinned = false
     /// The note on disk; nil for sample data.
     var path: String?
-
-    var searchText: String { "\(title) \(tags.map { "#\($0)" }.joined(separator: " ")) \(project ?? "")" }
 }
 
 extension FileItem: Editable {
@@ -297,11 +295,36 @@ nonisolated struct ArtifactItem: Identifiable, Hashable, Sendable {
     var project: String?
     var tags: [String] = []
     var pinned = false
-
-    var searchText: String { "\(title) \(tags.map { "#\($0)" }.joined(separator: " ")) \(project ?? "")" }
 }
 
 extension ArtifactItem: Codable {}
+
+/// A file or an artifact: what the Files card lists, sorts, labels and puts away.
+nonisolated protocol PageOutput {
+    var title: String { get }
+    var tasks: [Int] { get }
+    var project: String? { get }
+    var tags: [String] { get }
+    var pinned: Bool { get }
+    /// When it last changed: a note's edit, an artifact's publishing.
+    var changed: Date { get }
+    /// Its window.
+    var route: ModalRoute { get }
+}
+
+extension PageOutput {
+    var searchText: String { "\(title) \(tags.map { "#\($0)" }.joined(separator: " ")) \(project ?? "")" }
+}
+
+extension FileItem: PageOutput {
+    var changed: Date { modified }
+    var route: ModalRoute { .file(id) }
+}
+
+extension ArtifactItem: PageOutput {
+    var changed: Date { published }
+    var route: ModalRoute { .artifact(id) }
+}
 
 extension ArtifactItem: Editable {
     static var editFields: [ItemField<ArtifactItem>] {

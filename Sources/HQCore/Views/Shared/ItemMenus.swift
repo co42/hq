@@ -458,7 +458,7 @@ struct OutputMenu: View {
 
     var body: some View {
         ContextReader { context in
-            let pinned = model.listed(route).pinned
+            let pinned = model.output(route)?.pinned ?? false
             OpenItems(route: route, own: context.inOwnWindow(route))
             Divider()
             Button("Link to Task…") { context.pick(.linkToTask(route)) }

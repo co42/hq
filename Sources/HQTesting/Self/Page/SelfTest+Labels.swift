@@ -79,6 +79,16 @@ extension SelfTest {
                   && !model.listedFiles.contains { $0.id == old.id }, model.listedFiles.map { "\($0.title) pinned \($0.pinned)" }.joined(separator: ", "))
             model.pinnedOnly = false
         }
+        // An artifact found by its address follows every change to the list: an insert before it, a label, its removal.
+        let url = URL(string: "https://claude.ai/artifact/selftest-index")!
+        model.importArtifact(url, title: "Indexed page")
+        model.artifacts.insert(ArtifactItem(id: URL(string: "https://claude.ai/artifact/selftest-first")!, title: "First", published: .now), at: 0)
+        model.setTags(of: .artifact(url), ["indexed"])
+        let found = model.artifactItem(url)
+        model.removeArtifact(url)
+        model.artifacts.removeAll { $0.id.absoluteString.hasSuffix("selftest-first") }
+        check("an artifact's lookup follows the list: moved, labeled, removed", found?.title == "Indexed page" && found?.tags == ["indexed"]
+              && model.artifactItem(url) == nil, "\(String(describing: found))")
         model.deleteTasks([task.id])
     }
 }

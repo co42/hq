@@ -89,10 +89,10 @@ enum QuickOpen {
         for item in model.github?.items ?? [] where shows(lookup.pullRequest(item)) {
             add(.github(item.url), .pullRequests, item.title, match: "\(item.reference) \(item.title)")
         }
-        for file in model.files.sorted(by: { $0.modified > $1.modified }) where shows(lookup.file(file)) {
+        for file in model.files.sorted(by: { $0.modified > $1.modified }) where shows(lookup.output(file)) {
             add(.file(file.id), .files, file.title)
         }
-        for artifact in model.artifacts.sorted(by: { $0.published > $1.published }) where shows(lookup.artifact(artifact)) {
+        for artifact in model.artifacts.sorted(by: { $0.published > $1.published }) where shows(lookup.output(artifact)) {
             add(.artifact(artifact.id), .artifacts, artifact.title)
         }
         let kinds = QuickOpenResult.Kind.allCases.filter { $0 != .archive }

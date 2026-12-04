@@ -373,7 +373,7 @@ struct ImportArtifactForm: View {
                             .uiTestAnchor("import-link")
                         if !link.isEmpty, url == nil {
                             Text("Not a claude.ai artifact link.").kitType(.meta).foregroundStyle(Ink.danger.text)
-                        } else if let url, model.artifacts.contains(where: { $0.id == url }) {
+                        } else if let url, model.artifactItem(url) != nil {
                             Text("Already in HQ: importing renames it.").kitType(.meta).foregroundStyle(.secondary)
                         }
                     }
@@ -399,7 +399,7 @@ struct ImportArtifactForm: View {
         let copied = await Self.copiedLink()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard link.isEmpty, let url = AppModel.artifactURL(copied) else { return }
         link = copied
-        title = model.artifacts.first { $0.id == url }?.title ?? ""
+        title = model.artifactItem(url)?.title ?? ""
         focus = .title
     }
 
