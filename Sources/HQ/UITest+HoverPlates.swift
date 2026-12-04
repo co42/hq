@@ -34,7 +34,7 @@ extension UITest {
     static func hoverPlates(_ model: AppModel, _ ui: Driver) async {
         // The section bar shows only in a window that has room for it.
         let ran = await ui.atLeast(width: Metric.sectionBarWindow) { await hoverPlatesShown(model, ui) }
-        if !ran { await check("a screen with room for the section bar", false, "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
+        if !ran { fail("a screen with room for the section bar", "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
     }
 
     private static func hoverPlatesShown(_ model: AppModel, _ ui: Driver) async {
@@ -89,7 +89,7 @@ extension UITest {
             await check("a task card looks the same with the pointer on it, outside its controls", wasHovered && before != nil && before == hovered,
                         "hovered \(wasHovered), steady at rest \(steady), \(before == nil ? "no image" : "the card changed")")
         } else {
-            await check("a point on the card that no control takes", false)
+            fail("a point on the card that no control takes")
         }
 
         model.notices.removeAll { $0.id == page.reminder.id }
@@ -102,7 +102,7 @@ extension UITest {
     static func pointerPlates(_ model: AppModel, _ ui: Driver) async {
         await ui.withRealMouse("the real pointer over each control") { mouse in
             let ran = await ui.atLeast(width: Metric.sectionBarWindow) { await pointerPlatesShown(model, ui, mouse) }
-            if !ran { await check("a screen with room for the section bar", false, "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
+            if !ran { fail("a screen with room for the section bar", "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
         }
     }
 
@@ -137,14 +137,14 @@ extension UITest {
     /// A story with every control a card can have, on the page, and the kinds to point at.
     private static func platePage(_ model: AppModel, _ ui: Driver) async -> PlatePage? {
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else {
-            await check("the outline is on the page", false)
+            fail("the outline is on the page")
             return nil
         }
         model.folded = []
         guard let story = model.addTask(status: .doing, title: "Plates story", body: "Its description.", project: "Registry"),
               model.addSubtask(to: story.id, title: "Plates subtask") != nil,
               let blocker = model.addTask(status: .todo, title: "Plates blocker") else {
-            await check("tasks for the plates", false)
+            fail("tasks for the plates")
             return nil
         }
         model.addLink(story.id, .blockedBy, blocker.id)

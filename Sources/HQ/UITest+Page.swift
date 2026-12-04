@@ -49,7 +49,7 @@ extension UITest {
     /// shows there; the toolbar's glass draws over the same band throughout (T-980).
     static func headerHandOvers(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.find(TaskOutlineView.self), let scroll = outline.enclosingScrollView, let document = scroll.documentView else {
-            return await check("the page scrolls", false)
+            return fail("the page scrolls")
         }
         let order = model.sectionOrder
         defer {
@@ -73,14 +73,14 @@ extension UITest {
             for (from, to) in zip(sections, sections.dropFirst()) where sections == PageSection.allCases || to == .sessions {
                 let name = "\(from.rawValue)'s pinned header handing over to \(to.rawValue)'s shows nothing scrolled past over them"
                 // Its top a point before it meets the pinned header, then up a point at a time until it's pinned.
-                guard let top = ui.anchorFrame("page-section:\(to.rawValue)")?.maxY else { await check(name, false, "no section"); continue }
+                guard let top = ui.anchorFrame("page-section:\(to.rawValue)")?.maxY else { fail(name, "no section"); continue }
                 move(by: line - header - 1 - top)
                 await Driver.holdStill(1, drawn: true)
                 // Who waits breathes on its own glass in the toolbar: left out.
                 let faces = ui.anchorFrame("waiting").map { CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height).insetBy(dx: -2, dy: -2) }
                 guard !UITest.skipHidden(name) else { continue }
                 guard let capture = await Snapshot.Strip(ui.window, strip), let base = await capture.pixels(except: faces) else {
-                    if !UITest.skipHidden(name) { await check(name, false, "no capture: \(Snapshot.whyNoCapture(ui.window))") }
+                    if !UITest.skipHidden(name) { fail(name, "no capture: \(Snapshot.whyNoCapture(ui.window))") }
                     continue
                 }
                 var worst = (count: 0, at: 0, pixels: base), missed = 0
@@ -825,7 +825,7 @@ extension UITest {
             let above = pixel(image, x: 4, y: foot - 4), below = pixel(image, x: 4, y: foot + 4)
             await check(footName, above.count == 3 && below.count == 3 && zip(above, below).allSatisfy { abs($0 - $1) <= 4 }, "above \(above), below \(below)")
         } else {
-            await check("the window captures for the toolbar's foot", false, "no capture: \(Snapshot.whyNoCapture(ui.window))")
+            fail("the window captures for the toolbar's foot", "no capture: \(Snapshot.whyNoCapture(ui.window))")
         }
 
         // AppKit cards (the task list's) follow the switches without a reload.

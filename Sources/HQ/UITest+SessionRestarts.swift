@@ -128,7 +128,7 @@ extension UITest {
     /// Sessions open when HQ quit and gone at launch (T-505): Closed Sessions offers them at its top, Reopen All and Dismiss.
     static func reopenSessions(_ model: AppModel, _ ui: Driver) async {
         let closed = Array(model.closedSessions.prefix(2))
-        guard closed.count == 2 else { return await check("two closed sessions in the seed", false) }
+        guard closed.count == 2 else { return fail("two closed sessions in the seed") }
         model.reopenOffer = ReopenOffer(ids: closed.map(\.id), at: .now)
         model.open(.closedSessions)
         await ui.settle(0.4)
