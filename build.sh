@@ -5,7 +5,6 @@
 #
 # Usage: ./build.sh            release build, install
 #        ./build.sh --debug    debug build, install
-#        ./build.sh --open     install, then quit the running copy and open the new one
 #        ./build.sh --dev      install the test copy only (tools/*.sh use it); combine with --debug
 #        ./build.sh --force "why"   install a tree tools/check.sh --release hasn't passed, and say why
 set -euo pipefail
@@ -42,12 +41,12 @@ if [[ " $* " != *" --dev "* ]]; then
   fi
 fi
 build=(swift build -c $config --package-path "$here")
-# A test copy's build yields the CPU to your apps (nice 10): as fast on a free machine (T-1037).
+# A test copy's build yields the CPU to your apps (nice 10): as fast on a free machine.
 [[ " $* " == *" --dev "* ]] && build=(nice -n 10 $build)
 # The release test copy compiles file by file, in parallel: 60 s cold against 180 s for one whole module. Your HQ keeps
 # the whole-module build. SwiftPM passes no -incremental in release, so a one-line edit recompiled every file (30 s):
-# with it, 5 s (T-1037). Only SwiftPM's native build system builds file by file, and it warns it's deprecated: that one
-# warning is left out.
+# with it, 5 s. Only SwiftPM's native build system builds file by file (Swift Build 6.4 fails on
+# -no-whole-module-optimization), and it warns it's deprecated: that one warning is left out.
 if [[ " $* " == *" --dev "* && $config == release ]]; then
   scratch="${HQ_BUILD_DIR:-$HOME/Library/Developer/$name/gate-build}"
   build+=(--build-system native -Xswiftc -no-whole-module-optimization -Xswiftc -incremental)
@@ -159,9 +158,3 @@ ln -sf "$app/Contents/MacOS/$name" "$HOME/.local/bin/hq"
 # Its installer updates or reinstalls it as Setup › Install does, and says which (tools/install-plugin.sh).
 "$app/Contents/Resources/Plugin/install.sh" "$app/Contents/Resources/Plugin" 2>&1 | grep -E "^hq plugin .*: .* it$" \
   || [[ ${pipestatus[1]} == 0 ]] || echo "the plugin install failed: run tools/install-plugin.sh"
-
-if [[ " $* " == *" --open "* ]]; then
-  osascript -e "quit app \"$name\"" 2>/dev/null || true
-  sleep 0.5
-  open "$app"
-fi

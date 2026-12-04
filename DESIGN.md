@@ -828,3 +828,4 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | `tools/grid-lint.sh` | tools/lint.pl grid |
 | `tools/perf-lint.sh` | tools/lint.pl perf |
 | `tools/io-lint.sh` | tools/lint.pl io |
+| `build.sh --open` | nothing: the user restarts HQ (CLAUDE.md) |
