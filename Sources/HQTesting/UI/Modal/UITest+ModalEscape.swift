@@ -75,5 +75,17 @@ extension UITest {
                     "\(selected()) \(state())")
         await ui.key(.escape)
         await check("Escape with nothing edited or selected closes the window", model.modal == nil, state())
+
+        // Start a Session pushed over the task's window: Escape and Cancel go back to it (T-1066).
+        await open()
+        model.beginStart(task: task.id, push: true)
+        await ui.until(2) { model.modal == .start && ui.sheetIsTyping }
+        await ui.key(.escape)
+        await check("Escape in Start a Session over a task's window goes back to it", model.modal == .task(task.id), state(), within: 2)
+        model.beginStart(task: task.id, push: true)
+        await ui.until(2) { model.modal == .start }
+        await ui.click(ui.anchor("start-button-cancel"), inSheet: true)
+        await check("Cancel in Start a Session over a task's window goes back to it", model.modal == .task(task.id), state(), within: 2)
+        await ui.closeModal()
     }
 }

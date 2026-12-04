@@ -17,6 +17,13 @@ struct FormLabel: View {
     }
 }
 
+extension Grid {
+    /// A form's rows, each its label on the left.
+    static func form(@ViewBuilder _ content: () -> Content) -> Grid {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.lg, verticalSpacing: Space.md, content: content)
+    }
+}
+
 /// A form's layout: its fields scroll when the window is too short for them, its buttons stay at its foot (T-564).
 struct FormLayout<Fields: View, Buttons: View>: View {
     var padding = Space.xl
@@ -44,6 +51,7 @@ struct FormButtons: View {
     let title: String
     let ready: Bool
     let anchor: String
+    var help: String?
     let add: () -> Void
     @Environment(AppModel.self) private var model
 
@@ -57,6 +65,7 @@ struct FormButtons: View {
                 .mainButton()
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!ready)
+                .help(help ?? "")
                 // Its anchor only while it's on: a test's click waits for it, as a user waits for the button to light (T-515).
                 .uiTestAnchor(ready ? anchor : "\(anchor)-off")
         }
@@ -168,7 +177,7 @@ struct NewTaskForm: View {
 
     var body: some View {
         FormLayout {
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.lg, verticalSpacing: Space.md) {
+            Grid.form {
                 GridRow {
                     FormLabel("Task")
                     HashtagTitleField(text: $title, placeholder: "Retry budget for blob uploads", model: model, submit: add, cancel: { model.back() })
@@ -246,7 +255,6 @@ struct NewReminderForm: View {
     let about: ModalRoute?
     @State private var text = ""
     @State private var due = ReminderTime.date(.tomorrow)
-    @State private var picking = false
     @State private var links: [ModalRoute]
     @State private var words = DraftWords()
     @FocusState private var typing: Bool
@@ -267,7 +275,7 @@ struct NewReminderForm: View {
 
     var body: some View {
         FormLayout {
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.lg, verticalSpacing: Space.md) {
+            Grid.form {
                 GridRow {
                     FormLabel("Remind me to")
                     TextField(subject.map { model.title(of: $0) } ?? "Call noor about the GPU quota", text: $text)
@@ -282,17 +290,10 @@ struct NewReminderForm: View {
                 }
                 GridRow {
                     FormLabel("When")
-                    Button { picking = true } label: { Label(ReminderTime.describe(due, now: model.now), icon: .later) }
-                        .fixedSize()
-                        .help("When it comes back")
-                        .popover(isPresented: $picking, arrowEdge: .bottom) {
-                            WhenPicker(now: model.now, current: due) { date in
-                                due = date
-                                picking = false
-                                typing = true
-                            }
-                        }
-                        .uiTestAnchor("new-reminder-when")
+                    WhenButton(date: due, now: model.now, help: "When it comes back", anchor: "new-reminder-when") { date in
+                        due = date
+                        typing = true
+                    }
                 }
             }
         } buttons: {
@@ -323,7 +324,7 @@ struct NewFileForm: View {
 
     var body: some View {
         FormLayout {
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.lg, verticalSpacing: Space.md) {
+            Grid.form {
                 GridRow {
                     FormLabel("Title")
                     TextField("Jobs network", text: $title)
@@ -361,7 +362,7 @@ struct ImportArtifactForm: View {
 
     var body: some View {
         FormLayout {
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.lg, verticalSpacing: Space.md) {
+            Grid.form {
                 GridRow {
                     FormLabel("Link")
                     VStack(alignment: .leading, spacing: Space.xs) {
