@@ -264,7 +264,7 @@ private struct RoleDetail: View {
                                                      model.editorCaret = point
                                                      model.beginRoleEdit(.text)
                                                  },
-                                                 commit: { model.finishRoleEdit() }, cancel: { model.finishRoleEdit() }),
+                                                 done: { model.finishRoleEdit() }),
                         anchors: MarkdownAnchors(text: "role-text", editor: "role-editor"))
     }
 
