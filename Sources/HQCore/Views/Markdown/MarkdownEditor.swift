@@ -105,9 +105,9 @@ struct MarkdownEditor: NSViewRepresentable {
             parent.text = editor.string
             typing = false
             restyle(editor)
-            // `[[` or a word's `T-` just typed: the list of what it can be shows (T-368 item 6).
+            // `[[` or a word's `T-` just typed: the list of what it can be shows once the edit is done (T-368 item 6).
             if parent.completions != nil, let editor = editor as? EditorTextView, editor.justOpenedCompletion {
-                DispatchQueue.main.async { editor.complete(nil) }
+                editor.perform(#selector(EditorTextView.openCompletions), with: nil, afterDelay: 0)
             }
         }
 
@@ -438,6 +438,13 @@ struct MarkdownEditor: NSViewRepresentable {
         }
 
         override var rangeForUserCompletion: NSRange { completionContext()?.1 ?? super.rangeForUserCompletion }
+
+        /// AppKit's list, while the user can answer it: its own event loop waits for their keys. From the run loop, never
+        /// a main-queue block, so HQ's main queue keeps running while it shows.
+        @objc func openCompletions() {
+            guard completionContext() != nil, let window, window.isKeyWindow, window.firstResponder === self else { return }
+            complete(nil)
+        }
 
         /// A task's row puts its key in, a note's its name and the closing `]]`; Escape puts back what was typed.
         override func insertCompletion(_ word: String, forPartialWordRange charRange: NSRange, movement: Int, isFinal flag: Bool) {

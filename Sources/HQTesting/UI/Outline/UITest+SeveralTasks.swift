@@ -162,8 +162,12 @@ extension UITest {
         let start = outline.convert(NSPoint(x: card.minX + card.width * 0.75, y: card.midY), to: nil)
         func event(_ type: NSEvent.EventType, _ dy: CGFloat) -> NSEvent? { ui.mouseEvent(type, at: NSPoint(x: start.x, y: start.y - dy)) }
         var began: [Int] = []
-        OutlineCoordinator.dragStarted = { began = $0 }
-        defer { OutlineCoordinator.dragStarted = nil }
+        // A drag session waits for a real mouse-up, holding every app's keys: a background copy's tracking starts none.
+        if Store.background { OutlineCoordinator.dragHeard = { began.append($0) } } else { OutlineCoordinator.dragStarted = { began = $0 } }
+        defer {
+            OutlineCoordinator.dragStarted = nil
+            OutlineCoordinator.dragHeard = nil
+        }
         // AppKit's tracking reads the moves from the queue, then starts its drag session with the selected rows.
         for dy in stride(from: CGFloat(4), through: 40, by: 6) { if let move = event(.leftMouseDragged, dy) { NSApp.postEvent(move, atStart: false) } }
         if let up = event(.leftMouseUp, 40) { NSApp.postEvent(up, atStart: false) }

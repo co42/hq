@@ -7,6 +7,11 @@ extension OutlineCoordinator {
 
     func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
         guard let id = (item as? OutlineNode)?.task, let task = model.task(id) else { return nil }
+        // A background test copy hears which tasks AppKit's tracking drags, and no session starts: one holds every app's keys.
+        if let heard = Self.dragHeard {
+            heard(id)
+            return nil
+        }
         // Never while its title is being edited: the field editor keeps its text drags.
         if (outlineView.window?.firstResponder as? NSTextView)?.editedTitle?.task == id { return nil }
         // The whole card drags (2026-11-10): between cards it moves, onto a task the drop menu asks, onto a session card it
@@ -35,6 +40,8 @@ extension OutlineCoordinator {
     func dragBegan(_ ids: [Int]) { dragged = ids }
     /// The UI test hears AppKit start a drag, with its tasks.
     static var dragStarted: (([Int]) -> Void)?
+    /// The UI test hears each task AppKit's tracking would drag, instead of a drag.
+    static var dragHeard: ((Int) -> Void)?
 
     /// A change, a slide or a drag holds the row views AppKit no longer tracks: they go once it ends.
     var holdsRowViews: Bool { changingRows || sliding > 0 || landingWatch != nil || !dragged.isEmpty }
