@@ -37,32 +37,27 @@ struct CopyableValue: View {
     let value: String
 
     var body: some View {
-        HStack(spacing: Space.sm) {
-            Text(label)
-                .kitType(.callout)
-                .foregroundStyle(.secondary)
-                .frame(width: Metric.propertyLabel + Space.lg, alignment: .leading)
+        PropertyRow(label: label) {
             Text(value)
                 .kitType(.key)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
                 .help(value)
-            Spacer(minLength: Space.sm)
+        } accessory: {
             Button("Copy \(label)", icon: .copy, size: Metric.iconRow) { Pasteboard.copy(value) }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .help("Copy the \(label.lowercased())")
         }
-        .padding(.horizontal, Space.md)
-        .frame(minHeight: Metric.boxRow)
     }
 }
 
-/// A detail whose value acts, in the label column of `CopyableValue`: a session's role, who started it.
-struct DetailRow<Value: View>: View {
+/// A label in its column, then the value, then what acts on it at the trailing edge: a session's details.
+struct PropertyRow<Value: View, Accessory: View>: View {
     let label: String
     @ViewBuilder let value: Value
+    @ViewBuilder var accessory: Accessory
 
     var body: some View {
         HStack(spacing: Space.sm) {
@@ -72,8 +67,15 @@ struct DetailRow<Value: View>: View {
                 .frame(width: Metric.propertyLabel + Space.lg, alignment: .leading)
             value
             Spacer(minLength: Space.sm)
+            accessory
         }
         .padding(.horizontal, Space.md)
         .frame(minHeight: Metric.boxRow)
+    }
+}
+
+extension PropertyRow where Accessory == EmptyView {
+    init(label: String, @ViewBuilder value: () -> Value) {
+        self.init(label: label, value: value, accessory: { EmptyView() })
     }
 }

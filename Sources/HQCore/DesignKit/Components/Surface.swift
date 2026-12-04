@@ -78,7 +78,7 @@ private struct SurfaceBody: View {
                 shape.inset(by: 1).strokeBorder(LinearGradient(stops: [
                     .init(color: Ink.rim.color.opacity(min(1, 0.8 * lit)), location: 0),
                     .init(color: Ink.rim.color.opacity(0), location: 0.3),
-                ], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                ], startPoint: .top, endPoint: .bottom), lineWidth: Metric.hairline)
             }
             if let glow {
                 if let light { shape.fill(Self.lit(glow, light, reach: 0.8)) } else { shape.fill(glow.opacity(Recipe.wash)) }

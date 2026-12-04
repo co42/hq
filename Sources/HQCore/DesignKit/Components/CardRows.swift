@@ -110,8 +110,7 @@ struct RowIconButton: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-            .frame(width: Metric.rowAction, height: Metric.rowAction)
-            .hoverPlate(.chip)
+            .rowAction()
             .help(help)
     }
 }

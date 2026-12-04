@@ -472,10 +472,12 @@ struct OutputMenu: View {
     }
 }
 
-/// A task's link, on its chip and its row in the task's window: open it, its own actions, unlink it, delete it.
+/// A task's link, on its chip and its row in the task's window, and a session's output in its window: open it, its own actions,
+/// unlink it from the task, delete it.
 struct LinkMenu: View {
     let route: ModalRoute
-    let task: Int
+    /// The task it is on; nil in a session window, where nothing unlinks.
+    var task: Int?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -490,9 +492,9 @@ struct LinkMenu: View {
         Divider()
         if output { Button("Remind Me…") { model.beginReminder(about: route) } }
         CopyMenu(route: route)
-        let linked = model.isLinked(route, to: task)
+        let linked = task.map { model.isLinked(route, to: $0) } ?? false
         if linked || route.removable { Divider() }
-        if linked { Button("Unlink from \(model.task(task)?.key ?? "the Task")") { model.unlink(route, from: task) } }
+        if linked, let task { Button("Unlink from \(model.task(task)?.key ?? "the Task")") { model.unlink(route, from: task) } }
         RemoveItem(route: route)
     }
 }

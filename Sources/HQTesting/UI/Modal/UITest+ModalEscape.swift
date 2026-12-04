@@ -61,6 +61,15 @@ extension UITest {
 
         // A subtask's title: Escape keeps it and selects its row; again, unselects it; again, closes the window.
         await open()
+        // The window's own title first: Escape ends the edit, what's typed kept; again, closes the window (T-1066).
+        await ui.click(ui.anchor("modal-title"), inSheet: true)
+        await ui.until(2) { ui.sheetIsTyping }
+        (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText(" now", replacementRange: NSRange(location: 11, length: 0))
+        await ui.key(.escape)
+        await ui.settle(0.3)
+        await check("Escape in a task window's title ends the edit, the title kept, the window kept", model.modal == .task(task.id) && !ui.sheetIsTyping
+                    && model.task(task.id)?.title == "Escape here now", "\(model.task(task.id)?.title ?? "") \(state())")
+        await open()
         guard let scoped = OutlineCoordinator.scoped(task.id), let inner = ui.inSheet(TaskOutlineView.self) else { return fail("the window's subtasks") }
         func selected() -> [Int] { inner.selectedRowIndexes.compactMap { inner.coordinator?.task(atRow: $0) } }
         scoped.beginEditing(sub.id)

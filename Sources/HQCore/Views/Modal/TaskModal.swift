@@ -10,28 +10,33 @@ struct TaskModal: View {
     /// The subtasks' outline's width: the window's column.
     @State private var outlineWidth: CGFloat = 0
     @FocusState private var titleFocused: Bool
+    /// Escape in the title, which HQ's key handling takes before the header's Close.
+    @State private var titleEscape = UUID()
 
     var body: some View {
         if let task = model.task(id) {
             // The top as Things and Linear draw it (2026-11-11): the status glyph at the title's left, its project and tags on
             // one line, then what blocks it (T-760); then the groups by use, each one's action at the end of its label line.
             ModalPage {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    placeLine(task)
-                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                        StatusButton(id: id, status: task.status)
-                        TextField("New task", text: $title, axis: .vertical) // lint: ok a title wraps; it is not markdown
-                            .textFieldStyle(.plain)
-                            .kitType(.pageTitle)
-                            .lineLimit(1...4)
-                            .focused($titleFocused)
-                            .onSubmit { commitTitle() }
-                            .onChange(of: titleFocused) { if titleFocused { titleBase = title } else { commitTitle() } }
-                            .onAppear { title = task.title }
-                            .onChange(of: task.title) { if !titleFocused { title = task.title } }
-                            .oneLine($title)
-                            .uiTestAnchor("modal-title")
-                    }
+                TaskPageTop(key: task.key, parent: model.task(task.parent).map { parent in
+                    TaskPageTop.Parent(key: parent.key, title: parent.title) { model.open(.task(parent.id), push: true) }
+                }) {
+                    StatusButton(id: id, status: task.status)
+                } title: {
+                    TextField("New task", text: $title, axis: .vertical) // lint: ok a title wraps; it is not markdown
+                        .textFieldStyle(.plain)
+                        .kitType(.pageTitle)
+                        .lineLimit(1...4)
+                        .focused($titleFocused)
+                        .onSubmit { commitTitle() }
+                        .onChange(of: titleFocused) { if titleFocused { titleBase = title } else { commitTitle() } }
+                        .onAppear { title = task.title }
+                        .onChange(of: task.title) { if !titleFocused { title = task.title } }
+                        .oneLine($title)
+                        // Escape ends the edit, the title kept, as a subtask's does; again, it closes the window.
+                        .escapeDrops(titleEscape, while: titleFocused) { titleFocused = false }
+                        .preference(key: OwnsEscape.self, value: titleFocused)
+                        .uiTestAnchor("modal-title")
                 }
                 // A story's progress, as on its header.
                 if !model.taskTree.children(of: id).isEmpty { StoryProgress(tally: model.taskFlow.tally(of: id)).frame(height: Metric.storyLine) }
@@ -53,25 +58,6 @@ struct TaskModal: View {
                 } actions: { LinkButton(task: id) }
             }
         }
-    }
-
-    /// Its key, and a subtask's parent as a link to it, over this window (Back returns); the glyph says the rest.
-    @ViewBuilder
-    private func placeLine(_ task: TaskItem) -> some View {
-        HStack(spacing: Space.xs) {
-            KeyLabel(key: task.key)
-            if let parent = model.task(task.parent) {
-                Text("Subtask of").padding(.leading, Space.xs)
-                KeyLabel(key: parent.key)
-                Button(parent.title.isEmpty ? "New task" : parent.title) { model.open(.task(parent.id), push: true) }
-                    .buttonStyle(.link)
-                    .lineLimit(1)
-                    .help("Open \(parent.key)")
-                    .uiTestAnchor("modal-parent")
-            }
-        }
-        .kitType(.secondary)
-        .foregroundStyle(.secondary)
     }
 
     private func commitTitle() {
@@ -109,6 +95,44 @@ struct TaskModal: View {
     }
 }
 
+/// A task window's top, live or archived: its key, a subtask's parent as a link over this window (Back returns), then its glyph
+/// and title.
+struct TaskPageTop<Glyph: View, Title: View>: View {
+    struct Parent {
+        let key: String
+        let title: String
+        let open: () -> Void
+    }
+
+    let key: String
+    let parent: Parent?
+    @ViewBuilder let glyph: Glyph
+    @ViewBuilder let title: Title
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
+                KeyLabel(key: key)
+                if let parent {
+                    Text("Subtask of").padding(.leading, Space.xs)
+                    KeyLabel(key: parent.key)
+                    Button(parent.title.isEmpty ? "New task" : parent.title, action: parent.open)
+                        .buttonStyle(.link)
+                        .lineLimit(1)
+                        .help("Open \(parent.key)")
+                        .uiTestAnchor("modal-parent")
+                }
+            }
+            .kitType(.secondary)
+            .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                glyph
+                title
+            }
+        }
+    }
+}
+
 /// The card a new subtask is typed in, as the list's new task card: dashed until typed in, then a card with its ring
 /// (2026-11-10). Return adds it and keeps the card for the next; ↑ goes to the last subtask; Escape closes the window.
 private struct NewSubtaskCard: View {
@@ -130,7 +154,7 @@ private struct NewSubtaskCard: View {
             if typing {
                 shape.strokeBorder(Ink.accent, lineWidth: Metric.selectionRing)
             } else {
-                shape.strokeBorder(Ink.newCardLine, style: StrokeStyle(lineWidth: 1, dash: Metric.newCardDash))
+                shape.strokeBorder(Ink.newCardLine, style: StrokeStyle(lineWidth: Metric.hairline, dash: Metric.newCardDash))
             }
         }
         .contentShape(shape)
@@ -215,7 +239,7 @@ private struct StatusButton: View {
         Menu {
             StatusChoices(current: [status]) { model.setStatus(id, $0) }
         } label: {
-            TaskGlyph(status: status).scaleEffect(1.25)
+            TaskGlyph(status: status).scaleEffect(Metric.pageGlyphScale)
         } primaryAction: {
             model.nextStatus([id])
         }
@@ -373,7 +397,7 @@ struct SessionChip: View {
     var body: some View {
         HStack(spacing: Space.sm) {
             HStack(spacing: Space.sm) {
-                    SessionFace(session, size: Metric.faceRow + Space.xs)
+                    SessionFace(session, size: Metric.faceListRow)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(session.name).kitType(.titleStrong).lineLimit(1)
                         Text(session.reason ?? session.status.title)
@@ -381,7 +405,7 @@ struct SessionChip: View {
                             .foregroundStyle(session.status.needsYou ? AnyShapeStyle(session.status.state == .failed ? Ink.danger.text.color : Ink.attention.text.color) : AnyShapeStyle(.secondary))
                             .lineLimit(1)
                     }
-                    .frame(maxWidth: 240, alignment: .leading)
+                    .frame(maxWidth: Metric.rowDetailMax, alignment: .leading)
                 }
             .selectOpen(.session(session.id), push: true)
             if let unlink {

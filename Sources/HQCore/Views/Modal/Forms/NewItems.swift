@@ -396,18 +396,11 @@ struct ImportArtifactForm: View {
 
     /// The link on the clipboard when it's an artifact's, and its title when HQ has it; then the keyboard in the title.
     private func fill() async {
-        let copied = await Self.copiedLink()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let copied = await Pasteboard.copiedLink()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard link.isEmpty, let url = AppModel.artifactURL(copied) else { return }
         link = copied
         title = model.artifactItem(url)?.title ?? ""
         focus = .title
-    }
-
-    /// The clipboard's text, read only when it holds a link, so macOS asks about pasting only then.
-    private static func copiedLink() async -> String? {
-        nonisolated(unsafe) let pasteboard = Pasteboard.board // NSPasteboard is thread-safe; detectedPatterns runs off the main actor
-        guard let patterns = try? await pasteboard.detectedPatterns(for: [\.probableWebURL]), !patterns.isEmpty else { return nil }
-        return pasteboard.string(forType: .string)
     }
 
     private func add() {

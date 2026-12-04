@@ -73,6 +73,8 @@ extension SelfTest {
                  "Remind Me…", "Copy", "—", "Delete"])
             menu("a file's chip on its task", LinkMenu(route: .file(file.id), task: task), model, ["Open", "Open in Obsidian", "—",
                  "Remind Me…", "Copy", "—", "Unlink from T-\(task)", "Delete"])
+            menu("a file's row in a session's window: no Unlink", LinkMenu(route: .file(file.id)), model, ["Open", "Open in Obsidian", "—",
+                 "Remind Me…", "Copy", "—", "Delete"])
             model.deleteFile(file.id)
         } else {
             check("a task and a file on it for their menus", false)

@@ -127,13 +127,7 @@ private struct RoleRow: View {
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(users)")
-                    .kitType(.meta)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Metric.pillPadding)
-                    .frame(height: Metric.chipHeight)
-                    .background(Ink.chipFill, in: Capsule())
+                CountPill("\(users)")
                     .help("Open sessions with this role: \(users)")
             }
             .padding(.horizontal, Space.sm)

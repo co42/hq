@@ -11,7 +11,7 @@ extension OutlineCoordinator {
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
         switch snapshot.row(at: row) {
-        case .header: headerAlone ? Metric.outlineHeader - Space.md : Metric.outlineHeader
+        case .header: headerAlone ? Metric.outlineHeaderBar : Metric.outlineHeader
         case .loading: Metric.outlineEmpty
         case .task(let id): gap(of: id) + height(of: id)
         case nil: Metric.outlineRow

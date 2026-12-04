@@ -80,7 +80,7 @@ struct ModalHost: View {
                 model.renamingSession = nil
                 // Once the sheet is gone, nothing is drawn: a host SwiftUI keeps around stays cheap.
                 Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(0.6))
+                    try? await Task.sleep(for: .seconds(Motion.sheetOutSeconds))
                     if model.modal == nil { shown = nil }
                 }
             }
@@ -147,7 +147,7 @@ private struct ModalHeader: View {
                         KitIcon.back.image
                         Text(backTitle(previous)).lineLimit(1).truncationMode(.tail)
                     }
-                    .frame(maxWidth: 220).fixedSize(horizontal: true, vertical: false)
+                    .frame(maxWidth: Metric.backTitleMax).fixedSize(horizontal: true, vertical: false)
                 }
                 .keyboardShortcut(escapesBack ? .cancelAction : nil)
                 .help("Back to \(model.title(of: previous)) (\(escapesBack ? "Escape" : "⌘["))")

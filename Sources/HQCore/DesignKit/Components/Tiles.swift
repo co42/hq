@@ -55,7 +55,7 @@ private struct TileFill: ViewModifier {
                 .background(LinearGradient(colors: [tint.mix(with: .white, by: 0.25), tint, tint.mix(with: .black, by: 0.12)],
                                            startPoint: .top, endPoint: .bottom), in: shape)
                 .overlay {
-                    shape.strokeBorder(LinearGradient(colors: [Ink.onTile.color.opacity(0.5), Ink.onTile.color.opacity(0)], startPoint: .top, endPoint: .center), lineWidth: 1)
+                    shape.strokeBorder(LinearGradient(colors: [Ink.onTile.color.opacity(0.5), Ink.onTile.color.opacity(0)], startPoint: .top, endPoint: .center), lineWidth: Metric.hairline)
                 }
                 .shadow(color: tint.opacity(0.35), radius: Metric.shadowNearRadius * 2, y: Metric.shadowNearY)
         } else {

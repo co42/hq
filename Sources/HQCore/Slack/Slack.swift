@@ -67,9 +67,7 @@ enum SlackClipboard {
     }
 
     private static func url(_ change: Int) async -> String? {
-        nonisolated(unsafe) let pasteboard = Pasteboard.board // NSPasteboard is thread-safe; detectedPatterns runs off the main actor
-        guard let patterns = try? await pasteboard.detectedPatterns(for: [\.probableWebURL, \.links]), !patterns.isEmpty,
-              pasteboard.changeCount == change, let text = pasteboard.string(forType: .string) else { return nil }
+        guard let text = await Pasteboard.copiedLink(orLinks: true, change: change) else { return nil }
         return SlackLink.find(in: text)?.url
     }
 }

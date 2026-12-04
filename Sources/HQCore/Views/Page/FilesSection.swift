@@ -90,7 +90,7 @@ private struct ItemGroup: View {
                 Text(filtered ? "\(routes.count) of \(total)" : "\(total)").kitType(.meta).foregroundStyle(.secondary)
             }
             .padding(.horizontal, Space.md)
-            .frame(height: Metric.boxRow + Space.xs, alignment: .center)
+            .frame(height: Metric.listRow, alignment: .center)
             if routes.isEmpty, card == .files, model.vaultLoading {
                 LoadingLine(title: model.loadingTitle("files"))
                     .uiTestAnchor("files-loading")

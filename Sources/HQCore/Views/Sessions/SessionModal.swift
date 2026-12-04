@@ -111,7 +111,7 @@ struct SessionModal: View {
                 ModalGroup(title: "Details") {
                     ModalBox {
                         if let role = model.role(named: session.role) {
-                            DetailRow(label: "Role") {
+                            PropertyRow(label: "Role") {
                                 Button { model.openRoles(role.name, push: true) } label: { RoleChip(role: role) }
                                     .buttonStyle(PlateButtonStyle(shape: .capsule))
                                     .help("\(role.name): open it in Roles")
@@ -119,7 +119,7 @@ struct SessionModal: View {
                             }
                         }
                         if let parent = model.parentSession(of: id) {
-                            DetailRow(label: "Started by") {
+                            PropertyRow(label: "Started by") {
                                 SessionLinkChip(session: parent, help: "Open \(parent.name)", anchor: "session-parent") {
                                     model.open(.session(parent.id), push: true)
                                 }
@@ -348,7 +348,7 @@ struct SessionRowLine<Actions: View>: View {
 
     var body: some View {
         HStack(spacing: Space.sm) {
-            SessionFace(session, size: Metric.faceRow + Space.xs)
+            SessionFace(session, size: Metric.faceListRow)
             Text(session.name).kitType(.title).lineLimit(1)
             if let role = model.role(named: session.role) { RoleChip(role: role) }
             Spacer(minLength: Space.sm)
@@ -357,6 +357,6 @@ struct SessionRowLine<Actions: View>: View {
         }
         .padding(.leading, inset + Metric.subtaskIndent * CGFloat(indent))
         .padding(.trailing, inset)
-        .frame(height: Metric.boxRow + Space.xs)
+        .frame(height: Metric.listRow)
     }
 }

@@ -164,7 +164,7 @@ struct QuestionForm: View {
                 HStack(alignment: .firstTextBaseline, spacing: Space.md) {
                     Text(question.header.isEmpty ? "Question \(index + 1)" : question.header)
                         .kitType(.secondary).foregroundStyle(.secondary)
-                        .frame(width: Metric.boxRow * 3, alignment: .leading)
+                        .frame(width: Metric.answerLabel, alignment: .leading)
                     let text = draft.answer(index).text
                     Text(text.isEmpty ? "Not answered" : text)
                         .kitType(text.isEmpty ? .title : .titleStrong)

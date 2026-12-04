@@ -30,7 +30,7 @@ struct ClosedSessionsModal: View {
                                 .uiTestAnchor("reopen-all")
                         }
                         .padding(.horizontal, Space.md)
-                        .frame(height: Metric.boxRow + Space.xs)
+                        .frame(height: Metric.listRow)
                     }
                 }
             }

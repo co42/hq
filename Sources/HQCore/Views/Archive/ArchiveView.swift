@@ -222,25 +222,21 @@ private struct ArchiveCard: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 0) {
+        HoverActions {
             Button("Unarchive", icon: .unarchive) { model.unarchiveFromWindow(match.story.id) }
                 .labelStyle(.titleAndIcon)
                 .padding(.horizontal, Space.xs)
                 .frame(height: Metric.rowAction)
+                .hoverPlate(.chip)
                 .help("Bring it back to Tasks, first in the list (⌃⌘A)")
                 .uiTestAnchor("unarchive:\(match.story.id)")
             Menu { ArchivedMenu(id: match.story.id) } label: { Label("More", icon: .more) }
-                .labelStyle(.iconOnly)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
+                .rowAction()
                 .help("More")
         }
-        .buttonStyle(.borderless)
         .kitType(.meta)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, Space.xs)
-        .surface(radius: Radius.control, lifted: true, solid: true)
     }
 
 }
@@ -256,25 +252,12 @@ struct ArchivedTaskView: View {
             // As a task's window, part for part (T-525): its place line, glyph and title, project and tags, then the groups in
             // the same order; read only, Unarchive in the header.
             ModalPage {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    HStack(spacing: Space.xs) {
-                        let parent = entry.parent.flatMap { index?.entry($0) }
-                        KeyLabel(key: entry.key)
-                        if let parent {
-                            Text("Subtask of").padding(.leading, Space.xs)
-                            KeyLabel(key: parent.key)
-                            Button(parent.title) { model.open(.archivedTask(parent.id), push: true) }
-                                .buttonStyle(.link)
-                                .lineLimit(1)
-                                .help("Open \(parent.key)")
-                        }
-                    }
-                    .kitType(.secondary)
-                    .foregroundStyle(.secondary)
-                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                        TaskGlyph(status: entry.status).scaleEffect(1.25)
-                        Text(entry.title).kitType(.pageTitle).textSelection(.enabled)
-                    }
+                TaskPageTop(key: entry.key, parent: entry.parent.flatMap { index?.entry($0) }.map { parent in
+                    TaskPageTop.Parent(key: parent.key, title: parent.title) { model.open(.archivedTask(parent.id), push: true) }
+                }) {
+                    TaskGlyph(status: entry.status).scaleEffect(Metric.pageGlyphScale)
+                } title: {
+                    Text(entry.title).kitType(.pageTitle).textSelection(.enabled)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: Space.md) {
                     if entry.project != nil || !entry.tags.isEmpty {
