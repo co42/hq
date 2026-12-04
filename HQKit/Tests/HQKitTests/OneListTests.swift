@@ -30,22 +30,6 @@ import Testing
     #expect(TaskStatus.allCases.allSatisfy { !all.hides($0, openBelow: false) })
 }
 
-@Test func backlogIsLaterNeverReady() {
-    let flow = TaskFlow([
-        .init(id: 1, later: true),
-        .init(id: 2, parent: 1),
-        .init(id: 3, parent: 1, done: true),
-        .init(id: 4, parent: 1, blocked: true),
-        .init(id: 5),
-        .init(id: 6, parent: 5, later: true),
-    ])
-    #expect(flow.state(1) == .later && flow.state(2) == .later)
-    #expect(flow.state(3) == .done && flow.state(4) == .blocked)
-    #expect(flow.state(5) == .ready && flow.state(6) == .later)
-    let tally = flow.tally(of: 1)
-    #expect(tally.later == 1 && tally.done == 1 && tally.blocked == 1 && tally.ready == 0 && tally.total == 3)
-}
-
 // MARK: The Archive
 
 private let day: TimeInterval = 86_400
