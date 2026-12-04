@@ -135,11 +135,7 @@ struct World {
             Task { answer(await Task.detached { try? Ghostty.focusedTTY() }.value) }
         },
         ask: { question, window, answer in
-            let alert = NSAlert()
-            alert.messageText = question.title
-            alert.informativeText = question.detail
-            for button in question.buttons { alert.addButton(withTitle: button) }
-            HQWindow.apply(alert.window)
+            let alert = question.alert
             let finish = { (response: NSApplication.ModalResponse) in answer(response == .alertFirstButtonReturn) }
             if let window = window.map({ $0.attachedSheet ?? $0 }) {
                 alert.beginSheetModal(for: window, completionHandler: finish)
@@ -191,6 +187,18 @@ struct Question {
     var buttons = ["OK"]
     /// The question in a few words: what a test copy records.
     var line: String
+}
+
+extension Question {
+    /// Its alert, set as every HQ window is (`HQWindow`): it never holds Quit back.
+    @MainActor var alert: NSAlert {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        for button in buttons { alert.addButton(withTitle: button) }
+        HQWindow.apply(alert.window)
+        return alert
+    }
 }
 
 extension AppModel {
