@@ -47,7 +47,7 @@ Most of what the user sent back in v1–v9 was one of these. Settle them before 
 
 ## Docs move with the code
 
-In the same commit as the change: DESIGN.md (how it looks and acts; a decision with its date), PLAN.md (model, architecture, the CLI), README.md (what a user sees), the skills and `hq help` (how sessions use it), the menus and Settings › Keys for a shortcut. A removed feature adds its names to `tools/docs-lint.sh`'s retired list and a line to DESIGN.md §19. `tools/docs-lint.sh` checks commands and retired names; grep the docs for the rest.
+In the same commit as the change: DESIGN.md (how it looks and acts; a decision with its date), PLAN.md (model, architecture, the CLI), README.md (what a user sees), the skills and `hq help` (how sessions use it), the menus and Settings › Keys for a shortcut. A removed feature adds a line to DESIGN.md §19 and its names to §19's Retired names table. `tools/docs-lint.sh` checks commands and retired names; grep the docs for the rest.
 
 ## Build and check
 

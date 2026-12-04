@@ -17,6 +17,10 @@ struct AgentCommand {
         var positional = false
         /// Comma-separated: given twice, the values join.
         var list = false
+        /// The values it takes, when they are few: `hq help --json` gives them as its `enum`.
+        var values: [String] = []
+        /// Taken only with these values of the command's first positional: `ls`'s `--search` with `tasks`.
+        var onlyWith: [String] = []
         var help: String
     }
 
