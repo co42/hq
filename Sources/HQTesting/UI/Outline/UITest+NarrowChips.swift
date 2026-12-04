@@ -46,8 +46,15 @@ extension UITest {
         await check("at 756 pt a card's and a story's title keep their width: tags hide, then the project, named in the title's tooltip",
                     ids.allSatisfy { cell($0) != nil } && cell(card.id)?.labels.isHidden == true && ids.flatMap(faults).isEmpty, ids.flatMap(faults).joined(separator: "; "))
         coordinator.select(card.id, keyboard: false)
-        await check("selected, its project shows again beside its cut title", cell(card.id).map { !$0.project.isHidden } == true,
-                    "\(String(describing: cell(card.id)?.title.frame))")
+        func shown(_ id: Int) -> String {
+            let row = coordinator.row(of: id)
+            let visible = outline.rows(in: outline.visibleRect)
+            let cell = cell(id)
+            let rowView = cell?.superview as? NSTableRowView
+            return "row \(row), visible \(visible.location)..<\(visible.location + visible.length), selected \(Array(outline.selectedRowIndexes)), "
+                + "in a row view \(rowView != nil), it selected \(rowView?.isSelected ?? false), title \(cell.map { "\($0.title.frame)" } ?? "none")"
+        }
+        await check("selected, its project shows again beside its cut title", cell(card.id).map { !$0.project.isHidden } == true, shown(card.id))
         outline.deselectAll(nil)
         await check("and hides again once it isn't", cell(card.id).map { $0.project.isHidden && $0.labels.isHidden } == true)
         _ = model.deleteTasks([story.id, card.id])
