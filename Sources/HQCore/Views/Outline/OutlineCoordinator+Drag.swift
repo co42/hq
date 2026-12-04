@@ -123,9 +123,11 @@ extension OutlineCoordinator {
         if let id = task(atRow: row), let card = outline.cardFrame(ofRow: row) {
             // Over its own card or one under it: nowhere.
             if let ids = draggedIDs(info), ids.contains(where: { model.taskTree.subtree(of: $0).contains(id) }) { return nil }
-            let edge = min(Metric.dropEdge, card.height / 4)
-            if point.y > card.minY + edge, point.y < card.maxY - edge { return .onto(id) }
-            gap = point.y < card.midY ? row : row + 1
+            switch DropZone.of(point, in: card) {
+            case .onto: return .onto(id)
+            case .before: gap = row
+            case .after: gap = row + 1
+            }
         } else if row >= 0 {
             // The header row: before the first task.
             gap = snapshot.row(at: row) == .header ? row + 1 : row

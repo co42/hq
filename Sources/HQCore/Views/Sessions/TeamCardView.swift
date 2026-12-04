@@ -244,11 +244,15 @@ final class TeamCardView: NSView, NSDraggingSource {
         guard let model, let content, bounds.contains(point) else { return nil }
         let top = content.session.id
         if point.y < Metric.card {
-            let edge = min(Metric.dropEdge, Metric.card / 4)
-            if point.y > Metric.card - edge, !content.team.isEmpty { return rowPlace(of: id, 0, after: false) }
+            let own = CGRect(x: 0, y: 0, width: bounds.width, height: Metric.card)
+            if DropZone.of(point, in: own) == .after, !content.team.isEmpty { return rowPlace(of: id, 0, after: false) }
             if let grid = link?.coordinator, let index = grid.ids.firstIndex(of: top) {
-                let side = bounds.width / 6
-                let beside: Bool? = grid.columns > 1 ? (point.x < side ? false : point.x > bounds.width - side ? true : nil) : (point.y < edge ? false : nil)
+                let two = grid.columns > 1
+                let beside: Bool? = switch DropZone.of(point, in: own, along: two ? .horizontal : .vertical) {
+                case .before: false
+                case .after where two: true
+                default: nil
+                }
                 if let after = beside, case .place(let place, let line) = grid.gridPlace(beside: index, after: after) {
                     let collection = grid.grid?.collection
                     return .place(place, line: DropLine(from: convert(line.from, from: collection), to: convert(line.to, from: collection)))
@@ -260,13 +264,12 @@ final class TeamCardView: NSView, NSDraggingSource {
         guard !rows.isEmpty else { return nil }
         let y = point.y - Metric.card - SessionCard.rowsTop
         let index = min(max(Int((y / Metric.teamRow).rounded(.down)), 0), rows.count - 1)
-        let within = y - CGFloat(index) * Metric.teamRow
-        let edge = min(Metric.dropEdge, Metric.teamRow / 4)
-        if within < edge { return rowPlace(of: id, index, after: false) }
-        if within > Metric.teamRow - edge {
-            return rows.indices.contains(index + 1) ? rowPlace(of: id, index + 1, after: false) : rowPlace(of: id, index, after: true)
+        let row = CGRect(x: 0, y: CGFloat(index) * Metric.teamRow, width: bounds.width, height: Metric.teamRow)
+        switch DropZone.of(CGPoint(x: point.x, y: y), in: row) {
+        case .before: return rowPlace(of: id, index, after: false)
+        case .after: return rows.indices.contains(index + 1) ? rowPlace(of: id, index + 1, after: false) : rowPlace(of: id, index, after: true)
+        case .onto: return model.canDrop(id, on: rows[index].id) ? .onto(rows[index].id) : nil
         }
-        return model.canDrop(id, on: rows[index].id) ? .onto(rows[index].id) : nil
     }
 
     /// Right before or after a row, beside its session: the line across the row's top or bottom, from its face's left.
