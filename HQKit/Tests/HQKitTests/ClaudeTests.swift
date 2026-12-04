@@ -42,6 +42,34 @@ import Testing
     #expect(ClaudeModel.usage(in: dated)?.at == (try? Date("2026-11-13T12:34:56.789Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))))
 }
 
+// MARK: Transcript titles
+
+@Test func transcriptTitlesReadTheLastOfEach() throws {
+    let lines = [
+        #"{"type":"ai-title","aiTitle":"Registry push"}"#,
+        #"{"type":"custom-title","customTitle":"Retries"}"#,
+        #"{"type":"ai-title","aiTitle":"Registry push path"}"#,
+        #"{"type":"custom-title"}"#,
+        #"{"type":"note","kind":"custom-title"}"#,
+    ].joined(separator: "\n") + "\n"
+    let titles = TranscriptTitle.Titles(renamed: "Retries", claude: "Registry push path")
+    #expect(TranscriptTitle.read(in: lines) == titles)
+    #expect(TranscriptTitle.read(in: #"{"type":"user"}"#) == .init())
+    try Scratch.with { scratch in
+        let path = try scratch.file(lines, ext: "jsonl")
+        #expect(TranscriptTitle.read(path) == titles)
+        #expect(TranscriptTitle.lastRename(path) == "Retries")
+        // A rename past the tail it reads: lastRename finds it however far back.
+        let progress = String(repeating: #"{"type":"progress"}"# + "\n", count: 4_000)
+        let far = try scratch.file(#"{"type":"custom-title","customTitle":"Registry retries"}"# + "\n" + progress
+                                   + #"{"type":"ai-title","aiTitle":"Something else"}"# + "\n", ext: "jsonl")
+        #expect(TranscriptTitle.read(far, tail: 4_096) == .init(claude: "Something else"))
+        #expect(TranscriptTitle.lastRename(far) == "Registry retries")
+        #expect(TranscriptTitle.lastRename(scratch.folder.appending(path: "none.jsonl").path) == nil)
+        #expect(TranscriptTitle.read(scratch.folder.appending(path: "none.jsonl").path) == .init())
+    }
+}
+
 // MARK: Version
 
 @Test func claudeVersionFromPathsAndOrder() {
