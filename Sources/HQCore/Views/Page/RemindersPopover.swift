@@ -82,7 +82,6 @@ private struct ReminderAdder: View {
     @Environment(AppModel.self) private var model
     @State private var text = ""
     @State private var due: Date?
-    @State private var picking = false
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -95,21 +94,10 @@ private struct ReminderAdder: View {
                 .focused($typing)
                 .onSubmit(add)
                 .uiTestAnchor("reminders-field")
-            Button { picking = true } label: { Label(ReminderTime.brief(when, now: model.now), icon: .later).labelStyle(.titleAndIcon) }
-                .buttonStyle(.borderless)
-                .kitType(.meta)
-                .foregroundStyle(.secondary)
-                .fixedSize()
-                .hoverPlate(.chip)
-                .help("When it comes back")
-                .popover(isPresented: $picking, arrowEdge: .bottom) {
-                    WhenPicker(now: model.now, current: when) { date in
-                        due = date
-                        picking = false
-                        typing = true
-                    }
-                }
-                .uiTestAnchor("reminders-when")
+            WhenButton(date: when, now: model.now, style: .briefIcon, help: "When it comes back", anchor: "reminders-when") { date in
+                due = date
+                typing = true
+            }
         }
         .padding(.horizontal, Space.sm)
         .frame(height: Metric.boxRow)
@@ -131,7 +119,6 @@ private struct ReminderRow: View {
     let notice: Notice
     @Environment(AppModel.self) private var model
     @State private var hovering = false
-    @State private var picking = false
 
     var body: some View {
         let routes = notice.links.compactMap(ModalRoute.init(key:))
@@ -180,17 +167,8 @@ private struct ReminderRow: View {
                 .hoverPlate(.chip)
                 .help("Mark it done")
                 .uiTestAnchor("reminder-done:\(notice.id.uuidString)")
-            Button("When", icon: .later) { picking = true }
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
-                .hoverPlate(.chip)
-                .help("Change when it comes back")
-                .popover(isPresented: $picking, arrowEdge: .bottom) {
-                    WhenPicker(now: model.now, current: notice.dueAt) { date in
-                        model.snooze(notice.id, until: date)
-                        picking = false
-                    }
-                }
-                .uiTestAnchor("reminder-when:\(notice.id.uuidString)")
+            WhenButton(date: notice.dueAt, now: model.now, style: .icon, help: "Change when it comes back",
+                       anchor: "reminder-when:\(notice.id.uuidString)") { model.snooze(notice.id, until: $0) }
             Button("Edit", icon: .edit, action: edit)
                 .frame(width: Metric.rowAction, height: Metric.rowAction)
                 .hoverPlate(.chip)
@@ -293,20 +271,8 @@ private struct ReminderEditRow: View {
                         .onKeyPress(.escape) { cancelled = true; finish(); return .handled }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .uiTestAnchor("reminder-edit-text")
-                    Button { picking = true } label: { Text(ReminderTime.brief(due ?? notice.at, now: model.now)) }
-                        .buttonStyle(.borderless)
-                        .kitType(.meta)
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                        .hoverPlate(.chip)
-                        .help("Change when it comes back")
-                        .popover(isPresented: $picking, arrowEdge: .bottom) {
-                            WhenPicker(now: model.now, current: due) { date in
-                                due = date
-                                picking = false
-                            }
-                        }
-                        .uiTestAnchor("reminder-edit-when")
+                    WhenButton(date: due ?? notice.at, now: model.now, style: .brief, help: "Change when it comes back", anchor: "reminder-edit-when",
+                               shown: $picking) { due = $0 }
                 }
                 ReminderChips(routes: notice.links.compactMap(ModalRoute.init(key:)))
             }
