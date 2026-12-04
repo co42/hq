@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A click selects, a double-click opens: every item in the app but text, which a double-click edits.
-struct SelectOpen: ViewModifier {
+private struct SelectOpen: ViewModifier {
     let key: String
     /// The page section the item is in: a click there gives it the page's selection, and the keyboard.
     let section: PageSection?
@@ -10,9 +10,7 @@ struct SelectOpen: ViewModifier {
     @Environment(\.inModal) private var inModal
 
     func body(content: Content) -> some View {
-        let selected = (inModal ? model.modalSelection : model.selectedItem) == key
         content
-            .background(selected ? Ink.rowSelection.color : Color.clear, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .contentShape(Rectangle())
             .opensOnDoubleClick {
                 select()
@@ -26,6 +24,48 @@ struct SelectOpen: ViewModifier {
     }
 }
 
+/// The selection on a row or a line in a window: `RowHighlight`, gray while its page section doesn't have the keyboard.
+private struct SelectedHighlight: ViewModifier {
+    let key: String
+    let hovering: Bool
+    @Environment(AppModel.self) private var model
+    @Environment(\.inModal) private var inModal
+    @Environment(\.isFocused) private var sectionFocused
+
+    func body(content: Content) -> some View {
+        let selected = (inModal ? model.modalSelection : model.selectedItem) == key
+        content.rowHighlight(selected: selected, hovering: hovering, active: inModal || sectionFocused)
+    }
+}
+
+/// A row on the page: its hover and selection, a click selects and a double-click opens, its drag, menu and tooltip.
+struct PageRow<Content: View, Menu: View>: View {
+    let route: ModalRoute
+    let section: PageSection
+    let height: CGFloat
+    let help: String
+    let anchor: String
+    @ViewBuilder let menu: () -> Menu
+    /// The row's content, told whether the pointer is over it.
+    @ViewBuilder let content: (Bool) -> Content
+    @Environment(AppModel.self) private var model
+    @State private var hovering = false
+
+    var body: some View {
+        content(hovering)
+            .padding(.horizontal, Space.sm)
+            .frame(height: height)
+            .selectOpen(route, in: section, hovering: hovering)
+            .onDrag { DragItem.provider(route, line: model.line(of: route)) }
+            .onHover { hovering = $0 }
+            .animation(Motion.hover, value: hovering)
+            .help(help)
+            .contextMenu { menu() }
+            .menuPicks()
+            .uiTestAnchor(anchor)
+    }
+}
+
 extension View {
     /// A double-click on the item opens it; a click on a control inside it is the control's alone, never half of one (T-572).
     func opensOnDoubleClick(_ open: @escaping () -> Void) -> some View {
@@ -35,9 +75,27 @@ extension View {
         }
     }
 
-    /// Click selects, double-click opens. On the page, the item's section takes the selection.
-    func selectOpen(_ key: String, in section: PageSection? = nil, open: @escaping () -> Void) -> some View {
+    /// Click selects, double-click opens, with no highlight: an item that shows its selection itself.
+    func selectsAndOpens(_ key: String, in section: PageSection? = nil, open: @escaping () -> Void) -> some View {
         modifier(SelectOpen(key: key, section: section, open: open))
+    }
+
+    /// Click selects, double-click opens the item (pushed over the window in one), its selection and hover as `RowHighlight`.
+    /// On the page, the item's section takes the selection.
+    func selectOpen(_ route: ModalRoute, in section: PageSection? = nil, push: Bool = false, hovering: Bool = false) -> some View {
+        modifier(SelectedHighlight(key: route.selectionKey, hovering: hovering))
+            .modifier(SelectOpenRoute(route: route, section: section, push: push))
+    }
+}
+
+private struct SelectOpenRoute: ViewModifier {
+    let route: ModalRoute
+    let section: PageSection?
+    let push: Bool
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.selectsAndOpens(route.selectionKey, in: section) { model.open(route, push: push) }
     }
 }
 

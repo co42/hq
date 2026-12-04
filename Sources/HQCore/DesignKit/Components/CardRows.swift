@@ -88,13 +88,31 @@ struct OpenOnGitHubButton: View {
     let url: String
 
     var body: some View {
-        Button("Open on GitHub", icon: .openExternal) { if let link = URL(string: url) { World.current.open(link) } }
+        RowIconButton("Open on GitHub", icon: .openExternal, help: "Open on GitHub") { if let link = URL(string: url) { World.current.open(link) } }
+    }
+}
+
+/// A row's icon button (×, pin, Open on GitHub): secondary, its plate under the pointer.
+struct RowIconButton: View {
+    let title: String
+    let icon: KitIcon
+    let help: String
+    /// Drawn primary: a pin that is on.
+    var on = false
+    let action: () -> Void
+
+    init(_ title: String, icon: KitIcon, help: String, on: Bool = false, action: @escaping () -> Void) {
+        (self.title, self.icon, self.help, self.on, self.action) = (title, icon, help, on, action)
+    }
+
+    var body: some View {
+        Button(title, icon: icon, action: action)
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .frame(width: Metric.rowAction, height: Metric.rowAction)
             .hoverPlate(.chip)
-            .help("Open on GitHub")
+            .help(help)
     }
 }
 

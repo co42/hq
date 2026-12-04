@@ -324,7 +324,6 @@ struct PRRow: View, Equatable {
     /// The sessions on it, the one that matters most first.
     let sessions: [SessionItem]
     @Environment(AppModel.self) private var model
-    @State private var hovering = false
 
     /// A stack's toggle on its base's row: "+3 stacked".
     struct Fold: Equatable {
@@ -344,7 +343,9 @@ struct PRRow: View, Equatable {
         let standing = model.standing(item)
         let task = model.tasks(linking: item.url).first
         let details = model.prDetails(item)
-        HStack(spacing: Space.sm) {
+        PageRow(route: .github(item.url), section: .pullRequests, height: Metric.prRow, help: "\(item.title) (\(item.reference))",
+                anchor: "pr:\(item.number)", menu: { PullRequestMenu(item: item) }) { _ in
+            HStack(spacing: Space.sm) {
                 RowLead {
                     // As a task's faces: a click shows the first session's menu, or starts one.
                     Group {
@@ -400,17 +401,7 @@ struct PRRow: View, Equatable {
                     .frame(width: Metric.rowKey)
                 }
             }
-            .padding(.horizontal, Space.sm)
-            .frame(height: Metric.prRow)
-            .background(hovering ? Ink.hover.color : Color.clear, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
-        .selectOpen(ModalRoute.github(item.url).selectionKey, in: .pullRequests) { model.open(.github(item.url)) }
-        .onDrag { DragItem.provider(.github(item.url), line: model.line(of: .github(item.url))) }
-        .onHover { hovering = $0 }
-        .animation(Motion.hover, value: hovering)
-        .help("\(item.title) (\(item.reference))")
-        .contextMenu { PullRequestMenu(item: item) }
-        .menuPicks()
-        .uiTestAnchor("pr:\(item.number)")
+        }
     }
 }
 
