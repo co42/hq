@@ -264,6 +264,11 @@ extension SelfTest {
             model.sessions = sessions
             model.openTeam = nil
         }
+        // No session selected, then the grid's pending reveal of one has run: no team open.
+        model.selectedSession = nil
+        model.selectSection(nil)
+        try? await Task.sleep(for: .milliseconds(50))
+        model.openTeam = nil
         func menu(_ session: SessionItem) -> NSMenu { UITest.menu(SessionMenu(session: session), model) }
         // A hosted menu fills its submenus a moment after update(): each check looks them up again until they hold.
         func titles(_ menu: NSMenu, _ path: String...) -> [String] {

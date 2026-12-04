@@ -106,7 +106,9 @@ enum TestReset {
         if model.showBlockControls { left.append("showBlockControls") }
         if !model.search.isEmpty || !model.taskSearch.isEmpty || !model.filesSearch.isEmpty { left.append("a search") }
         if model.renamingSession != nil || model.roleEdit != nil || model.reminderEditing != nil || model.editingDescription != nil { left.append("an edit") }
-        if !model.selectedTasks.isEmpty || model.selectedSession != nil || model.selectedItem != nil { left.append("a selection") }
+        if !model.selectedTasks.isEmpty || model.selectedItem != nil { left.append("a selection") }
+        if let session = model.selectedSession { left.append("session \(session.prefix(8)) selected") }
+        if let team = model.openTeam { left.append("team \(team.prefix(8)) open") }
         return left
     }
 }

@@ -6,8 +6,9 @@ import SwiftUI
 extension SelfTest {
     // MARK: Vault
 
-    /// Task notes on a scratch vault: the first scan, then edits through the tree.
-    static func vaultChecks(_ model: AppModel) async {
+    /// The scratch vault beside the store, with four old task notes: the model reads it from now on, its first scan started.
+    @discardableResult
+    static func scratchVault(_ model: AppModel) -> URL {
         let root = URL(fileURLWithPath: Store.url.path + "-vault")
         let tasks = root.appending(path: "hq/tasks")
         try? FileManager.default.removeItem(at: root)
@@ -24,6 +25,13 @@ extension SelfTest {
         model.files = []
         model.vault = Vault(vault: root)
         model.startVault()
+        return root
+    }
+
+    /// Task notes on a scratch vault: the first scan, then edits through the tree.
+    static func vaultChecks(_ model: AppModel) async {
+        let root = scratchVault(model)
+        let tasks = root.appending(path: "hq/tasks")
         check("Tasks load until the first scan is in: none read on the main thread", model.vaultLoading && model.tasks.isEmpty, "\(model.tasks.count) tasks")
         await expect("the first scan reads the notes in order", !model.vaultLoading && model.taskTree.top() == [3, 1, 2, 4],
                      "\(model.taskTree.top())")

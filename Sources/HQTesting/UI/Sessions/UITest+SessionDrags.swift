@@ -7,27 +7,6 @@ import SwiftUI
 /// edge or a gap, the line, and it lands there at once, one Undo; a cancelled drag leaves all as it was; ⇧ with the arrows
 /// and the Session menu's moves; a drag image is the card alone, and a ring shows whole on every side.
 extension UITest {
-    static func sessionDrags(_ model: AppModel, _ ui: Driver) async {
-        guard let (collection, grid) = ui.grid, let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
-            return fail("the seed's team on the grid")
-        }
-        let picked = SessionGrid.pickDropChoice
-        await gridLines(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await rowLines(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await dropMenus(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await changedIDs(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await moveKeys(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await toggleClicks(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await wholeRings(model, ui, collection, grid, lead)
-        SessionGrid.pickDropChoice = picked
-    }
-
     /// A point on a card's edge, in window coordinates: its leading or far edge as the grid reads it (DESIGN.md §5).
     static func cardEdge(_ index: Int, after: Bool, _ collection: NSCollectionView, _ grid: SessionGrid.Coordinator) -> NSPoint {
         let frame = SessionGrid.frame(of: index, width: collection.bounds.width)
@@ -56,7 +35,7 @@ extension UITest {
 
     /// A card over another's far edge: the line where it lands, no ring, the cards still; let go, it lands there at once,
     /// selected, one Undo. A cancelled drag leaves all as it was. A team's session between cards: top-level there.
-    private static func gridLines(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
+    static func gridLines(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
                                   _ lead: String) async {
         let roots = grid.ids
         guard roots.count > 3 else { return fail("four cards on the grid") }
@@ -108,7 +87,7 @@ extension UITest {
 
     /// Over an open team's rows: a row's top shows the line at its level and lands there under its session's parent; the
     /// open card's own bottom edge, first under it; a row moves among its siblings the same way.
-    private static func rowLines(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
+    static func rowLines(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
                                  _ lead: String) async {
         model.openTeam = lead
         let roots = grid.ids
@@ -166,7 +145,7 @@ extension UITest {
 
     /// Over a card's or a row's middle: its ring, and the drop menu, as a task's: Move Under, Move Above, Move Below, Make
     /// Root (when it has a parent), Cancel.
-    private static func dropMenus(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
+    static func dropMenus(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
                                   _ lead: String) async {
         let roots = grid.ids
         let loose = roots.filter { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }
@@ -223,7 +202,7 @@ extension UITest {
 
     /// Move Under onto a team's card, and onto a session that /clears under the drag: it goes under the session the card
     /// shows when the choice runs, and drags.log says so (T-716). /clear while the menu shows is the self-test's.
-    private static func changedIDs(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
+    static func changedIDs(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
                                    _ lead: String) async {
         let roots = grid.ids
         let loose = roots.filter { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }

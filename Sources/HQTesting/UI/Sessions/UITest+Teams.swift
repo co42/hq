@@ -7,27 +7,21 @@ import SwiftUI
 /// one at a time, folded by a click outside, Escape or ⌘↑; the arrows through its rows; a session dropped on
 /// another asks Move Under or Make Root. Its menus are the self-test's.
 extension UITest {
-    static func teams(_ model: AppModel, _ ui: Driver) async {
-        guard let (collection, grid) = ui.grid, let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
-            return fail("the seed's team on the grid")
+    /// A group on the seed's team of four on the grid; the drop menu's chooser is put back after it.
+    static func onTeam(_ run: @escaping @MainActor (AppModel, Driver, SessionGrid.CardCollection, SessionGrid.Coordinator, String) async -> Void)
+        -> @MainActor (AppModel, Driver) async -> Void {
+        { model, ui in
+            guard let (collection, grid) = ui.grid, let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
+                return fail("the seed's team on the grid")
+            }
+            let picked = SessionGrid.pickDropChoice
+            await run(model, ui, collection, grid, lead)
+            SessionGrid.pickDropChoice = picked
         }
-        await cardsFollowRoots(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await teamCard(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await teamKeys(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await teamDrops(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await pinnedOverCards(model, ui, collection)
-        await scenario(model, ui)
-        await openAfterPin(model, ui, collection, grid, lead)
-        await scenario(model, ui)
-        await openCardFits(model, ui, lead)
     }
 
     /// The next header pinned, a poll then, and back down: an open team at the grid's end still draws over that section (T-929, T-980).
-    private static func openAfterPin(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
+    static func openAfterPin(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         let name = "after the next header pinned and came back down, the open team at the grid's end"
         let next = PageSection.allCases[PageSection.allCases.firstIndex(of: .sessions)! + 1]
         _ = model.placeSession(lead, at: SessionPlace(parent: nil))
@@ -93,7 +87,7 @@ extension UITest {
     }
 
     /// Sessions hides once the next header pins: no card gone under the toolbar shows in its band (T-980).
-    private static func pinnedOverCards(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection) async {
+    static func pinnedOverCards(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection) async {
         let name = "the pinned header's band hides the cards gone under the toolbar"
         let next = PageSection.allCases[PageSection.allCases.firstIndex(of: .sessions)! + 1]
         guard let scroll = collection.superview?.enclosingScrollView, let document = scroll.documentView,
@@ -147,12 +141,12 @@ extension UITest {
     }
 
     /// The card views on the grid: one per top-level session, each inside the grid.
-    private static func cardViews(_ collection: NSCollectionView) -> [NSView] {
+    static func cardViews(_ collection: NSCollectionView) -> [NSView] {
         collection.subviews.filter { $0 is SessionGrid.CardView && !$0.isHiddenOrHasHiddenAncestor }
     }
 
     /// Top-level sessions that move into a team leave the grid with their card views, whatever happens in between.
-    private static func cardsFollowRoots(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
+    static func cardsFollowRoots(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         for round in 1...3 {
             let loose = model.gridRoots.filter { $0.isRunning && $0.id != lead && model.team(of: $0.id).isEmpty }.map(\.id)
             guard loose.count >= 2 else { return fail("two top-level sessions to move") }
@@ -183,7 +177,7 @@ extension UITest {
 
     // MARK: The card
 
-    private static func teamCard(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
+    static func teamCard(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         let team = model.team(of: lead).map(\.session.id)
         guard let rollout = model.gridRoots.first(where: { !$0.isRunning })?.id, let first = grid.ids.first else { return fail("the closed leader") }
         await check("the grid shows the top-level sessions, a closed leader whose team runs among them",
@@ -307,7 +301,7 @@ extension UITest {
     }
 
     /// With the sections below folded, the page makes room past its end for the open card: its last row scrolls into view.
-    private static func openCardFits(_ model: AppModel, _ ui: Driver, _ lead: String) async {
+    static func openCardFits(_ model: AppModel, _ ui: Driver, _ lead: String) async {
         model.folded = Set(PageSection.allCases.drop { $0 != .sessions }.dropFirst())
         _ = model.placeSession(lead, at: SessionPlace(parent: nil))
         // A big team, last on the grid: its card reaches past the page's end, and past the window's.
@@ -335,7 +329,7 @@ extension UITest {
 
     // MARK: Keys
 
-    private static func teamKeys(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
+    static func teamKeys(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         let team = model.team(of: lead).map(\.session.id)
         grid.select(lead)
         grid.takeKeys()
@@ -375,7 +369,7 @@ extension UITest {
 
     // MARK: Drops
 
-    private static func teamDrops(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
+    static func teamDrops(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         let team = model.team(of: lead).map(\.session.id)
         let roots = grid.ids
         guard let index = roots.firstIndex(of: lead), let leadCard = card(lead, collection, grid),
