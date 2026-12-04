@@ -81,15 +81,6 @@ extension Notice {
     }
 }
 
-extension ModalRoute {
-    /// A notice's link: every route's selection key, tasks and sessions included.
-    init?(noticeKey key: String) {
-        if key.hasPrefix("task:"), let id = Int(key.dropFirst(5)) { self = .task(id) }
-        else if key.hasPrefix("session:") { self = .session(String(key.dropFirst(8))) }
-        else { self.init(selectionKey: key) }
-    }
-}
-
 extension AppModel {
 
     // MARK: Reminders on rows
@@ -167,7 +158,7 @@ extension AppModel {
         notices.append(row)
         registerUndo("Add Reminder") { $0.notices.removeAll { $0.id == row.id } }
         scheduleDue()
-        for case .slack(let url) in links.compactMap(ModalRoute.init(noticeKey:)) { resolveSlack(url) }
+        for case .slack(let url) in links.compactMap(ModalRoute.init(key:)) { resolveSlack(url) }
         return row
     }
 

@@ -248,7 +248,7 @@ struct SessionModal: View {
     /// Its ping, while it waits on the user (T-893): when, its words in full, what it links; Done once it no longer holds.
     @ViewBuilder
     private func pingBox(_ session: SessionItem, _ ping: SessionPing) -> some View {
-        let routes = ping.links.compactMap(ModalRoute.init(noticeKey:)).filter { $0 != .session(session.id) }
+        let routes = ping.links.compactMap(ModalRoute.init(key:)).filter { $0 != .session(session.id) }
         VStack(alignment: .leading, spacing: Space.sm) {
             HStack(spacing: Space.sm) {
                 Text("Pinged \(AppModel.ago(ping.at, now: model.now))")

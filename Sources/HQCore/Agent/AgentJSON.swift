@@ -133,7 +133,7 @@ extension AppModel {
         let state = row.kind == .session ? (row.readAt == nil ? "ping" : "read") : row.readAt != nil ? "done" : (row.dueAt ?? .distantPast) > now ? "later" : "due"
         var json: JSONObject = ["id": row.id.uuidString, "state": state, "kind": row.kind.rawValue,
                                 "text": row.text, "at": JSON.date(row.at),
-                                "links": row.links.compactMap { ModalRoute(noticeKey: $0).map(linkJSON) }]
+                                "links": row.links.compactMap { ModalRoute(key: $0).map(linkJSON) }]
         if let source = row.source { json["source"] = source }
         if row.count > 1 { json["count"] = row.count }
         if let due = row.dueAt {

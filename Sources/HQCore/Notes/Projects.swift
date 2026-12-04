@@ -210,7 +210,7 @@ final class ProjectLookup {
     private func linkedKey(_ notice: Notice) -> String {
         if notice.kind == .session, let id = notice.source, let session = model.session(id) { return self.session(session) }
         for link in notice.links {
-            switch ModalRoute(noticeKey: link) {
+            switch ModalRoute(key: link) {
             case .task(let id): return task(id)
             case .session(let id): if let session = model.session(id) { return self.session(session) }
             case .github(let url): if let key = github(url) { return key }
