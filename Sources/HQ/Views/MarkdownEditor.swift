@@ -356,7 +356,13 @@ struct MarkdownEditor: NSViewRepresentable {
         /// The editor is wider or narrower: its lines wrap again, and its box follows.
         override func setFrameSize(_ newSize: NSSize) {
             let widthChanged = abs(newSize.width - frame.width) > 0.5
-            super.setFrameSize(newSize)
+            var size = newSize
+            // In a box that follows its text, its text's whole points: filling a box a pixel taller for a moment (a fractional
+            // page offset) left it past the box once the box came back, a scroller showing (T-1080).
+            if let box = enclosingScrollView as? EditorScrollView, box.grows, let layout = layoutManager, let container = textContainer {
+                size.height = ceil(layout.usedRect(for: container).height + textContainerInset.height * 2)
+            }
+            super.setFrameSize(size)
             if widthChanged { coordinator?.reportHeight(self) }
         }
 
