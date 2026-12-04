@@ -234,7 +234,7 @@ extension SelfTest {
         let blocked = agent("task block", ["task": other.key, "reason": "Waiting on a decision"])
         _ = agent("task link", ["task": task.key, "blocked-by": other.key])
         let afterLinked = agent("task link", ["task": other.key, "after": task.key])
-        check("a link that would go in a circle is refused", (afterLinked["error"] as? JSONObject) != nil, "\(afterLinked)")
+        check("a link that would go in a circle is refused", failure(afterLinked) != nil, "\(afterLinked)")
         model.flushNoteWrites()
         let note = model.task(task.id).flatMap(\.path).flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""
         let blockedNote = model.task(other.id).flatMap(\.path).flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""

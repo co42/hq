@@ -4,7 +4,7 @@ import HQKit
 
 extension UITest {
     static func foldedParentOpens(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
+        guard let outline = ui.outline, let coordinator = outline.coordinator,
               let container = outline.superview as? OutlineContainer else { return fail("the outline is on the page") }
         model.folded = []
         model.search = ""
@@ -35,7 +35,7 @@ extension UITest {
             if outline.frame.height + 0.5 < container.contentHeight {
                 problems.append("\(step): outline \(Int(outline.frame.height)) rows \(Int(container.contentHeight))")
             }
-            for id in [subtasks.last, below.last].compactMap({ $0 }) where outline.row(forItem: coordinator.node(.task(id))) >= 0 {
+            for id in [subtasks.last, below.last].compactMap({ $0 }) where ui.row(id) >= 0 {
                 // The page takes a moment to follow a scroll.
                 _ = ui.titlePoint(id)
                 await ui.settle(0.3)
@@ -46,13 +46,13 @@ extension UITest {
             }
         }
         await fits("loaded folded")
-        await check("a task that hides its subtasks shows none", subtasks.allSatisfy { outline.row(forItem: coordinator.node(.task($0))) < 0 })
+        await check("a task that hides its subtasks shows none", subtasks.allSatisfy { ui.row($0) < 0 })
         func disclose(_ id: Int) async {
-            let row = outline.row(forItem: coordinator.node(.task(id)))
+            let row = ui.row(id)
             guard row >= 0 else { return problems.append("T-\(id) has no row") }
             ui.show(row: row, in: outline)
             await ui.settle(0.2)
-            if let fold = (outline.view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell)?.fold {
+            if let fold = ui.taskCell(id, make: false)?.fold {
                 await ui.click(on: fold)
             } else {
                 problems.append("T-\(id) has no chevron")
@@ -61,7 +61,7 @@ extension UITest {
         }
         await disclose(parent.id)
         await check("a folded task opens from its chevron", outline.isItemExpanded(coordinator.node(.task(parent.id))) && model.fold[parent.id] == .all
-              && subtasks.allSatisfy { outline.row(forItem: coordinator.node(.task($0))) >= 0 })
+              && subtasks.allSatisfy { ui.row($0) >= 0 })
         await fits("opened")
         await disclose(above.id)
         await fits("above opened")
@@ -82,35 +82,30 @@ extension UITest {
             model.setFold(subtasks[13], .hidden)
             await endUndoGroup(model)
             await ui.settle(0.8)
-            func cell(_ id: Int) -> TaskCell? {
-                let row = outline.row(forItem: coordinator.node(.task(id)))
-                return row < 0 ? nil : outline.view(atColumn: 1, row: row, makeIfNecessary: true) as? TaskCell
-            }
-            func shown() -> Set<Int> { Set((subtasks + [deep, inner.id]).filter { outline.row(forItem: coordinator.node(.task($0))) >= 0 }) }
+            func shown() -> Set<Int> { Set((subtasks + [deep, inner.id]).filter { ui.row($0) >= 0 }) }
             // Looked up again after the scroll, which can give its cell to another row (T-436).
             func press(_ find: @autoclosure () -> NSButton?) async {
-                ui.show(row: outline.row(forItem: coordinator.node(.task(parent.id))), in: outline)
+                ui.show(row: ui.row(parent.id), in: outline)
                 await ui.settle(0.2)
                 guard let button = find() else { return problems.append("no button after the scroll") }
                 await ui.click(on: button)
                 await ui.settle(0.6)
             }
             // A click on the chevron hides them all, the next shows them all: no third state.
-            await press(cell(parent.id)?.fold)
-            let hidden = subtasks.allSatisfy { outline.row(forItem: coordinator.node(.task($0))) < 0 }
-            await press(cell(parent.id)?.fold)
+            await press(ui.taskCell(parent.id)?.fold)
+            let hidden = subtasks.allSatisfy { ui.row($0) < 0 }
+            await press(ui.taskCell(parent.id)?.fold)
             await check("a task's chevron hides its subtasks, and its next click shows them all again",
-                  hidden && subtasks.allSatisfy { outline.row(forItem: coordinator.node(.task($0))) >= 0 } && model.fold[parent.id] == .all,
+                  hidden && subtasks.allSatisfy { ui.row($0) >= 0 } && model.fold[parent.id] == .all,
                   "hidden \(hidden), \(String(describing: model.fold[parent.id])), \(problems)")
-            await check("its tooltip says what a click does", cell(parent.id)?.fold.toolTip == "Hide its subtasks (←)", cell(parent.id)?.fold.toolTip ?? "-")
+            await check("its tooltip says what a click does", ui.taskCell(parent.id)?.fold.toolTip == "Hide its subtasks (←)", ui.taskCell(parent.id)?.fold.toolTip ?? "-")
             // The filter button: on a story with subtasks only.
             await check("a story with subtasks has the filter button, a subtask with its own has none",
-                  cell(parent.id)?.filter.isHidden == false && cell(subtasks[13])?.filter.isHidden == true && cell(subtasks[13])?.fold.isHidden == false)
+                  ui.taskCell(parent.id)?.filter.isHidden == false && ui.taskCell(subtasks[13])?.filter.isHidden == true && ui.taskCell(subtasks[13])?.fold.isHidden == false)
             model.setDescription(parent.id, "Why the story exists.")
             await endUndoGroup(model)
-            await ui.settle(0.4)
             func order() -> (note: NSRect, filter: NSRect, fold: NSRect)? {
-                guard let story = cell(parent.id), !story.note.isHidden, !story.filter.isHidden else { return nil }
+                guard let story = ui.taskCell(parent.id), !story.note.isHidden, !story.filter.isHidden else { return nil }
                 return (story.note.frame, story.filter.frame, story.fold.frame)
             }
             await check("on a story's card, right to left: the chevron, the filter button, the description button",
@@ -120,17 +115,17 @@ extension UITest {
             await endUndoGroup(model)
             coordinator.select(subtasks[15])
             await ui.settle(0.3)
-            await press(cell(parent.id)?.filter)
+            await press(ui.taskCell(parent.id)?.filter)
             let expected = Set(subtasks.prefix(7) + [subtasks[12], subtasks[13], inner.id])
             await check("the story's filter keeps its doing and Blocked tasks with the tasks above them, opened; none only blocked by another or todo",
                   shown() == expected && model.storyFilter == [parent.id], "shown \(shown().sorted()) expected \(expected.sorted())")
-            await check("its button turns on, in gray on its gray tile (T-1005), its tooltip says so", cell(parent.id)?.filter.contentTintColor == Ink.textNS && cell(parent.id)?.filter.layer?.backgroundColor == Ink.onFillNS.cgColor
-                  && cell(parent.id)?.filter.toolTip?.hasPrefix("Showing only") == true, cell(parent.id)?.filter.toolTip ?? "-")
+            await check("its button turns on, in gray on its gray tile (T-1005), its tooltip says so", ui.taskCell(parent.id)?.filter.contentTintColor == Ink.textNS && ui.taskCell(parent.id)?.filter.layer?.backgroundColor == Ink.onFillNS.cgColor
+                  && ui.taskCell(parent.id)?.filter.toolTip?.hasPrefix("Showing only") == true, ui.taskCell(parent.id)?.filter.toolTip ?? "-")
             await check("a selected task the filter hides gives the selection to its story", model.selectedTasks == [parent.id], "\(model.selectedTasks)")
             await fits("filtered")
-            await press(cell(parent.id)?.filter)
+            await press(ui.taskCell(parent.id)?.filter)
             await check("off, the story shows all its tasks again", model.storyFilter.isEmpty
-                  && subtasks.allSatisfy { outline.row(forItem: coordinator.node(.task($0))) >= 0 }, "shown \(shown().count) of \(subtasks.count + 2)")
+                  && subtasks.allSatisfy { ui.row($0) >= 0 }, "shown \(shown().count) of \(subtasks.count + 2)")
             await check("and every row stays in the outline and clickable", problems.isEmpty, problems.prefix(6).joined(separator: "; "))
             model.deleteTasks([inner.id])
             await endUndoGroup(model)

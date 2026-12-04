@@ -68,22 +68,19 @@ extension UITest {
         await lastLine(ui, "a task's row", editor: await editRow(model, ui, task.id))
         await endRow(model, ui)
 
-        model.open(.task(task.id))
-        await ui.settle(0.6)
+        await ui.open(.task(task.id))
         model.editDescription(task.id)
-        let sheetEditor = { ui.window.attachedSheet?.firstResponder as? MarkdownEditor.EditorTextView }
-        await ui.until { sheetEditor() != nil }
-        await lastLine(ui, "the task's window", editor: sheetEditor())
-        model.closeModal()
-        await ui.settle(0.3)
+        let sheetEditor = await ui.found { ui.window.attachedSheet?.firstResponder as? MarkdownEditor.EditorTextView }
+        await lastLine(ui, "the task's window", editor: sheetEditor)
+        await ui.closeModal()
     }
 
     /// The description of task `id` in its row's editor, the caret under `point` or at the end, the page scrolled `nudge` more.
     private static func editRow(_ model: AppModel, _ ui: Driver, _ id: Int, at point: CGPoint? = nil, nudge: CGFloat = 0) async -> MarkdownEditor.EditorTextView? {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return nil }
+        guard let outline = ui.outline, let coordinator = outline.coordinator else { return nil }
         model.shownDescriptions.insert(id)
         await ui.settle(0.4)
-        ui.show(row: outline.row(forItem: coordinator.node(.task(id))), in: outline)
+        ui.show(row: ui.row(id), in: outline)
         if nudge != 0, let page = outline.enclosingScrollView {
             page.contentView.scroll(to: NSPoint(x: 0, y: page.contentView.bounds.origin.y.rounded() + nudge))
             page.reflectScrolledClipView(page.contentView)
@@ -110,11 +107,11 @@ extension UITest {
         await ui.settle(0.3)
         var wrong = fits(editor, box, "opened, the caret at the end")
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
-        press(editor, "\r", 36)
+        press(ui, editor, .return)
         await ui.settle(0.3)
         wrong += fits(editor, box, "Return at the end")
         let tall = box.frame.height
-        press(editor, String(UnicodeScalar(NSUpArrowFunctionKey)!), 126)
+        press(ui, editor, .up)
         await ui.settle(0.3)
         wrong += fits(editor, box, "the caret up a line")
         editor.setSelectedRange(NSRange(location: 0, length: 0))
@@ -136,11 +133,7 @@ extension UITest {
         return wrong
     }
 
-    private static func press(_ editor: NSTextView, _ characters: String, _ code: UInt16) {
-        let arrow: NSEvent.ModifierFlags = code == 126 ? [.numericPad, .function] : []
-        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: arrow, timestamp: ProcessInfo.processInfo.systemUptime,
-                                           windowNumber: editor.window?.windowNumber ?? 0, context: nil, characters: characters,
-                                           charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) else { return }
-        editor.keyDown(with: event)
+    private static func press(_ ui: Driver, _ editor: NSTextView, _ key: Driver.Key) {
+        if let event = ui.keyEvent(key, in: editor.window) { editor.keyDown(with: event) }
     }
 }

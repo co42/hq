@@ -78,10 +78,7 @@ extension SelfTest {
         check("Role ▸ None removes it and says so, on one line", model.session(lead)?.role == nil
               && model.ghosttyLog.last == "clear the input, then type HQ removed your role (it was Worker); your model and effort stay. Work without a role from now on. in /dev/ttys046",
               model.ghosttyLog.last ?? "-")
-        if var item = model.session(lead) {
-            item.live.apply(HookEvent(name: "UserPromptSubmit", sessionID: lead), now: .now)
-            model.put(item)
-        }
+        model.edit(session: lead) { $0.live.apply(HookEvent(name: "UserPromptSubmit", sessionID: lead), now: .now) }
         let log = model.ghosttyLog.count
         model.changeRun(lead, effort: "low")
         model.changeRole(lead, to: "Leader")

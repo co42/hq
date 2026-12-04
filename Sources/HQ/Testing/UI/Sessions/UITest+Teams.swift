@@ -7,8 +7,7 @@ import SwiftUI
 /// another asks Move Under or Make Root, with Undo.
 extension UITest {
     static func teams(_ model: AppModel, _ ui: Driver) async {
-        guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
-              let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
+        guard let (collection, grid) = ui.grid, let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
             return fail("the seed's team on the grid")
         }
         await cardsFollowRoots(model, ui, collection, grid, lead)
@@ -129,9 +128,7 @@ extension UITest {
     /// A press and release on a view, as the window hands them to it: a background run takes them too.
     static func press(_ view: NSView, at point: NSPoint, _ ui: Driver, clicks: Int = 1) async {
         for click in 1...clicks {
-            guard let down = ui.mouseDown(point, clicks: click),
-                  let up = NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                              windowNumber: ui.window.windowNumber, context: nil, eventNumber: 0, clickCount: click, pressure: 0) else { return }
+            guard let down = ui.mouseEvent(.leftMouseDown, at: point, clicks: click), let up = ui.mouseEvent(.leftMouseUp, at: point, clicks: click) else { return }
             // A collection view tracks the press up to its release: the release waits in the queue.
             NSApp.postEvent(up, atStart: false)
             view.mouseDown(with: down)
@@ -147,8 +144,7 @@ extension UITest {
     }
 
     static func openCard(_ ui: Driver) async -> TeamCardView? {
-        await ui.until { ui.find(TeamCardView.self)?.window != nil }
-        return ui.find(TeamCardView.self)
+        await ui.found { ui.find(TeamCardView.self).flatMap { $0.window == nil ? nil : $0 } }
     }
 
     /// The card views on the grid: one per top-level session, each inside the grid.
@@ -165,8 +161,7 @@ extension UITest {
             model.setParent(loose[1], to: lead)
             await ui.settle(0.3)
             await endUndoGroup(model)
-            model.undoManager?.undo()
-            await ui.settle(0.3)
+            await ui.undo()
             model.setParent(loose[0], to: lead)
             model.setParent(loose[1], to: lead)
             // A sheet at once, and a new card while it shows (Start a Session from it).
@@ -175,7 +170,6 @@ extension UITest {
             model.startDraft?.name = "Round \(round)"
             model.startFromDraft()
             await ui.until { ui.window.attachedSheet == nil }
-            await ui.settle(0.6)
             func outside() -> [NSView] {
                 let bounds = collection.bounds.insetBy(dx: -1, dy: -1)
                 return cardViews(collection).filter { !bounds.contains(NSPoint(x: $0.frame.midX, y: $0.frame.midY)) }
@@ -258,8 +252,7 @@ extension UITest {
                     model.selectedSession ?? "-")
         await press(open, at: center(row, in: open), ui, clicks: 2)
         await check("a double-click on a row opens its session", model.modal == .session(team[0]), "\(String(describing: model.modal))")
-        model.closeModal()
-        await ui.until { ui.window.attachedSheet == nil }
+        await ui.closeModal()
         let face = SessionCard.rowFace(depth: 2).offsetBy(dx: 0, dy: deep.minY)
         let focused = model.ghosttyLog.count
         await press(open, at: center(face, in: open), ui)
@@ -299,7 +292,6 @@ extension UITest {
             guard let last = await openCard(ui) else { return fail("the open card at the grid's end\(name)") }
             last.scrollToVisible(last.bounds)
             ui.window.layoutIfNeeded()
-            await ui.settle(0.3)
             // Read again by the check as it waits: the card, the grid's bottom and the point past it.
             func lastFrame() -> NSRect { last.convert(last.bounds, to: nil) }
             func bottom() -> CGFloat { collection.convert(collection.bounds, to: nil).minY }
@@ -366,8 +358,7 @@ extension UITest {
         await ui.key(.down)
         await ui.key(" ")
         await check("Space opens the selected row's session", model.modal == .session(team[0]), "\(String(describing: model.modal))")
-        model.closeModal()
-        await ui.until { ui.window.attachedSheet == nil }
+        await ui.closeModal()
         grid.takeKeys()
         let logged = model.ghosttyLog.count
         await ui.key(.return)
@@ -390,11 +381,7 @@ extension UITest {
         guard let top = model.session(lead), let worker = team.first, let other = model.gridRoots.first(where: { $0.id != lead && $0.isRunning }) else {
             return fail("a team and another session")
         }
-        func menu(_ session: SessionItem) -> NSMenu {
-            let menu = NSHostingMenu(rootView: SessionMenu(session: session).environment(model))
-            menu.update()
-            return menu
-        }
+        func menu(_ session: SessionItem) -> NSMenu { UITest.menu(SessionMenu(session: session), model) }
         func titles(_ menu: NSMenu, _ path: String...) -> [String] {
             path.reduce(Optional(menu)) { menu, title in menu?.items.first { $0.title == title }?.submenu }?.items.map(\.title) ?? []
         }
@@ -415,18 +402,12 @@ extension UITest {
                     && !under.contains(MenuAction.short(other.name)), under.joined(separator: ", "))
 
         // Show Its Sessions, then Start Child Session… from the menu.
-        func perform(_ menu: NSMenu, _ submenu: String, _ title: String) {
-            guard let items = menu.items.first(where: { $0.title == submenu })?.submenu,
-                  let index = items.items.firstIndex(where: { $0.title == title }) else { return }
-            items.performActionForItem(at: index)
-        }
         perform(menu(top), "Team", "Show Its Sessions")
         await check("Show Its Sessions opens the team", model.openTeam == lead)
         perform(menu(top), "Start", "Child Session…")
         await check("Start Child Session… opens Start a Session under it", model.modal == .start && model.startDraft?.parent == lead,
                     "\(String(describing: model.modal))")
-        model.closeModal()
-        await ui.until { ui.window.attachedSheet == nil }
+        await ui.closeModal()
 
         // Close Team (5 sessions)…: asked, then /exit in each terminal; the one waiting on the user is left for them.
         for id in [lead] + team.map(\.id) {
@@ -447,19 +428,6 @@ extension UITest {
 
     // MARK: Drops
 
-    /// The grid's validateDrop, with the place it settles on.
-    static func propose(_ grid: SessionGrid.Coordinator, _ collection: NSCollectionView, _ info: FakeDrag, item: Int,
-                                operation: NSCollectionView.DropOperation) -> (NSDragOperation, NSCollectionView.DropOperation, Int) {
-        var path = NSIndexPath(forItem: item, inSection: 0)
-        var op = operation
-        let result = withUnsafeMutablePointer(to: &path) { pathPointer in
-            withUnsafeMutablePointer(to: &op) { opPointer in
-                grid.collectionView(collection, validateDrop: info, proposedIndexPath: AutoreleasingUnsafeMutablePointer(pathPointer), dropOperation: opPointer)
-            }
-        }
-        return (result, op, path.item)
-    }
-
     private static func teamDrops(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator, _ lead: String) async {
         let team = model.team(of: lead).map(\.session.id)
         let roots = grid.ids
@@ -479,27 +447,25 @@ extension UITest {
         // A card dropped on the middle of another: Move Under it, with Undo.
         let middle = center(leadCard.bounds, in: leadCard)
         let onto = FakeDrag(session: loose, source: collection, at: middle)
-        let proposed = propose(grid, collection, onto, item: index, operation: .on)
+        let proposed = validate(grid, collection, onto, item: index, operation: .on)
         await check("a session over the middle of another card drops onto it", proposed.0 == .move && proposed.1 == .on && grid.dropTarget?.item == index,
                     "\(proposed)")
         choice = "Move Under"
         await endUndoGroup(model)
-        _ = grid.collectionView(collection, acceptDrop: onto, indexPath: IndexPath(item: index, section: 0), dropOperation: .on)
+        ui.dropOnGrid(onto, at: index)
         grid.dragEnded()
-        await ui.until { model.session(loose)?.parent == lead }
         await check("dropped, a menu asks: Move Under it, or Cancel (a top-level one has no Make Root)",
                     titles.contains { $0.hasPrefix("Move Under “registry: ready") } && titles.contains("Cancel") && !titles.contains("Make Root"),
                     titles.joined(separator: " | "))
         await check("Move Under puts it in that team, selected, its team open", model.session(loose)?.parent == lead && model.selectedSession == loose
                     && !grid.ids.contains(loose) && model.openTeam == lead, "\(model.openTeam ?? "none")")
         await endUndoGroup(model)
-        model.undoManager?.undo()
-        await ui.until { grid.ids == roots }
+        await ui.undo()
         await check("Undo puts it back on the grid, in its place", model.session(loose)?.parent == nil && grid.ids == roots)
 
         // Its edge: a place in the order, right before it, its line shown (T-437). Its left edge on two columns, its top on one.
         let edge = FakeDrag(session: loose, source: collection, at: cardEdge(index, after: false, collection, grid))
-        let between = propose(grid, collection, edge, item: index, operation: .on)
+        let between = validate(grid, collection, edge, item: index, operation: .on)
         let before: Bool = if case .place(let place, _)? = grid.drop { place.parent == nil && place.before == lead } else { false }
         await check("over a card's edge, it takes a place right before it", between.0 == .move && before && grid.dropTarget == nil,
                     "\(between), \(String(describing: grid.drop))")
@@ -509,18 +475,16 @@ extension UITest {
         model.openTeam = lead
         guard let open = await openCard(ui), let worker = team.last, let target = card(loose, collection, grid) else { return fail("the open team") }
         let row = FakeDrag(session: worker, source: open, at: center(target.bounds, in: target))
-        _ = propose(grid, collection, row, item: grid.ids.firstIndex(of: loose) ?? 0, operation: .on)
+        _ = validate(grid, collection, row, item: grid.ids.firstIndex(of: loose) ?? 0, operation: .on)
         choice = "Make Root"
         await endUndoGroup(model)
-        _ = grid.collectionView(collection, acceptDrop: row, indexPath: IndexPath(item: grid.ids.firstIndex(of: loose) ?? 0, section: 0), dropOperation: .on)
+        ui.dropOnGrid(row, at: grid.ids.firstIndex(of: loose) ?? 0)
         grid.dragEnded()
-        await ui.until { model.session(worker)?.parent == nil }
         await check("a team's session dropped on a card is asked Move Under it or Make Root", titles.contains { $0.hasPrefix("Move Under") } && titles.contains("Make Root"),
                     titles.joined(separator: " | "))
         await check("Make Root puts it on the grid", model.session(worker)?.parent == nil && model.gridRoots.contains { $0.id == worker })
         await endUndoGroup(model)
-        model.undoManager?.undo()
-        await ui.until { model.session(worker)?.parent == lead }
+        await ui.undo()
         await check("Undo puts it back in its team", model.session(worker)?.parent == lead && grid.ids == roots)
 
         // A card dropped on an open row: Move Under that session.
@@ -531,31 +495,28 @@ extension UITest {
         choice = "Move Under"
         await endUndoGroup(model)
         _ = open.performDragOperation(onRow)
-        await ui.until { model.session(loose)?.parent == team[0] }
         await check("dropped there, Move Under puts it under that row's session", model.session(loose)?.parent == team[0]
                     && model.team(of: lead).first { $0.session.id == loose }?.depth == 2)
         await endUndoGroup(model)
-        model.undoManager?.undo()
+        await ui.undo()
         await ui.until { model.session(loose)?.parent == nil && grid.ids == roots }
 
         // A team's session let go before the first card: top-level there, no question (T-437).
         model.openTeam = lead
         guard let again = require("the open team card, again", await openCard(ui)) else { return }
         let first = FakeDrag(session: worker, source: again, at: cardEdge(0, after: false, collection, grid))
-        let place = propose(grid, collection, first, item: 0, operation: .before)
+        let place = validate(grid, collection, first, item: 0, operation: .before)
         await check("a team's session between cards takes a place there", place.0 == .move && grid.grid?.lineView.line != nil)
         titles = []
         choice = "Cancel"
         await endUndoGroup(model)
-        _ = grid.collectionView(collection, acceptDrop: first, indexPath: IndexPath(item: 0, section: 0), dropOperation: .on)
+        ui.dropOnGrid(first, at: 0)
         grid.dragEnded()
-        await ui.until { model.gridRoots.first?.id == worker }
         await check("let go there, it's first on the grid, no menu asked, one Undo step", model.gridRoots.first?.id == worker && titles.isEmpty
                     && model.undoManager?.undoActionName == "Make Root",
                     "\(model.undoManager?.undoActionName ?? "-"), first \(model.gridRoots.first?.name ?? "-"), parent \(model.session(worker)?.parent?.prefix(8) ?? "none"), titles \(titles)")
         await endUndoGroup(model)
-        model.undoManager?.undo()
-        await ui.until { model.session(worker)?.parent == lead }
+        await ui.undo()
         await check("and Undo puts it back under its leader, the grid as it was", model.session(worker)?.parent == lead && grid.ids == roots,
                     "\(grid.ids.map { $0.prefix(4) })")
         grid.dragEnded()

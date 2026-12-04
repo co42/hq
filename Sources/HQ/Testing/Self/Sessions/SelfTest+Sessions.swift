@@ -451,11 +451,10 @@ extension SelfTest {
         event("UserPromptSubmit", old, #","prompt":"Harden the push path""#)
         model.renameSession(old, to: "Push path")
         let pr = model.ownPullRequests.first
-        if var item = model.session(old) {
+        model.edit(session: old) { item in
             item.pid = pid
             item.tty = "/dev/ttys0c1"
             if let pr { item.links.append(pr.url) }
-            model.put(item)
         }
         let done = model.tasks.first { $0.status == .done }
         model.link(task: 45, session: old)

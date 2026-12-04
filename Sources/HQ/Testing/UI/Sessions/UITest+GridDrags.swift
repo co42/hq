@@ -5,8 +5,7 @@ import SwiftUI
 extension UITest {
     /// A card dropped while the search filters the grid lands right before the card it was dropped before.
     static func filteredGridDrag(_ model: AppModel, _ ui: Driver) async {
-        guard let collection = ui.find(SessionGrid.CardCollection.self),
-              let coordinator = collection.delegate as? SessionGrid.Coordinator else { return fail("the session grid") }
+        guard let (collection, coordinator) = ui.grid else { return fail("the session grid") }
         // Two top-level cards say main; the first card doesn't.
         model.search = "main"
         await ui.until(2) { coordinator.ids == model.shownRoots.map(\.id) }
@@ -18,10 +17,9 @@ extension UITest {
         let info = FakeDrag(session: moving, source: collection, at: cardEdge(0, after: false, collection, coordinator))
         _ = validate(coordinator, collection, info, item: 0, operation: .before)
         await endUndoGroup(model)
-        _ = coordinator.collectionView(collection, acceptDrop: info, indexPath: IndexPath(item: 0, section: 0), dropOperation: .on)
+        ui.dropOnGrid(info, at: 0)
         await endUndoGroup(model)
         coordinator.dragEnded()
-        await ui.settle(0.4)
         var expected = all.filter { $0 != moving }
         expected.insert(moving, at: expected.firstIndex(of: shown[0]) ?? 0)
         await check("a card dropped on a filtered grid lands right before the card it was dropped before",
@@ -32,8 +30,7 @@ extension UITest {
     /// The cards hold still under a drag: a session that ends mid-drag leaves once it's over, and a drop goes where AppKit
     /// said; an index past the cards puts the card last.
     static func gridHoldsUnderDrag(_ model: AppModel, _ ui: Driver) async {
-        guard let collection = ui.find(SessionGrid.CardCollection.self), let coordinator = collection.delegate as? SessionGrid.Coordinator,
-              let task = model.addTask(status: .todo, title: "Drop me on a card") else { return fail("the grid and a task") }
+        guard let (collection, coordinator) = ui.grid, let task = model.addTask(status: .todo, title: "Drop me on a card") else { return fail("the grid and a task") }
         await endUndoGroup(model)
         await ui.settle(0.4)
         let before = coordinator.ids
@@ -44,22 +41,20 @@ extension UITest {
         model.sessions.removeAll { $0.id == leaving }
         await ui.settle(0.4)
         await check("the cards hold still while a drag is over the grid", coordinator.ids == before, "\(coordinator.ids.count) of \(before.count)")
-        _ = coordinator.collectionView(collection, acceptDrop: drag, indexPath: IndexPath(item: 1, section: 0), dropOperation: .on)
+        ui.dropOnGrid(drag, at: 1)
         await endUndoGroup(model)
         await check("a task dropped on a card links the session it was over, not its new neighbour", model.task(task.id)?.sessions == [target],
               "\(model.task(task.id)?.sessions ?? [])")
         coordinator.dragEnded()
-        await ui.until(2) { coordinator.ids == model.shownRoots.map(\.id) }
         await check("the drag over, the card whose session ended leaves", coordinator.ids == model.shownRoots.map(\.id) && !coordinator.ids.contains(leaving))
 
         // Let go past the last card, whatever index AppKit gives: the card goes last, nothing traps.
         let moving = coordinator.ids[0]
         let info = FakeDrag(session: moving, source: collection, at: cardEdge(coordinator.ids.count - 1, after: true, collection, coordinator))
         _ = validate(coordinator, collection, info, item: 0, operation: .before)
-        _ = coordinator.collectionView(collection, acceptDrop: info, indexPath: IndexPath(item: coordinator.ids.count + 3, section: 0), dropOperation: .on)
+        ui.dropOnGrid(info, at: coordinator.ids.count + 3)
         await endUndoGroup(model)
         coordinator.dragEnded()
-        await ui.settle(0.4)
         await check("a card let go past the last one goes last", model.gridRoots.last?.id == moving && coordinator.ids.last == moving)
     }
 }

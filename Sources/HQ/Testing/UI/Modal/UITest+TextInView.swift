@@ -19,7 +19,7 @@ extension UITest {
             model.beginStart()
             await ui.until(3) { editor(ui) is MarkdownEditor.EditorTextView }
             await typeParagraphs(ui, "First message, \(tall)", newline: returnKey)
-            await close(model, ui)
+            await ui.closeModal()
 
             model.open(.newTask(.todo))
             await ui.until(3) { editor(ui) != nil }
@@ -31,7 +31,7 @@ extension UITest {
             if let sheet = ui.window.attachedSheet, let description = sheet.contentView.flatMap(walk) { sheet.makeFirstResponder(description) }
             await ui.until(3) { editor(ui) is MarkdownEditor.EditorTextView }
             await typeParagraphs(ui, "New Task’s description, \(tall)", newline: returnKey)
-            await close(model, ui)
+            await ui.closeModal()
 
             model.changeTask(task.id, "Edit") { $0.body = "" }
             model.open(.task(task.id))
@@ -39,7 +39,7 @@ extension UITest {
             model.editDescription(task.id)
             await ui.until(3) { editor(ui) is MarkdownEditor.EditorTextView }
             await typeParagraphs(ui, "a task’s description, \(tall)", newline: returnKey)
-            await close(model, ui)
+            await ui.closeModal()
 
             model.open(.roles)
             model.selectedRole = "Worker"
@@ -48,14 +48,14 @@ extension UITest {
             await ui.until(3) { editor(ui) is MarkdownEditor.EditorTextView }
             await typeParagraphs(ui, "a role’s text, \(tall)", newline: returnKey)
             model.cancelRoleEdit()
-            await close(model, ui)
+            await ui.closeModal()
 
             // SwiftUI's own fields: one line that wraps, up to four shown, Return saves them.
             model.open(.task(task.id))
-            await ui.click(await ui.steadyAnchor("modal-title"), inSheet: true)
+            await ui.click(ui.anchor("modal-title"), inSheet: true)
             await ui.until(2) { editor(ui) != nil }
             await typeWrapping(ui, "a task’s title, \(tall)")
-            await close(model, ui)
+            await ui.closeModal()
             model.setTitle(task.id, "Text in view")
 
             model.block(task.id)
@@ -64,17 +64,12 @@ extension UITest {
             model.reasonFocus = task.id
             await ui.until(2) { editor(ui) != nil }
             await typeWrapping(ui, "a Block reason, \(tall)")
-            await close(model, ui)
+            await ui.closeModal()
             model.unblock(task.id)
         }
         model.zoom = 1
         ui.window.setFrame(frame, display: true)
         await ui.settle(0.6)
-    }
-
-    private static func close(_ model: AppModel, _ ui: Driver) async {
-        model.closeModal()
-        await ui.until(2) { ui.window.attachedSheet == nil }
     }
 
     /// The text view that has the sheet's keyboard: an AppKit editor, or the field editor of a SwiftUI field.
@@ -121,7 +116,6 @@ extension UITest {
         editor(ui)?.doCommand(by: #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)))
         await ui.settle(0.2)
         await type(ui, "after")
-        await ui.until(1) { editor(ui)?.string.contains(where: \.isNewline) == false }
         await check("\(field): ⌥Return puts no line break in it (T-780)", editor(ui)?.string.contains(where: \.isNewline) == false
                     && editor(ui)?.string.hasSuffix("after") == true, String(describing: editor(ui)?.string.suffix(40)))
     }
@@ -159,10 +153,7 @@ extension UITest {
 
     /// Return, as AppKit gives it to the sheet: its key equivalents first, then the editor.
     private static func returnKey(_ ui: Driver) async {
-        guard let sheet = ui.window.attachedSheet,
-              let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                           windowNumber: sheet.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
-                                           isARepeat: false, keyCode: 36) else { return }
+        guard let sheet = ui.window.attachedSheet, let event = ui.keyEvent(.return, in: sheet) else { return }
         if !sheet.performKeyEquivalent(with: event) { sheet.sendEvent(event) }
         await ui.settle(0.05)
     }

@@ -247,11 +247,6 @@ extension SelfTest {
     /// byte for byte, the Archive's index with them; Undo writes the old name back.
     static func projectArchiveChecks(_ model: AppModel) async {
         guard let vault = model.vault, let undo = model.undoManager else { return check("a vault and Undo for archived renames", false) }
-        func settle() async {
-            model.flushNoteWrites()
-            try? await Task.sleep(for: .milliseconds(300))
-            model.flushNoteWrites()
-        }
         func text(_ id: Int) -> String { (try? String(contentsOf: vault.archivedURL(id), encoding: .utf8)) ?? "" }
         func lines(_ text: String) -> [String] { text.components(separatedBy: "\n").filter { !$0.hasPrefix("project:") } }
         guard let story = model.addTask(status: .todo, title: "Bench rename story"), let step = model.addSubtask(to: story.id, title: "Its bench step") else {
@@ -259,14 +254,14 @@ extension SelfTest {
         }
         model.setProject(story.id, "Bench")
         model.setDescription(story.id, "Kept **as written**, with a [link](https://example.com).")
-        await settle()
+        await notesWritten(model)
         model.archive([story.id])
-        await settle()
+        await notesWritten(model)
         await undoStep(model)
         let before = text(story.id), stepBefore = text(step.id)
         guard FrontMatter(before).string("project") == "Bench" else { return check("the archived story names its project", false, before) }
         model.renameProject("Bench", to: "Bench Two")
-        await settle()
+        await notesWritten(model)
         let after = text(story.id)
         check("a rename writes the new name into an archived note", FrontMatter(after).string("project") == "Bench Two", after)
         check("and changes nothing else in it, byte for byte", lines(after) == lines(before) && after.count == before.count + 4)
@@ -275,7 +270,7 @@ extension SelfTest {
         ArchiveStore.shared.release()
         check("the Archive's index takes the new name", entry?.project == "Bench Two", "\(String(describing: entry?.project))")
         undo.undo()
-        await settle()
+        await notesWritten(model)
         check("Undo writes the old name back: the note as it was", text(story.id) == before,
               "undo was \(undo.undoActionName) \(undo.redoActionName), live \(model.task(story.id) != nil), archived \(FileManager.default.fileExists(atPath: vault.archivedURL(story.id).path)) project \(FrontMatter(text(story.id)).string("project") ?? "-")")
         let back = ArchiveStore.shared.index().entry(story.id)

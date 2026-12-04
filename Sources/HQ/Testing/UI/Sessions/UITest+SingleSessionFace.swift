@@ -5,13 +5,11 @@ import HQKit
 extension UITest {
     /// With one session on the grid, a real click on its face focuses it, its card selected or not.
     static func singleSessionFace(_ model: AppModel, _ ui: Driver) async {
-        guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
-              let only = grid.ids.first else { return fail("a session card") }
+        guard let (collection, grid) = ui.grid, let only = grid.ids.first else { return fail("a session card") }
         // The others closed a moment, teams too: one card left.
         let others = model.sessions.filter { $0.id != only && $0.closedAt == nil }.map(\.id)
         func close(_ closed: Bool) { for id in others { if var item = model.session(id) { item.closedAt = closed ? .now : nil; model.put(item) } } }
         close(true)
-        await ui.settle(0.6)
         await check("one card left on the grid", grid.ids == [only], "\(grid.ids.count) cards")
         func faceClick() async -> Bool {
             guard let card = collection.item(at: IndexPath(item: 0, section: 0))?.view else { return false }

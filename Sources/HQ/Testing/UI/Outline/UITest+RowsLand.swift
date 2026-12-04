@@ -5,7 +5,7 @@ import HQKit
 /// main thread (T-954).
 extension UITest {
     static func rowsLand(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self) else { return fail("the outline is on the page") }
+        guard let outline = ui.outline else { return fail("the outline is on the page") }
         model.folded = []
         model.search = ""
         guard let below = model.addTask(status: .doing, title: "The story below"),
@@ -38,9 +38,9 @@ extension UITest {
                 if let load { RunLoop.main.add(load, forMode: .common) }
                 for change in changes {
                     change()
-                    try? await Task.sleep(for: .seconds(0.05))
+                    await ui.wait(0.05)
                 }
-                try? await Task.sleep(for: .seconds(busy ? 0.8 : 0))
+                await ui.wait(busy ? 0.8 : 0)
                 load?.invalidate()
                 await ui.settle(0.8)
                 await ui.until(2) { outline.brokenRows().isEmpty }
@@ -75,7 +75,6 @@ extension UITest {
         outline.tile()
         await check("while a drag holds the rows, it stays", left.superview === outline)
         coordinator.dragEnded()
-        await ui.until(2) { left.superview == nil }
         await check("and goes once the drag ends", left.superview == nil)
         guard let gone = model.addSubtask(to: below, title: "A step that goes") else { return fail("a step to delete") }
         await endUndoGroup(model)

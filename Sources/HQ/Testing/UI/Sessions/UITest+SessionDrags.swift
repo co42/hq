@@ -7,8 +7,7 @@ import SwiftUI
 /// and the Session menu's moves; a drag image is the card alone, and a ring shows whole on every side.
 extension UITest {
     static func sessionDrags(_ model: AppModel, _ ui: Driver) async {
-        guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
-              let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
+        guard let (collection, grid) = ui.grid, let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
             return fail("the seed's team on the grid")
         }
         let picked = SessionGrid.pickDropChoice
@@ -64,26 +63,25 @@ extension UITest {
         let moving = roots[0]
         await endUndoGroup(model)
         let drag = FakeDrag(session: moving, source: collection, at: cardEdge(2, after: true, collection, grid))
-        let proposed = propose(grid, collection, drag, item: 2, operation: .before)
+        let proposed = validate(grid, collection, drag, item: 2, operation: .before)
         let after: Bool = if case .place(let place, _)? = grid.drop { place.parent == nil && place.after == roots[2] } else { false }
         await check("a card over another's far edge: the line where it lands, right after it, and no card takes the ring",
                     after && grid.dropTarget == nil && grid.grid?.lineView.line != nil, String(describing: grid.drop))
         await check("the cards hold still: AppKit is told it drops onto a card, never into a gap", proposed.0 == .move && proposed.1 == .on, "\(proposed)")
         let expected = Array(roots[1...2]) + [moving] + Array(roots[3...])
-        _ = grid.collectionView(collection, acceptDrop: drag, indexPath: IndexPath(item: proposed.2, section: 0), dropOperation: .on)
+        ui.dropOnGrid(drag, at: 2)
         record("let go, it takes that place at once, where the line was", grid.ids == expected, "\(grid.ids.map { $0.prefix(4) })")
         grid.dragEnded()
         await check("it's there, selected, no menu asked, one Undo step", model.gridRoots.map(\.id) == expected && model.selectedSession == moving
                     && picks.titles.isEmpty && undoName(model) == "Move Session", "\(undoName(model)), \(picks.titles)")
         await check("the line goes with the drag", grid.grid?.lineView.line == nil && grid.drop == nil)
         await endUndoGroup(model)
-        model.undoManager?.undo()
-        await ui.until { grid.ids == roots }
+        await ui.undo()
         await check("Undo puts it back", model.gridRoots.map(\.id) == roots && grid.ids == roots)
 
         // Escape ends the drag where it is: AppKit tells the grid the drag left it.
         let held = FakeDrag(session: moving, source: collection, at: cardEdge(2, after: true, collection, grid))
-        _ = propose(grid, collection, held, item: 2, operation: .before)
+        _ = validate(grid, collection, held, item: 2, operation: .before)
         collection.draggingExited(held)
         await ui.settle()
         await check("a cancelled drag leaves no line or ring, every card where it was", grid.grid?.lineView.line == nil && grid.dropTarget == nil
@@ -96,14 +94,14 @@ extension UITest {
         }
         await endUndoGroup(model)
         let row = FakeDrag(session: worker, source: open, at: cardEdge(0, after: true, collection, grid))
-        _ = propose(grid, collection, row, item: 0, operation: .before)
-        _ = grid.collectionView(collection, acceptDrop: row, indexPath: IndexPath(item: 0, section: 0), dropOperation: .on)
+        _ = validate(grid, collection, row, item: 0, operation: .before)
+        ui.dropOnGrid(row, at: 0)
         grid.dragEnded()
         await check("a team's session let go between cards is top-level there, no menu asked, one Undo step (Make Root)",
                     model.session(worker)?.parent == nil && model.gridRoots.map(\.id).firstIndex(of: worker) == 1 && picks.titles.isEmpty
                     && undoName(model) == "Make Root", "\(undoName(model)), \(model.gridRoots.map { $0.name.prefix(8) })")
         await endUndoGroup(model)
-        model.undoManager?.undo()
+        await ui.undo()
         await check("Undo puts it back in its team", model.session(worker)?.parent == parent && model.gridRoots.map(\.id) == roots)
     }
 
@@ -133,9 +131,8 @@ extension UITest {
                     && picks.titles.isEmpty && undoName(model) == "Move Under" && open.lineView.line == nil,
                     "\(undoName(model)), \(model.team(of: lead).map { $0.session.name.prefix(8) })")
         await endUndoGroup(model)
-        model.undoManager?.undo()
-        await ui.until { model.session(loose)?.parent == nil && grid.ids == roots }
-        await check("Undo puts it back on the grid, in its place", model.session(loose)?.parent == nil && model.gridRoots.map(\.id) == roots)
+        await ui.undo()
+        await check("Undo puts it back on the grid, in its place", model.session(loose)?.parent == nil && model.gridRoots.map(\.id) == roots && grid.ids == roots)
 
         // The open card's own bottom edge: first under its session.
         model.openTeam = lead
@@ -160,7 +157,7 @@ extension UITest {
                     model.team(of: lead).map(\.session.id) == [rows[3], rows[0], rows[1], rows[2]] && undoName(model) == "Move Session",
                     "\(undoName(model)), \(model.team(of: lead).map { $0.session.name.prefix(8) })")
         await endUndoGroup(model)
-        model.undoManager?.undo()
+        await ui.undo()
         await check("Undo puts the rows back", model.team(of: lead).map(\.session.id) == rows)
     }
 
@@ -178,9 +175,9 @@ extension UITest {
         let picks = DropPicks("Move Below")
         await endUndoGroup(model)
         let onto = FakeDrag(session: loose[0], source: collection, at: center(target.bounds, in: target))
-        _ = propose(grid, collection, onto, item: index, operation: .on)
+        _ = validate(grid, collection, onto, item: index, operation: .on)
         await check("a card over another's middle: that card's ring, no line", grid.dropTarget?.item == index && grid.grid?.lineView.line == nil)
-        _ = grid.collectionView(collection, acceptDrop: onto, indexPath: IndexPath(item: index, section: 0), dropOperation: .on)
+        ui.dropOnGrid(onto, at: index)
         grid.dragEnded()
         var expected = roots.filter { $0 != loose[0] }
         expected.insert(loose[0], at: (expected.firstIndex(of: loose[1]) ?? 0) + 1)
@@ -190,7 +187,7 @@ extension UITest {
         await check("Move Below puts it right after that card, one Undo step", model.gridRoots.map(\.id) == expected && undoName(model) == "Move Session",
                     "\(undoName(model)), \(model.gridRoots.map { $0.name.prefix(8) })")
         await endUndoGroup(model)
-        model.undoManager?.undo()
+        await ui.undo()
         await ui.until { grid.ids == roots }
 
         // A row over another row's middle: Move Above, among that row's siblings.
@@ -207,7 +204,7 @@ extension UITest {
         await check("Move Above puts it right before that row, one Undo step", model.team(of: lead).map(\.session.id) == [rows[0], rows[1], rows[3], rows[2]]
                     && undoName(model) == "Move Session", "\(undoName(model)), \(model.team(of: lead).map { $0.session.name.prefix(8) })")
         await endUndoGroup(model)
-        model.undoManager?.undo()
+        await ui.undo()
         await ui.until { model.team(of: lead).map(\.session.id) == rows }
 
         // Cancel leaves everything as it was.
@@ -245,43 +242,40 @@ extension UITest {
         AppLog.expected += ["onto team card \(lead.prefix(8))", "Move Under: \(loose[0].prefix(8))"]
         await endUndoGroup(model)
         _ = open.performDragOperation(onTop)
-        await ui.until { model.session(loose[0])?.parent == lead }
         await check("Move Under puts it under the team's top session, the drop and the choice in drags.log",
                     model.session(loose[0])?.parent == lead && AppLog.expected.isEmpty, "parent \(parent()), not logged \(AppLog.expected)")
         AppLog.expected = []
         await endUndoGroup(model)
-        model.undoManager?.undo()
+        await ui.undo()
         await ui.until { model.session(loose[0])?.parent == nil && grid.ids == roots }
 
         // The card's session /clears while the menu shows.
         guard let index = grid.ids.firstIndex(of: loose[1]), let target = card(loose[1], collection, grid) else { return fail("the card") }
         let onto = FakeDrag(session: loose[0], source: collection, at: center(target.bounds, in: target))
-        _ = propose(grid, collection, onto, item: index, operation: .on)
+        _ = validate(grid, collection, onto, item: index, operation: .on)
         var cleared = ""
         during = { cleared = clear(loose[1], pid: 999_716, model) }
         await endUndoGroup(model)
-        _ = grid.collectionView(collection, acceptDrop: onto, indexPath: IndexPath(item: index, section: 0), dropOperation: .on)
+        ui.dropOnGrid(onto, at: index)
         grid.dragEnded()
-        await ui.until { !cleared.isEmpty && model.session(loose[0])?.parent == cleared }
         await check("its card's session /cleared while the menu showed: Move Under puts it under the one continuing it",
                     !cleared.isEmpty && model.session(loose[0])?.parent == cleared && model.gridRoots.contains { $0.id == cleared },
                     "parent \(parent()), continued by \(cleared.prefix(8)), on the grid \(model.gridRoots.contains { $0.id == cleared })")
         during = {}
         await endUndoGroup(model)
-        model.undoManager?.undo()
+        await ui.undo()
         await ui.until { model.session(loose[0])?.parent == nil }
 
         // The card's session /clears under the drag: the grid still shows its old id.
         guard let second = grid.ids.firstIndex(of: loose[2]), let other = card(loose[2], collection, grid) else { return fail("the card") }
         let held = FakeDrag(session: loose[0], source: collection, at: center(other.bounds, in: other))
-        _ = propose(grid, collection, held, item: second, operation: .on)
+        _ = validate(grid, collection, held, item: second, operation: .on)
         let continued = clear(loose[2], pid: 999_717, model)
         let stale = grid.ids.contains(loose[2])
-        let ring = propose(grid, collection, held, item: second, operation: .on)
+        let ring = validate(grid, collection, held, item: second, operation: .on)
         await endUndoGroup(model)
-        _ = grid.collectionView(collection, acceptDrop: held, indexPath: IndexPath(item: second, section: 0), dropOperation: .on)
+        ui.dropOnGrid(held, at: second)
         grid.dragEnded()
-        await ui.until { model.session(loose[0])?.parent == continued }
         await check("its card's session /cleared under the drag: the card still takes it, Move Under puts it under the one continuing it",
                     ring.0 == .move && model.session(loose[0])?.parent == continued,
                     "ring \(ring), grid showed the old id \(stale), parent \(parent()), continued by \(continued.prefix(8))")

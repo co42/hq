@@ -54,7 +54,7 @@ extension SelfTest {
             check("Randomize Face gives the session another face", changed != first.faceSalt && changed >= FaceSpec.tries)
             model.undoManager?.undo()
             check("and Undo gives the old one back", model.session(first.id)?.faceSalt == first.faceSalt || model.undoManager == nil)
-            if var back = model.session(first.id) { back.faceSalt = first.faceSalt; model.put(back) }
+            model.edit(session: first.id) { $0.faceSalt = first.faceSalt }
         }
     }
 }

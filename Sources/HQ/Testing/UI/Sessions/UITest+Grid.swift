@@ -7,8 +7,7 @@ extension UITest {
 
     static func grid(_ model: AppModel, _ ui: Driver) async {
         await ui.settle(0.5)
-        guard let collection = ui.find(SessionGrid.CardCollection.self),
-              let coordinator = collection.delegate as? SessionGrid.Coordinator else { return fail("the session grid is on the page") }
+        guard let (collection, coordinator) = ui.grid else { return fail("the session grid is on the page") }
         guard let first = await require("a card on the grid", within: 2, { model.gridRoots.first }) else { return }
         // A card's name line is whole or cut (a ViewThatFits), its state capsule anchored on both: the capsule stays
         // anchored however often the line switches, back to a place it held before (T-993).
@@ -49,7 +48,7 @@ extension UITest {
         await ui.settle(0.6)
         await check("a double-click on a card opens its modal, not Ghostty", model.modal == .session(running.id) && model.ghosttyLog.count == before,
                    "\(model.ghosttyLog.count - before) calls, modal \(String(describing: model.modal))")
-        model.closeModal()
+        await ui.closeModal()
 
         // Reorder: the card dropped before the first one goes first, the others keep their order.
         let order = model.gridRoots.map(\.id)
@@ -59,14 +58,12 @@ extension UITest {
         let accepted = validate(coordinator, collection, info, item: 0, operation: .before)
         await check("a card dragged over the grid is a move", accepted.0 == .move)
         await endUndoGroup(model)
-        _ = coordinator.collectionView(collection, acceptDrop: info, indexPath: IndexPath(item: 0, section: 0), dropOperation: .on)
+        ui.dropOnGrid(info, at: 0)
         await endUndoGroup(model)
-        await ui.settle(0.4)
         await check("a dropped card lands where it was dropped", model.gridRoots.map(\.id) == [moving] + order.filter { $0 != moving },
               "\(model.gridRoots.map { $0.id.prefix(4) })")
         await check("the grid shows the new order without a reload", coordinator.ids == model.gridRoots.map(\.id))
-        model.undoManager?.undo()
-        await ui.settle(0.4)
+        await ui.undo()
         await check("Undo Move Session puts it back", model.gridRoots.map(\.id) == order)
 
         // A task dropped on a card links to that session.
@@ -79,12 +76,10 @@ extension UITest {
         collection.draggingExited(taskDrag)
         await check("a task dragged off the grid leaves no card highlighted", coordinator.dropTarget == nil)
         _ = validate(coordinator, collection, taskDrag, item: 1, operation: .before)
-        _ = coordinator.collectionView(collection, acceptDrop: taskDrag, indexPath: IndexPath(item: 1, section: 0), dropOperation: .on)
+        ui.dropOnGrid(taskDrag, at: 1)
         await endUndoGroup(model)
         await check("a task dropped on a card works on its session", model.task(task.id)?.sessions == [model.gridRoots[1].id])
-        let action = model.undoManager?.undoActionName ?? "-"
-        model.undoManager?.undo()
-        await ui.settle(0.2)
+        let action = await ui.undo()
         await check("Undo unlinks it", model.task(task.id)?.sessions.isEmpty == true, "undid \(action)")
         coordinator.dragEnded()
 

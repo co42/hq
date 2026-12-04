@@ -8,7 +8,7 @@ extension UITest {
     static func severalTasks(_ model: AppModel, _ ui: Driver) async {
         let ids = await makeTree(model)
         await ui.settle(0.8)
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
+        guard let outline = ui.outline, let coordinator = outline.coordinator,
               let a = ids["A"], let a1 = ids["A1"], let a2 = ids["A2"], let b = ids["B"], let c = ids["C"] else {
             return fail("the outline's tasks")
         }
@@ -58,17 +58,14 @@ extension UITest {
         await check("Command-Return moves every selected task on, not the focus", model.task(a)?.status == .doing && model.task(b)?.status == .doing
                     && model.task(a1)?.status == .todo, state())
         await endUndoGroup(model)
-        model.undoManager?.undo()
-        await ui.settle(0.3)
+        await ui.undo()
         await check("Undo brings back every selected task, selected, the focus kept", model.selectedTasks == [a, b] && coordinator.focus == a1 && model.task(a)?.status == .todo, state())
         await ui.key("b", code: 11)
         await ui.settle(0.3)
         await check("B does nothing on several", ui.anchor("hold-picker") == nil && ui.anchor("hold-reason") == nil && model.task(a)?.blocked != true && ui.window.firstResponder === outline, state())
         await ui.key(" ")
-        await ui.until { model.modal == .task(a1) }
         await check("Space opens the focused task", model.modal == .task(a1), "\(String(describing: model.modal)) \(state())")
-        model.closeModal()
-        await ui.settle(0.4)
+        await ui.closeModal()
         await check("its window closed, the selection and the focus stay", model.selectedTasks == [a, b] && coordinator.focus == a1, state())
 
         // Escape: back to one, the focus; again, none.
@@ -86,20 +83,17 @@ extension UITest {
 
         // ⇧ with the arrows moves them together; ⌫ deletes them all, one Undo.
         coordinator.select([a, b])
-        await ui.settle(0.3)
         await check("several selected from code take a focus", model.selectedTasks == [a, b] && coordinator.focus != nil, state())
         await ui.key(.down, .shift)
         await endUndoGroup(model)
         await check("Shift-Down moves the selected tasks together", tops(model) == [c, a, b] && model.selectedTasks == [a, b], "\(tops(model)) \(state())")
-        model.undoManager?.undo()
-        await ui.settle(0.3)
+        await ui.undo()
         coordinator.select([b, c])
         await ui.settle(0.2)
         await ui.key(.delete)
         await endUndoGroup(model)
         await check("Delete deletes every selected task", model.task(b) == nil && model.task(c) == nil && tops(model) == [a], "\(tops(model))")
-        model.undoManager?.undo()
-        await ui.settle(0.4)
+        await ui.undo()
         await check("one Undo brings them back", tops(model) == [a, b, c], "\(tops(model))")
 
         // Clicks: ⌘-click adds and removes, ⇧-click a range, a plain click back to one.
@@ -122,7 +116,7 @@ extension UITest {
     /// focused task (T-712).
     private static func severalUpdates(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator, _ ids: [String: Int],
                                        _ state: () -> String) async {
-        guard let a = ids["A"], let a2 = ids["A2"], let b = ids["B"], let c = ids["C"] else { return fail("the outline's tasks") }
+        guard let a = ids["A"], let a2 = ids["A2"], let b = ids["B"], let c = ids["C"] else { return fail("the outline's tasks for several updates") }
         if ui.window.firstResponder !== outline { ui.window.makeFirstResponder(outline) }
         coordinator.select(a)
         await ui.settle(0.2)
@@ -146,14 +140,13 @@ extension UITest {
             await check("\(name): the selection and the focus stay", model.selectedTasks == [a, b] && coordinator.focus == a2, state())
         }
         await ui.key(.tab)
-        await ui.settle(0.3)
         await check("Tab leaves Tasks: its rows unselect", model.selectedTasks.isEmpty && model.selectedSection != .tasks, state())
         await ui.key(.tab, .shift)
-        await ui.settle(0.3)
         await check("Shift-Tab back: the kept tasks and the focus come back", model.selectedTasks == [a, b] && coordinator.focus == a2, state())
         await ui.key("x", code: 7)
         await check("X then adds the focused task", model.selectedTasks == [a, a2, b] && coordinator.focus == a2, state())
         for _ in changes { model.undoManager?.undo() }
+        // Undo puts back the selection a moment later: the drag below selects its own.
         await ui.settle(0.4)
         await check("the changes undone", tops(model) == [a, b, c] && model.task(b)?.status == .todo, "\(tops(model))")
     }
@@ -163,13 +156,10 @@ extension UITest {
     private static func severalDrag(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator, _ b: Int, _ c: Int, _ a: Int) async {
         coordinator.select([b, c])
         await ui.settle(0.3)
-        let row = outline.row(forItem: coordinator.node(.task(b)))
+        let row = ui.row(b, in: outline)
         guard row >= 0, let card = outline.cardFrame(ofRow: row) else { return fail("B's card for the drag") }
         let start = outline.convert(NSPoint(x: card.minX + card.width * 0.75, y: card.midY), to: nil)
-        func event(_ type: NSEvent.EventType, _ dy: CGFloat) -> NSEvent? {
-            NSEvent.mouseEvent(with: type, location: NSPoint(x: start.x, y: start.y - dy), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                               windowNumber: ui.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
-        }
+        func event(_ type: NSEvent.EventType, _ dy: CGFloat) -> NSEvent? { ui.mouseEvent(type, at: NSPoint(x: start.x, y: start.y - dy)) }
         var began: [Int] = []
         OutlineCoordinator.dragStarted = { began = $0 }
         defer { OutlineCoordinator.dragStarted = nil }
@@ -194,8 +184,7 @@ extension UITest {
         await endUndoGroup(model)
         await check("two tasks dropped together land there in their order, still selected", accepted && tops(model) == [b, c, a] && model.selectedTasks == [b, c],
                     "\(tops(model)) \(model.selectedTasks)")
-        model.undoManager?.undo()
-        await ui.settle(0.3)
+        await ui.undo()
         await check("one Undo puts both back", tops(model) == [a, b, c], "\(tops(model))")
         await ui.withRealMouse("a real drag of two cards runs and ends") { mouse in
             await severalRealDrag(model, ui, outline, coordinator, b, c, a, mouse)
@@ -208,8 +197,8 @@ extension UITest {
                                         _ b: Int, _ c: Int, _ a: Int, _ mouse: RealMouse) async {
         coordinator.select([b, c])
         await ui.settle(0.3)
-        let rowB = outline.row(forItem: coordinator.node(.task(b)))
-        let rowA = outline.row(forItem: coordinator.node(.task(a)))
+        let rowB = ui.row(b, in: outline)
+        let rowA = ui.row(a, in: outline)
         guard rowB >= 0, rowA >= 0, let from = outline.cardFrame(ofRow: rowB), let onto = outline.cardFrame(ofRow: rowA) else {
             return fail("A's and B's cards for the real drag")
         }
@@ -227,8 +216,7 @@ extension UITest {
         await check("a real drag of two cards starts with both, ends, and drops them above A, still selected",
                     began == [b, c] && ended() && tops(model) == [b, c, a] && model.selectedTasks == [b, c],
                     "began \(began), ended \(ended()), \(tops(model)) \(model.selectedTasks)")
-        model.undoManager?.undo()
-        await ui.settle(0.3)
+        await ui.undo()
         await check("one Undo puts the real drag back", tops(model) == [a, b, c], "\(tops(model))")
     }
 }

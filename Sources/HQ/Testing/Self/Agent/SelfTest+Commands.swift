@@ -6,7 +6,6 @@ extension SelfTest {
     // MARK: CLI
 
     static func cliChecks(_ model: AppModel) async {
-        func settle(_ seconds: Double = 0.3) async { try? await Task.sleep(for: .seconds(seconds)) }
         if let add = AgentCommands.all.first(where: { $0.name == "task add" }) {
             let dashed = try? AgentCLI.parse(["--not-mine: a title"], for: add)
             let ended = try? AgentCLI.parse(["--project", "HQ", "--", "--backlog"], for: add)
@@ -34,7 +33,7 @@ extension SelfTest {
                 let moveRefused = (agent("task move", ["task": "T-\(mine)", "status": "doing", "_session": other])["error"] as? JSONObject)?["code"] as? String
                 check("and so is a move", moveRefused == "not_mine" && model.task(mine)?.status == .todo)
                 // Every command that changes a task asks the same (T-323).
-                func code(_ result: JSONObject) -> String? { (result["error"] as? JSONObject)?["code"] as? String }
+                func code(_ result: JSONObject) -> String? { failure(result)?.code }
                 let subtasks = model.taskTree.children(of: mine).count
                 let refusals = [
                     code(agent("task link", ["task": "T-\(mine)", "item": "https://github.com/acme/registry/pull/418", "_session": other])),
@@ -84,8 +83,8 @@ extension SelfTest {
             agent("task delete", ["task": "T-\(stray)", "yes": "true"])
         }
         let review = agent("task move", ["task": key, "status": "review"])
-        check("task move review is refused, pointing to hq ping", (review["error"] as? JSONObject)?["code"] as? String == "usage"
-              && ((review["error"] as? JSONObject)?["message"] as? String)?.contains("hq ping") == true, "\(review)")
+        check("task move review is refused, pointing to hq ping", failure(review)?.code == "usage"
+              && failure(review)?.message.contains("hq ping") == true, "\(review)")
         let pinged = agent("ping", ["text": "Canary green", "link": key])
         check("hq ping is a ping with its link", pinged["state"] as? String == "ping"
               && ((pinged["links"] as? [JSONObject])?.first?["id"] as? String) == key, "\(pinged)")
@@ -105,11 +104,11 @@ extension SelfTest {
             check("none left, no mark", model.reminder(for: .task(id)) == nil)
         }
         let unreadable = agent("remind", ["text": "Check", "at": "someday"])
-        check("hq remind refuses a time it can't read", (unreadable["error"] as? JSONObject)?["code"] as? String == "usage")
+        check("hq remind refuses a time it can't read", failure(unreadable)?.code == "usage")
         let mine = agent("remind", ["text": "Look at the canary again", "at": "in 3h", "_session": session])
         let mineID = String((mine["id"] as? String ?? "").prefix(8))
         let others = agent("reminder delete", ["id": String((reminded["id"] as? String ?? "").prefix(8)), "_session": session])
-        check("a session can't delete a reminder it didn't set", (others["error"] as? JSONObject)?["code"] as? String == "not_mine", "\(others)")
+        check("a session can't delete a reminder it didn't set", failure(others)?.code == "not_mine", "\(others)")
         let completed = agent("reminder done", ["id": mineID, "_session": session])
         check("hq reminder done completes a reminder this session set", completed["read"] != nil, "\(completed)")
         agent("reminder delete", ["id": mineID, "_session": session])
@@ -121,10 +120,10 @@ extension SelfTest {
         if let path = model.task(id)?.path {
             try? (try? String(contentsOfFile: path, encoding: .utf8))?.replacingOccurrences(of: "status:", with: "type: bug\naliases: [dedup]\nstatus:")
                 .write(toFile: path, atomically: true, encoding: .utf8)
-            await settle(0.8)
+            await vaultRead(model)
             let statusBefore = model.task(id)?.status.rawValue
             agent("task edit", ["task": key, "body": "New description.", "add-tag": "chunks", "remove-tag": "perf"])
-            await settle()
+            await notesWritten(model)
             let note = FrontMatter((try? String(contentsOfFile: path, encoding: .utf8)) ?? "")
             check("task edit changes what it's given and keeps the rest",
                   note.body == "New description.\n" && note.list("tags") == ["chunks"] && note.string("type") == "bug"

@@ -10,7 +10,6 @@ extension UITest {
         await ui.until(5) { model.pageFind?.web?.web.map { !$0.isLoading && $0.url != nil } == true }
         guard let find = model.pageFind else { return fail("the artifact's page takes Find") }
         await ui.key("f", .command, code: 3)
-        await ui.until(2) { find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping }
         await check("⌘F opens the find bar over the page, the keyboard in its field", find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping,
                     "\(find.shown) \(ui.sheetResponder)")
         await check("the bar floats centered at the foot of the page", floatsAtFoot(ui, page: nil), floatPlace(ui, page: nil))
@@ -26,31 +25,25 @@ extension UITest {
             return marks.all == count && marks.current == 1
         }
         await ui.key("g", .command, code: 5)
-        await ui.until(2) { find.index == 2 }
         await check("⌘G goes to the next match", find.index == 2, find.status)
         await ui.key("g", [.command, .shift], code: 5)
-        await ui.until(2) { find.index == 1 }
         await check("⇧⌘G goes back", find.index == 1, find.status)
         await ui.key(.return)
-        await ui.until(2) { find.index == 2 }
         await check("Return in the field goes to the next one", find.index == 2, find.status)
         await ui.type("zqx")
         await ui.until(2) { find.count == 0 }
         await check("words the page doesn't hold: Not found", find.status == "Not found", find.status)
         await ui.key(.escape)
-        await ui.until(2) { !find.shown }
         var left = (all: 0, current: 0)
         await check("Escape closes the bar, its marks go, the window stays", "\(find.shown) \(left) \(String(describing: model.modal))") {
             left = await find.searcher.marks()
             return !find.shown && ui.anchor("find-bar") == nil && left.all == 0 && model.modal == .artifact(artifact.id)
         }
         await ui.key("f", .command, code: 3)
-        await ui.until(2) { find.shown && ui.sheetIsTyping }
         await check("⌘F again brings it back with the words typed", find.shown && find.query == "zqx" && ui.sheetIsTyping, find.query)
         if let web = require("the find bar's web view", find.web?.web) { web.window?.makeFirstResponder(web) }
         await ui.settle(0.2)
         await ui.key(.escape)
-        await ui.until(2) { !find.shown }
         await check("Escape with the page's keyboard closes the bar too, the window stays", !find.shown && model.modal == .artifact(artifact.id),
                     "\(find.shown) \(String(describing: model.modal))")
         await revealsMatches(ui, find, page: tallFramePage, kind: "an artifact in a frame as tall as its content", underHeader: false)
@@ -59,7 +52,6 @@ extension UITest {
         model.open(.github(pr.url))
         await ui.until(5) { model.pageFind !== find && model.pageFind?.web?.web.map { !$0.isLoading && $0.url != nil } == true }
         await ui.key("f", .command, code: 3)
-        await ui.until(2) { model.pageFind?.shown == true }
         await check("a PR's page has the same find bar", model.pageFind !== find && model.pageFind?.shown == true && ui.anchor("find-bar") != nil)
         if let prFind = require("the PR page's find bar", model.pageFind) {
             await revealsMatches(ui, prFind, page: gitHubLikePage, kind: "a PR's page, its blocks drawn as they near", underHeader: true)
@@ -68,8 +60,7 @@ extension UITest {
         }
         await ui.key(.escape)
         await ui.until(2) { model.pageFind?.shown == false }
-        model.closeModal()
-        await ui.settle(0.5)
+        await ui.closeModal()
     }
 
     /// Find in a file's window (T-922): the same bar and keys over the note as it shows; every match marked in its text,
@@ -84,7 +75,6 @@ extension UITest {
         await ui.until(3) { ui.anchor("file-text") != nil }
         guard let find = model.pageFind, find.markdown != nil else { return fail("a file's window takes Find") }
         await ui.key("f", .command, code: 3)
-        await ui.until(2) { find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping }
         await check("⌘F in a file's window opens the find bar, the keyboard in its field", find.shown && ui.anchor("find-bar") != nil && ui.sheetIsTyping,
                     "\(find.shown) \(ui.sheetResponder)")
         await check("the bar floats centered at the foot, the page running on under it", floatsAtFoot(ui, page: "file-page"), floatPlace(ui, page: "file-page"))
@@ -98,37 +88,30 @@ extension UITest {
         await check("the match shown is marked where it shows, in view", currentInView(), "\(String(describing: find.markdown?.current))")
         let top = model.pageOffsets[.file(file.id)] ?? 0
         await ui.key("g", .command, code: 5)
-        await ui.until(2) { find.index == 2 && (model.pageOffsets[.file(file.id)] ?? 0) > top + 100 && currentInView() }
         await check("⌘G goes to the next match, far down, and the page scrolls to it", find.index == 2 && (model.pageOffsets[.file(file.id)] ?? 0) > top + 100 && currentInView(),
                     "\(find.status) at \(model.pageOffsets[.file(file.id)] ?? -1)")
         await ui.key("g", .command, code: 5)
-        await ui.until(2) { find.index == 3 && find.markdown?.current?.unit.hasSuffix(".1.1") == true && currentInView() }
         await check("then the one in the table's cell, in view", find.index == 3 && find.markdown?.current?.unit.hasSuffix(".1.1") == true && currentInView(),
                     "\(String(describing: find.markdown?.current))")
         await ui.key("g", [.command, .shift], code: 5)
-        await ui.until(2) { find.index == 2 }
         await check("⇧⌘G goes back", find.index == 2, find.status)
         await ui.key(.return)
         await ui.key(.return)
         await ui.key(.return)
         await ui.key(.return)
-        await ui.until(2) { find.index == 1 && currentInView() }
         await check("Return goes on, around to the first, back up the page", find.index == 1 && currentInView(), "\(find.status) at \(model.pageOffsets[.file(file.id)] ?? -1)")
         find.query = ""
         await ui.type("near the end")
-        await ui.until(2) { find.status == "1 of 1" && (model.pageOffsets[.file(file.id)] ?? 0) > top + 100 && currentInView() }
         await check("words found only far down: typing them scrolls the page there (T-994)",
                     find.status == "1 of 1" && (model.pageOffsets[.file(file.id)] ?? 0) > top + 100 && currentInView(),
                     "\(find.status) at \(model.pageOffsets[.file(file.id)] ?? -1)")
         await ui.key(.escape)
-        await ui.until(2) { !find.shown }
         var left = (all: 0, current: 0)
         await check("Escape closes the bar, its marks go, the note stays", "\(find.shown) \(left) \(String(describing: model.modal))") {
             left = await find.searcher.marks()
             return !find.shown && ui.anchor("find-bar") == nil && left.all == 0 && model.modal == .file(file.id)
         }
-        model.closeModal()
-        await ui.settle(0.5)
+        await ui.closeModal()
 
         /// The text holding the match shown is drawn and shows in the page.
         func currentInView() -> Bool {
@@ -171,9 +154,8 @@ extension UITest {
             _ = try? await web.callAsyncJavaScript("document.getElementById('first').scrollIntoView({ block: 'start', behavior: 'instant' })", arguments: [:], in: nil, contentWorld: .page)
         }
         await ui.key(.return, .shift)
-        await ui.until(3) { find.index == 1 && shows() && (searcher.revealed?.box.minY ?? 0) >= 60 }
         await check("\(kind): ⇧Return brings the first back into view\(underHeader ? ", out from under the page's sticky header" : "")",
-                    find.index == 1 && shows() && (searcher.revealed?.box.minY ?? 0) >= 60, place())
+                    find.index == 1 && shows() && (searcher.revealed?.box.minY ?? 0) >= 60, place(), within: 3)
     }
 
     /// A newer key supersedes a reveal still running (T-994): ⇧Return while Return brings the needle far down into view

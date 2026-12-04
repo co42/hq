@@ -8,18 +8,13 @@ extension SelfTest {
     static func archiveChecks(_ model: AppModel) async {
         guard let vault = model.vault else { return check("a vault for the Archive", false) }
         let store = ArchiveStore.shared
-        func settle() async {
-            model.flushNoteWrites()
-            try? await Task.sleep(for: .milliseconds(300))
-            model.flushNoteWrites()
-        }
         func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
         func note(_ url: URL) -> FrontMatter { FrontMatter((try? String(contentsOf: url, encoding: .utf8)) ?? "") }
         guard let story = model.addTask(status: .todo, title: "To archive"), let step = model.addSubtask(to: story.id, title: "Its step") else {
             return check("a story to archive", false)
         }
         model.setDescription(story.id, "Kept **as written**.")
-        await settle()
+        await notesWritten(model)
 
         // T-776: a file whose tasks are all archived leaves the cards; pinned, or with no task, it stays; a search finds it.
         let linked = model.addFile(title: "Notes on the archived step", task: step.id)
@@ -48,7 +43,7 @@ extension SelfTest {
         } else {
             check("files linked to a story", false)
         }
-        await settle()
+        await notesWritten(model)
         check("their notes move to the Archive's folder, the story's with the time it went",
               !exists(vault.liveURL(story.id)) && exists(vault.archivedURL(story.id)) && exists(vault.archivedURL(step.id))
                 && note(vault.archivedURL(story.id)).string("archived") != nil)
@@ -61,8 +56,7 @@ extension SelfTest {
         check("the index has the story and the task under it", index.entry(story.id)?.root == story.id && index.entry(step.id)?.root == story.id
               && index.highestKey >= step.id, "\(index.entries.map(\.id))")
         store.release()
-        model.rescanVault()
-        for _ in 0..<100 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
+        await vaultRead(model)
         check("a vault read leaves archived notes out", model.task(story.id) == nil && model.task(step.id) == nil)
         if let fresh = model.addTask(status: .todo, title: "After the Archive") {
             check("a new task never takes an archived key", fresh.id > step.id, "T-\(fresh.id)")
@@ -76,7 +70,7 @@ extension SelfTest {
               && (shown["subtasks"] as? [JSONObject])?.first?["id"] as? String == step.key, "\(shown)")
         let refused = agent("task edit", ["task": story.key, "title": "Changed"])
         check("a change to an archived task is refused, with the way back",
-              ((refused["error"] as? JSONObject)?["message"] as? String)?.contains("is archived: hq task unarchive \(story.key)") == true, "\(refused)")
+              failure(refused)?.message.contains("is archived: hq task unarchive \(story.key)") == true, "\(refused)")
         let listed = agent("ls", ["kind": "tasks", "archived": "true"])["tasks"] as? [JSONObject] ?? []
         check("ls tasks --archived lists the archived stories", listed.contains { $0["id"] as? String == story.key }
               && !listed.contains { $0["id"] as? String == step.key }, "\(listed.map { $0["id"] ?? "" })")
@@ -89,7 +83,7 @@ extension SelfTest {
         model.unarchive(story.id)
         await expect("Unarchive brings a story and its task back first in the list",
                      model.task(story.id) != nil && model.task(step.id) != nil && model.taskTree.top().first == story.id, "\(model.taskTree.top())")
-        await settle()
+        await notesWritten(model)
         check("their notes come back, the archived key gone, the description as written",
               exists(vault.liveURL(story.id)) && !exists(vault.archivedURL(story.id)) && !note(vault.liveURL(story.id)).has("archived")
                 && note(vault.liveURL(story.id)).body == "Kept **as written**.\n" && model.taskTree.parent(of: step.id) == story.id)
@@ -107,15 +101,15 @@ extension SelfTest {
                      "\(model.taskTree.top()) for \(order)")
         let deleted = Set([linked, kept, free].compactMap { $0?.id })
         check("and only the Archive: the files deleted before it stay deleted (T-865)", !model.files.contains { deleted.contains($0.id) }, model.files.filter { deleted.contains($0.id) }.map(\.title).joined(separator: ", "))
-        await settle()
+        await notesWritten(model)
 
         // hq task archive and unarchive.
         agent("task archive", ["task": story.key])
-        await settle()
+        await notesWritten(model)
         check("hq task archive archives a story", model.task(story.id) == nil && exists(vault.archivedURL(story.id)))
         agent("task unarchive", ["task": story.key])
         await expect("hq task unarchive brings it back", model.task(story.id) != nil && model.task(step.id) != nil)
-        await settle()
+        await notesWritten(model)
 
         // Archive All Done: every story done throughout goes, as one Undo step; not one still holding an open task (T-537).
         guard let old = model.addTask(status: .done, title: "Done long ago"), let held = model.addTask(status: .done, title: "Done, a step still open"),
@@ -128,7 +122,7 @@ extension SelfTest {
         check("Archive All Done takes every story done throughout, not one holding an open task",
               before.contains(old.id) && before.contains(fresh.id) && !before.contains(held.id)
               && model.task(old.id) == nil && model.task(fresh.id) == nil && model.task(held.id) != nil)
-        await settle()
+        await notesWritten(model)
 
         // A lost index comes back from the notes, each task under its story.
         store.release()
@@ -138,6 +132,6 @@ extension SelfTest {
               && exists(Store.directory.appending(path: "archive.json")), "\(rebuilt.entries.map(\.id))")
         store.release()
         model.deleteTasks([story.id, held.id])
-        await settle()
+        await notesWritten(model)
     }
 }

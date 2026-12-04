@@ -6,7 +6,6 @@ extension SelfTest {
     /// Slack links (T-312, T-313): on a task and a reminder, named after their message; opened in Slack; the token; a
     /// copied link offered once.
     static func slackChecks(_ model: AppModel) async {
-        func settle() async { try? await Task.sleep(for: .milliseconds(200)) }
         let url = SlackService.fixtureLink
         let route = ModalRoute.slack(url)
         check("a Slack link is its own kind of link, by its keys too", ModalRoute(itemKey: route.selectionKey) == route

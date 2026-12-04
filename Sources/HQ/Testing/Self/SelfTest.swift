@@ -111,6 +111,11 @@ enum SelfTest {
         return (try? JSONSerialization.jsonObject(with: AgentRouter.handle(request))) as? JSONObject ?? [:]
     }
 
+    /// A refused call's error: its code and message.
+    static func failure(_ result: JSONObject) -> (code: String, message: String)? {
+        (result["error"] as? JSONObject).map { ($0["code"] as? String ?? "", $0["message"] as? String ?? "") }
+    }
+
     static func hook(_ name: String, _ id: String, _ extra: String = "", pid: Int32? = nil, ghostty: Bool? = nil) {
         var args = ["event": "{\"hook_event_name\":\"\(name)\",\"session_id\":\"\(id)\",\"cwd\":\"\(FileManager.default.currentDirectoryPath)\"\(extra)}"]
         if let pid { args["pid"] = "\(pid)" }
@@ -149,6 +154,20 @@ enum SelfTest {
             passed = ok()
         }
         check(name, passed, passed ? "" : detail())
+    }
+
+    /// Waits until HQ's queued note writes have landed and it knows they have.
+    static func notesWritten(_ model: AppModel) async {
+        model.flushNoteWrites()
+        for _ in 0..<200 where !model.pendingWrites.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+        model.flushNoteWrites()
+    }
+
+    /// A read of the vault, once it has finished: after one already going on.
+    static func vaultRead(_ model: AppModel) async {
+        for _ in 0..<150 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
+        model.rescanVault()
+        for _ in 0..<150 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
     }
 
     /// Waits for the reads of sessions' files a hook started off the main thread (T-683).

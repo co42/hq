@@ -6,9 +6,6 @@ extension SelfTest {
     /// the caller, at any depth, and refuse anything else, naming it; ctx lists every session it started, closed ones too;
     /// ls sessions --tree --all shows closed ones in their teams.
     static func cliSessionLifeChecks(_ model: AppModel) async {
-        func failure(_ result: JSONObject) -> (code: String, message: String)? {
-            (result["error"] as? JSONObject).map { ($0["code"] as? String ?? "", $0["message"] as? String ?? "") }
-        }
         let lead = "c1a00001-0000-4000-8000-000000000001", worker = "c1b00002-0000-4000-8000-000000000002"
         let helper = "c1c00003-0000-4000-8000-000000000003", asking = "c1d00004-0000-4000-8000-000000000004"
         let stranger = "c1e00005-0000-4000-8000-000000000005", ghost = "c1f00006-0000-4000-8000-000000000006"
@@ -106,10 +103,9 @@ extension SelfTest {
         log = model.ghosttyLog.count
         let running = failure(resume(asking))
         check("resuming one that runs is refused", running?.code == "invalid" && running?.message.contains("is running: nothing to resume") == true, running?.message ?? "-")
-        if var item = model.session(stranger) {
+        model.edit(session: stranger) { item in
             item.closedAt = .now
             item.status = SessionStatus(state: .ended, since: .now)
-            model.put(item)
         }
         check("resuming one not under the caller is refused, naming it", failure(resume(stranger))?.code == "not_mine")
         check("and without a calling session", failure(resume(helper, from: nil))?.code == "usage")
@@ -194,10 +190,9 @@ extension SelfTest {
                      "\(model.ghosttyLog.suffix(3))")
         model.put(SessionItem(id: holder, customName: "On its new tty", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "",
                               branch: "", started: .now, tty: fresh, order: model.nextGridOrder))
-        if var item = model.session(resumed) {
+        model.edit(session: resumed) { item in
             item.status = SessionStatus(state: .ended, since: .now)
             item.startTrouble = nil
-            model.put(item)
         }
         model.resume(resumed)
         await expect("a tab whose tty an open card claims gets nothing typed again: Didn't start", model.session(resumed)?.startTrouble == .didntStart

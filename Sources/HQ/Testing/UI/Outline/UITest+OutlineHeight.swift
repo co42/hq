@@ -16,7 +16,7 @@ extension UITest {
                 if step % 2 == 0 { _ = model.addSubtask(to: story.id, title: "Step \(step) at \(zoom)") }
                 else { _ = model.addTask(status: .todo, title: "Beside \(step) at \(zoom)") }
                 // Past the 0.3 s the outline waits before it judges its container, then until it holds its rows.
-                try? await Task.sleep(for: .seconds(0.32))
+                await ui.wait(0.32)
                 await ui.until(0.15) { ui.find(OutlineContainer.self).map { abs($0.frame.height - $0.contentHeight) <= 0.5 } ?? true }
                 if let container = ui.find(OutlineContainer.self), container.window != nil {
                     let rows = container.contentHeight

@@ -6,7 +6,7 @@ extension UITest {
     /// T-368: the editor looks like the rendered text and grows with it, continues lists, marks words, ticks checkboxes; a
     /// double-click edits at the spot, in the outline, the task's window and a note.
     static func markdownEditing(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return fail("the outline is on the page") }
+        guard let outline = ui.outline, let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.closeModal()
         model.folded = []
         model.search = ""
@@ -15,9 +15,8 @@ extension UITest {
         await endUndoGroup(model)
         model.shownDescriptions.insert(task.id)
         await ui.settle(0.6)
-        func row() -> Int { outline.row(forItem: coordinator.node(.task(task.id))) }
-        ui.show(row: row(), in: outline)
-        let rowAtRest = outline.rect(ofRow: row()).height
+        ui.show(row: ui.row(task.id), in: outline)
+        let rowAtRest = outline.rect(ofRow: ui.row(task.id)).height
         coordinator.editDescription(task.id)
         await ui.inEditor()
         guard let editor = ui.window.firstResponder as? MarkdownEditor.EditorTextView, let storage = editor.textStorage else {
@@ -26,7 +25,6 @@ extension UITest {
         // The window clearing its first focus as it shows, before any key or click, keeps the edit open (T-535).
         let takenBack = editor.focusTakenBack
         ui.window.makeFirstResponder(nil)
-        await ui.until { ui.window.firstResponder === editor }
         await check("an editor whose window clears its first focus takes the keyboard back and stays open",
                     ui.window.firstResponder === editor && model.editingDescription == task.id && editor.focusTakenBack == takenBack + 1,
                     "\(ui.responder), editing \(String(describing: model.editingDescription)), taken back \(editor.focusTakenBack)")
@@ -40,26 +38,25 @@ extension UITest {
               "\(plain?.fontName ?? "-") \(font("Plan")?.pointSize ?? 0) \(font("code")?.fontName ?? "-")")
         // The rendered text sat at the description's top-left, below its top padding.
         var editorOrigin: CGPoint?
-        if let scroll = editor.enclosingScrollView, let host = (outline.view(atColumn: 1, row: row(), makeIfNecessary: false) as? TaskCell)?.descriptionHost {
+        if let scroll = editor.enclosingScrollView, let host = ui.taskCell(task.id, make: false)?.descriptionHost {
             let frame = scroll.convert(scroll.bounds, to: host)
             editorOrigin = CGPoint(x: frame.minX, y: host.isFlipped ? frame.minY : host.bounds.height - frame.maxY)
         }
-        await check("the editor opens where the rendered text was, as tall: its row doesn't move (T-368)", abs(outline.rect(ofRow: row()).height - rowAtRest) <= 1
+        await check("the editor opens where the rendered text was, as tall: its row doesn't move (T-368)", abs(outline.rect(ofRow: ui.row(task.id)).height - rowAtRest) <= 1
               && editorOrigin.map { abs($0.x) <= 0.5 && abs($0.y - Space.xs) <= 0.5 } == true,
-              "row \(rowAtRest) → \(outline.rect(ofRow: row()).height), editor at \(String(describing: editorOrigin))")
+              "row \(rowAtRest) → \(outline.rect(ofRow: ui.row(task.id)).height), editor at \(String(describing: editorOrigin))")
         // It grows with its text, and its row with it.
         let box = { editor.enclosingScrollView?.frame.height ?? 0 }
-        let boxBefore = box(), rowBefore = outline.rect(ofRow: row()).height
+        let boxBefore = box(), rowBefore = outline.rect(ofRow: ui.row(task.id)).height
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
         for line in ["More.", "And more.", "And more again."] {
             await ui.key(.return)
             await ui.key(.return)
             await ui.type(line)
         }
-        await ui.settle(0.6)
         await check("once the user types, the editor no longer holds the keyboard", !editor.holdsFocus)
-        await check("the box grows with its text, and its row with it", box() > boxBefore + Space.lg && outline.rect(ofRow: row()).height > rowBefore + Space.lg,
-              "box \(boxBefore) → \(box()), row \(rowBefore) → \(outline.rect(ofRow: row()).height)")
+        await check("the box grows with its text, and its row with it", box() > boxBefore + Space.lg && outline.rect(ofRow: ui.row(task.id)).height > rowBefore + Space.lg,
+              "box \(boxBefore) → \(box()), row \(rowBefore) → \(outline.rect(ofRow: ui.row(task.id)).height)")
         // Lists.
         func caret(after needle: String) { editor.setSelectedRange(NSRange(location: at(needle) + (needle as NSString).length, length: 0)) }
         caret(after: "- one")
@@ -148,7 +145,6 @@ extension UITest {
             fail("the editor's text layout")
         }
         await ui.key(.escape)
-        await ui.settle(0.6)
         await check("Escape saves what the editor wrote", model.task(task.id)?.body.contains("[Second](https://example.com/plan) line.") == true
               && model.editingDescription == nil, model.task(task.id)?.body ?? "-")
         // Out of the editor, ⌘I opens the task and ⌘K Quick Open again (T-513).
@@ -158,8 +154,7 @@ extension UITest {
                     ui.menuKeys("Bold", "Italic", "Add Link", "Quick Open…", "Open") == resting, ui.menuKeys("Bold", "Italic", "Add Link", "Quick Open…", "Open"))
         await ui.key("i", .command, code: 34)
         await check("out of the editor, Command-I opens the task", model.modal == .task(task.id), "\(String(describing: model.modal))")
-        model.closeModal()
-        await ui.settle(0.4)
+        await ui.closeModal()
         await ui.key("k", .command, code: 40)
         await check("and Command-K opens Quick Open", AppDelegate.shared?.quickOpenPanel.isVisible == true)
         AppDelegate.shared?.quickOpenPanel.dismiss()
@@ -174,14 +169,13 @@ extension UITest {
         }
         model.setDescription(task.id, lines)
         await ui.settle(0.6)
-        ui.show(row: row(), in: outline)
-        if let host = require("the row's description host", (outline.view(atColumn: 1, row: row(), makeIfNecessary: true) as? TaskCell)?.descriptionHost) {
+        ui.show(row: ui.row(task.id), in: outline)
+        if let host = require("the row's description host", ui.taskCell(task.id)?.descriptionHost) {
             host.scrollToVisible(host.bounds)
             let height = host.bounds.height - Space.xs - Space.md
             let point = host.convert(NSPoint(x: Space.xl, y: host.isFlipped ? Space.xs + height * 3.5 / 6 : host.bounds.height - Space.xs - height * 3.5 / 6), to: nil)
             if let double = require("a double-click event on the description", ui.mouseDown(point, clicks: 2)) {
                 let swallowed = coordinator.descriptionClick(double) == nil
-                await ui.settle(0.8)
                 await check("a double-click on a description edits it at the spot (T-368)", swallowed && model.editingDescription == task.id && onFour(ui.window.firstResponder),
                       "caret \((ui.window.firstResponder as? NSTextView)?.selectedRange().location ?? -1) for \(four)")
                 await ui.key(.escape)
@@ -213,28 +207,22 @@ extension UITest {
         }
         func doubleClick(fourthOf area: EditOnDoubleClick.CatcherView, in sheet: NSWindow) -> Bool {
             let point = area.convert(NSPoint(x: Space.xl, y: area.bounds.height * 3.5 / 6), to: nil)
-            guard let event = NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                 windowNumber: sheet.windowNumber, context: nil, eventNumber: 0, clickCount: 2, pressure: 1) else { return false }
+            guard let event = ui.mouseEvent(.leftMouseDown, at: point, clicks: 2, in: sheet) else { return false }
             return area.take(event) == nil
-        }
-        func frame(_ anchor: String) -> NSRect? {
-            UITest.anchors[anchor, default: []].compactMap(\.view).last(where: { $0.window != nil }).map { $0.convert($0.bounds, to: nil) }
         }
         func same(_ a: NSRect?, _ b: NSRect?) -> Bool {
             guard let a, let b else { return false }
             return abs(a.minX - b.minX) <= 0.5 && abs(a.maxY - b.maxY) <= 0.5 && abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 1
         }
-        model.open(.task(task.id))
-        await ui.settle(1)
+        await ui.open(.task(task.id))
         if let sheet = ui.window.attachedSheet, let area = catcher(sheet.contentView) {
-            let rendered = frame("modal-description"), button = frame("modal-edit-description")
+            let rendered = ui.anchorFrame("modal-description"), button = ui.anchorFrame("modal-edit-description")
             let swallowed = doubleClick(fourthOf: area, in: sheet)
-            await ui.settle(0.8)
             await check("a double-click on the description in the task's window edits it at the spot", swallowed && model.modalEditingDescription && onFour(sheet.firstResponder),
                   "caret \((sheet.firstResponder as? NSTextView)?.selectedRange().location ?? -1) for \(four)")
             await check("in the task's window only the text turns into the editor: same place, same size, Edit becomes Done where it was",
-                  same(rendered, frame("modal-description-editor")) && same(button, frame("modal-edit-description")),
-                  "\(String(describing: rendered)) → \(String(describing: frame("modal-description-editor"))), button \(String(describing: button)) → \(String(describing: frame("modal-edit-description")))")
+                  same(rendered, ui.anchorFrame("modal-description-editor")) && same(button, ui.anchorFrame("modal-edit-description")),
+                  "\(String(describing: rendered)) → \(String(describing: ui.anchorFrame("modal-description-editor"))), button \(String(describing: button)) → \(String(describing: ui.anchorFrame("modal-edit-description")))")
             if let text = sheet.firstResponder as? NSTextView {
                 text.setSelectedRange((text.string as NSString).range(of: "Line four"))
                 await ui.key("b", .command, code: 11)
@@ -244,13 +232,11 @@ extension UITest {
         } else {
             fail("the task's window shows its description")
         }
-        model.closeModal()
-        await ui.settle(0.5)
+        await ui.closeModal()
         if let file = model.addFile(title: "Notes to edit", body: lines) {
-            model.open(.file(file.id))
-            await ui.settle(1)
+            await ui.open(.file(file.id))
             if let sheet = ui.window.attachedSheet, let area = catcher(sheet.contentView) {
-                let rendered = frame("file-text"), card = frame("file-card")
+                let rendered = ui.anchorFrame("file-text"), card = ui.anchorFrame("file-card")
                 if let card, let rendered {
                     await check("a note's text sits on its card, 40 pt in, the card at most its readable width (T-470)",
                                 card.width <= Metric.noteCard + 0.5 && abs(rendered.minX - card.minX - Metric.noteInset) <= 0.5
@@ -259,12 +245,11 @@ extension UITest {
                     fail("a note shows its card")
                 }
                 let swallowed = doubleClick(fourthOf: area, in: sheet)
-                await ui.settle(0.8)
                 await check("a double-click on a note edits it at the spot", swallowed && model.editingFile == file.id && onFour(sheet.firstResponder),
                       "caret \((sheet.firstResponder as? NSTextView)?.selectedRange().location ?? -1) for \(four)")
                 await check("in a note only the text turns into the editor: its byline and title stay, the text in the same place and size",
-                      same(rendered, frame("file-editor")) && same(card, frame("file-card")),
-                      "\(String(describing: rendered)) → \(String(describing: frame("file-editor"))), card \(String(describing: card)) → \(String(describing: frame("file-card")))")
+                      same(rendered, ui.anchorFrame("file-editor")) && same(card, ui.anchorFrame("file-card")),
+                      "\(String(describing: rendered)) → \(String(describing: ui.anchorFrame("file-editor"))), card \(String(describing: card)) → \(String(describing: ui.anchorFrame("file-card")))")
                 if let text = sheet.firstResponder as? NSTextView {
                     text.setSelectedRange((text.string as NSString).range(of: "Line four"))
                     await ui.key("i", .command, code: 34)
@@ -280,22 +265,22 @@ extension UITest {
                 }
                 model.editingFile = nil
                 await ui.settle(0.5)
-                let narrow = frame("file-card")?.width ?? 0
+                let narrow = ui.anchorFrame("file-card")?.width ?? 0
                 model.showBlockControls = true
                 await check("Widen sits in the note card's top-right corner, as Expand in a block's (T-523)",
-                            frame("note-width").map { button in frame("file-card").map { $0.contains(button) && $0.maxX - button.maxX <= Space.sm + 0.5 } ?? false } ?? false,
-                            "card \(String(describing: frame("file-card"))), button \(String(describing: frame("note-width")))")
+                            ui.anchorFrame("note-width").map { button in ui.anchorFrame("file-card").map { $0.contains(button) && $0.maxX - button.maxX <= Space.sm + 0.5 } ?? false } ?? false,
+                            "card \(String(describing: ui.anchorFrame("file-card"))), button \(String(describing: ui.anchorFrame("note-width")))")
                 await ui.click(ui.anchor("note-width"), inSheet: true)
                 // In a sheet narrower than the card, the card already takes the column: Widen keeps it there.
                 func widened() -> Bool {
-                    let wide = frame("file-card")?.width ?? 0
+                    let wide = ui.anchorFrame("file-card")?.width ?? 0
                     return wide > Metric.noteCard + 0.5 || (narrow < Metric.noteCard - 0.5 && abs(wide - narrow) <= 0.5)
                 }
                 await check("Widen takes a note's card past its readable width, remembered (T-523)", model.wideNotes && widened(),
-                            "\(narrow) → \(String(describing: frame("file-card")))")
+                            "\(narrow) → \(String(describing: ui.anchorFrame("file-card")))")
                 await ui.click(ui.anchor("note-width"), inSheet: true)
-                await check("and Narrow brings it back", !model.wideNotes && abs((frame("file-card")?.width ?? 0) - narrow) <= 0.5,
-                            "\(narrow) → \(String(describing: frame("file-card")))")
+                await check("and Narrow brings it back", !model.wideNotes && abs((ui.anchorFrame("file-card")?.width ?? 0) - narrow) <= 0.5,
+                            "\(narrow) → \(String(describing: ui.anchorFrame("file-card")))")
                 model.showBlockControls = false
             } else {
                 fail("a note's window shows its text")
@@ -308,8 +293,8 @@ extension UITest {
 
         // Every place markdown is written is the same editor (T-469 item 8): New Task's description continues a list.
         model.beginTask(.todo)
-        await ui.until(2) { ui.window.attachedSheet.flatMap { ui.find(MarkdownEditor.EditorTextView.self, in: $0.contentView) } != nil }
-        if let sheet = ui.window.attachedSheet, let field = ui.find(MarkdownEditor.EditorTextView.self, in: sheet.contentView) {
+        let field = await ui.found { ui.inSheet(MarkdownEditor.EditorTextView.self) }
+        if let sheet = ui.window.attachedSheet, let field {
             sheet.makeFirstResponder(field)
             field.insertText("- one", replacementRange: field.selectedRange())
             field.doCommand(by: #selector(NSResponder.insertNewline(_:)))
@@ -317,7 +302,6 @@ extension UITest {
         } else {
             fail("New Task's description is the markdown editor")
         }
-        model.closeModal()
-        await ui.settle(0.4)
+        await ui.closeModal()
     }
 }

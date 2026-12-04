@@ -21,12 +21,7 @@ extension UITest {
         }
         let idle = session("Restart idle", .idle, pid: 991_101, tty: "/dev/ttys901")
         let busy = session("Restart busy", .working, pid: 991_102, tty: "/dev/ttys902")
-        func menu(_ id: String) -> NSMenu? {
-            guard let item = model.session(id) else { return nil }
-            let menu = NSHostingMenu(rootView: SessionMenu(session: item).environment(model))
-            menu.update()
-            return menu
-        }
+        func menu(_ id: String) -> NSMenu? { model.session(id).map { UITest.menu(SessionMenu(session: $0), model) } }
         AppModel.claudeInstalledInTest = "2.1.325"
         model.checkClaudeVersions()
         await ui.settle(0.2)
@@ -42,40 +37,33 @@ extension UITest {
                     && menu(idle).map { $0.items.map(\.title) }.map { titles in titles.firstIndex(of: "Clear Conversation") == titles.firstIndex(of: "Restart Session").map { $0 + 1 } } == true,
                     "\(String(describing: idleClear?.isEnabled)) \(String(describing: busyClear?.isEnabled))")
         let cleared = model.ghosttyLog.count
-        if let clearMenu = menu(idle), let index = clearMenu.items.firstIndex(where: { $0.title == "Clear Conversation" }) { clearMenu.performActionForItem(at: index) }
-        await ui.until(2) { model.ghosttyLog.count > cleared }
+        if let clearMenu = menu(idle) { perform(clearMenu, "Clear Conversation") }
         await check("and it types /clear in its terminal, its input emptied first, with no alert",
                     model.ghosttyLog.dropFirst(cleared) == ["clear the input, then type /clear in /dev/ttys901"], "\(model.ghosttyLog.dropFirst(cleared))")
         // Rename… (T-905): on at its prompt, off while it works; its window edits the name in place, Return types /rename.
         let idleRename = menu(idle)?.items.first { $0.title == "Rename…" }, busyRename = menu(busy)?.items.first { $0.title == "Rename…" }
         await check("Rename… is on at its prompt, off while it works (T-905)", idleRename?.isEnabled == true && busyRename?.isEnabled == false,
                     "\(String(describing: idleRename?.isEnabled)) \(String(describing: busyRename?.isEnabled))")
-        if let renameMenu = menu(idle), let index = renameMenu.items.firstIndex(where: { $0.title == "Rename…" }) { renameMenu.performActionForItem(at: index) }
+        if let renameMenu = menu(idle) { perform(renameMenu, "Rename…") }
         await renameInWindow(model, ui, idle)
-        model.closeModal()
-        await ui.until(2) { ui.window.attachedSheet == nil }
-        await ui.until(2) { MenuState.shared.restartIdleCount == 1 }
+        await ui.closeModal()
         await check("the Session menu's Restart Idle Sessions counts the idle one only", MenuState.shared.restartIdleCount == 1)
 
         // Session › Restart Idle Sessions: the idle one restarts, the working one keeps running.
         let order = model.session(idle)?.order
         let log = model.ghosttyLog.count
         model.restartIdleSessions()
-        await ui.until(2) { model.session(idle)?.restarting == true }
         await check("Restart Idle Sessions asks with its counts, then types /exit in the idle one's terminal only",
                     model.ghosttyLog.dropFirst(log).contains("confirm restart 1 idle, 1 busy")
                     && model.ghosttyLog.dropFirst(log).contains("restart: clear the input, then type /exit in /dev/ttys901")
                     && model.session(idle)?.stateWords == "Restarting" && model.session(busy)?.restarting == false, "\(model.ghosttyLog.dropFirst(log))")
-        model.closeModal()
-        await ui.settle(0.3)
+        await ui.closeModal()
         model.processExited(991_101)
-        await ui.settle(0.2)
         await check("once its Claude quits, claude --resume goes in the same terminal, its model and effort kept, the card in its place",
                     model.ghosttyLog.last == "type claude --resume \(idle) --model 'opus' --effort 'high' in /dev/ttys901"
                     && model.session(idle)?.closedAt == nil && model.session(idle)?.order == order && model.gridSessions.contains { $0.id == idle },
                     model.ghosttyLog.last ?? "-")
         SelfTest.agent("hook", ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(idle)\",\"cwd\":\"/tmp\",\"source\":\"resume\"}"])
-        await ui.settle(0.2)
         await check("its Claude back, the card is as it was", model.session(idle)?.restarting == false && model.session(idle)?.awaitingStart == nil
                     && model.session(idle)?.order == order && model.session(idle)?.isRunning == true)
         model.sessions.removeAll { [idle, busy].contains($0.id) }
@@ -130,18 +118,16 @@ extension UITest {
         let closed = Array(model.closedSessions.prefix(2))
         guard closed.count == 2 else { return fail("two closed sessions in the seed") }
         model.reopenOffer = ReopenOffer(ids: closed.map(\.id), at: .now)
-        model.open(.closedSessions)
-        await ui.settle(0.4)
+        await ui.open(.closedSessions)
         await check("Closed Sessions offers them at its top, with Reopen All and Dismiss",
                     ui.anchorFrame("reopen-all") != nil && ui.anchorFrame("reopen-dismiss") != nil
                     && (ui.anchorFrame("reopen-all")?.minY ?? 0) > (ui.anchorFrame("closed:\(closed[0].id)")?.maxY ?? .infinity),
                     "\(String(describing: ui.anchorFrame("reopen-all"))) \(String(describing: ui.anchorFrame("closed:\(closed[0].id)")))")
         let log = model.ghosttyLog.count
-        await ui.click(await ui.steadyAnchor("reopen-all"), inSheet: true)
-        await ui.until(3) { model.ghosttyLog.dropFirst(log).filter { $0.contains("claude --resume") }.count == 2 }
+        await ui.click(ui.anchor("reopen-all"), inSheet: true)
         await check("Reopen All resumes each, and the offer goes", model.ghosttyLog.dropFirst(log).filter { $0.contains("claude --resume") }.count == 2
-                    && model.reopenable.isEmpty && ui.anchorFrame("reopen-all") == nil, "\(model.ghosttyLog.dropFirst(log))")
-        model.closeModal()
+                    && model.reopenable.isEmpty && ui.anchorFrame("reopen-all") == nil, "\(model.ghosttyLog.dropFirst(log))", within: 3)
+        await ui.closeModal()
         model.reopenOffer = nil
         await ui.settle(0.2)
     }

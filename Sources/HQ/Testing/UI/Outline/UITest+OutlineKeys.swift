@@ -38,7 +38,7 @@ extension UITest {
                 await ui.key(.escape)
                 await ui.settle(0.4)
             }
-            let rect = outline.rect(ofRow: outline.row(forItem: coordinator.node(.task(last))))
+            let rect = outline.rect(ofRow: ui.row(last, in: outline))
             sinkOutline(outline, by: outline.bounds.maxY - rect.minY - 16)
             await ui.settle(0.3)
             let edge = outline.convert(NSPoint.zero, from: nil).y
@@ -53,10 +53,9 @@ extension UITest {
                 model.setStatus(gone, .done)
             default: model.archive([gone])
             }
-            let goes = { outline.row(forItem: coordinator.node(.task(gone))) < 0 && outline.untrackedRowViews.isEmpty }
-            await ui.until(2) { goes() }
+            let goes = { ui.row(gone, in: outline) < 0 && outline.untrackedRowViews.isEmpty }
             await check("(\(path)) its row goes, and its row view with it", goes(),
-                        "row \(outline.row(forItem: coordinator.node(.task(gone)))), left \(outline.untrackedRowViews.map(\.frame))")
+                        "row \(ui.row(gone, in: outline)), left \(outline.untrackedRowViews.map(\.frame))")
             if path == "Done hidden" {
                 model.deleteTasks([gone])
                 model.showDone = showDone
@@ -68,7 +67,7 @@ extension UITest {
     static func outlineKeys(_ model: AppModel, _ ui: Driver) async {
         let ids = await makeTree(model)
         await ui.settle(0.8)
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
+        guard let outline = ui.outline, let coordinator = outline.coordinator,
               let a = ids["A"], let b = ids["B"], let c = ids["C"], let a2 = ids["A2"] else { return fail("the outline's tasks") }
         let tree = { model.taskTree }
         let rows = { ui.window.firstResponder === outline }
@@ -80,7 +79,7 @@ extension UITest {
         await tableCheck(ui, "a click on a title selects its row without editing", model.selectedTasks == [b] && !ui.isTyping, state(), because: Driver.onTitle)
         // A click on the selected row's status moves it on; the row stays selected.
         if !ui.canClickTables { coordinator.select(b) }
-        if let cell = require("the selected row's cell", outline.view(atColumn: 1, row: outline.row(forItem: coordinator.node(.task(b))), makeIfNecessary: false) as? TaskCell) {
+        if let cell = require("the selected row's cell", ui.taskCell(b, in: outline, make: false)) {
             let glyph = cell.glyph.convert(NSPoint(x: cell.glyph.bounds.midX, y: cell.glyph.bounds.midY), to: nil)
             await ui.click(glyph)
             await check("a click on a selected row's status moves it on and keeps the row selected",
@@ -124,12 +123,10 @@ extension UITest {
         await ui.settle(0.3)
         await check("Shift-Tab in a title edits the previous task's title", model.focusedTask == new && ui.isTyping, state())
         await ui.key(.up)
-        await ui.settle(0.3)
         await check("Up in a title selects the row above, without editing", model.selectedTasks == [b] && rows(), state())
 
         // On rows: arrows move the selection, Tab goes round the page's sections; Shift with arrows moves the task.
         await ui.key(.down)
-        await ui.settle(0.2)
         await check("Down on rows selects the next task", model.selectedTasks == [new] && rows(), state())
         let sections = PageSection.allCases.filter { model.hasRows($0) }
         var left = PageSection.tasks
@@ -155,7 +152,6 @@ extension UITest {
                 await check("Tab takes the keyboard to Pull Requests, first row selected", model.selectedItem?.hasPrefix("github:") == true && !rows(), state())
                 let first = model.selectedItem
                 await ui.key(.down)
-                await ui.settle(0.2)
                 await check("Down selects the next pull request", model.selectedItem != first && model.selectedItem?.hasPrefix("github:") == true,
                       model.selectedItem ?? "-")
             case .sessions:
@@ -169,13 +165,10 @@ extension UITest {
             }
         }
         await ui.key(.tab)
-        await ui.settle(0.5)
         await check("Tab round the page comes back to the tasks, the row still selected", model.selectedTasks == [new] && rows(), state())
         await ui.key(.tab, .shift)
-        await ui.until { !rows() && model.selectedItem != nil }
-        await check("Shift-Tab goes to the section before", !rows(), state())
+        await check("Shift-Tab goes to the section before", !rows() && model.selectedItem != nil, state())
         await ui.key(.tab)
-        await ui.until { rows() && model.selectedTasks == [new] }
         await check("and Tab back to the row", model.selectedTasks == [new] && rows(), state())
         // ⇧Tab goes round the page the other way, through every section.
         func reached(_ section: PageSection) -> Bool {
@@ -188,11 +181,9 @@ extension UITest {
         }
         for section in (sections.drop(while: { $0 != .tasks }).dropFirst() + sections.prefix(while: { $0 != .tasks })).reversed() {
             await ui.key(.tab, .shift)
-            await ui.until { reached(section) }
             await check("Shift-Tab takes the keyboard back to \(section), the section left unselected", reached(section) && model.selectedTasks.isEmpty, state())
         }
         await ui.key(.tab, .shift)
-        await ui.until { rows() && model.selectedTasks == [new] }
         await check("Shift-Tab round the page comes back to the tasks, the row still selected", model.selectedTasks == [new] && rows()
               && model.selectedSession == nil && model.selectedItem == nil, state())
         // Tab into Tasks with no row selected there, from each section put just before it, Sessions not first: the outline
@@ -209,10 +200,8 @@ extension UITest {
                 await ui.settle(0.3)
                 model.selectSection(before)
                 model.sectionFocus = before
-                await ui.until { reached(before) }
                 await check("the keyboard in \(before), no task selected, sections \(order.map(\.rawValue))", reached(before) && model.selectedTasks.isEmpty, state())
                 await ui.key(.tab)
-                await ui.until { rows() && model.selectedTasks.count == 1 }
                 await check("Tab from \(before) into Tasks with no task selected gives the outline the keyboard and a row, sections \(order.map(\.rawValue))",
                       rows() && model.selectedTasks.count == 1 && model.selectedSection == .tasks, state())
             }
@@ -223,46 +212,32 @@ extension UITest {
         if let page, let scrolled { page.scroll(to: scrolled) }
         await ui.settle(0.3)
         await ui.key(.right, .shift)
-        await ui.settle(0.5)
         await check("Shift-Right indents the row under the task above; it keeps the selection and the keyboard",
               tree().parent(of: new) == b && model.selectedTasks == [new] && rows(), "parent \(String(describing: tree().parent(of: new))) \(state())")
         await ui.key(.left, .shift)
-        await ui.settle(0.5)
         await check("Shift-Left outdents it", tree().parent(of: new) == nil && tops(model) == [a, b, new, c] && model.selectedTasks == [new] && rows(),
               "\(tops(model)) \(state())")
-        model.undoManager?.undo()
-        await ui.settle(0.4)
+        await ui.undo()
         await check("Undo Outdent nests it again", tree().parent(of: new) == b)
-        model.undoManager?.undo()
-        await ui.settle(0.4)
+        await ui.undo()
         await check("Undo Indent puts it back, still selected", tree().parent(of: new) == nil && model.selectedTasks == [new], "parent \(String(describing: tree().parent(of: new))) \(state())")
         await ui.key(.up, .shift)
-        await ui.settle(0.5)
         await check("Shift-Up moves the row up among its siblings, still selected", tops(model) == [a, new, b, c] && model.selectedTasks == [new] && rows(),
               "\(tops(model)) \(state())")
         await ui.key(.down, .shift)
-        await ui.settle(0.5)
         await check("Shift-Down moves it back", tops(model) == [a, b, new, c] && model.selectedTasks == [new], "\(tops(model))")
         let a1 = tree().children(of: a)[0]
         coordinator.select(a1)
         await ui.key(.up, .shift)
-        await ui.settle(0.5)
         await check("Shift-Up on a first subtask moves it out, above its parent", tops(model) == [a1, a, b, new, c] && model.selectedTasks == [a1],
               "\(tops(model)) \(state())")
         await ui.key(.down, .shift)
-        await ui.settle(0.5)
         await check("Shift-Down then moves it below the task under it, as a sibling", tops(model) == [a, a1, b, new, c], "\(tops(model))")
         coordinator.select(a2)
         await ui.key(.down, .shift)
-        await ui.settle(0.5)
         await check("Shift-Down on a last subtask moves it out, below its parent", tree().parent(of: a2) == nil && tops(model) == [a, a2, a1, b, new, c],
               "\(tops(model))")
-        model.undoManager?.undo()
-        await ui.settle(0.3)
-        model.undoManager?.undo()
-        await ui.settle(0.3)
-        model.undoManager?.undo()
-        await ui.settle(0.3)
+        for _ in 0..<3 { await ui.undo() }
         await check("Undo puts the subtasks back", tree().children(of: a) == [a1, a2] && tops(model) == [a, b, new, c],
               "\(tree().children(of: a)) \(tops(model))")
         // A task the Done toggle hides is stepped over: ⇧→ goes under the shown task above, ⇧↑ past it (T-479).
@@ -273,7 +248,6 @@ extension UITest {
         coordinator.select(new)
         await ui.settle(0.4)
         await ui.key(.right, .shift)
-        await ui.until(2) { tree().parent(of: new) == a }
         await check("with the task above hidden by the Done toggle, Shift-Right indents under the shown one", tree().parent(of: new) == a && model.selectedTasks == [new],
               "parent \(String(describing: tree().parent(of: new))) \(state())")
         model.undoManager?.undo()
@@ -281,7 +255,6 @@ extension UITest {
         coordinator.select(new)
         await ui.settle(0.3)
         await ui.key(.up, .shift)
-        await ui.until(2) { tops(model).first == new }
         await check("and Shift-Up moves it past the shown task above, not only the hidden one", tops(model) == [new, a, b, c] && model.selectedTasks == [new],
               "\(tops(model)) \(state())")
         model.undoManager?.undo()
@@ -311,10 +284,7 @@ extension UITest {
             await check("\(kind) moved twice quickly (⇧\(key)) keeps its card and every other on its row", outline.brokenRows().isEmpty && model.selectedTasks == [id],
                         "\(outline.brokenRows()) \(before) → \(tops(model)) \(state())")
             await endUndoGroup(model)
-            for _ in 0..<4 where shape() != base {
-                model.undoManager?.undo()
-                await ui.settle(0.3)
-            }
+            for _ in 0..<4 where shape() != base { await ui.undo() }
         }
         model.setFold(a, .all)
         await ui.settle(0.3)
@@ -348,7 +318,6 @@ extension UITest {
         await check("Shift-Right on a new empty task indents it and keeps it", blank.map { tree().parent(of: $0) == new && model.task($0) != nil } == true && ui.isTyping,
               "\(String(describing: blank)) parent \(String(describing: blank.flatMap { tree().parent(of: $0) })) \(state())")
         await ui.key(.escape)
-        await ui.settle(0.5)
         await check("and Escape drops it, empty", blank.map { model.task($0) == nil } == true && tops(model) == [a, b, new, c])
         await rowViewsGo(model, ui, outline, under: new, before: c)
         if let page, let scrolled { page.scroll(to: scrolled) }
@@ -364,7 +333,6 @@ extension UITest {
             await ui.key(.left, .shift)
             await ui.key(.right, .shift)
             await ui.key(leave)
-            await ui.settle(0.6)
             await check("an empty task moved by keys and left at once (\(leave)) goes, the outline whole",
                   quick.map { model.task($0) == nil } == true && tops(model) == [a, b, new, c] && rows(), "\(tops(model)) \(state())")
         }
@@ -372,19 +340,15 @@ extension UITest {
         // Return edits, Escape gives the rows back the keyboard; the Task menu's keys work on rows.
         coordinator.select(new)
         await ui.key(.return)
-        await ui.settle(0.3)
         await check("Return on a row edits its title", ui.isTyping && model.focusedTask == new, state())
         await ui.key(.escape)
-        await ui.settle(0.3)
         await check("Escape in a title ends editing; the row keeps the selection and the keyboard", !ui.isTyping && rows() && model.selectedTasks == [new], state())
         await ui.key(.return, .command)
-        await ui.settle(0.3)
         await check("Command-Return on a row moves it to the next status", model.task(new)?.status == .doing && rows())
         // With done tasks shown, the row stays through Done.
         model.showDone = true
         await ui.settle(0.3)
         for _ in 0..<2 { await ui.key(.return, .command) }
-        await ui.settle(0.3)
         await check("through Done, then back to Todo, the row still selected", model.task(new)?.status == .todo && model.selectedTasks == [new] && rows(), state())
         model.showDone = false
         model.setStatus(new, .todo)
@@ -401,24 +365,20 @@ extension UITest {
         await ui.settle(0.3)
         let shown = model.descriptionShownInOutline(new)
         await ui.key(.return, .shift)
-        await ui.settle(0.4)
         await check("Shift-Return on a row shows or hides its description", model.descriptionShownInOutline(new) != shown && model.editingDescription == nil && rows(),
               state())
         await ui.key(.return, .shift)
-        await ui.settle(0.4)
         await check("and again", model.descriptionShownInOutline(new) == shown)
         // Marked done while done tasks are hidden, it leaves at once; ⌘Z brings it back, selected (2026-11-16, T-471).
         model.showDone = false
         model.setStatus(new, .doing)
         await endUndoGroup(model)
         await ui.key(.return, .command)
-        await ui.settle(0.5)
         await check("a row marked done while Done is off leaves at once, the row above takes the selection and the keyboard",
-                    model.task(new)?.status == .done && outline.row(forItem: coordinator.node(.task(new))) < 0 && model.selectedTasks == [b] && rows(), state())
-        model.undoManager?.undo()
-        await ui.until(2) { model.task(new)?.status == .doing && model.selectedTasks == [new] }
-        await check("⌘Z brings it back where it was, selected", model.task(new)?.status == .doing && outline.row(forItem: coordinator.node(.task(new))) >= 0
-                    && model.selectedTasks == [new], "\(String(describing: model.task(new)?.status)) row \(outline.row(forItem: coordinator.node(.task(new)))) \(state()) undo \(model.undoManager?.redoActionName ?? "-")")
+                    model.task(new)?.status == .done && ui.row(new, in: outline) < 0 && model.selectedTasks == [b] && rows(), state())
+        await ui.undo()
+        await check("⌘Z brings it back where it was, selected", model.task(new)?.status == .doing && ui.row(new, in: outline) >= 0
+                    && model.selectedTasks == [new], "\(String(describing: model.task(new)?.status)) row \(ui.row(new, in: outline)) \(state()) undo \(model.undoManager?.redoActionName ?? "-")")
         model.setStatus(new, .todo)
         await ui.settle(0.4)
 
@@ -431,11 +391,9 @@ extension UITest {
         await check("N on a row adds a task below and edits its title", model.tasks.count == count + 1 && ui.isTyping
               && order.firstIndex(of: model.focusedTask ?? 0) == (order.firstIndex(of: new) ?? 0) + 1, "\(order) \(state())")
         await ui.key(.escape)
-        await ui.settle(0.5)
         await check("Escape on a task with nothing in it deletes it and selects the row above", model.tasks.count == count && model.selectedTasks == [new] && rows(),
               state())
         await ui.key("N", .shift, code: 45)
-        await ui.settle(0.5)
         await check("Shift-N adds a subtask and edits its title", tree().parent(of: model.focusedTask ?? 0) == new && ui.isTyping, state())
         let sub = model.focusedTask ?? 0
         await ui.type("Sub")
@@ -443,7 +401,6 @@ extension UITest {
         await ui.settle(0.4)
         await check("Escape keeps a task with a title", model.task(sub)?.title == "Sub" && model.selectedTasks == [sub] && rows(), state())
         await ui.key(.delete)
-        await ui.settle(0.5)
         await check("Delete on a row deletes it and selects the row above", model.task(sub) == nil && model.selectedTasks == [new] && rows(), state())
         await ui.key(.down)
         await ui.key(.up)
@@ -470,7 +427,6 @@ extension UITest {
         await ui.type("Goal: fewer blobs.")
         if let editor = ui.window.firstResponder as? NSTextView {
             model.focusSearch()
-            await ui.settle(0.3)
             await check("Find in a description's editor opens its find bar and keeps the edit", editor.enclosingScrollView?.isFindBarVisible == true
                   && model.editingDescription == b, ui.responder)
             let hide = NSMenuItem()
@@ -480,7 +436,6 @@ extension UITest {
             await ui.settle(0.2)
         }
         await ui.key(.escape)
-        await ui.settle(0.5)
         await check("Escape in a description saves it and selects its row with the keyboard", model.task(b)?.body == "Goal: fewer blobs."
               && model.editingDescription == nil && model.selectedTasks == [b] && rows(), "\(model.task(b)?.body ?? "-") \(state())")
         coordinator.editDescription(b)
@@ -494,10 +449,8 @@ extension UITest {
         if let point = ui.descriptionPoint(b), let single = ui.mouseDown(point, clicks: 1), let double = ui.mouseDown(point, clicks: 2) {
             outline.deselectAll(nil)
             let passed = coordinator.descriptionClick(single)
-            await ui.settle(0.3)
             await check("a click on a description selects its row and still reaches the description", passed != nil && model.selectedTasks == [b] && rows(), state())
             let swallowed = coordinator.descriptionClick(double)
-            await ui.settle(0.6)
             await check("a double-click on a description edits it", swallowed == nil && model.editingDescription == b && ui.isTyping, state())
             await ui.key(.escape)
             await ui.settle(0.4)
@@ -506,7 +459,6 @@ extension UITest {
         }
         if let point = require("the description's point", ui.descriptionPoint(b)) {
             await ui.click(point, count: 2)
-            await ui.settle(0.6)
             await check("a real double-click on a description edits it", model.editingDescription == b && ui.isTyping, state())
             await ui.key(.escape)
             await ui.settle(0.4)
@@ -532,21 +484,18 @@ extension UITest {
         let place = model.taskTree.top()
         await ui.editTitle(b)
         await ui.key("b", [.command, .shift], code: 11)
-        await ui.settle(0.5)
         await check("Shift-Command-B moves a task to the backlog, in its place, and hides it", model.task(b)?.status == .backlog
-                    && model.taskTree.top() == place && outline.row(forItem: coordinator.node(.task(b))) < 0, "\(String(describing: model.task(b)?.status))")
+                    && model.taskTree.top() == place && ui.row(b, in: outline) < 0, "\(String(describing: model.task(b)?.status))")
         await check("and the task above it takes the selection and the keyboard", model.selectedTasks == [a2] && rows(), state())
         model.toggleBacklog([b])
-        await ui.settle(0.4)
         await check("and out of the backlog, back in its place", model.task(b)?.status == .todo && model.taskTree.top() == place)
 
         // ⌃⌘A archives a story: out of the list, the selection on another row; ⌘Z puts it back in its place (T-471).
         coordinator.select(c)
         await ui.settle(0.3)
         await ui.key("a", [.command, .control], code: 0)
-        await ui.settle(0.5)
         await check("Control-Command-A archives the selected story: out of the list, another row selected, the keyboard kept",
-                    model.task(c) == nil && outline.row(forItem: coordinator.node(.task(c))) < 0 && !model.selectedTasks.isEmpty && rows(), state())
+                    model.task(c) == nil && ui.row(c, in: outline) < 0 && !model.selectedTasks.isEmpty && rows(), state())
         model.undoManager?.undo()
         await ui.until(3) { model.task(c) != nil }
         await check("⌘Z puts it back in its place", model.taskTree.top() == place, "\(model.taskTree.top()) for \(place)")
@@ -555,23 +504,18 @@ extension UITest {
         // Folding a task whose subtask is selected selects the task.
         coordinator.select(a2)
         coordinator.fold([a], .hidden)
-        await ui.settle(0.3)
         await check("folding a task whose subtask is selected selects the task", model.selectedTasks == [a] && rows(), state())
         // ← folds the selected task, → shows all its subtasks again; ← on a subtask without any selects its parent.
         coordinator.fold([a], .all)
         await ui.settle(0.3)
         await ui.key(.left)
-        await ui.settle(0.3)
         await check("← hides the selected task's subtasks", model.fold[a] == .hidden && model.selectedTasks == [a], state())
         await ui.key(.right)
-        await ui.settle(0.3)
-        await check("→ shows all its subtasks", model.fold[a] == .all && outline.row(forItem: coordinator.node(.task(a2))) >= 0, state())
+        await check("→ shows all its subtasks", model.fold[a] == .all && ui.row(a2, in: outline) >= 0, state())
         await ui.key(.right)
-        await ui.settle(0.3)
         let firstChild = tree().children(of: a).first
         await check("→ on an open task selects its first subtask", firstChild.map { model.selectedTasks == [$0] } == true, state())
         await ui.key(.left)
-        await ui.settle(0.3)
         await check("← on a subtask without subtasks selects its parent", model.selectedTasks == [a] && model.fold[a] == .all, state())
 
         // New Task (T-772): no card in the list; the header's + and N with nothing selected open New Task…, which adds first.
@@ -580,12 +524,11 @@ extension UITest {
             if case .task = kind { return true }
             return kind == .header
         })
-        await ui.click(await ui.steadyAnchor("new-task-button"))
-        await ui.until(2) { model.modal == .newTask(.todo) }
+        await ui.click(ui.anchor("new-task-button"))
         await check("the + in the Tasks header opens New Task…", model.modal == .newTask(.todo), String(describing: model.modal))
         (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText("Quick one", replacementRange: NSRange(location: NSNotFound, length: 0))
         await ui.settle(0.3)
-        await ui.click(await ui.steadyAnchor("new-task-add"), inSheet: true)
+        await ui.click(ui.anchor("new-task-add"), inSheet: true)
         await ui.until(2) { model.modal == nil }
         await ui.settle(0.4)
         let quick = tops(model).first
@@ -595,15 +538,12 @@ extension UITest {
         ui.window.makeFirstResponder(outline)
         await ui.settle(0.2)
         await ui.key("n", code: 45)
-        await ui.until(2) { model.modal == .newTask(.todo) }
         await check("N with nothing selected opens New Task…", model.modal == .newTask(.todo), String(describing: model.modal))
-        model.closeModal()
-        await ui.settle(0.3)
+        await ui.closeModal()
         _ = model.addTask(status: .backlog, title: "Later one")
         await endUndoGroup(model)
         // The search finds a hidden backlog task.
         model.taskSearch = "Later one"
-        await ui.settle(0.5)
         await check("Search Tasks finds a backlog task while the backlog is hidden",
                     OutlineSnapshot.make(model).children(of: .header).filter { if case .task = $0 { true } else { false } }.count == 1)
         model.taskSearch = ""

@@ -7,7 +7,7 @@ extension UITest {
     /// the line, the window draws the same while the next header pushes the pinned one away, so nothing scrolled past
     /// shows there; the toolbar's glass draws over the same band throughout (T-980).
     static func headerHandOvers(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let scroll = outline.enclosingScrollView, let document = scroll.documentView else {
+        guard let outline = ui.outline, let scroll = outline.enclosingScrollView, let document = scroll.documentView else {
             return fail("the page scrolls")
         }
         let order = model.sectionOrder

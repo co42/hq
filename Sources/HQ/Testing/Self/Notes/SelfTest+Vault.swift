@@ -7,7 +7,6 @@ extension SelfTest {
 
     /// Task notes on a scratch vault: the first scan, then edits through the tree.
     static func vaultChecks(_ model: AppModel) async {
-        func settle(_ seconds: Double = 0.3) async { try? await Task.sleep(for: .seconds(seconds)) }
         let root = URL(fileURLWithPath: Store.url.path + "-vault")
         let tasks = root.appending(path: "hq/tasks")
         try? FileManager.default.removeItem(at: root)
@@ -32,8 +31,7 @@ extension SelfTest {
         check("other keys and bodies stay byte for byte",
               note(1).list("aliases") == ["idea"] && note(1).body == "Keep this **body**.\n" && note(3).body.contains("**2026-11-03 16:12 · Claude**: a note."))
         let snapshot = (1...4).map { (try? String(contentsOf: tasks.appending(path: "T-\($0).md"), encoding: .utf8)) ?? "" }
-        model.rescanVault()
-        for _ in 0..<100 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
+        await vaultRead(model)
         check("a second scan writes nothing", (1...4).map { (try? String(contentsOf: tasks.appending(path: "T-\($0).md"), encoding: .utf8)) ?? "" } == snapshot)
         check("the outline reads one list", model.taskTree.top() == [3, 1, 2, 4], "\(model.taskTree.top())")
         // Edits write only what changed, one Undo each.
@@ -53,9 +51,8 @@ extension SelfTest {
         // Nothing moves on its own (T-345): a task done days ago stays in its place through a vault read.
         model.setStatus(1, .done)
         model.changeTask(1, "Seed") { $0.done = Date.now.addingTimeInterval(-72 * 3600) }
-        await settle()
-        model.rescanVault()
-        for _ in 0..<100 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
+        await notesWritten(model)
+        await vaultRead(model)
         check("a task done days ago stays in its place", model.taskTree.top() == [3, 1, 2, 4], "\(model.taskTree.top())")
 
         await undoStep(model)

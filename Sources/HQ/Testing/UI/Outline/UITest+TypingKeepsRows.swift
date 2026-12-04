@@ -9,7 +9,7 @@ extension UITest {
         // On the large seed, where the page once gave the outline half its rows' height after a search.
         seedLarge(model)
         await ui.settle(3)
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
+        guard let outline = ui.outline, let coordinator = outline.coordinator,
               let container = outline.superview as? OutlineContainer else { return fail("the outline is on the page") }
         var short: [String] = []
         func holds() -> Bool {

@@ -9,13 +9,11 @@ extension UITest {
         guard let artifact = model.artifacts.first else { return fail("an artifact to open") }
         model.open(.artifact(artifact.id))
         await endsTwice(model, ui, kind: "an artifact's page")
-        model.closeModal()
-        await ui.settle(0.3)
+        await ui.closeModal()
         guard let pr = (model.github?.items ?? []).first(where: { $0.kind == .pullRequest }) else { return fail("a PR to open") }
         model.open(.github(pr.url))
         await endsTwice(model, ui, kind: "a PR's page")
-        model.closeModal()
-        await ui.settle(0.3)
+        await ui.closeModal()
     }
 
     private static func endsTwice(_ model: AppModel, _ ui: Driver, kind: String) async {
@@ -30,9 +28,8 @@ extension UITest {
                     "process \(first) → \(process(of: page)), loading \(page.isLoading)")
         let second = process(of: page)
         kill(second, SIGKILL)
-        await ui.until(5) { ui.anchor("page-try-again") != nil }
         await check("\(kind): ended again within a minute, it shows its failure with Try Again, not a loop", ui.anchor("page-try-again") != nil,
-                    "process \(second) → \(process(of: page))")
+                    "process \(second) → \(process(of: page))", within: 5)
         await ui.click(ui.anchor("page-try-again"), inSheet: true)
         let back = await drawn(ui, page, after: second)
         await check("\(kind): Try Again draws it again", back && ui.anchor("page-try-again") == nil,

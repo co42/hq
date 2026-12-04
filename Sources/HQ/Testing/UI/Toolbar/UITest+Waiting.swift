@@ -6,8 +6,7 @@ extension UITest {
     /// a click focuses the session's terminal and reads its pings; due reminders stay on the Reminders button (T-919); nothing
     /// when nothing waits.
     static func waitingFaces(_ model: AppModel, _ ui: Driver) async {
-        model.closeModal()
-        await ui.settle(0.5)
+        await ui.closeModal()
         let items = model.waitingItems
         await check("who waits holds every waiting session and unread ping, newest first, and no review",
                     items.count > Metric.waitingShown && !model.waitingReviews.isEmpty
@@ -42,12 +41,10 @@ extension UITest {
             return fail("a running session that doesn't wait")
         }
         let ping = model.ping("Canary green, merge #418?", source: quiet.id)
-        await ui.until(2) { ui.anchor("waiting:session:\(quiet.id)") != nil }
         await check("a ping shows its session's face first, with a bell", model.waitingItems.first?.session?.id == quiet.id
                     && model.waitingItems.first?.glyph == .ping && ui.anchor("waiting:session:\(quiet.id)") != nil)
         let logged = model.ghosttyLog.count
         await ui.click(ui.anchor("waiting:session:\(quiet.id)"))
-        await ui.until(2) { model.ghosttyLog.count > logged }
         await check("a click on it focuses its terminal and reads the ping",
                     model.ghosttyLog.dropFirst(logged).contains { $0.contains("focus") } && model.notices.first { $0.id == ping.id }?.readAt != nil
                         && model.modal == nil, model.ghosttyLog.dropFirst(logged).joined(separator: ", "))
@@ -80,7 +77,6 @@ extension UITest {
             model.put(item)
         }
         for index in model.notices.indices where model.notices[index].kind == .session { model.notices[index].readAt = .now }
-        await ui.until(2) { ui.anchor("waiting") == nil }
         await check("nothing waits: who waits is gone, Reminders stays", ui.anchor("waiting") == nil && ui.anchor("reminders") != nil && !model.waitingReviews.isEmpty)
         _ = await ui.atLeast(width: barWidth) {
             await check("and Sessions' count on the section bar with it (T-963)", ui.anchor("bar:sessions") != nil && ui.anchor("bar-count:sessions") == nil)

@@ -417,7 +417,7 @@ extension Driver {
     func mouseEvent(_ type: NSEvent.EventType, at point: NSPoint, clicks: Int = 1, flags: NSEvent.ModifierFlags = [], in target: NSWindow? = nil) -> NSEvent? {
         NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                            windowNumber: (target ?? window).windowNumber, context: nil, eventNumber: 0, clickCount: clicks,
-                           pressure: type == .leftMouseDown || type == .rightMouseDown ? 1 : 0)
+                           pressure: [.leftMouseDown, .rightMouseDown, .leftMouseDragged].contains(type) ? 1 : 0)
     }
 
     /// The view that carries an anchor, in the main window or its sheet.

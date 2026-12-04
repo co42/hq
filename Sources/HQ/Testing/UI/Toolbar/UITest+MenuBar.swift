@@ -17,14 +17,12 @@ extension UITest {
         // ⌘W closes the modal, not the window.
         if let close = menu("File")?.items.first(where: { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command }),
            let file = close.menu, let task = model.addTask(status: .todo, title: "Close me") {
-            model.open(.task(task.id))
-            await ui.settle(0.6)
+            await ui.open(.task(task.id))
             ui.window.makeKey()
             file.performActionForItem(at: file.index(of: close))
             await ui.settle(0.6)
             await check("⌘W closes the modal and leaves the window", model.modal == nil && ui.window.isVisible, String(describing: model.modal))
-            model.closeModal()
-            await ui.settle(0.4)
+            await ui.closeModal()
         } else {
             fail("File has Close ⌘W", titles("File").joined(separator: ", "))
         }
@@ -50,7 +48,7 @@ extension UITest {
             await endUndoGroup(model)
             await check("a dismissed review's menu has Bring Back where Dismiss was: orange, in Needs You again", brought && back()
                         && UITest.menu(PullRequestMenu(item: review), model).items.contains { $0.title == "Dismiss" })
-            model.undoManager?.undo()
+            await ui.undo()
             await check("one Undo dismisses it again", !back())
             model.bringBackReview(review.url)
             await endUndoGroup(model)
@@ -64,22 +62,21 @@ extension UITest {
                   MenuState.shared.outside ?? "none")
             model.selectedItem = nil
             // Its modal's Copy Link copies its address.
-            model.open(.github(pr.url))
-            await ui.settle(0.8)
-            await check("its Reload stops turning once the page has loaded", model.loadingPage == nil, model.loadingPage ?? "")
+            await ui.open(.github(pr.url))
+            await check("its Reload stops turning once the page has loaded", model.loadingPage == nil
+                        && model.pageFind?.web?.web.map { !$0.isLoading && $0.url != nil } == true, model.loadingPage ?? "", within: 5)
             Pasteboard.copied = nil
             UITest.perform(UITest.menu(PullRequestMenu(item: pr), model), "Copy", "Copy Link")
             await check("a PR's ⋯ copies its link (Copy ▸ Copy Link)", Pasteboard.copied == pr.url, Pasteboard.copied ?? "nothing copied")
-            func copySize() -> CGSize? { UITest.anchors["copy-item", default: []].compactMap(\.view).last?.frame.size }
+            func copySize() -> CGSize? { ui.anchorView("copy-item")?.frame.size }
             let before = copySize()
             Pasteboard.copied = nil
-            await ui.click(await ui.steadyAnchor("copy-item"), inSheet: true)
+            await ui.click(ui.anchor("copy-item"), inSheet: true)
             await check("Copy keeps its size while it says Copied", before != nil && copySize() == before,
                   "\(String(describing: before)) → \(String(describing: copySize()))")
             await check("a PR's header Copy copies its link, as Copy Link does (T-619)", Pasteboard.copied == pr.url, Pasteboard.copied ?? "nothing copied")
             await headerHeights(ui, "a PR's", ["modal-close", "reload", "item-remind-me", "copy-item", "github-more"])
-            model.closeModal()
-            await ui.settle(0.5)
+            await ui.closeModal()
             // Every header's controls one height, ⋯ included (T-569).
             if let task = require("a task to open", model.tasks.first) {
                 model.open(.task(task.id))
@@ -101,15 +98,14 @@ extension UITest {
                 await headerHeights(ui, "an artifact's", ["modal-close", "reload", "item-remind-me", "copy-item", "artifact-main-action", "artifact-more"])
                 await headerCopies(ui, "an artifact's", artifact.id.absoluteString)
             }
-            model.closeModal()
-            await ui.settle(0.5)
+            await ui.closeModal()
         }
     }
 
     /// The open modal's header Copy: an item with a link copies it, the others their line (T-619).
     static func headerCopies(_ ui: Driver, _ kind: String, _ expected: String) async {
         Pasteboard.copied = nil
-        await ui.click(await ui.steadyAnchor("copy-item"), inSheet: true)
+        await ui.click(ui.anchor("copy-item"), inSheet: true)
         await check("\(kind) header Copy copies \(expected.hasPrefix("http") ? "its link" : "its line")", Pasteboard.copied == expected, Pasteboard.copied ?? "nothing copied")
     }
 

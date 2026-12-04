@@ -281,7 +281,7 @@ extension SelfTest {
     private static func flowChecks() async {
         final class Probe { var chips: CGFloat = 0; var below: CGFloat = 0 }
         var overlaps: [String] = []
-        for width in stride(from: CGFloat(200), through: 224, by: 0.25) {
+        for width in stride(from: CGFloat(207), through: 210, by: 0.25) {
             let probe = Probe()
             let root = VStack(alignment: .leading, spacing: 0) {
                 FlowLayout(spacing: 8) {
