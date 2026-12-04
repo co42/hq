@@ -56,13 +56,7 @@ struct TaskBlockers: View {
                 .help("Why it can't be done now: click to change it")
                 .oneLine($reason)
                 .uiTestAnchor("blocked-reason")
-            Button("Unblock", icon: .close) { model.unblock(id) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .frame(width: Metric.rowAction, height: Metric.rowAction)
-                .hoverPlate(.chip)
-                .help("Unblock: it can be done again (B on its card)")
+            RowIconButton("Unblock", icon: .close, help: "Unblock: it can be done again (B on its card)") { model.unblock(id) }
                 .uiTestAnchor("blocked-unblock")
         }
         .kitType(.callout)

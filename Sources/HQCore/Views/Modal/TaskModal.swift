@@ -320,19 +320,13 @@ private struct TaskRelations: View {
                 Text("T-\(other), deleted").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             if let remove {
-                Button("Remove", icon: .close) { remove(other) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .frame(width: Metric.rowAction, height: Metric.rowAction)
-                    .hoverPlate(.chip)
-                    .help("Take this link off")
+                RowIconButton("Remove", icon: .close, help: "Take this link off") { remove(other) }
             }
         }
         .kitType(.title)
         .padding(.horizontal, Space.md)
         .frame(height: Metric.boxRow)
-        .selectOpen(ModalRoute.task(other).selectionKey) { model.open(.task(other), push: true) }
+        .selectOpen(.task(other), push: true)
         .uiTestAnchor("relation:\(other)")
     }
 }
@@ -379,14 +373,9 @@ struct SessionChip: View {
                     }
                     .frame(maxWidth: 240, alignment: .leading)
                 }
-            .selectOpen(ModalRoute.session(session.id).selectionKey) { model.open(.session(session.id), push: true) }
+            .selectOpen(.session(session.id), push: true)
             if let unlink {
-                Button("Unlink", icon: .close, action: unlink)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .hoverPlate(.chip, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset))
-                    .help("Unlink this session from the task")
+                RowIconButton("Unlink", icon: .close, help: "Unlink this session from the task", action: unlink)
             }
         }
         .padding(.horizontal, Space.sm)

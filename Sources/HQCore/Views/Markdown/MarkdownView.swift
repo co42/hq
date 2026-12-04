@@ -34,10 +34,6 @@ struct MarkdownView: View {
             .environment(\.markdownSelectable, selectable)
             .environment(\.checkboxToggle, toggle.map(CheckboxToggle.init))
             .environment(\.markdownFind, find)
-            .environment(\.openURL, OpenURLAction { url in
-                if !model.openMarkdownLink(url) { model.world.open(url) }
-                return .handled
-            })
     }
 }
 

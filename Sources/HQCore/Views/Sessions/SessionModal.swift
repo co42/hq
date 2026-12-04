@@ -86,14 +86,9 @@ struct SessionModal: View {
                             HStack(spacing: Space.sm) {
                                 TaskGlyph(status: task.status)
                                 Text(task.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                                    .selectOpen(ModalRoute.task(task.id).selectionKey) { model.open(.task(task.id), push: true) }
+                                    .selectOpen(.task(task.id), push: true)
                                 KeyLabel(key: task.key)
-                                Button("Unlink", icon: .close) { model.unlink(task: task.id, session: id) }
-                                    .labelStyle(.iconOnly)
-                                    .buttonStyle(.borderless)
-                                    .foregroundStyle(.secondary)
-                                    .hoverPlate(.chip, outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset))
-                                    .help("Unlink this task from the session")
+                                RowIconButton("Unlink", icon: .close, help: "Unlink this task from the session") { model.unlink(task: task.id, session: id) }
                             }
                             .kitType(.title)
                             .padding(.horizontal, Space.md)
@@ -305,7 +300,7 @@ private struct TeamRows: View {
                 .padding(.leading, Space.sm + Metric.subtaskIndent * CGFloat(row.depth - 1))
                 .padding(.trailing, Space.sm)
                 .frame(height: Metric.boxRow + Space.xs)
-                .selectOpen(ModalRoute.session(session.id).selectionKey) { model.open(.session(session.id), push: true) }
+                .selectOpen(.session(session.id), push: true)
                 .uiTestAnchor("team-row:\(session.id)")
             }
         }

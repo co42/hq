@@ -149,6 +149,15 @@ extension UITest {
             host.scrollToVisible(host.bounds)
             let height = host.bounds.height - Space.xs - Space.md
             let point = host.convert(NSPoint(x: Space.xl, y: host.isFlipped ? Space.xs + height * 3.5 / 6 : host.bounds.height - Space.xs - height * 3.5 / 6), to: nil)
+            // A plain double-click edits, as on a note; with ⌥ or ⌃ it doesn't (T-1150).
+            for flags: NSEvent.ModifierFlags in [.option, .control] {
+                if let double = require("a modified double-click event on the description", ui.mouseDown(point, clicks: 2, flags: flags)) {
+                    let passed = coordinator.descriptionClick(double) != nil
+                    await check("a double-click with \(flags == .option ? "⌥" : "⌃") on a description doesn't edit it", passed && model.editingDescription == nil,
+                                "editing \(String(describing: model.editingDescription))")
+                    if model.editingDescription != nil { await ui.key(.escape) }
+                }
+            }
             if let double = require("a double-click event on the description", ui.mouseDown(point, clicks: 2)) {
                 let swallowed = coordinator.descriptionClick(double) == nil
                 await check("a double-click on a description edits it at the spot (T-368)", swallowed && model.editingDescription == task.id && onFour(ui.window.firstResponder),

@@ -176,9 +176,10 @@ enum MarkdownLine {
 
     static func plain(_ source: String) -> String { String(attributed(source).characters) }
 
+    /// Inline markdown, `T-12` and `[[Note]]` linked as in a description.
     private static func attributed(_ source: String) -> AttributedString {
         if let cached = cache[source] { return cached }
-        let parsed = (try? AttributedString(markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+        let parsed = (try? AttributedString(markdown: Markdown.linkNotes(source), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(source)
         cache[source] = parsed
         return parsed
