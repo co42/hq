@@ -137,6 +137,8 @@ if [[ -d "$here/Icon/AppIcon.icon" ]]; then
 fi
 # mermaid.js (Vendor/mermaid, MIT) draws diagrams in markdown.
 cp -R "$here/Vendor/mermaid" "$app/Contents/Resources/Mermaid"
+# Find in web pages (WebFind.swift).
+cp "$here/Sources/HQCore/Web/Find/find.js" "$app/Contents/Resources/"
 # The Claude Code plugin and its installer, so Setup › Install works from the app alone.
 mkdir -p "$app/Contents/Resources/Plugin"
 cp -R "$here/.claude-plugin" "$here/plugin" "$app/Contents/Resources/Plugin/"

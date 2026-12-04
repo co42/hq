@@ -5,7 +5,6 @@ import HQKit
 extension AppModel {
     // MARK: Hook events
 
-    /// One hook event from `hq hook`. Every event of every session lands here: keep it quick.
     /// What sessions did while HQ was off: the events `hq hook` kept (`HookSpool`), replayed in order with their times.
     func replayPendingHooks() {
         let url = Store.directory.appending(path: HookSpool.fileName)
@@ -19,6 +18,7 @@ extension AppModel {
         }
     }
 
+    /// One hook event from `hq hook`. Every event of every session lands here: keep it quick.
     func receive(_ event: HookEvent) {
         let now = event.at ?? Date.now
         lastHookEvent = now
@@ -166,9 +166,7 @@ extension AppModel {
             if sessions != task.sessions { repaired[task.id] = sessions }
         }
         guard !repaired.isEmpty else { return }
-        undoManager?.disableUndoRegistration()
-        defer { undoManager?.enableUndoRegistration() }
-        editTasks("Link Session") { tasks in
+        editTasks("Link Session", undoable: false) { tasks in
             for (id, sessions) in repaired { tasks[id]?.sessions = sessions }
         }
         AppLog.write("\(repaired.count) tasks listed a session and the one continuing it after /clear: kept the later one "

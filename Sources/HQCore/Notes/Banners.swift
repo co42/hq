@@ -66,11 +66,7 @@ extension AppModel {
         guard row.kind == .session, let tty = session(row.source)?.tty else {
             return postBanner(banner, why: row.kind == .session ? "no terminal known" : nil)
         }
-        Task { [weak self] in
-            guard let self else { return }
-            if await self.looksAtTerminal(tty) { return self.noBanner(banner) }
-            self.postBanner(banner, why: self.notLooking(tty))
-        }
+        Task { [weak self] in await self?.bannerUnlessLooking(banner, at: tty) }
     }
 
     /// What a macOS banner says and shows (T-911): its title who or what it's about, its picture on its right.
@@ -126,9 +122,14 @@ extension AppModel {
             guard let self, let item = self.session(id), item.status.needsYou, item.status.since == since else { return }
             let banner = self.sessionBanner(item, id: "\(id)-\(since.timeIntervalSince1970)", body: item.reason ?? item.status.title)
             guard self.shows(item) else { return AppLog.write("banner skipped: \(item.name): its project is hidden", to: "notices.log") }
-            if await self.looksAtTerminal(item.tty) { return self.noBanner(banner) }
-            self.postBanner(banner, why: self.notLooking(item.tty))
+            await self.bannerUnlessLooking(banner, at: item.tty)
         }
+    }
+
+    /// The banner, unless the user looks at the terminal on `tty`.
+    private func bannerUnlessLooking(_ banner: Banner, at tty: String?) async {
+        if await looksAtTerminal(tty) { return noBanner(banner) }
+        postBanner(banner, why: notLooking(tty))
     }
 
     /// A banner left out: its terminal has the focus.
