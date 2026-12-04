@@ -15,6 +15,8 @@ extension SelfTest {
               "\(open.map(\.face.animal.animal))")
         let covered = AnimalArt.eyesUnderHats()
         check("no hat's brim reaches an animal's eyes (T-903)", covered.isEmpty, "\(covered)")
+        let offArt = AnimalArt.mainsOffArt()
+        check("each animal's main color is its main shape's, for its background (T-1077)", offArt.isEmpty, "\(offArt)")
         model.saveSessionsNow()
         model.waitForSessionSave()
         check("the sessions are saved off the main thread (T-683)", Storage.savedOnMain == false, String(describing: Storage.savedOnMain))

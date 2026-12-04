@@ -5,6 +5,7 @@ import SwiftUI
 /// Every part in every state, for review from snapshots:
 ///   APP_KIT_GALLERY=1 HQ        the parts
 ///   APP_KIT_GALLERY=faces HQ    120 faces at 16, 22, 40 and 72 pt
+///   APP_KIT_GALLERY=people HQ   the same 120 as people, whichever style the faces are
 ///   APP_KIT_GALLERY=animals HQ  every animal at 16, 26 and 64 pt
 ///   APP_KIT_GALLERY=props HQ    every prop on twelve heads, round, eared, wide and tall; APP_KIT_PROPS=glasses,shades,
 ///                               APP_KIT_HEADS=cat,bat and APP_KIT_SIZES=64,26,16 show only those
@@ -17,6 +18,7 @@ struct KitGallery: View {
         ScrollView {
             switch Self.mode {
             case "faces": FaceGallery()
+            case "people": FaceGallery(style: .people)
             case "animals": AnimalGallery()
             case "props": PropGallery()
             default: parts
@@ -192,6 +194,7 @@ struct KitGallery: View {
 
 /// 120 faces at every size used, so every part is judged small and large.
 private struct FaceGallery: View {
+    var style = FaceChoice.style
     private let ids = (0..<120).map { String(format: "%08x-5eed-4000-8000-%012x", $0 * 2_654_435_761 % 0xFFFF_FFFF, $0) }
 
     var body: some View {
@@ -203,7 +206,7 @@ private struct FaceGallery: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(size), spacing: size >= 40 ? Space.md : Space.sm), count: columns),
                               alignment: .leading, spacing: size >= 40 ? Space.md : Space.sm) {
                         ForEach(Array(ids.enumerated()), id: \.offset) { index, id in
-                            SessionFace(spec: FaceSpec(id: id, style: FaceChoice.style), size: size,
+                            SessionFace(spec: FaceSpec(id: id, style: style), size: size,
                                         badge: index % 17 == 3 ? .needsYou : index % 29 == 5 ? .failed : nil,
                                         ended: index % 23 == 7, label: id)
                         }
