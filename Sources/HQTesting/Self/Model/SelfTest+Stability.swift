@@ -13,7 +13,7 @@ extension SelfTest {
         draftReviewChecks(model)
         await flowChecks()
         windowFrameChecks(model)
-        bringForwardChecks(model)
+        await bringForwardChecks(model)
         await lostClientChecks()
         await hangChecks(model)
         workActivityChecks(model)
@@ -157,13 +157,22 @@ extension SelfTest {
 
     /// T-380: Open HQ and every menu bar item that shows the window bring it from another Space. Spaces can't be driven
     /// here: what's checked is the call, and that the window belongs to one Space, which a real activation switches to.
-    private static func bringForwardChecks(_ model: AppModel) {
+    private static func bringForwardChecks(_ model: AppModel) async {
         guard let window = model.window else { return check("the self-test has a window to bring forward", false) }
         let calls = AppModel.forwardCalls.count
         model.bringForward()
-        check("Open HQ activates HQ (a test run without taking the focus) and orders its window front",
-              AppModel.forwardCalls.count == calls + 1 && AppModel.forwardCalls.last == (Store.background ? "activate" : "activate ignoring other apps")
+        check("Open HQ activates HQ and orders its window front (a copy that stays behind only shows it, behind)",
+              AppModel.forwardCalls.count == calls + 1 && AppModel.forwardCalls.last == (model.world.staysBehind ? "stays behind" : "activate ignoring other apps")
               && window.isVisible, "\(AppModel.forwardCalls.suffix(1))")
+        if model.world.staysBehind {
+            // Front to back, once the window server has it, the first window at a normal app's level on screen: never this copy's.
+            try? await Task.sleep(for: .milliseconds(300))
+            let onScreen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+            let front = onScreen.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
+            check("a copy that stays behind keeps its window behind the user's apps after Open HQ, and isn't active",
+                  !NSApp.isActive && (front?[kCGWindowOwnerPID as String] as? Int32) != getpid(),
+                  "front: \(front?[kCGWindowOwnerName as String] as? String ?? "none"), active \(NSApp.isActive)")
+        }
         check("HQ's window lives on one Space, so activating HQ goes to it (T-380)",
               window.collectionBehavior.isDisjoint(with: [.canJoinAllSpaces, .moveToActiveSpace, .stationary]), "\(window.collectionBehavior.rawValue)")
     }
