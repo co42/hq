@@ -24,10 +24,12 @@ class LabelStripView: NSView {
     private func isTag(_ label: Label) -> Bool { label.icon === Self.tagIcon && label.color != nil }
 
     private func width(_ label: Label) -> CGFloat {
-        let text = textWidth(label.text)
-        let mark = isTag(label) ? Metric.labelDot : Metric.pillIcon
-        let icon = label.icon == nil ? 0 : mark + (label.text.isEmpty ? 0 : Space.xs)
-        return text + icon + (label.color == nil ? 0 : Metric.pillPadding * 2)
+        ChipStyle.width(text: textWidth(label.text), mark: mark(label), capsule: label.color != nil)
+    }
+
+    private func mark(_ label: Label) -> ChipStyle.Mark? {
+        if isTag(label), let color = label.color { return .dot(color.baseNS) }
+        return label.icon.map { .icon($0, label.color?.textNS ?? Ink.quietMark.ns) }
     }
 
     /// Text widths by font size, measured once: rows lay out and draw their chips on every update.
@@ -62,27 +64,9 @@ class LabelStripView: NSView {
         for label in labels {
             let chip = width(label)
             guard x + chip <= bounds.width + 0.5 else { break }
-            let rect = NSRect(x: x, y: 0, width: chip, height: bounds.height)
             // A neutral capsule; the label's color is only in its mark, so a row stays calm.
-            if label.color != nil {
-                Ink.neutralFill.ns.setFill()
-                NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
-            }
-            var textX = x + (label.color == nil ? 0 : Metric.pillPadding)
-            if isTag(label), let color = label.color {
-                let side = Metric.labelDot
-                color.baseNS.setFill()
-                NSBezierPath(ovalIn: NSRect(x: textX, y: (bounds.height - side) / 2, width: side, height: side)).fill()
-                textX += side + Space.xs
-            } else if let icon = label.icon {
-                let side = Metric.pillIcon
-                let iconRect = NSRect(x: textX, y: (bounds.height - side) / 2, width: side, height: side)
-                icon.tinted(label.color?.textNS ?? Ink.quietMark.ns).drawCentered(in: iconRect)
-                textX += side + Space.xs
-            }
-            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Ink.secondaryText.ns]
-            let size = (label.text as NSString).size(withAttributes: attributes)
-            (label.text as NSString).draw(at: NSPoint(x: textX, y: (bounds.height - size.height) / 2), withAttributes: attributes)
+            ChipStyle.draw(label.text, font: font, mark: mark(label), in: NSRect(x: x, y: 0, width: chip, height: bounds.height),
+                           capsule: label.color != nil)
             x += chip + Space.xs
         }
     }

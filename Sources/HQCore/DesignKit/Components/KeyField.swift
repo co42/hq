@@ -14,19 +14,19 @@ final class KeyField: NSTextField {
     /// The pill around its digits, in its own coordinates.
     var pill: NSRect {
         let width = Self.width(stringValue, font: font)
-        return NSRect(x: 0, y: (bounds.height - Metric.chipHeight) / 2, width: min(width, bounds.width), height: Metric.chipHeight)
+        return NSRect(x: 0, y: (bounds.height - ChipStyle.height) / 2, width: min(width, bounds.width), height: ChipStyle.height)
     }
 
     /// A pill's width for a key.
     static func width(_ key: String, font: NSFont?) -> CGFloat {
-        ceil((key as NSString).size(withAttributes: [.font: font ?? KitType.key.nsFont]).width) + 2 * Metric.keyPad
+        ceil((key as NSString).size(withAttributes: [.font: font ?? KitType.key.nsFont]).width) + 2 * ChipStyle.padding
     }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: Self.width(stringValue, font: font), height: Metric.chipHeight) }
+    override var intrinsicContentSize: NSSize { NSSize(width: Self.width(stringValue, font: font), height: ChipStyle.height) }
 
     override func draw(_ dirtyRect: NSRect) {
         let pill = pill
-        Ink.neutralFill.ns.setFill()
+        ChipStyle.fill.ns.setFill()
         NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
         super.draw(dirtyRect)
     }
@@ -62,6 +62,6 @@ final class KeyCell: NSTextFieldCell {
         let text = NSAttributedString(string: stringValue, attributes: [.font: font ?? KitType.key.nsFont,
                                                                          .foregroundColor: textColor ?? Ink.secondaryText.ns])
         let size = text.size()
-        text.draw(at: NSPoint(x: cellFrame.minX + Metric.keyPad, y: cellFrame.midY - size.height / 2))
+        text.draw(at: NSPoint(x: cellFrame.minX + ChipStyle.padding, y: cellFrame.midY - size.height / 2))
     }
 }
