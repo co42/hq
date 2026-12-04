@@ -92,10 +92,7 @@ extension AppModel {
             case .left: if !held { outdentSession(id) }
             }
         }
-        let root = sessionTree.root(of: id)
-        if let open = openTeam, root != open { foldTeam() }
-        if root != id, openTeam != root { openTeam = root }
-        selectedSession = id
+        selectSession(id)
     }
 
     /// A card on two columns: its ⇧ arrows move it on screen, never under another (DESIGN.md §5, Keys).

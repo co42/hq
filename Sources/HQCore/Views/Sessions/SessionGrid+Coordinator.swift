@@ -48,7 +48,6 @@ extension SessionGrid {
             let item = SessionGrid.itemWidth(width)
             let built = Dictionary(sessions.map { ($0.id, model.cardContent($0, tree: tree, open: open, selected: selected, width: item)) },
                                    uniquingKeysWith: { first, _ in first })
-            reveal(selected, among: newIDs, tree: tree, open: open)
             if dragHold.held, newIDs != ids {
                 for (id, content) in built where contents[id] != nil { contents[id] = content }
                 refreshVisible()
@@ -88,15 +87,6 @@ extension SessionGrid {
             if grid.collection.selectionIndexPaths != wanted {
                 grid.collection.selectionIndexPaths = wanted
                 refreshVisible()
-            }
-        }
-
-        /// A session of a folded team selected (Tab back to it, a drop, a click on it elsewhere in HQ): its team opens.
-        private func reveal(_ selected: String?, among cards: [String], tree: SessionTree, open: String?) {
-            guard let selected, !cards.contains(selected), case let root = tree.root(of: selected), root != selected, cards.contains(root), open != root else { return }
-            DispatchQueue.main.async { [weak self] in
-                guard let model = self?.model, model.selectedSession == selected else { return }
-                model.openTeam = root
             }
         }
 
@@ -147,10 +137,9 @@ extension SessionGrid {
             refreshVisible()
         }
 
-        /// A card or an open team's row selected; a selection that leaves the open team folds it.
+        /// A card or an open team's row selected: the page's selection moves to Sessions.
         func select(_ id: String, scroll: Bool = true) {
-            if let open = model.openTeam, model.sessionTree.root(of: id) != open { model.foldTeam() }
-            model.selectedSession = id
+            model.selectSession(id)
             model.selectSection(.sessions)
             model.acknowledge(id)
             if scroll { scrollToVisible(id) }
