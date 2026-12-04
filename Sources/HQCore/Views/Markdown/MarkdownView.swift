@@ -75,15 +75,11 @@ extension MarkdownView {
 
 /// Parsed markdown ready to draw: each table measured (T-460).
 nonisolated enum ViewerBlock: Sendable {
-    /// A heading, paragraph, code block or rule.
+    /// A heading, paragraph, code block, rule, image or embedded note.
     case block(MarkdownBlock)
     case list(ordered: Bool, start: Int, items: [ViewerItem])
     case quote([ViewerBlock])
     case table(MarkdownTableLayout)
-    /// A paragraph that is only an image, `![alt](url)` or `![[picture.png]]`; `![[Note]]`, a note to open (T-368).
-    case image(URL, alt: String)
-    case embed(String)
-    /// An Obsidian callout, `> [!note] Title`: its kind's name, its title, `-` folded or `+` foldable, its blocks (T-368).
     case callout(kind: String, title: String, fold: String, blocks: [ViewerBlock])
 
     static func prepare(_ blocks: [MarkdownBlock], style: MarkdownTableLayout.Style) -> [ViewerBlock] {
@@ -93,39 +89,14 @@ nonisolated enum ViewerBlock: Sendable {
                 .list(ordered: ordered, start: start, items: items.map {
                     ViewerItem(checked: $0.checked, taskIndex: $0.taskIndex, blocks: prepare($0.blocks, style: style))
                 })
-            case .quote(let blocks): callout(blocks, style: style) ?? .quote(prepare(blocks, style: style))
+            case .quote(let blocks): .quote(prepare(blocks, style: style))
+            case .callout(let kind, let title, let fold, let blocks): .callout(kind: kind, title: title, fold: fold, blocks: prepare(blocks, style: style))
             case .table(let alignments, let rows): .table(MarkdownTableLayout(alignments: alignments, rows: rows, style: style))
-            case .paragraph(let text): picture(text) ?? .block(.paragraph(highlighted(text, style.highlight)))
+            case .paragraph(let text): .block(.paragraph(highlighted(text, style.highlight)))
             case .heading(let level, let text): .block(.heading(level: level, text: highlighted(text, style.highlight)))
             default: .block(block)
             }
         }
-    }
-
-    /// A paragraph that is one image alone, or `![[Note]]`.
-    private static func picture(_ text: AttributedString) -> ViewerBlock? {
-        let runs = text.runs.filter { !String(text[$0.range].characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        guard runs.count == 1, let url = runs[0].imageURL else { return nil }
-        let alt = String(text[runs[0].range].characters)
-        if let name = Markdown.noteName(url), !imageExtensions.contains((name as NSString).pathExtension.lowercased()) { return .embed(name) }
-        return .image(url, alt: alt)
-    }
-
-    private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "tif", "tiff", "bmp"]
-
-    /// A quote whose first line is `[!kind] Title`: a callout, the rest of its text and blocks inside.
-    private static func callout(_ blocks: [MarkdownBlock], style: MarkdownTableLayout.Style) -> ViewerBlock? {
-        guard case .paragraph(let text)? = blocks.first else { return nil }
-        let plain = String(text.characters)
-        let first = plain.prefix { $0 != "\n" }
-        guard let match = first.wholeMatch(of: /\[!(\w+)\]([+-]?)[ \t]*(.*)/) else { return nil }
-        var inside: [MarkdownBlock] = []
-        if first.count < plain.count {
-            let rest = AttributedString(text[text.characters.index(text.startIndex, offsetBy: first.count + 1)...])
-            if !String(rest.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { inside.append(.paragraph(rest)) }
-        }
-        inside += blocks.dropFirst()
-        return .callout(kind: String(match.1), title: String(match.3), fold: String(match.2), blocks: prepare(inside, style: style))
     }
 
     /// `==words==`: a soft marker behind the words, the marks gone (T-368 item 7); not in code.
@@ -246,9 +217,9 @@ private struct MarkdownBlockView: View {
             } else {
                 CodeBlock(text: text, marked: find.map { $0.mark(AttributedString(text), unit: path) }, copies: true)
             }
-        case .image(let url, let alt):
+        case .block(.image(let url, let alt)):
             MarkdownImage(url: url, alt: alt) { image in model.expand(ExpandedBlock(heading: section, content: .image(image))) }
-        case .embed(let name):
+        case .block(.embed(let name)):
             NoteEmbed(name: name)
         case .callout(let kind, let title, let fold, let blocks):
             CalloutBox(kind: CalloutKind(kind), title: title.isEmpty ? kind.capitalized : title, foldable: !fold.isEmpty, folded: fold == "-") {

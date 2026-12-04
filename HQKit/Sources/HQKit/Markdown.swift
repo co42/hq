@@ -12,6 +12,12 @@ public indirect enum MarkdownBlock: Sendable, Equatable {
     /// The first row is the header.
     case table(alignments: [MarkdownAlignment], rows: [[AttributedString]])
     case rule
+    /// A paragraph that is only an image, `![alt](url)` or `![[picture.png]]`.
+    case image(url: URL, alt: String)
+    /// A paragraph that is only `![[Note]]`: the note, to open.
+    case embed(note: String)
+    /// An Obsidian callout, `> [!note] Title`: its kind's name, its title, `-` folded or `+` foldable, its blocks.
+    case callout(kind: String, title: String, fold: String, blocks: [MarkdownBlock])
 }
 
 public struct MarkdownListItem: Sendable, Equatable {
@@ -69,9 +75,35 @@ public enum Markdown {
                     return item
                 })
             case .quote(let inner): return .quote(number(inner, &counter))
+            case .callout(let kind, let title, let fold, let inner): return .callout(kind: kind, title: title, fold: fold, blocks: number(inner, &counter))
             default: return block
             }
         }
+    }
+
+    /// A paragraph that is one image alone, or `![[Note]]`.
+    static func picture(_ text: AttributedString) -> MarkdownBlock? {
+        let runs = text.runs.filter { !String(text[$0.range].characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard runs.count == 1, let url = runs[0].imageURL else { return nil }
+        if let name = noteName(url), !imageExtensions.contains((name as NSString).pathExtension.lowercased()) { return .embed(note: name) }
+        return .image(url: url, alt: String(text[runs[0].range].characters))
+    }
+
+    private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "tif", "tiff", "bmp"]
+
+    /// A quote whose first line is `[!kind] Title`: a callout, the rest of its text and blocks inside.
+    static func callout(_ blocks: [MarkdownBlock]) -> MarkdownBlock? {
+        guard case .paragraph(let text)? = blocks.first else { return nil }
+        let plain = String(text.characters)
+        let first = plain.prefix { $0 != "\n" }
+        guard let match = first.wholeMatch(of: /\[!(\w+)\]([+-]?)[ \t]*(.*)/) else { return nil }
+        var inside: [MarkdownBlock] = []
+        if first.count < plain.count {
+            let rest = AttributedString(text[text.characters.index(text.startIndex, offsetBy: first.count + 1)...])
+            if !String(rest.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { inside.append(picture(rest) ?? .paragraph(rest)) }
+        }
+        inside += blocks.dropFirst()
+        return .callout(kind: String(match.1), title: String(match.3), fold: String(match.2), blocks: inside)
     }
 
     /// The name of the note a `hq-note:` URL points to.
@@ -251,7 +283,7 @@ private final class Node {
             var start = 1
             if case .listItem(let ordinal) = children.first?.kind { start = ordinal }
             return .list(ordered: kind == .orderedList, start: start, items: children.map(\.item))
-        case .blockQuote: return .quote(blocks)
+        case .blockQuote: return Markdown.callout(blocks) ?? .quote(blocks)
         case .codeBlock(let language):
             var code = String(text.characters)
             if code.hasSuffix("\n") { code.removeLast() }
@@ -276,18 +308,18 @@ private final class Node {
         case .listItem: return item.blocks.first
         default:
             // A paragraph, or a block Foundation adds later: its text, or its children.
-            return children.isEmpty ? .paragraph(text) : blocks.first
+            return children.isEmpty ? Markdown.picture(text) ?? .paragraph(text) : blocks.first
         }
     }
 
-    /// A list item; a leading `[ ]` or `[x]` makes it a task.
+    /// A list item; a leading `[ ]` or `[x]` and a space or tab makes it a task.
     var item: MarkdownListItem {
         var blocks = blocks
         var checked: Bool?
         if case .paragraph(var first) = blocks.first {
             let head = String(first.characters.prefix(4))
-            if head == "[ ] " || head.lowercased() == "[x] " {
-                checked = head != "[ ] "
+            if head.count == 4, ["[ ]", "[x]", "[X]"].contains(head.prefix(3)), head.last == " " || head.last == "\t" {
+                checked = head.prefix(3) != "[ ]"
                 first.removeSubrange(first.startIndex..<first.index(first.startIndex, offsetByCharacters: 4))
                 blocks[0] = .paragraph(first)
             }

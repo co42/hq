@@ -17,7 +17,7 @@ private func viewer(_ source: String) -> (code: [String], checks: Int) {
                     if item.checked != nil { checks += 1 }
                     walk(item.blocks)
                 }
-            case .quote(let inner): walk(inner)
+            case .quote(let inner), .callout(_, _, _, let inner): walk(inner)
             default: break
             }
         }
@@ -59,6 +59,9 @@ private let sources = [
     "> - [ ] quoted\n> 1. [x] numbered",
     // A box with no words is no task.
     "- [ ]\n- [x]\n- [ ] words",
+    // A tab after the box, as a space.
+    "- [ ]\twords\n> - [x]\tquoted",
+    "> [!todo] Next\n> - [ ] in a callout",
     "Intro\n\n- [ ] one\n  - [x] nested\n\n```swift\nlet a = 1\n- [ ] in code\n```\n\n> - [ ] quoted\n1. [X] numbered\n- [ ]\n- [] not a box",
 ]
 
