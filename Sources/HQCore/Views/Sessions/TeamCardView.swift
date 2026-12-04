@@ -192,6 +192,7 @@ final class TeamCardView: NSView, NSDraggingSource {
         item.setDraggingFrame(rect, contents: image)
         // As a task's (DESIGN.md §5): alone, in a list formation.
         beginDraggingSession(with: [item], event: event, source: self).draggingFormation = .list
+        DragItem.began()
     }
 
     /// A session of the card as it drags: the card alone for its top session, a row on a small card of its own for the others.
@@ -207,7 +208,7 @@ final class TeamCardView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        DragItem.logEnd("team row", operation: operation)
+        DragItem.ended("team row", operation: operation)
         link?.coordinator?.dragEnded()
     }
 

@@ -70,11 +70,9 @@ enum UITest {
         UIGroup("answerForm", answerForm), UIGroup("answerScroll", answerScroll), UIGroup("answerFace", answerFace), UIGroup("answerQuit", answerQuit),
         UIGroup("answerEscape", answerEscape), UIGroup("answerNext", answerNext), UIGroup("answerOwn", answerOwn),
         // With motion, as the user sees it.
-        UIGroup("rowsLand", moving: true, rowsLand), UIGroup("pointerPlates", pointerPlates),
+        UIGroup("rowsLand", moving: true, rowsLand), UIGroup("pointerPlates", pointerPlates), UIGroup("hoverPlates", hoverPlates),
         // Under load, the groups after it found rows outside their outline (T-807).
         UIGroup("storyFlow", moving: true, last: 1, storyFlow),
-        // The drag session it starts through AppKit never ends in a test copy, and holds back alerts.
-        UIGroup("hoverPlates", last: 2, hoverPlates),
     ].enumerated().sorted { ($0.element.last, $0.offset) < ($1.element.last, $1.offset) }.map(\.element)
     /// UITEST_VERBOSE=1: where each click lands.
     static let verbose = ProcessInfo.processInfo.environment["UITEST_VERBOSE"] == "1"

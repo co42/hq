@@ -18,6 +18,13 @@ enum TestReset {
         NSApp.windows.filter { $0.isVisible && Store.floats($0) }.forEach { $0.orderOut(nil) }
         model.closeModal()
         model.editingDescription = nil
+        model.editingFile = nil
+        model.namingProject = nil
+        model.reasonFocus = nil
+        // Roles opens on the role picked last.
+        model.selectedRole = nil
+        model.sectionFocus = nil
+        model.scrollTarget = nil
         // An editor closed above asks the outline to select its row and scroll to it: the reset drops that too (T-1043).
         model.outlineFocus = nil
         model.showSetup = false
@@ -93,6 +100,7 @@ enum TestReset {
         if let window, window.attachedSheet != nil { left.append("a sheet") }
         if NSApp.windows.contains(where: { $0 !== window && $0.isVisible && $0.className.contains("Popover") }) { left.append("a popover") }
         if let list = NSApp.windows.first(where: { $0.isVisible && Store.floats($0) }) { left.append("\(type(of: list)) open") }
+        if DragItem.open > 0 { left.append("\(DragItem.open) drag sessions never ended, which take the keys") }
         if model.modal != nil { left.append("modal") }
         if !model.prompts.isEmpty { left.append("\(model.prompts.count) held prompts") }
         if !model.answerNotes.isEmpty { left.append("answerNotes") }
@@ -107,7 +115,10 @@ enum TestReset {
         if model.archiveShown != nil { left.append("archiveShown") }
         if model.showBlockControls { left.append("showBlockControls") }
         if !model.search.isEmpty || !model.taskSearch.isEmpty || !model.filesSearch.isEmpty { left.append("a search") }
-        if model.renamingSession != nil || model.roleEdit != nil || model.reminderEditing != nil || model.editingDescription != nil { left.append("an edit") }
+        if model.renamingSession != nil || model.roleEdit != nil || model.reminderEditing != nil || model.editingDescription != nil
+            || model.editingFile != nil || model.namingProject != nil || model.reasonFocus != nil { left.append("an edit") }
+        if let role = model.selectedRole { left.append("role \(role) picked") }
+        if let section = model.sectionFocus { left.append("\(section.rawValue) focused") }
         if !model.selectedTasks.isEmpty || model.selectedItem != nil { left.append("a selection") }
         if let session = model.selectedSession { left.append("session \(session.prefix(8)) selected") }
         if let team = model.openTeam { left.append("team \(team.prefix(8)) open") }

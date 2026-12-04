@@ -294,7 +294,7 @@ extension SessionGrid {
         }
 
         func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, dragOperation operation: NSDragOperation) {
-            DragItem.logEnd("card", operation: operation)
+            DragItem.ended("card", operation: operation)
             dragEnded()
         }
 
