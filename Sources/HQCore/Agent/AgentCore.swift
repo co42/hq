@@ -35,6 +35,8 @@ struct AgentCommand {
     var readOnly = false
     /// Removes data or cannot be undone. Without --yes it only reports what it would do.
     var destructive = false
+    /// HQ's own plumbing (`hook`): no actor, no edit log, and only `hq help <name>` and `--json` list it.
+    var `internal` = false
     var run: (Args, AppModel) throws -> AgentResult
 
     /// A key a request may carry: a param, --yes when destructive, and the session and folder the CLI adds.
@@ -81,10 +83,29 @@ struct Args {
     var confirmed: Bool { (try? bool("yes")) == true }
 }
 
+/// One line on the socket, `{"command": "task add", "args": {"title": "Dedup"}}`, read once where it arrives.
+nonisolated struct AgentRequest: Sendable {
+    var command: String
+    var args: [String: String]
+
+    init(command: String, args: [String: String] = [:]) {
+        self.command = command
+        self.args = args
+    }
+
+    /// Nil when it isn't one.
+    init?(_ data: Data) {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let command = object["command"] as? String else { return nil }
+        self.init(command: command, args: object["args"] as? [String: String] ?? [:])
+    }
+
+    var data: Data { JSON.data(["command": command, "args": args]) }
+}
+
 /// What a request reads from disk on the socket's thread before it runs on the main actor: the Archive (T-471) and
 /// Claude's records (T-979). Returns what lets them go once the reply is sent.
 nonisolated enum AgentPrepare {
-    static func run(_ request: Data) -> (@Sendable () -> Void)? {
+    static func run(_ request: AgentRequest) -> (@Sendable () -> Void)? {
         let archive = AgentArchive.prepare(request), records = ClaudeRecords.prepare(request)
         guard archive != nil || records != nil else { return nil }
         return { archive?(); records?() }
@@ -106,18 +127,18 @@ enum AgentRouter {
 
     static func afterward(_ check: @escaping () -> Void) { checks.append(check) }
 
-    /// A request is {"command": "task add", "args": {"title": "Dedup"}}.
-    static func handle(_ request: Data) -> Data {
+    /// Runs one request; nil, a line that isn't one, is refused.
+    static func handle(_ request: AgentRequest?) -> Data {
         var reply: JSONObject
         warnings = []
         checks = []
         do {
-            guard let object = try JSONSerialization.jsonObject(with: request) as? JSONObject,
-                  let name = object["command"] as? String else { throw AgentError.usage("bad request") }
+            guard let request else { throw AgentError.usage("bad request") }
+            let name = request.command
             guard let command = AgentCommands.all.first(where: { $0.name == name }) else {
                 throw AgentError.outdated("HQ \(AgentVersion.atLaunch) has no command \"\(name)\": this hq is newer than the HQ that runs. Ask the user to restart HQ")
             }
-            let values = object["args"] as? [String: String] ?? [:]
+            let values = request.args
             // The CLI checked them against its own table: one this HQ doesn't know comes from a newer hq.
             if let unknown = values.keys.sorted().first(where: { !command.takes($0) }) {
                 throw AgentError.outdated("HQ \(AgentVersion.atLaunch) has no --\(unknown) for \(name): this hq is newer than the HQ that runs. Ask the user to restart HQ")
@@ -129,12 +150,13 @@ enum AgentRouter {
             // would undo them along with their own.
             model.undoManager?.disableUndoRegistration()
             // What Claude changes turns blue for the user; reads change nothing.
-            model.actor = command.readOnly || name == "hook" ? nil : (args.string(AgentCommands.sessionArg) ?? "claude")
+            let changes = !command.readOnly && !command.internal
+            model.actor = changes ? (args.string(AgentCommands.sessionArg) ?? "claude") : nil
             defer {
                 model.actor = nil
                 model.undoManager?.enableUndoRegistration()
             }
-            let before = command.readOnly || name == "hook" ? nil : model.tasks
+            let before = changes ? model.tasks : nil
             let result = try command.run(args, model)
             reply = ["ok": true, "result": result.json, "text": result.text]
             if let keys = result.keys { reply["keys"] = keys }

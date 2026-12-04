@@ -19,7 +19,6 @@ extension AgentCommands {
                               .init(name: "task", list: true, help: "T-12: the task it is about, the same as --link T-12")],
                      example: "hq remind \"Check the canary\" --at \"in 2h\" --task T-12", output: noticeOutput) { args, model in
             let text = try args.required("text").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { throw AgentError.usage("say what to remember") }
             let due = try remindTime(args.required("at"))
             let links = try linked(args, model) ?? []
             let row = model.remind(text, at: due, source: args.caller(model)?.id, links: links)

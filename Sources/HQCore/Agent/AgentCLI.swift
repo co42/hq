@@ -77,7 +77,7 @@ enum AgentCLI {
         }
         let reply: Data
         do {
-            reply = try AgentSocket.sendOnce(JSON.data(["command": "hook", "args": args]), timeout: 1)
+            reply = try AgentSocket.exchange(AgentRequest(command: "hook", args: args).data, timeout: 1)
         } catch let error as AgentError where error.message == AgentSocket.notRunning {
             return spool(args)
         } catch {
@@ -101,7 +101,7 @@ enum AgentCLI {
             args["ghostty"] = claude.inGhostty ? "true" : "false"
         }
         do {
-            var waited = try AgentSocket.waitForAnswer(JSON.data(["command": "hook", "args": args]), first: 1)
+            var waited = try AgentSocket.waitForAnswer(AgentRequest(command: "hook", args: args).data, first: 1)
             if case .handedOver = waited { waited = reconnect(args) }
             if case .answer(let answer) = waited { FileHandle.standardOutput.write(answer) }
         } catch let error as AgentError where error.message == AgentSocket.notRunning {
@@ -118,7 +118,7 @@ enum AgentCLI {
     private static func reconnect(_ args: [String: String]) -> AgentSocket.Waited {
         var args = args
         args["again"] = "true"
-        let request = JSON.data(["command": "hook", "args": args])
+        let request = AgentRequest(command: "hook", args: args).data
         let end = Date.now.addingTimeInterval(reconnectFor)
         while Date.now < end {
             Thread.sleep(forTimeInterval: 1)
@@ -177,7 +177,7 @@ enum AgentCLI {
             values[AgentCommands.sessionArg] = session
         }
         values[AgentCommands.cwdArg] = FileManager.default.currentDirectoryPath
-        let request = JSON.data(["command": command.name, "args": values])
+        let request = AgentRequest(command: command.name, args: values).data
         let reply = try AgentSocket.send(request, launch: !parsed.globals.contains(.noLaunch))
         guard let object = try? JSONSerialization.jsonObject(with: reply) as? JSONObject else {
             throw AgentError.invalid("the app sent no answer")
@@ -189,10 +189,11 @@ enum AgentCLI {
         }
         if object["ok"] as? Bool == true {
             var result = AgentResult(reply: object)
-            if command.name == "session close", result.json["quitting"] as? Bool == true {
+            // A session still quitting or clearing: the command waits for it.
+            if result.json["quitting"] as? Bool == true {
                 result = .session(try awaitQuit(result.json, values))
             }
-            if command.name == "session clear", result.json["clearing"] as? Bool == true {
+            if result.json["clearing"] as? Bool == true {
                 result = .session(awaitClear(result.json) { showSession($0, values) })
             }
             print(json ? JSON.string(result.json) : parsed.quiet ? result.keys?.joined(separator: "\n") ?? result.text : result.text)
@@ -240,7 +241,7 @@ enum AgentCLI {
     private static func showSession(_ id: String, _ values: [String: String]) -> JSONObject? {
         var args = ["session": id]
         args[AgentCommands.sessionArg] = values[AgentCommands.sessionArg]
-        guard let reply = try? AgentSocket.sendOnce(JSON.data(["command": "session show", "args": args]), timeout: 5) else { return nil }
+        guard let reply = try? AgentSocket.exchange(AgentRequest(command: "session show", args: args).data, timeout: 5) else { return nil }
         return ((try? JSONSerialization.jsonObject(with: reply)) as? JSONObject)?["result"] as? JSONObject
     }
 
@@ -329,7 +330,7 @@ enum AgentCLI {
             return 0
         }
         if words.contains("--all") {
-            print(AgentCommands.all.map(usage).joined(separator: "\n\n"))
+            print(AgentCommands.listed.map(usage).joined(separator: "\n\n"))
             return 0
         }
         let name = words.filter { !$0.hasPrefix("-") }.joined(separator: " ")
@@ -342,8 +343,8 @@ enum AgentCLI {
             return 0
         }
         var lines = ["hq: drive the app from the shell. Every command takes --json; -q prints the key of what it made or listed.", ""]
-        let width = (AgentCommands.all.map(\.name.count).max() ?? 0) + 2
-        for command in AgentCommands.all {
+        let width = (AgentCommands.listed.map(\.name.count).max() ?? 0) + 2
+        for command in AgentCommands.listed {
             lines.append("  " + command.name.padding(toLength: width, withPad: " ", startingAt: 0) + command.summary)
         }
         lines += ["", "More: hq help <command> (its options, an example, its JSON), hq help --all (every command's), hq help --json (every command as a schema).",
@@ -354,7 +355,7 @@ enum AgentCLI {
 
     /// The commands under one word: `task` → task add, task move, …
     private static func group(_ word: String) -> [AgentCommand] {
-        AgentCommands.all.filter { $0.name.hasPrefix(word + " ") }
+        AgentCommands.listed.filter { $0.name.hasPrefix(word + " ") }
     }
 
     private static func groupHelp(_ commands: [AgentCommand]) -> String {

@@ -181,7 +181,7 @@ enum SelfTest {
 
     /// The whole reply, warnings included, as the socket makes it: what the call reads from disk first, then the call (T-471).
     static func agentReply(_ command: String, _ args: [String: String]) -> JSONObject {
-        let request = JSON.data(["command": command, "args": args])
+        let request = AgentRequest(command: command, args: args)
         let done = AgentPrepare.run(request)
         defer { done?() }
         let reply = (try? JSONSerialization.jsonObject(with: AgentRouter.handle(request))) as? JSONObject ?? [:]

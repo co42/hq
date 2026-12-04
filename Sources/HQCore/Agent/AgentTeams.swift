@@ -35,7 +35,6 @@ extension AgentCommands {
         }
         guard FileManager.default.fileExists(atPath: (directory as NSString).expandingTildeInPath) else { throw AgentError.notFound("no directory \(directory)") }
         let name = try args.required("name").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { throw AgentError.usage("give the session a name") }
         let message = args.string("message") ?? task.map { AppModel.taskPrompt($0) } ?? review.map(AppModel.reviewPrompt) ?? ""
         let window = model.windowTTY(forChildOf: parent?.id)
         let roleItem = model.role(named: role)
@@ -132,10 +131,8 @@ extension AgentCommands {
         if let other = model.role(named: name) { throw AgentError.invalid("a role \(other.name) exists: hq role edit \(other.name) changes it") }
         let color = try roleColor(args)
         let run = try roleRun(args)
-        let role = model.newRole(named: name, color: color, line: oneLine(args.string("line") ?? ""), text: (args.string("body") ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
-        if run.model != nil || run.effort != nil {
-            model.changeRole(role.name) { item in (item.model, item.effort) = (run.model.flatMap { $0.isEmpty ? nil : $0 }, run.effort.flatMap { $0.isEmpty ? nil : $0 }) }
-        }
+        let role = model.newRole(named: name, color: color, line: oneLine(args.string("line") ?? ""), text: (args.string("body") ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+                                 model: run.model.flatMap { $0.isEmpty ? nil : $0 }, effort: run.effort.flatMap { $0.isEmpty ? nil : $0 })
         guard model.role(named: role.name) != nil else { throw AgentError.invalid("the role's note couldn't be written: HQ's log says why") }
         var json = role.agentJSON(model)
         json["text"] = "Made role \(role.summaryLine(model)). Sessions get its text with hq session new --role \(role.name)"

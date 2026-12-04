@@ -5,6 +5,8 @@ import HQKit
 /// Each `run` is on the main actor with the app's model, like a button in the window.
 enum AgentCommands {
     static let all: [AgentCommand] = meta + context + tasks + projects + files + notices + sessions + roles + hook
+    /// What `hq help` lists: all but HQ's plumbing.
+    static let listed = all.filter { !$0.internal }
 
     static let meta: [AgentCommand] = [
         AgentCommand(name: "status", summary: "Show whether HQ runs, which build, and what needs the user.",

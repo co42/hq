@@ -11,7 +11,7 @@ extension AgentCommands {
                               .init(name: "at", help: "when it happened (ISO 8601), for an event HQ replays after being off"),
                               .init(name: "answer", kind: .boolean, help: "a PermissionRequest HQ may answer: the reply says which prompt the connection waits for, and it waits for the user's answer"),
                               .init(name: "again", kind: .boolean, help: "with answer: the same request again, after the HQ that held it quit; held again only while its session still waits")],
-                     example: "echo '{\"hook_event_name\":\"Stop\",\"session_id\":\"…\"}' | hq hook", output: "{received, context (SessionStart)}") { args, model in
+                     example: "echo '{\"hook_event_name\":\"Stop\",\"session_id\":\"…\"}' | hq hook", output: "{received, context (SessionStart), wait (answer)}", internal: true) { args, model in
             model.lastHookEvent = .now
             guard let json = args.string("event"),
                   var event = HookEvent(json: Data(json.utf8), pid: args.string("pid").flatMap(Int32.init),

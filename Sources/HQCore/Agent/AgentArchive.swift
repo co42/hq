@@ -6,16 +6,14 @@ import HQKit
 nonisolated enum AgentArchive {
     /// Reads what a request needs of the Archive, after the queued note writes (a story just archived is in its folder).
     /// Returns what lets it go once the reply is sent.
-    static func prepare(_ request: Data) -> (@Sendable () -> Void)? {
-        guard let object = try? JSONSerialization.jsonObject(with: request) as? [String: Any],
-              let name = object["command"] as? String else { return nil }
-        let args = object["args"] as? [String: String] ?? [:]
+    static func prepare(_ request: AgentRequest) -> (@Sendable () -> Void)? {
+        let name = request.command, args = request.args
         let store = ArchiveStore.shared
         let keys = (args["task"] ?? "").split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { TaskItem.key(String($0)) }
         var notes: [Int] = []
         switch name {
         case "ls" where args["kind"] == "tasks" && args["archived"] != nil:
-            break
+            NoteWriter.queue.sync {}
         case "task unarchive", "task show":
             NoteWriter.queue.sync {}
             notes = keys.filter(store.isArchived)
@@ -24,7 +22,6 @@ nonisolated enum AgentArchive {
             // A change to an archived task is refused by name: only its file is looked at, on the main actor.
             return nil
         }
-        NoteWriter.queue.sync {}
         store.hold()
         let index = store.index()
         let stories = Set(notes.compactMap { index.entry($0)?.root })

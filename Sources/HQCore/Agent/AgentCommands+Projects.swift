@@ -67,7 +67,6 @@ extension AgentCommands {
 
     static func editProjectCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
         var name = try args.required("project").trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { throw AgentError.usage("a project needs a name") }
         if let known = model.labelNames.project(named: name) { name = known }
         func list(_ key: String) -> [String]? {
             args.string(key).map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
