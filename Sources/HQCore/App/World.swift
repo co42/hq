@@ -1,5 +1,7 @@
 import AppKit
+import SwiftUI
 import HQKit
+import ServiceManagement
 
 /// What HQ reaches outside itself, chosen once at launch: `.live` in the user's HQ; a test copy's comes from HQTesting
 /// (`LaunchHooks.world`), which records what HQ would have done and never does it.
@@ -22,6 +24,19 @@ struct World {
     var restart: @MainActor () -> Void
     /// A link handed to the app it belongs to.
     var open: @MainActor (URL) -> Void
+    /// Files shown selected in the Finder.
+    var reveal: @MainActor ([URL]) -> Void
+    /// A file moved to the Trash; where it went.
+    var trash: @MainActor (URL) throws -> URL?
+    /// Where HQ's window opens, and where it's kept as the user moves it.
+    var windowPlace: (restore: @MainActor (NSWindow) -> Void, save: @MainActor (NSWindow) -> Void)
+    /// HQ opens at login, or not.
+    var loginItem: @MainActor (Bool) -> Void
+    /// HQ lives on the user's Mac: its menu bar icon, its setup checked, banner clicks, the terminal in front, the prompts
+    /// the last HQ handed over and its launches in launch.log. A test copy's world does none of it.
+    var watchesMac: Bool
+    /// How long Reopen All waits for a session to run before the ones under it open, in its window.
+    var reopenWait: Duration
     /// The clipboard.
     var pasteboard: NSPasteboard
     /// Slack's user token, kept in the Keychain; nil or empty removes it.
@@ -126,6 +141,22 @@ struct World {
         claude: .live,
         restart: { AppModel.relaunch() },
         open: { NSWorkspace.shared.open($0) },
+        reveal: { NSWorkspace.shared.activateFileViewerSelecting($0) },
+        trash: { url in
+            var result: NSURL?
+            try FileManager.default.trashItem(at: url, resultingItemURL: &result)
+            return result as URL?
+        },
+        windowPlace: (restore: { _ = WindowFrame.restore($0) }, save: { WindowFrame.save($0) }),
+        loginItem: { on in
+            if on {
+                if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
+            } else {
+                try? SMAppService.mainApp.unregister()
+            }
+        },
+        watchesMac: true,
+        reopenWait: .seconds(10),
         pasteboard: .general,
         slackToken: (load: SlackToken.load, save: SlackToken.save),
         slack: .live,
@@ -149,5 +180,16 @@ extension AppModel {
     /// An alert on HQ's window; `then` gets whether its first button was chosen.
     func ask(_ question: Question, then: @escaping @MainActor (Bool) -> Void = { _ in }) {
         world.ask(question, window, then)
+    }
+}
+
+extension World {
+    /// The world chosen at launch, for code with no model at hand.
+    static var current: World { LaunchHooks.world }
+
+    /// SwiftUI's links: a web address goes to its app through the world.
+    static let links = OpenURLAction { url in
+        current.open(url)
+        return .handled
     }
 }

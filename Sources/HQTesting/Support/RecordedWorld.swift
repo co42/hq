@@ -41,6 +41,16 @@ enum RecordedWorld {
         ),
         restart: { restarts += 1 },
         open: { opened.append($0.absoluteString) },
+        reveal: { opened += $0.map { "reveal \($0.path)" } },
+        // A path in refuseTrashOnce is refused for permission once, as macOS does for a note HQ didn't write.
+        trash: { url in
+            if AppModel.refuseTrashOnce.remove(url.path) != nil { throw CocoaError(.fileWriteNoPermission) }
+            return try World.live.trash(url)
+        },
+        windowPlace: (restore: { Store.moveToTestScreen($0) }, save: { _ in }),
+        loginItem: { _ in },
+        watchesMac: false,
+        reopenWait: .milliseconds(300),
         pasteboard: NSPasteboard(name: NSPasteboard.Name("io.github.co42.hq.test.\(getpid())")),
         slackToken: (load: { slackToken }, save: { slackToken = $0 }),
         slack: .fixed(account: SlackService.fixtureAccount, messages: SlackService.fixtures),
@@ -65,7 +75,7 @@ enum RecordedWorld {
 
     /// How many times HQ would have restarted.
     static var restarts = 0
-    /// The links HQ would have opened in their apps.
+    /// The links HQ would have opened in their apps, and the files it would have shown in the Finder.
     static var opened: [String] = []
     static var slackToken: String?
 
@@ -104,6 +114,9 @@ enum RecordedWorld {
 }
 
 extension AppModel {
+    /// Paths whose next move to the Trash is refused.
+    static var refuseTrashOnce: Set<String> = []
+
     /// What HQ would have done outside: `RecordedWorld.log`.
     var ghosttyLog: [String] {
         get { RecordedWorld.log }

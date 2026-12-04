@@ -8,7 +8,9 @@ extension SelfTest {
     static func menuChecks(_ model: AppModel) {
         let tree = model.taskTree
         let open = model.tasks.filter { $0.status != .done && !$0.blocked }
-        if let story = open.first(where: { tree.parent(of: $0.id) == nil && !tree.children(of: $0.id).isEmpty }) {
+        let made = open.contains { tree.parent(of: $0.id) == nil && !tree.children(of: $0.id).isEmpty } ? nil
+            : model.addTask(status: .todo, title: "A story for its menu").map { story in model.addSubtask(to: story.id, title: "Its step"); return story }
+        if let story = made ?? open.first(where: { tree.parent(of: $0.id) == nil && !tree.children(of: $0.id).isEmpty }) {
             menu("a task's menu", TaskMenu(ids: [story.id]), model, ["Open", "Open in Obsidian", "Start Session…", "Add Subtask", "—", "Status ▸", "Project ▸",
                  "Links ▸", "—", "Show ▸", "Remind Me…", "Copy", "—", "Archive", "Delete"])
             menu("its Show menu", TaskMenu(ids: [story.id]), model, ["Description", "Subtasks", "Only Blocked and Doing"], in: "Show")
@@ -123,8 +125,7 @@ extension SelfTest {
             }
             return found
         }
-        let selected = model.selectedSession
-        let selectedTasks = model.selectedTasks
+        let (selected, selectedTasks, team) = (model.selectedSession, model.selectedTasks, model.openTeam)
         model.selectedTasks = []
         for session in running.prefix(3) {
             model.selectedSession = session.id
@@ -141,6 +142,8 @@ extension SelfTest {
         }
         model.selectedSession = selected
         model.selectedTasks = selectedTasks
+        // Selecting a session in a folded team opened it on the grid.
+        model.openTeam = team
     }
 }
 

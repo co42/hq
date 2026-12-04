@@ -17,7 +17,7 @@ struct PullRequestsSection: View {
             SectionHeader(title: PageSection.pullRequests.title, count: model.search.isEmpty ? "\(total)" : "\(shown) of \(total)",
                           open: model.sectionOpen(.pullRequests), tile: PageSection.pullRequests.icon, note: note) {
                 if model.github != nil { RefreshButton() }
-                Button { NSWorkspace.shared.open(URL(string: "https://github.com/pulls")!) } label: { HeaderIcon(icon: .openExternal) }
+                Button { model.world.open(URL(string: "https://github.com/pulls")!) } label: { HeaderIcon(icon: .openExternal) }
                     .help("Open your pull requests on github.com")
             }
             if model.folded.contains(.pullRequests) {

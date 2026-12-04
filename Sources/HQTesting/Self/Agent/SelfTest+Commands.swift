@@ -16,6 +16,8 @@ extension SelfTest {
                   "\(String(describing: dashed)) \(String(describing: ended)) \(typed)")
         }
         let session = "5e550000-0000-4000-8000-000000000001"
+        // The session the calls run as: the sessions section's, or started here as it starts it.
+        if model.session(session) == nil { hook("SessionStart", session, #","source":"startup""#) }
         let added = agent("task add", ["title": "Dedup layers on push #perf", "project": "Registry", "body": "Goal.", "status": "backlog", "_session": session])
         let key = added["id"] as? String ?? ""
         let id = TaskItem.key(key) ?? -1
@@ -58,12 +60,13 @@ extension SelfTest {
                 let note = (once["warnings"] as? [String])?.first ?? ""
                 check("a --not-mine change says the session still isn't on the task, and how to take it (T-992)",
                       note.contains("still isn't on T-\(mine)") && note.contains(take) && (refused["message"] as? String ?? "").contains(take), note)
-                agent("task move", ["task": "T-\(mine)", "status": "doing", "not-mine": "true", "_session": other])
-                check("starting the task links the session", model.task(mine)?.sessions.contains(other) == true)
-                agent("task edit", ["task": "T-\(mine)", "add-tag": "owned", "_session": other])
-                check("then it's the session's: no flag needed", model.task(mine)?.tags.contains("owned") == true)
-                agent("task edit", ["task": "T-\(mine)", "add-tag": "terminal"])
-                check("a terminal needs no flag", model.task(mine)?.tags.contains("terminal") == true)
+                runRows([
+                    CLIRow("starting the task links the session", "task move", ["task": "T-\(mine)", "status": "doing", "not-mine": "true"], as: other,
+                           .done, holds: { model.task(mine)?.sessions.contains(other) == true }),
+                    CLIRow("then it's the session's: no flag needed", "task edit", ["task": "T-\(mine)", "add-tag": "owned"], as: other,
+                           .done, holds: { model.task(mine)?.tags.contains("owned") == true }),
+                    CLIRow("a terminal needs no flag", "task edit", ["task": "T-\(mine)", "add-tag": "terminal"], .done, holds: { model.task(mine)?.tags.contains("terminal") == true }),
+                ])
             }
         }
         let sub = agent("task add", ["title": "Part of it", "parent": key])
@@ -71,24 +74,23 @@ extension SelfTest {
         // A wrong move is recorded and undone: the session's task under its own, as the EP session did.
         if let stray = TaskItem.key(agent("task add", ["title": "Stray", "_session": session])["id"] as? String ?? "") {
             let before = model.task(stray)
-            agent("task edit", ["task": "T-\(stray)", "parent": key, "_session": session])
-            check("a session moves its own task under another of its own", model.task(stray)?.parent == id)
-            let history = agent("task history", ["task": "T-\(stray)"])
-            let changes = ((history["edits"] as? [JSONObject])?.first?["changes"] as? [String]) ?? []
-            check("task history shows the move: the parent, old → new", changes.contains("parent none → \(key)"), "\(history)")
-            let asked = agent("task undo", ["task": "T-\(stray)"])
-            check("task undo without --yes only says what it would put back", asked["wouldRevert"] != nil && model.task(stray)?.parent == id)
-            agent("task undo", ["task": "T-\(stray)", "yes": "true"])
-            check("task undo --yes puts the task back where it was", model.task(stray)?.parent == nil
-                  && model.task(stray)?.order == before?.order, "\(String(describing: model.task(stray)?.parent))")
+            runRows([
+                CLIRow("a session moves its own task under another of its own", "task edit", ["task": "T-\(stray)", "parent": key], as: session,
+                       .done, holds: { model.task(stray)?.parent == id }),
+                CLIRow("task history shows the move: the parent, old → new", "task history", ["task": "T-\(stray)"],
+                       .reply { (($0["edits"] as? [JSONObject])?.first?["changes"] as? [String])?.contains("parent none → \(key)") == true }),
+                CLIRow("task undo without --yes only says what it would put back", "task undo", ["task": "T-\(stray)"], .reply { $0["wouldRevert"] != nil },
+                       holds: { model.task(stray)?.parent == id }),
+                CLIRow("task undo --yes puts the task back where it was", "task undo", ["task": "T-\(stray)", "yes": "true"], .done,
+                       holds: { model.task(stray)?.parent == nil && model.task(stray)?.order == before?.order }),
+            ], look: { "parent \(String(describing: model.task(stray)?.parent))" })
             agent("task delete", ["task": "T-\(stray)", "yes": "true"])
         }
-        let review = agent("task move", ["task": key, "status": "review"])
-        check("task move review is refused, pointing to hq ping", failure(review)?.code == "usage"
-              && failure(review)?.message.contains("hq ping") == true, "\(review)")
-        let pinged = agent("ping", ["text": "Canary green", "link": key])
-        check("hq ping is a ping with its link", pinged["state"] as? String == "ping"
-              && ((pinged["links"] as? [JSONObject])?.first?["id"] as? String) == key, "\(pinged)")
+        runRows([
+            CLIRow("task move review is refused, pointing to hq ping", "task move", ["task": key, "status": "review"], .refused(code: "usage", has: ["hq ping"])),
+            CLIRow("hq ping is a ping with its link", "ping", ["text": "Canary green", "link": key],
+                   .reply { $0["state"] as? String == "ping" && (($0["links"] as? [JSONObject])?.first?["id"] as? String) == key }),
+        ])
         let reminded = agent("remind", ["text": "Check the canary", "at": "in 2h"])
         check("hq remind sets a reminder for later", reminded["state"] as? String == "later" && reminded["due"] != nil, "\(reminded)")
         // T-311: a reminder that links a task marks the task's row until it's done; the one due first wins.
@@ -104,19 +106,19 @@ extension SelfTest {
             model.removeNotice(later.id)
             check("none left, no mark", model.reminder(for: .task(id)) == nil)
         }
-        let unreadable = agent("remind", ["text": "Check", "at": "someday"])
-        check("hq remind refuses a time it can't read", failure(unreadable)?.code == "usage")
         let mine = agent("remind", ["text": "Look at the canary again", "at": "in 3h", "_session": session])
         let mineID = String((mine["id"] as? String ?? "").prefix(8))
-        let others = agent("reminder delete", ["id": String((reminded["id"] as? String ?? "").prefix(8)), "_session": session])
-        check("a session can't delete a reminder it didn't set", failure(others)?.code == "not_mine", "\(others)")
-        let completed = agent("reminder done", ["id": mineID, "_session": session])
-        check("hq reminder done completes a reminder this session set", completed["read"] != nil, "\(completed)")
-        agent("reminder delete", ["id": mineID, "_session": session])
-        check("hq reminder delete removes one this session set", !model.notices.contains { $0.text == "Look at the canary again" })
-        let rows = (agent("ls", ["kind": "reminders"])["reminders"] as? [JSONObject]) ?? []
-        check("hq ls reminders lists them, later ones as later", rows.contains { $0["text"] as? String == "Check the canary" && $0["state"] as? String == "later" })
-        check("hq ls notifications is gone", agent("ls", ["kind": "notifications"])["error"] != nil)
+        runRows([
+            CLIRow("hq remind refuses a time it can't read", "remind", ["text": "Check", "at": "someday"], .refused(code: "usage")),
+            CLIRow("a session can't delete a reminder it didn't set", "reminder delete", ["id": String((reminded["id"] as? String ?? "").prefix(8))], as: session,
+                   .refused(code: "not_mine")),
+            CLIRow("hq reminder done completes a reminder this session set", "reminder done", ["id": mineID], as: session, .reply { $0["read"] != nil }),
+            CLIRow("hq reminder delete removes one this session set", "reminder delete", ["id": mineID], as: session, .done,
+                   holds: { !model.notices.contains { $0.text == "Look at the canary again" } }),
+            CLIRow("hq ls reminders lists them, later ones as later", "ls", ["kind": "reminders"],
+                   .reply { ($0["reminders"] as? [JSONObject] ?? []).contains { $0["text"] as? String == "Check the canary" && $0["state"] as? String == "later" } }),
+            CLIRow("hq ls notifications is gone", "ls", ["kind": "notifications"], .refused()),
+        ])
         model.flushNoteWrites()
         if let path = model.task(id)?.path {
             try? (try? String(contentsOfFile: path, encoding: .utf8))?.replacingOccurrences(of: "status:", with: "type: bug\naliases: [dedup]\nstatus:")
@@ -157,20 +159,22 @@ extension SelfTest {
             check("Delete on a file moves its note to the Trash", model.file(made.id) == nil && !FileManager.default.fileExists(atPath: path))
             model.undoManager?.undo()
             await expect("Undo brings it back", model.file(made.id) != nil && FileManager.default.fileExists(atPath: path))
-            let asked = agent("file delete", ["file": made.id])
-            check("file delete without --yes only says what it would delete", asked["wouldDelete"] as? String == made.id && model.file(made.id) != nil)
-            agent("file delete", ["file": made.id, "yes": "true"])
-            check("file delete --yes moves the note to the Trash", model.file(made.id) == nil && !FileManager.default.fileExists(atPath: path))
+            runRows([
+                CLIRow("file delete without --yes only says what it would delete", "file delete", ["file": made.id], .fields(["wouldDelete": made.id]),
+                       holds: { model.file(made.id) != nil }),
+                CLIRow("file delete --yes moves the note to the Trash", "file delete", ["file": made.id, "yes": "true"], .done,
+                       holds: { model.file(made.id) == nil && !FileManager.default.fileExists(atPath: path) }),
+            ])
         }
         // task delete takes the task and its subtasks, only with --yes.
         if let parent = agent("task add", ["title": "Delete me"])["id"] as? String,
            let child = agent("task add", ["title": "Delete me too", "parent": parent])["id"] as? String {
-            let asked = agent("task delete", ["task": parent])
-            check("task delete without --yes only says what it would delete", asked["wouldDelete"] as? [String] == [parent, child]
-                  && model.task(TaskItem.key(parent)) != nil)
-            let deleted = agent("task delete", ["task": parent, "yes": "true"])
-            check("task delete --yes deletes the task and its subtasks", deleted["deleted"] as? [String] == [parent, child]
-                  && model.task(TaskItem.key(parent)) == nil && model.task(TaskItem.key(child)) == nil)
+            runRows([
+                CLIRow("task delete without --yes only says what it would delete", "task delete", ["task": parent], .fields(["wouldDelete": [parent, child]]),
+                       holds: { model.task(TaskItem.key(parent)) != nil }),
+                CLIRow("task delete --yes deletes the task and its subtasks", "task delete", ["task": parent, "yes": "true"], .fields(["deleted": [parent, child]]),
+                       holds: { model.task(TaskItem.key(parent)) == nil && model.task(TaskItem.key(child)) == nil }),
+            ])
         }
         await noteStaysChecks(model)
 

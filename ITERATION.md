@@ -20,7 +20,7 @@ How a version of HQ goes from the user's list to their `/Applications`. Read it 
 
 - Doing when you start it, before reading its code; each subtask too.
 - Its Done when lists every place the change applies (all the rows, all the faces, all the buttons), not only the one the user named.
-- While developing, run only the checks the change touches, as fast as they go: the build or `tools/check.sh --fast`, the UI group you're changing (`UITEST_ONLY=group`), the self-test or HQKit test you touch (2026-11-16).
+- While developing, run only the checks the change touches, as fast as they go: the build or `tools/check.sh --fast`, the UI group you're changing (`UITEST_ONLY=group`), the self-test section (`SELFTEST_ONLY=section`) or HQKit test you touch (2026-11-16).
 - A new or changed UI check passes five runs in a row under load before it merges: `UITEST_REPEAT=5 UITEST_ONLY=group tools/uitest.sh` (half the cores busy beside it, the gate's slowdown and clock bounds). One that fails once is fixed at its cause, then five more (2026-12-03, T-993: a flaky check costs every gate after it).
 - Finished means: its check fails on the code before and passes after; the docs say what the app now does (same commit); the full `tools/check.sh` passes, run once when the whole feature is done. A failure there is fixed and rerun with its group alone, then the full suite once more. The task stays doing: the user moves it to done once they've tried it.
 

@@ -7,20 +7,8 @@ import SwiftUI
 /// entry point fills in; the Roles modal (pick, ↑ ↓, name, line and text in place, ⌘E, Restore Default, Delete with Undo,
 /// New Role, Used by, Copy); the session's modal with its team; a team in Closed Sessions.
 extension UITest {
-    static func rolesAndForms(_ model: AppModel, _ ui: Driver) async {
-        await startForm(model, ui)
-        await scenario(model, ui)
-        await rolesModal(model, ui)
-        await scenario(model, ui)
-        await sessionTeam(model, ui)
-        await scenario(model, ui)
-        await closedTeam(model, ui)
-        await scenario(model, ui)
-        await closedAfterClear(model, ui)
-    }
-
     /// A Leader with two Workers, on top of the seed: two running sessions of the seed under a third.
-    private static func makeTeam(_ model: AppModel, _ ui: Driver) async -> (lead: SessionItem, worker: SessionItem, helper: SessionItem)? {
+    static func makeTeam(_ model: AppModel, _ ui: Driver) async -> (lead: SessionItem, worker: SessionItem, helper: SessionItem)? {
         if model.roles.isEmpty { model.roles = RoleItem.defaults }
         let running = model.gridRoots.filter { $0.isRunning && model.team(of: $0.id).isEmpty }
         guard running.count >= 3 else { return nil }
@@ -39,14 +27,14 @@ extension UITest {
     }
 
     /// A key pressed in the sheet, as AppKit gives it to the key window: its key equivalents first, then its first responder.
-    private static func sheetKey(_ ui: Driver, _ key: Driver.Key, _ flags: NSEvent.ModifierFlags = []) async {
+    static func sheetKey(_ ui: Driver, _ key: Driver.Key, _ flags: NSEvent.ModifierFlags = []) async {
         guard let sheet = ui.window.attachedSheet, let event = ui.keyEvent(key, flags, in: sheet) else { return }
         if !sheet.performKeyEquivalent(with: event) { sheet.sendEvent(event) }
         await ui.settle(0.3)
     }
 
     /// Text typed into what has the sheet's keyboard, all of it replaced when `replacing`.
-    private static func typeInSheet(_ ui: Driver, _ text: String, replacing: Bool = false) async {
+    static func typeInSheet(_ ui: Driver, _ text: String, replacing: Bool = false) async {
         guard let editor = ui.window.attachedSheet?.firstResponder as? NSTextView else { return }
         if replacing { editor.selectAll(nil) }
         editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -54,14 +42,14 @@ extension UITest {
     }
 
     /// The menu bar's item with a ⌘ key, the menu brought up to date first.
-    private static func menuItem(_ menu: String, key: String) -> NSMenuItem? {
+    static func menuItem(_ menu: String, key: String) -> NSMenuItem? {
         guard let submenu = NSApp.mainMenu?.items.first(where: { $0.title == menu })?.submenu else { return nil }
         submenu.update()
         return submenu.items.first { $0.keyEquivalent == key && $0.keyEquivalentModifierMask == .command }
     }
 
     /// The menu bar item a ⌘ key runs, as choosing it does: a background run's menus take no keys.
-    private static func menuKey(_ ui: Driver, _ menu: String, _ key: String) async {
+    static func menuKey(_ ui: Driver, _ menu: String, _ key: String) async {
         if let item = menuItem(menu, key: key), let parent = item.menu, let index = Optional(parent.index(of: item)), index >= 0 {
             if verbose { print("  menu item \(item.title), enabled \(item.isEnabled), action \(String(describing: item.action)), target \(String(describing: item.target))") }
             parent.performActionForItem(at: index)
@@ -70,7 +58,7 @@ extension UITest {
     }
 
     /// What the form's pop-up called `label` shows: SwiftUI draws it, so the form marks its value with an anchor.
-    private static func shown(_ ui: Driver, _ label: String) -> String? {
+    static func shown(_ ui: Driver, _ label: String) -> String? {
         let prefix = "start-\(label.lowercased())="
         return anchors.first { $0.key.hasPrefix(prefix) && $0.value.contains { $0.view?.window != nil && $0.view?.window === ui.window.attachedSheet } }
             .map { String($0.key.dropFirst(prefix.count)) }
@@ -78,7 +66,7 @@ extension UITest {
 
     // MARK: Start a Session
 
-    private static func startForm(_ model: AppModel, _ ui: Driver) async {
+    static func startForm(_ model: AppModel, _ ui: Driver) async {
         guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
 
         // Start Child Session…: the parent, its folder, the role its sessions have.
@@ -142,7 +130,7 @@ extension UITest {
 
     // MARK: Roles
 
-    private static func rolesModal(_ model: AppModel, _ ui: Driver) async {
+    static func rolesModal(_ model: AppModel, _ ui: Driver) async {
         guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
         await ui.click(ui.anchor("roles-button"))
         await ui.until { model.modal == .roles && ui.anchorFrame("role-page") != nil }
@@ -244,7 +232,7 @@ extension UITest {
 
     /// The test vault's role notes as the seed has them: the edits above stay out of the next groups, whose vault reads
     /// would bring them back.
-    private static func seedRoleNotes(_ model: AppModel, _ ui: Driver) async {
+    static func seedRoleNotes(_ model: AppModel, _ ui: Driver) async {
         guard let vault = model.vault else { return }
         try? FileManager.default.removeItem(at: vault.rolesDirectory)
         SeedData.fill(model, now: .now)
@@ -256,7 +244,7 @@ extension UITest {
 
     // MARK: The session's modal
 
-    private static func sessionTeam(_ model: AppModel, _ ui: Driver) async {
+    static func sessionTeam(_ model: AppModel, _ ui: Driver) async {
         guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
         await ui.open(.session(team.lead.id))
         await check("a session's modal lists its team, each row under the other", ui.anchorFrame("team-row:\(team.worker.id)") != nil
@@ -274,7 +262,7 @@ extension UITest {
 
     // MARK: Closed Sessions
 
-    private static func closedTeam(_ model: AppModel, _ ui: Driver) async {
+    static func closedTeam(_ model: AppModel, _ ui: Driver) async {
         guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
         for (offset, id) in [team.helper.id, team.worker.id, team.lead.id].enumerated() {
             guard var item = model.session(id) else { continue }
@@ -319,7 +307,7 @@ extension UITest {
 
     /// T-932: the conversation before /clear stays out of Closed Sessions at rest, its team under the one continuing it; a
     /// search finds it, with Resume.
-    private static func closedAfterClear(_ model: AppModel, _ ui: Driver) async {
+    static func closedAfterClear(_ model: AppModel, _ ui: Driver) async {
         guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
         if var item = model.session(team.worker.id) {
             var live = item.live

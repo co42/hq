@@ -50,7 +50,7 @@ struct SetupSheet: View {
         .onChange(of: model.setup.isComplete) { if model.setup.isComplete { dismiss() } }
         // Grants happen in System Settings and nothing calls back: check every 2 s while open.
         .task {
-            guard !Store.isOverridden else { return }
+            guard model.world.watchesMac else { return }
             while !Task.isCancelled {
                 model.checkSetup()
                 try? await Task.sleep(for: .seconds(2))

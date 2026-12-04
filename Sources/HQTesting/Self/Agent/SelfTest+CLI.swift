@@ -11,46 +11,41 @@ extension SelfTest {
         func body(_ ref: String) -> String { model.task(TaskItem.key(ref))?.body ?? "" }
 
         // Parsing, as models write flags.
-        if let add = require("the task add command", command("task add")), let ping = require("the ping command", command("ping")), let link = require("the task link command", command("task link")) {
-            let inline = try? AgentCLI.parse(["Title", "--project=HQ", "--status=doing"], for: add)
-            check("--name=value is parsed", inline?["project"] == "HQ" && inline?["status"] == "doing" && inline?["title"] == "Title",
-                  "\(String(describing: inline))")
-            let twice = try? AgentCLI.parse(["Ready", "--link", "T-1", "--link", "T-2"], for: ping)
-            check("a list option given twice keeps both", twice?["link"] == "T-1,T-2", "\(String(describing: twice))")
-            let scalar = Result { try AgentCLI.parse(["Title", "--project", "A", "--project", "B"], for: add) }
-            check("any other option given twice with two values is refused", (try? scalar.get()) == nil)
-            let empty = Result { try AgentCLI.parse(["", "https://example.com/a"], for: link) }
-            var message = ""
-            if case .failure(let error as AgentError) = empty { message = error.message }
-            check("an empty argument is reported as empty, not as a missing flag", message.hasPrefix("<task> is empty"), message)
-            let routed = failure(agent("task link", ["task": " ", "item": "https://example.com/a"]))
-            check("so is one the app gets", routed?.message.hasPrefix("<task> is empty") == true, "\(String(describing: routed))")
-            check("a retired flag is refused", (try? AgentCLI.parse(["A title", "--now"], for: add)) == nil)
-        }
+        runRows([
+            CLIRow("--name=value is parsed", parse: "task add", ["Title", "--project=HQ", "--status=doing"], .parsed(["project": "HQ", "status": "doing", "title": "Title"])),
+            CLIRow("a list option given twice keeps both", parse: "ping", ["Ready", "--link", "T-1", "--link", "T-2"], .parsed(["link": "T-1,T-2"])),
+            CLIRow("any other option given twice with two values is refused", parse: "task add", ["Title", "--project", "A", "--project", "B"], .refused()),
+            CLIRow("an empty argument is reported as empty, not as a missing flag", parse: "task link", ["", "https://example.com/a"], .refused(starts: "<task> is empty")),
+            CLIRow("so is one the app gets", "task link", ["task": " ", "item": "https://example.com/a"], .refused(starts: "<task> is empty")),
+            CLIRow("a retired flag is refused", parse: "task add", ["A title", "--now"], .refused()),
+        ])
         let silent = AgentCommands.all.filter { $0.output.isEmpty }.map(\.name)
         check("every command's help ends with the shape of its JSON", silent.isEmpty && command("ls").map { AgentCLI.usage($0).contains("\nJSON: {") } == true,
               silent.joined(separator: ", "))
-        check("hq status gives the build that runs", (agent("status", [:])["version"] as? String).map { !$0.isEmpty } == true
-              && agent("status", [:])["startedAt"] != nil)
         check("a build stamp orders two builds", AgentVersion.build("17-dev (202611111020)") == 202_611_111_020 && AgentVersion.build("dev") == nil)
 
         // Lists say when they're cut, and refuse a filter that doesn't apply.
-        let cut = agent("ls", ["kind": "tasks", "limit": "1"])
-        let footer = AgentCLI.human(cut)
-        check("a cut list says so on its last line", cut["nextOffset"] as? Int == 1
-              && footer.components(separatedBy: "\n").last?.hasPrefix("1 of \(cut["total"] as? Int ?? 0): --limit") == true, footer)
-        check("--tag on sessions is refused", failure(agent("ls", ["kind": "sessions", "tag": "hq"]))?.code == "usage")
-        check("so is --here on tasks", failure(agent("ls", ["kind": "tasks", "here": "true"]))?.code == "usage")
+        runRows([
+            CLIRow("hq status gives the build that runs", "status", [:], .reply { ($0["version"] as? String).map { !$0.isEmpty } == true && $0["startedAt"] != nil }),
+            CLIRow("a cut list says so on its last line", "ls", ["kind": "tasks", "limit": "1"], .reply { cut in cut["nextOffset"] as? Int == 1
+                && AgentCLI.human(cut).components(separatedBy: "\n").last?.hasPrefix("1 of \(cut["total"] as? Int ?? 0): --limit") == true }),
+            CLIRow("--tag on sessions is refused", "ls", ["kind": "sessions", "tag": "hq"], .refused(code: "usage")),
+            CLIRow("so is --here on tasks", "ls", ["kind": "tasks", "here": "true"], .refused(code: "usage")),
+        ])
         if let session = require("a session with a folder", model.gridSessions.first(where: { !$0.cwd.isEmpty })) {
-            let here = agent("ls", ["kind": "sessions", "here": "true", "_cwd": session.cwd, "_session": session.id])["sessions"] as? [JSONObject] ?? []
             let root = AgentCommands.repository(of: session.cwd)
-            check("ls sessions --here lists the sessions in this repository, this one marked", here.contains { $0["id"] as? String == session.id && $0["thisSession"] as? Bool == true }
-                  && here.allSatisfy { ($0["cwd"] as? String).map { ($0 as NSString).expandingTildeInPath }.map { $0 == root || $0.hasPrefix(root + "/") } == true }, "\(here.count) in \(root)")
-            let nowhere = agent("ls", ["kind": "sessions", "here": "true", "_cwd": "/tmp/hq-nowhere-\(UUID().uuidString.prefix(6))"])["sessions"] as? [JSONObject]
-            check("and none from a folder no session runs in", nowhere?.isEmpty == true)
-            let shown = agent("session show", ["session": String(session.id.prefix(8))])
-            check("session show takes the start of an id", shown["id"] as? String == session.id && shown["cwd"] != nil, "\(shown)")
-            check("but not a start too short to be sure", failure(agent("session show", ["session": String(session.id.prefix(3))]))?.code == "not_found")
+            let inRoot = { (row: JSONObject) in (row["cwd"] as? String).map { ($0 as NSString).expandingTildeInPath }.map { $0 == root || $0.hasPrefix(root + "/") } == true }
+            runRows([
+                CLIRow("ls sessions --here lists the sessions in this repository, this one marked", "ls", ["kind": "sessions", "here": "true", "_cwd": session.cwd], as: session.id,
+                       .reply { reply in
+                           let here = reply["sessions"] as? [JSONObject] ?? []
+                           return here.contains { $0["id"] as? String == session.id && $0["thisSession"] as? Bool == true } && here.allSatisfy(inRoot)
+                       }),
+                CLIRow("and none from a folder no session runs in", "ls", ["kind": "sessions", "here": "true", "_cwd": "/tmp/hq-nowhere-\(UUID().uuidString.prefix(6))"],
+                       .reply { ($0["sessions"] as? [JSONObject])?.isEmpty == true }),
+                CLIRow("session show takes the start of an id", "session show", ["session": String(session.id.prefix(8))], .reply { $0["id"] as? String == session.id && $0["cwd"] != nil }),
+                CLIRow("but not a start too short to be sure", "session show", ["session": String(session.id.prefix(3))], .refused(code: "not_found")),
+            ], look: { root })
         }
 
         // A subtask takes its parent's project; a new task takes its links; -q gives the key.
@@ -94,76 +89,81 @@ extension SelfTest {
             model.changeTask(otherID, "Edit Task") { $0.body = "Done detail." }
             model.setStatus(otherID, .done)
         }
-        let deep = agent("task show", ["task": key(story), "deep": "true"])["subtasks"] as? [JSONObject] ?? []
-        check("task show --deep gives each open subtask's description, not a done one's", deep.first?["body"] as? String == "Child detail."
-              && deep.dropFirst().first?["body"] == nil, "\(deep)")
-        check("--deep prints it under the subtask's line", AgentCLI.human(agent("task show", ["task": key(story), "deep": "true"])).contains("\n      Child detail."))
-        let brief = agent("task show", ["task": key(story), "brief": "true"])
-        check("--brief leaves the description out", brief["body"] == nil && brief["subtasks"] != nil)
-        check("--body prints the description only", AgentCLI.human(agent("task show", ["task": key(story), "body": "true"])) == "The goal.")
-        let several = agent("task show", ["task": "\(key(story)),\(key(child))"])
-        check("task show takes several tasks", (several["shown"] as? [JSONObject])?.count == 2 && AgentCLI.human(several).contains("\n-----\n"))
+        runRows([
+            CLIRow("task show --deep gives each open subtask's description, not a done one's", "task show", ["task": key(story), "deep": "true"], .reply {
+                let deep = $0["subtasks"] as? [JSONObject] ?? []
+                return deep.first?["body"] as? String == "Child detail." && deep.dropFirst().first?["body"] == nil
+            }),
+            CLIRow("--deep prints it under the subtask's line", "task show", ["task": key(story), "deep": "true"], .text { $0.contains("\n      Child detail.") }),
+            CLIRow("--brief leaves the description out", "task show", ["task": key(story), "brief": "true"], .reply { $0["body"] == nil && $0["subtasks"] != nil }),
+            CLIRow("--body prints the description only", "task show", ["task": key(story), "body": "true"], .text { $0 == "The goal." }),
+            CLIRow("task show takes several tasks", "task show", ["task": "\(key(story)),\(key(child))"],
+                   .reply { ($0["shown"] as? [JSONObject])?.count == 2 && AgentCLI.human($0).contains("\n-----\n") }),
+        ])
 
         // Partial edits: a box, a section, an exact text.
         let checklist = "The goal.\n\n## Done when\n- [x] One\n- [ ] At most 3 attempts\n- [ ] At most 3 retries\n- [ ] Canary green\n\n## Status\nStarted."
         agent("task edit", ["task": key(story), "body": checklist])
-        let ticked = agent("task tick", ["task": key(story), "item": "canary"])
-        check("task tick ticks the one item that starts so, and says how many are", AgentCLI.human(ticked).hasSuffix("ticked “Canary green”: 2 of 4 ticked")
-              && body(key(story)).contains("- [x] Canary green"), AgentCLI.human(ticked))
-        check("an item two start is refused, naming them", failure(agent("task tick", ["task": key(story), "item": "At most 3"]))?.code == "usage")
-        check("an item none starts is not found", failure(agent("task tick", ["task": key(story), "item": "Nothing like it"]))?.code == "not_found")
-        check("a ticked one says so", (agent("task tick", ["task": key(story), "item": "- [ ] Canary green"])["text"] as? String)?.contains("already ticked") == true)
-        check("--untick clears it", (agent("task tick", ["task": key(story), "item": "One", "untick": "true"])["text"] as? String)?.hasSuffix("1 of 4 ticked") == true)
-        agent("task edit", ["task": key(story), "section": "Status", "body": "## Status\nMerged; watching the canary."])
-        agent("task edit", ["task": key(story), "section": "Decisions", "body": "- A budget per upload."])
-        check("task edit --section replaces one section and adds a missing one at the end",
-              body(key(story)) == checklist.replacingOccurrences(of: "- [x] One", with: "- [ ] One").replacingOccurrences(of: "- [ ] Canary", with: "- [x] Canary")
-                .replacingOccurrences(of: "Started.", with: "Merged; watching the canary.") + "\n\n## Decisions\n- A budget per upload.", body(key(story)))
-        let replaced = agent("task edit", ["task": key(story), "replace": "The goal.", "with": "The goal, in one line."])
-        check("task edit --replace changes the one text, and says what changed", body(key(story)).hasPrefix("The goal, in one line.\n")
-              && replaced["note"] as? String == "Changed: description", "\(replaced["note"] ?? "")")
-        check("a text found twice is refused", failure(agent("task edit", ["task": key(story), "replace": "At most 3", "with": "x"]))?.code == "usage")
-        check("a text not there is not found", failure(agent("task edit", ["task": key(story), "replace": "absent words", "with": "x"]))?.code == "not_found")
-        check("--with alone is refused", failure(agent("task edit", ["task": key(story), "with": "x"]))?.code == "usage")
+        let storyKey = key(story)
+        let onStory = { (args: [String: String]) in args.merging(["task": storyKey]) { mine, _ in mine } }
+        runRows([
+            CLIRow("task tick ticks the one item that starts so, and says how many are", "task tick", onStory(["item": "canary"]),
+                   .text { $0.hasSuffix("ticked “Canary green”: 2 of 4 ticked") }, holds: { body(storyKey).contains("- [x] Canary green") }),
+            CLIRow("an item two start is refused, naming them", "task tick", onStory(["item": "At most 3"]), .refused(code: "usage")),
+            CLIRow("an item none starts is not found", "task tick", onStory(["item": "Nothing like it"]), .refused(code: "not_found")),
+            CLIRow("a ticked one says so", "task tick", onStory(["item": "- [ ] Canary green"]), .reply { ($0["text"] as? String)?.contains("already ticked") == true }),
+            CLIRow("--untick clears it", "task tick", onStory(["item": "One", "untick": "true"]), .reply { ($0["text"] as? String)?.hasSuffix("1 of 4 ticked") == true }),
+        ])
+        agent("task edit", onStory(["section": "Status", "body": "## Status\nMerged; watching the canary."]))
+        let sectioned = checklist.replacingOccurrences(of: "- [x] One", with: "- [ ] One").replacingOccurrences(of: "- [ ] Canary", with: "- [x] Canary")
+            .replacingOccurrences(of: "Started.", with: "Merged; watching the canary.") + "\n\n## Decisions\n- A budget per upload."
+        runRows([
+            CLIRow("task edit --section replaces one section and adds a missing one at the end", "task edit", onStory(["section": "Decisions", "body": "- A budget per upload."]),
+                   .done, holds: { body(storyKey) == sectioned }),
+            CLIRow("task edit --replace changes the one text, and says what changed", "task edit", onStory(["replace": "The goal.", "with": "The goal, in one line."]),
+                   .fields(["note": "Changed: description"]), holds: { body(storyKey).hasPrefix("The goal, in one line.\n") }),
+            CLIRow("a text found twice is refused", "task edit", onStory(["replace": "At most 3", "with": "x"]), .refused(code: "usage")),
+            CLIRow("a text not there is not found", "task edit", onStory(["replace": "absent words", "with": "x"]), .refused(code: "not_found")),
+            CLIRow("--with alone is refused", "task edit", onStory(["with": "x"]), .refused(code: "usage")),
+        ], look: { body(storyKey) })
         // An empty --body is refused, naming the section; --clear empties on purpose (T-817).
-        let kept = body(key(story))
-        let empty = failure(agent("task edit", ["task": key(story), "section": "Status", "body": "\n"]))
-        check("an empty --section body is refused, naming the section (T-817)", empty?.code == "usage" && empty?.message.contains("“Status” is empty") == true
-              && body(key(story)) == kept, "\(empty?.message ?? "taken") \(body(key(story)))")
-        check("so is its heading alone, and an empty whole --body", failure(agent("task edit", ["task": key(story), "section": "Status", "body": "## Status"]))?.code == "usage"
-              && failure(agent("task edit", ["task": key(story), "body": " \n"]))?.code == "usage" && body(key(story)) == kept)
-        agent("task edit", ["task": key(story), "section": "Decisions", "clear": "true"])
-        check("--section --clear takes the section out, its heading too", body(key(story)) == kept.replacingOccurrences(of: "\n\n## Decisions\n- A budget per upload.", with: ""), body(key(story)))
-        check("--clear on a section that isn't there is not found", failure(agent("task edit", ["task": key(story), "section": "Decisions", "clear": "true"]))?.code == "not_found")
-        agent("task edit", ["task": key(story), "body": kept])
-        check("file write refuses an empty section too", failure(agent("file write", ["file": "CLI dated plan", "section": "Next steps", "body": ""]))?.code == "usage")
-        check("an edit that changes nothing says so", (agent("task edit", ["task": key(story), "project": "Registry"])["note"] as? String)?.hasPrefix("Nothing changed") == true)
-        let reparented = agent("task edit", ["task": key(other), "parent": key(child)])["note"] as? String ?? ""
-        check("task edit --parent says the parent changed (T-506)", reparented.hasPrefix("Changed: parent \(key(story)) → \(key(child))"), reparented)
-        let back = agent("task edit", ["task": key(other), "parent": key(story)])["note"] as? String ?? ""
-        check("and back", back.hasPrefix("Changed: parent \(key(child)) → \(key(story))"), back)
+        let kept = body(storyKey)
+        check("so is its heading alone, and an empty whole --body", failure(agent("task edit", onStory(["section": "Status", "body": "## Status"])))?.code == "usage"
+              && failure(agent("task edit", onStory(["body": " \n"])))?.code == "usage" && body(storyKey) == kept)
+        runRows([
+            CLIRow("an empty --section body is refused, naming the section (T-817)", "task edit", onStory(["section": "Status", "body": "\n"]),
+                   .refused(code: "usage", has: ["“Status” is empty"]), holds: { body(storyKey) == kept }),
+            CLIRow("--section --clear takes the section out, its heading too", "task edit", onStory(["section": "Decisions", "clear": "true"]),
+                   .done, holds: { body(storyKey) == kept.replacingOccurrences(of: "\n\n## Decisions\n- A budget per upload.", with: "") }),
+            CLIRow("--clear on a section that isn't there is not found", "task edit", onStory(["section": "Decisions", "clear": "true"]), .refused(code: "not_found")),
+            CLIRow("file write refuses an empty section too", "file write", ["file": "CLI dated plan", "section": "Next steps", "body": ""], .refused(code: "usage")),
+            CLIRow("an edit that changes nothing says so", "task edit", onStory(["project": "Registry"]), .unchanged),
+            CLIRow("task edit --parent says the parent changed (T-506)", "task edit", ["task": key(other), "parent": key(child)],
+                   .reply { ($0["note"] as? String ?? "").hasPrefix("Changed: parent \(storyKey) → \(key(child))") }),
+            CLIRow("and back", "task edit", ["task": key(other), "parent": storyKey], .reply { ($0["note"] as? String ?? "").hasPrefix("Changed: parent \(key(child)) → \(storyKey)") }),
+        ], look: { body(storyKey) })
+        agent("task edit", onStory(["body": kept]))
 
         // task move places a task in its list, as a drag does (T-908).
         let kids = { model.taskTree.children(of: TaskItem.key(key(story)) ?? 0).map { "T-\($0)" } }
-        let edits = { (agent("task history", ["task": key(other)])["edits"] as? [JSONObject]) ?? [] }
-        let logged = edits().count
-        agent("task move", ["task": key(other), "first": "true"])
-        check("task move --first puts it first among its siblings", kids() == [key(other), key(child)], "\(kids())")
-        check("in one history entry", edits().count == logged + 1 && (edits().first?["command"] as? String) == "task move", "\(edits().first ?? [:])")
-        agent("task undo", ["task": key(other), "yes": "true"])
-        check("and task undo puts it back", kids() == [key(child), key(other)], "\(kids())")
-        agent("task move", ["task": key(other), "before": key(child)])
-        check("--before T-m puts it just above", kids() == [key(other), key(child)], "\(kids())")
-        agent("task move", ["task": key(other), "last": "true"])
-        check("--last puts it last", kids() == [key(child), key(other)], "\(kids())")
+        let logged = (agent("task history", ["task": key(other)])["edits"] as? [JSONObject])?.count ?? 0
         let placed = agent("task add", ["title": "CLI placed"])
-        let beside = agent("task move", ["task": key(placed), "after": key(child), "status": "backlog"])
-        check("--after T-m in another list takes it there, with a status too", kids() == [key(child), key(placed), key(other)] && beside["status"] as? String == "backlog",
-              "\(kids()) \(beside)")
-        check("a move with neither a status nor a place is refused", failure(agent("task move", ["task": key(placed)]))?.code == "usage")
-        check("so are two places", failure(agent("task move", ["task": key(placed), "first": "true", "after": key(child)]))?.code == "usage")
-        check("and a place in its own subtasks", failure(agent("task move", ["task": key(story), "before": key(child)]))?.code == "usage"
-              && model.taskTree.parent(of: TaskItem.key(key(story)) ?? 0) == nil)
+        runRows([
+            CLIRow("task move --first puts it first among its siblings", "task move", ["task": key(other), "first": "true"], .done, holds: { kids() == [key(other), key(child)] }),
+            CLIRow("in one history entry", "task history", ["task": key(other)], .reply {
+                let edits = $0["edits"] as? [JSONObject] ?? []
+                return edits.count == logged + 1 && edits.first?["command"] as? String == "task move"
+            }),
+            CLIRow("and task undo puts it back", "task undo", ["task": key(other), "yes": "true"], .done, holds: { kids() == [key(child), key(other)] }),
+            CLIRow("--before T-m puts it just above", "task move", ["task": key(other), "before": key(child)], .done, holds: { kids() == [key(other), key(child)] }),
+            CLIRow("--last puts it last", "task move", ["task": key(other), "last": "true"], .done, holds: { kids() == [key(child), key(other)] }),
+            CLIRow("--after T-m in another list takes it there, with a status too", "task move", ["task": key(placed), "after": key(child), "status": "backlog"],
+                   .fields(["status": "backlog"]), holds: { kids() == [key(child), key(placed), key(other)] }),
+            CLIRow("a move with neither a status nor a place is refused", "task move", ["task": key(placed)], .refused(code: "usage")),
+            CLIRow("so are two places", "task move", ["task": key(placed), "first": "true", "after": key(child)], .refused(code: "usage")),
+            CLIRow("and a place in its own subtasks", "task move", ["task": key(story), "before": key(child)], .refused(code: "usage"),
+                   holds: { model.taskTree.parent(of: TaskItem.key(key(story)) ?? 0) == nil }),
+        ], look: { "\(kids())" })
         if let id = TaskItem.key(key(placed)) { model.deleteTasks([id], tell: false) }
 
         // The backlog is a status (v16, T-471): task move takes it at any level, and the flags it replaced still run.
@@ -282,25 +282,24 @@ extension SelfTest {
               && refusals[0].1?.message.contains("an issue, not a pull request") == true && refusals[1].1?.message.contains("not a GitHub pull request address") == true
               && model.sessions.count == started + 1 && model.session(lead)?.links.isEmpty == true, "\(refusals)")
 
-        let linked = agent("session link", ["url": pr, "_session": lead])
-        check("session link links this session", model.session(lead)?.links == [pr] && linked["links"] as? [String] == [pr], "\(linked)")
-        check("linking twice changes nothing and says so", (agent("session link", ["url": pr, "_session": lead])["note"] as? String)?.hasPrefix("Nothing changed") == true
-              && model.session(lead)?.links == [pr])
-
-        let own = agent("session link", ["url": pr, "session": String(worker.prefix(8)), "_session": lead])
-        check("--session links one it started", model.session(worker)?.links == [pr] && own["id"] as? String == worker, "\(own)")
+        runRows([
+            CLIRow("session link links this session", "session link", ["url": pr], .fields(["links": [pr]]), holds: { model.session(lead)?.links == [pr] }),
+            CLIRow("linking twice changes nothing and says so", "session link", ["url": pr], .unchanged, holds: { model.session(lead)?.links == [pr] }),
+            CLIRow("--session links one it started", "session link", ["url": pr, "session": String(worker.prefix(8))], .fields(["id": worker]),
+                   holds: { model.session(worker)?.links == [pr] }),
+        ], as: lead)
         let theirs = failure(agent("session link", ["url": pr, "session": other, "_session": lead]))
         let alien = failure(agent("session unlink", ["url": pr, "session": other, "_session": lead]))
         check("a session that isn't under this one is refused, naming where it is", theirs?.code == "not_mine" && alien?.code == "not_mine"
               && theirs?.message.contains("isn't under this session") == true && model.session(other)?.links.isEmpty == true, "\(String(describing: theirs))")
-        check("outside a session, without --session, it says to run it from one", failure(agent("session link", ["url": pr]))?.code == "usage")
-
-        let unlinked = agent("session unlink", ["url": pr, "session": worker, "_session": lead])
-        check("session unlink takes it off", model.session(worker)?.links.isEmpty == true && unlinked["links"] == nil, "\(unlinked)")
-        let never = failure(agent("session unlink", ["url": pr, "session": worker, "_session": lead]))
-        check("unlinking one that isn't linked is refused, not silent", never?.code == "not_found" && never?.message.contains("isn't linked to \(pr)") == true, "\(String(describing: never))")
-        _ = agent("session unlink", ["url": pr, "_session": lead])
-        check("without --session it is this session's", model.session(lead)?.links.isEmpty == true)
+        runRows([
+            CLIRow("outside a session, without --session, it says to run it from one", "session link", ["url": pr], .refused(code: "usage")),
+            CLIRow("session unlink takes it off", "session unlink", ["url": pr, "session": worker], as: lead, .reply { $0["links"] == nil },
+                   holds: { model.session(worker)?.links.isEmpty == true }),
+            CLIRow("unlinking one that isn't linked is refused, not silent", "session unlink", ["url": pr, "session": worker], as: lead,
+                   .refused(code: "not_found", has: ["isn't linked to \(pr)"])),
+            CLIRow("without --session it is this session's", "session unlink", ["url": pr], as: lead, .done, holds: { model.session(lead)?.links.isEmpty == true }),
+        ])
         check("with no clone of its repository known, --pr opens in the caller's folder and says so", model.session(reviewID)?.cwd == model.session(lead)?.cwd
               && (review["started"] as? String)?.contains("HQ knows no clone of acme/registry") == true, "\(review)")
         model.put({ var item = model.session(other)!; item.origin = "acme/registry"; return item }())
@@ -360,27 +359,28 @@ extension SelfTest {
               && model.ghosttyLog.last?.hasPrefix("new tab in \(folder): claude --resume \(lead) --fork-session") == true, model.ghosttyLog.last ?? "-")
         let both = failure(agent("session new", ["name": "CLI both", "beside": "true", "parent": "none", "_session": lead]))
         let alone = failure(agent("session new", ["name": "CLI alone", "beside": "true", "cwd": folder]))
-        let noRole = failure(agent("session new", ["name": "CLI no role", "role": "Pilot", "_session": lead]))
-        let noParent = failure(agent("session new", ["name": "CLI no parent", "parent": "nobody-at-all", "_session": lead]))
         check("--beside with --parent, or outside a session, is refused", both?.code == "usage" && alone?.code == "usage", "\(String(describing: both)) \(String(describing: alone))")
-        check("an unknown role is refused, naming the roles", noRole?.code == "not_found" && noRole?.message.contains("Roles: Leader, Worker") == true, noRole?.message ?? "-")
-        check("an unknown session is refused, naming the open ones, the latest first", noParent?.code == "not_found"
-              && noParent?.message.contains("Open sessions: ") == true && noParent?.message.contains("CLI worker") == true, noParent?.message ?? "-")
+        runRows([
+            CLIRow("an unknown role is refused, naming the roles", "session new", ["name": "CLI no role", "role": "Pilot"], .refused(code: "not_found", has: ["Roles: Leader, Worker"])),
+            CLIRow("an unknown session is refused, naming the open ones, the latest first", "session new", ["name": "CLI no parent", "parent": "nobody-at-all"],
+                   .refused(code: "not_found", has: ["Open sessions: ", "CLI worker"])),
+        ], as: lead)
         let refused = model.sessions.filter { ["CLI both", "CLI alone", "CLI no role", "CLI no parent"].contains($0.name) }
         check("and a refused one starts nothing", refused.isEmpty, "\(refused.map(\.name))")
 
         // session edit --parent: Move Under, Make Root, never under its own team.
         let handoff = beside["id"] as? String ?? ""
-        let moved = agent("session edit", ["session": handoff, "parent": String(workerID.prefix(8))])
-        check("session edit --parent moves it under another", model.session(handoff)?.parent == workerID && moved["note"] as? String == "Moved under “CLI worker”", "\(moved)")
         let loop = failure(agent("session edit", ["session": lead, "parent": handoff]))
         let itself = failure(agent("session edit", ["session": lead, "parent": lead]))
         check("never under a session of its own team, nor itself", loop?.code == "invalid" && loop?.message.contains("its own team") == true
               && itself?.code == "invalid" && model.session(lead)?.parent == nil, "\(String(describing: loop)) \(String(describing: itself))")
-        check("without --parent it says what to change", failure(agent("session edit", ["session": handoff]))?.code == "usage")
-        agent("session edit", ["session": handoff, "parent": "none"])
-        check("--parent none makes it a root", model.session(handoff)?.parent == nil)
-        check("a move that changes nothing says so", (agent("session edit", ["session": handoff, "parent": "none"])["note"] as? String)?.hasPrefix("Nothing changed") == true)
+        runRows([
+            CLIRow("session edit --parent moves it under another", "session edit", ["session": handoff, "parent": String(workerID.prefix(8))],
+                   .fields(["note": "Moved under “CLI worker”"]), holds: { model.session(handoff)?.parent == workerID }),
+            CLIRow("without --parent it says what to change", "session edit", ["session": handoff], .refused(code: "usage")),
+            CLIRow("--parent none makes it a root", "session edit", ["session": handoff, "parent": "none"], .done, holds: { model.session(handoff)?.parent == nil }),
+            CLIRow("a move that changes nothing says so", "session edit", ["session": handoff, "parent": "none"], .unchanged),
+        ])
         agent("session edit", ["session": handoff, "parent": lead])
 
         // session edit --name (T-905): at a running session's prompt, /rename typed and the name shown; its transcript's
@@ -421,44 +421,48 @@ extension SelfTest {
         check("and the session that started it, with how to message it", workerText.contains("Started by: CLI lead (Leader, idle) · \(lead.prefix(8)). You report to it: SendMessage, to “CLI lead”")
               && !workerText.contains("Other open sessions:\n  CLI lead"), workerText)
 
-        // ls sessions --tree, ls roles.
+        // ls sessions --tree.
         let tree = agent("ls", ["kind": "sessions", "tree": "true"])
         let rows = (tree["sessions"] as? [JSONObject] ?? []).map { ($0["id"] as? String ?? "", $0["depth"] as? Int ?? -1) }
         let at = rows.firstIndex { $0.0 == lead }
         check("ls sessions --tree lists each team under its top session, with depths", at.map { rows.indices.contains($0 + 1) && rows[$0 + 1] == (workerID, 1) && rows[$0].1 == 0 } == true
               && AgentCLI.human(tree).contains("\n  \(workerID.prefix(8)) [Idle] CLI worker · Worker"), "\(rows.suffix(6))")
-        check("--tree is for sessions only", failure(agent("ls", ["kind": "tasks", "tree": "true"]))?.code == "usage")
-        let roles = agent("ls", ["kind": "roles"])
-        check("ls roles lists them, shipped ones first, with how many open sessions have each", (roles["roles"] as? [JSONObject])?.prefix(2).compactMap { $0["name"] as? String } == ["Leader", "Worker"]
-              && AgentCLI.human(roles).hasPrefix("Leader [indigo] Leads a story and keeps its task tree small and current. Never writes the code. · opus xhigh · ships with HQ · "), AgentCLI.human(roles))
-
-        // role show, new, edit, delete.
-        let shown = AgentCLI.human(agent("role show", ["role": "worker"]))
-        check("role show prints its line, its text and who uses it", shown.hasPrefix("Worker [brown] · opus high · ships with HQ · ") && shown.contains(RoleItem.workerText)
-              && shown.contains("\n\nUsed by:\n") && shown.contains("\n  \(workerID.prefix(8)) [idle] CLI worker"), shown)
-        let made = agent("role new", ["name": "CLI Reviewer", "line": "Reviews one PR.", "color": "pink", "body": "Read the diff.\n"])
-        check("role new makes its note", model.role(named: "CLI Reviewer").map { $0.color == .pink && $0.line == "Reviews one PR." && $0.text == "Read the diff." && $0.path != nil } == true
-              && (made["text"] as? String)?.hasPrefix("Made role CLI Reviewer [pink]") == true, "\(made)")
-        check("one with that name again is refused", failure(agent("role new", ["name": "cli reviewer"]))?.code == "invalid")
-        let badColor = failure(agent("role new", ["name": "CLI Painter", "color": "beige"]))
-        check("an unknown color is refused, naming the colors", badColor?.code == "usage" && badColor?.message.contains("indigo") == true, badColor?.message ?? "-")
-        check("a name with a slash is refused: it names a note", failure(agent("role new", ["name": "CLI a/b"]))?.code == "usage")
-        let edited = agent("role edit", ["role": "CLI Reviewer", "name": "CLI Critic", "line": "Reviews one pull request."])
-        check("role edit renames its note and changes its line, saying what changed", model.role(named: "CLI Critic")?.line == "Reviews one pull request."
-              && model.role(named: "CLI Reviewer") == nil && edited["text"] as? String == "Changed role CLI Critic: name, line", "\(edited)")
+        // ls roles; role show, new, edit, delete.
+        runRows([
+            CLIRow("--tree is for sessions only", "ls", ["kind": "tasks", "tree": "true"], .refused(code: "usage")),
+            CLIRow("ls roles lists them, shipped ones first, with how many open sessions have each", "ls", ["kind": "roles"], .reply {
+                ($0["roles"] as? [JSONObject])?.prefix(2).compactMap { $0["name"] as? String } == ["Leader", "Worker"]
+                    && AgentCLI.human($0).hasPrefix("Leader [indigo] Leads a story and keeps its task tree small and current. Never writes the code. · opus xhigh · ships with HQ · ")
+            }),
+            CLIRow("role show prints its line, its text and who uses it", "role show", ["role": "worker"], .text {
+                $0.hasPrefix("Worker [brown] · opus high · ships with HQ · ") && $0.contains(RoleItem.workerText)
+                    && $0.contains("\n\nUsed by:\n") && $0.contains("\n  \(workerID.prefix(8)) [idle] CLI worker")
+            }),
+            CLIRow("role new makes its note", "role new", ["name": "CLI Reviewer", "line": "Reviews one PR.", "color": "pink", "body": "Read the diff.\n"],
+                   .reply { ($0["text"] as? String)?.hasPrefix("Made role CLI Reviewer [pink]") == true },
+                   holds: { model.role(named: "CLI Reviewer").map { $0.color == .pink && $0.line == "Reviews one PR." && $0.text == "Read the diff." && $0.path != nil } == true }),
+            CLIRow("one with that name again is refused", "role new", ["name": "cli reviewer"], .refused(code: "invalid")),
+            CLIRow("an unknown color is refused, naming the colors", "role new", ["name": "CLI Painter", "color": "beige"], .refused(code: "usage", has: ["indigo"])),
+            CLIRow("a name with a slash is refused: it names a note", "role new", ["name": "CLI a/b"], .refused(code: "usage")),
+            CLIRow("role edit renames its note and changes its line, saying what changed", "role edit", ["role": "CLI Reviewer", "name": "CLI Critic", "line": "Reviews one pull request."],
+                   .fields(["text": "Changed role CLI Critic: name, line"]),
+                   holds: { model.role(named: "CLI Critic")?.line == "Reviews one pull request." && model.role(named: "CLI Reviewer") == nil }),
+        ])
         let written = "Read the diff.\n\n- Say what to fix, with the line."
         _ = agent("role edit", ["role": "CLI Critic", "body": written])
-        let again = agent("role show", ["role": "CLI Critic"])
-        check("role show --json's text is what role edit --body wrote: show then edit gives the role back",
-              again["text"] as? String == written && again["body"] as? String == written
-              && AgentCLI.human(again).hasPrefix("CLI Critic [pink]") && AgentCLI.human(again).contains(written), "\(again)")
-        check("role edit with nothing to change is refused", failure(agent("role edit", ["role": "CLI Critic"]))?.code == "usage")
-        check("so is a name another role has", failure(agent("role edit", ["role": "CLI Critic", "name": "Leader"]))?.code == "invalid")
-        check("role show on a role that isn't there names the roles", failure(agent("role show", ["role": "CLI Reviewer"]))?.message.contains("Roles: Leader, Worker") == true)
-        let would = agent("role delete", ["role": "CLI Critic"])
-        check("role delete without --yes only says what it would do", would["wouldDelete"] as? String == "CLI Critic" && model.role(named: "CLI Critic") != nil)
-        let deleted = agent("role delete", ["role": "CLI Critic", "yes": "true"])
-        check("with --yes its note goes to the Trash", deleted["deleted"] as? String == "CLI Critic" && model.role(named: "CLI Critic") == nil, "\(deleted)")
+        runRows([
+            CLIRow("role show --json's text is what role edit --body wrote: show then edit gives the role back", "role show", ["role": "CLI Critic"], .reply {
+                $0["text"] as? String == written && $0["body"] as? String == written
+                    && AgentCLI.human($0).hasPrefix("CLI Critic [pink]") && AgentCLI.human($0).contains(written)
+            }),
+            CLIRow("role edit with nothing to change is refused", "role edit", ["role": "CLI Critic"], .refused(code: "usage")),
+            CLIRow("so is a name another role has", "role edit", ["role": "CLI Critic", "name": "Leader"], .refused(code: "invalid")),
+            CLIRow("role show on a role that isn't there names the roles", "role show", ["role": "CLI Reviewer"], .refused(has: ["Roles: Leader, Worker"])),
+            CLIRow("role delete without --yes only says what it would do", "role delete", ["role": "CLI Critic"], .fields(["wouldDelete": "CLI Critic"]),
+                   holds: { model.role(named: "CLI Critic") != nil }),
+            CLIRow("with --yes its note goes to the Trash", "role delete", ["role": "CLI Critic", "yes": "true"], .fields(["deleted": "CLI Critic"]),
+                   holds: { model.role(named: "CLI Critic") == nil }),
+        ])
         let names = Set(AgentCommands.all.map(\.name))
         check("hq help has each command for teams and roles", ["session new", "session edit", "role show", "role new", "role edit", "role delete"].allSatisfy(names.contains)
               && AgentCommands.all.first { $0.name == "session new" }.map { cmd in ["role", "parent", "beside", "history"].allSatisfy { p in cmd.params.contains { $0.name == p } } } == true)

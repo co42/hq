@@ -5,21 +5,9 @@ import HQKit
 /// A task's links and its description in its window: every kind of link on a selected card (T-377), their tooltip and
 /// menu in lines read at a glance (T-429), and a long description edited without the window jumping (T-378).
 extension UITest {
-    static func taskLinks(_ model: AppModel, _ ui: Driver) async {
-        await linksOnSelectedCards(model, ui)
-        await scenario(model, ui)
-        await plusOnePicks(model, ui)
-        await scenario(model, ui)
-        await longDescriptionScroll(model, ui)
-        await scenario(model, ui)
-        await prChipMarks(model, ui)
-        await scenario(model, ui)
-        await tipsWhileBehind(model, ui)
-    }
-
     /// T-1030: the user points at HQ from Ghostty without clicking it; its tooltips show there, on the page and in a
     /// PR's window, as a failed PR's names its failing checks. A test copy is never the active app.
-    private static func tipsWhileBehind(_ model: AppModel, _ ui: Driver) async {
+    static func tipsWhileBehind(_ model: AppModel, _ ui: Driver) async {
         // A front run's copy is the active app: only a background run is behind another.
         if Store.background { await check("HQ is behind another app", !NSApp.isActive) } else { skip("HQ is behind another app", because: "a front run's copy is the active app") }
         await check("the page's tooltips show while HQ is behind", ui.window.allowsToolTipsWhenApplicationIsInactive)
@@ -33,7 +21,7 @@ extension UITest {
     }
 
     /// T-945: a card's PR chip ends with its PR's one glyph; its tooltip gives its checks and its review. A task per PR.
-    private static func prChipMarks(_ model: AppModel, _ ui: Driver) async {
+    static func prChipMarks(_ model: AppModel, _ ui: Driver) async {
         let gh = "https://github.com/acme/"
         let urls = [gh + "static-cdn/pull/520", gh + "registry/pull/436"]
         var tasks: [String: Int] = [:]
@@ -65,7 +53,7 @@ extension UITest {
 
     /// T-888: a card's "+1" shows its menu with that PR, and a pick opens the PR's window in HQ, though HQ hasn't read
     /// it from GitHub yet: never the browser.
-    private static func plusOnePicks(_ model: AppModel, _ ui: Driver) async {
+    static func plusOnePicks(_ model: AppModel, _ ui: Driver) async {
         let gh = "https://github.com/acme/"
         let third = gh + "registry/pull/9999"
         guard let task = model.addTask(status: .todo, title: "Three PRs") else { return fail("a task with three PRs") }
@@ -92,14 +80,14 @@ extension UITest {
     }
 
     /// The task's card, made if it's scrolled away.
-    private static func taskCell(_ ui: Driver, _ id: Int) -> TaskCell? {
+    static func taskCell(_ ui: Driver, _ id: Int) -> TaskCell? {
         guard let outline = ui.outline else { return nil }
         ui.show(row: ui.row(id, in: outline), in: outline)
         return ui.taskCell(id, in: outline)
     }
 
     /// The kinds of link a card draws whole, where they can be seen: its tray shown, inside the card, over nothing else.
-    private static func drawnKinds(_ cell: TaskCell) -> Set<String> {
+    static func drawnKinds(_ cell: TaskCell) -> Set<String> {
         let tray = cell.links
         guard !tray.isHidden, tray.window != nil, cell.bounds.contains(tray.frame),
               tray.width(compact: tray.compact) <= tray.bounds.width + 0.5 else { return [] }
@@ -108,7 +96,7 @@ extension UITest {
         return Set(tray.tokens.flatMap(\.routes).map(kind))
     }
 
-    private static func kind(_ route: ModalRoute) -> String {
+    static func kind(_ route: ModalRoute) -> String {
         switch route {
         case .github: "PR"
         case .file: "file"
@@ -120,7 +108,7 @@ extension UITest {
     }
 
     /// T-377, T-429: a top-level task and a subtask, each with a PR, a file, an artifact, Slack messages and a web page.
-    private static func linksOnSelectedCards(_ model: AppModel, _ ui: Driver) async {
+    static func linksOnSelectedCards(_ model: AppModel, _ ui: Driver) async {
         let pr = "https://github.com/acme/registry/pull/418"
         guard let parent = model.addTask(status: .todo, title: "Every kind of link"),
               let child = model.addSubtask(to: parent.id, title: "Every kind, on a subtask"),
@@ -189,7 +177,7 @@ extension UITest {
 
     /// T-378: typing, moving the caret and Return near the end of a long description in the task's window: the window
     /// scrolls only to keep the caret in view, never back and forth, and the editor's own box never scrolls.
-    private static func longDescriptionScroll(_ model: AppModel, _ ui: Driver) async {
+    static func longDescriptionScroll(_ model: AppModel, _ ui: Driver) async {
         let paragraphs = (1...40).map { "Paragraph \($0): the retry budget holds per upload, so a slow part never starves the others in the push." }
         guard let task = model.addTask(status: .todo, title: "A long description", body: paragraphs.joined(separator: "\n\n")) else {
             return fail("a task with a long description")

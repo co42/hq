@@ -43,6 +43,7 @@ extension SelfTest {
         model.outlineKeyboard = keyboard
 
         // Show N More: the rows the keys walk are the rows the card shows, past the fifth too.
+        for item in model.prReplies { model.markGitHubRead(item.url) }
         let search = model.search
         model.search = ""
         let cards: [RowCard] = [.review, .fix, .merge, .waitingReview, .waiting, .files, .artifacts]
@@ -56,7 +57,7 @@ extension SelfTest {
         check("Show N More opens a card to all its rows, and the keys walk them",
               open == cards.map { model.cardRoutes($0).count } && folded == cards.map { min(PRCards.shown, model.cardRoutes($0).count) }
               && model.sectionRoutes(.pullRequests).count == open[0..<5].reduce(0, +) && model.sectionRoutes(.files).count == open[5] + open[6],
-              "folded \(folded), open \(open)")
+              "folded \(folded), open \(open), all \(cards.map { model.cardRoutes($0).count }), PR rows \(model.sectionRoutes(.pullRequests).count), file rows \(model.sectionRoutes(.files).count)")
         model.expandedCards = []
         // T-972: drafts and Waiting on others open whole from the card's foot, so they offer no Show N More.
         check("Waiting on others, drafts, the dismissed and the archived, opened from the foot, offer no Show N More; the other groups do",

@@ -7,47 +7,15 @@ import SwiftUI
 /// Import Artifact… as sheets, the grid under a filtered or busy drag, a PR page a poll drops, Escape in forms over a modal,
 /// ⇧⌘B on a subtask in its task's window.
 extension UITest {
-    static func pageFixes(_ model: AppModel, _ ui: Driver) async {
-        await stackPastFive(model, ui)
-        await scenario(model, ui)
-        await waitingFoldLine(model, ui)
-        await scenario(model, ui)
-        await narrowRows(model, ui)
-        await scenario(model, ui)
-        // The date column, as wide windows draw it: under 900 pt a PR's date is in its byline (T-961).
+    /// The date column, as wide windows draw it: under 900 pt a PR's date is in its byline (T-961).
+    static func wideDateColumns(_ model: AppModel, _ ui: Driver) async {
         let wide = await ui.atLeast(width: Metric.narrowWindow + Space.section) { await dateColumns(model, ui) }
         if !wide { fail("a screen wider than 900 pt", "\(Int(ui.window.screen?.visibleFrame.width ?? 0)) pt") }
-        await scenario(model, ui)
-        await keysPastFive(model, ui)
-        await scenario(model, ui)
-        await capsAtTwenty(model, ui)
-        await scenario(model, ui)
-        await modalSelection(model, ui)
-        await scenario(model, ui)
-        await fileSheets(model, ui)
-        await scenario(model, ui)
-        await filteredGridDrag(model, ui)
-        await scenario(model, ui)
-        await gridHoldsUnderDrag(model, ui)
-        await scenario(model, ui)
-        await prPageStays(model, ui)
-        await scenario(model, ui)
-        await escapeInForms(model, ui)
-        await scenario(model, ui)
-        await subtaskToBacklog(model, ui)
-        await scenario(model, ui)
-        await zoomSteps(model, ui)
-        await scenario(model, ui)
-        await sheetsFollowZoom(model, ui)
-        await scenario(model, ui)
-        await linkRows(model, ui)
-        await scenario(model, ui)
-        await pinnedHeaders(model, ui)
     }
 
     /// Every form sheet grows with the zoom: its header and its buttons stay inside it, at the user's 115% and at 150% (T-446),
     /// and it stays inside a half-laptop window, its fields scrolling (T-564).
-    private static func sheetsFollowZoom(_ model: AppModel, _ ui: Driver) async {
+    static func sheetsFollowZoom(_ model: AppModel, _ ui: Driver) async {
         let forms: [(ModalRoute, String)] = [(.start, "start-button"), (.newTask(.todo), "new-task-add"), (.newReminder, "new-reminder-add"),
                                              (.newFile, "new-file-create"), (.importArtifact, "import-add")]
         let frame = ui.window.frame
@@ -71,11 +39,12 @@ extension UITest {
         }
         ui.window.setFrame(frame, display: true)
         model.zoom = 1
+        await ui.settle(0.4)
     }
 
     /// View › Zoom In, Zoom Out and Actual Size, as choosing them does. An inactive app's menu bar keeps the state it had,
     /// so a background run takes their actions; `MenuState`, which turns them on and off, is checked at each step.
-    private static func chooseView(_ model: AppModel, _ title: String) {
+    static func chooseView(_ model: AppModel, _ title: String) {
         if NSApp.isActive, let view = NSApp.mainMenu?.items.first(where: { $0.title == "View" })?.submenu,
            let item = view.items.first(where: { $0.title == title && $0.isEnabled }) {
             return view.performActionForItem(at: view.index(of: item))
@@ -89,7 +58,7 @@ extension UITest {
 
     /// Each zoom step lays the page out at once, as a launch at that zoom does: the column, the sky over it, the problem
     /// banner, the section bar and Quick Open take the step's sizes.
-    private static func zoomSteps(_ model: AppModel, _ ui: Driver) async {
+    static func zoomSteps(_ model: AppModel, _ ui: Driver) async {
         model.problem = .githubSignedOut
         await ui.settle(0.4)
         func gap(_ found: CGFloat?, _ wanted: CGFloat) -> String { found.map { abs($0 - wanted) < 1 ? "" : "\($0) for \(wanted)" } ?? "none for \(wanted)" }
@@ -134,7 +103,7 @@ extension UITest {
 
     /// A task's window lists every kind of link under one title, each with its kind's icon: a PR or an issue GitHub
     /// hasn't brought yet too.
-    private static func linkRows(_ model: AppModel, _ ui: Driver) async {
+    static func linkRows(_ model: AppModel, _ ui: Driver) async {
         let pr = "https://github.com/acme/registry/pull/9001", issue = SeedData.unfetchedIssue
         guard let task = model.addTask(status: .todo, title: "Every kind of link"), let file = model.addFile(title: "Linked note"),
               let artifact = model.artifacts.first?.id, model.githubItem(pr) == nil, model.githubItem(issue) == nil else {
@@ -156,7 +125,7 @@ extension UITest {
         await ui.closeModal()
     }
 
-    private static func dateColumns(_ model: AppModel, _ ui: Driver) async {
+    static func dateColumns(_ model: AppModel, _ ui: Driver) async {
         model.search = ""
         if model.listedFiles.isEmpty { _ = model.addFile(title: "Dated note") }
         if model.listedArtifacts.isEmpty { _ = model.importArtifact(URL(string: "https://claude.ai/artifact/uitest-dated")!, title: "Dated page") }
@@ -203,7 +172,7 @@ extension UITest {
     /// A stack folds to its base's row (T-961): a click on "+5 stacked" opens it in place, cut at the group's fifth row
     /// (T-767), Show 4 More shows the rest; a click again folds it; → and ← do the same on the selected base. Which rows a
     /// card draws is SelfTest+Page's.
-    private static func stackPastFive(_ model: AppModel, _ ui: Driver) async {
+    static func stackPastFive(_ model: AppModel, _ ui: Driver) async {
         model.search = ""
         model.expandedCards = []
         model.openStacks = []
@@ -245,7 +214,7 @@ extension UITest {
 
     /// The inbox's foot line (T-961): no To do line nor filter on the card; what waits on others folds into the line, Show
     /// and Hide, as drafts do.
-    private static func waitingFoldLine(_ model: AppModel, _ ui: Driver) async {
+    static func waitingFoldLine(_ model: AppModel, _ ui: Driver) async {
         model.search = ""
         model.prFilter = .active
         await ui.until(3) { ui.anchorFrame("fold:waiting") != nil }
@@ -282,7 +251,7 @@ extension UITest {
     }
 
     /// Under 900 pt a PR row's date and task key end its byline, left of its pill (T-961); wider, the date has its column.
-    private static func narrowRows(_ model: AppModel, _ ui: Driver) async {
+    static func narrowRows(_ model: AppModel, _ ui: Driver) async {
         model.search = ""
         let frame = ui.window.frame
         // A row the card draws: a folded stack's PRs aren't.
@@ -311,7 +280,7 @@ extension UITest {
 
     /// Show N More: the arrows reach every row it shows, Return opens one past the fifth; a filter that shows every row
     /// never lets the arrows select one the card doesn't draw.
-    private static func keysPastFive(_ model: AppModel, _ ui: Driver) async {
+    static func keysPastFive(_ model: AppModel, _ ui: Driver) async {
         let made = (1...7).compactMap { model.addFile(title: "Page note \($0)") }
         await ui.settle(0.5)
         let rows = model.listedFiles.map { ModalRoute.file($0.id).selectionKey }
@@ -361,7 +330,7 @@ extension UITest {
 
     /// Show N More past twenty rows (T-527): the card stops at twenty and scrolls inside, the card beside it keeps its own height (T-958);
     /// ↓ brings a row past the twentieth into view; a search with more matches scrolls too; Show Fewer folds it where it was.
-    private static func capsAtTwenty(_ model: AppModel, _ ui: Driver) async {
+    static func capsAtTwenty(_ model: AppModel, _ ui: Driver) async {
         let made = (1...24).compactMap { model.addFile(title: "Long list \($0)") }
         await ui.settle(0.5)
         let rows = model.listedFiles.map { ModalRoute.file($0.id).selectionKey }
@@ -415,7 +384,7 @@ extension UITest {
     }
 
     /// A PR's page in the modal stays when a poll no longer brings its item (a read notification's thread, a merge from HQ).
-    private static func prPageStays(_ model: AppModel, _ ui: Driver) async {
+    static func prPageStays(_ model: AppModel, _ ui: Driver) async {
         guard let pr = model.ownPullRequests.first ?? model.reviewRequests.first else { return fail("a PR") }
         await ui.open(.github(pr.url))
         let gone = Snapshot.goneShown
@@ -429,7 +398,7 @@ extension UITest {
 
     /// A section's header pins under the toolbar while its section scrolls, over its cards, and its controls take clicks
     /// there (T-542): Sessions over its grid, Tasks over its outline, both AppKit.
-    private static func pinnedHeaders(_ model: AppModel, _ ui: Driver) async {
+    static func pinnedHeaders(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let scroll = outline.enclosingScrollView, let document = scroll.documentView,
               let grid = ui.find(SessionGrid.GridView.self) else { return fail("the page scrolls") }
         let under = ui.window.contentLayoutRect.maxY
@@ -471,7 +440,7 @@ extension UITest {
     }
 
     /// ⇧⌘B in a task's window moves the selected subtask to the backlog, as B and ⌘⌫ act on it, not the window's task.
-    private static func subtaskToBacklog(_ model: AppModel, _ ui: Driver) async {
+    static func subtaskToBacklog(_ model: AppModel, _ ui: Driver) async {
         guard let parent = model.addTask(status: .todo, title: "Window's task"), let sub = model.addSubtask(to: parent.id, title: "Its subtask") else {
             return fail("a task with a subtask")
         }

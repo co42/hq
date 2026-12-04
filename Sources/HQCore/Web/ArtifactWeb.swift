@@ -155,7 +155,7 @@ struct ArtifactWebView: NSViewRepresentable {
             if signingIn || ArtifactLoad.staysInHQ(url) {
                 web.load(action.request)
             } else {
-                NSWorkspace.shared.open(url)
+                World.current.open(url)
             }
             return nil
         }

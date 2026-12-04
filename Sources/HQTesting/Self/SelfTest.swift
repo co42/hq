@@ -14,6 +14,79 @@ enum SelfTest {
     private static var failures = 0
     private static var count = 0
 
+    /// A section of checks: its name for SELFTEST_ONLY and the results, and its run.
+    struct Section {
+        /// What a section reads that an earlier one makes in a full run: run alone, the runner makes it first.
+        enum Need { case vault }
+
+        let name: String
+        var needs: Set<Need> = []
+        let run: @MainActor (AppModel) async -> Void
+
+        init(_ name: String, needs: Set<Need> = [], _ run: @escaping @MainActor (AppModel) async -> Void) {
+            (self.name, self.needs, self.run) = (name, needs, run)
+        }
+    }
+
+    /// Before the seed: what needs no data, and an older store opened.
+    @MainActor static let early: [Section] = [
+        Section("icons") { _ in iconChecks() },
+        Section("menuBar") { _ in menuBarChecks() },
+        Section("oldStore") { _ in oldStore() },
+    ]
+
+    /// On the seed, in this order; each leaves the page as TestReset sets it. tools/selftest.sh passes SELFTEST_ONLY=a,b.
+    @MainActor static let sections: [Section] = [
+        Section("menuBarIcon") { await menuBarIconChecks($0) },
+        Section("notices") { await noticeChecks($0) },
+        Section("faces") { await faceChecks($0) },
+        Section("projects") { projectChecks($0) },
+        Section("quickOpen") { quickOpenChecks($0) },
+        Section("projectCost") { projectCostChecks($0) },
+        Section("pagePerf") { pagePerfChecks($0) },
+        Section("resizePerf") { resizePerfChecks($0) },
+        Section("indexPerf") { indexPerfChecks($0) },
+        Section("projectManage") { await projectManageChecks($0) },
+        Section("sessions") { await sessionChecks($0) },
+        Section("sessionFixes") { await sessionFixChecks($0) },
+        Section("vault") { await vaultChecks($0) },
+        Section("archive", needs: [.vault]) { await archiveChecks($0) },
+        Section("artifactLinks", needs: [.vault]) { await artifactLinkChecks($0) },
+        Section("projectArchive", needs: [.vault]) { await projectArchiveChecks($0) },
+        Section("cli", needs: [.vault]) { await cliChecks($0) },
+        Section("cliFixes") { await cliFixChecks($0) },
+        Section("doingSince", needs: [.vault]) { await doingSinceChecks($0) },
+        Section("roles", needs: [.vault]) { await roleChecks($0) },
+        Section("cliTeams", needs: [.vault]) { await cliTeamChecks($0) },
+        Section("cliSessionLife") { await cliSessionLifeChecks($0) },
+        Section("lateStart") { await lateStartChecks($0) },
+        Section("githubFixes") { await githubFixChecks($0) },
+        Section("editors") { await editorChecks($0) },
+        Section("slack") { await slackChecks($0) },
+        Section("labels", needs: [.vault]) { labelChecks($0) },
+        Section("markdownStyle") { markdownStyleChecks($0) },
+        Section("cliRows", needs: [.vault]) { cliRowChecks($0) },
+        Section("vaultReads") { vaultReadChecks($0) },
+        Section("links") { linkChecks($0) },
+        Section("prInbox", needs: [.vault]) { prInboxChecks($0) },
+        Section("terminalLook") { terminalLookChecks($0) },
+        Section("outlineLabels") { outlineLabelChecks($0) },
+        Section("zoom") { zoomChecks($0) },
+        Section("spool") { spoolChecks($0) },
+        Section("menus", needs: [.vault]) { menuChecks($0) },
+        Section("sessionMenuBar") { await sessionMenuBarChecks($0) },
+        Section("keys") { _ in keysChecks() },
+        Section("pageFixes", needs: [.vault]) { await pageFixChecks($0) },
+        Section("stability") { await stabilityChecks($0) },
+        Section("storage") { _ in storageChecks() },
+        Section("pluginVersion") { _ in pluginVersionChecks() },
+        Section("model") { await modelChecks($0) },
+        Section("undoSteps") { await undoStepChecks($0) },
+        Section("answers") { await answerChecks($0) },
+        Section("outlineModel") { await outlineModelChecks($0) },
+        Section("pageModel", needs: [.vault]) { await pageModelChecks($0) },
+    ]
+
     static func runIfRequested(model: AppModel) {
         guard requested else { return }
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -22,79 +95,68 @@ enum SelfTest {
             finish(code: 1)
             return
         }
+        let only = ProcessInfo.processInfo.environment["SELFTEST_ONLY"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
+        let names = Set((early + sections).map(\.name))
         Task {
             // The window brings the Undo manager.
             for _ in 0..<100 where model.window == nil { try? await Task.sleep(for: .milliseconds(20)) }
-            let missing = KitIcon.allCases.filter { $0.nsImage == nil }.map(\.rawValue)
-            check("every KitIcon has its Phosphor SVG", missing.isEmpty, missing.joined(separator: ", "))
-            menuBarChecks()
-            oldStore()
+            if let unknown = only?.subtracting(names), !unknown.isEmpty {
+                check("SELFTEST_ONLY names sections the self-test has", false, unknown.sorted().joined(separator: ", "))
+            }
+            for section in early where only?.contains(section.name) ?? true { await run(section, model, reset: false) }
             // A transcript read again a tenth of a second after Claude writes, not a second (T-1037).
             AppModel.transcriptReadGap = 0.1
             SeedData.fill(model, now: .now)
-            let barMenu = NSHostingMenu(rootView: MenuBarMenu().environment(model))
-            barMenu.update()
-            let titles = barMenu.items.filter { !$0.isSeparatorItem }.map(\.title)
-            let focus = barMenu.items.first { $0.title == "Focus" }?.submenu
-            focus?.update()
-            let first = focus?.items.first?.title ?? ""
-            check("the menu bar icon's menu: Open HQ first, then Reminders, New Task…, New Reminder…, Focus ▸, Restart HQ, Quit HQ (T-325, T-336)",
-                  titles.first == "Open HQ" && titles.contains { $0.hasPrefix("Reminders") } && titles.contains("New Task…")
-                  && titles.contains("New Reminder…") && titles.last == "Quit HQ" && titles.dropLast().last == "Restart HQ", "\(titles)")
-            let firstTeam = model.menuBarRows.first.map { model.sessionTree.root(of: $0.session.id) }
-            check("its Focus lists the teams that wait on the user first, names cut at 30",
-                  model.menuBarRows.first.map { first == MenuBarMenu.title($0.session) } ?? false
-                  && firstTeam.map { root in model.blockedSessions.contains { model.sessionTree.root(of: $0.id) == root } } ?? false
-                  && (focus?.items ?? []).allSatisfy { ($0.title.components(separatedBy: " · ").first ?? "").count <= MenuBarMenu.nameLimit }
-                  && (focus?.items.count ?? 0) == model.menuBarRows.count, "\(first), \(focus?.items.count ?? 0) of \(model.menuBarRows.count)")
-            let appMenu = (NSApp.mainMenu?.items.first?.submenu?.items ?? []).filter { !$0.isSeparatorItem }.map(\.title)
-            let quit = appMenu.firstIndex { $0.hasPrefix("Quit") }
-            check("the HQ menu has Restart HQ right above Quit HQ (T-336)", quit.map { $0 > 0 && appMenu[$0 - 1] == "Restart HQ" } ?? false, "\(appMenu)")
-            let restarts = RecordedWorld.restarts
-            model.restart()
-            check("Restart HQ in a test run is only counted", RecordedWorld.restarts == restarts + 1)
-            await noticeChecks(model)
-            await faceChecks(model)
-            projectChecks(model)
-            quickOpenChecks(model)
-            projectCostChecks(model)
-            pagePerfChecks(model)
-            resizePerfChecks(model)
-            indexPerfChecks(model)
-            await projectManageChecks(model)
-            await sessionChecks(model)
-            await sessionFixChecks(model)
-            await vaultChecks(model)
-            await archiveChecks(model)
-            await artifactLinkChecks(model)
-            await projectArchiveChecks(model)
-            await cliChecks(model)
-            await cliFixChecks(model)
-            await doingSinceChecks(model)
-            await roleChecks(model)
-            await cliTeamChecks(model)
-            await cliSessionLifeChecks(model)
-            await lateStartChecks(model)
-            await githubFixChecks(model)
-            await editorChecks(model)
-            await slackChecks(model)
-            labelChecks(model)
-            spoolChecks(model)
-            menuChecks(model)
-            await sessionMenuBarChecks(model)
-            keysChecks()
-            await pageFixChecks(model)
-            await stabilityChecks(model)
-            storageChecks()
-            pluginVersionChecks()
-            await modelChecks(model)
-            await undoStepChecks(model)
-            await answerChecks(model)
-            await outlineModelChecks(model)
-            await pageModelChecks(model)
+            for section in sections where only?.contains(section.name) ?? true { await run(section, model, reset: true) }
             TestResults.end("selftest")
             finish(code: failures == 0 ? 0 : 1)
         }
+    }
+
+    /// One section, timed; after it, what it left on the page is printed and reset.
+    private static func run(_ section: Section, _ model: AppModel, reset: Bool) async {
+        let start = Date.now
+        if section.needs.contains(.vault), model.vault == nil {
+            scratchVault(model)
+            for _ in 0..<150 where model.vaultLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        }
+        await section.run(model)
+        if reset {
+            let left = TestReset.leaks(model, model.window)
+            if !left.isEmpty { print("LEFT \(section.name): \(left.joined(separator: ", "))") }
+            TestReset.page(model, model.window)
+        }
+        print(String(format: "SECTION %@ %.2fs", section.name, Date.now.timeIntervalSince(start)))
+    }
+
+    private static func iconChecks() {
+        let missing = KitIcon.allCases.filter { $0.nsImage == nil }.map(\.rawValue)
+        check("every KitIcon has its Phosphor SVG", missing.isEmpty, missing.joined(separator: ", "))
+    }
+
+    /// The menu bar icon's menu, the HQ menu's Restart HQ, and Restart HQ in a test run.
+    private static func menuBarIconChecks(_ model: AppModel) async {
+        let barMenu = NSHostingMenu(rootView: MenuBarMenu().environment(model))
+        barMenu.update()
+        let titles = barMenu.items.filter { !$0.isSeparatorItem }.map(\.title)
+        let focus = barMenu.items.first { $0.title == "Focus" }?.submenu
+        focus?.update()
+        let first = focus?.items.first?.title ?? ""
+        check("the menu bar icon's menu: Open HQ first, then Reminders, New Task…, New Reminder…, Focus ▸, Restart HQ, Quit HQ (T-325, T-336)",
+              titles.first == "Open HQ" && titles.contains { $0.hasPrefix("Reminders") } && titles.contains("New Task…")
+              && titles.contains("New Reminder…") && titles.last == "Quit HQ" && titles.dropLast().last == "Restart HQ", "\(titles)")
+        let firstTeam = model.menuBarRows.first.map { model.sessionTree.root(of: $0.session.id) }
+        check("its Focus lists the teams that wait on the user first, names cut at 30",
+              model.menuBarRows.first.map { first == MenuBarMenu.title($0.session) } ?? false
+              && firstTeam.map { root in model.blockedSessions.contains { model.sessionTree.root(of: $0.id) == root } } ?? false
+              && (focus?.items ?? []).allSatisfy { ($0.title.components(separatedBy: " · ").first ?? "").count <= MenuBarMenu.nameLimit }
+              && (focus?.items.count ?? 0) == model.menuBarRows.count, "\(first), \(focus?.items.count ?? 0) of \(model.menuBarRows.count)")
+        let appMenu = (NSApp.mainMenu?.items.first?.submenu?.items ?? []).filter { !$0.isSeparatorItem }.map(\.title)
+        let quit = appMenu.firstIndex { $0.hasPrefix("Quit") }
+        check("the HQ menu has Restart HQ right above Quit HQ (T-336)", quit.map { $0 > 0 && appMenu[$0 - 1] == "Restart HQ" } ?? false, "\(appMenu)")
+        let restarts = RecordedWorld.restarts
+        model.restart()
+        check("Restart HQ in a test run is only counted", RecordedWorld.restarts == restarts + 1)
     }
 
     // MARK: Sessions
@@ -129,7 +191,7 @@ enum SelfTest {
     /// Ends Undo's group as the end of an event does: a test copy gets no events, so without it every change since the last
     /// Undo is one step (T-909). The next change is then an Undo step of its own; a group that stays open fails.
     static func undoStep(_ model: AppModel) async {
-        guard let undo = model.undoManager else { return }
+        guard let undo = require("the window's Undo manager", model.undoManager) else { return }
         await UITest.endUndoGroup(model)
         for _ in 0..<50 where undo.groupingLevel > 0 { try? await Task.sleep(for: .milliseconds(20)) }
         if undo.groupingLevel > 0 { check("Undo's group closes between two steps", false, "still open, level \(undo.groupingLevel)") }
@@ -137,7 +199,8 @@ enum SelfTest {
 
     /// Two changes with a step between: one Undo takes back the second alone (T-909).
     private static func undoStepChecks(_ model: AppModel) async {
-        guard let task = model.addTask(status: .todo, title: "Two steps"), model.undoManager != nil else { return }
+        guard let task = require("a task for two steps", model.addTask(status: .todo, title: "Two steps")),
+              require("the window's Undo manager", model.undoManager) != nil else { return }
         await undoStep(model)
         model.setStatus(task.id, .doing)
         await undoStep(model)
