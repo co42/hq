@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// A SwiftUI root in an AppKit view, filling it, set again only when its key or the zoom changed (PLAN.md §12).
-final class HostedRoot: NSView {
+class HostedRoot: NSView {
     private let host = NSHostingView(rootView: AnyView(EmptyView()))
     /// What a root set again counts as, in PerfCount.
     private let counter: String
