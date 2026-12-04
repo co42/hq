@@ -185,6 +185,30 @@ extension UITest {
                     "no icon: \(missing())")
         await check("and their group's title names every kind: Links", ui.anchorFrame("group:Links") != nil)
         await ui.closeModal()
+
+        // One Links group in every item window (T-1150): a note's lists its tasks, Link… finds one; a web page's window its
+        // chips and the same Link….
+        await ui.open(.file(file.id))
+        await check("a note's window has a Links group with its task and Link…",
+                    ui.anchorFrame("group:Links") != nil && ui.anchorFrame("linked-task:\(task.id)") != nil && ui.anchor("link-to-task") != nil)
+        await ui.click(ui.anchor("link-to-task"), inSheet: true)
+        let other = model.addTask(status: .todo, title: "Link target")
+        await ui.until { ui.popoverWindow("task-finder")?.firstResponder is NSTextView }
+        if let other, let finder = await ui.found({ ui.popoverWindow("task-finder") }), let search = finder.firstResponder as? NSTextView {
+            search.insertText(other.key, replacementRange: NSRange(location: 0, length: 0))
+            await ui.settle(0.3)
+            await ui.key(.return, inPopover: "task-finder")
+            await check("its Link… finds a task, and Return links the note to it", model.file(file.id)?.tasks.contains(other.id) == true
+                        && ui.anchorFrame("linked-task:\(other.id)") != nil)
+        } else {
+            fail("a note's Link… opens the task finder with the keyboard in it", "other \(String(describing: other?.key)), finder \(ui.popoverWindow("task-finder") != nil), text \(ui.popoverWindow("task-finder")?.firstResponder is NSTextView), responder \(String(describing: ui.popoverWindow("task-finder")?.firstResponder))")
+        }
+        await ui.closeModal()
+        for route in [ModalRoute.artifact(artifact), .github(pr)] {
+            await ui.open(route)
+            await check("\(route.selectionKey)'s window has Link… to a task", ui.anchor("link-to-task") != nil)
+            await ui.closeModal()
+        }
     }
 
     static func dateColumns(_ model: AppModel, _ ui: Driver) async {

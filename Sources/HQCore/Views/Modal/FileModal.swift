@@ -37,6 +37,7 @@ struct FileModal: View {
                             anchors: MarkdownAnchors(text: "file-text", editor: "file-editor", loading: "file-loading"),
                             find: find.markdown)
                 .uiTestAnchor("file-card")
+            TaskLinksGroup(route: .file(file.id))
         }
         .task(id: file.modified) { await model.loadFileBody(file.id) }
         .uiTestAnchor("file-page")

@@ -138,3 +138,18 @@ extension AppModel {
         }
     }
 }
+
+extension AppModel {
+    /// The tasks a file, an artifact, a PR or an issue is linked to, as their windows list them.
+    func linkedTasks(_ route: ModalRoute) -> [TaskItem] {
+        switch route {
+        case .file(let name): return (file(name)?.tasks ?? []).compactMap { task($0) }
+        case .artifact(let url):
+            let own = artifacts.first { $0.id == url }?.tasks ?? []
+            let byLink = tasks.filter { $0.links.contains { Self.artifactURL($0.absoluteString) == url } }.map(\.id)
+            return (own + byLink.filter { !own.contains($0) }).compactMap { task($0) }
+        case .github(let url): return tasks(linking: url)
+        default: return []
+        }
+    }
+}

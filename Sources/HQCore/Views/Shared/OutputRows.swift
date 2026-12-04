@@ -66,3 +66,73 @@ struct OutputRows: View {
          item.map { model.ago($0.updatedAt) }].compactMap(\.self).joined(separator: " · ")
     }
 }
+
+/// A note's Links group (DESIGN.md §8): the tasks it's linked to, a click opens one over it and × unlinks, then Link….
+struct TaskLinksGroup: View {
+    let route: ModalRoute
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ModalGroup(title: "Links") {
+            let tasks = model.linkedTasks(route)
+            if !tasks.isEmpty {
+                ModalBox {
+                    ForEach(tasks) { task in
+                        HStack(spacing: Space.sm) {
+                            TaskGlyph(status: task.status)
+                            KeyLabel(key: task.key)
+                            Text(task.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                            if model.isLinked(route, to: task.id) {
+                                RowIconButton("Unlink", icon: .close, help: "Unlink it from \(task.key)") { model.unlink(route, from: task.id) }
+                            }
+                        }
+                        .kitType(.title)
+                        .padding(.horizontal, Space.md)
+                        .frame(height: Metric.boxRow)
+                        .selectOpen(.task(task.id), push: true)
+                        .uiTestAnchor("linked-task:\(task.id)")
+                    }
+                }
+            }
+        } actions: { LinkToTaskButton(route: route) }
+    }
+}
+
+/// The tasks a web page's window links to, as chips on its header line: a click opens one over it.
+struct LinkedTaskChips: View {
+    let route: ModalRoute
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ForEach(model.linkedTasks(route)) { task in
+            Button { model.open(.task(task.id), push: true) } label: {
+                HStack(spacing: Space.xs) {
+                    TaskGlyph(status: task.status)
+                    KeyLabel(key: task.key)
+                    Text(task.title).lineLimit(1)
+                }
+                .kitType(.callout)
+                .frame(maxWidth: Metric.linkedTaskMax)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PlateButtonStyle(shape: .chip, outset: Metric.keyPlate))
+            .help("Open \(task.key) \(task.title)")
+        }
+    }
+}
+
+/// Link…: the task finder, to link the item to a task, as its menu's Link to Task… does.
+struct LinkToTaskButton: View {
+    let route: ModalRoute
+    @Environment(AppModel.self) private var model
+    @State private var shown = false
+
+    var body: some View {
+        Button("Link…") { shown = true }
+            .help("Link it to a task")
+            .popover(isPresented: $shown, arrowEdge: .bottom) {
+                TaskFinder { model.link(route, to: $0); shown = false }.environment(model)
+            }
+            .uiTestAnchor("link-to-task")
+    }
+}

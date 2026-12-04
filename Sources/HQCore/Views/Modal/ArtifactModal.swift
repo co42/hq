@@ -19,6 +19,10 @@ struct ArtifactReader: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: Space.md)
+                LinkedTaskChips(route: .artifact(artifact.id))
+                LinkToTaskButton(route: .artifact(artifact.id))
+                    .buttonStyle(.borderless)
+                    .kitType(.callout)
                 let item = model.artifacts.first { $0.id == artifact.id } ?? artifact
                 ItemLabels(project: item.project, tags: item.tags, pinned: item.pinned,
                            setProject: { model.setArtifactLabels(item.id, project: .some($0)) },
