@@ -21,16 +21,6 @@ struct TextDraft: Equatable {
 /// What a task shows of its subtasks: none or all; its chevron toggles them (2026-11-12).
 enum FoldMode: String, CaseIterable {
     case hidden, all
-
-    /// What the user chose, by task.
-    static func remembered() -> [Int: FoldMode] {
-        let saved = Prefs.defaults.dictionary(forKey: "outline.fold") as? [String: String] ?? [:]
-        return Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in Int(key).flatMap { id in FoldMode(rawValue: value).map { (id, $0) } } })
-    }
-
-    static func remember(_ fold: [Int: FoldMode]) {
-        Prefs.defaults.set(Dictionary(uniqueKeysWithValues: fold.map { (String($0.key), $0.value.rawValue) }), forKey: "outline.fold")
-    }
 }
 
 /// App-wide state that menus, toolbars and views share.
@@ -100,12 +90,12 @@ final class AppModel {
     var search = ""
     /// The Backlog's disclosure, remembered.
     /// Tasks' Backlog toggle: backlog tasks show, in place (2026-11-16, T-471); remembered, off by default.
-    var showBacklog = Prefs.defaults.bool(forKey: "tasks.showBacklog") {
-        didSet { remember(showBacklog, as: "tasks.showBacklog"); syncMenu() }
+    var showBacklog = Prefs.showBacklog.value {
+        didSet { Prefs.showBacklog.value = showBacklog; syncMenu() }
     }
     /// Tasks' Done toggle: done tasks show, in place; remembered, off by default.
-    var showDone = Prefs.defaults.bool(forKey: "tasks.showDone") {
-        didSet { remember(showDone, as: "tasks.showDone"); syncMenu() }
+    var showDone = Prefs.showDone.value {
+        didSet { Prefs.showDone.value = showDone; syncMenu() }
     }
     var taskShow: TaskShow { TaskShow(backlog: showBacklog, done: showDone) }
     /// Each list's own search, in its header.
@@ -113,35 +103,35 @@ final class AppModel {
     /// Files and Artifacts' own search, by title.
     var filesSearch = ""
     /// Sections folded to their header, remembered; the Backlog has its own.
-    var folded: Set<PageSection> = Set(((Prefs.defaults.array(forKey: "page.folded") as? [String]) ?? []).compactMap(PageSection.init(rawValue:))) {
-        didSet { remember(folded.map(\.rawValue).sorted(), as: "page.folded"); syncMenu() }
+    var folded = Prefs.folded.value {
+        didSet { Prefs.folded.value = folded; syncMenu() }
     }
     /// The page's sections top to bottom (T-924, Settings › Appearance): the section bar, Tab and View's Show and Hide
     /// follow it; remembered.
-    var sectionOrder: [PageSection] = PageSection.ordered(Prefs.defaults.array(forKey: "page.order") as? [String]) {
-        didSet { remember(sectionOrder.map(\.rawValue), as: "page.order"); syncMenu() }
+    var sectionOrder = Prefs.sectionOrder.value {
+        didSet { Prefs.sectionOrder.value = sectionOrder; syncMenu() }
     }
     /// The notification center's Earlier, folded by default as the Backlog is; remembered.
     /// A note's card as wide as the sheet (T-523); remembered, off by default.
-    var wideNotes = Prefs.defaults.bool(forKey: "notes.wide") {
-        didSet { remember(wideNotes, as: "notes.wide") }
+    var wideNotes = Prefs.wideNotes.value {
+        didSet { Prefs.wideNotes.value = wideNotes }
     }
     /// View › Zoom, remembered: every size scales with it.
     var zoom: CGFloat = {
-        let stored = CGFloat(Prefs.defaults.double(forKey: "view.zoom"))
+        let stored = CGFloat(Prefs.zoom.value)
         return Zoom.steps.contains(stored) ? stored : 1
     }() {
         didSet {
             Zoom.factor = zoom
             KitType.resetFonts()
-            remember(Double(zoom), as: "view.zoom")
+            Prefs.zoom.value = Double(zoom)
             updateWideWindow()
             syncMenu()
         }
     }
     /// What the Pull Requests' inbox lists, remembered (T-868).
-    var prFilter = Prefs.defaults.string(forKey: "prs.filter").flatMap(PRFilter.init(rawValue:)) ?? .active {
-        didSet { remember(prFilter.rawValue, as: "prs.filter") }
+    var prFilter = Prefs.prFilter.value {
+        didSet { Prefs.prFilter.value = prFilter }
     }
     /// Claude Code's own model and effort, which the Model and Effort pop-ups name: read as Start a Session and Roles open.
     var claudeDefaults: (model: String?, effort: String?) = (nil, nil)
@@ -149,8 +139,8 @@ final class AppModel {
         claudeDefaults = world.claude.defaults()
     }
     /// Draft PRs in Reviews and Needs You: hidden by default, remembered (T-457).
-    var reviewDrafts = Prefs.defaults.bool(forKey: "prs.reviewDrafts") {
-        didSet { remember(reviewDrafts, as: "prs.reviewDrafts"); syncMenuSoon() }
+    var reviewDrafts = Prefs.reviewDrafts.value {
+        didSet { Prefs.reviewDrafts.value = reviewDrafts; syncMenuSoon() }
     }
     /// GitHub is being asked: the PR section's Refresh turns into a spinner.
     var githubPolling = false
@@ -160,14 +150,14 @@ final class AppModel {
     var githubAnswered: Date?
     var githubUpdated: Date? { [githubAnswered, github?.fetchedAt].compactMap(\.self).max() }
     /// How far back GitHub events notify, in days: what HQ catches up on after being off. Settings › GitHub.
-    var githubLookback = Prefs.defaults.object(forKey: "github.lookbackDays") as? Int ?? AppModel.defaultLookback {
-        didSet { remember(githubLookback, as: "github.lookbackDays") }
+    var githubLookback = Prefs.githubLookback.value {
+        didSet { Prefs.githubLookback.value = githubLookback }
     }
     static let defaultLookback = 10
     static let lookbackChoices = [3, 7, 10, 14, 30]
     /// Files and Artifacts shows pinned items only, remembered.
-    var pinnedOnly = Prefs.defaults.bool(forKey: "files.pinnedOnly") {
-        didSet { remember(pinnedOnly, as: "files.pinnedOnly") }
+    var pinnedOnly = Prefs.pinnedOnly.value {
+        didSet { Prefs.pinnedOnly.value = pinnedOnly }
     }
     /// Descriptions shown one by one.
     var shownDescriptions: Set<Int> = []
@@ -207,29 +197,27 @@ final class AppModel {
     /// with no slide (Co, 2026-11-16, T-514).
     @ObservationIgnored var keyMoves = 0
     /// Tasks whose subtasks are hidden or shown by the user's choice, by key; a task not in it shows them.
-    var fold: [Int: FoldMode] = FoldMode.remembered() {
-        didSet { FoldMode.remember(fold) }
+    var fold = Prefs.fold.value {
+        didSet { Prefs.fold.value = fold }
     }
     /// Stories whose filter is on: their tree shows only its Blocked and doing tasks, with the tasks above them (2026-11-12).
-    var storyFilter: Set<Int> = Set((Prefs.defaults.array(forKey: "outline.filter") as? [Int]) ?? []) {
-        didSet { Prefs.defaults.set(Array(storyFilter).sorted(), forKey: "outline.filter") }
+    var storyFilter = Prefs.storyFilter.value {
+        didSet { Prefs.storyFilter.value = storyFilter }
     }
     /// Colors the user picked, by "tag:name" or "project:name" (lowercased); the others follow their name.
-    var labelColors: [String: String] = (Prefs.defaults.dictionary(forKey: "labels.colors") as? [String: String]) ?? [:] {
-        didSet { remember(labelColors, as: "labels.colors") }
+    var labelColors = Prefs.labelColors.value {
+        didSet { Prefs.labelColors.value = labelColors }
     }
     /// Each project's folder and repositories, by its key.
-    var projectLinks: [String: StoredProject] = Prefs.defaults.data(forKey: "projects.links")
-        .flatMap { try? JSONDecoder().decode([String: StoredProject].self, from: $0) } ?? [:] {
-        didSet { lookupCache = nil; if let data = try? JSONEncoder().encode(projectLinks) { remember(data, as: "projects.links") } }
+    var projectLinks = Prefs.projectLinks.value {
+        didSet { lookupCache = nil; Prefs.projectLinks.value = projectLinks }
     }
     /// Which projects the page shows (DESIGN.md §3, T-863): the toolbar's Projects menu, View › Projects, `hq project`.
-    var projectFilter: ProjectFilter = Prefs.defaults.data(forKey: "projects.filter")
-        .flatMap { try? JSONDecoder().decode(ProjectFilter.self, from: $0) } ?? .all {
+    var projectFilter = Prefs.projectFilter.value {
         didSet {
             projectKeptCache = nil
             shownNoticesCache = nil
-            if let data = try? JSONEncoder().encode(projectFilter) { remember(data, as: "projects.filter") }
+            Prefs.projectFilter.value = projectFilter
             syncMenu()
         }
     }
@@ -238,8 +226,8 @@ final class AppModel {
     /// The toolbar's Projects popover shows (T-910).
     var projectsOpen = false
     /// Default's name in the Projects menu and Settings: what matches no project. Renaming it writes no note.
-    var defaultProjectName: String = Prefs.defaults.string(forKey: "projects.defaultName") ?? "Default" {
-        didSet { remember(defaultProjectName, as: "projects.defaultName"); syncMenu() }
+    var defaultProjectName = Prefs.defaultProjectName.value {
+        didSet { Prefs.defaultProjectName.value = defaultProjectName; syncMenu() }
     }
     /// The tasks the project filter keeps in the outline, with their parents, per tasks' version.
     @ObservationIgnored var projectKeptCache: (key: String, kept: Set<Int>)?
@@ -425,8 +413,8 @@ final class AppModel {
         if narrow != narrowWindow { narrowWindow = narrow }
     }
     /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
-    var settingsTab: SettingsTab = SettingsTab(rawValue: Prefs.defaults.string(forKey: "settings.tab") ?? "") ?? .general {
-        didSet { Prefs.defaults.set(settingsTab.rawValue, forKey: "settings.tab") }
+    var settingsTab = Prefs.settingsTab.value {
+        didSet { Prefs.settingsTab.value = settingsTab }
     }
 
     @ObservationIgnored private var clock: AnyCancellable?
@@ -588,7 +576,6 @@ final class AppModel {
         }
     }
 
-    /// Saves a preference (a test run's own, Prefs).
     /// A section's header shows it or folds it.
     func sectionOpen(_ section: PageSection) -> Binding<Bool> {
         Binding(get: { !self.folded.contains(section) }, set: { open in
@@ -596,9 +583,6 @@ final class AppModel {
         })
     }
 
-    private func remember(_ value: Any, as key: String) {
-        Prefs.defaults.set(value, forKey: key)
-    }
 
     /// Zoom In and Zoom Out: the next step of View › Zoom, if there is one.
     func zoom(by step: Int) {

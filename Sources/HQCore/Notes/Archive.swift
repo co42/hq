@@ -88,8 +88,8 @@ nonisolated final class ArchiveStore: @unchecked Sendable {
 extension AppModel {
     /// The highest key archived, kept apart from the index so a new key never reads it.
     var archivedHighestKey: Int {
-        get { Prefs.defaults.integer(forKey: "archive.highestKey") }
-        set { Prefs.defaults.set(newValue, forKey: "archive.highestKey") }
+        get { Prefs.archivedHighestKey.value }
+        set { Prefs.archivedHighestKey.value = newValue }
     }
 
     /// Archive (⌃⌘A): top-level tasks with everything under them leave the list now; the note writer moves their notes

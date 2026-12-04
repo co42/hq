@@ -4,9 +4,6 @@ import HQKit
 
 /// A task's web link to an artifact HQ knows becomes the artifact's link to the task: one made before HQ knew it (T-1029).
 extension AppModel {
-    /// Whether the Archive's notes were migrated, once (`adoptArchivedArtifactLinks`).
-    static let archivedArtifactLinksKey = "artifacts.archivedLinksAdopted"
-
     /// Live tasks' web links, in memory. `only`: those artifacts, else every known one.
     func adoptArtifactLinks(only: Set<URL>? = nil) {
         let known = only ?? Set(artifacts.map(\.id))
@@ -28,7 +25,7 @@ extension AppModel {
 
     /// The Archive's notes, once ever, on the note writer: the links HQ made before it recorded artifacts on a link.
     func adoptArchivedArtifactLinks() {
-        guard !archivedArtifactLinksAdopted, !Prefs.defaults.bool(forKey: Self.archivedArtifactLinksKey), let vault else { return }
+        guard !archivedArtifactLinksAdopted, !Prefs.archivedArtifactLinksAdopted.value, let vault else { return }
         archivedArtifactLinksAdopted = true
         let known = Set(artifacts.map(\.id))
         Task {
@@ -36,7 +33,7 @@ extension AppModel {
                 NoteWriter.queue.async { done.resume(returning: known.isEmpty ? [:] : vault.adoptArchivedArtifactLinks(known)) }
             }
             linkAdopted(found, archived: true)
-            Prefs.defaults.set(true, forKey: Self.archivedArtifactLinksKey)
+            Prefs.archivedArtifactLinksAdopted.value = true
         }
     }
 

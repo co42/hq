@@ -61,7 +61,7 @@ extension SelfTest {
               && model.labelColor(.project, "old-yellow") == .brown && model.labelColor(.project, "old-green") == .mint)
         AppLog.expected.append("moved to the nearest label hue")
         model.migrateLabelColors()
-        let stored = (Prefs.defaults.dictionary(forKey: "labels.colors") as? [String: String]) ?? [:]
+        let stored = (Prefs.defaults.dictionary(forKey: Prefs.labelColors.name) as? [String: String]) ?? [:]
         check("and is stored again as it, the others kept", stored["tag:old-red"] == "pink" && stored["tag:old-orange"] == "brown"
               && stored["project:old-yellow"] == "brown" && stored["project:old-green"] == "mint" && stored["tag:kept"] == "teal", "\(stored)")
         model.labelColors = colors
