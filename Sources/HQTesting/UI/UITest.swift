@@ -43,7 +43,7 @@ enum UITest {
         UIGroup("outlineKeys", outlineKeys), UIGroup("outlineSections", outlineSections), UIGroup("outlineMoves", outlineMoves),
         UIGroup("outlineDrops", outlineDrops), UIGroup("outlineLooks", outlineLooks), UIGroup("lateChecks", lateChecks),
         UIGroup("foldedParentOpens", steps(foldedParentOpens, disclosures)), UIGroup("outlineHeight", outlineHeight), UIGroup("rowControls", rowControls),
-        UIGroup("typingKeepsRows", typingKeepsRows), UIGroup("copyAndRemind", copyAndRemind), UIGroup("doingDays", doingDays), UIGroup("severalTasks", severalTasks),
+        UIGroup("copyAndRemind", copyAndRemind), UIGroup("doingDays", doingDays), UIGroup("severalTasks", severalTasks),
         UIGroup("textInView", textInView), UIGroup("editorHeight", editorHeight), UIGroup("subtaskToBacklog", subtaskToBacklog),
         UIGroup("linksOnSelectedCards", linksOnSelectedCards), UIGroup("plusOnePicks", plusOnePicks), UIGroup("longDescriptionScroll", longDescriptionScroll),
         UIGroup("prChipMarks", prChipMarks), UIGroup("tipsWhileBehind", tipsWhileBehind), UIGroup("markdownEditing", markdownEditing), UIGroup("markdownWide", markdownWide),

@@ -16,6 +16,7 @@ extension UITest {
             } }, gap: 0.03)
             scroll.contentView.scroll(to: .zero)
         }
+        let repairs = OutlineCoordinator.repairs
         seedLarge(model)
         model.showBacklog = false
         await ui.settle(3)
@@ -77,6 +78,27 @@ extension UITest {
             // Each root set again would invalidate the window's constraints, mid-layout when SwiftUI updates the outline (T-971).
             let rooted = (PerfCount.counts["hosted root"] ?? 0) - roots
             await check("20 tool calls set no hosted view's root again: the header row's nor a glow's", rooted == 0, "\(rooted) roots set")
+        }
+
+        // A working session's tool calls as they come, SwiftUI's updates alone: they redraw no page, toolbar or row (T-891).
+        let sessions = model.gridSessions
+        if let id = (sessions.first { $0.isRunning && !$0.status.needsYou } ?? sessions.first { $0.isRunning } ?? sessions.first)?.id {
+            let before = PerfCount.counts
+            let calls = await Stall.measure((1...30).map { n in {
+                guard var item = model.session(id) else { return }
+                item.tool = "Bash"
+                item.toolInput = "ui page \(n)"
+                model.put(item)
+            } }, gap: 0.1)
+            func added(_ name: String) -> Int { (PerfCount.counts[name] ?? 0) - (before[name] ?? 0) }
+            let redrawn = ["page body", "toolbar body", "PR row body", "item row body", "row layout"].filter { added($0) > 0 }
+            print("  perf: 30 tool calls \(calls)")
+            // Under 20, SwiftUI updated no page: the redraws judged nothing.
+            await check("30 tool calls refresh the outline 20 times or more", added("outline refresh") >= 20, "\(added("outline refresh")) refreshes")
+            await check("30 tool calls redraw no page, toolbar, PR row, file row nor row layout", redrawn.isEmpty,
+                        redrawn.map { "\($0) \(added($0))" }.joined(separator: ", "))
+            await check("a tool call with 500 tasks runs under 65 million instructions at the median, and 100 ms of the clock",
+                        calls.workMedian < Stall.work(65) && calls.median < Stall.budget(100), "\(calls)")
         }
 
         // SwiftUI's updates past a few in one turn, a layout feeding itself: the outline refreshes once more in the next
@@ -151,6 +173,81 @@ extension UITest {
         // A scroll judges its steps together: a step slowed beside the gate lands its frame in the next one, the sum unchanged.
         await check("a scroll step with 500 tasks runs under 120 million instructions at the median and on average, none over 500 ms of the clock",
                     scrolls.workMedian < Stall.work(120) && scrolls.workMean < Stall.work(120) && scrolls.worst < Stall.budget(500), "\(scrolls)")
+        await typingKeepsRows(model, ui, since: repairs)
         await bigTable(model, ui)
+    }
+
+    /// Typing anywhere on the page never leaves the outline shorter than its rows: the rows below stay.
+    static func typingKeepsRows(_ model: AppModel, _ ui: Driver, since repairs: Int) async {
+        // On the large seed, where the page once gave the outline half its rows' height after a search.
+        guard let outline = ui.outline, let coordinator = outline.coordinator,
+              let container = outline.superview as? OutlineContainer else { return fail("the outline is on the page") }
+        var short: [String] = []
+        func holds() -> Bool {
+            let last = outline.numberOfRows - 1
+            let bottom = last >= 0 ? outline.rect(ofRow: last).maxY + coordinator.plan.trailing : 0
+            return container.frame.height + 0.5 >= container.contentHeight && container.frame.height + 0.5 >= bottom && outline.frame.height + 0.5 >= bottom
+        }
+        // The page takes the rows' new height on its next layout, which a settle at its limit can come before: judged once it did.
+        func fits(_ step: String) async {
+            await ui.until(2) { holds() }
+            if !holds() { short.append("\(step): frame \(Int(container.frame.height)) outline \(Int(outline.frame.height)) rows \(Int(container.contentHeight)), 2 s on") }
+        }
+        model.showBacklog = true
+        await ui.settle(0.6)
+        await fits("open")
+        guard let parent = model.addTask(status: .todo, title: "Typing parent"), let child = model.addSubtask(to: parent.id, title: "First child") else {
+            return fail("tasks to type in")
+        }
+        await endUndoGroup(model)
+        await ui.settle(0.6)
+        await fits("added")
+        // A new subtask's title, as the user types one.
+        coordinator.select(child.id)
+        ui.window.makeFirstResponder(outline)
+        await ui.key("n", code: 45)
+        await ui.settle(0.5)
+        for (index, letter) in "Everything below stays".enumerated() {
+            await ui.key(String(letter))
+            if index % 4 == 0 { await ui.settle(0.15) }
+            await fits("title \(index)")
+        }
+        await ui.key(.return)
+        await ui.settle(0.6)
+        await fits("title saved")
+        await ui.key(.escape)
+        await ui.settle(0.4)
+        // A description, line after line.
+        await ui.editTitle(child.id)
+        await ui.key(.return, .shift)
+        await ui.settle(0.8)
+        for line in 0..<6 {
+            await ui.type("Line \(line) of the description")
+            await ui.key(.return)
+            await ui.settle(0.2)
+            await fits("description \(line)")
+        }
+        await ui.key(.escape)
+        await ui.settle(0.6)
+        await fits("description saved")
+        // The lists' searches and the toolbar's.
+        for (index, text) in ["T", "Ty", "Typ", "Typi", "Typ", "", "zz", ""].enumerated() {
+            model.taskSearch = text
+            await ui.settle(0.15)
+            await fits("list search \(index)")
+        }
+        for (index, text) in ["c", "cd", "cdn", "cd", "", "x", ""].enumerated() {
+            model.search = text
+            await ui.settle(0.15)
+            await fits("search \(index)")
+        }
+        await ui.settle(0.6)
+        await fits("end")
+        await check("typing never leaves the outline shorter than its rows", short.isEmpty, short.prefix(6).joined(separator: "; "))
+        await check("the outline's rows always matched its snapshot", OutlineCoordinator.repairs == repairs, "\(OutlineCoordinator.repairs - repairs) repairs")
+        model.deleteTasks([parent.id])
+        model.showBacklog = false
+        await endUndoGroup(model)
+        await ui.settle(0.4)
     }
 }
