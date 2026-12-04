@@ -32,7 +32,7 @@ if (( ! $# )); then
   # Its usage and example lines read as code, the rest as prose (its `hq …` in backticks).
   "$bin" help --all \
     | perl -pe 's/^((?:  hq |Example: ).*)$/```\n$1\n```/' >| $work/hq-help
-  { print '```'; sed -n '/func startContext/,/^    }/p' "$here/Sources/HQ/Sessions.swift" | grep -o '"[^"]*"' | tr -d '"'; print '```' } >| $work/start-text
+  { print '```'; sed -n '/func startContext/,/^    }/p' "$here/Sources/HQ/Sessions/Sessions.swift" | grep -o '"[^"]*"' | tr -d '"'; print '```' } >| $work/start-text
   files=("$here"/{README,CLAUDE,PLAN,DESIGN,ITERATION}.md "$here"/plugin/skills/*/SKILL.md $work/hq-help $work/start-text)
 fi
 skills=(${(f)"$(command ls "$here/plugin/skills")"})

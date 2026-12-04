@@ -366,7 +366,7 @@ private struct TeamRow: View {
             if selected || dropTarget {
                 shape.fill(dropTarget ? Ink.dropFill : Ink.cardSelection).overlay(shape.strokeBorder(Ink.accent, lineWidth: Metric.badgeRing * 0.75))
             } else if hovering {
-                shape.fill(Ink.hoverFill)
+                shape.fill(Ink.hoverFill) // lint: ok a row's hover, its shape is Radius.row
             }
         }
         .overlay(alignment: .topLeading) { if member.depth > 1 { Elbow(depth: member.depth) } }

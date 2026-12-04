@@ -11,7 +11,7 @@ if [[ -n ${HQ_RUN:-} ]]; then
   export HQ_BUILD_DIR HQ_APP HQ_DEV_APP SELFTEST_RUN UITEST_RUN PERF_RUN SNAP_DIR
 fi
 
-# Result files (Sources/HQ/TestResults.swift): a test copy writes $store.results.tsv, a line each, tab-separated:
+# Result files (Sources/HQ/Probes/TestResults.swift): a test copy writes $store.results.tsv, a line each, tab-separated:
 # PASS|FAIL|SKIP name detail, GROUP name seconds, METRIC name value unit, LOG file line, END harness.
 # results_gather <out> <copy> <file> [<copy> <file>…]: a tool's copies' files as one; a copy whose file has no END line
 # ended early and fails by name. With HQ_RESULTS (check.sh names one per step), the whole goes there too.

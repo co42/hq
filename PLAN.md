@@ -66,7 +66,16 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
 ```
 
 - `HQKit` (its own package, so its tests build in seconds without the app): no UI. Task statuses, the task tree and its operations, the vault migration planner, front matter, markdown blocks and checkbox toggling, face specs (people and animals) and their palette, GitHub parsing and link rules, hook events and the session state machine.
-- `Sources/HQ`: the app. `CockpitView` (the page), `SessionGrid` (`NSCollectionView`), `TaskOutline` (`NSOutlineView`), `ModalHost` (the sheet and its kinds), `Notices`, `Reminders` and `RemindersPopover` (pings, reminders, banners), `DesignKit/` (tokens and parts), `Agent/` (CLI and socket).
+- `Sources/HQ`: the app, a folder per concern:
+  - `App/`: launch, the delegate, menus, the window, setup;
+  - `Model/`: `AppModel`, its store and items, dragging;
+  - `Sessions/`: hook events, Ghostty, starting, closing and restarting sessions, roles, answers;
+  - `Notes/`: tasks, files, the vault, projects, the archive, notices, reminders;
+  - `GitHub/`, `Slack/`, `Web/` (web views, Mermaid, find), `Agent/` (CLI and socket);
+  - `Views/<Area>/`: `Page` (`CockpitView`), `Outline` (`TaskOutline`, an `NSOutlineView`), `Sessions` (`SessionGrid`, an `NSCollectionView`), `Modal` (`ModalHost`, the sheet and its kinds), `Markdown`, `Settings`, `QuickOpen`, `Archive`, `Shared`;
+  - `DesignKit/`: tokens and parts;
+  - `Probes/`: the hooks test runs read in the app;
+  - `Testing/`: the self-test, the UI test, snapshots, seed data, perf runs and the galleries, by area.
 
 ## 5. Model
 
@@ -244,7 +253,7 @@ hq/
   CLAUDE.md  PLAN.md  DESIGN.md  ITERATION.md  RELEASE_NOTES.md  README.md
   Package.swift  build.sh  Info.plist.in
   Icon/              AppIcon.icon (Icon Composer); compiled into Resources/ (not in git)
-  Sources/HQ/        app: App.swift, Views/, DesignKit/, Agent/ (CLI + socket), Ghostty.swift, GitHub.swift, Snapshot.swift, SelfTest.swift, UITest.swift
+  Sources/HQ/        the app, a folder per concern (§4), its tests in Testing/
   HQKit/            its own package (swift test --package-path HQKit), no UI: model rules, front matter, markdown, faces, GitHub parsing, hook events, state machine
   Vendor/mermaid/    mermaid.js 11.17.2 and its MIT license, copied into the bundle by build.sh
   Vendor/phosphor/   the Phosphor icons KitIcon names (bold, fill) and their MIT license, compiled into DesignKit/PhosphorIcons.swift by tools/vendor-phosphor.sh

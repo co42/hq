@@ -13,8 +13,8 @@ use FindBin;
 
 my $root = "$FindBin::Bin/..";
 my $src = "Sources/HQ";
-# Test code: the self-test, the UI test, snapshots, the seed and the reset they share.
-my $test = qr{/(?:UITest|SelfTest|Snapshot|SeedData|TestReset)[^/]*\.swift$};
+# Test code: the self-test, the UI test, snapshots, the seed, perf runs and galleries, all under Testing/.
+my $test = qr{/Testing/};
 my $kit = qr{/DesignKit/};
 # The token files and the faces' own 40-unit art draw on their own grid.
 my $ownGrid = qr{/(?:Theme|Grid|Tokens)\.swift$|Art\.swift$};
@@ -30,14 +30,13 @@ my @rules = (
   [code => qr//, $never, sub { /override var isFlipped/ && !/nonisolated/ }, "isFlipped must be nonisolated"],
   [code => qr//, $never, sub { /\b(?:addCursorRect|resetCursorRects)\b/ }, "a cursor rect: use a tracking area"],
   [code => qr//, qr{/(?:LinkText|MarkdownTable)\.swift$|$test}, sub { /\bpointingHand\b|\.pointerStyle\(/ }, "a pointing hand outside a text link"],
-  [code => qr//, qr{/Views/Markdown(?:Surface|View|Editor)\.swift$|$test}, sub { /\b(?:MarkdownView|MarkdownEditor)\(/ }, "markdown outside MarkdownSurface"],
-  [code => qr//, qr{/Views/Markdown(?:Surface|View|Editor)\.swift$|$test}, sub { /axis:\s*\.vertical/ }, "a multi-line field: use MarkdownField"],
+  [code => qr//, qr{/Views/Markdown/Markdown(?:Surface|View|Editor)\.swift$|$test}, sub { /\b(?:MarkdownView|MarkdownEditor)\(/ }, "markdown outside MarkdownSurface"],
+  [code => qr//, qr{/Views/Markdown/Markdown(?:Surface|View|Editor)\.swift$|$test}, sub { /axis:\s*\.vertical/ }, "a multi-line field: use MarkdownField"],
   [code => qr//, qr{/Setup\.swift$}, sub { /\b(?:CGRequestPostEventAccess|CGRequestListenEventAccess|CGRequestScreenCaptureAccess|kAXTrustedCheckOptionPrompt|AXIsProcessTrustedWithOptions)\b|\.post\(tap:|\.postToPid\(/ }, "a call that can prompt for a permission outside Setup"],
   [code => qr//, $never, sub { /\.(?:onAppear|task) \{[^}]*\b[a-z]*[Ff]ocus(?:ed)?(?:\.wrappedValue)? = / }, "focus set on appear: use .onInWindow, SwiftUI drops it before the field is in its window"],
   [code => qr//, $never, sub { /\bNSPasteboard\.general\b/ }, "the system pasteboard: use Pasteboard.board"],
   [code => qr//, qr{$kit|$test}, sub { /\bNSHostingView\(/ }, "a hosted SwiftUI root outside DesignKit: use HostedRoot"],
   [code => qr//, qr{/(?:HoverPlate|Tokens)\.swift$}, sub { /\bInk\.plate(?:Pressed)?NS\b/ }, "the plate color outside HoverPlate"],
-  [code => qr{/NotificationCenter\.swift$}, $never, sub { /\bText\((?:text|notice\.text)\)/ }, "a notification text: use MarkdownLine"],
   [code => qr//, qr{$kit|$test}, sub { /\b(?:NS)?Color\((?:red|white|hue|srgbRed|calibratedRed):/ }, "a raw color"],
   [code => qr//, qr{$kit|$test}, sub { /\.(?:system|monospacedSystemFont)\((?:size|ofSize):/ }, "a raw font size"],
   [code => qr//, qr{$kit|$test}, sub { /(?:systemName|systemSymbolName):\s*"/ }, "an SF Symbol by name"],
