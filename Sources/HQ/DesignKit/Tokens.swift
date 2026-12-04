@@ -532,8 +532,8 @@ nonisolated enum Metric {
     static var markdownBlock: CGFloat { 16 * Zoom.factor }
     static var markdownItem: CGFloat { 6 * Zoom.factor }
     static var markdownLine: CGFloat { 2 * Zoom.factor }
-    /// A pill's inner padding and icon, in AppKit rows and LabelColor's capsules.
-    static var pillPadding: CGFloat { 8 * Zoom.factor }
+    /// A chip's or count's inner padding, in SwiftUI and AppKit rows.
+    static var pillPadding: CGFloat { 6 * Zoom.factor }
     static var pillIcon: CGFloat { 12 * Zoom.factor }
     /// Outline row parts that hide before the title shrinks under `titleMinimum`.
     static var titleMinimum: CGFloat { 120 * Zoom.factor }

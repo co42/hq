@@ -406,7 +406,7 @@ macOS text styles. Body 13 for titles and rows; Subheadline 11 for second lines,
 
 ### Space and shape
 
-`Space` on the 4 pt grid (`xs 4 · sm 8 · md 12 · lg 16 · xl 20 · xxl 24 · section 32`). Radii: chips 6 (label chips and state pills are capsules), controls 8, rows 8, cards 16, section tiles 7, Quick Open 26; glass controls are capsules; nested corners are concentric (rows sit 8 pt inside a card). No size nudges a step off the scale (2026-12-04, T-1072, Co): rows 8 pt in a card and their radius 8, header and modal buttons and the search field 8 pt from their sides, an icon 4 pt from its text, a chip's or count's text 8 pt from its ends; `tools/lint.pl grid` refuses a `Space` step plus or minus anything but a multiple of 4.
+`Space` on the 4 pt grid (`xs 4 · sm 8 · md 12 · lg 16 · xl 20 · xxl 24 · section 32`). Radii: chips 6 (label chips and state pills are capsules), controls 8, rows 8, cards 16, section tiles 7, Quick Open 26; glass controls are capsules; nested corners are concentric (rows sit 8 pt inside a card). No size nudges a step off the scale (2026-12-04, T-1072, Co): rows 8 pt in a card and their radius 8, header and modal buttons and the search field 8 pt from their sides, an icon 4 pt from its text; a chip's or count's text stays 6 pt from its ends (`Metric.pillPadding`, a size of its own: 8 cost full cards their chips; 2026-12-04, Co); `tools/lint.pl grid` refuses a `Space` step plus or minus anything but a multiple of 4.
 
 - A row keeps no empty slot for a part it may not have (a face, a key, a dot): the next part moves in, or the slot shows its placeholder (the dashed square) as everywhere else.
 - Fixed columns are as wide as their longest real value; the middle grows and truncates with an ellipsis, the edges stay put.

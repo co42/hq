@@ -266,7 +266,7 @@ struct SessionCard: View {
                             .kitType(.meta)
                             .fontWeight(.semibold)
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, Space.sm)
+                            .padding(.horizontal, Metric.pillPadding)
                             .frame(minWidth: Metric.faceTeam, minHeight: Metric.chipHeight + Space.xs)
                             .background(Ink.chipFill, in: Capsule())
                     }

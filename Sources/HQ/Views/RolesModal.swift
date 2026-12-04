@@ -145,7 +145,7 @@ private struct RoleRow: View {
                     .kitType(.meta)
                     .fontWeight(.medium)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, Space.sm)
+                    .padding(.horizontal, Metric.pillPadding)
                     .frame(height: Metric.chipHeight)
                     .background(Ink.chipFill, in: Capsule())
                     .help("Open sessions with this role: \(users)")
