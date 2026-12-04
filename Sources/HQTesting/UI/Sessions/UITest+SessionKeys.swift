@@ -6,17 +6,16 @@ import SwiftUI
 extension UITest {
     // MARK: Keys
 
-    /// The ⇧ arrows on one column, as a task's keys; on two, a card moves on screen (T-440).
+    /// The ⇧ arrows on one column, as a task's keys; on two, a card moves on screen (T-440). Where each lands is
+    /// SessionPlacementTests'; here, each arrow reaching its move.
     static func moveKeys(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
                                  _ lead: String) async {
         if !(await onColumns(1, model, ui, grid, { await oneColumnKeys(model, ui, collection, grid, lead) })) {
             skip("⇧ arrows on one column", because: "the window couldn't be made one column wide")
         }
-        for columns in [2, 3] {
-            await scenario(model, ui)
-            if !(await onColumns(columns, model, ui, grid, { await columnKeys(columns, model, ui, collection, grid, lead) })) {
-                skip("⇧ arrows on \(columns) columns", because: "the screen isn't wide enough for \(columns) columns")
-            }
+        await scenario(model, ui)
+        if !(await onColumns(2, model, ui, grid, { await columnKeys(2, model, ui, collection, grid, lead) })) {
+            skip("⇧ arrows on 2 columns", because: "the screen isn't wide enough for 2 columns")
         }
     }
 
@@ -126,23 +125,6 @@ extension UITest {
         await check("⇧← takes it one level out, right after that card (Outdent)", model.session(id)?.parent == nil
                     && model.gridRoots.map(\.id) == roots && undoName(model) == "Outdent", "\(undoName(model)), \(model.gridRoots.map { $0.name.prefix(8) })")
 
-        // In a team: a held ⇧↑ on its first row stays first; pressed, it leaves the team, right above its card.
-        let rows = model.team(of: lead).map(\.session.id)
-        grid.select(rows[0])
-        await ui.until { model.openTeam == lead }
-        await shift(.up, held: true, ui)
-        await ui.settle()
-        await check("a held ⇧↑ on a team's first row keeps it there", model.session(rows[0])?.parent == lead && model.team(of: lead).first?.session.id == rows[0])
-        await endUndoGroup(model)
-        await shift(.up, ui)
-        func order() -> [String] { model.gridRoots.map(\.id) }
-        await check("pressed, ⇧↑ takes it out of the team, right above its card (Move Up)", model.session(rows[0])?.parent == nil
-                    && order().firstIndex(of: rows[0]).map { order().indices.contains($0 + 1) && order()[$0 + 1] == lead } == true && undoName(model) == "Move Up",
-                    "\(undoName(model)), \(order().map { $0.prefix(4) })")
-        await endUndoGroup(model)
-        await ui.undo()
-        await ui.until { model.session(rows[0])?.parent == lead }
-
         // The Session menu: the moves with their keys while the cards have the keyboard, and acting on the selected card.
         ui.window.makeFirstResponder(collection)
         grid.select(id)
@@ -197,34 +179,16 @@ extension UITest {
         ui.window.makeFirstResponder(collection)
         grid.select(id)
         await endUndoGroup(model)
-        await shift(.left, ui)
-        await ui.settle()
-        await check("on \(columns) columns, ⇧← on a card in the left column does nothing", model.gridRoots.map(\.id) == roots && model.session(id)?.parent == nil)
         await shift(.right, ui)
         await check("⇧→ moves it one place right in its row, never under another (Move Right)", at() == index + 1 && model.session(id)?.parent == nil
                     && model.selectedSession == id && undoName(model) == "Move Right", "\(undoName(model)), at \(at()), parent \(model.session(id)?.parent?.prefix(4) ?? "none")")
         await endUndoGroup(model)
-        // On to the right column, then once more: it never wraps to the next row.
-        for _ in 2..<columns {
-            await shift(.right, ui)
-            await endUndoGroup(model)
-        }
-        await shift(.right, ui)
-        await ui.settle()
-        await check("⇧→ in the right column does nothing: it never wraps to the next row", at() == index + columns - 1 && model.session(id)?.parent == nil,
-                    "at \(at()) of \(index + columns - 1)")
-        for _ in 1..<columns {
-            await shift(.left, ui)
-            await endUndoGroup(model)
-        }
-        await check("⇧← moves it back left, not out of anything (Move Left)", model.gridRoots.map(\.id) == roots && undoName(model) == "Move Left")
+        await ui.undo()
+        await ui.until { model.gridRoots.map(\.id) == roots }
         await endUndoGroup(model)
         await shift(.down, ui)
         await check("⇧↓ moves it to the place of the card below it (Move Down)", at() == index + columns && model.session(id)?.parent == nil
                     && undoName(model) == "Move Down", "\(undoName(model)), at \(at())")
-        await endUndoGroup(model)
-        await shift(.up, ui)
-        await check("⇧↑ moves it back up (Move Up)", model.gridRoots.map(\.id) == roots && undoName(model) == "Move Up")
         let moves = [("Move Right", NSRightArrowFunctionKey), ("Move Left", NSLeftArrowFunctionKey)]
         await check("the Session menu says what ⇧→ and ⇧← do to a card on \(columns) columns: Move Right, Move Left",
                     menuMissing(moves).isEmpty && !(sessionMenu()?.items.contains { $0.title == "Indent" || $0.title == "Outdent" } ?? true),

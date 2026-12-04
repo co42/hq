@@ -4,8 +4,11 @@ import HQKit
 extension AppModel {
     // MARK: Editing tasks
 
-    /// Applies an edit to any number of tasks as one Undo step named after it (`edit`). The notes that changed are written.
-    func editTasks(_ action: String, _ change: (inout [Int: TaskItem]) -> Void) { edit(\.tasks, action, change) }
+    /// Applies an edit to any number of tasks as one Undo step named after it (`edit`); `undoable: false`, a repair HQ makes
+    /// on its own, out of Undo. The notes that changed are written.
+    func editTasks(_ action: String, undoable: Bool = true, _ change: (inout [Int: TaskItem]) -> Void) {
+        edit(\.tasks, action, undoable: undoable, change)
+    }
 
     func changeTask(_ id: Int, _ action: String, _ change: (inout TaskItem) -> Void) { edit(\.tasks, id, action, change) }
 

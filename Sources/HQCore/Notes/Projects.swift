@@ -32,15 +32,37 @@ struct ProjectLinks: Codable, Equatable {
     }
 }
 
+/// The projects' and tags' names, each once and sorted, and the project each key names.
+struct LabelNames {
+    /// Projects in use.
+    let projects: [String]
+    /// Projects in use and the ones with links alone.
+    let all: [String]
+    let tags: [String]
+    private let byKey: [String: String]
+
+    init(projects: [String], linked: [(key: String, name: String)], tags: [String]) {
+        self.projects = Self.sorted(projects)
+        let used = Set(self.projects.map(AppModel.projectKey))
+        all = Self.sorted(self.projects + linked.filter { !used.contains($0.key) }.map(\.name))
+        self.tags = Self.sorted(tags)
+        byKey = Dictionary(all.map { (AppModel.projectKey($0), $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The project with this key, as it's written.
+    func project(key: String) -> String? { byKey[key] }
+
+    /// The project `name` means: the one with its key.
+    func project(named name: String) -> String? { byKey[AppModel.projectKey(name)] }
+
+    private static func sorted(_ names: [String]) -> [String] {
+        Array(Set(names)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+}
+
 extension AppModel {
     /// Every project: the ones in use and the ones with links.
-    var allProjects: [String] {
-        var names = projects
-        for (key, stored) in projectLinks where !names.contains(where: { Self.projectKey($0) == key }) {
-            if let name = stored.name { names.append(name) }
-        }
-        return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-    }
+    var allProjects: [String] { labelNames.all }
 
     func links(of project: String) -> ProjectLinks {
         projectLinks[Self.projectKey(project)]?.links ?? ProjectLinks()
@@ -90,7 +112,7 @@ extension AppModel {
     func projectJSON(_ project: String) -> [String: Any] {
         let links = links(of: project)
         let key = Self.projectKey(project)
-        var json: [String: Any] = ["name": allProjects.first { Self.projectKey($0) == key } ?? project,
+        var json: [String: Any] = ["name": labelNames.project(key: key) ?? project,
                                    "openTasks": tasks.filter { $0.status != .done && $0.project.map(Self.projectKey) == key }.count]
         if let folder = links.folder { json["folder"] = folder; json["folders"] = links.folders } else if let guess = guessedFolder(of: project) { json["folderGuess"] = guess }
         if !links.repos.isEmpty { json["repos"] = links.repos }
@@ -327,7 +349,7 @@ extension AppModel {
     var shownProject: String? {
         let shown = projectFilterKeys.filter(projectFilter.shows)
         guard projectFilter.isFiltering, shown.count == 1, shown[0] != ProjectFilter.defaultKey else { return nil }
-        return allProjects.first { Self.projectKey($0) == shown[0] }
+        return labelNames.project(key: shown[0])
     }
 
     /// A project's key from what a session typed: a project's name, any case, or Default.
@@ -339,7 +361,7 @@ extension AppModel {
 
     /// The project's name for a key.
     func projectName(ofKey key: String) -> String {
-        key == ProjectFilter.defaultKey ? defaultProjectName : allProjects.first { Self.projectKey($0) == key } ?? key
+        key == ProjectFilter.defaultKey ? defaultProjectName : labelNames.project(key: key) ?? key
     }
 }
 
@@ -365,7 +387,7 @@ extension AppModel {
         if Self.projectKey(old) == ProjectFilter.defaultKey || old.caseInsensitiveCompare(defaultProjectName) == .orderedSame {
             return defaultProjectName = name
         }
-        moveProject(old, to: allProjects.first { Self.projectKey($0) == Self.projectKey(name) } ?? name,
+        moveProject(old, to: labelNames.project(named: name) ?? name,
                     action: allProjects.contains { Self.projectKey($0) == Self.projectKey(name) && $0 != old } ? "Merge Projects" : "Rename Project")
     }
 
@@ -467,7 +489,8 @@ extension AppModel {
     /// A session's own project (Session › Project ▸, `hq session new --project`); nil: its team's tasks and folder say. One Undo.
     func setSessionProject(_ id: String, _ project: String?) {
         changeSession(id, "Set Project") { item in
-            item.project = project.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.trimmingCharacters(in: .whitespaces) }
+            let name = project?.trimmingCharacters(in: .whitespaces)
+            item.project = name?.isEmpty == false ? name : nil
         }
     }
 }

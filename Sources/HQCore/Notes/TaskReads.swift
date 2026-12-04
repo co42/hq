@@ -20,19 +20,20 @@ extension AppModel {
     }
 
     /// Projects in use, for the Project pop-up and the Backlog filter.
-    var projects: [String] {
-        var names: [String] = tasks.compactMap(\.project)
-        names += files.compactMap(\.project)
-        names += artifacts.compactMap(\.project)
-        names += sessions.compactMap(\.project)
-        return Array(Set(names)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-    }
+    var projects: [String] { labelNames.projects }
 
-    var allTags: [String] {
-        var names: [String] = tasks.flatMap(\.tags)
-        names += files.flatMap(\.tags)
-        names += artifacts.flatMap(\.tags)
-        return Array(Set(names)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    var allTags: [String] { labelNames.tags }
+
+    /// The projects' and tags' names, until the tasks, files, artifacts, sessions or projects' links change.
+    var labelNames: LabelNames {
+        // What it reads, read here too: a view that asks for it redraws when one changes, the names cached or not.
+        _ = (sessions.count, tasks.count, files.count, artifacts.count, projectLinks.count)
+        if let labelsCache { return labelsCache }
+        let projects = tasks.compactMap(\.project) + files.compactMap(\.project) + artifacts.compactMap(\.project) + sessions.compactMap(\.project)
+        let names = LabelNames(projects: projects, linked: projectLinks.compactMap { link in link.value.name.map { (key: link.key, name: $0) } },
+                               tags: tasks.flatMap(\.tags) + files.flatMap(\.tags) + artifacts.flatMap(\.tags))
+        labelsCache = names
+        return names
     }
 
     // MARK: Label colors

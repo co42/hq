@@ -37,6 +37,13 @@ extension AppModel {
         }
     }
 
+    /// A scan's notes, with HQ's own copy of each note in `recent`, the paths it wrote since the scan began.
+    private static func merged<Note, Key: Hashable>(_ scanned: [Note], _ mine: [Note], recent: Set<String>, path: (Note) -> String?,
+                                                    key: (Note) -> Key) -> [Note] {
+        let notes = scanned.filter { !recent.contains(path($0) ?? "") } + mine.filter { recent.contains(path($0) ?? "") }
+        return Array(Dictionary(notes.map { (key($0), $0) }, uniquingKeysWith: { _, mine in mine }).values)
+    }
+
     func rescanVault() {
         guard let vault else { return }
         guard !vaultScanning else {
@@ -64,15 +71,9 @@ extension AppModel {
             vaultCache = result.cache
             // A note HQ wrote after the scan began: the scan read it too early, HQ's copy is newer.
             let recent = Set(vaultWrites.filter { $0.value >= started }.keys).union(pendingWrites.keys)
-            let tasks = Dictionary(
-                (result.tasks.filter { !recent.contains($0.path ?? "") } + self.tasks.filter { recent.contains($0.path ?? "") }).map { ($0.id, $0) },
-                uniquingKeysWith: { _, mine in mine }).values.sorted { $0.id < $1.id }
-            let files = Dictionary(
-                (result.files.filter { !recent.contains($0.path ?? "") } + self.files.filter { recent.contains($0.path ?? "") }).map { ($0.id, $0) },
-                uniquingKeysWith: { _, mine in mine }).values.sorted { $0.id < $1.id }
-            let roles = Dictionary(
-                (result.roles.filter { !recent.contains($0.path ?? "") } + self.roles.filter { recent.contains($0.path ?? "") }).map { ($0.name.lowercased(), $0) },
-                uniquingKeysWith: { _, mine in mine }).values.map { $0 }
+            let tasks = Self.merged(result.tasks, self.tasks, recent: recent, path: \.path, key: \.id).sorted { $0.id < $1.id }
+            let files = Self.merged(result.files, self.files, recent: recent, path: \.path, key: \.id).sorted { $0.id < $1.id }
+            let roles = Self.merged(result.roles, self.roles, recent: recent, path: \.path) { $0.name.lowercased() }
             LaunchLog.mark("vault")
             readingVault = true
             if self.tasks != tasks { self.tasks = tasks }

@@ -219,12 +219,9 @@ final class GitHubService {
 
     /// One of the poll's GraphQL requests: its answer when GitHub says 200, and until when its rate limit says to wait.
     nonisolated private static func post(_ query: String, token: String) async throws -> (Data, Date?) {
-        var request = URLRequest(url: URL(string: "https://api.github.com/graphql")!)
+        var request = request(URL(string: "https://api.github.com/graphql")!, token: token)
         request.httpMethod = "POST"
-        request.setValue("bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("HQ (macOS)", forHTTPHeaderField: "User-Agent")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["query": query])
-        request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
         let http = response as? HTTPURLResponse
         let status = http?.statusCode ?? 0
@@ -314,14 +311,19 @@ final class GitHubService {
 
     /// A REST GET; with `tag`, GitHub answers 304 when nothing changed.
     private func get(_ url: URL, token: String, tag: String?) async -> (status: Int, data: Data?, tag: String?) {
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.setValue("bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("HQ (macOS)", forHTTPHeaderField: "User-Agent")
+        var request = Self.request(url, token: token)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         if let tag { request.setValue(tag, forHTTPHeaderField: "If-None-Match") }
-        request.timeoutInterval = 20
         guard let (data, response) = try? await URLSession.shared.data(for: request), let http = response as? HTTPURLResponse else { return (0, nil, nil) }
         return (http.statusCode, data, http.value(forHTTPHeaderField: "ETag"))
+    }
+
+    /// A request to GitHub's API with the user's token, never answered from a cache, given up after 20 s.
+    nonisolated private static func request(_ url: URL, token: String) -> URLRequest {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.setValue("bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("HQ (macOS)", forHTTPHeaderField: "User-Agent")
+        return request
     }
 
     private func set(_ problem: Problem?) {

@@ -17,11 +17,10 @@ extension UITest {
             await ui.settle(0.3)
         }
         model.folded = [.tasks]
-        let header = coordinator.node(.header)
-        await check("folded, Tasks shows its header and no rows", outline.row(forItem: header) >= 0 && outline.numberOfChildren(ofItem: header) == 0)
+        await check("folded, Tasks shows its header and no rows", coordinator.snapshot.rows == [.header] && outline.numberOfRows == 1)
         if let added = require("a task added while folded", model.addTask(status: .todo, title: "Added while folded")) {
             model.show(newTask: added.id)
-            await check("a task New Task… adds unfolds Tasks", !model.folded.contains(.tasks) && outline.numberOfChildren(ofItem: header) > 0)
+            await check("a task New Task… adds unfolds Tasks", !model.folded.contains(.tasks) && !coordinator.snapshot.children(of: .header).isEmpty)
             model.deleteTasks([added.id])
         }
         model.selectSection(nil)
@@ -29,10 +28,10 @@ extension UITest {
         if let parent = require("a parent task", model.addTask(status: .todo, title: "Parent of one")), let child = require("its only child", model.addSubtask(to: parent.id, title: "Only child")) {
             await endUndoGroup(model)
             await ui.settle(0.5)
-            let had = outline.isExpandable(coordinator.node(.task(parent.id)))
+            let had = ui.taskCell(parent.id)?.expandable == true
             model.deleteTasks([child.id])
             await endUndoGroup(model)
-            await check("a task whose last subtask is deleted loses its chevron", had && !outline.isExpandable(coordinator.node(.task(parent.id))) && coordinator.snapshot.foldable.contains(parent.id) == false)
+            await check("a task whose last subtask is deleted loses its chevron", had && ui.taskCell(parent.id)?.expandable == false && coordinator.snapshot.foldable.contains(parent.id) == false)
             model.deleteTasks([parent.id])
             await endUndoGroup(model)
         }

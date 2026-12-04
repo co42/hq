@@ -26,7 +26,7 @@ import Testing
                     if let checked = item.checked { checks.append(checked) }
                     walk(item.blocks)
                 }
-            case .quote(let inner): walk(inner)
+            case .quote(let inner), .callout(_, _, _, let inner): walk(inner)
             default: break
             }
         }
@@ -99,6 +99,9 @@ private func outline(_ blocks: [MarkdownBlock]) -> [String] {
         case .table(let alignments, let rows):
             ["table \(alignments.map { "\($0)" }.joined(separator: " "))"] + rows.map { "  " + $0.map { String($0.characters) }.joined(separator: " | ") }
         case .rule: ["rule"]
+        case .image(let url, let alt): ["image \(url.absoluteString) \(alt)"]
+        case .embed(let note): ["embed \(note)"]
+        case .callout(let kind, let title, let fold, let inner): ["callout \(kind) \(fold.isEmpty ? "=" : fold) \(title)"] + outline(inner).map { "  " + $0 }
         }
     }
 }
@@ -114,6 +117,16 @@ private func outline(_ blocks: [MarkdownBlock]) -> [String] {
     ("- a\n  1. b", ["ul", "  p a", "  ol 1", "    p b"]),
     ("> one\n>\n> > two", ["quote", "  p one", "  quote", "    p two"]),
     ("| A | B | C |\n|:--|:-:|--:|\n| 1 | 2 | 3 |\n| 4 |", ["table leading center trailing", "  A | B | C", "  1 | 2 | 3", "  4 |  | "]),
+    // Obsidian's callouts, an image alone and an embedded note (T-368 item 7).
+    ("> [!warning]- Before the release\n> Ship after the canary.\n>\n> - one", ["callout warning - Before the release", "  p Ship after the canary.", "  ul", "    p one"]),
+    ("> [!tip]\n> ![A chart](https://example.com/chart.png)", ["callout tip = ", "  image https://example.com/chart.png A chart"]),
+    ("> [!note]+ Nested\n> > [!info] Inside", ["callout note + Nested", "  callout info = Inside"]),
+    ("> [!not a kind] words", ["quote", "  p [!not a kind] words"]),
+    ("![A chart](https://example.com/chart.png)", ["image https://example.com/chart.png A chart"]),
+    ("![[diagram.png]]", ["image hq-note:diagram.png diagram.png"]),
+    ("![[Retry budget plan]]", ["embed Retry budget plan"]),
+    ("See ![[Retry budget plan]]", ["p See Retry budget plan"]),
+    ("- ![A chart](https://example.com/chart.png)", ["ul", "  image https://example.com/chart.png A chart"]),
 ] as [(String, [String])])
 func markdownBlocks(_ text: String, _ expected: [String]) {
     #expect(outline(Markdown.blocks(text)) == expected)
@@ -125,6 +138,8 @@ func markdownBlocks(_ text: String, _ expected: [String]) {
     ("- [ ] Ship [it](https://x.y) in `cli`", "Ship it in cli"),
     ("2) [x] Done", "Done"),
     ("> __Note__: see [[Plan]]", "Note: see Plan"),
+    // A labeled wiki link reads as its label, as Obsidian shows it (T-1094).
+    ("Next: [[T-12|the story]] and [[Plan]]", "Next: the story and Plan"),
     ("---\ntitle: T\n---", "title: T"),
     ("  \n\n", ""),
 ] as [(String, String)])

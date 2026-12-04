@@ -87,9 +87,7 @@ extension AppModel {
                 try? await Task.sleep(for: .seconds(1))
             }
             let access = await Ghostty.requestAccess()
-            if access == .denied, let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
-                world.open(pane)
-            }
+            if access == .denied { openAutomationSettings() }
             checkSetup()
         }
     }

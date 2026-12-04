@@ -8,8 +8,8 @@ extension SelfTest {
 
     static func cliChecks(_ model: AppModel) async {
         if let add = AgentCommands.all.first(where: { $0.name == "task add" }) {
-            let dashed = try? AgentCLI.parse(["--not-mine: a title"], for: add)
-            let ended = try? AgentCLI.parse(["--project", "HQ", "--", "--backlog"], for: add)
+            let dashed = try? AgentCLI.parse(["--not-mine: a title"], for: add).values
+            let ended = try? AgentCLI.parse(["--project", "HQ", "--", "--backlog"], for: add).values
             let typed = Result { try AgentCLI.parse(["A title", "--type", "bug"], for: add) }
             check("a title may start with --, a bare -- ends the options, and --type is unknown", dashed?["title"] == "--not-mine: a title"
                   && ended?["title"] == "--backlog" && ended?["backlog"] == nil && (try? typed.get()) == nil,

@@ -10,14 +10,17 @@ extension AppModel {
     }
 
     /// Applies an edit to any items of one kind as one Undo step named after it. Undo puts back the fields it changed on
-    /// the items still there, never what a session or Obsidian changed since, nor an item added since.
-    func edit<Item: Editable>(_ list: ReferenceWritableKeyPath<AppModel, [Item]>, _ action: String, _ change: (inout [Item.ID: Item]) -> Void) {
+    /// the items still there, never what a session or Obsidian changed since, nor an item added since. `undoable: false`: a
+    /// repair HQ makes on its own, out of Undo.
+    func edit<Item: Editable>(_ list: ReferenceWritableKeyPath<AppModel, [Item]>, _ action: String, undoable: Bool = true,
+                              _ change: (inout [Item.ID: Item]) -> Void) {
         let items = self[keyPath: list]
         var byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         change(&byID)
         let edit = ItemEdit(items, edited: byID)
         guard !edit.isEmpty else { return }
         self[keyPath: list] = edit.applied(byID, to: items)
+        guard undoable else { return }
         registerUndo(action) { model in model.edit(list, action) { edit.undo(&$0) } }
     }
 

@@ -59,9 +59,9 @@ extension UITest {
             await ui.settle(0.3)
             let kids = coordinator.snapshot.children(of: .header).filter { if case .task = $0 { true } else { false } }
             let nextRow = ui.row(next.id, in: outline)
-            if let index = kids.firstIndex(of: .task(next.id)), let above = outline.cardFrame(ofRow: row()), let below = outline.cardFrame(ofRow: nextRow) {
+            if kids.contains(.task(next.id)), let above = outline.cardFrame(ofRow: row()), let below = outline.cardFrame(ofRow: nextRow) {
                 let probe = FakeDrag(tasks: [id], source: outline, at: outline.convert(NSPoint(x: below.midX, y: below.minY + 2), to: nil))
-                let operation = coordinator.outlineView(outline, validateDrop: probe, proposedItem: coordinator.node(.header), proposedChildIndex: index)
+                let operation = coordinator.validateDrop(probe)
                 let line = outline.cardsView.dropLine
                 await check("over the top edge of the next root card, a line in the gap between them", operation == .move
                             && line.map { $0.minY >= above.maxY - 0.5 && $0.maxY <= below.minY + 0.5 && abs($0.minX - below.minX) < 1 } == true,

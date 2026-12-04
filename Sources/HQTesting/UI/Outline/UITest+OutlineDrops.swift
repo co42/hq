@@ -27,12 +27,12 @@ extension UITest {
         await ui.undo()
         await check("one Undo brings it back", tops(model) == [a, b, c], "\(tops(model))")
         outline.deselectAll(nil)
-        func drop(_ moving: [Int], on item: OutlineNode.Kind?, index: Int) async -> (NSDragOperation, Bool) {
+        func drop(_ moving: [Int], on item: OutlineRow?, index: Int) async -> (NSDragOperation, Bool) {
             let info = FakeDrag(tasks: moving, source: outline)
-            let parent = item.map { coordinator.node($0) }
-            let operation = coordinator.outlineView(outline, validateDrop: info, proposedItem: parent, proposedChildIndex: index)
+            let target = OutlineDrop(parent: item, index: index)
+            let operation = coordinator.validateDrop(info, at: target)
             guard operation == .move else { return (operation, false) }
-            let accepted = coordinator.outlineView(outline, acceptDrop: info, item: parent, childIndex: index)
+            let accepted = coordinator.acceptDrop(info, at: target)
             coordinator.dragEnded()
             await endUndoGroup(model)
             return (operation, accepted)
@@ -42,10 +42,10 @@ extension UITest {
         let orders = model.tasks.map { "\($0.id):\($0.order)" }
         let name = await ui.undo()
         await check("Undo puts it back", tops(model) == [a, b, c], "undid \(name), \(orders) → \(model.tasks.map { "\($0.id):\($0.order)" }) redo \(model.undoManager?.redoActionName ?? "-")")
-        _ = await drop([b], on: .task(a), index: NSOutlineViewDropOnItemIndex)
+        _ = await drop([b], on: .task(a), index: OutlineDrop.onto)
         await check("a drop on a row makes it the last child", tree().children(of: a).last == b)
         await ui.undo()
-        _ = await drop([a], on: .header, index: NSOutlineViewDropOnItemIndex)
+        _ = await drop([a], on: .header, index: OutlineDrop.onto)
         await check("a drop on the list's header goes to its end, with its subtasks", tree().top().last == a && tree().parent(of: a1) == a)
         await ui.undo()
         _ = await drop([d], on: .header, index: 1)
@@ -60,7 +60,7 @@ extension UITest {
         _ = await drop([e], on: .header, index: 1)
         await check("over hidden tasks, a drop lands right before the card under the line", tree().top() == [a, b, e, c, d], "\(tree().top())")
         await ui.undo()
-        let refused = await drop([a], on: .task(a1), index: NSOutlineViewDropOnItemIndex)
+        let refused = await drop([a], on: .task(a1), index: OutlineDrop.onto)
         await check("a drop into its own subtree is refused", refused.0 == [] && tree().parent(of: a) == nil)
         // A drag that ends outside the window leaves no drop target behind.
         coordinator.dragEnded()

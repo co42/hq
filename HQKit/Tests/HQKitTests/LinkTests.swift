@@ -112,9 +112,9 @@ struct Link: Equatable, Sendable, CustomStringConvertible {
                 switch block {
                 case .heading(_, let text), .paragraph(let text): add(text)
                 case .list(_, _, let items): items.forEach { walk($0.blocks) }
-                case .quote(let inner): walk(inner)
+                case .quote(let inner), .callout(_, _, _, let inner): walk(inner)
                 case .table(_, let rows): rows.joined().forEach(add)
-                case .code, .rule: break
+                case .code, .rule, .image, .embed: break
                 }
             }
         }

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The outline: top-level tasks sit at the headers' level, titles edit on one click, and the
 /// keys a row's title field doesn't take go to the coordinator.
-final class TaskOutlineView: NSOutlineView {
+final class TaskOutlineView: NSTableView {
     weak var coordinator: OutlineCoordinator?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -14,7 +14,7 @@ final class TaskOutlineView: NSOutlineView {
 
     /// A task's card, in the outline's coordinates: under the row's gap, its edges from the plan.
     func cardFrame(ofRow row: Int) -> NSRect? {
-        guard let id = (item(atRow: row) as? OutlineNode)?.task, let coordinator else { return nil }
+        guard let id = coordinator?.task(atRow: row), let coordinator else { return nil }
         let rect = rect(ofRow: row)
         let edges = coordinator.plan.card(of: id)
         let top = rect.minY + coordinator.gap(of: id)
@@ -23,7 +23,7 @@ final class TaskOutlineView: NSOutlineView {
 
     /// Where a card's first line sits, from its top.
     func lineTop(ofRow row: Int) -> CGFloat {
-        guard let id = (item(atRow: row) as? OutlineNode)?.task, let coordinator else { return 0 }
+        guard let id = coordinator?.task(atRow: row), let coordinator else { return 0 }
         return TaskCell.lineTop(coordinator.size(of: id))
     }
 
@@ -54,7 +54,7 @@ final class TaskOutlineView: NSOutlineView {
     /// Headers, the filter bar and empty lines span the row, flush with the page.
     override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {
         let frame = super.frameOfCell(atColumn: column, row: row)
-        guard let node = item(atRow: row) as? OutlineNode else { return frame }
+        guard let node = coordinator?.snapshot.row(at: row) else { return frame }
         if node.spans { return NSRect(x: 0, y: frame.minY, width: bounds.width, height: frame.height) }
         guard let card = cardFrame(ofRow: row) else {
             // The new task's card: its plus where a top-level task's glyph sits, its field where the title does.
@@ -142,7 +142,7 @@ final class TaskOutlineView: NSOutlineView {
                 Self.staleRowLogged = true
                 return
             }
-            let task = (item(atRow: row) as? OutlineNode)?.task
+            let task = coordinator?.task(atRow: row)
             let alpha: CGFloat = task.map { lit?.contains($0) == false } == true ? Motion.dimmedOpacity : 1
             if rowView.alphaValue != alpha {
                 NSAnimationContext.runAnimationGroup { context in
@@ -186,9 +186,10 @@ final class TaskOutlineView: NSOutlineView {
 
     /// The last row under a task's: its open subtasks', at any depth.
     func lastRow(under row: Int) -> Int {
-        let level = level(forRow: row)
+        guard let coordinator else { return row }
+        let depth = coordinator.depth(ofRow: row)
         var last = row
-        while last + 1 < numberOfRows, self.level(forRow: last + 1) > level { last += 1 }
+        while last + 1 < numberOfRows, coordinator.depth(ofRow: last + 1) > depth { last += 1 }
         return last
     }
 
@@ -201,7 +202,7 @@ final class TaskOutlineView: NSOutlineView {
         var trays: [CardShape] = []
         var cards: [CardShape] = []
         for row in 0..<numberOfRows {
-            guard let id = (item(atRow: row) as? OutlineNode)?.task, let card = cardFrame(ofRow: row) else { continue }
+            guard let id = coordinator.task(atRow: row), let card = cardFrame(ofRow: row) else { continue }
             // A selected card's accent ring, thinner on the ones the focus isn't on among several (T-708); no edge for a
             // state: blocked shows in its glyph (T-1005), doing in its own (2026-11-10).
             let ring: CardShape.Ring? = dropOnto == id ? .drop : selected.contains(row) && keyboard ? (selected.count > 1 && coordinator.focus != id ? .kept : .selected) : nil
@@ -215,7 +216,7 @@ final class TaskOutlineView: NSOutlineView {
                 // Under its last row, the trays that close there inside it, then its own padding; a folded story's ends with its header.
                 let last = lastRow(under: row)
                 var bottom = rect(ofRow: last).maxY + (last == row ? 0 : pad)
-                var inner = (item(atRow: last) as? OutlineNode)?.task.flatMap(coordinator.model.taskTree.parent(of:))
+                var inner = coordinator.task(atRow: last).flatMap(coordinator.model.taskTree.parent(of:))
                 while let block = inner, block != id {
                     if coordinator.plan.blocks.contains(block) { bottom += coordinator.plan.depth[block] == 0 ? Metric.storyTrayPadding : Metric.trayPadding }
                     inner = coordinator.model.taskTree.parent(of: block)
@@ -233,9 +234,6 @@ final class TaskOutlineView: NSOutlineView {
         }
         return trays + cards
     }
-
-    /// No AppKit disclosure: a task with subtasks stays open, its card's chevron folds it to the subtasks that matter.
-    override func frameOfOutlineCell(atRow row: Int) -> NSRect { .zero }
 
     /// While a task is dragged over the rows: the card it would drop onto, ringed; the cards hold still (2026-11-10).
     var dropOnto: Int? { didSet { if dropOnto != oldValue { placeCards() } } }

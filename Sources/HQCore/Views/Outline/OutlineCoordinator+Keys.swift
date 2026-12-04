@@ -5,8 +5,8 @@ import SwiftUI
 extension OutlineCoordinator {
     // MARK: Clicks and keys
 
-    @objc func doubleClicked(_ sender: NSOutlineView) {
-        guard let id = (sender.item(atRow: sender.clickedRow) as? OutlineNode)?.task else { return }
+    @objc func doubleClicked(_ sender: NSTableView) {
+        guard let id = task(atRow: sender.clickedRow) else { return }
         model.open(.task(id), push: root != nil)
     }
 
@@ -145,9 +145,9 @@ extension OutlineCoordinator {
     }
 
     func menu(forRow row: Int) -> NSMenu? {
-        guard let outline, row >= 0, let id = (outline.item(atRow: row) as? OutlineNode)?.task else { return nil }
+        guard let outline, row >= 0, let id = task(atRow: row) else { return nil }
         if !outline.selectedRowIndexes.contains(row) { outline.selectRowIndexes([row], byExtendingSelection: false) }
-        let selected = outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? OutlineNode)?.task }
+        let selected = outline.selectedRowIndexes.compactMap { task(atRow: $0) }
         return NSHostingMenu(rootView: TaskMenu(ids: selected.count > 1 ? selected : [id]).environment(model))
     }
 }

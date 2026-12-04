@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: Coordinator
 
-final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate {
+final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
     static let facesColumn = NSUserInterfaceItemIdentifier("faces")
     static let mainColumn = NSUserInterfaceItemIdentifier("main")
 
@@ -82,9 +82,8 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         }
         return linked ? lit : nil
     }
-    var nodes: [OutlineNode.Kind: OutlineNode] = [:]
     /// Headers, the filter bar and empty lines: kept, so scrolling back to them doesn't rebuild their SwiftUI views.
-    var hostCells: [OutlineNode.Kind: HostCell] = [:]
+    var hostCells: [OutlineRow: HostCell] = [:]
     /// Description heights by task, for the current width and text.
     var heights: [Int: (key: Int, height: CGFloat)] = [:]
     var remeasure = false
@@ -151,7 +150,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     /// A picker in a popover under a task's title, its row selected and brought into view.
     private func showPicker(_ id: Int, _ content: @escaping (NSPopover) -> AnyView) {
         guard let outline else { return }
-        let row = outline.row(forItem: node(.task(id)))
+        let row = self.row(of: id)
         guard row >= 0 else { return }
         outline.selectRowIndexes([row], byExtendingSelection: false)
         // The page scrolls, not the outline: the row comes into view clear of the toolbar, or the popover has nothing to show under.
@@ -159,7 +158,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         // Shown once the page has laid the row out where it scrolled, under the row the task has then.
         DispatchQueue.main.async { [weak self] in
             guard let self, let outline = self.outline else { return }
-            let row = outline.row(forItem: self.node(.task(id)))
+            let row = self.row(of: id)
             guard row >= 0 else { return }
             let popover = NSPopover()
             popover.behavior = .transient
@@ -172,15 +171,6 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         }
     }
 
-    func node(_ kind: OutlineNode.Kind) -> OutlineNode {
-        if let node = nodes[kind] { return node }
-        let node = OutlineNode(kind)
-        nodes[kind] = node
-        return node
-    }
-
-    func kind(_ item: Any?) -> OutlineNode.Kind? { (item as? OutlineNode)?.kind }
-
     /// SwiftUI's updates in this turn of the main loop, during the window's layout: past a few, the layout feeds itself, and
     /// AppKit throws once it passes the window's view count (T-971).
     var updates = 0
@@ -189,21 +179,20 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     var focus: Int?
     /// A selection X changes: the focus stays where it is.
     var holdingFocus = false
-    /// Folding a task whose subtask is selected selects the task.
-    var foldingSelection = false
     var dragged: [Int] = []
     /// The card the last dragged task over the middle of was proposed onto, for the UI test.
     var proposedOnto: Int?
     /// A drop moved rows: the next update puts them in place without animating the move.
     var landing = false
-    /// AppKit changes the rows now: a row view going out may still fade.
+    /// AppKit changes the rows now: the selection it notes meanwhile is noted once the change is done.
     var changingRows = false
+    var selectionChangedMidChange = false
     /// The model's count of key moves this outline has laid out; this refresh's change landed at once (a drop, a key move).
     var keyMovesSeen = 0
     var landedAtOnce = false
     /// This refresh moved rows with motion: its heights slide with them.
     var rowsMove = false
     /// Where the last move between cards was proposed: its parent and index.
-    var proposedBetween: (item: Any?, index: Int)?
+    var proposedBetween: OutlineDrop?
     var dragWatch: Task<Void, Never>?
 }

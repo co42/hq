@@ -34,18 +34,8 @@ nonisolated enum AgentArchive {
 }
 
 extension AgentCommands {
-    /// No live task by that key: an archived one says so, with the way back.
-    static func missing(_ ref: String) -> AgentError {
-        if let id = TaskItem.key(ref), ArchiveStore.shared.isArchived(id) {
-            return AgentError.invalid("T-\(id) is archived: hq task unarchive T-\(id) first")
-        }
-        return AgentError.notFound("no task \(ref). Run `hq ls tasks`")
-    }
-
     static func archiveCommand(_ args: Args, _ model: AppModel) throws -> Any {
-        let ref = try args.required("task")
-        guard let task = model.task(TaskItem.key(ref)) else { throw missing(ref) }
-        try own(task, args, model)
+        let task = try ownTask(args, model)
         if let parent = model.taskTree.ancestors(of: task.id).last {
             throw AgentError.usage("\(task.key) is a subtask: a story goes to the Archive whole, hq task archive T-\(parent)")
         }
@@ -67,10 +57,8 @@ extension AgentCommands {
         guard entry.root == id else {
             throw AgentError.usage("T-\(id) is under T-\(entry.root): a story comes back whole, hq task unarchive T-\(entry.root)")
         }
-        if let session = args.string(sessionArg), model.session(session) != nil, try args.bool("not-mine") != true, !note.sessions.contains(session) {
-            throw AgentError.notMine("T-\(id) is “\(note.title)”, a task this session isn't on. Check the key (`hq ls tasks --archived`); "
-                + "if it's the one the user means, run again with --not-mine")
-        }
+        try owns({ note.sessions.contains($0) }, "T-\(id) is yours", refusal: "T-\(id) is “\(note.title)”, a task this session isn't on. "
+                 + "Check the key (`hq ls tasks --archived`); if it's the one the user means, run again with --not-mine", args, model)
         model.unarchive(id)
         var result: JSONObject = ["id": "T-\(id)", "title": note.title, "status": note.status.rawValue, "tags": note.tags]
         if let project = note.project { result["project"] = project }

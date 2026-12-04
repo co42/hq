@@ -198,29 +198,9 @@ extension AgentCommands {
 
     /// The description `task edit` writes, or nil; all of it is refused when it changed since this session read it.
     private static func newBody(of task: TaskItem, _ args: Args, _ model: AppModel) throws -> String? {
-        let body = args.string("body"), section = args.string("section"), old = args.string("replace")
-        guard section == nil || old == nil else { throw AgentError.usage("--section or --replace: one at a time") }
-        let clear = try args.bool("clear") == true
-        if clear {
-            guard body == nil, old == nil else { throw AgentError.usage("--clear empties: leave out --body and --replace") }
-            if let section { return try PartialEdit.removing(section, from: task.body, what: "\(task.key)'s description") }
-        }
-        if let section {
-            guard let body else { throw AgentError.usage("--section \(section) needs --body: the section's new text (- reads stdin)") }
-            return try PartialEdit.section(section, in: task.body, with: body).trimmingCharacters(in: .newlines)
-        }
-        if let old {
-            guard body == nil else { throw AgentError.usage("--replace changes one text and --body all of it: one at a time") }
-            guard let new = args.string("with") else { throw AgentError.usage("--replace needs --with: what it becomes (\"\" removes it)") }
-            return try PartialEdit.replace(old, with: new, in: task.body, what: "\(task.key)'s description").trimmingCharacters(in: .newlines)
-        }
-        guard args.string("with") == nil else { throw AgentError.usage("--with goes with --replace \"the text to change\"") }
-        guard let body = clear ? "" : body else { return nil }
-        let new = body.trimmingCharacters(in: .newlines)
-        guard clear || !new.trimmingCharacters(in: .whitespaces).isEmpty else {
-            throw AgentError.usage("--body is empty: give the description (- reads stdin), or empty it on purpose with --clear")
-        }
-        if digest(new) != digest(task.body), try args.bool("force") != true, let session = args.string(sessionArg),
+        let request = try args.partialEdit()
+        guard let new = try request.apply(to: task.body, what: "\(task.key)'s description")?.trimmingCharacters(in: .newlines) else { return nil }
+        if request.isWhole, digest(new) != digest(task.body), try args.bool("force") != true, let session = args.string(sessionArg),
            let seen = reads[session]?[task.id], seen != digest(task.body) {
             throw AgentError.stale("\(task.key)'s description changed since this session read it: the user or another session edited it. "
                 + "Read it again (hq task show \(task.key) --body) and make your change on that text, or change one part with --section or --replace. "
@@ -280,12 +260,9 @@ extension AgentCommands {
         let (body, brief, deep) = (try args.bool("body") == true, try args.bool("brief") == true, try args.bool("deep") == true)
         let view: String? = body ? "body" : brief ? "brief" : deep ? "deep" : nil
         let shown = try refs.map { ref -> JSONObject in
-            guard let task = model.task(TaskItem.key(ref)) else {
-                // An archived task shows from the Archive, read only (T-471).
-                if let id = TaskItem.key(ref), let archived = archivedShow(id, view: view) { return archived }
-                throw missing(ref)
-            }
-            return show(task, view: view, args, model)
+            // An archived task shows from the Archive, read only (T-471).
+            if model.task(TaskItem.key(ref)) == nil, let id = TaskItem.key(ref), let archived = archivedShow(id, view: view) { return archived }
+            return show(try task(ref, model), view: view, args, model)
         }
         if shown.count == 1 { return shown[0] }
         return ["shown": shown] as JSONObject
@@ -296,18 +273,18 @@ extension AgentCommands {
             if case .status(let status) = model.titleWord(word) { status } else { nil }
         }.last
         let status = try args.string("status").map { raw in
+            try refuseReview(raw, args)
             guard let status = TaskStatus(parsing: raw) else { throw AgentError.usage("no status \"\(raw)\". Statuses: backlog, todo, doing, done") }
             return status
         } ?? titled ?? .todo
         // Every link resolves before the task exists: a wrong one creates nothing.
         let routes = try args.string("link").map { try links($0, model) } ?? []
-        let session = model.session(args.string(sessionArg))
+        let session = args.caller(model)
         let tree = model.taskTree
         let placed: (TaskTree.Placement, changes: [Int: TaskTree.Placement])?
         var project = args.string("project")
-        if let ref = args.string("parent") {
-            guard let parent = model.task(TaskItem.key(ref)) else { throw missing(ref) }
-            try own(parent, args, model)
+        if args.string("parent") != nil {
+            let parent = try ownTask(args, model, "parent")
             placed = tree.placeNew(in: .task(parent.id))
             // As in HQ: a subtask is written in the project in effect there.
             project = project ?? model.project(ofTask: parent.id)
@@ -327,10 +304,7 @@ extension AgentCommands {
 
     static func moveCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let raw = args.string("status")?.lowercased()
-        if raw == "review" {
-            throw AgentError.usage("there is no review status. Keep the task doing and tell the user what to check: "
-                                   + "hq ping \"PR #418 is ready to merge\" --task \(args.string("task") ?? "T-12")")
-        }
+        try raw.map { try refuseReview($0, args) }
         let task = try ownTask(args, model)
         let status = try raw.map { raw in
             guard let status = TaskStatus(rawValue: raw) else { throw AgentError.usage("no status \"\(raw)\". Statuses: backlog, todo, doing, done") }
@@ -358,6 +332,13 @@ extension AgentCommands {
         return result
     }
 
+    /// `review`, a status HQ doesn't have: the session keeps the task doing and pings.
+    private static func refuseReview(_ raw: String, _ args: Args) throws {
+        guard raw.trimmingCharacters(in: .whitespaces).lowercased() == "review" else { return }
+        throw AgentError.usage("there is no review status. Keep the task doing and tell the user what to check: "
+                               + "hq ping \"PR #418 is ready to merge\" --task \(args.string("task") ?? args.string("parent") ?? "T-12")")
+    }
+
     /// `--before`, `--after`, `--first`, `--last`: where `task move` drops the task. Beside another task, it goes into that task's list.
     private static func placement(of task: TaskItem, _ args: Args, _ model: AppModel) throws -> (container: TaskTree.Container, index: Int)? {
         let tree = model.taskTree
@@ -370,10 +351,8 @@ extension AgentCommands {
         case "first": return (own, 0)
         case "last": return (own, tree.children(of: own).count)
         default:
-            let ref = try args.required(name)
-            guard let other = model.task(TaskItem.key(ref)), let container = tree.container(of: other.id), let index = tree.index(of: other.id) else {
-                throw missing(ref)
-            }
+            let other = try args.task(model, name)
+            guard let container = tree.container(of: other.id), let index = tree.index(of: other.id) else { throw AgentError.notFound("\(other.key) has no place in the list") }
             guard other.id != task.id else { throw AgentError.usage("\(task.key) can't go \(name) itself") }
             guard tree.canMove([task.id], to: container) else {
                 throw AgentError.usage("\(other.key) is under \(task.key): it can't go into its own subtasks")

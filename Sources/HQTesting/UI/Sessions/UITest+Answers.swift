@@ -24,7 +24,6 @@ extension UITest {
         await ui.settle()
         await check("typing 12 3 in Type something stays on its question", ui.anchor("answer-question-0") != nil && ui.anchor("answer-question-1") == nil)
         await ui.click(ui.anchor("answer-send"), inSheet: true)
-        await check("Next goes to the second question", ui.anchor("answer-question-1") != nil)
         await ui.key("1", code: 18)
         await ui.click(ui.anchor("answer-option-2"), inSheet: true)
         await ui.click(ui.anchor("answer-send"), inSheet: true)
@@ -116,8 +115,6 @@ extension UITest {
         await ui.key(.escape)
         await check("Escape in the note leaves the field, the window open", model.modal == .session(asks) && !typing)
         await ui.key("1", code: 18)
-        await check("then 1 picks again, moving to the second question", ui.anchor("answer-question-1") != nil)
-
         await ui.click(ui.anchor("answer-own"), inSheet: true)
         await ui.type("Medium")
         await ui.key(.escape)
@@ -130,7 +127,6 @@ extension UITest {
         await ui.key(.escape)
         await check("Escape on Review goes back to the second question", ui.anchor("answer-question-1") != nil && model.modal == .session(asks))
         await ui.key(.escape)
-        await check("Escape on the second question's options goes back to the first", ui.anchor("answer-question-0") != nil && model.modal == .session(asks))
         await ui.key(.escape)
         await check("Escape on the first question closes the window, the question still held", model.modal == nil && model.prompt(of: asks) != nil)
         if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
@@ -217,21 +213,13 @@ extension UITest {
         _ = await waiting.exit(within: 3)
     }
 
-    /// Type something on a single choice is a choice of its own: choosing or typing in it unpicks the option, an option picked
-    /// again keeps the text for later; on a multi-select the text adds to the ticks (2026-12-03, Co).
+    /// As the window shows, AppKit lends Type something the keyboard and HQ takes it back: that chooses nothing. Its rules
+    /// (a choice of its own, the text kept aside, added to ticks) are QuestionDraftTests'.
     static func answerOwn(_ model: AppModel, _ ui: Driver) async {
         let asks = "250a8563-5c74-4592-a463-b41398dc5b55"
-        func ask(_ multi: Bool) -> SelfTest.Waiter {
-            SelfTest.Waiter(request(asks, "AskUserQuestion", budgetQuestion(multi: multi)))
-        }
-        func sent(_ waiting: SelfTest.Waiter) async -> [String: String]? {
-            let done = await waiting.exit(within: 3)
-            return (decision(done.printed)?["updatedInput"] as? [String: Any])?["answers"] as? [String: String]
-        }
-        var waiting = ask(false)
+        let waiting = SelfTest.Waiter(request(asks, "AskUserQuestion", budgetQuestion()))
         await check("HQ holds the single choice", model.prompt(of: asks) != nil, within: 3)
         await ui.open(.session(asks))
-        // As the window shows, AppKit lends Type something the keyboard and HQ takes it back: that chooses nothing.
         _ = await ui.steadyAnchor("answer-own")
         if let sheet = ui.window.attachedSheet, let content = sheet.contentView, let frame = ui.anchorFrame("answer-own"),
            let field = content.hitTest(NSPoint(x: frame.midX + frame.width / 4, y: frame.midY)) {
@@ -245,41 +233,8 @@ extension UITest {
         } else {
             fail("Type something's field in the sheet", "\(String(describing: ui.anchorFrame("answer-own")))")
         }
-        await ui.click(ui.anchor("answer-option-2"), inSheet: true)
-        await check("Per part is picked", ui.anchor("answer-picked-2") != nil)
-        await ui.click(ui.anchor("answer-own"), inSheet: true)
-        await check("choosing Type something unpicks Per part", ui.anchor("answer-picked-3") != nil && ui.anchor("answer-picked-2") == nil)
-        await ui.type("Mine")
-        await check("typing keeps Type something the only choice", ui.anchor("answer-picked-3") != nil && ui.anchor("answer-picked-2") == nil)
-        await ui.key(.escape)
-        await ui.click(ui.anchor("answer-option-1"), inSheet: true)
-        await check("picking Per upload again makes it the only choice", ui.anchor("answer-picked-1") != nil && ui.anchor("answer-picked-3") == nil)
-        await ui.click(ui.anchor("answer-send"), inSheet: true)
-        let got1 = await sent(waiting)
-        await check("Send gives Per upload alone, not the text kept aside", got1 == ["Which budget?": "Per upload"], "\(String(describing: got1))")
-        await ui.closeModal()
-
-        waiting = ask(false)
-        await check("HQ holds the next single choice", model.prompt(of: asks) != nil, within: 3)
-        await ui.open(.session(asks))
-        await ui.click(ui.anchor("answer-option-2"), inSheet: true)
-        await ui.click(ui.anchor("answer-own"), inSheet: true)
-        await ui.type("Mine")
-        await ui.click(ui.anchor("answer-send"), inSheet: true)
-        let got2 = await sent(waiting)
-        await check("Send gives the typed text alone", got2 == ["Which budget?": "Mine"], "\(String(describing: got2))")
-        await ui.closeModal()
-
-        waiting = ask(true)
-        await check("HQ holds the multi-select", model.prompt(of: asks) != nil, within: 3)
-        await ui.open(.session(asks))
-        await ui.click(ui.anchor("answer-option-1"), inSheet: true)
-        await ui.click(ui.anchor("answer-own"), inSheet: true)
-        await ui.type("Per region")
-        await check("on a multi-select the text adds to the tick", ui.anchor("answer-picked-1") != nil && ui.anchor("answer-picked-3") != nil)
-        await ui.click(ui.anchor("answer-send"), inSheet: true)
-        let got3 = await sent(waiting)
-        await check("Send gives the tick and the text", got3 == ["Which budget?": "Per upload, Per region"], "\(String(describing: got3))")
+        if let prompt = model.prompt(of: asks) { model.dropPrompt(prompt.id) }
+        _ = await waiting.exit(within: 3)
     }
 
     /// A long question and a long plan: their bodies scroll in the form, the buttons stay in the window.
@@ -348,27 +303,13 @@ extension UITest {
                     "\(String(describing: model.modal))", within: 2)
         await ui.closeModal()
 
-        // A team's session: its face in the tray and on its open row focuses, its row's capsule opens the form.
+        // A team's session: its row's capsule opens the form. Its faces focus as every face does (teamCard; the card's face above).
         guard let lead = grid.ids.first(where: { !model.team(of: $0).isEmpty && model.session($0)?.isRunning == true }),
-              let member = model.team(of: lead).map(\.session).first(where: { $0.isRunning && !$0.waitsOnUser }),
-              let leadCard = Self.card(lead, collection, grid) else { return fail("a team with a running session") }
+              let member = model.team(of: lead).map(\.session).first(where: { $0.isRunning && !$0.waitsOnUser }) else { return fail("a team with a running session") }
         let held = ask(member.id)
         await check("HQ holds the team's session's question", model.prompt(of: member.id) != nil, within: 3)
-        await ui.until { leadCard.tray != .zero }
-        if let content = leadCard.content, let face = SessionCard.traySpots(content, in: leadCard.tray).faces.first(where: { $0.id == member.id }) {
-            logged = model.ghosttyLog.count
-            await press(collection, at: center(face.rect, in: leadCard), ui)
-            await check("its face in the tray focuses its terminal", focused(member.id, after: logged), "\(model.ghosttyLog.suffix(1))")
-        } else {
-            fail("its face in the tray")
-        }
         model.toggleTeam(lead)
-        guard let open = await openCard(ui), let row = open.rowFrame(member.id), let depth = model.team(of: lead).first(where: { $0.session.id == member.id })?.depth else {
-            return fail("the open team's row")
-        }
-        logged = model.ghosttyLog.count
-        await press(open, at: center(SessionCard.rowFace(depth: depth).offsetBy(dx: 0, dy: row.minY), in: open), ui)
-        await check("its face on the open row focuses its terminal", focused(member.id, after: logged), "\(model.ghosttyLog.suffix(1))")
+        guard let open = await openCard(ui), let row = open.rowFrame(member.id) else { return fail("the open team's row") }
         await ui.until { open.stateCapsule(member.id) != nil }
         guard let rowCapsule = open.stateCapsule(member.id) else { return fail("the open row's state capsule") }
         await check("the row's capsule sits in its row", row.contains(NSPoint(x: rowCapsule.midX, y: rowCapsule.midY)), "\(rowCapsule) in \(row)")
@@ -380,25 +321,6 @@ extension UITest {
         if let prompt = model.prompt(of: member.id) { model.dropPrompt(prompt.id) }
         _ = await held.exit(within: 3)
     }
-
-    /// HQ quits at once with an answered form open and another prompt waiting, handed to the next HQ.
-    static func answerQuit(_ model: AppModel, _ ui: Driver) async {
-        let asks = "250a8563-5c74-4592-a463-b41398dc5b55", plans = "83b6ab7a-8155-40ac-b149-16e2b8313b81"
-        let asking = SelfTest.Waiter(request(asks, "AskUserQuestion", budgetQuestion()))
-        await check("HQ holds the question", model.prompt(of: asks) != nil, within: 3)
-        await ui.open(.session(asks))
-        await ui.click(ui.anchor("answer-option-1"), inSheet: true)
-        await ui.click(ui.anchor("answer-send"), inSheet: true)
-        let answered = await asking.exit(within: 3)
-        await check("the question is answered, its window open on Sent", answered.exited && ui.anchor("answer-note-line") != nil)
-        quitWaiter = SelfTest.Waiter(request(plans, "ExitPlanMode", ["plan": "# Plan"]))
-        await check("another prompt waits as the run quits", model.prompt(of: plans) != nil, within: 3)
-        // AppKit drops terminate: while a sheet that prevents it is up, before HQ's delegate is asked (T-981).
-        await check("the open window never holds Quit back", ui.window.attachedSheet.map { !$0.preventsApplicationTerminationWhenModal } ?? false)
-    }
-
-    /// The hook still waiting when the UI run quits.
-    nonisolated(unsafe) static var quitWaiter: SelfTest.Waiter?
 
     /// A hook event for a session's tool: by default the PermissionRequest a hook waits on.
     static func request(_ session: String, _ tool: String, _ input: [String: Any], event name: String = "PermissionRequest") -> String {

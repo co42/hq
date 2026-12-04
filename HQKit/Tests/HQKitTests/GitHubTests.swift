@@ -199,3 +199,14 @@ func githubOtherStatusesStayChecks(_ name: String) throws {
     let items: [GitHubItem] = [.pr(1, head: "a", base: "b"), .pr(2, head: "b", base: "a"), .pr(3, head: "c")]
     #expect(GitHubItem.stacks(items).map { $0.map(\.number) } == [[1], [2], [3]])
 }
+
+/// A comment's first line with words: a blank first line reads the next (T-1094).
+@Test(arguments: [
+    ("Looks good", "Looks good"),
+    ("   \nSecond line\nthird", "Second line"),
+    ("\n\n  Indented  \n", "Indented"),
+    ("  \n\t\n", nil),
+] as [(String, String?)])
+func activityFirstLine(_ body: String, _ expected: String?) {
+    #expect(GitHubItem.Activity.firstLine(body) == expected)
+}

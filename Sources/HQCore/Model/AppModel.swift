@@ -68,7 +68,7 @@ final class AppModel {
 
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
     var seen: [SeenKey: Date] = [:] { didSet { storage.save(seen: seen); syncMenuSoon() } }
-    /// The notification center's rows, and what it remembers (`reminders.json`).
+    /// The pings and reminders, and what HQ remembers of them (`reminders.json`).
     var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; applyPings(); storage.reminders.save(noticeStore); syncMenuSoon() } }
     var notices: [Notice] {
         get { noticeStore.notices }
@@ -83,12 +83,10 @@ final class AppModel {
     var reminderAbout: ModalRoute?
     /// How often HQ asked GitHub to poll soon, for the self-test.
     @ObservationIgnored var githubAsks = 0
-    /// The center's reminder form is open.
 
     // MARK: The page
 
     var search = ""
-    /// The Backlog's disclosure, remembered.
     /// Tasks' Backlog toggle: backlog tasks show, in place (2026-11-16, T-471); remembered, off by default.
     var showBacklog = Prefs.showBacklog.value {
         didSet { Prefs.showBacklog.value = showBacklog; syncMenu() }
@@ -111,7 +109,6 @@ final class AppModel {
     var sectionOrder = Prefs.sectionOrder.value {
         didSet { Prefs.sectionOrder.value = sectionOrder; syncMenu() }
     }
-    /// The notification center's Earlier, folded by default as the Backlog is; remembered.
     /// A note's card as wide as the sheet (T-523); remembered, off by default.
     var wideNotes = Prefs.wideNotes.value {
         didSet { Prefs.wideNotes.value = wideNotes }
@@ -191,6 +188,8 @@ final class AppModel {
     var installedClaude: String?
     /// Sessions asked to quit for Restart Session, by their Claude's pid: their terminal gets `claude --resume` once it quits.
     @ObservationIgnored var sessionRestarts: [Int32: (id: String, tty: String)] = [:]
+    /// Names for running sessions away from their prompt, typed as /rename once each reaches it (T-1062).
+    @ObservationIgnored var queuedRenames: [SessionItem.ID: String] = [:]
     @ObservationIgnored var claudeCheckedAt = Date.distantPast
     /// The sessions open when HQ quit whose Claude was gone at launch: Closed Sessions offers to reopen them (T-505).
     var reopenOffer: ReopenOffer?
@@ -495,7 +494,9 @@ final class AppModel {
     /// The tasks each session works on, by tasks' version.
     @ObservationIgnored var sessionTasksCache: (version: Int, tasks: [String: [Int]])?
     /// Each item's project (`projectLookup`): emptied when what it reads changes.
-    @ObservationIgnored var lookupCache: ProjectLookup? { didSet { if lookupCache == nil { shownNoticesCache = nil } } }
+    @ObservationIgnored var lookupCache: ProjectLookup? { didSet { if lookupCache == nil { shownNoticesCache = nil; labelsCache = nil } } }
+    /// The projects' and tags' names (`labelNames`): emptied with the lookup.
+    @ObservationIgnored var labelsCache: LabelNames?
     /// The notifications the project filter shows: emptied with the lookup, the notifications and the filter.
     @ObservationIgnored var shownNoticesCache: [Notice]?
     /// The menus' and the counts' update waits for the end of the main loop's turn (`syncMenu`).
@@ -589,8 +590,6 @@ final class AppModel {
         let next = min(max(index + step, 0), steps.count - 1)
         if steps[next] != zoom { zoom = steps[next] }
     }
-
-    // MARK: Toolbar
 
     // MARK: The modal
 

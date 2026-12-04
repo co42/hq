@@ -73,8 +73,8 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
   - `Model/`: `AppModel`, its store and items, dragging;
   - `Sessions/`: hook events, Ghostty, starting, closing and restarting sessions, roles, answers;
   - `Notes/`: tasks, files, the vault, projects, the archive, notices, reminders;
-  - `GitHub/`, `Slack/`, `Web/` (web views, Mermaid, find), `Agent/` (CLI and socket);
-  - `Views/<Area>/`: `Page` (`CockpitView`), `Outline` (`TaskOutline`, an `NSOutlineView`), `Sessions` (`SessionGrid`, an `NSCollectionView`), `Modal` (`ModalHost`, the sheet and its kinds), `Markdown`, `Settings`, `QuickOpen`, `Archive`, `Shared`;
+  - `GitHub/`, `Slack/`, `Web/` (web views, Mermaid, find: its frames' script in `find.js`, copied into the bundle by build.sh), `Agent/` (CLI and socket);
+  - `Views/<Area>/`: `Page` (`CockpitView`), `Outline` (`TaskOutline`, a flat `NSTableView` whose rows and fold come from the model: `OutlineSnapshot`), `Sessions` (`SessionGrid`, an `NSCollectionView`), `Modal` (`ModalHost`, the sheet and its kinds), `Markdown`, `Settings`, `QuickOpen`, `Archive`, `Shared`;
   - `DesignKit/`: tokens and parts;
   - `Probes/`: where test runs meet the app: `TestRun`'s flags, `LaunchHooks` (filled by `TestHooks.install()` before the app starts), the UI test's anchors, `PerfCount`, the grid probes and the results file;
 - `Sources/HQTesting`: the self-test, the UI test, snapshots, seed data, perf runs and the galleries, by area.
@@ -213,7 +213,7 @@ Plugin `plugin/`, bundled into `HQ.app/Contents/Resources/Plugin` by `build.sh` 
 - **The start text** (SessionStart's stdout, at every source: startup, resume, clear, compact, fork; the hook has no matcher): HQ's lines (it tracks the session, its tasks, the session that started it, which it reports to and messages with SendMessage by its name, how many sessions it started, the skills), then its role's line and text, read from the note at that moment, so an edited role reaches its sessions when they next resume or compact. Claude Code takes 10,000 characters from a hook; past that it hands Claude a file and a 2,000-character preview (checked 2026-11-11). So the whole stays under it: a role's text up to `roleTextLimit` (8,000, where the role editor warns) reaches whole beside HQ's longest lines, and a longer one is cut with a line that says `hq role show` prints it whole. With HQ off, the hook prints nothing: the session starts without them.
 - `bin/hq` runs the linked binary; for `hook` it exits 0 even while the link is missing (a build in progress).
 
-`hq help` is the reference for the CLI: every command with its options, an example and the shape of its `--json` (`hq help --json` lists them all, with the values a param takes and the `hq ls` kinds a filter goes with; `hq help --all` prints every command's help at once).
+`hq help` is the reference for the CLI: every command with its options, an example and the shape of its `--json` (`hq help --json` lists them all, with the values a param takes and the `hq ls` kinds a filter goes with; `hq help --all` prints every command's help at once). The CLI refuses a flag a command doesn't have; the app refuses a command or an argument it doesn't declare, which only a newer `hq` on an older HQ sends: `app_outdated`, exit 4, "Ask the user to restart HQ" (2026-12-04, T-1076).
 
 Every action the UI has on a task, file or artifact has its `hq` command, and every command that changes a task goes through the same check that the session is on it (`--not-mine` otherwise; a needless `--not-mine` is answered "T-12 is yours already" on stderr, so it doesn't become a reflex). `--not-mine` changes the task once: only starting it (`task move T-12 doing`) puts the session on it, as edits alone don't link a session, so the refusal and a `--not-mine` change that left the session off both name that command (2026-12-03, T-992). `hq help --json` is the commands' schema, each with the shape of its result (`output`, the `JSON:` line of `hq help <command>`): `tools/docs-lint.sh` checks the docs, the skills, the help texts and the hook's start text against it.
 
@@ -237,7 +237,6 @@ The cockpit was built in one go from the T-46 plan (2026-11-04). Since then HQ g
 
 - `hq hook` latency with the app binary as CLI. Over ~30 ms → a Foundation-only `hq-hook` target.
 - Ghostty ids across a Ghostty restart; `focus` when Ghostty is on another Space.
-- Gap feedback in a view-based `NSOutlineView` inside SwiftUI's scroll view: `.gap` is on and every drop lands right in the UI test, but the parting rows and the drop highlight need a look with a real drag (synthetic drags don't draw).
 - GitHub's limits over a working day: a poll's few queries every 2 minutes and a change check every 30 s on screen (about 15 s of GitHub's 60 s a minute, 2026-12-01), beside the user's sessions' own `gh` calls.
 
 ## 10. Risks

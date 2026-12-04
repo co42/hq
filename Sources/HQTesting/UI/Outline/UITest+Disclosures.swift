@@ -37,13 +37,6 @@ extension UITest {
         await endUndoGroup(model)
         await ui.settle(0.6)
         await caretCheck("a task's first subtask brings its chevron, on its line", parent.id)
-        // No AppKit disclosure on a row: the card's own chevron folds (2026-11-10).
-        func disclosures() -> [NSView] {
-            (ui.rowView(parent.id)?.subviews ?? []).filter { $0.identifier == NSOutlineView.disclosureButtonIdentifier && !$0.isHidden && !$0.frame.isEmpty }
-        }
-        if require("the parent's row view, on the page", ui.rowView(parent.id)) != nil {
-            await check("no AppKit disclosure on a task's row", disclosures().isEmpty, "\(disclosures().count)")
-        }
         model.indentTasks([parent.id])
         await endUndoGroup(model)
         await ui.settle(0.6)
@@ -63,16 +56,6 @@ extension UITest {
         await endUndoGroup(model)
         await ui.settle(0.6)
         await caretCheck("and out of the backlog too", parent.id)
-        // Shut in the outline while the model has it open: the outline opens it again, its subtask back.
-        let repairs = OutlineCoordinator.repairs
-        AppLog.expected.append("T-\(parent.id) open in the model, shut in the outline")
-        outline.collapseItem(coordinator.node(.task(parent.id)))
-        model.setFold(parent.id, .all)
-        await check("a task open in the model but shut in the outline opens again with its subtasks",
-              OutlineCoordinator.repairs > repairs && outline.isItemExpanded(coordinator.node(.task(parent.id)))
-              && ui.row(child.id) >= 0 && AppLog.expected.isEmpty, "\(OutlineCoordinator.repairs - repairs) repairs")
-        AppLog.expected = []
-        OutlineCoordinator.repairs = repairs
         // ⇧-arrows held down never take a task out of its parent; a press still does.
         coordinator.select(child.id)
         await ui.settle(0.3)

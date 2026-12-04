@@ -21,7 +21,7 @@ extension UITest {
         guard let faces = ui.facesCell(carried.id), let cell = ui.taskCell(carried.id) else { return fail("the row's cells") }
         faces.layoutSubtreeIfNeeded()
         let line = "Task \(carried.key): Carry me"
-        func writer() -> NSPasteboardItem? { coordinator.outlineView(outline, pasteboardWriterForItem: coordinator.node(.task(carried.id))) as? NSPasteboardItem }
+        func writer() -> NSPasteboardItem? { coordinator.tableView(outline, pasteboardWriterForRow: coordinator.row(of: carried.id)) as? NSPasteboardItem }
         // The whole card drags (2026-11-10): no grip, from its title or anywhere on it the task moves, and other apps get its line.
         _ = outline.canDragRows(with: IndexSet(integer: index), at: cell.title.convert(NSPoint(x: cell.title.bounds.midX, y: cell.title.bounds.midY), to: outline))
         let moved = writer()
