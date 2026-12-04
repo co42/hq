@@ -196,20 +196,14 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     var proposedOnto: Int?
     /// A drop moved rows: the next update puts them in place without animating the move.
     var landing = false
-    /// Row changes AppKit still animates: a refresh meanwhile waits for them to land (T-503, T-514).
-    var sliding = 0
-    var refreshAfterSlide = false
-    var landingWatch: Task<Void, Never>?
     /// AppKit changes the rows now: a row view going out may still fade.
     var changingRows = false
     /// The model's count of key moves this outline has laid out; this refresh's change landed at once (a drop, a key move).
     var keyMovesSeen = 0
     var landedAtOnce = false
-    /// This refresh started the rows sliding: its heights slide with them.
-    var slideStarted = false
+    /// This refresh moved rows with motion: its heights slide with them.
+    var rowsMove = false
     /// Where the last move between cards was proposed: its parent and index.
     var proposedBetween: (item: Any?, index: Int)?
-    /// What moved the rows since they last held still, for the log of a landing off their place.
-    var slideChanges: [String] = []
     var dragWatch: Task<Void, Never>?
 }

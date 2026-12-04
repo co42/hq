@@ -5,6 +5,9 @@ import SwiftUI
 extension OutlineCoordinator {
     // MARK: Updates
 
+    /// The window shows on screen: a locked screen or a covered window draws no motion, so its rows take none (T-534).
+    var onScreen: Bool { outline?.window?.occlusionState.contains(.visible) == true }
+
     /// The model changed: structure as a diff with animations, content in place.
     func refresh() { PerfCount.time("outline refresh") { refreshNow() } }
 
@@ -24,12 +27,6 @@ extension OutlineCoordinator {
         // Rows hold still until AppKit ends the drag: it closes the drop gap on the rows it had, after the drop elsewhere
         // and after a refused drag's image slides back, with the button already up (T-353).
         guard dragged.isEmpty else { return holdUntilDragEnds() }
-        // Rows still slide from the last change: AppKit would lose a second change over the first and leave rows off their place
-        // (T-503). The rows take what changed meanwhile when they land.
-        guard sliding == 0 else {
-            refreshAfterSlide = true
-            return noteSlideChange("a change held")
-        }
         // No rows before the outline has its width: they'd be laid out and measured at another.
         guard let outline, !refreshing, width > 0 else { return }
         // Made at another zoom, it's on its way out: its rows hold still in the frame SwiftUI gave them until it goes.
@@ -47,8 +44,10 @@ extension OutlineCoordinator {
         }
 
         let next = OutlineSnapshot.make(model, root: root)
-        slideStarted = false
+        rowsMove = false
         landedAtOnce = false
+        // Where the rows are before the change: they slide from there once it landed (RowMotion).
+        let tops = onScreen && !Motion.still && outline.numberOfRows > 0 && (next != snapshot || remeasure) ? outline.motion.tops() : nil
         replan()
         // The first tasks come in one reload, their stories open: row by row, AppKit would leave them shut.
         if outline.numberOfRows == 0 || (!snapshot.hasTasks && next.hasTasks) {
@@ -93,12 +92,27 @@ extension OutlineCoordinator {
         }
         verifyRows()
         outline.placeCards()
+        if let tops, rowsMove { outline.motion.schedule(from: tops) }
+        outline.verifyAtLayout()
         if root == nil, !model.tasks.isEmpty { LaunchLog.mark("tasks") }
         reportHeight()
     }
 
     /// Reloads that put lost rows back: none in a UI test run.
     static var repairs = 0
+
+    /// Rows found off their place after a change: reloaded, logged with what was off.
+    func putBack(_ broken: [String]) {
+        guard let outline, outline.brokenRows().count > 0 else { return }
+        Self.repairs += 1
+        let selection = captureSelection()
+        outline.reloadData()
+        expandAll()
+        if let selection { restore(selection) }
+        outline.placeCards()
+        let outcome = outline.brokenRows().isEmpty ? "reloaded" : "still off"
+        AppLog.write("outline: rows off their place after a change: \(broken.prefix(2).joined(separator: "; ")); \(outcome)", to: "outline.log")
+    }
 
     /// The outline shows every row of the snapshot: if AppKit lost one of the changes, a reload puts them back, logged.
     private func verifyRows() {
@@ -130,8 +144,8 @@ extension OutlineCoordinator {
         expandAll()
     }
 
-    /// Applies the new snapshot as removals, moves and inserts, so rows animate and the one being
-    /// edited keeps its field editor.
+    /// Applies the new snapshot as removals, moves and inserts, at once: the one being edited keeps its field editor, and
+    /// the rows slide from where they were over their new places (RowMotion, T-954).
     private func apply(_ next: OutlineSnapshot) {
         guard let outline else { return }
         let old = snapshot
@@ -149,43 +163,47 @@ extension OutlineCoordinator {
         let shown = Set(current.values.flatMap { $0 })
         let incoming = Set(next.children.filter { loaded($0.key) }.values.flatMap { $0 })
         let changed = shown.symmetricDifference(incoming).count
-        // A move by keys lands at once, as a drop: no slide for the next press to come over (Co, 2026-11-16, T-514).
+        // A move by keys lands at once, as a drop: the next press finds it there (Co, 2026-11-16, T-514; kept 2026-12-04, T-954).
         let byKeys = model.keyMoves != keyMovesSeen
         keyMovesSeen = model.keyMoves
         landedAtOnce = landing || byKeys
         let still = changed > 24 || landedAtOnce || !onScreen
         landing = false
-        slideStarted = !still && (changed > 0 || old.children != next.children)
-        let effect: NSTableView.AnimationOptions = still ? [] : .effectFade
+        let moved = changed > 0 || old.children != next.children
+        rowsMove = !still && moved
+        // Rows that land at once take no motion from a change before them in this turn.
+        if still, moved { outline.motion.cancel() }
         let selection = captureSelection()
         // Most rows at once (a search keystroke over hundreds of tasks): one reload costs less than each row in turn.
         if changed > 150, editingTitle == nil, model.editingDescription == nil {
+            rowsMove = false
+            outline.motion.cancel()
             outline.reloadData()
             expandAll()
             if let selection { restore(selection) }
             return
         }
+        outline.cardsMove = rowsMove
         changingRows = true
-        Motion.appKit(still: still) { applyRows(old: old, next: next, current: &current, wanted: wanted, effect: effect) }
+        if rowsMove { outline.motion.leave(shown.subtracting(incoming)) }
+        Motion.appKit(still: true) {
+            applyRows(old: old, next: next, current: &current, wanted: wanted)
+            // Folded tasks whose subtasks changed, and tasks that just got subtasks.
+            for id in next.expandable where !outline.isItemExpanded(node(.task(id))) {
+                if old.children[.task(id)] != next.children[.task(id)] { outline.reloadItem(node(.task(id)), reloadChildren: true) }
+            }
+            // Tasks whose last shown subtask went: their disclosure goes.
+            for id in old.expandable.subtracting(next.expandable) where outline.row(forItem: node(.task(id))) >= 0 {
+                outline.reloadItem(node(.task(id)), reloadChildren: true)
+            }
+            expandAll()
+        }
         changingRows = false
-        if slideStarted {
-            noteSlideChange(Self.rowChange(added: incoming.subtracting(shown), gone: shown.subtracting(incoming)))
-            slide()
-        }
-        // Folded tasks whose subtasks changed, and tasks that just got subtasks.
-        for id in next.expandable where !outline.isItemExpanded(node(.task(id))) {
-            if old.children[.task(id)] != next.children[.task(id)] { outline.reloadItem(node(.task(id)), reloadChildren: true) }
-        }
-        // Tasks whose last shown subtask went: their disclosure goes.
-        for id in old.expandable.subtracting(next.expandable) where outline.row(forItem: node(.task(id))) >= 0 {
-            outline.reloadItem(node(.task(id)), reloadChildren: true)
-        }
-        expandAll()
         if let selection { restore(selection) }
     }
 
     private func applyRows(old: OutlineSnapshot, next: OutlineSnapshot, current: inout [OutlineNode.Kind?: [OutlineNode.Kind]],
-                           wanted: Set<OutlineNode.Kind>, effect: NSTableView.AnimationOptions) {
+                           wanted: Set<OutlineNode.Kind>) {
         guard let outline else { return }
         func loaded(_ parent: OutlineNode.Kind?) -> Bool {
             guard let parent else { return true }
@@ -197,7 +215,7 @@ extension OutlineCoordinator {
         for (parent, children) in current {
             let gone = IndexSet(children.indices.filter { !wanted.contains(children[$0]) })
             guard !gone.isEmpty else { continue }
-            outline.removeItems(at: gone, inParent: parent.map(node), withAnimation: effect)
+            outline.removeItems(at: gone, inParent: parent.map(node), withAnimation: [])
             current[parent] = children.enumerated().filter { !gone.contains($0.offset) }.map(\.element)
         }
         // Parents in outline order, each child moved or inserted into place.
@@ -221,14 +239,14 @@ extension OutlineCoordinator {
                     current[source]?.remove(at: from)
                     list.insert(child, at: min(position, list.count))
                 } else {
-                    outline.insertItems(at: IndexSet(integer: position), inParent: parent.map(node), withAnimation: effect)
+                    outline.insertItems(at: IndexSet(integer: position), inParent: parent.map(node), withAnimation: [])
                     list.insert(child, at: min(position, list.count))
                 }
                 current[parent] = list
             }
             // Children moved under a folded task: they leave this parent.
             if list.count > target.count {
-                outline.removeItems(at: IndexSet(integersIn: target.count..<list.count), inParent: parent.map(node), withAnimation: effect)
+                outline.removeItems(at: IndexSet(integersIn: target.count..<list.count), inParent: parent.map(node), withAnimation: [])
                 list.removeLast(list.count - target.count)
             }
             current[parent] = list

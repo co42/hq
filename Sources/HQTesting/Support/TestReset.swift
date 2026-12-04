@@ -75,6 +75,7 @@ enum TestReset {
         for hook in hooks where hook.isRunning { hook.terminate() }
         hooks = []
         AppLog.expected = []
+        TestRun.keyWindow = false
         RecordedWorld.clipboard(nil)
         model.undoManager?.removeAllActions()
         if let scroll = pageScroll(window) {
@@ -106,6 +107,7 @@ enum TestReset {
         if !model.answerNotes.isEmpty { left.append("answerNotes") }
         if hooks.contains(where: \.isRunning) { left.append("a running hook") }
         if !AppLog.expected.isEmpty { left.append("AppLog.expected \(AppLog.expected)") }
+        if TestRun.keyWindow { left.append("TestRun.keyWindow") }
         if model.outlineFocus != nil { left.append("outlineFocus") }
         if !model.folded.isEmpty { left.append("folded \(PageSection.allCases.filter(model.folded.contains).map(\.rawValue).joined(separator: ", "))") }
         if case let down = scrolled(window), down > 0.5 { left.append("the page scrolled \(Int(down)) pt down") }

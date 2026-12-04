@@ -13,8 +13,10 @@ extension UITest {
               let a = ids["A"], let a1 = ids["A1"], let a2 = ids["A2"], let b = ids["B"], let c = ids["C"] else {
             return fail("the outline's tasks")
         }
+        TestRun.keyWindow = true
+        defer { TestRun.keyWindow = false }
         let state = {
-            "selected \(model.selectedTasks) focus \(String(describing: coordinator.focus)) menu \(MenuState.shared.tasks) on \(String(describing: MenuState.shared.task)) responder \(ui.responder)"
+            "selected \(model.selectedTasks) focus \(String(describing: coordinator.focus)) menu \(MenuState.shared.tasks) on \(String(describing: MenuState.shared.task)) responder \(ui.responder) keyboard \(outline.hasKeyboard)"
         }
         /// Every selected card has its ring and nothing more: the full one on the focus or a lone task, the thin one on the
         /// others among several; the focus, unselected, has the hover fill alone (T-708).
@@ -23,8 +25,8 @@ extension UITest {
             outline.enumerateAvailableRowViews { view, row in
                 if let view = view as? OutlineRowView, view.focused, !view.isSelected, let id = (outline.item(atRow: row) as? OutlineNode)?.task { filled.insert(id) }
             }
-            // Rings and the fill show only while the rows have the keyboard in the key window: never in a background run.
-            guard outline.hasKeyboard else { return filled.isEmpty }
+            // Rings and the fill show only while the rows have the keyboard in the key window (`TestRun.keyWindow` in a background run).
+            guard outline.hasKeyboard else { return false }
             let full = Set(outline.cardShapes.filter { $0.ring == .selected }.map(\.key))
             let thin = Set(outline.cardShapes.filter { $0.ring == .kept }.map(\.key))
             let wantFull = selected.filter { selected.count == 1 || $0 == coordinator.focus }

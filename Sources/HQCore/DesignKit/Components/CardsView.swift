@@ -104,7 +104,29 @@ final class CardsView: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// The shapes, each on the layers it had: `animated`, they slide and fade with the rows around them; new ones fade in.
+    /// A card's layer from where it was to its new frame, already set: additive, so a change mid-slide goes on from where it
+    /// shows (T-954).
+    private func slide(_ layer: CALayer, from: CGRect, to: CGRect) {
+        let move = CABasicAnimation(keyPath: "position")
+        move.fromValue = CGPoint(x: from.midX - to.midX, y: from.midY - to.midY)
+        let size = CABasicAnimation(keyPath: "bounds.size")
+        size.fromValue = CGSize(width: from.width - to.width, height: from.height - to.height)
+        let group = CAAnimationGroup()
+        for animation in [move, size] {
+            animation.toValue = animation === move ? CGPoint.zero : CGSize.zero
+            animation.isAdditive = true
+        }
+        group.animations = [move, size]
+        group.duration = Motion.rowsSeconds
+        group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        slides += 1
+        layer.add(group, forKey: "slide-\(slides)")
+    }
+    private var slides = 0
+
+    /// The shapes, each on the layers it had: `animated`, they slide from where they were with the rows around them, new ones
+    /// fade in and gone ones fade out. The layers take their new frames at once; the slide is an additive animation over them,
+    /// so a change mid-slide goes on from where the card shows (T-954).
     func show(_ shapes: [CardShape], animated: Bool = false) {
         let keyed = shapes.enumerated().map { index, shape in shape.key.isEmpty ? "#\(index)" : shape.key }
         guard shapes != self.shapes || Set(keyed) != Set(cards.keys) else { return }
@@ -127,10 +149,12 @@ final class CardsView: NSView {
             let path = CGPath(roundedRect: CGRect(origin: .zero, size: shape.rect.size), cornerWidth: shape.radius, cornerHeight: shape.radius, transform: nil)
             CATransaction.begin()
             // A new card starts where it lands; only its fade shows.
-            if fresh { CATransaction.setDisableActions(true) }
+            CATransaction.setDisableActions(true)
+            let was = card.body.frame
             for (offset, part) in [card.far, card.body].enumerated() {
                 part.zPosition = CGFloat(index * 2 + offset)
                 part.frame = shape.rect
+                if animated, !fresh, !Motion.still, was != shape.rect { slide(part, from: was, to: shape.rect) }
                 part.shadowPath = path
                 part.cornerRadius = shape.radius
                 part.cornerCurve = .continuous
@@ -157,8 +181,20 @@ final class CardsView: NSView {
         }
         let kept = Set(keyed)
         for (key, card) in cards where !kept.contains(key) {
-            card.body.removeFromSuperlayer()
-            card.far.removeFromSuperlayer()
+            if animated, !Motion.still {
+                CATransaction.begin()
+                CATransaction.setAnimationDuration(Motion.appearSeconds)
+                CATransaction.setCompletionBlock { [far = card.far, body = card.body] in
+                    far.removeFromSuperlayer()
+                    body.removeFromSuperlayer()
+                }
+                card.body.opacity = 0
+                card.far.opacity = 0
+                CATransaction.commit()
+            } else {
+                card.body.removeFromSuperlayer()
+                card.far.removeFromSuperlayer()
+            }
             cards[key] = nil
             painted[key] = nil
         }

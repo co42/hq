@@ -44,8 +44,8 @@ extension OutlineCoordinator {
     /// The UI test hears each task AppKit's tracking would drag, instead of a drag.
     static var dragHeard: ((Int) -> Void)?
 
-    /// A change, a slide or a drag holds the row views AppKit no longer tracks: they go once it ends.
-    var holdsRowViews: Bool { changingRows || sliding > 0 || landingWatch != nil || !dragged.isEmpty }
+    /// A change or a drag holds the row views AppKit no longer tracks: they go once it ends.
+    var holdsRowViews: Bool { changingRows || !dragged.isEmpty }
 
     func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
         let outline = outlineView as? TaskOutlineView
