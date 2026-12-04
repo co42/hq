@@ -59,6 +59,7 @@ extension UITest {
         if let prFind = require("the PR page's find bar", model.pageFind) {
             await revealsMatches(ui, prFind, page: gitHubLikePage, kind: "a PR's page, its blocks drawn as they near", underHeader: true)
             await supersedesReveal(ui, prFind)
+            await flashWaitsForDraw(ui, prFind)
             await leavesNoOldMarks(ui, prFind)
         }
         await ui.key(.escape)
@@ -185,6 +186,34 @@ extension UITest {
         await check("⇧Return while Return's match comes into view: the first match shows, the far one never arrives",
                     running && find.index == 1 && shows() && searcher.reveals == arrived + 1,
                     "\(find.status), reveal running \(running), \(searcher.reveals - arrived) arrived after ⇧Return, match at \(String(describing: searcher.revealed))")
+    }
+
+    /// A mark removed while the page draws nothing keeps the page's repaint until WebKit has drawn it, then lets it go
+    /// (T-1070): a clock can't tell when WebKit draws.
+    private static func flashWaitsForDraw(_ ui: Driver, _ find: PageFind) async {
+        guard let searcher = find.web, let web = searcher.web else { return fail("the repaint: a web page") }
+        let name = "a mark removed while the page draws nothing repaints the page once it draws (T-1070)"
+        guard !UITest.skipHidden(name) else { return }
+        web.loadHTMLString(markedPage, baseURL: nil)
+        await ui.until(5) { !web.isLoading }
+        find.query = ""
+        await ui.type("cloud")
+        await find.finished()
+        let marked = await searcher.marks().all
+        web.isHidden = true
+        defer { web.isHidden = false }
+        await ui.type("s")
+        await find.finished()
+        // Past the second WebKit aligns a hidden page's timers to.
+        await ui.wait(1.5)
+        let held = await searcher.flashing()
+        web.isHidden = false
+        guard !UITest.skipHidden(name) else { return }
+        var cleared = false
+        await check(name, "\(marked) marked, the repaint held while hidden \(held), gone once shown \(cleared)") {
+            cleared = await !searcher.flashing()
+            return marked > 0 && held && cleared
+        }
     }
 
     /// Words typed letter by letter, Return between them, leave no mark of the words before painted (T-994): what shows
