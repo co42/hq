@@ -24,7 +24,14 @@ extension UITest {
             await ui.settle(0.3)
             for nudge in [0.1, 0.3] as [CGFloat] {
                 if let editor = await editRow(model, ui, longer.id, at: .zero, nudge: nudge), let box = editor.enclosingScrollView {
-                    wrong += fits(editor, box, "zoom \(zoom), page \(nudge) pt off")
+                    let off = fits(editor, box, "zoom \(zoom), page \(nudge) pt off")
+                    // Late or stuck: whether the box comes to hold its text on its own.
+                    if !off.isEmpty {
+                        let start = Date.now
+                        await ui.until(5) { fits(editor, box, "").isEmpty }
+                        let late = Date.now.timeIntervalSince(start)
+                        wrong += off + [fits(editor, box, "").isEmpty ? String(format: "it fit %.1f s later", late) : "still off 5 s later: \(fits(editor, box, "").joined(separator: ", "))"]
+                    }
                 } else {
                     wrong.append("zoom \(zoom): no editor, \(ui.responder)")
                 }
