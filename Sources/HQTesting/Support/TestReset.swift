@@ -67,8 +67,7 @@ enum TestReset {
         for hook in hooks where hook.isRunning { hook.terminate() }
         hooks = []
         AppLog.expected = []
-        SlackClipboard.testText = nil
-        SlackClipboard.testChange += 1
+        RecordedWorld.clipboard(nil)
         model.undoManager?.removeAllActions()
         if let scroll = pageScroll(window) {
             scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))

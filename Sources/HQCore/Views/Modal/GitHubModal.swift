@@ -45,7 +45,7 @@ struct GitHubModal: View {
             Divider()
             // At the review or comment a notification told of, else the PR (T-328).
             if let url = URL(string: model.githubPage.flatMap { $0.pr == item.url ? $0.page : nil } ?? item.url) {
-                GitHubWebView(url: url, standIn: Self.standIn(item), state: $load, reloads: model.artifactReloads, find: find.web, onSubmit: { model.pollGitHubSoon() })
+                GitHubWebView(url: url, standIn: model.world.githubPage?(item), state: $load, reloads: model.artifactReloads, find: find.web, onSubmit: { model.pollGitHubSoon() })
                     .overlay { overlay(url) }
                     .reportsLoading(load, page: item.url)
                     .uiTestAnchor("github-page")
@@ -140,12 +140,6 @@ struct GitHubModal: View {
         case .changesRequested: return "Changes requested" + (item.reviewers.isEmpty ? "" : " by \(item.reviewers.joined(separator: ", "))")
         case .required, .none: return "Review required"
         }
-    }
-
-    /// Test runs show a stand-in, unless HQ_WEB=1 lets them reach github.com.
-    private static func standIn(_ item: GitHubItem) -> String? {
-        guard Store.isOverridden, ProcessInfo.processInfo.environment["HQ_WEB"] != "1" else { return nil }
-        return LaunchHooks.githubPage(item)
     }
 }
 

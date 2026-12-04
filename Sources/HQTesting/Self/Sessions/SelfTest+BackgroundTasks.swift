@@ -25,12 +25,12 @@ extension SelfTest {
             item.transcriptPath = id == worker ? transcript : "/tmp/HQ-background-none-\(id).jsonl"
             model.put(item)
         }
-        let saved = (AppModel.quitWait, AppModel.answerWait, AppModel.claudeRuns)
+        let saved = (AppModel.quitWait, AppModel.answerWait, RecordedWorld.claudeRuns)
         AppModel.quitWait = .milliseconds(150)
         AppModel.answerWait = .milliseconds(100)
         // These Claudes never quit on their own: each one's /exit is answered here.
-        AppModel.claudeRuns = { (999_701...999_703).contains($0) }
-        defer { (AppModel.quitWait, AppModel.answerWait, AppModel.claudeRuns) = saved }
+        RecordedWorld.claudeRuns = { (999_701...999_703).contains($0) }
+        defer { (AppModel.quitWait, AppModel.answerWait, RecordedWorld.claudeRuns) = saved }
 
         model.readSessionFiles(worker, transcript: transcript)
         await expect("a session's background tasks are counted from its transcript: launched, not ended", model.runningBackgroundTasks(worker) == 2,

@@ -17,8 +17,6 @@ public enum TestHooks {
         }
         if KitGallery.enabled { LaunchHooks.root = { AnyView(KitGallery()) } }
         LaunchHooks.exitCode = { SelfTest.exitCode }
-        LaunchHooks.githubPage = SeedData.githubPage
-        LaunchHooks.artifactPage = SeedData.artifactPage
         LaunchHooks.world = RecordedWorld.world
     }
 }
