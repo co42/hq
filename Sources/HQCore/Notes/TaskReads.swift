@@ -19,8 +19,8 @@ extension AppModel {
         return tasks.first { $0.id == id }
     }
 
-    /// Projects in use, for the Project pop-up and the Backlog filter.
-    var projects: [String] { labelNames.projects }
+    /// Projects some item names: pickers list allProjects.
+    var projectsInUse: [String] { labelNames.projects }
 
     var allTags: [String] { labelNames.tags }
 
@@ -41,7 +41,12 @@ extension AppModel {
     enum LabelKind: String { case tag, project }
 
     func labelColor(_ kind: LabelKind, _ name: String) -> LabelColor {
-        labelColors["\(kind.rawValue):\(name.lowercased())"].flatMap(LabelColor.init(stored:)) ?? .automatic(name)
+        ownLabelColor(kind, name) ?? .automatic(name)
+    }
+
+    /// The color the user picked; nil while the name gives it.
+    func ownLabelColor(_ kind: LabelKind, _ name: String) -> LabelColor? {
+        labelColors["\(kind.rawValue):\(name.lowercased())"].flatMap(LabelColor.init(stored:))
     }
 
     /// The user's pick; nil goes back to the color the name gives.
@@ -63,7 +68,7 @@ extension AppModel {
     func titleWord(_ word: String) -> TitleWord {
         if let status = TaskStatus(rawValue: word.lowercased()) { return .status(status) }
         let key = Self.projectKey(word)
-        if let project = projects.first(where: { Self.projectKey($0) == key }) { return .project(project) }
+        if let project = allProjects.first(where: { Self.projectKey($0) == key }) { return .project(project) }
         return .tag(word)
     }
 
@@ -74,7 +79,7 @@ extension AppModel {
 
     /// The words to complete after `#` in a title: statuses, projects, tags.
     func titleCompletions(_ partial: String) -> [String] {
-        let words = TaskStatus.allCases.map(\.rawValue) + projects.map { $0.replacingOccurrences(of: " ", with: "-") } + allTags
+        let words = TaskStatus.allCases.map(\.rawValue) + allProjects.map { $0.replacingOccurrences(of: " ", with: "-") } + allTags
         var seen = Set<String>()
         return words.filter { word in
             (partial.isEmpty || word.lowercased().hasPrefix(partial.lowercased())) && word.lowercased() != partial.lowercased()

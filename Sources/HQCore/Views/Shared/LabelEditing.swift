@@ -10,16 +10,8 @@ struct LabelColorMenu: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        let current = model.labelColor(kind, name)
-        let automatic = model.labelColors["\(kind.rawValue):\(name.lowercased())"] == nil
         Menu("Color") {
-            Toggle("Automatic", isOn: Binding(get: { automatic }, set: { _ in model.setLabelColor(nil, kind, name) }))
-            Divider()
-            ForEach(LabelColor.allCases) { color in
-                Toggle(isOn: Binding(get: { !automatic && current == color }, set: { _ in model.setLabelColor(color, kind, name) })) {
-                    Label { Text(color.title) } icon: { Image(nsImage: color.swatch) }
-                }
-            }
+            ColorChoices(current: model.ownLabelColor(kind, name), automatic: true) { model.setLabelColor($0, kind, name) }
         }
         if kind == .project {
             Button("Edit Project…") {
@@ -63,12 +55,7 @@ struct ProjectPicker: View {
                 .onInWindow { focused = true }
         } else {
             Menu {
-                Button("None") { set(nil) }.disabled(project == nil)
-                ForEach(model.projects, id: \.self) { name in
-                    Button(name) { set(name) }.disabled(name == project)
-                }
-                Divider()
-                Button("New Project…") { model.namingProject = id }
+                ProjectChoices(current: [project], set: set, newProject: { model.namingProject = id })
             } label: {
                 if let project {
                     LabelChip(text: project, color: model.labelColor(.project, project), icon: .project)
@@ -253,51 +240,15 @@ struct TaskFinder: View {
     let pick: (Int) -> Void
     @Environment(AppModel.self) private var model
     @State private var query = ""
-    @State private var index = 0
-    @FocusState private var focused: Bool
 
     var body: some View {
-        let found = Self.matches(model, query: query)
         VStack(alignment: .leading, spacing: Space.sm) {
-            TextField("Find a task by title or number", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .focused($focused)
-                .onChange(of: query) { index = 0 }
-                .onKeyPress(.downArrow) { index = min(index + 1, max(found.count - 1, 0)); return .handled }
-                .onKeyPress(.upArrow) { index = max(index - 1, 0); return .handled }
-                .onSubmit { if found.indices.contains(index) { pick(found[index].id) } }
-            ScrollViewReader { scroller in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(found.enumerated()), id: \.element.id) { position, task in
-                            Button { pick(task.id) } label: {
-                                HStack(spacing: Space.sm) {
-                                    TaskGlyph(status: task.status)
-                                    KeyLabel(key: task.key)
-                                    Text(task.title).kitType(.title).lineLimit(1)
-                                    Spacer(minLength: 0)
-                                }
-                                .pickerLine(highlighted: position == index)
-                            }
-                            .buttonStyle(.plain)
-                            .id(task.id)
-                        }
-                        if found.isEmpty {
-                            Text("No task matches “\(query)”.").kitType(.callout).foregroundStyle(.secondary).padding(Space.sm)
-                        }
-                    }
-                    .uiTestAnchors()
-                }
-                .onChange(of: index) {
-                    guard found.indices.contains(index) else { return }
-                    scroller.scrollTo(found[index].id)
-                }
-            }
-            .frame(height: Metric.linkPicker)
+            PickList(prompt: "Find a task by title or number", query: $query, items: Self.matches(model, query: query),
+                     empty: "No task matches “\(query)”.", anchor: "task-finder", rowAnchor: { "task-finder-match:\($0.key)" },
+                     pick: { pick($0.id) }) { TaskPickRow(task: $0) }
         }
         .padding(Space.md)
         .frame(width: Metric.sheetWidth)
-        .onInWindow { focused = true }
     }
 
     /// Open tasks before done ones, newest first; a number finds its task by key.

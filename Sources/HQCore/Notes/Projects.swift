@@ -84,7 +84,7 @@ extension AppModel {
             var seen = Set<String>()
             links.repos = repos.compactMap(GitHubRef.repository).filter { seen.insert($0.lowercased()).inserted }
         }
-        projectLinks[Self.projectKey(name)] = StoredProject(name: projects.first { Self.projectKey($0) == Self.projectKey(name) } ?? name, links: links)
+        projectLinks[Self.projectKey(name)] = StoredProject(name: projectsInUse.first { Self.projectKey($0) == Self.projectKey(name) } ?? name, links: links)
     }
 
     /// The project a GitHub repository belongs to.
