@@ -44,7 +44,7 @@ extension UITest {
 
         // Copy and ⌘C (T-358): the rows', the card's and the open item's lines.
         Pasteboard.copied = nil
-        outline.selectRowIndexes([index], byExtendingSelection: false)
+        outline.selectRowIndexes([ui.row(carried.id)], byExtendingSelection: false)
         outline.copy(nil)
         await check("⌘C on a selected row copies its line", Pasteboard.copied == line, Pasteboard.copied ?? "nothing")
         if let session = model.gridRoots.first {

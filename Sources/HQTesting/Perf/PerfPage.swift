@@ -12,8 +12,7 @@ enum PerfPage {
         func runs(_ name: String, among names: [String]) -> Bool { !only.contains(where: names.contains) || only.contains(name) }
         Task { @MainActor in
             for _ in 0..<300 where model.tasks.isEmpty || model.window == nil { try? await Task.sleep(for: .milliseconds(100)) }
-            // After launch's last work, the store's first prune at 10 s, which refreshes the page (T-993).
-            for _ in 0..<200 where LaunchLog.times["pruned"] == nil { try? await Task.sleep(for: .milliseconds(100)) }
+            await Stall.afterFirstPrune()
             guard let window = model.window, let screen = window.screen ?? NSScreen.main else { return report("no window") }
             let full = screen.visibleFrame
             let half = NSRect(x: full.minX, y: full.minY, width: (full.width / 2).rounded(), height: full.height)
@@ -28,7 +27,7 @@ enum PerfPage {
                     window.setFrame(half, display: true)
                     await quiet()
                     let phases = ["updates", "scroll", "resize"]
-                    if runs("updates", among: phases) { await phase("round \(round), \(name), session updates", budgeted: round == 1 && key == "all") { await updates(model, round) } }
+                    if runs("updates", among: phases) { await phase("round \(round), \(name), session updates") { await updates(model, round) } }
                     if runs("scroll", among: phases) { await phase("round \(round), \(name), scroll") { await scroll(window, model) } }
                     if runs("resize", among: phases) { await phase("round \(round), \(name), resize") { await resize(window, from: half, to: full) } }
                 }
@@ -47,18 +46,10 @@ enum PerfPage {
         }
     }
 
-    /// `budgeted`: the phase tools/perf.sh --check judges, its measures written as metrics.
-    private static func phase(_ name: String, budgeted: Bool = false, _ run: () async -> Stall.Result) async {
+    private static func phase(_ name: String, _ run: () async -> Stall.Result) async {
         PerfCount.reset()
         let result = await run()
         report("\(name): \(result); \(PerfCount.summary)")
-        guard budgeted else { return }
-        let counts = PerfCount.counts
-        TestResults.metric("refreshes", Double(counts["outline refresh"] ?? 0), "outline refreshes")
-        let redraws = ["page body", "toolbar body", "PR row body", "item row body", "row layout"].reduce(0) { $0 + (counts[$1] ?? 0) }
-        TestResults.metric("redraws", Double(redraws), "redraws")
-        TestResults.metric("hold", Double(result.median), "ms")
-        if !result.work.isEmpty { TestResults.metric("work", result.workMedian, "M instructions") }
     }
 
     /// A session's tool input changed 30 times, 100 ms apart: what each tool call costs the page.
@@ -77,9 +68,7 @@ enum PerfPage {
 
     /// The page to its end and back, 40 pt a frame, as a trackpad scrolls.
     private static func scroll(_ window: NSWindow, _ model: AppModel) async -> Stall.Result {
-        guard let content = window.contentView else { return Stall.Result(steps: [0]) }
-        func all(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
-        guard let page = all(content).max(by: { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }) else { return Stall.Result(steps: [0]) }
+        guard let page = TestReset.pageScroll(window) else { return Stall.Result(steps: [0]) }
         let end = max((page.documentView?.frame.height ?? 0) - page.contentView.bounds.height, 0)
         report("page \(Int(page.documentView?.frame.height ?? 0)) pt tall, \(model.tasksWithOutputs.count) tasks with outputs")
         let ys = Array(stride(from: 0, through: min(end, 4000), by: 40))

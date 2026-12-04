@@ -61,18 +61,16 @@ enum TurnWatch {
         }.value
         for (id, claude) in said {
             guard var item = model.session(id), watched(item) else { continue }
-            var live = item.live
             let before = item.status.title
             if item.status.state == .working {
-                guard claude.status == "idle", live.claudeIdle(since: claude.since, now: now, grace: grace) else { continue }
+                guard claude.status == "idle", item.live.claudeIdle(since: claude.since, now: now, grace: grace) else { continue }
                 AppLog.write("\(item.id.prefix(8)) \(item.name): Claude idle since \(claude.since.formatted(.iso8601)) with no Stop, Working ends", to: "sessions.log")
                 ended += 1
             } else {
-                guard live.claudeAnswered(claude.status, since: claude.since) else { continue }
+                guard item.live.claudeAnswered(claude.status, since: claude.since) else { continue }
                 AppLog.write("\(item.id.prefix(8)) \(item.name): Claude \(claude.status) since \(claude.since.formatted(.iso8601)), \(before) answered in the terminal", to: "sessions.log")
                 answered += 1
             }
-            item.live = live
             model.put(item)
         }
         update(model)

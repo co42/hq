@@ -9,10 +9,10 @@ extension SelfTest {
     /// Looking at a session's terminal reads its done session and its pings; a question waits.
     static func terminalLookChecks(_ model: AppModel) {
         // The terminal the user looks at: its done session is read; one that waits for an answer stays.
-        var done = SessionItem(id: "look-done", status: SessionStatus(state: .done, unread: true, since: .now), cwd: "/tmp", repo: "", branch: "",
+        var done = SessionItem(id: "look-done", live: SessionLive(status: SessionStatus(state: .done, unread: true, since: .now)), cwd: "/tmp", repo: "", branch: "",
                                origin: nil, started: .now, order: 900)
         done.tty = "/dev/ttys901"
-        var asks = SessionItem(id: "look-asks", status: SessionStatus(state: .waiting(.question), unread: true, since: .now), cwd: "/tmp", repo: "", branch: "",
+        var asks = SessionItem(id: "look-asks", live: SessionLive(status: SessionStatus(state: .waiting(.question), unread: true, since: .now)), cwd: "/tmp", repo: "", branch: "",
                                origin: nil, started: .now, order: 901)
         asks.tty = "/dev/ttys902"
         model.put(done)
@@ -24,7 +24,7 @@ extension SelfTest {
               && model.session("look-asks")?.status.needsYou == true)
         check("and neither blinks", model.session("look-asks").map(model.blinks) == false && model.session("look-done").map(model.blinks) == false)
         // A ping is read once its session's terminal is focused, its face gone from who waits; another's stays (T-697).
-        var pinging = SessionItem(id: "look-ping", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "", branch: "",
+        var pinging = SessionItem(id: "look-ping", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: "/tmp", repo: "", branch: "",
                                   origin: nil, started: .now, order: 902)
         pinging.tty = "/dev/ttys903"
         var neighbor = pinging

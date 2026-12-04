@@ -65,9 +65,9 @@ enum SeedData {
         func session(_ id: String, _ name: String, _ state: SessionState, minutes: Double, repo: String, branch: String,
                      order: Double, unread: Bool = false, closed: Date? = nil, started: Double = 120,
                      last: String? = nil, configure: (inout SessionItem) -> Void = { _ in }) -> SessionItem {
-            var item = SessionItem(id: id, customName: name, status: SessionStatus(state: state, unread: unread, since: ago(minutes)),
+            var item = SessionItem(id: id, customName: name, live: SessionLive(status: SessionStatus(state: state, unread: unread, since: ago(minutes)), lastMessage: last),
                                    cwd: "~/code/\(repo)", repo: repo, branch: branch, origin: "acme/\(repo)",
-                                   started: ago(started), tty: closed == nil ? "/dev/ttys0\(Int(order) + 10)" : nil, lastMessage: last,
+                                   started: ago(started), tty: closed == nil ? "/dev/ttys0\(Int(order) + 10)" : nil,
                                    order: order, closedAt: closed)
             configure(&item)
             return item
@@ -277,17 +277,21 @@ enum SeedData {
         }
         model.storyFilter = [13]
         model.shownDescriptions = [44]
-        // Roles: the two that ship with HQ, and one of the user's.
-        model.roles = RoleItem.defaults + [
+        model.roles = roles(now: now)
+        model.sortRoles()
+    }
+
+    /// The seed's roles: the two that ship with HQ, and one of the user's.
+    static func roles(now: Date) -> [RoleItem] {
+        RoleItem.defaults + [
             RoleItem(name: "Reviewer", color: .pink, line: "Reviews one pull request, never pushes.", text: """
                 You review one pull request; you never push to it.
 
                 - Read the whole diff and the task it closes before writing anything.
                 - Run its checks locally when CI can't tell.
                 - Leave one review: blocking points first, numbered, each with its fix.
-                """, modified: ago(2 * 1_440)),
+                """, modified: now.addingTimeInterval(-2 * 1_440 * 60)),
         ]
-        model.sortRoles()
     }
 
     /// 500 tasks in nests of up to three levels, and 30 sessions, for the performance check.
@@ -311,9 +315,9 @@ enum SeedData {
         var sessions = model.sessions
         for index in 0..<30 {
             let id = String(format: "5eed1a26-0000-4000-8000-%012d", index)
-            sessions.append(SessionItem(id: id, customName: "Large seed session \(index + 1)", status: SessionStatus(state: index % 7 == 0 ? .waiting(.question) : .working, since: now.addingTimeInterval(Double(-index * 60))),
+            sessions.append(SessionItem(id: id, customName: "Large seed session \(index + 1)", live: SessionLive(status: SessionStatus(state: index % 7 == 0 ? .waiting(.question) : .working, since: now.addingTimeInterval(Double(-index * 60))), question: "Which one?"),
                                         cwd: "~/code/repo\(index)", repo: "repo\(index)", branch: "branch-\(index)", started: now, tty: "/dev/ttys\(100 + index)",
-                                        question: "Which one?", order: Double(20 + index)))
+                                        order: Double(20 + index)))
         }
         model.sessions = sessions
         for index in model.sessions.indices { model.sessions[index].faceSalt = model.faceSalt(for: model.sessions[index].id) }

@@ -29,9 +29,7 @@ extension AppModel {
             backgroundTasks.removeValue(forKey: item.id)
             keptRunning.remove(item.id)
             if let path = item.transcriptPath { SessionFiles.endBackgroundTasks(path) }
-            var live = item.live
-            live.end(now)
-            item.live = live
+            item.live.end(now)
             item.pid = nil
             if item.closedAt == nil, restart?.id != item.id {
                 item.closedAt = now
@@ -159,9 +157,7 @@ extension AppModel {
                 if item.started < .now.addingTimeInterval(-60) { forget(item.id) }
             } else if item.pid != nil || item.status.state != .idle {
                 if item.closedAt == nil { gone.append(item.id) }
-                var live = item.live
-                live.end(item.status.lastActivity)
-                item.live = live
+                item.live.end(item.status.lastActivity)
                 item.pid = nil
                 item.closedAt = item.closedAt ?? item.status.lastActivity
                 put(item)

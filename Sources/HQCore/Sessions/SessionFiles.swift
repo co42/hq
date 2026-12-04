@@ -64,11 +64,7 @@ extension AppModel {
             if let titles = found.titles { changed = Self.applyTitles(titles, to: &item) || changed }
             changed = Self.applyUsage(found.usage, to: &item) || changed
             if let stopped = found.interrupt {
-                var live = item.live
-                if live.interrupt(at: stopped, now: .now) {
-                    item.live = live
-                    changed = true
-                }
+                if item.live.interrupt(at: stopped, now: .now) { changed = true }
             }
             if changed { put(item) }
         }

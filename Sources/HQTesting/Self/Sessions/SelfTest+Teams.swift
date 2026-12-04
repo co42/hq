@@ -9,7 +9,7 @@ extension SelfTest {
         let lead = "7ea70000-0000-4000-8000-0000000000a1", worker = "7ea70000-0000-4000-8000-0000000000a2"
         let helper = "7ea70000-0000-4000-8000-0000000000a3"
         for (id, name) in [(lead, "Team lead"), (worker, "Team worker"), (helper, "Team helper")] {
-            model.put(SessionItem(id: id, customName: name, status: SessionStatus(state: .idle, since: .now), cwd: NSTemporaryDirectory(),
+            model.put(SessionItem(id: id, customName: name, live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: NSTemporaryDirectory(),
                                   repo: "team", branch: "main", started: .now, order: model.nextGridOrder))
         }
         await undoStep(model)
@@ -31,7 +31,7 @@ extension SelfTest {
 
         // A place among a parent's sessions (T-437): before a sibling, its siblings renumbered, one Undo for all of them.
         let aid = "7ea70000-0000-4000-8000-0000000000a4"
-        model.put(SessionItem(id: aid, customName: "Team aid", status: SessionStatus(state: .idle, since: .now), cwd: NSTemporaryDirectory(),
+        model.put(SessionItem(id: aid, customName: "Team aid", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: NSTemporaryDirectory(),
                               repo: "team", branch: "main", started: .now, order: model.nextGridOrder))
         await undoStep(model)
         let grid = model.gridRoots.map(\.id)
@@ -68,7 +68,7 @@ extension SelfTest {
         let parent = "7ea70000-0000-4000-8000-0000000000b1", child = "7ea70000-0000-4000-8000-0000000000b2"
         let cleared = "7ea70000-0000-4000-8000-0000000000b3", pid: Int32 = 999_901
         for id in [parent, child] {
-            model.put(SessionItem(id: id, customName: id == parent ? "Clear lead" : "Clear worker", status: SessionStatus(state: .idle, since: .now),
+            model.put(SessionItem(id: id, customName: id == parent ? "Clear lead" : "Clear worker", live: SessionLive(status: SessionStatus(state: .idle, since: .now)),
                                   cwd: NSTemporaryDirectory(), repo: "team", branch: "main", started: .now, pid: id == parent ? pid : nil,
                                   order: model.nextGridOrder, parent: id == child ? parent : nil, role: id == parent ? "Leader" : "Worker"))
         }

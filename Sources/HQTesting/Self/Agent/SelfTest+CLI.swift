@@ -188,7 +188,7 @@ extension SelfTest {
         // A ping is the session's state (T-893): its card says Pinged until the user looks or answers; a second one replaces it,
         // and says so.
         let speaker = "cli-speaker-session"
-        model.put(SessionItem(id: speaker, customName: "CLI speaker", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "cli", branch: "main",
+        model.put(SessionItem(id: speaker, customName: "CLI speaker", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: "/tmp", repo: "cli", branch: "main",
                               started: .now, order: model.nextGridOrder))
         @discardableResult func said(_ command: String, _ args: [String: String]) -> JSONObject {
             agentReply(command, args.merging(["_session": speaker]) { a, _ in a })
@@ -317,9 +317,9 @@ extension SelfTest {
     static func cliTeamChecks(_ model: AppModel) async {
         let lead = "c11ea100-0000-4000-8000-000000000001", other = "c11ea200-0000-4000-8000-000000000002"
         let folder = NSTemporaryDirectory()
-        model.put(SessionItem(id: lead, customName: "CLI lead", status: SessionStatus(state: .idle, since: .now), cwd: folder, repo: "cli", branch: "main",
+        model.put(SessionItem(id: lead, customName: "CLI lead", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: folder, repo: "cli", branch: "main",
                               started: .now, tty: "/dev/ttys077", order: model.nextGridOrder, role: "Leader"))
-        model.put(SessionItem(id: other, customName: "CLI other lead", status: SessionStatus(state: .idle, since: .now), cwd: "/tmp", repo: "cli", branch: "other",
+        model.put(SessionItem(id: other, customName: "CLI other lead", live: SessionLive(status: SessionStatus(state: .idle, since: .now)), cwd: "/tmp", repo: "cli", branch: "other",
                               started: .now, order: model.nextGridOrder))
         guard let task = model.addTask(status: .todo, title: "CLI team piece", session: lead) else { return check("a task for the team", false) }
 

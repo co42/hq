@@ -18,7 +18,7 @@ extension SelfTest {
         hook("UserPromptSubmit", quick, #","prompt":"Look at the logs""#)
         hook("SessionEnd", quick, #","reason":"prompt_input_exit""#)
         check("a session with a prompt stays in Closed Sessions", model.closedSessions.first?.id == quick)
-        var stale = SessionItem(id: "5e550000-0000-4000-8000-0000000000a3", status: SessionStatus(state: .ended, since: .now), cwd: "/tmp",
+        var stale = SessionItem(id: "5e550000-0000-4000-8000-0000000000a3", live: SessionLive(status: SessionStatus(state: .ended, since: .now)), cwd: "/tmp",
                                 repo: "", branch: "", origin: nil, started: .now, order: 1)
         stale.closedAt = .now
         model.put(stale)
@@ -86,6 +86,11 @@ extension SelfTest {
         // Esc or Ctrl+C in the terminal: no Stop comes; the transcript's interrupt makes the session idle.
         hook("UserPromptSubmit", id, #","prompt":"Go on""#)
         check("a prompt makes it work", model.session(id)?.status.state == .working)
+        hook("PreCompact", id, #","trigger":"auto""#)
+        check("a compaction shows Compacting", model.session(id)?.status.state == .compacting)
+        hook("PostCompact", id, #","trigger":"auto""#)
+        check("a session that compacts while working comes back working", model.session(id)?.status.state == .working,
+              String(describing: model.session(id)?.status.state))
         if let handle = FileHandle(forWritingAtPath: transcript) {
             let stamp = Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(.now)
             handle.seekToEndOfFile()

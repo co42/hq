@@ -181,7 +181,7 @@ struct KitGallery: View {
         let states: [SessionState] = [.waiting(.question), .waiting(.plan), .waiting(.permission), .failed, .working, .done, .idle, .compacting, .ended]
         return states.enumerated().map { index, state in
             var item = SessionItem(id: "gallery-\(index)", customName: "Session \(index + 1)",
-                                   status: SessionStatus(state: state, unread: state == .done, since: now.addingTimeInterval(Double(-index * 300))),
+                                   live: SessionLive(status: SessionStatus(state: state, unread: state == .done, since: now.addingTimeInterval(Double(-index * 300)))),
                                    cwd: "~/code/registry", repo: "registry", branch: "retry-budget", started: now)
             item.question = "Per-identity credentials or one shared identity?"
             item.tool = "Bash"
