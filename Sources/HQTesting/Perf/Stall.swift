@@ -32,15 +32,17 @@ final class Stall {
         /// Each step's work: the main thread's instructions from the step to the end of its gap, in millions, which the
         /// gate's other runs neither stretch nor slow (T-993).
         var work: [Double] = []
-        var worst: Int { steps.max() ?? 0 }
-        var median: Int { steps.sorted()[steps.count / 2] }
-        var workWorst: Double { work.max() ?? 0 }
-        var workMedian: Double { work.isEmpty ? 0 : work.sorted()[work.count / 2] }
-        var workMean: Double { work.isEmpty ? 0 : work.reduce(0, +) / Double(work.count) }
+        // With no step measured, every statistic is past any budget: its check fails by name.
+        var worst: Int { steps.max() ?? .max }
+        var median: Int { steps.isEmpty ? .max : steps.sorted()[steps.count / 2] }
+        var workWorst: Double { work.max() ?? .infinity }
+        var workMedian: Double { work.isEmpty ? .infinity : work.sorted()[work.count / 2] }
+        var workMean: Double { work.isEmpty ? .infinity : work.reduce(0, +) / Double(work.count) }
         /// Steps that held the main thread longer than two frames.
         var hitches: Int { steps.filter { $0 > 34 }.count }
         var description: String {
-            "worst \(worst) at step \(steps.firstIndex(of: worst).map { $0 + 1 } ?? 0), median \(median), \(hitches) of \(steps.count) over 34 ms"
+            guard !steps.isEmpty else { return "no step measured" }
+            return "worst \(worst) at step \(steps.firstIndex(of: worst).map { $0 + 1 } ?? 0), median \(median), \(hitches) of \(steps.count) over 34 ms"
                 + (work.isEmpty ? "" : String(format: "; work worst %.1fM, median %.1fM instructions, mean %.1fM", workWorst, workMedian, workMean))
         }
     }

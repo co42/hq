@@ -19,6 +19,16 @@ extension SelfTest {
         workActivityChecks(model)
         outlineDefectChecks()
         clipboardChecks()
+        emptyMeasureChecks()
+    }
+
+    /// T-1122: a measure with no step fails its budget, by its check's name, and says so; it never crashes the copy.
+    private static func emptyMeasureChecks() {
+        let empty = Stall.Result(steps: [])
+        check("a measure with no step fails every budget and says so",
+              !(empty.median < Stall.budget(100)) && !(empty.worst < Stall.budget(100)) && !(empty.workMedian < Stall.work(220))
+                  && !(empty.workWorst < Stall.work(220)) && !(empty.workMean < Stall.work(220)) && empty.description == "no step measured",
+              empty.description)
     }
 
     /// A test run copies and pastes on its own pasteboard: the user's clipboard is never read or overwritten (T-535).

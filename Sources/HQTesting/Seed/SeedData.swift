@@ -274,7 +274,7 @@ enum SeedData {
                                                    latest: .init(kind: .commented, author: "noor", at: ago(6), text: "@alex is this the stall #405 fixes?",
                                                                  url: issue77 + "#issuecomment-5"))]
             model.github = github
-            for url in [pr80, pr418, issue77] { model.seen[AppModel.readKey(url)] = ago(30) }
+            for url in [pr80, pr418, issue77] { model.seen[.read(url)] = ago(30) }
         }
         model.storyFilter = [13]
         model.shownDescriptions = [44]

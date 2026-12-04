@@ -81,7 +81,7 @@ extension UITest {
         await ui.settle(0.6)
         model.deleteTasks([gone.id], tell: false)
         await ui.until(1) { coordinator.holdsRowViews }
-        guard coordinator.holdsRowViews else { return skip("a slide holds a row view", because: "the rows changed at once: the window isn't on screen") }
+        guard coordinator.holdsRowViews else { return skip("a slide holds a row view", because: "the rows changed at once: the window isn't on screen (covered by \(Snapshot.coveredBy(ui.window)); \(Snapshot.whyNoCapture(ui.window)))") }
         left = plant()
         outline.tile()
         await check("while the rows slide, a row view they don't track stays", left.superview === outline)
