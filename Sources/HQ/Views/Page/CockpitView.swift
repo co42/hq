@@ -30,7 +30,7 @@ struct CockpitView: View {
                 .toolbar {
                     CockpitToolbar(tops: tops, sections: model.wideWindow, zoom: zoom) { section in
                         tops.hold(section)
-                        withAnimation(Motion.glide) { scroller.scrollTo(SectionTop.id(section), anchor: .top) }
+                        withAnimation(Motion.glide) { scroller.scrollTo(PageSection.id(section), anchor: .top) }
                     }
                 }
         }
@@ -251,54 +251,13 @@ private struct PageStack: Layout {
 }
 
 /// Reports a section's top as the page scrolls; the section bar follows the section in view.
-/// The width of the scroll view's clip around it, as it changes: what a scroll bar shown always leaves the page (T-436).
-private struct ClipWidth: NSViewRepresentable {
-    let changed: (CGFloat) -> Void
-
-    func makeNSView(context: Context) -> Probe { Probe() }
-
-    func updateNSView(_ probe: Probe, context: Context) { probe.changed = changed }
-
-    final class Probe: NSView {
-        var changed: ((CGFloat) -> Void)?
-        private var observer: Any?
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let observer { NotificationCenter.default.removeObserver(observer) }
-            observer = nil
-            guard window != nil, let clip = enclosingScrollView?.contentView else { return }
-            clip.postsFrameChangedNotifications = true
-            observer = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: clip, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.report() }
-            }
-            report()
-        }
-
-        override func layout() {
-            super.layout()
-            report()
-        }
-
-        private func report() {
-            guard let width = enclosingScrollView?.contentView.bounds.width, width > 0 else { return }
-            // Out of the layout pass that told it.
-            DispatchQueue.main.async { [weak self] in self?.changed?(width) }
-        }
-    }
-}
-
 struct SectionTop: ViewModifier {
     let section: PageSection
     let tops: SectionTops
 
-    static func id(_ section: PageSection) -> String { "section:\(section.rawValue)" }
-
     func body(content: Content) -> some View {
         content
-            .id(Self.id(section))
+            .id(PageSection.id(section))
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { top in
                 tops.tops[section] = top
                 tops.update()
@@ -431,12 +390,6 @@ struct CockpitToolbar: ToolbarContent {
     }
 }
 
-extension AppModel {
-    /// The sky's mood: warm while something needs the user, calm otherwise.
-    var skyMood: SkyMood { mood }
-}
-
-
 // MARK: Sessions
 
 struct SessionsSection: View {
@@ -477,50 +430,5 @@ struct SessionsSection: View {
             return SectionNote(text: "Their projects are hidden", link: "Show All") { model.showAllProjects() }
         }
         return SectionNote(text: "No match for “\(model.search)”")
-    }
-}
-
-/// An empty state where the content would be, at the content's width.
-struct EmptySection<Actions: View>: View {
-    let title: String
-    let message: String
-    @ViewBuilder var actions: Actions
-
-    var body: some View {
-        HStack(spacing: Space.md) {
-            VStack(alignment: .leading, spacing: Metric.lineGap) {
-                Text(title).kitType(.titleStrong)
-                Text(message).kitType(.callout).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: Space.sm)
-            actions
-        }
-        .padding(Space.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .surface()
-        .gridProbe("empty-\(title)", area: "page")
-    }
-}
-
-extension AppModel {
-    /// The grid, filtered by the search field.
-    var filteredGrid: [SessionItem] {
-        let sessions = shownSessions
-        guard !search.isEmpty else { return sessions }
-        return sessions.filter { $0.searchText.localizedStandardContains(search) }
-    }
-
-    /// File › New Task… (⌘N, ⌥⌘N for a backlog task): its own small sheet, over what's open (T-332).
-    func beginTask(_ status: TaskStatus) {
-        if case .newTask = modal { return }
-        showWindow()
-        open(.newTask(status), push: modal != nil)
-    }
-
-    /// A task New Task… added: Tasks unfolds and its row is selected, so the user sees where it went; a backlog task while
-    /// the backlog is hidden only rolls the Backlog toggle's count.
-    func show(newTask id: Int) {
-        folded.remove(.tasks)
-        if task(id).map({ !taskShow.hides($0.status, openBelow: false) }) ?? false { outlineFocus = .row(id) }
     }
 }

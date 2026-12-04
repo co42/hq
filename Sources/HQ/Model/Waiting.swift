@@ -171,3 +171,8 @@ struct WaitingItem: Identifiable, Equatable {
             && a.session.map(SessionFace.Shown.init) == b.session.map(SessionFace.Shown.init)
     }
 }
+
+extension AppModel {
+    /// The sky's mood: warm while something needs the user, calm otherwise.
+    var skyMood: SkyMood { mood }
+}

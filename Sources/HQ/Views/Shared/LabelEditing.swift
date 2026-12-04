@@ -248,37 +248,6 @@ struct ItemLabels: View {
     }
 }
 
-extension AppModel {
-    func setFileLabels(_ id: FileItem.ID, project: String?? = nil, tags: [String]? = nil, pinned: Bool? = nil) {
-        changeFile(id, pinned != nil ? (pinned! ? "Pin" : "Unpin") : tags != nil ? "Change Tags" : "Set Project") { file in
-            if let project { file.project = project.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } }
-            if let tags { file.tags = Self.cleanTags(tags) }
-            if let pinned { file.pinned = pinned }
-        }
-    }
-
-    func setArtifactLabels(_ id: URL, project: String?? = nil, tags: [String]? = nil, pinned: Bool? = nil) {
-        guard let index = artifacts.firstIndex(where: { $0.id == id }) else { return }
-        let old = artifacts[index]
-        var new = old
-        if let project { new.project = project.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } }
-        if let tags { new.tags = Self.cleanTags(tags) }
-        if let pinned { new.pinned = pinned }
-        guard new != old else { return }
-        artifacts[index] = new
-        registerUndo(pinned != nil ? (pinned! ? "Pin" : "Unpin") : tags != nil ? "Change Tags" : "Set Project") { model in
-            if let index = model.artifacts.firstIndex(where: { $0.id == id }) { model.artifacts[index] = old }
-        }
-    }
-
-    /// Tags without `#`, blanks or repeats.
-    static func cleanTags(_ tags: [String]) -> [String] {
-        var seen = Set<String>()
-        return tags.map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "") }
-            .filter { !$0.isEmpty && seen.insert($0).inserted }
-    }
-}
-
 /// Link to Task…: the tasks whose title or number has what the user types, open ones first; ↑ ↓ move, Return or a click links.
 struct TaskFinder: View {
     let pick: (Int) -> Void

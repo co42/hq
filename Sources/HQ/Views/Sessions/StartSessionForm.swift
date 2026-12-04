@@ -165,37 +165,3 @@ struct StartSessionForm: View {
         if panel.runModal() == .OK, let url = panel.url { model.startDraft?.folder = url.path }
     }
 }
-
-extension AppModel {
-    /// The sessions on the page in its order, each team's under its top card with its depth: the form's pop-ups, the menu
-    /// bar's Focus ▸.
-    var sessionRows: [(session: SessionItem, depth: Int)] {
-        let tree = sessionTree
-        return tree.roots.compactMap { session($0) }.flatMap { [($0, 0)] + team(of: $0.id, in: tree) }
-    }
-
-    /// The form's Parent: its folder follows, and its role, until the user picks one.
-    func setStartParent(_ parent: SessionItem.ID?) {
-        guard var draft = startDraft else { return }
-        draft.parent = parent
-        if let folder = session(parent)?.cwd { draft.folder = folder }
-        if !draft.roleChosen { draft.role = siblingsRole(under: parent) }
-        followRole(&draft)
-        startDraft = draft
-    }
-
-    func setStartRole(_ role: String?) {
-        guard var draft = startDraft else { return }
-        draft.role = role
-        draft.roleChosen = true
-        followRole(&draft)
-        startDraft = draft
-    }
-
-    /// The form's model and effort are its role's until the user picks them (T-446).
-    func followRole(_ draft: inout StartDraft) {
-        guard !draft.modelChosen else { return }
-        let role = role(named: draft.role)
-        (draft.model, draft.effort) = (role?.model, role?.effort)
-    }
-}

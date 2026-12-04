@@ -8,7 +8,7 @@ import SwiftUI
 /// A picker a menu item opens: the menu's host shows it in a popover, else the outline under the task's row.
 enum MenuPick: Identifiable {
     case link(Int)
-    case hold(Int, HoldPicker.Kind)
+    case hold(Int, HoldKind)
     case newProject([Int])
     case linkToTask(ModalRoute)
 
@@ -158,7 +158,7 @@ struct TaskMenu: View {
     }
 
     /// Blocked By ▸ or After ▸: the tasks it waits on, checked (a click takes one off), then Add….
-    private func holdMenu(_ title: String, _ others: [Int], _ task: TaskItem, _ kind: HoldPicker.Kind, _ context: MenuContext) -> some View {
+    private func holdMenu(_ title: String, _ others: [Int], _ task: TaskItem, _ kind: HoldKind, _ context: MenuContext) -> some View {
         Menu(title) {
             ForEach(others, id: \.self) { other in
                 choice("T-\(other) \(model.task(other)?.title ?? "")", true) { model.removeLink(task.id, kind == .after ? .after : .blockedBy, other) }
@@ -506,5 +506,13 @@ enum FaceMenu {
     static func showUnder(_ view: NSView?, _ menu: NSMenu, _ id: String) {
         let point = view.map { NSPoint(x: 0, y: $0.isFlipped ? $0.bounds.maxY + Space.xs : -Space.xs) } ?? .zero
         show(menu, id, point, view)
+    }
+}
+
+extension AppModel {
+    /// A session's menu; from a task's or a PR's faces, with a new session on it too.
+    func faceMenu(_ id: String, task: Int? = nil, pullRequest: GitHubItem? = nil) -> NSMenu? {
+        guard let session = session(id) else { return nil }
+        return NSHostingMenu(rootView: SessionMenu(session: session, task: task, pullRequest: pullRequest).environment(self))
     }
 }

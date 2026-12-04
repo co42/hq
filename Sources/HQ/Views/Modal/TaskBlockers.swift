@@ -8,7 +8,7 @@ struct TaskBlockers: View {
     let id: Int
     @Environment(AppModel.self) private var model
     @State private var reason = ""
-    @State private var picking: HoldPicker.Kind?
+    @State private var picking: HoldKind?
     @State private var field = UUID()
     @FocusState private var typing: Bool
 
@@ -78,7 +78,7 @@ struct TaskBlockers: View {
             .uiTestAnchor("blocker:\(other)")
     }
 
-    private func action(_ title: String, _ kind: HoldPicker.Kind, help: String) -> some View {
+    private func action(_ title: String, _ kind: HoldKind, help: String) -> some View {
         Button(title) { picking = kind }
             .buttonStyle(.plain)
             .kitType(.callout)

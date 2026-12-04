@@ -26,7 +26,7 @@ extension AppModel {
     /// The siblings the outline showing a task shows: moves and indents step over the ones the Backlog and Done toggles or a
     /// search hide.
     func shownBeside(_ id: Int) -> (Int) -> Bool {
-        guard let outline = OutlineCoordinator.owner(of: id), outline.shows(id) else { return { _ in true } }
+        guard let outline = OutlineCoordinator.owner(of: id), outline.shows(id) else { return { _ in true } } // lint: ok the outline view's registry, until its commands take one route
         return { outline.shows($0) }
     }
 
@@ -83,6 +83,77 @@ extension AppModel {
             storyFilter.insert(id)
         } else {
             storyFilter.remove(id)
+        }
+    }
+}
+
+extension AppModel {
+    /// Several tasks done; when all are done already, not done.
+    func markDone(_ ids: [Int]) {
+        let allDone = ids.allSatisfy { task($0)?.status == .done }
+        for id in ids where (task(id)?.status == .done) == allDone { toggleDone(id) }
+    }
+
+    /// The tasks among `ids` whose parent isn't among them: they carry the others.
+    private func outermost(_ ids: [Int]) -> [Int] {
+        let tree = taskTree
+        return ids.filter { id in !ids.contains { $0 != id && tree.subtree(of: $0).contains(id) } }
+    }
+
+    /// Tab on rows: each under its previous sibling, in order, so a run of siblings nests together.
+    func indentTasks(_ ids: [Int]) {
+        for id in outermost(ids) { indent(id) }
+    }
+
+    /// ⇧Tab on rows: each out one level, last first, so siblings keep their order.
+    func outdentTasks(_ ids: [Int]) {
+        for id in outermost(ids).reversed() { outdent(id) }
+    }
+
+    /// ⇧↑ ⇧↓ on rows: each one place among its siblings, past the first or last out one level;
+    /// a run stops whole at the end of its list.
+    /// Past the first or last sibling a task goes out one level, unless `leavingParent` is false.
+    func shiftTasks(_ ids: [Int], by offset: Int, leavingParent: Bool = true) {
+        let moving = outermost(ids)
+        var stuck = Set<Int>()
+        for id in offset < 0 ? moving : moving.reversed() {
+            let tree = taskTree
+            guard let container = tree.container(of: id) else { continue }
+            let atTop = container == .top
+            let next = tree.neighbor(of: id, by: offset, shown: shownBeside(id))
+            let blocked = next.map(stuck.contains) ?? (atTop || !leavingParent || keptInWindow(id))
+            guard !blocked else {
+                stuck.insert(id)
+                continue
+            }
+            shift(id, by: offset)
+        }
+    }
+
+    /// ⇧Return on rows: shows every description, or hides them when the first is shown.
+    func toggleDescriptions(_ ids: [Int]) {
+        guard let first = ids.first else { return }
+        let show = !descriptionShownInOutline(first)
+        for id in ids where descriptionShownInOutline(id) != show { toggleDescription(id) }
+    }
+
+    /// No title, description, subtasks or outputs: leaving it deletes it.
+    func isEmptyTask(_ id: Int) -> Bool {
+        guard let task = task(id) else { return false }
+        return task.title.trimmingCharacters(in: .whitespaces).isEmpty && task.tags.isEmpty
+            && task.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && taskTree.children(of: id).isEmpty && outputs(ofTask: id).isEmpty
+    }
+
+    /// Shown one by one.
+    func descriptionShownInOutline(_ id: Int) -> Bool { shownDescriptions.contains(id) }
+
+    /// Shows or hides one description.
+    func toggleDescription(_ id: Int) {
+        if shownDescriptions.remove(id) != nil {
+            if editingDescription == id { editingDescription = nil }
+        } else {
+            shownDescriptions.insert(id)
         }
     }
 }

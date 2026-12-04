@@ -285,25 +285,6 @@ struct SessionModal: View {
     }
 }
 
-/// A detail whose value acts, in the label column of `CopyableValue`: a session's role, who started it.
-private struct DetailRow<Value: View>: View {
-    let label: String
-    @ViewBuilder let value: Value
-
-    var body: some View {
-        HStack(spacing: Space.sm) {
-            Text(label)
-                .kitType(.callout)
-                .foregroundStyle(.secondary)
-                .frame(width: Metric.propertyLabel + Space.lg, alignment: .leading)
-            value
-            Spacer(minLength: Space.sm)
-        }
-        .padding(.horizontal, Space.md)
-        .frame(minHeight: Metric.boxRow)
-    }
-}
-
 /// A session's team in its window: a row per session under it, deeper ones stepped in; a click selects, a double-click
 /// opens it over this one (Back returns).
 private struct TeamRows: View {
@@ -330,4 +311,3 @@ private struct TeamRows: View {
         }
     }
 }
-

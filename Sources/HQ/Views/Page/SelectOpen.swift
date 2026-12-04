@@ -26,22 +26,6 @@ struct SelectOpen: ViewModifier {
     }
 }
 
-extension AppModel {
-    /// A click on an item: in the modal, the modal's own selection, so the page keeps its own; on the page, the page's,
-    /// its section taking the selection and the keyboard.
-    func select(_ key: String, in section: PageSection?, inModal: Bool) {
-        guard !inModal else {
-            modalSelection = key
-            return
-        }
-        selectedItem = key
-        guard let section, modal == nil else { return }
-        selectSection(section)
-        // The outline keeps the keyboard for a chip under its row.
-        if section != .tasks { sectionFocus = section }
-    }
-}
-
 extension View {
     /// A double-click on the item opens it; a click on a control inside it is the control's alone, never half of one (T-572).
     func opensOnDoubleClick(_ open: @escaping () -> Void) -> some View {

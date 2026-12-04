@@ -58,3 +58,22 @@ struct CopyableValue: View {
         .frame(minHeight: Metric.boxRow)
     }
 }
+
+/// A detail whose value acts, in the label column of `CopyableValue`: a session's role, who started it.
+struct DetailRow<Value: View>: View {
+    let label: String
+    @ViewBuilder let value: Value
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            Text(label)
+                .kitType(.callout)
+                .foregroundStyle(.secondary)
+                .frame(width: Metric.propertyLabel + Space.lg, alignment: .leading)
+            value
+            Spacer(minLength: Space.sm)
+        }
+        .padding(.horizontal, Space.md)
+        .frame(minHeight: Metric.boxRow)
+    }
+}

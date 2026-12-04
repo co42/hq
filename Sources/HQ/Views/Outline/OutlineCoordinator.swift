@@ -131,7 +131,7 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
     }
 
     /// Block…, Blocked By… or After… on a row: their picker in a popover under the task's title, the row selected.
-    func showHoldPicker(_ id: Int, _ kind: HoldPicker.Kind) {
+    func showHoldPicker(_ id: Int, _ kind: HoldKind) {
         showPicker(id) { [model] popover in
             AnyView(HoldPicker(task: id, kind: kind) { [weak popover] in popover?.close() }.environment(model))
         }

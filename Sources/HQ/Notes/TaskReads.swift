@@ -81,3 +81,19 @@ extension AppModel {
         }
     }
 }
+
+extension AppModel {
+    /// The tasks with an open task (todo or doing) under them: the Done toggle never hides one.
+    func openBelow() -> Set<Int> {
+        let tree = taskTree
+        var holding = Set<Int>()
+        for task in tasks where task.status.isOpen { holding.formUnion(tree.ancestors(of: task.id)) }
+        return holding
+    }
+
+    /// What the Backlog and Done toggles show at rest: a task the toggles hide goes with everything under it.
+    func shows(_ id: Int, openBelow: Set<Int>) -> Bool {
+        guard let task = self.task(id) else { return false }
+        return !taskShow.hides(task.status, openBelow: openBelow.contains(id))
+    }
+}

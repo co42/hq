@@ -5,13 +5,8 @@ import SwiftUI
 /// Block… takes an optional reason, Edit Reason… changes it; Blocked By… and After… a task, by key or words, the story's own tasks
 /// first.
 struct HoldPicker: View {
-    enum Kind: Identifiable {
-        case block, blockedBy, after
-        var id: Self { self }
-    }
-
     let task: Int
-    let kind: Kind
+    let kind: HoldKind
     let done: () -> Void
     @Environment(AppModel.self) private var model
     @State private var query = ""
@@ -90,7 +85,7 @@ struct HoldPicker: View {
     }
 
     /// The tasks it can link to: by key or words when typed, else its story's open tasks, the one above first for After.
-    static func matches(_ model: AppModel, task: Int, kind: Kind, query: String) -> [Int] {
+    static func matches(_ model: AppModel, task: Int, kind: HoldKind, query: String) -> [Int] {
         let link: TaskFlow.Link = kind == .after ? .after : .blockedBy
         let flow = model.taskFlow
         let tree = model.taskTree

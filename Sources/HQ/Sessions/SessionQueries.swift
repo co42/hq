@@ -101,3 +101,12 @@ extension AppModel {
         }
     }
 }
+
+extension AppModel {
+    /// The grid, filtered by the search field.
+    var filteredGrid: [SessionItem] {
+        let sessions = shownSessions
+        guard !search.isEmpty else { return sessions }
+        return sessions.filter { $0.searchText.localizedStandardContains(search) }
+    }
+}
