@@ -192,6 +192,20 @@ func githubQueryShape(_ text: String, _ askers: [PollQuery]) throws {
     #expect(GitHubThreads.read(before: threads, now: [], floor: threads[0].updatedAt).isEmpty)
 }
 
+@Test func githubThreadCommentSaysWhoAndItsFirstLine() throws {
+    func comment(_ object: [String: Any]) throws -> (author: String, bot: Bool, text: String?, url: String?)? {
+        GitHubThreads.comment(try JSONSerialization.data(withJSONObject: object))
+    }
+    let url = "https://github.com/a/b/pull/1#issuecomment-9"
+    let human = try #require(try comment(["user": ["login": "noor", "type": "User"], "body": "\n  Looks good  \nmore", "html_url": url]))
+    #expect(human.author == "noor" && !human.bot && human.text == "Looks good" && human.url == url)
+    #expect(try comment(["user": ["login": "ci", "type": "Bot"], "body": "Done"])?.bot == true)
+    let renovate = try #require(try comment(["user": ["login": "renovate[bot]"], "body": ""]))
+    #expect(renovate.bot && renovate.text == nil && renovate.url == nil)
+    #expect(try comment(["body": "no author"]) == nil)
+    #expect(GitHubThreads.comment(Data("not json".utf8)) == nil)
+}
+
 @Test func githubOwnPullRequestKeepsItsDetailWhenAlsoLinked() throws {
     let url = "https://github.com/a/b/pull/1"
     func pr(_ detail: Bool) -> [String: Any] {
