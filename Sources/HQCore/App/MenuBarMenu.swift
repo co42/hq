@@ -106,14 +106,15 @@ extension AppModel {
     }
 
     /// HQ's window in front from any app, even after ⌘W hid it (T-318) or on another Space (T-380): an activation the app
-    /// in front can't refuse, which takes the user to the window's Space as macOS's own apps do. Test runs stay behind.
+    /// in front can't refuse, which takes the user to the window's Space as macOS's own apps do. A test copy that stays
+    /// behind only shows its window, behind the user's.
     func bringForward() {
-        if Store.background {
-            NSApp.activate()
-        } else {
-            NSApp.activate(ignoringOtherApps: true)
+        if TestRun.selfTest { Self.forwardCalls.append(world.staysBehind ? "stays behind" : "activate ignoring other apps") }
+        guard !world.staysBehind else {
+            window?.orderBack(nil)
+            return
         }
-        if TestRun.selfTest { Self.forwardCalls.append(Store.background ? "activate" : "activate ignoring other apps") }
+        NSApp.activate(ignoringOtherApps: true)
         guard let window else { return }
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()

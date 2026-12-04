@@ -6,16 +6,23 @@ import HQKit
 /// menu in lines read at a glance (T-429), and a long description edited without the window jumping (T-378).
 extension UITest {
     /// T-1030: the user points at HQ from Ghostty without clicking it; its tooltips show there, on the page and in a
-    /// PR's window, as a failed PR's names its failing checks. A test copy is never the active app.
+    /// PR's window, as a failed PR's names its failing checks. A test copy is never the active app, and one that stays
+    /// behind draws no tooltip over the user's apps.
     static func tipsWhileBehind(_ model: AppModel, _ ui: Driver) async {
         // A front run's copy is the active app: only a background run is behind another.
         if Store.background { await check("HQ is behind another app", !NSApp.isActive) } else { skip("HQ is behind another app", because: "a front run's copy is the active app") }
-        await check("the page's tooltips show while HQ is behind", ui.window.allowsToolTipsWhenApplicationIsInactive)
+        // The rule the user's HQ applies shows them; this copy's windows follow its own world.
+        let users = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+        HQWindow.apply(users, in: .live)
+        func setAsTheirs(_ window: NSWindow?) -> Bool {
+            users.allowsToolTipsWhenApplicationIsInactive && window?.allowsToolTipsWhenApplicationIsInactive == !model.world.staysBehind
+        }
+        await check("the page's tooltips show while the user's HQ is behind, and a copy behind draws none over their apps", setAsTheirs(ui.window))
         guard let pr = model.github?.items.first(where: { $0.checks == .failed && model.failingChecks($0)?.isEmpty == false }) else {
             return fail("a PR whose failing checks were read")
         }
         await ui.open(.github(pr.url))
-        await check("its window's tooltips show while HQ is behind", ui.window.attachedSheet?.allowsToolTipsWhenApplicationIsInactive == true,
+        await check("its window's tooltips show while the user's HQ is behind, and a copy behind draws none over their apps", setAsTheirs(ui.window.attachedSheet),
                     String(describing: ui.window.attachedSheet))
         model.closeModal()
     }
