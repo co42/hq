@@ -358,8 +358,14 @@ enum LaunchLog {
         guard times[step] == nil else { return }
         times[step] = Date.now.timeIntervalSince(started)
         guard enabled else { return }
-        print("launch \(step) \(Date.now.timeIntervalSince1970) \(ThreadWork.instructions() / 1_000_000)")
+        let work = ThreadWork.instructions() / 1_000_000
+        print("launch \(step) \(Date.now.timeIntervalSince1970) \(work)")
         fflush(stdout)
+        // The window with its tasks shown, whichever came last: what tools/perf.sh budgets.
+        if ["window", "tasks"].contains(step), let window = times["window"], let tasks = times["tasks"] {
+            TestResults.metric("launch", max(window, tasks), "s")
+            TestResults.metric("launch-work", Double(work), "M instructions")
+        }
     }
 
     /// When the process started, as the kernel has it.
@@ -387,6 +393,7 @@ enum AppLog {
         }
         guard !Store.isOverridden else {
             written[name, default: 0] += 1
+            TestResults.log(name, line)
             return print("  log \(name): \(line)")
         }
         let file = URL.libraryDirectory.appending(path: "Logs/HQ/\(name)")

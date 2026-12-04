@@ -25,7 +25,7 @@ rm -rf $shots && mkdir -p $shots
 pass() {
   local name=$1 widths=$2 modes=$3 settings=$4 part=${5:-1/1} dir=${6:-$shots}
   local store=$shots-$name.store
-  rm -f $store $store-shm $store-wal
+  rm -f $store $store-shm $store-wal $store.results.tsv
   # Saved window state is ignored, never deleted: it belongs to your own HQ too.
   APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$dir APP_SNAPSHOT_WIDTHS=$widths APP_SNAPSHOT_MODES=$modes APP_SNAPSHOT_SETTINGS=$settings APP_SNAPSHOT_PART=$part \
     $tools/watchdog.sh $shots-$name.log $store 45 $app -ApplePersistenceIgnoreState YES >| $shots-$name.log 2>&1
@@ -56,23 +56,34 @@ else
     pass order ${${APP_SNAPSHOT_WIDTHS:-1504}%%,*} ${${APP_SNAPSHOT_MODES:-light}%%,*} 0 1/1 $shots-order & pids+=($!); names+=(order)
   fi
 fi
-failed=0
+typeset -a copies
 for i in {1..${#pids}}; do
-  wait ${pids[$i]} || failed=1
+  wait ${pids[$i]}
   # A sheet's fields, printed only for a page drawn otherwise (below).
   grep -v "^SNAPSHOT SHEET " $shots-${names[$i]}.log
-  grep -q "^SNAPSHOT done" $shots-${names[$i]}.log || { echo "SNAPSHOT FAIL pass ${names[$i]} ended without its last line"; failed=1; }
+  [[ ${names[$i]} == order ]] || copies+=("snapshot pass ${names[$i]}" $shots-${names[$i]}.store.results.tsv)
 done
 echo "SNAPSHOT $(command ls $shots/*.png 2>/dev/null | wc -l | tr -d ' ') images in $shots"
 # The screen locked: WebKit draws nothing, so those pages show their web page blank, which is no bug.
 blank=(${(f)"$(for name in $names; do grep -h "^SNAPSHOT BLANK " $shots-$name.log; done 2>/dev/null | sed -E 's|^SNAPSHOT BLANK .*/([^/]+)\.png:.*|\1|' | sort -u)"})
 (( ${#blank} )) && echo "WARN  locked: the screen was locked, asleep or under its screen saver, so ${#blank} snapshots show their web page blank, as WebKit drew it: ${(j:, :)blank}"
 if (( ${names[(Ie)order]} )); then
-  order=$(swift -O $tools/snap-order.swift $shots-order $shots) || failed=1
+  order=$(swift -O $tools/snap-order.swift $shots-order $shots)
   print -r -- $order
+  # The order pass's pages by names of their own, "snapshot order <page>.png": a page drawn otherwise fails in place of its pass.
+  print -r -- $order | awk -v copy=$shots-order.store.results.tsv '
+    BEGIN { FS = OFS = "\t" }
+    /^SNAPSHOT FAIL / { page = $0; sub(/^SNAPSHOT FAIL /, "", page); why = page; sub(/ .*/, "", page); sub(/^[^ ]+ /, "", why)
+                        otherwise[page ".png"] = why }
+    END { while ((getline line < copy) > 0) { split(line, f, "\t"); file = f[2]; sub(/^snapshot /, "", file)
+            if (f[1] ~ /^(PASS|FAIL|SKIP)$/) { if (f[1] == "PASS" && file in otherwise) continue; sub(/\tsnapshot /, "\tsnapshot order ", line) }
+            print line }
+          for (page in otherwise) print "FAIL", "snapshot order " page, otherwise[page] }' >| $shots-order.results.tsv
+  copies+=("snapshot pass order" $shots-order.results.tsv)
   # Where its sheet's fields were in each run: a field drawn otherwise, a form scrolled (T-1043).
   for page in ${(f)"$(print -r -- $order | sed -nE 's/^SNAPSHOT FAIL ([^ ]+) .*/\1/p')"}; do
     grep -h "^SNAPSHOT SHEET .*/$page.png:" $shots-*.log | sed "s|^SNAPSHOT SHEET $shots-order/|  one pass: |; s|^SNAPSHOT SHEET $shots/|  six:      |"
   done
 fi
-exit $failed
+results_gather $shots.results.tsv $copies
+results_verdict SNAPSHOT $shots.results.tsv

@@ -52,7 +52,8 @@ step() {
   [[ ",${CHECK_FAIL:-}," == *",$name,"* ]] && set -- false
   {
     local start=$SECONDS
-    if "$@" >| $logs/$name.log 2>&1; then
+    # A tool that runs test copies gathers their results into HQ_RESULTS.
+    if HQ_RESULTS=$logs/$name.tsv "$@" >| $logs/$name.log 2>&1; then
       print "PASS  $name ($(( SECONDS - start ))s)" >| $logs/$name.result
     else
       print "FAIL  $name ($(( SECONDS - start ))s): $logs/$name.log" >| $logs/$name.result
@@ -63,18 +64,8 @@ step() {
 # The steps started, not the sampler: with none, a bare `wait` would wait for the sampler for ever (T-1042).
 collect() { (( ${#running} )) && wait $running; running=() }
 verdict() { [[ -f $logs/$1.result ]] && grep -q "^PASS\|^SKIP" $logs/$1.result }
-# The checks a step's log names as failed, a line each: "FAIL name: detail" up to its first ": ", a snapshot's page, a test
-# copy that ended early. Nothing for a step whose log names none (a lint, the build).
-failed_in() {
-  case $1 in
-    uitest|selftest|perf)
-      grep -h "^FAIL " $logs/$1.log 2>/dev/null | grep -v "^FAIL perf: over budget" | sed -E 's/^FAIL //; s/: .*//'
-      grep -h -E "^UITEST .* ended without" $logs/$1.log 2>/dev/null | sed -E 's/^UITEST [^ ]+ /a UI test copy /' ;;
-    snap)
-      sed -nE 's/^SNAPSHOT FAIL [^ ]*\/([^/ ]+\.png): .*/snapshot \1/p; s/^SNAPSHOT FAIL (pass [^ ]+ ended without its last line).*/snapshot \1/p' $logs/snap.log 2>/dev/null ;;
-  esac
-  return 0
-}
+# The checks a step's results name as failed, one a line; nothing for a step with none (a lint, the build).
+failed_in() { awk -F'\t' '$1 == "FAIL" { print $2 }' $logs/$1.tsv 2>/dev/null | sort -u }
 # Each full run's failures, for the tally at the end.
 failures=$HOME/Library/Developer/HQ/gate-failures.tsv
 
@@ -110,7 +101,7 @@ collect
 
 # A line in outline.log is a defect found at run time, from any test copy: it fails the run. A check that makes one on purpose
 # names it in AppLog.expected, and it prints as "expected log".
-repairs=$(grep -h "^  log outline.log: " $logs/uitest.log $logs/snap.log $logs/selftest.log 2>/dev/null | sed 's/^  log outline.log: //' | sort | uniq -c | sort -rn)
+repairs=$(awk -F'\t' '$1 == "LOG" && $2 == "outline.log" { print $3 }' $logs/{uitest,snap,selftest}.tsv(N) /dev/null | sort | uniq -c | sort -rn)
 
 failed=0
 # What failed, by name, for the tally: a step, or each check its log names (`failed_in`).
@@ -146,9 +137,9 @@ used=$(( (own + copies) / (elapsed > 0 ? elapsed : 1.0) ))
 warnings=$(sed $'s/\e\\[[0-9;]*m//g' $logs/build.log 2>/dev/null | grep -E "^/.*: warning:" | sort -u)
 [[ -n $warnings ]] && { print "FAIL  warnings: $(print -r -- $warnings | wc -l | tr -d ' ') in the build ($logs/build.log):"; print -r -- $warnings | head -8 | sed 's/^/        /'; failed=1; tally+=("build warnings") }
 [[ -n $repairs ]] && { print "FAIL  the outline found $(print -r -- $repairs | awk '{n+=$1} END {print n}') defects at run time (outline.log):"; print -r -- $repairs | head -8 | sed 's/^/        /'; failed=1; tally+=("outline.log defects") }
-for log in uitest selftest snap; do grep -h -E "^(UITEST|SELFTEST|SNAPSHOT) (PASS|FAIL|[0-9]+ images)" $logs/$log.log 2>/dev/null | tail -1; done
-# Every failed check by name, and what a test copy that crashed left.
-grep -h -E "^(FAIL|SNAPSHOT FAIL|UITEST .* ended without)" $logs/uitest.log $logs/selftest.log $logs/snap.log 2>/dev/null | head -30 | sed 's/^/  /'
+for name label in selftest SELFTEST uitest UITEST snap SNAPSHOT perf PERF; do [[ -f $logs/$name.tsv ]] && results_verdict $label $logs/$name.tsv; done
+# Every failed check by name, with what it found; a test copy that crashed is one.
+awk -F'\t' '$1 == "FAIL" { print "  FAIL " $2 ($3 == "" ? "" : ": " $3) }' $logs/{selftest,uitest,snap,perf}.tsv(N) /dev/null | head -30
 tools/crash.sh $logs/started
 # The design skills CLAUDE.md and DESIGN.md §17 rely on, installed for this checkout (they once stayed with an old path).
 jq -e --arg path "$here" '(.plugins["bama@bama"] // []) | any(.projectPath == $path or .scope == "user")' ~/.claude/plugins/installed_plugins.json >/dev/null 2>&1 \
@@ -156,14 +147,14 @@ jq -e --arg path "$here" '(.plugins["bama@bama"] // []) | any(.projectPath == $p
 # Checks don't vanish unseen: a full run lists those the last green full run had and this one hasn't.
 names=$HOME/Library/Developer/HQ/check-names
 if [[ -z ${UITEST_ONLY:-}${APP_SNAPSHOT_PAGES:-} && $skip == ",," ]]; then
-  grep -h -E "^(PASS|FAIL|SKIP) " $logs/uitest.log $logs/selftest.log 2>/dev/null | sed -E 's/^(PASS|FAIL|SKIP) //; s/: .*//; s/ \([0-9]+\)$//' | sort -u >| $logs/names
+  awk -F'\t' '$1 ~ /^(PASS|FAIL|SKIP)$/ { sub(/ \([0-9]+\)$/, "", $2); print $2 }' $logs/{selftest,uitest,snap}.tsv(N) /dev/null | sort -u >| $logs/names
   if [[ -f $names ]]; then
     gone=$(comm -23 $names $logs/names)
     [[ -n $gone ]] && { print "WARN  $(print -r -- $gone | wc -l | tr -d ' ') checks of the last green run are gone:"; print -r -- $gone | head -10 | sed 's/^/        /' }
   fi
   (( failed )) || cp $logs/names $names
   # Each group's time, for uitest.sh to pack its shards: kept from any run whose UI test passed, a slow one too.
-  verdict uitest && grep -h "^GROUP " $logs/uitest.log | awk '{ sub(/s,$/, "", $3); print $2, $3 }' >| $HOME/Library/Developer/HQ/uitest-times
+  verdict uitest && awk -F'\t' '$1 == "GROUP" { print $2, $3 }' $logs/uitest.tsv >| $HOME/Library/Developer/HQ/uitest-times
   # The tally (T-993): a line per full run with what failed in it; a check that failed in two of the last 20 is named,
   # the day a flake starts. Its digits don't count: a budget or a task's key in a name stays the same check.
   tab=$'\t'
