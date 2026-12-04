@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Markdown as HQ shows and edits it everywhere (T-469 item 8, DESIGN §9): rendered, a double-click edits it at the spot,
 /// the editor taking the rendered text's place and size; on a card or not; checkboxes, Expand, ⌘B ⌘I ⌘K and lists come from
-/// the viewer and the editor inside. The one way a view shows markdown: tools/code-lint.sh holds it.
+/// the viewer and the editor inside. The one way a view shows markdown: tools/lint.pl holds it.
 struct MarkdownSurface: View {
     /// What it sits on: nothing (the outline's card, a box), a task's description card, a note's page card.
     enum Look { case plain, compact, page }

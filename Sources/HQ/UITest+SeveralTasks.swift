@@ -105,14 +105,14 @@ extension UITest {
         // Clicks: ⌘-click adds and removes, ⇧-click a range, a plain click back to one.
         await ui.click(ui.titlePoint(b))
         await ui.click(ui.titlePoint(c), flags: .command)
-        await tableCheck(ui, "Command-click adds a task; the focus goes to it", model.selectedTasks == [b, c] && coordinator.focus == c && rings(selected: [b, c]), state())
+        await tableCheck(ui, "Command-click adds a task; the focus goes to it", model.selectedTasks == [b, c] && coordinator.focus == c && rings(selected: [b, c]), state(), because: Driver.onTitle)
         await ui.click(ui.titlePoint(b), flags: .command)
-        await tableCheck(ui, "Command-click on a selected task takes it out", model.selectedTasks == [c] && coordinator.focus == nil, state())
+        await tableCheck(ui, "Command-click on a selected task takes it out", model.selectedTasks == [c] && coordinator.focus == nil, state(), because: Driver.onTitle)
         await ui.click(ui.titlePoint(a))
         await ui.click(ui.titlePoint(b), flags: .shift)
-        await tableCheck(ui, "Shift-click selects the range", model.selectedTasks == [a, a1, a2, b] && coordinator.focus == b, state())
+        await tableCheck(ui, "Shift-click selects the range", model.selectedTasks == [a, a1, a2, b] && coordinator.focus == b, state(), because: Driver.onTitle)
         await ui.click(ui.titlePoint(a1))
-        await tableCheck(ui, "a plain click goes back to one task", model.selectedTasks == [a1] && coordinator.focus == nil && rings(selected: [a1]), state())
+        await tableCheck(ui, "a plain click goes back to one task", model.selectedTasks == [a1] && coordinator.focus == nil && rings(selected: [a1]), state(), because: Driver.onTitle)
 
         await severalUpdates(model, ui, outline, coordinator, ids, state)
         await severalDrag(model, ui, outline, coordinator, b, c, a)
@@ -159,7 +159,7 @@ extension UITest {
     }
 
     /// Two selected cards dragged through AppKit's own mouse tracking: the drag starts with both (moving several crashed
-    /// in v10, T-391: code-lint holds its cause, `isFlipped` nonisolated); then dropped together, one Undo.
+    /// in v10, T-391: tools/lint.pl holds its cause, `isFlipped` nonisolated); then dropped together, one Undo.
     private static func severalDrag(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator, _ b: Int, _ c: Int, _ a: Int) async {
         coordinator.select([b, c])
         await ui.settle(0.3)
@@ -180,7 +180,7 @@ extension UITest {
         await ui.until(3) { !began.isEmpty }
         await check("AppKit starts a drag of two selected cards with both", began == [b, c], "began \(began)")
         // The session runs only on the system's own mouse events, never on posted ones, in front or not: the rows let go
-        // as AppKit would tell them, and `severalRealDrag` runs one. The v10 crash came while it drew the cards; code-lint
+        // as AppKit would tell them, and `severalRealDrag` runs one. The v10 crash came while it drew the cards; tools/lint.pl
         // holds its cause.
         coordinator.dragEnded()
         await ui.settle(0.5)

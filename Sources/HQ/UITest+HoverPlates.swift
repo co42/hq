@@ -181,7 +181,7 @@ extension UITest {
             return point(cell)
         }
         var kinds: [PlateKind] = [
-            PlateKind(name: "a task's face", point: { center { $0.faces.subviews.first { $0 is FaceStackView && !$0.isHidden } ?? $0.faces.noSession } }, shape: .face(Metric.faceRow)),
+            PlateKind(name: "a task's face", point: { center { $0.faces.subviews.first { $0 is FaceView && !$0.isHidden } ?? $0.faces.noSession } }, shape: .face(Metric.faceRow)),
             PlateKind(name: "a task's status glyph", point: { center { $0.cell.glyph } }, shape: .circle),
             PlateKind(name: "a task's key", point: {
                 guard let key = views()?.cell.key else { return nil }

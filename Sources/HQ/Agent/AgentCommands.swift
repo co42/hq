@@ -20,16 +20,16 @@ enum AgentCommands {
                      output: "{text, session, startedBy: session, team: [session with depth], tasks: [task], overview: [task], elsewhere, files: [file], artifacts: [artifact], sessions: [session]}",
                      readOnly: true) { args, model in try contextCommand(args, model) },
         AgentCommand(name: "ls", summary: "List sessions, tasks, prs, files, artifacts, projects, reminders or roles. A list that is cut says so on its last line.",
-                     params: [.init(name: "kind", positional: true, help: "sessions (default), tasks, prs (what the page lists under Active, group by group: Replies, Review, Fix, Merge, Waiting for review, Drafts, each PR once, a stacked one that needs you in its own group; --all: Waiting on others and Dismissed too), files, artifacts, projects, reminders (--all: done ones too) or roles"),
-                              .init(name: "here", kind: .boolean, help: "sessions: only the ones in this repository (or this folder)"),
-                              .init(name: "tree", kind: .boolean, help: "sessions: the top-level ones, each with the sessions it started under it, indented; with --all, closed ones in their teams"),
-                              .init(name: "backlog", kind: .boolean, help: "tasks: backlog ones too, as the page's Backlog toggle shows them"),
-                              .init(name: "search", help: "tasks: only those whose title, key, project or #tags have every word, whatever their status"),
-                              .init(name: "archived", kind: .boolean, help: "tasks: the Archive's stories, the newest archived first; with --search, those with every word in them or in a task under them"),
-                              .init(name: "parent", help: "tasks: T-12's subtasks, the whole tree under it"),
-                              .init(name: "project", help: "tasks: only this project"),
-                              .init(name: "tag", help: "tasks: only with this tag"),
-                              .init(name: "all", kind: .boolean, help: "sessions: closed ones too; tasks: every status, backlog and done too; prs: as under All, and merged and closed ones; reminders: done ones too"),
+                     params: [.init(name: "kind", positional: true, values: listKinds, help: "sessions (default), tasks, prs (what the page lists under Active, group by group: Replies, Review, Fix, Merge, Waiting for review, Drafts, each PR once, a stacked one that needs you in its own group; --all: Waiting on others and Dismissed too), files, artifacts, projects, reminders (--all: done ones too) or roles"),
+                              .init(name: "here", kind: .boolean, onlyWith: ["sessions"], help: "sessions: only the ones in this repository (or this folder)"),
+                              .init(name: "tree", kind: .boolean, onlyWith: ["sessions"], help: "sessions: the top-level ones, each with the sessions it started under it, indented; with --all, closed ones in their teams"),
+                              .init(name: "backlog", kind: .boolean, onlyWith: ["tasks"], help: "tasks: backlog ones too, as the page's Backlog toggle shows them"),
+                              .init(name: "search", onlyWith: ["tasks"], help: "tasks: only those whose title, key, project or #tags have every word, whatever their status"),
+                              .init(name: "archived", kind: .boolean, onlyWith: ["tasks"], help: "tasks: the Archive's stories, the newest archived first; with --search, those with every word in them or in a task under them"),
+                              .init(name: "parent", onlyWith: ["tasks"], help: "tasks: T-12's subtasks, the whole tree under it"),
+                              .init(name: "project", onlyWith: ["tasks"], help: "tasks: only this project"),
+                              .init(name: "tag", onlyWith: ["tasks"], help: "tasks: only with this tag"),
+                              .init(name: "all", kind: .boolean, onlyWith: ["sessions", "tasks", "prs", "reminders"], help: "sessions: closed ones too; tasks: every status, backlog and done too; prs: as under All, and merged and closed ones; reminders: done ones too"),
                               .init(name: "limit", kind: .integer, help: "at most this many (default 50; tasks with --project, --parent or --search: all)"),
                               .init(name: "offset", kind: .integer, help: "skip this many, for the next page")],
                      example: "hq ls tasks --parent T-12",
@@ -81,7 +81,7 @@ enum AgentCommands {
                         + "--before, --after, --first or --last places it in the outline instead or as well, as a drag does (hq task undo puts it back). "
                         + "When the user must check something, keep it doing and tell them with hq ping.",
                      params: [.init(name: "task", required: true, positional: true, help: "T-12"),
-                              .init(name: "status", positional: true, help: "todo, doing (also takes the backlog tasks above it to todo), done, or backlog (later: hidden until the user shows the backlog)"),
+                              .init(name: "status", positional: true, values: TaskStatus.allCases.map(\.rawValue), help: "todo, doing (also takes the backlog tasks above it to todo), done, or backlog (later: hidden until the user shows the backlog)"),
                               .init(name: "before", help: "T-34: just above it, in its list (under its parent)"),
                               .init(name: "after", help: "T-34: just below it, in its list (under its parent)"),
                               .init(name: "first", kind: .boolean, help: "first in its own list"),
@@ -1112,15 +1112,19 @@ extension AgentCommands {
         return json
     }
 
+    /// What `hq ls` lists.
+    static let listKinds = ["sessions", "tasks", "prs", "files", "artifacts", "projects", "reminders", "roles"]
+
     static func listCommand(_ args: Args, _ model: AppModel) throws -> Any {
         let kind = args.string("kind") ?? "sessions"
+        guard listKinds.contains(kind) else {
+            let hint = kind == "folders" ? " (a project has the folder: hq ls projects)" : ""
+            throw AgentError.usage("no kind \"\(kind)\". Kinds: \(listKinds.joined(separator: ", "))\(hint)")
+        }
         // Each filter applies to some kinds only: given to another, it's a mistake, not a no-op.
-        let takes: [String: Set<String>] = ["sessions": ["all", "here", "tree"], "tasks": ["backlog", "search", "archived", "parent", "project", "tag", "all"],
-                                            "prs": ["all"], "reminders": ["all"]]
-        for flag in ["here", "tree", "backlog", "search", "archived", "parent", "project", "tag", "all"] where args.values[flag] != nil && takes[kind]?.contains(flag) != true {
-            let kinds = takes.filter { $0.value.contains(flag) }.keys.sorted().joined(separator: ", ")
-            guard ["sessions", "tasks", "prs", "files", "artifacts", "projects", "reminders", "roles"].contains(kind) else { break }
-            throw AgentError.usage("--\(flag) is for \(kinds), not \(kind)")
+        for param in all.first(where: { $0.name == "ls" })?.params ?? []
+        where !param.onlyWith.isEmpty && args.values[param.name] != nil && !param.onlyWith.contains(kind) {
+            throw AgentError.usage("--\(param.name) is for \(param.onlyWith.joined(separator: ", ")), not \(kind)")
         }
         let all = try args.bool("all") ?? false
         var narrowed = false
@@ -1196,8 +1200,7 @@ extension AgentCommands {
         case "roles":
             items = model.roles.map { $0.agentJSON(model) }
         default:
-            let hint = kind == "folders" ? " (a project has the folder: hq ls projects)" : ""
-            throw AgentError.usage("no kind \"\(kind)\". Kinds: sessions, tasks, prs, files, artifacts, projects, notifications, reminders, roles\(hint)")
+            throw AgentError.usage("no kind \"\(kind)\"")
         }
         let limit = try args.int("limit", default: narrowed ? Int.max : 50)
         let offset = try args.int("offset", default: 0)

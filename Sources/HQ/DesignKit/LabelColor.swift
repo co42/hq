@@ -41,10 +41,8 @@ nonisolated enum LabelColor: String, CaseIterable, Identifiable, Sendable {
     var baseNS: NSColor { tone.ns }
     /// The label's text, in its hue, readable on its fill.
     var textNS: NSColor { Recipe.text(baseNS) }
-    var fillNS: NSColor { Recipe.fill(baseNS) }
     var base: Color { Color(nsColor: baseNS) }
     var text: Color { Color(nsColor: textNS) }
-    var fill: Color { Color(nsColor: fillNS) }
 
     /// A filled dot, for menus.
     var swatch: NSImage {

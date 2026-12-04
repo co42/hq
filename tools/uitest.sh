@@ -27,7 +27,7 @@ test_lock shared "tools/uitest.sh${UITEST_RUN:+ UITEST_RUN=$UITEST_RUN}${UITEST_
 one() {
   local run=$1 only=$2 except=$3 slowdown=$4
   local store=/tmp/HQ-$run.store vault=/tmp/HQ-$run-vault log=/tmp/HQ-$run.log
-  rm -f $store $store-shm $store-wal $store.sock $log
+  rm -f $store $store-shm $store-wal $store.sock $store.results.tsv $log
   rm -rf $vault && mkdir -p $vault/hq/tasks $vault/hq/files
   # slowVault: a launch on 40 task notes, each read taking a quarter second, as notes iCloud evicted.
   local slow=()
@@ -57,17 +57,18 @@ if [[ -n ${UITEST_ONLY:-} || ${UITEST_SHARDS:-6} == 1 || ${HQ_FOREGROUND:-0} == 
   fi
   for i in {1..$repeat}; do
     one $run "${UITEST_ONLY:-}" "" $slowdown
+    results_gather /tmp/HQ-$run.results.tsv "a UI test copy ($run)" /tmp/HQ-$run.store.results.tsv
     if (( repeat == 1 )); then
       cat /tmp/HQ-$run.log
-      grep -q "^UITEST PASS" /tmp/HQ-$run.log
+      results_verdict UITEST /tmp/HQ-$run.results.tsv
       exit $?
     fi
-    if ! grep -q "^UITEST PASS" /tmp/HQ-$run.log; then
+    if ! verdict=$(results_verdict UITEST /tmp/HQ-$run.results.tsv); then
       cat /tmp/HQ-$run.log
-      print "UITEST FAIL in run $i of $repeat under load (load average $(sysctl -n vm.loadavg | awk '{print $2}'))"
+      print "$verdict in run $i of $repeat under load (load average $(sysctl -n vm.loadavg | awk '{print $2}'))"
       exit 1
     fi
-    print "run $i of $repeat: $(grep -h "^UITEST PASS" /tmp/HQ-$run.log)"
+    print "run $i of $repeat: $verdict"
   done
   print "UITEST PASS $repeat runs in a row under load"
   exit 0
@@ -134,27 +135,18 @@ one $prefix-$(( ${#shards} + 1 )) "" ${(j:,:)shards} 1.5 & pids+=($!); runs+=($p
 one $prefix-slow slowVault "" 1 & pids+=($!); runs+=($prefix-slow)
 wait $pids
 
-checks=0 failures=0 skips=0 missing=0
+typeset -a copies
 for run in $runs; do
-  log=/tmp/HQ-$run.log
   print "== $run"
-  cat $log
-  verdict=$(grep -E "^UITEST (PASS|FAIL) " $log | tail -1)
-  if [[ -z $verdict ]]; then
-    missing=1
-    print "UITEST $run ended without its verdict"
-    continue
-  fi
-  # "UITEST PASS 120 checks, 3 skipped" or "UITEST FAIL 2 of 120 checks, 3 skipped"
-  words=(${=verdict})
-  if [[ ${words[2]} == PASS ]]; then checks=$(( checks + words[3] )); else failures=$(( failures + words[3] )); checks=$(( checks + words[5] )); fi
-  [[ $verdict =~ '([0-9]+) skipped' ]] && skips=$(( skips + match[1] ))
+  cat /tmp/HQ-$run.log
+  copies+=("a UI test copy ($run)" /tmp/HQ-$run.store.results.tsv)
 done
+results_gather /tmp/HQ-$prefix.results.tsv $copies
 # A shard much longer than the others makes the run as long as it: its groups' times are off (T-711).
 typeset -A ran
 for run in $runs; do
   [[ $run == $prefix-slow ]] && continue
-  ran[$run]=$(grep -h "^GROUP " /tmp/HQ-$run.log | awk '{ sub(/s,$/, "", $3); t += $3 } END { printf "%.1f", t }')
+  ran[$run]=$(awk -F'\t' '$1 == "GROUP" { t += $3 } END { printf "%.1f", t }' /tmp/HQ-$run.store.results.tsv 2>/dev/null)
 done
 if (( ${#ran} > 1 )); then
   total=0
@@ -164,10 +156,4 @@ if (( ${#ran} > 1 )); then
     (( secs > 1.3 * mean )) && printf 'WARN  shard %s ran %.1f s of groups, over 1.3 times the mean of %.1f s\n' $run $secs $mean
   done
 fi
-skipped=""
-(( skips )) && skipped=", $skips skipped"
-if (( failures || missing )); then
-  print "UITEST FAIL $failures of $checks checks$skipped$( (( missing )) && print -n ', a test copy ended without its verdict')"
-  exit 1
-fi
-print "UITEST PASS $checks checks$skipped"
+results_verdict UITEST /tmp/HQ-$prefix.results.tsv

@@ -1,9 +1,13 @@
 import Foundation
+@testable import HQKit
 
 extension GitHubQuery {
+    /// Points one poll may cost, by GitHub's formula (`points(_:)`): it measured 9 on 2026-12-01.
+    static let pollBudget = 10
+
     /// The points GitHub charges a query, by its documented formula: each connection's requests, every parent assumed
     /// full (`first`/`last`), summed, divided by 100 and rounded, at least 1. A connection asked twice counts twice, as GitHub does.
-    public static func points(_ query: String) -> Int {
+    static func points(_ query: String) -> Int {
         var reader = QueryReader(query)
         let root = reader.document()
         var requests = 0

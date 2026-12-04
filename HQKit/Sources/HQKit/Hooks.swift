@@ -511,15 +511,6 @@ public enum ClaudeSessionFile {
         if let id = object["sessionId"] as? String, id != sessionID { return nil }
         return (status, Date(timeIntervalSince1970: millis / 1000))
     }
-
-    /// When the Claude of `sessionID` went idle ("status": "idle"), or nil while it works, waits or says nothing.
-    public static func idleSince(_ path: String, sessionID: String) -> Date? {
-        guard let data = FileManager.default.contents(atPath: path),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              object["status"] as? String == "idle", let millis = (object["statusUpdatedAt"] as? NSNumber)?.doubleValue else { return nil }
-        if let id = object["sessionId"] as? String, id != sessionID { return nil }
-        return Date(timeIntervalSince1970: millis / 1000)
-    }
 }
 
 /// A session's titles, read best effort from its transcript: the user's /rename (`custom-title`) and Claude's own

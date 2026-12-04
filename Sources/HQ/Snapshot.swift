@@ -787,7 +787,9 @@ enum Snapshot {
                     appearance(mode)
                     await ready()
                     await holdRepeating()
-                    await capture(main, to: "\(dir)/\(name)-\(mode).png")
+                    let path = "\(dir)/\(name)-\(mode).png"
+                    pages.append(path)
+                    await capture(main, to: path)
                 }
                 await finish(dir)
                 return
@@ -805,14 +807,15 @@ enum Snapshot {
                         if model.zoom != 1 { model.zoom = 1; await ready() }
                         let gone = goneShown
                         let path = "\(dir)/\(page.name)-\(Int(size.width))-\(mode).png"
+                        pages.append(path)
                         making = path
                         await page.configure(model)
                         making = nil
                         if page.capture == .sheet { await until { main.attachedSheet != nil } }
                         await ready()
                         await holdRepeating()
-                        if page.capture == .sheet, main.attachedSheet == nil { fail("\(path): its sheet never opened") }
-                        if goneShown != gone { fail("\(path): its sheet shows This Item Is Gone") }
+                        if page.capture == .sheet, main.attachedSheet == nil { fail("its sheet never opened", at: path) }
+                        if goneShown != gone { fail("its sheet shows This Item Is Gone", at: path) }
                         // WebKit draws nothing while the screen is locked or hidden: snap.sh ends with one WARN naming these.
                         if screenHidden, showsWeb(main) { print("SNAPSHOT BLANK \(path): the screen is locked or hidden, its web page drew nothing") }
                         switch page.capture {
@@ -842,7 +845,8 @@ enum Snapshot {
                         model.settingsTab = tab
                         await ready()
                         let path = "\(dir)/settings-\(tab.rawValue)-\(mode).png"
-                        if let settings = settingsWindow(besides: main) { await capture(settings, to: path) } else { fail("\(path): no Settings window") }
+                        pages.append(path)
+                        if let settings = settingsWindow(besides: main) { await capture(settings, to: path) } else { fail("no Settings window", at: path) }
                     }
                 }
             }
@@ -879,11 +883,18 @@ enum Snapshot {
     static var goneShown = 0
     private static var failures = 0
 
-    /// A page that isn't what it says: the run ends with exit code 1.
-    private static func fail(_ why: String) {
+    /// A page that isn't what it says, by its PNG: the run ends with exit code 1.
+    private static func fail(_ why: String, at path: String? = nil) {
         failures += 1
-        print("SNAPSHOT FAIL " + (making.map { "\($0): \(why)" } ?? why))
+        let page = path ?? making
+        if let page { failed.insert(page) }
+        print("SNAPSHOT FAIL " + (page.map { "\($0): \(why)" } ?? why))
+        TestResults.check("snapshot " + (page.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "pass"), false, why)
     }
+
+    /// Every PNG the run set out to make, and those that failed: the others pass at the end.
+    private static var pages: [String] = []
+    private static var failed: Set<String> = []
 
     /// The PNG of the page being set up: a failure its own lookups find names it, as the gate's tally reads them.
     private static var making: String?
@@ -932,8 +943,10 @@ enum Snapshot {
     }
 
     private static func finish(_ dir: String) async {
-        for (path, done) in writing where !(await done.value) { fail("\(path): its PNG couldn't be written") }
+        for (path, done) in writing where !(await done.value) { fail("its PNG couldn't be written", at: path) }
+        for path in pages where !failed.contains(path) { TestResults.check("snapshot " + URL(fileURLWithPath: path).lastPathComponent, true) }
         print(failures == 0 ? "SNAPSHOT done \(dir)" : "SNAPSHOT FAIL \(failures) pages in \(dir)")
+        TestResults.end("snap")
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
         if failures > 0 { Prefs.forget(); exit(1) }
         NSApp.terminate(nil)
@@ -969,7 +982,7 @@ enum Snapshot {
     private static func captureRegion(of window: NSWindow, to path: String) async {
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         if let sheet = window.attachedSheet, sheet.frame.width > window.frame.width + 0.5 || sheet.frame.height > window.frame.height + 0.5 {
-            fail("\(path): the sheet (\(Int(sheet.frame.width)) × \(Int(sheet.frame.height))) is bigger than its window (\(Int(window.frame.width)) × \(Int(window.frame.height)))")
+            fail("the sheet (\(Int(sheet.frame.width)) × \(Int(sheet.frame.height))) is bigger than its window (\(Int(window.frame.width)) × \(Int(window.frame.height)))", at: path)
         }
         if let sheet = window.attachedSheet, let root = sheet.contentView { logSheet(sheet, root, path) }
         if Store.background {
@@ -991,7 +1004,7 @@ enum Snapshot {
         shot.arguments = ["-x", "-R", rect, path]
         try? shot.run()
         shot.waitUntilExit()
-        if FileManager.default.fileExists(atPath: path) { print("SNAPSHOT \(path)") } else { fail("\(path): the capture failed") }
+        if FileManager.default.fileExists(atPath: path) { print("SNAPSHOT \(path)") } else { fail("the capture failed", at: path) }
     }
 
     /// A sheet's text fields and scroll views where they are, and its keyboard: snap.sh prints them for a page drawn otherwise (T-1043).
@@ -1030,7 +1043,7 @@ enum Snapshot {
         print("SNAPSHOT \(path): the capture failed: \(whyNoCapture(window))")
         guard let view = window.contentView?.superview ?? window.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
-            fail("\(path): the capture failed")
+            fail("the capture failed", at: path)
             return
         }
         view.cacheDisplay(in: view.bounds, to: rep)

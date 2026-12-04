@@ -9,7 +9,7 @@ logs=/tmp/HQ-check-flow
 out=$logs.out
 rm -rf $logs $out
 export HQ_LOCK_HELD=$$
-CHECK_LOGS=$logs CHECK_FAIL=snap CHECK_SKIP=build,unit,grid-lint,perf-lint,io-lint,code-lint,flow,docs-lint,selftest,uitest \
+CHECK_LOGS=$logs CHECK_FAIL=snap CHECK_SKIP=build,unit,lint,flow,docs-lint,selftest,uitest \
   $here/tools/check.sh --fast >| $out 2>&1 &
 run=$!
 for _ in {1..150}; do kill -0 $run 2>/dev/null || break; sleep 0.1; done

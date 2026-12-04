@@ -37,7 +37,6 @@ enum UITest {
     static let verbose = ProcessInfo.processInfo.environment["UITEST_VERBOSE"] == "1"
     private static var failures = 0
     private static var count = 0
-    private static var skipped = 0
 
     static func runIfRequested(model: AppModel) {
         guard requested else { return }
@@ -64,7 +63,7 @@ enum UITest {
             // A launch on a slow vault: alone in its copy, on the notes tools/uitest.sh put in its vault.
             if ProcessInfo.processInfo.environment["UITEST_ONLY"] == "slowVault" {
                 await slowVault(model, Driver(window: window, model: model))
-                print(failures == 0 ? "UITEST PASS \(count) checks" : "UITEST FAIL \(failures) of \(count) checks")
+                TestResults.end("uitest")
                 SelfTest.finish(code: failures == 0 ? 0 : 1)
                 return
             }
@@ -130,14 +129,14 @@ enum UITest {
                 // A line in outline.log is a defect found at run time.
                 await check("after \(name), the outline logged no defect", AppLog.written["outline.log", default: 0] == logged,
                             "\(AppLog.written["outline.log", default: 0] - logged) lines in outline.log")
-                print(String(format: "GROUP %@ %.1fs, %d settles at their limit (%.1fs)", name, Date.now.timeIntervalSince(start), Driver.settledAtMost, Driver.settledAtMostSeconds))
+                TestResults.group(name, seconds: Date.now.timeIntervalSince(start),
+                                  note: String(format: "%d settles at their limit (%.1fs)", Driver.settledAtMost, Driver.settledAtMostSeconds))
                 Driver.settledAtMost = 0
                 Driver.settledAtMostSeconds = 0
             }
             if Store.background { await check("the test copy never took the focus", Store.stolenFocus == 0, "activated \(Store.stolenFocus) times: \(Store.stolenFocusWhen.joined(separator: "; "))") }
 
-            let skips = skipped == 0 ? "" : ", \(skipped) skipped"
-            print(failures == 0 ? "UITEST PASS \(count) checks\(skips)" : "UITEST FAIL \(failures) of \(count) checks\(skips)")
+            TestResults.end("uitest")
             SelfTest.finish(code: failures == 0 ? 0 : 1)
         }
     }
@@ -229,14 +228,14 @@ enum UITest {
         let gap = Date.now.timeIntervalSince(lastCheck)
         lastCheck = .now
         if showTimes, gap > 0.5 { print(String(format: "  %.1fs", gap)) }
-        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+        TestResults.check(name, ok, detail)
     }
     private static var lastCheck = Date.now
     private static let showTimes = ProcessInfo.processInfo.environment["UITEST_TIMES"] == "1"
 
-    /// A click on an AppKit table: macOS hands it over only while HQ is the active app.
-    static func tableCheck(_ ui: Driver, _ name: String, _ ok: @autoclosure () -> Bool, _ detail: @autoclosure () -> String = "") async {
-        if ui.canClickTables { await check(name, ok(), detail()) } else { skip(name) }
+    /// A click a background run can't make: judged in front, skipped in the background, saying why.
+    static func tableCheck(_ ui: Driver, _ name: String, _ ok: @autoclosure () -> Bool, _ detail: @autoclosure () -> String = "", because reason: String) async {
+        if ui.canClickTables { await check(name, ok(), detail()) } else { skip(name, because: reason) }
     }
 
     /// Every clickable on screen sits inside each of its containers: one laid out past its container takes no clicks (T-207, T-255).
@@ -296,8 +295,7 @@ enum UITest {
     }
 
     static func skip(_ name: String, because reason: String? = nil) {
-        skipped += 1
-        print("SKIP \(name): " + (reason ?? (Store.background ? "a background run is never the active app (HQ_FOREGROUND=1 runs it)" : "HQ can't become the active app (is the screen locked?)")))
+        TestResults.skip(name, because: reason ?? (Store.background ? "a background run is never the active app (HQ_FOREGROUND=1 runs it)" : "HQ can't become the active app (is the screen locked?)"))
     }
 
     /// A check of window pixels, skipped when the screen is hidden now or was while it captured: its captures then fail or
@@ -811,6 +809,9 @@ struct Driver {
 
     /// AppKit tables take synthetic clicks only in the active app.
     var canClickTables: Bool { NSApp.isActive }
+    /// Why a background run skips a click: it hands a click to a table alone, which may still drop it.
+    static let outsideTables = "a background click reaches only a table, and this spot is outside any (HQ_FOREGROUND=1 runs it)"
+    static let onTitle = "AppKit's table tracking selects no row for a synthetic click on a title in an inactive app (HQ_FOREGROUND=1 runs it)"
 
     var isTyping: Bool { window.firstResponder is NSText }
     var responder: String { window.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "none" }
