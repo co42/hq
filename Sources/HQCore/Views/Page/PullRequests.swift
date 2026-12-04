@@ -44,8 +44,7 @@ struct PullRequestsSection: View {
         return SectionNote(text: "Nothing to do · \(waiting) waiting on others", link: "Show") { model.prFilter = .all }
     }
 
-    /// "Updated just now", "Updated 3 minutes ago".
-    /// When GitHub last answered: in the tooltip, not on the page. It turns while HQ asks.
+    /// Refresh. When GitHub last answered: in the tooltip, not on the page. It turns while HQ asks.
     /// Its own view: a poll that changed nothing redraws only this.
     private struct RefreshButton: View {
         @Environment(AppModel.self) private var model
@@ -71,6 +70,7 @@ struct PullRequestsSection: View {
 
     private static let relative = RelativeDateTimeFormatter()
 
+    /// "Updated just now", "Updated 3 minutes ago".
     static func updated(_ fetched: Date, now: Date) -> String {
         guard now.timeIntervalSince(fetched) >= 60 else { return "Updated just now" }
         return "Updated " + relative.localizedString(for: fetched, relativeTo: now)

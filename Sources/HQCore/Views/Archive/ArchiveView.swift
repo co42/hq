@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The Archive (DESIGN.md §8, T-471): a big search field with the keyboard, then a card per archived story, the newest
 /// archived first, under This Week, Last Week and the months; what's under a story that the search found shows under
-/// its card. Unarchive and More float over a card on hover and while it's selected, as a notification's actions do.
+/// its card. Unarchive and More float over a card on hover and while it's selected, as a reminder's actions do.
 struct ArchiveView: View {
     @Environment(AppModel.self) private var model
     @State private var limit = ArchiveView.page
@@ -238,7 +238,7 @@ private struct ArchiveCard: View {
                 .labelStyle(.titleAndIcon)
                 .padding(.horizontal, Space.xs)
                 .frame(height: Metric.rowAction)
-                .help("Bring it back to Tasks, at the end of the list (⌃⌘A)")
+                .help("Bring it back to Tasks, first in the list (⌃⌘A)")
                 .uiTestAnchor("unarchive:\(match.story.id)")
             Menu { ArchivedMenu(id: match.story.id) } label: { Label("More", icon: .more) }
                 .labelStyle(.iconOnly)
@@ -369,7 +369,7 @@ struct ArchivedTaskActions: View {
         Button(story == id ? "Unarchive" : "Unarchive T-\(story)", icon: .unarchive) { model.unarchiveFromWindow(story) }
             .labelStyle(.titleAndIcon)
             .mainButton()
-            .help("Bring it back to Tasks, at the end of the list (⌃⌘A)")
+            .help("Bring it back to Tasks, first in the list (⌃⌘A)")
             .uiTestAnchor("unarchive-task")
         ModalMore(anchor: "archived-more") { ArchivedMenu(id: id) }
     }

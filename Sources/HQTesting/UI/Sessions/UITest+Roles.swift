@@ -33,6 +33,16 @@ extension UITest {
         await ui.settle(0.3)
     }
 
+    /// The keyboard goes to another field of the sheet, as a click on one gives it: the editor is left.
+    static func leaveEditor(_ ui: Driver) async {
+        guard let sheet = ui.window.attachedSheet, let content = sheet.contentView else { return }
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 1, height: 1))
+        content.addSubview(field)
+        sheet.makeFirstResponder(field)
+        await ui.settle(0.3)
+        field.removeFromSuperview()
+    }
+
     /// Text typed into what has the sheet's keyboard, all of it replaced when `replacing`.
     static func typeInSheet(_ ui: Driver, _ text: String, replacing: Bool = false) async {
         guard let editor = ui.window.attachedSheet?.firstResponder as? NSTextView else { return }
@@ -183,6 +193,18 @@ extension UITest {
         await sheetKey(ui, .escape)
         await check("Escape saves the text", model.role(named: "Builder")?.text.hasSuffix("One more line.") == true && model.roleEdit == nil
                     && model.modal == .roles)
+        // Leaving the editor saves too, as a task description's (T-1150); Cancel, a real click, drops.
+        model.beginRoleEdit(.text)
+        await ui.until { ui.sheetIsTyping }
+        await typeInSheet(ui, " Left.")
+        await leaveEditor(ui)
+        await check("leaving a role's editor saves the text and ends the edit",
+                    model.role(named: "Builder")?.text.hasSuffix("Left.") == true && model.roleEdit == nil, ui.sheetResponder)
+        model.beginRoleEdit(.text)
+        await ui.until { ui.sheetIsTyping }
+        await typeInSheet(ui, " Dropped.")
+        await ui.click(ui.anchor("role-cancel"), inSheet: true)
+        await check("Cancel drops a role's changes", model.role(named: "Builder")?.text.hasSuffix("Left.") == true && model.roleEdit == nil)
 
         // Near the hook's limit, a word says so.
         model.changeRole("Builder") { $0.text = String(repeating: "Do the work well. ", count: AppModel.roleTextLimit / 18 + 2) }
