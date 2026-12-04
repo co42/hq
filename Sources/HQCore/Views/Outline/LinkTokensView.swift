@@ -5,7 +5,7 @@ import SwiftUI
 /// A task's links at its card's line end, in one family (2026-11-10): a PR or an issue its state's icon, its number and,
 /// for a PR, where it stands as a symbol (approved, changes requested, a draft); files, artifacts, Slack messages and web pages an icon
 /// each, with a count when several. Same size, same weight, secondary: only a PR's or an issue's state colors it.
-final class LinkTokensView: NSView, NSViewToolTipOwner {
+final class LinkTokensView: TokenStripView {
     struct Token: Equatable {
         var routes: [ModalRoute]
         var icon: KitIcon?
@@ -64,103 +64,61 @@ final class LinkTokensView: NSView, NSViewToolTipOwner {
 
     private(set) var tokens: [Token] = []
     /// Without the PRs' status: the line is short.
-    var compact = false { didSet { if compact != oldValue { needsDisplay = true; refreshHints() } } }
-    private var frames: [NSRect] = []
-
-    nonisolated override var isFlipped: Bool { true }
+    var compact = false { didSet { if compact != oldValue { tokensChanged() } } }
 
     func show(_ tokens: [Token]) {
         guard tokens != self.tokens else { return }
         self.tokens = tokens
-        needsDisplay = true
-        refreshHints()
+        tokensChanged()
     }
 
     private var font: NSFont { KitType.meta.nsFont }
     private var iconSide: CGFloat { Metric.glyphSlot - Space.xs }
 
-    private func parts(_ token: Token, compact: Bool) -> (text: String, mark: KitIcon?) {
-        (token.text, compact ? nil : token.mark)
-    }
-
     private func width(_ token: Token, compact: Bool) -> CGFloat {
-        let (text, mark) = parts(token, compact: compact)
         var width: CGFloat = token.icon == nil ? 0 : iconSide
-        if !text.isEmpty { width += (token.icon == nil ? 0 : Space.xs) + ceil((text as NSString).size(withAttributes: [.font: font]).width) }
-        if mark != nil { width += Space.xs + iconSide }
+        if !token.text.isEmpty { width += (token.icon == nil ? 0 : Space.xs) + TextMeasure.width(token.text, font: font) }
+        if !compact, token.mark != nil { width += Space.xs + iconSide }
         return width
     }
 
     /// The tokens' width, side by side.
-    func width(compact: Bool) -> CGFloat {
-        guard !tokens.isEmpty else { return 0 }
-        return tokens.map { width($0, compact: compact) }.reduce(0, +) + Space.md * CGFloat(tokens.count - 1)
-    }
+    func width(compact: Bool) -> CGFloat { Self.sum(tokens.map { width($0, compact: compact) }, gap: gap) }
 
-    private func layoutFrames() -> [NSRect] {
-        var x: CGFloat = 0
-        return tokens.map { token in
-            let width = width(token, compact: compact)
-            defer { x += width + Space.md }
-            return NSRect(x: x, y: 0, width: width, height: bounds.height)
-        }
+    override var count: Int { tokens.count }
+    override var gap: CGFloat { Space.md }
+    override var reach: CGFloat { Space.xs / 2 }
+    override func tokenWidth(_ index: Int) -> CGFloat { width(tokens[index], compact: compact) }
+
+    override func tip(_ index: Int) -> String {
+        let token = tokens[index]
+        return token.tip + (token.routes.count > 1 || token.picks ? "\nClick to pick one" : "\nClick to open")
     }
 
     /// The middle of the token that holds a link, in window coordinates, for the UI test.
     func windowPoint(of route: ModalRoute) -> NSPoint? {
-        for (frame, token) in zip(layoutFrames(), tokens) where token.routes.contains(route) {
-            return convert(NSPoint(x: frame.midX, y: frame.midY), to: nil)
-        }
-        return nil
+        tokens.firstIndex { $0.routes.contains(route) }.map(windowPoint(ofToken:))
     }
-
-    /// Each token as its click takes it, in this view's coordinates: their hover plates.
-    var tokenFrames: [NSRect] { layoutFrames().map { $0.insetBy(dx: -Space.xs / 2, dy: 0) } }
 
     /// The token under a point in this view.
-    func token(at point: NSPoint) -> Token? {
-        for (frame, token) in zip(layoutFrames(), tokens) where frame.insetBy(dx: -Space.xs / 2, dy: 0).contains(point) { return token }
-        return nil
-    }
+    func token(at point: NSPoint) -> Token? { index(at: point).map { tokens[$0] } }
 
-    override func draw(_ dirtyRect: NSRect) {
-        for (frame, token) in zip(layoutFrames(), tokens) {
-            var x = frame.minX
-            if let icon = token.icon, let image = icon.nsImage(.row) {
-                // Its box centered on its slot, in its tint.
-                image.tinted(token.tint).drawCentered(in: NSRect(x: x, y: 0, width: iconSide, height: bounds.height))
-                x += iconSide + Space.xs
-            }
-            let (text, mark) = parts(token, compact: compact)
-            if !text.isEmpty {
-                let string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: Ink.secondaryText.ns])
-                let size = string.size()
-                string.draw(at: NSPoint(x: x, y: (bounds.height - size.height) / 2))
-                x += ceil(size.width) + Space.xs
-            }
-            if let mark, let image = mark.nsImage(.row) {
-                image.tinted(token.markColor ?? Ink.secondaryText.ns).drawCentered(in: NSRect(x: x - 1, y: 0, width: iconSide, height: bounds.height))
-            }
+    override func drawToken(_ index: Int, in frame: NSRect) {
+        let token = tokens[index]
+        var x = frame.minX
+        if let icon = token.icon, let image = icon.nsImage(.row) {
+            // Its box centered on its slot, in its tint.
+            image.tinted(token.tint).drawCentered(in: NSRect(x: x, y: 0, width: iconSide, height: bounds.height))
+            x += iconSide + Space.xs
+        }
+        if !token.text.isEmpty {
+            let string = NSAttributedString(string: token.text, attributes: [.font: font, .foregroundColor: Ink.secondaryText.ns])
+            let size = string.size()
+            string.draw(at: NSPoint(x: x, y: (bounds.height - size.height) / 2))
+            x += ceil(size.width) + Space.xs
+        }
+        if !compact, let mark = token.mark, let image = mark.nsImage(.row) {
+            image.tinted(token.markColor ?? Ink.secondaryText.ns).drawCentered(in: NSRect(x: x - 1, y: 0, width: iconSide, height: bounds.height))
         }
     }
-
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        refreshHints()
-    }
-
-    /// A tooltip over each token.
-    private func refreshHints() {
-        removeAllToolTips()
-        frames = layoutFrames()
-        for frame in frames { addToolTip(frame, owner: self, userData: nil) }
-    }
-
-    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
-        for (frame, token) in zip(frames, tokens) where frame.contains(point) {
-            return token.tip + (token.routes.count > 1 || token.picks ? "\nClick to pick one" : "\nClick to open")
-        }
-        return ""
-    }
-
 }

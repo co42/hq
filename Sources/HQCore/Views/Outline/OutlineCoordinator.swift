@@ -77,12 +77,7 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     private var mermaidObserver: NSObjectProtocol?
     private var clickMonitor: Any?
     private let clicks = ClickTaker()
-    /// The rows selected when Tab left the tasks, and the focus among them.
-    var parked: [Int] = []
-    var parkedFocus: Int?
-    /// The completion list is opening, or the last key deleted: no new list.
-    var completing = false
-    var deleting = false
+    let hashtags = HashtagCompletion()
 
     init(model: AppModel, root: Int? = nil) {
         self.model = model
@@ -179,5 +174,27 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
         self?.dragged = []
         self?.refreshVisibleCells()
         self?.refresh()
+    }
+}
+
+/// A row's menu acts through the outline that shows the task: the task's window's over the page's.
+extension AppModel {
+    /// Link… on a task's row: the link picker under it (T-298).
+    func showLinkPicker(_ id: Int) { OutlineCoordinator.owner(of: id)?.showLinkPicker(id) }
+
+    /// Block…, Blocked By… and After… on a task's row: their picker under it.
+    func showHoldPicker(_ id: Int, _ kind: HoldKind) { OutlineCoordinator.owner(of: id)?.showHoldPicker(id, kind) }
+
+    /// New Project… on task rows: its name asked under the first.
+    func showNewProject(_ ids: [Int]) { ids.first.flatMap(OutlineCoordinator.owner(of:))?.showNewProject(ids) }
+
+    /// Sets what tasks show of their subtasks, as the outline does it: the selection moves to a task that hid it.
+    func foldTasks(_ ids: [Int], _ mode: FoldMode) {
+        if let coordinator = ids.first.flatMap(OutlineCoordinator.owner(of:)) { coordinator.fold(ids, mode) } else { for id in ids { setFold(id, mode) } }
+    }
+
+    /// Turns a story's filter on or off, as its button does.
+    func filterStory(_ id: Int) {
+        if let coordinator = OutlineCoordinator.owner(of: id) { coordinator.toggleFilter(id) } else { setStoryFilter(id, !storyFilter.contains(id)) }
     }
 }

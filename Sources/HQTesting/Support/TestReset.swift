@@ -66,6 +66,7 @@ enum TestReset {
         model.focusedTask = nil
         model.openTeam = nil
         model.parkedItems = [:]
+        model.parkedTasks = ([], nil)
         model.remindersShown = false
         model.reminderShown = nil
         // A held prompt lets its hook go; a hook still running after that is stopped.

@@ -12,7 +12,7 @@ extension UITest {
               let task = model.addTask(status: .todo, title: "Select me") else { return fail("a task, a card and a PR to select") }
         await endUndoGroup(model)
         await ui.settle(0.4)
-        coordinator.select(task.id)
+        coordinator.select([task.id])
         await check("a selected row gives the tasks the page's selection", model.selectedSection == .tasks && model.selectedTasks == [task.id],
               "\(String(describing: model.selectedSection))")
         let prKey = ModalRoute.github(pr.url).selectionKey

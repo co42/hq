@@ -27,6 +27,14 @@ extension AppModel {
         openTeam = nil
     }
 
+    /// Selects a session: a selection that leaves the open team folds it, and one inside a folded team opens it.
+    func selectSession(_ id: SessionItem.ID) {
+        let root = sessionTree.root(of: id)
+        if let open = openTeam, root != open { foldTeam() }
+        if root != id, openTeam != root { openTeam = root }
+        if selectedSession != id { selectedSession = id }
+    }
+
     /// A session in drags.log: its id's start and its name.
     func dragLabel(_ id: SessionItem.ID) -> String {
         "\(id.prefix(8)) “\(session(id).map { MenuAction.short($0.name) } ?? "gone")”"

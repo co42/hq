@@ -18,7 +18,7 @@ extension UITest {
     static func rowViewsGo(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, under parent: Int, before last: Int) async {
         guard let coordinator = outline.coordinator else { return fail("the outline's coordinator") }
         for path in ["Escape", "Archive"] {
-            coordinator.select(parent)
+            coordinator.select([parent])
             await ui.key("n")
             await ui.settle(0.5)
             guard let gone = model.focusedTask else { fail("(\(path)) N adds a task"); continue }
@@ -66,7 +66,7 @@ extension UITest {
         await ui.click(ui.titlePoint(b))
         await tableCheck(ui, "a click on a title selects its row without editing", model.selectedTasks == [b] && !ui.isTyping, state(), because: Driver.onTitle)
         // A click on the selected row's status moves it on; the row stays selected.
-        if !ui.canClickTables { coordinator.select(b) }
+        if !ui.canClickTables { coordinator.select([b]) }
         if let cell = require("the selected row's cell", ui.taskCell(b, in: outline, make: false)) {
             let glyph = cell.glyph.convert(NSPoint(x: cell.glyph.bounds.midX, y: cell.glyph.bounds.midY), to: nil)
             await ui.click(glyph)
@@ -115,7 +115,7 @@ extension UITest {
 
 
         // Return edits, Escape gives the rows back the keyboard; the Task menu's keys work on rows.
-        coordinator.select(new)
+        coordinator.select([new])
         await ui.key(.return)
         await check("Return on a row edits its title", ui.isTyping && model.focusedTask == new, state())
         await ui.key(.escape)
@@ -138,7 +138,7 @@ extension UITest {
         if ui.isTyping { await ui.key(.escape) }
         await ui.settle(0.3)
         model.setStatus(new, .todo)
-        coordinator.select(new)
+        coordinator.select([new])
         await ui.settle(0.3)
         let shown = model.descriptionShownInOutline(new)
         await ui.key(.return, .shift)
@@ -160,7 +160,7 @@ extension UITest {
         await ui.settle(0.4)
 
         // N and Shift-N add; a task left empty goes; Delete selects the row above.
-        coordinator.select(new)
+        coordinator.select([new])
         let count = model.tasks.count
         await ui.key("n", code: 45)
         await ui.settle(0.5)
@@ -254,7 +254,7 @@ extension UITest {
         await check("and out of the backlog, back in its place", model.task(b)?.status == .todo && model.taskTree.top() == place)
 
         // ⌃⌘A archives a story: out of the list, the selection on another row; ⌘Z puts it back in its place (T-471).
-        coordinator.select(c)
+        coordinator.select([c])
         await ui.settle(0.3)
         await ui.key("a", [.command, .control], code: 0)
         await check("Control-Command-A archives the selected story: out of the list, another row selected, the keyboard kept",
@@ -265,7 +265,7 @@ extension UITest {
         await ui.settle(0.3)
 
         // Folding a task whose subtask is selected selects the task.
-        coordinator.select(a2)
+        coordinator.select([a2])
         coordinator.fold([a], .hidden)
         await check("folding a task whose subtask is selected selects the task", model.selectedTasks == [a] && rows(), state())
         // ← folds the selected task, → shows all its subtasks again; ← on a subtask without any selects its parent.

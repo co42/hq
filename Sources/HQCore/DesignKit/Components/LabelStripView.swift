@@ -32,17 +32,8 @@ class LabelStripView: NSView {
         return label.icon.map { .icon($0, label.color?.textNS ?? Ink.quietMark.ns) }
     }
 
-    /// Text widths by font size, measured once: rows lay out and draw their chips on every update.
-    private static var textWidths: [String: CGFloat] = [:]
-
-    private func textWidth(_ text: String) -> CGFloat {
-        let key = "\(font.pointSize) \(text)"
-        if let width = Self.textWidths[key] { return width }
-        let width = ceil((text as NSString).size(withAttributes: [.font: font]).width)
-        if Self.textWidths.count >= 2000 { Self.textWidths.removeAll() }
-        Self.textWidths[key] = width
-        return width
-    }
+    /// Measured once: rows lay out and draw their chips on every update.
+    private func textWidth(_ text: String) -> CGFloat { TextMeasure.width(text, font: font) }
 
     /// Every chip, side by side.
     var naturalWidth: CGFloat { labels.isEmpty ? 0 : labels.map(width).reduce(0, +) + CGFloat(labels.count - 1) * Space.xs }

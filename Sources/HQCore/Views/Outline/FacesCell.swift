@@ -13,7 +13,8 @@ final class FacesCell: NSTableCellView {
     let noSession = NoSessionFace()
     /// The face's plate under the pointer (DESIGN.md §12, Hover).
     let plate = HoverPlateView()
-    private var start: () -> Void = {}
+    private weak var model: AppModel?
+    private var task: Int?
     /// The session whose face shows.
     private(set) var shownSession: String?
     /// Space above the task's card, and from its top to its first line.
@@ -41,23 +42,18 @@ final class FacesCell: NSTableCellView {
     required init?(coder: NSCoder) { fatalError() }
 
     func show(model: AppModel, id: Int) {
+        self.model = model
+        task = id
         let sessions = Self.sessions(model, id)
         shownSession = sessions.first?.id
         if let first = sessions.first {
             face.show(first.face, ended: !first.isRunning, working: first.isWorking, badge: first.faceBadge)
         }
-        onMenu = { [weak model] session, point, view in
-            if let menu = model?.faceMenu(session, task: id) { FaceMenu.show(menu, session, point, view) }
-        }
         face.toolTip = sessions.isEmpty ? nil : (sessions.map(\.faceLabel) + ["Click a face for its session's menu"]).joined(separator: "\n")
         face.isHidden = sessions.isEmpty
-        noSession.isHidden = !model.sessions(on: id, includeEnded: true).isEmpty
-        start = { [weak model] in model?.beginStart(task: id) }
+        noSession.isHidden = !sessions.isEmpty
         needsLayout = true
     }
-
-    /// A click on a face: its session's menu, at a point in this cell.
-    var onMenu: (String, NSPoint, NSView) -> Void = { _, _, _ in }
 
     override func layout() {
         super.layout()
@@ -81,21 +77,25 @@ final class FacesCell: NSTableCellView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        HoverPlateView.pressing(self) { if click(event) { takeRelease() } }
+        HoverPlateView.pressing(self) { if showMenu(for: event) { takeRelease() } }
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// A click on a face shows its session's menu at once. False when the click misses.
-    func click(_ event: NSEvent) -> Bool {
+    /// A click on the face shows its session's menu under it at once, or Start Session… on the plain avatar. False when
+    /// the click misses.
+    func showMenu(for event: NSEvent) -> Bool {
+        guard let model, let task else { return false }
         let local = convert(event.locationInWindow, from: nil)
+        let under = NSPoint(x: faceFrame.minX, y: faceFrame.maxY + Space.xs)
         if !noSession.isHidden, noSession.frame.contains(local) {
             let menu = NSMenu()
-            menu.addItem(MenuAction.item("Start Session…") { [weak self] in self?.start() })
-            FaceMenu.show(menu, "no-session", NSPoint(x: noSession.frame.minX, y: noSession.frame.maxY + Space.xs), self)
+            menu.addItem(MenuAction.item("Start Session…") { [weak model] in model?.beginStart(task: task) })
+            FaceMenu.show(menu, "no-session", under, self)
             return true
         }
-        guard !face.isHidden, face.frame.insetBy(dx: -Space.xs, dy: 0).contains(local), let session = shownSession else { return false }
-        onMenu(session, NSPoint(x: face.frame.minX, y: face.frame.maxY + Space.xs), self)
+        guard !face.isHidden, face.frame.insetBy(dx: -Space.xs, dy: 0).contains(local), let session = shownSession,
+              let menu = model.faceMenu(session, task: task) else { return false }
+        FaceMenu.show(menu, session, under, self)
         return true
     }
 }

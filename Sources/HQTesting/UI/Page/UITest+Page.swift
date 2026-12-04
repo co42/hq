@@ -521,7 +521,7 @@ extension UITest {
         await endUndoGroup(model)
         await ui.open(.task(parent.id))
         guard let sheet = ui.window.attachedSheet, let scoped = OutlineCoordinator.scoped(parent.id) else { return fail("the task's window and its outline") }
-        scoped.select(sub.id)
+        scoped.select([sub.id])
         await ui.settle(0.3)
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .shift], timestamp: ProcessInfo.processInfo.systemUptime,
                                            windowNumber: sheet.windowNumber, context: nil, characters: "B", charactersIgnoringModifiers: "b",

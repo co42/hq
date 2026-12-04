@@ -21,7 +21,7 @@ extension TaskOutlineView {
                 button.mouseDown(with: event)
                 return
             }
-            if let faces = view(atColumn: 0, row: row, makeIfNecessary: false) as? FacesCell, faces.click(event) { return takeRelease() }
+            if let faces = view(atColumn: 0, row: row, makeIfNecessary: false) as? FacesCell, faces.showMenu(for: event) { return takeRelease() }
             // A task it's blocked by: a click shows it, selected; behind "+2", a menu to pick one.
             if event.clickCount == 1, let ids = (view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell)?.blockers(at: event.locationInWindow),
                let coordinator {

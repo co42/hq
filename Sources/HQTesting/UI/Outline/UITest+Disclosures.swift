@@ -54,7 +54,7 @@ extension UITest {
         await endUndoGroup(model)
         await ui.settle(0.6)
         // ⇧-arrows held down never take a task out of its parent; a press still does.
-        coordinator.select(child.id)
+        coordinator.select([child.id])
         await ui.settle(0.3)
         await ui.key(.left, .shift, held: true)
         await ui.key(.down, .shift, held: true)
