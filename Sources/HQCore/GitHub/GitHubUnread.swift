@@ -5,12 +5,10 @@ import HQKit
 /// and the user's own last word on it. Its row counts them; opening it, answering on GitHub, reading it on github.com or
 /// Mark as Read clears them.
 extension AppModel {
-    static func readKey(_ url: String) -> String { "read:\(url)" }
-
     /// Comments, reviews with something in them, replies and mentions by people, newest last. An approval with no words
     /// is the pill's news, not this.
     func newActivity(_ item: GitHubItem) -> [GitHubItem.Activity] {
-        guard let mark = seen[Self.readKey(item.url)] else { return [] }
+        guard let mark = seen[.read(item.url)] else { return [] }
         let said = written(item)
         let viewer = github?.viewer ?? ""
         let answered = said.filter { $0.author == viewer }.map(\.at).max() ?? .distantPast
@@ -30,17 +28,17 @@ extension AppModel {
     /// Opened in HQ, or read on github.com: nothing new on it any more.
     func markGitHubRead(_ url: String) {
         guard let item = githubItem(url), !newActivity(item).isEmpty else { return }
-        let old = seen[Self.readKey(url)]
-        seen[Self.readKey(url)] = .now
-        registerUndo("Mark as Read") { $0.seen[Self.readKey(url)] = old }
+        let old = seen[.read(url)]
+        seen[.read(url)] = .now
+        registerUndo("Mark as Read") { $0.seen[.read(url)] = old }
     }
 
     /// Mark as Unread: what people wrote last is new again.
     func markGitHubUnread(_ url: String) {
         guard let item = githubItem(url), let last = lastWritten(item) else { return }
-        let old = seen[Self.readKey(url)]
-        seen[Self.readKey(url)] = last.at.addingTimeInterval(-1)
-        registerUndo("Mark as Unread") { $0.seen[Self.readKey(url)] = old }
+        let old = seen[.read(url)]
+        seen[.read(url)] = last.at.addingTimeInterval(-1)
+        registerUndo("Mark as Unread") { $0.seen[.read(url)] = old }
     }
 
     /// Mark as Unread is on: nothing new, and someone wrote on it.
@@ -57,16 +55,16 @@ extension AppModel {
     func openingGitHub(_ url: String) {
         guard let item = githubItem(url) else { return }
         if let first = newActivity(item).first?.url, first.hasPrefix(url) { githubPage = (url, first) }
-        if !newActivity(item).isEmpty { seen[Self.readKey(url)] = .now }
+        if !newActivity(item).isEmpty { seen[.read(url)] = .now }
     }
 
     /// GitHub's unread threads as `/notifications` answered: those gone from it since were read on github.com.
     func noteThreads(_ threads: [GitHubThreads.Thread]) {
         guard var snapshot = github, snapshot.threads != threads else { return }
         if let before = snapshot.threads {
-            for url in GitHubThreads.read(before: before, now: threads, floor: githubFloor()) where seen[Self.readKey(url)] != nil {
+            for url in GitHubThreads.read(before: before, now: threads, floor: githubFloor()) where seen[.read(url)] != nil {
                 guard let item = githubItem(url), !newActivity(item).isEmpty else { continue }
-                seen[Self.readKey(url)] = .now
+                seen[.read(url)] = .now
                 AppLog.write("read on GitHub: \(item.reference)", to: "notices.log")
             }
         }
@@ -82,16 +80,16 @@ extension AppModel {
         var marks = seen
         let threads = Dictionary((snapshot.threads ?? []).map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
         let viewer = snapshot.viewer
-        for item in snapshot.items where marks[Self.readKey(item.url)] == nil {
+        for item in snapshot.items where marks[.read(item.url)] == nil {
             if let thread = threads[item.url] {
                 let latest = item.activity.last { $0.author != viewer && !$0.bot }?.at ?? thread.updatedAt
-                marks[Self.readKey(item.url)] = min(latest, thread.updatedAt).addingTimeInterval(-1)
+                marks[.read(item.url)] = min(latest, thread.updatedAt).addingTimeInterval(-1)
             } else {
-                marks[Self.readKey(item.url)] = .now
+                marks[.read(item.url)] = .now
             }
         }
-        let known = Set(snapshot.items.map { Self.readKey($0.url) })
-        marks = marks.filter { !$0.key.hasPrefix("read:") || known.contains($0.key) }
+        let known = Set(snapshot.items.map(\.url))
+        marks = marks.filter { if case .read(let url) = $0.key { known.contains(url) } else { true } }
         if marks != seen { seen = marks }
     }
 

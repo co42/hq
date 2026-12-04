@@ -213,7 +213,7 @@ extension SelfTest {
         var snapshot = snapshot
         let url = snapshot.items[index].url, viewer = snapshot.viewer
         let rows = model.notices.count
-        model.seen[AppModel.readKey(url)] = .now.addingTimeInterval(-60)
+        model.seen[.read(url)] = .now.addingTimeInterval(-60)
         snapshot.items[index].activity = [
             .init(kind: .commented, author: "theo", at: .now.addingTimeInterval(-120), text: "Before the mark"),
             .init(kind: .approved, author: "noor", at: .now.addingTimeInterval(-30)),
@@ -245,7 +245,7 @@ extension SelfTest {
         model.noteThreads([])
         check("read on github.com, it's read in HQ", model.newActivity(item).isEmpty)
         guard let issue = snapshot.items.first(where: { $0.kind == .issue }) else { return check("an issue in the fixture", false) }
-        model.seen[AppModel.readKey(issue.url)] = nil
+        model.seen[.read(issue.url)] = nil
         let mention = GitHubThreads.Thread(reason: "mention", url: issue.url, title: issue.title, updatedAt: .now,
                                            latest: .init(kind: .commented, author: "noor", at: .now, text: "@alex can you look?"))
         model.noteThreads([mention])
