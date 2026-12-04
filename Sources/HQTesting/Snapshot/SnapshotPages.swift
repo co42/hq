@@ -147,6 +147,14 @@ extension Snapshot {
                 scroll(toTopOf: SessionGrid.GridView.self) { grid in -(cardsEnd(grid) + Space.xxl + Space.xs + Space.sm) }
                 await ready()
             },
+            // A PR row selected, its section with the keyboard: RowHighlight, as the task list's selection (T-1148).
+            Page(name: "cockpit-pr-selected") { model in
+                guard let item = model.github?.items.first(where: { $0.kind == .pullRequest }) else { return }
+                model.select(ModalRoute.github(item.url).selectionKey, in: .pullRequests, inModal: false)
+                await ready()
+                scroll(toTopOf: SessionGrid.GridView.self) { grid in -(cardsEnd(grid) + Space.xxl + Space.xs + Space.sm) }
+                await ready()
+            },
             // Pull Requests' header half way up, pushing Sessions' away: its band whole over the cards gone under it (T-980).
             Page(name: "cockpit-handoff-prs") { _ in
                 await ready()
