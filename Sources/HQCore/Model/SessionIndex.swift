@@ -15,14 +15,18 @@ extension AppModel {
     }
 
     func session(_ id: String?) -> SessionItem? {
-        guard let id else { return nil }
+        // The index follows every change of the sessions: an id it lacks has no session.
+        guard let id, let index = sessionPlaces[id] else { return nil }
+        if sessions.indices.contains(index), sessions[index].id == id { return sessions[index] }
+        return sessions.first { $0.id == id }
+    }
+
+    /// Each session's place in `sessions`, by id, until their structure changes.
+    var sessionPlaces: [String: Int] {
         if sessionIndexCache?.version != sessionsStructure {
             sessionIndexCache = (sessionsStructure, Dictionary(sessions.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }))
         }
-        // The index follows every change of the sessions: an id it lacks has no session.
-        guard let index = sessionIndexCache?.index[id] else { return nil }
-        if sessions.indices.contains(index), sessions[index].id == id { return sessions[index] }
-        return sessions.first { $0.id == id }
+        return sessionIndexCache?.index ?? [:]
     }
 
     /// A session by the start of its id, when only one matches.

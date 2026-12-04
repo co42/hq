@@ -58,13 +58,10 @@ final class MarkdownFind: PageSearcher {
     func mark(_ text: AttributedString, unit: String) -> AttributedString {
         guard !marked.isEmpty else { return text }
         let plain = String(text.characters)
-        let ranges = FindMatches.ranges(of: marked, in: plain)
-        guard !ranges.isEmpty else { return text }
         var result = text
-        for (occurrence, range) in ranges.enumerated() {
+        for (range, shown) in found(in: plain, unit: unit) {
             let start = result.characters.index(result.startIndex, offsetBy: plain.distance(from: plain.startIndex, to: range.lowerBound))
             let end = result.characters.index(start, offsetBy: plain.distance(from: range.lowerBound, to: range.upperBound))
-            let shown = current?.unit == unit && current?.occurrence == occurrence
             result[start..<end].backgroundColor = shown ? Ink.findCurrent.color : Ink.findMatch.color
             if shown {
                 result[start..<end].foregroundColor = Ink.findCurrentText.color
@@ -79,11 +76,10 @@ final class MarkdownFind: PageSearcher {
     func mark(_ text: NSAttributedString, unit: String) -> NSAttributedString {
         guard !marked.isEmpty else { return text }
         let plain = text.string
-        let ranges = FindMatches.ranges(of: marked, in: plain)
-        guard !ranges.isEmpty else { return text }
+        let spans = found(in: plain, unit: unit)
+        guard !spans.isEmpty else { return text }
         let result = NSMutableAttributedString(attributedString: text)
-        for (occurrence, range) in ranges.enumerated() {
-            let shown = current?.unit == unit && current?.occurrence == occurrence
+        for (range, shown) in spans {
             let span = NSRange(range, in: plain)
             result.addAttribute(.backgroundColor, value: shown ? Ink.findCurrent.ns : Ink.findMatch.ns, range: span)
             if shown {
@@ -93,6 +89,13 @@ final class MarkdownFind: PageSearcher {
             }
         }
         return result
+    }
+
+    /// This find's matches in `plain`, a text of `unit`, each with whether it's the one shown apart.
+    private func found(in plain: String, unit: String) -> [(range: Range<String.Index>, shown: Bool)] {
+        FindMatches.ranges(of: marked, in: plain).enumerated().map { occurrence, range in
+            (range, current?.unit == unit && current?.occurrence == occurrence)
+        }
     }
 
     /// A text the note shows: where it is (as `MarkdownBlockView` names it), the view that scrolls to it, and where in

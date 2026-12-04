@@ -4,9 +4,11 @@ import HQKit
 extension AppModel {
     // MARK: Editing tasks
 
-    /// Applies an edit to any number of tasks as one Undo step named after it. The notes that
-    /// changed are written; Claude's edits (through the socket) mark the tasks new.
-    func editTasks(_ action: String, _ edit: (inout [Int: TaskItem]) -> Void) {
+    /// Applies an edit to any number of tasks as one Undo step named after it; `undoable: false`, a repair HQ makes on its
+    /// own, out of Undo. The notes that changed are written; Claude's edits (through the socket) mark the tasks new.
+    func editTasks(_ action: String, undoable: Bool = true, _ edit: (inout [Int: TaskItem]) -> Void) {
+        if !undoable { undoManager?.disableUndoRegistration() }
+        defer { if !undoable { undoManager?.enableUndoRegistration() } }
         var byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let before = byID
         edit(&byID)

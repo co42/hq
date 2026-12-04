@@ -44,40 +44,30 @@ nonisolated extension Vault {
             }
             return text
         }
-        // A note that can't be read now keeps its last read.
-        for url in Self.notes(in: tasksDirectory, recursive: false) where Self.taskNumber(url) != nil {
-            let modified = Self.modified(url)
-            var entry = cache.tasks[url.path].flatMap { $0.0 == modified ? $0 : nil }
-            if entry == nil, let text = text(url) {
-                if let item = Self.task(text, at: url, modified: modified) {
-                    entry = (modified, item)
-                } else {
-                    scan.unreadable.append(url.lastPathComponent)
+        /// The notes at these places, each from the cache while unchanged, else read again: one that can't be read now keeps
+        /// its last read.
+        func latest<Note>(_ urls: [URL], _ cached: [String: (Date, Note)], parse: (String, URL, Date) -> Note?) -> ([Note], [String: (Date, Note)]) {
+            var notes: [Note] = [], kept: [String: (Date, Note)] = [:]
+            for url in urls {
+                let modified = Self.modified(url)
+                var entry = cached[url.path].flatMap { $0.0 == modified ? $0 : nil }
+                if entry == nil, let text = text(url) {
+                    if let note = parse(text, url, modified) { entry = (modified, note) } else { scan.unreadable.append(url.lastPathComponent) }
+                }
+                if let entry = entry ?? cached[url.path] {
+                    notes.append(entry.1)
+                    kept[url.path] = entry
                 }
             }
-            if let entry = entry ?? cache.tasks[url.path] {
-                scan.tasks.append(entry.1)
-                scan.cache.tasks[url.path] = entry
-            }
+            return (notes, kept)
         }
-        for url in Self.notes(in: filesDirectory, recursive: true) {
-            let modified = Self.modified(url)
-            let entry = cache.files[url.path].flatMap { $0.0 == modified ? $0 : nil }
-                ?? text(url).map { (modified, Self.file($0, at: url, in: filesDirectory, modified: modified)) } ?? cache.files[url.path]
-            if let entry {
-                scan.files.append(entry.1)
-                scan.cache.files[url.path] = entry
-            }
+        (scan.tasks, scan.cache.tasks) = latest(Self.notes(in: tasksDirectory, recursive: false).filter { Self.taskNumber($0) != nil }, cache.tasks) {
+            Self.task($0, at: $1, modified: $2)
         }
-        for url in Self.notes(in: rolesDirectory, recursive: false) {
-            let modified = Self.modified(url)
-            let entry = cache.roles[url.path].flatMap { $0.0 == modified ? $0 : nil }
-                ?? text(url).map { (modified, Self.role($0, at: url, modified: modified)) } ?? cache.roles[url.path]
-            if let entry {
-                scan.roles.append(entry.1)
-                scan.cache.roles[url.path] = entry
-            }
+        (scan.files, scan.cache.files) = latest(Self.notes(in: filesDirectory, recursive: true), cache.files) {
+            Self.file($0, at: $1, in: filesDirectory, modified: $2)
         }
+        (scan.roles, scan.cache.roles) = latest(Self.notes(in: rolesDirectory, recursive: false), cache.roles) { Self.role($0, at: $1, modified: $2) }
         // Asked again once it's back, should iCloud evict it again.
         scan.cache.asked.formIntersection(evicted)
         return scan
