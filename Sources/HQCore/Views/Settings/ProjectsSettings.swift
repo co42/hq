@@ -112,8 +112,10 @@ private struct ProjectDetail: View {
             TextField("Name", text: $name)
                 .onSubmit { rename() }
             if !isDefault {
-                Picker("Color", selection: Binding(get: { model.labelColor(.project, project) }, set: { model.setLabelColor($0, .project, project) })) {
-                    ForEach(LabelColor.allCases) { color in Text(color.title).tag(color) }
+                Picker("Color", selection: Binding(get: { model.ownLabelColor(.project, project) }, set: { model.setLabelColor($0, .project, project) })) {
+                    Text("Automatic").tag(LabelColor?.none)
+                    Divider()
+                    ForEach(LabelColor.allCases) { color in color.menuLabel.tag(Optional(color)) }
                 }
             }
         } footer: {

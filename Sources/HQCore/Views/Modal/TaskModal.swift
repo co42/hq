@@ -213,9 +213,7 @@ private struct StatusButton: View {
 
     var body: some View {
         Menu {
-            ForEach(TaskStatus.allCases) { choice in
-                Button(choice.title) { model.setStatus(id, choice) }
-            }
+            StatusChoices(current: [status]) { model.setStatus(id, $0) }
         } label: {
             TaskGlyph(status: status).scaleEffect(1.25)
         } primaryAction: {
