@@ -58,7 +58,7 @@ struct ProjectPicker: View {
                 ProjectChoices(current: [project], set: set, newProject: { model.namingProject = id })
             } label: {
                 if let project {
-                    LabelChip(text: project, color: model.labelColor(.project, project), icon: .project)
+                    ProjectChip(name: project)
                 } else if iconOnly {
                     KitIcon.project.image(Metric.iconRow)
                         .foregroundStyle(Ink.quieter)
@@ -143,7 +143,7 @@ struct TagList: View {
     var body: some View {
         FlowLayout(spacing: Space.xs) {
             ForEach(tags, id: \.self) { tag in
-                LabelChip(text: tag, color: model.labelColor(.tag, tag), icon: .tag)
+                TagChip(name: tag)
                     .contextMenu {
                         LabelColorMenu(kind: .tag, name: tag)
                         Divider()

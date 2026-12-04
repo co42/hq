@@ -195,8 +195,8 @@ private struct ArchiveCard: View {
                 TaskGlyph(status: story.status)
                 KeyLabel(key: story.key)
                 Text(story.title).kitType(.body).lineLimit(1).truncationMode(.tail)
-                if let project = story.project { LabelChip(text: project, color: model.labelColor(.project, project), icon: .project) }
-                ForEach(story.tags.prefix(2), id: \.self) { tag in LabelChip(text: tag, color: model.labelColor(.tag, tag), icon: .tag) }
+                if let project = story.project { ProjectChip(name: project) }
+                ForEach(story.tags.prefix(2), id: \.self) { tag in TagChip(name: tag) }
                 Spacer(minLength: Space.sm)
                 HStack(spacing: Space.md) {
                     if match.count > 0 { Text("\(match.count) \(match.count == 1 ? "task" : "tasks")") }
@@ -290,8 +290,8 @@ struct ArchivedTaskView: View {
                 HStack(alignment: .firstTextBaseline, spacing: Space.md) {
                     if entry.project != nil || !entry.tags.isEmpty {
                         HStack(spacing: Space.xs) {
-                            if let project = entry.project { LabelChip(text: project, color: model.labelColor(.project, project), icon: .project) }
-                            ForEach(entry.tags, id: \.self) { tag in LabelChip(text: tag, color: model.labelColor(.tag, tag), icon: .tag) }
+                            if let project = entry.project { ProjectChip(name: project) }
+                            ForEach(entry.tags, id: \.self) { tag in TagChip(name: tag) }
                         }
                     }
                     Label("Archived \(entry.archived.formatted(.dateTime.day().month(.wide)))"

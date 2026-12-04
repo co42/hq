@@ -185,7 +185,7 @@ private struct ItemRow: View, Equatable {
                     HStack(spacing: Space.xs) {
                         ProjectPicker(project: item.project, iconOnly: true) { model.setProject(of: route, $0) }
                         ForEach(item.tags.prefix(2), id: \.self) { tag in
-                            LabelChip(text: tag, color: model.labelColor(.tag, tag), icon: .tag)
+                            TagChip(name: tag)
                         }
                     }
                     .fixedSize()
