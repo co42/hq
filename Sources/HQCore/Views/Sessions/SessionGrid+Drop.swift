@@ -222,11 +222,7 @@ extension SessionGrid.Coordinator {
             guard let self else { return }
             model.logDrop("Cancel: \(model.dragLabel(id)) stays \(model.dragPlace(model.sessionTree.parent(of: id)))")
         })
-        if let pick = SessionGrid.pickDropChoice {
-            if let item = pick(menu) { (item.representedObject as? MenuAction)?.run() }
-            return
-        }
-        menu.popUp(positioning: nil, at: point, in: view)
+        DropMenu.show(menu, .session, at: point, in: view)
     }
 
     enum DropChoice: String {

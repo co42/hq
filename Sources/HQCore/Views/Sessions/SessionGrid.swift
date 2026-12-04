@@ -41,9 +41,6 @@ struct SessionGrid: NSViewRepresentable {
         return CGFloat(rows) * Metric.card + CGFloat(max(rows - 1, 0)) * Metric.cardGap
     }
 
-    /// The UI test picks from the drop menu instead of opening it.
-    static var pickDropChoice: ((NSMenu) -> NSMenuItem?)?
-
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
     func makeNSView(context: Context) -> GridView {

@@ -22,7 +22,7 @@ extension UITest {
 
         init(_ choice: String? = nil) {
             self.choice = choice
-            SessionGrid.pickDropChoice = { [self] menu in
+            DropMenu.pick = { [self] menu, _ in
                 titles = menu.items.map(\.title)
                 return self.choice.flatMap { choice in menu.items.first { $0.title.hasPrefix(choice) } }
             }
@@ -207,7 +207,7 @@ extension UITest {
         let roots = grid.ids
         let loose = roots.filter { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }
         guard loose.count >= 3 else { return fail("three loose cards") }
-        SessionGrid.pickDropChoice = { menu in menu.items.first { $0.title.hasPrefix("Move Under") } }
+        DropMenu.pick = { menu, _ in menu.items.first { $0.title.hasPrefix("Move Under") } }
         func parent() -> String { model.session(loose[0])?.parent.map { String($0.prefix(8)) } ?? "none" }
 
         // Onto a team's card: under its top session.

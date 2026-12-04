@@ -21,17 +21,11 @@ final class GlyphButton: TaskGlyphView {
     func showMenu() {
         let menu = NSMenu()
         for status in TaskStatus.allCases {
-            let item = NSMenuItem(title: status.title, action: #selector(pick(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = status.rawValue
+            let item = MenuAction.item(status.title) { [weak self] in self?.onPick(status) }
             item.image = TaskGlyphView.image(status)
             item.state = status == self.status ? .on : .off
             menu.addItem(item)
         }
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.maxY + Space.xs), in: self)
-    }
-
-    @objc private func pick(_ item: NSMenuItem) {
-        if let raw = item.representedObject as? String, let status = TaskStatus(rawValue: raw) { onPick(status) }
     }
 }

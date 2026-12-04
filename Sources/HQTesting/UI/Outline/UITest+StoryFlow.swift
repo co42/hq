@@ -119,16 +119,16 @@ extension UITest {
             fail("B on a row asks why, and Return blocks it", "no popover")
         }
         // A task dropped on a task: the menu, then Add Below.
-        let saved = OutlineCoordinator.pickDropChoice
+        let saved = DropMenu.pick
         var offered: [String] = []
-        OutlineCoordinator.pickDropChoice = { menu, _ in
+        DropMenu.pick = { menu, _ in
             offered = menu.items.map(\.title).filter { !$0.isEmpty }
             return menu.items.first { $0.title == "Add Below T-\(first.id)" }
         }
         let drag = FakeDrag(tasks: [part.id], source: outline)
         ui.drop(drag, on: first.id)
         await ui.until(2) { model.taskTree.parent(of: part.id) == goal.id }
-        OutlineCoordinator.pickDropChoice = saved
+        DropMenu.pick = saved
         await check("a task dropped on a task asks: Subtask, Above, Below, then the links",
               offered.starts(with: ["Add as Subtask of T-\(first.id)", "Add Above T-\(first.id)", "Add Below T-\(first.id)", "Link to T-\(first.id)"])
               && offered.contains("T-\(first.id) Is Blocked by T-\(part.id)") && offered.contains("T-\(part.id) Comes After T-\(first.id)"),

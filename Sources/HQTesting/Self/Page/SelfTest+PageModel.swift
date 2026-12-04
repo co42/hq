@@ -321,14 +321,14 @@ extension SelfTest {
     private static func clearedDropChecks(_ model: AppModel) async {
         let loose = model.gridRoots.filter { $0.isRunning && model.team(of: $0.id).isEmpty }.map(\.id)
         guard require("two loose running sessions", loose.count >= 2 ? loose : nil) != nil else { return }
-        let sessions = model.sessions, picked = SessionGrid.pickDropChoice, pid: Int32 = 999_716
+        let sessions = model.sessions, picked = DropMenu.pick, pid: Int32 = 999_716
         var cleared = ""
-        SessionGrid.pickDropChoice = { menu in
+        DropMenu.pick = { menu, _ in
             cleared = UITest.clear(loose[1], pid: pid, model)
             return menu.items.first { $0.title.hasPrefix("Move Under") }
         }
         defer {
-            SessionGrid.pickDropChoice = picked
+            DropMenu.pick = picked
             model.exitWatchers.removeValue(forKey: pid)?.cancel()
             model.sessions = sessions
             model.selectedSession = nil

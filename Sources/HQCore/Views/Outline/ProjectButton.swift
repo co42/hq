@@ -28,10 +28,8 @@ final class ProjectButton: LabelStripView {
     /// None, the projects, the current one checked, then New Project…, under the chip.
     func showMenu() {
         let menu = NSMenu()
-        func add(_ title: String, _ value: String?, action: Selector = #selector(pick(_:))) {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            item.target = self
-            item.representedObject = value
+        func add(_ title: String, _ value: String?, _ run: (() -> Void)? = nil) {
+            let item = MenuAction.item(title, run ?? { [weak self] in self?.onPick(value) })
             item.state = value != nil && value == project ? .on : .off
             menu.addItem(item)
         }
@@ -41,14 +39,12 @@ final class ProjectButton: LabelStripView {
         menu.addItem(.separator())
         for name in projects() { add(name, name) }
         menu.addItem(.separator())
-        add("New Project…", nil, action: #selector(newProject))
+        add("New Project…", nil) { [weak self] in self?.newProject() }
         menu.autoenablesItems = false
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.maxY + Space.xs), in: self)
     }
 
-    @objc private func pick(_ item: NSMenuItem) { onPick(item.representedObject as? String) }
-
-    @objc private func newProject() {
+    private func newProject() {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(rootView: NewProjectField { [weak self] name in
