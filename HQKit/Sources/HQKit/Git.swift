@@ -2,30 +2,42 @@ import Foundation
 
 /// The repository and branch of a directory, read from `.git` without running git.
 public enum GitInfo {
-    public static func describe(_ cwd: String) -> (repo: String, branch: String) {
+    /// The checkout a directory is in.
+    struct Checkout {
+        /// The repository's folder: the main one's for a worktree.
+        var name: String
+        /// Where its HEAD is; nil for a `.git` file that names no repository.
+        var gitDir: URL?
+        /// Where its config is, shared by its worktrees.
+        var commonDir: URL?
+    }
+
+    /// The checkout `cwd` is in, found up from it: a `.git` folder, or a worktree's `.git` file
+    /// (`gitdir: <main>/.git/worktrees/<name>`). Nil outside one.
+    static func checkout(_ cwd: String) -> Checkout? {
         var dir = URL(fileURLWithPath: (cwd as NSString).expandingTildeInPath).standardizedFileURL
-        let fallback = dir.lastPathComponent
-        let files = FileManager.default
         while dir.path != "/" {
             let dotGit = dir.appending(path: ".git")
             var isDirectory: ObjCBool = false
-            if files.fileExists(atPath: dotGit.path, isDirectory: &isDirectory) {
-                var gitDir = dotGit
-                var repo = dir.lastPathComponent
-                if !isDirectory.boolValue {
-                    // A worktree: "gitdir: <main>/.git/worktrees/<name>".
-                    let line = (try? String(contentsOf: dotGit, encoding: .utf8)) ?? ""
-                    guard line.hasPrefix("gitdir:") else { return (repo, "") }
-                    let path = line.dropFirst(7).trimmingCharacters(in: .whitespacesAndNewlines)
-                    gitDir = URL(fileURLWithPath: path, relativeTo: dir).standardizedFileURL
-                    let parts = gitDir.pathComponents
-                    if let index = parts.lastIndex(of: ".git"), index > 0 { repo = parts[index - 1] }
-                }
-                return (repo, branch(gitDir))
+            if FileManager.default.fileExists(atPath: dotGit.path, isDirectory: &isDirectory) {
+                if isDirectory.boolValue { return Checkout(name: dir.lastPathComponent, gitDir: dotGit, commonDir: dotGit) }
+                let line = (try? String(contentsOf: dotGit, encoding: .utf8)) ?? ""
+                guard line.hasPrefix("gitdir:") else { return Checkout(name: dir.lastPathComponent) }
+                let gitDir = URL(fileURLWithPath: line.dropFirst(7).trimmingCharacters(in: .whitespacesAndNewlines), relativeTo: dir).standardizedFileURL
+                let parts = gitDir.pathComponents
+                let name = parts.lastIndex(of: ".git").flatMap { $0 > 0 ? parts[$0 - 1] : nil } ?? dir.lastPathComponent
+                return Checkout(name: name, gitDir: gitDir, commonDir: gitDir.deletingLastPathComponent().deletingLastPathComponent())
             }
             dir.deleteLastPathComponent()
         }
-        return (fallback, "")
+        return nil
+    }
+
+    public static func describe(_ cwd: String) -> (repo: String, branch: String) {
+        guard let found = checkout(cwd) else {
+            return (URL(fileURLWithPath: (cwd as NSString).expandingTildeInPath).standardizedFileURL.lastPathComponent, "")
+        }
+        return (found.name, found.gitDir.map(branch) ?? "")
     }
 
     private static func branch(_ gitDir: URL) -> String {
@@ -34,30 +46,11 @@ public enum GitInfo {
         if head.hasPrefix("ref: refs/heads/") { return String(head.dropFirst(16)) }
         return String(head.prefix(7))
     }
-}
 
-extension GitInfo {
     /// `owner/name` of the `origin` remote, read from the repository's config.
     public static func origin(_ cwd: String) -> String? {
-        var dir = URL(fileURLWithPath: (cwd as NSString).expandingTildeInPath).standardizedFileURL
-        let files = FileManager.default
-        while dir.path != "/" {
-            let dotGit = dir.appending(path: ".git")
-            var isDirectory: ObjCBool = false
-            if files.fileExists(atPath: dotGit.path, isDirectory: &isDirectory) {
-                var config = dotGit.appending(path: "config")
-                if !isDirectory.boolValue {
-                    let line = (try? String(contentsOf: dotGit, encoding: .utf8)) ?? ""
-                    let path = line.dropFirst(7).trimmingCharacters(in: .whitespacesAndNewlines)
-                    let gitDir = URL(fileURLWithPath: path, relativeTo: dir).standardizedFileURL
-                    // A worktree's config is the main repository's: <main>/.git/worktrees/<name> → <main>/.git/config.
-                    config = gitDir.deletingLastPathComponent().deletingLastPathComponent().appending(path: "config")
-                }
-                return remote(in: (try? String(contentsOf: config, encoding: .utf8)) ?? "")
-            }
-            dir.deleteLastPathComponent()
-        }
-        return nil
+        guard let config = checkout(cwd)?.commonDir?.appending(path: "config") else { return nil }
+        return remote(in: (try? String(contentsOf: config, encoding: .utf8)) ?? "")
     }
 
     /// The origin's `owner/name`, from `git@github.com:owner/name.git` or `https://github.com/owner/name`.
@@ -68,10 +61,7 @@ extension GitInfo {
             if trimmed.hasPrefix("[") { inOrigin = trimmed == "[remote \"origin\"]"; continue }
             guard inOrigin, trimmed.hasPrefix("url") else { continue }
             let url = trimmed.split(separator: "=", maxSplits: 1).last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-            guard let range = url.range(of: "github.com") else { return nil }
-            var path = url[range.upperBound...].drop { $0 == ":" || $0 == "/" }
-            if path.hasSuffix(".git") { path = path.dropLast(4) }
-            return path.isEmpty ? nil : String(path)
+            return url.contains("github.com") ? GitHubRef.repository(url) : nil
         }
         return nil
     }
