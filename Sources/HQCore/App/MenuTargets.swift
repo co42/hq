@@ -13,7 +13,7 @@ extension AppModel {
     /// What the menu bar acts on: the open modal's item, else a PR, file or artifact selected on the page.
     var menuRoute: ModalRoute? {
         if let modal { return modal }
-        guard let key = selectedItem, !key.hasPrefix(ModalRoute.chipPrefix), let route = ModalRoute(itemKey: key) else { return nil }
+        guard let key = selectedItem, !key.hasPrefix(ModalRoute.chipPrefix), let route = ModalRoute(key: key) else { return nil }
         switch route {
         case .github, .file, .artifact: return route
         default: return nil

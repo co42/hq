@@ -151,7 +151,7 @@ extension SelfTest {
         ]
         let items = GitHubService.fixture()?.items ?? []
         func mark(_ url: String) -> (icon: KitIcon, color: NSColor)? {
-            items.first { $0.url == url }.flatMap { PRMark.mark($0, waits: $0.waitsForReview) }
+            items.first { $0.url == url }.flatMap { PRMark.mark(PRStanding($0, dismissedAt: nil)) }
         }
         let wrong = states.filter { want in mark(want.url).map { $0.icon != want.icon || $0.color != want.color } ?? true }
         check("a PR chip's one glyph: checks running or failed, else waiting for review (orange when for the user), approved, changes requested; a draft's dashed circle",

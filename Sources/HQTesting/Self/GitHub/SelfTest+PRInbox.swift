@@ -33,6 +33,19 @@ extension SelfTest {
               && model.reviewText(approvedWaiting[0]) == "Waiting for you"
               && model.reviewHelp(approvedWaiting[0]) == "Approved by noor; your review is still asked",
               "\(active.count) of \(all.count), approved and waiting in Review: \(approvedWaiting.map { "#\($0.number) \(model.reviewText($0)) (\(model.reviewHelp($0)))" })")
+        // T-1066: a PR's window says what its row says.
+        if let waiting = approvedWaiting.first {
+            let key = SeenKey.dismissed(waiting.url), saved = model.seen[key]
+            let waitingLine = model.prSummary(waiting)
+            model.seen[key] = .now
+            let dismissedLine = model.prSummary(waiting), dismissedRow = model.reviewText(waiting)
+            model.seen[key] = saved
+            check("a PR's window says what its row says: Waiting for you, then Dismissed once dismissed",
+                  waitingLine.hasSuffix(" · Waiting for you") && dismissedRow == "Dismissed" && dismissedLine.hasSuffix(" · Dismissed"),
+                  "\(waitingLine) / \(dismissedLine)")
+        } else {
+            check("a PR's window says what its row says: Waiting for you, then Dismissed once dismissed", false, "no PR waits")
+        }
         // T-945: every pill's words fit whole beside its seal in the 176 pt column, at any window width; who asked for
         // changes is in the tooltip.
         let font = NSFont.systemFont(ofSize: KitType.secondary.nsFont.pointSize, weight: .semibold)
@@ -78,8 +91,11 @@ extension SelfTest {
         let mine = model.ownPullRequests
         check("the user's own come the latest updated first", mine.count > 1 && mine.map(\.updatedAt) == mine.map(\.updatedAt).sorted(by: >),
               mine.map { "\($0.number)" }.joined(separator: " "))
-        check("a chip's selection key names its link", ModalRoute(selectionKey: ModalRoute.github("https://github.com/a/b/pull/1").chipKey(task: 12))
-              == .github("https://github.com/a/b/pull/1") && ModalRoute(selectionKey: "task:12") == nil)
+        let items: [ModalRoute] = [.task(12), .session("4f2a-77"), .file("2026-12-04 - Plan"), .artifact(URL(string: "https://claude.ai/artifact/a1")!),
+                                   .github("https://github.com/a/b/pull/1"), .web("https://example.com/a:b"), .slack("https://acme.slack.com/archives/C1/p2")]
+        let lost = items.filter { ModalRoute(key: $0.selectionKey) != $0 || ModalRoute(key: $0.chipKey(task: 3)) != $0 }
+        check("every item's key names it again, a chip's under a task too; a sheet's names none", lost.isEmpty
+              && ModalRoute(key: ModalRoute.start.selectionKey) == nil && ModalRoute(key: "task:twelve") == nil, "\(lost)")
         // hq ls prs: as on the page, by group, each with its status.
         let listed = (agent("ls", ["kind": "prs"])["prs"] as? [JSONObject]) ?? []
         let groups = listed.compactMap { ($0["group"] as? String).flatMap(PRGroupKind.init(rawValue:)) }

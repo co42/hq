@@ -9,7 +9,7 @@ struct PRMark: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let mark = Self.mark(item, waits: model.waitsForReview(item)) {
+        if let mark = Self.mark(model.standing(item)) {
             let details = model.prDetails(item)
             mark.icon.image(Metric.iconRow)
                 .foregroundStyle(Color(nsColor: mark.color))
@@ -19,7 +19,8 @@ struct PRMark: View {
     }
 
     /// Its glyph and color, for SwiftUI and the cards' AppKit drawing alike. Merged, closed and issues have none.
-    static func mark(_ item: GitHubItem, waits: Bool) -> (icon: KitIcon, color: NSColor)? {
+    static func mark(_ standing: PRStanding) -> (icon: KitIcon, color: NSColor)? {
+        let item = standing.item
         guard item.kind == .pullRequest else { return nil }
         switch item.state {
         case .merged, .closed: return nil
@@ -31,22 +32,16 @@ struct PRMark: View {
         case .failed: return (.checkFailed, Ink.danger.mark.ns)
         case .passed, .none: break
         }
-        return seal(item, waits: waits)
+        return seal(standing.seal)
     }
 
-    /// Its review as a seal, on its chip and at the start of its row's pill: orange while it waits for the user; on one
-    /// they review, as its pill says it (approved, they asked for changes, reviewed).
-    static func seal(_ item: GitHubItem, waits: Bool) -> (icon: KitIcon, color: NSColor) {
-        if waits { return (.reviewWaiting, Ink.attention.mark.ns) }
-        if item.reviewRequested || item.reviewedByMe {
-            if item.myReview == .approved || item.review == .approved { return (.reviewApproved, Ink.success.mark.ns) }
-            if item.myReview == .changesRequested { return (.reviewChanges, Ink.danger.mark.ns) }
-            return (.reviewWaiting, Ink.secondaryText.ns)
-        }
-        switch item.review {
-        case .changesRequested: return (.reviewChanges, Ink.danger.mark.ns)
-        case .approved: return (.reviewApproved, Ink.success.mark.ns)
-        case .required, .none: return (.reviewWaiting, Ink.secondaryText.ns)
+    /// Its review as a seal, on its chip and at the start of its row's pill (`PRStanding.seal`).
+    static func seal(_ seal: PRStanding.Seal) -> (icon: KitIcon, color: NSColor) {
+        switch seal {
+        case .waitsForYou: (.reviewWaiting, Ink.attention.mark.ns)
+        case .waiting: (.reviewWaiting, Ink.secondaryText.ns)
+        case .approved: (.reviewApproved, Ink.success.mark.ns)
+        case .changesRequested: (.reviewChanges, Ink.danger.mark.ns)
         }
     }
 }

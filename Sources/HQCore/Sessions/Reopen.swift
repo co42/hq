@@ -66,15 +66,11 @@ extension AppModel {
 
     private func setReopenOffer(_ offer: ReopenOffer?) {
         if reopenOffer != offer { reopenOffer = offer }
-        if let offer, let data = try? JSONEncoder().encode(offer) {
-            Prefs.defaults.set(data, forKey: "sessions.reopen")
-        } else {
-            Prefs.defaults.removeObject(forKey: "sessions.reopen")
-        }
+        Prefs.reopenOffer.value = offer
     }
 
     private static func storedReopenOffer() -> ReopenOffer? {
-        Prefs.defaults.data(forKey: "sessions.reopen").flatMap { try? JSONDecoder().decode(ReopenOffer.self, from: $0) }
+        Prefs.reopenOffer.value
     }
 }
 

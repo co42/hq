@@ -265,8 +265,8 @@ extension AppModel {
 
     /// The answer's line goes once its turn ends or it waits again.
     func clearAnswerNote(after event: HookEvent) {
-        guard answerNotes[event.sessionID] != nil, ["Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "PermissionRequest"].contains(event.name)
-                || (event.name == "PreToolUse" && ["AskUserQuestion", "ExitPlanMode"].contains(event.toolName ?? "")) else { return }
+        guard answerNotes[event.sessionID] != nil, ([.stop, .stopFailure, .userPromptSubmit, .sessionEnd, .permissionRequest] as [HookEvent.Name]).contains(event.name)
+                || (event.name == .preToolUse && ["AskUserQuestion", "ExitPlanMode"].contains(event.toolName ?? "")) else { return }
         answerNotes[event.sessionID] = nil
     }
 
@@ -275,7 +275,7 @@ extension AppModel {
         guard prompts.contains(where: { $0.sessionID == item.id }) else { return }
         let waiting = if case .waiting = item.status.state { true } else { false }
         for prompt in prompts where prompt.sessionID == item.id {
-            let ran = ["PostToolUse", "PostToolUseFailure"].contains(event?.name ?? "")
+            let ran = event.map { [.postToolUse, .postToolUseFailure].contains($0.name) } ?? false
                 && event?.toolName == prompt.toolName && event?.agentID == prompt.agentID
             if !waiting || ran { dropPrompt(prompt.id, why: ran ? "it ran, answered in the terminal" : "its session no longer waits") }
         }

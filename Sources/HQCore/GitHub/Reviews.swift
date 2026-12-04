@@ -6,36 +6,33 @@ extension AppModel {
     /// Dismiss on a review request: out of Needs You and the Review group, no longer orange, "Dismissed", until the user's
     /// review is asked again or a commit lands (T-693). On one of the user's PRs: out of Yours until it changes (T-818).
     func dismissReview(_ url: String) {
-        let old = seen["dismiss:\(url)"]
-        seen["dismiss:\(url)"] = .now
-        registerUndo("Dismiss") { $0.seen["dismiss:\(url)"] = old }
+        let old = seen[.dismissed(url)]
+        seen[.dismissed(url)] = .now
+        registerUndo("Dismiss") { $0.seen[.dismissed(url)] = old }
     }
 
     /// Bring Back on a dismissed review: orange again, in the Review group and Needs You (T-710).
     func bringBackReview(_ url: String) {
-        let old = seen["dismiss:\(url)"]
-        seen["dismiss:\(url)"] = nil
-        registerUndo("Bring Back") { $0.seen["dismiss:\(url)"] = old }
+        let old = seen[.dismissed(url)]
+        seen[.dismissed(url)] = nil
+        registerUndo("Bring Back") { $0.seen[.dismissed(url)] = old }
+    }
+
+    /// Where a PR stands for the user: its words, group, seal and whether it waits, as the dismiss they gave it leaves them.
+    func standing(_ item: GitHubItem) -> PRStanding {
+        PRStanding(item, dismissedAt: seen[.dismissed(item.url)])
     }
 
     /// A review that waits, or one of the user's PRs, dismissed: its menus offer Bring Back.
-    func isDismissed(_ item: GitHubItem) -> Bool { (item.waitsForReview || item.mine) && dismissed(item) }
+    func isDismissed(_ item: GitHubItem) -> Bool { standing(item).showsDismissed }
 
     /// Its menus offer Dismiss: a review in Needs You, or one of the user's open PRs (T-818).
     func canDismiss(_ item: GitHubItem) -> Bool {
-        inNeedsYou(item) || item.mine && item.kind == .pullRequest && (item.state == .open || item.state == .draft) && !dismissed(item)
+        inNeedsYou(item) || item.role == .mine && (item.state == .open || item.state == .draft) && !dismissed(item)
     }
 
-    /// Dismissed since its review was last asked and its last commit; one of the user's, since its last commit and the
-    /// last review or comment by someone else.
-    func dismissed(_ item: GitHubItem) -> Bool {
-        guard let at = seen["dismiss:\(item.url)"] else { return false }
-        if item.mine {
-            let others = item.activity.filter { !$0.bot && $0.author != item.author }.map(\.at).max()
-            return at >= max(item.lastCommitAt ?? .distantPast, others ?? .distantPast)
-        }
-        return at >= max(item.reviewAskedAt, item.lastCommitAt ?? .distantPast)
-    }
+    /// Dismissed since it last changed for the user (`PRStanding.dismissed`).
+    func dismissed(_ item: GitHubItem) -> Bool { standing(item).dismissed }
 
     /// After a PR the user reviews, the next one in the inbox's Review group (what waits for them, T-868), with the search,
     /// and around; nil when none other waits (T-456).
@@ -52,23 +49,22 @@ extension AppModel {
     }
 
     /// Waits for the user's review and wasn't dismissed: orange, in the Review group and Needs You.
-    func waitsForReview(_ item: GitHubItem) -> Bool {
-        item.waitsForReview && !dismissed(item)
-    }
+    func waitsForReview(_ item: GitHubItem) -> Bool { standing(item).waits }
 
     /// A PR row's review status, "Dismissed" for one that waits but was dismissed.
-    func reviewText(_ item: GitHubItem) -> String {
-        isDismissed(item) ? "Dismissed" : GitHubItem.reviewText(item, waits: waitsForReview(item))
+    func reviewText(_ item: GitHubItem) -> String { standing(item).words }
+
+    /// Its window's line, "noor · retry-budget · Waiting for you": what its row says (T-1066); the window's title names it,
+    /// its checks' glyph follows (T-870).
+    func prSummary(_ item: GitHubItem) -> String {
+        var parts = [item.author]
+        if let branch = item.headBranch { parts.append(branch) }
+        if item.kind == .pullRequest { parts.append(reviewText(item)) }
+        return parts.joined(separator: " · ")
     }
 
-    /// The review's line in a PR's tooltip: who approved a review that still waits for the user (T-946), who asked for
-    /// changes on theirs (T-945), else the pill's words.
-    func reviewHelp(_ item: GitHubItem) -> String {
-        let text = reviewText(item), names = item.reviewers.joined(separator: ", ")
-        guard !names.isEmpty else { return text }
-        if waitsForReview(item), item.review == .approved { return "Approved by \(names); your review is still asked" }
-        return text == "Changes requested" ? "Changes requested by \(names)" : text
-    }
+    /// The review's line in a PR's tooltip (`PRStanding.help`).
+    func reviewHelp(_ item: GitHubItem) -> String { standing(item).help }
 
     func githubItem(_ url: String?) -> GitHubItem? {
         guard let url, let github else { return nil }

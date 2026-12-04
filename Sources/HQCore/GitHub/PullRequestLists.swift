@@ -13,7 +13,7 @@ extension AppModel {
     var inLater: Set<String> {
         var urls = Set<String>()
         for notice in notices where notice.readAt == nil && (notice.dueAt ?? .distantPast) > now {
-            for case .github(let url) in notice.links.compactMap(ModalRoute.init(noticeKey:)) { urls.insert(url) }
+            for case .github(let url) in notice.links.compactMap(ModalRoute.init(key:)) { urls.insert(url) }
         }
         return urls
     }
@@ -22,13 +22,13 @@ extension AppModel {
     /// the latest asked first. Drafts only with Show Drafts, here and in Needs You (T-457).
     var allReviewRequests: [GitHubItem] {
         let drafts = reviewDrafts
-        return (github?.items ?? []).filter { ($0.reviewRequested || $0.reviewedByMe) && $0.kind == .pullRequest && ($0.state == .open || $0.state == .draft && drafts) }
+        return (github?.items ?? []).filter { $0.role == .reviewer && ($0.state == .open || $0.state == .draft && drafts) }
             .sorted { ($0.reviewAskedAt, $0.number) > ($1.reviewAskedAt, $1.number) }
     }
 
     /// The user's open PRs, the latest updated first.
     var allOwnPullRequests: [GitHubItem] {
-        (github?.items ?? []).filter { $0.mine && $0.kind == .pullRequest && ($0.state == .open || $0.state == .draft) && !$0.reviewRequested }
+        (github?.items ?? []).filter { $0.role == .mine && ($0.state == .open || $0.state == .draft) }
             .sorted { ($0.updatedAt, $0.number) > ($1.updatedAt, $1.number) }
     }
 

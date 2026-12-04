@@ -45,7 +45,7 @@ extension UITest {
         await ui.until(3) { urls.allSatisfy { token($0) != nil } }
         func wrong() -> [String] {
             urls.filter { url in
-                guard let token = token(url), let mark = model.githubItem(url).flatMap({ PRMark.mark($0, waits: model.waitsForReview($0)) }) else { return true }
+                guard let token = token(url), let mark = model.githubItem(url).flatMap({ PRMark.mark(model.standing($0)) }) else { return true }
                 return token.mark != mark.icon || token.markColor != mark.color
             }
         }

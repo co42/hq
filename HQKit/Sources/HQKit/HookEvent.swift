@@ -2,7 +2,36 @@ import Foundation
 
 /// A Claude Code hook event, as `hq hook` forwards it: the hook's JSON plus where Claude runs.
 public struct HookEvent: Sendable, Hashable {
-    public var name: String
+    /// A hook event's name, as Claude Code sends it: one HQ doesn't know yet reads as itself.
+    public struct Name: RawRepresentable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
+        public var rawValue: String
+        public init(rawValue: String) { self.rawValue = rawValue }
+        public init(stringLiteral value: String) { rawValue = value }
+        public var description: String { rawValue }
+
+        public static let sessionStart: Name = "SessionStart"
+        public static let userPromptSubmit: Name = "UserPromptSubmit"
+        public static let preToolUse: Name = "PreToolUse"
+        public static let postToolUse: Name = "PostToolUse"
+        public static let postToolUseFailure: Name = "PostToolUseFailure"
+        public static let permissionRequest: Name = "PermissionRequest"
+        public static let elicitation: Name = "Elicitation"
+        public static let notification: Name = "Notification"
+        public static let stop: Name = "Stop"
+        public static let stopFailure: Name = "StopFailure"
+        public static let preCompact: Name = "PreCompact"
+        public static let postCompact: Name = "PostCompact"
+        public static let sessionEnd: Name = "SessionEnd"
+
+        /// The events the plugin's hooks send.
+        public static let all: [Name] = [.sessionStart, .userPromptSubmit, .preToolUse, .postToolUse, .postToolUseFailure,
+                                          .permissionRequest, .elicitation, .notification, .stop, .stopFailure, .preCompact,
+                                          .postCompact, .sessionEnd]
+        /// A tool's call and its end: what a background session's spool keeps (`HookSpool`).
+        public static let toolCalls: Set<Name> = [.preToolUse, .postToolUse, .postToolUseFailure]
+    }
+
+    public var name: Name
     public var sessionID: String
     public var cwd: String?
     public var transcriptPath: String?
@@ -39,7 +68,7 @@ public struct HookEvent: Sendable, Hashable {
     /// When it happened, for an event HQ replays from `HookSpool`; nil: now.
     public var at: Date?
 
-    public init(name: String, sessionID: String) {
+    public init(name: Name, sessionID: String) {
         self.name = name
         self.sessionID = sessionID
     }
@@ -49,14 +78,14 @@ public struct HookEvent: Sendable, Hashable {
         guard let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
               let name = object["hook_event_name"] as? String,
               let sessionID = object["session_id"] as? String, !sessionID.isEmpty else { return nil }
-        self.init(name: name, sessionID: sessionID)
+        self.init(name: Name(rawValue: name), sessionID: sessionID)
         cwd = object["cwd"] as? String
         transcriptPath = object["transcript_path"] as? String
         source = object["source"] as? String
         reason = object["reason"] as? String
         toolName = object["tool_name"] as? String
         let input = object["tool_input"] as? [String: Any]
-        toolSummary = Self.summary(input) ?? (object["message"] as? String).flatMap { name == "Elicitation" ? $0 : nil }
+        toolSummary = Self.summary(input) ?? (object["message"] as? String).flatMap { self.name == .elicitation ? $0 : nil }
         toolDetail = (input?["description"] as? String).flatMap { $0.isEmpty || $0 == toolSummary ? nil : $0 }
         let questions = input?["questions"] as? [[String: Any]] ?? []
         questionCount = questions.count
@@ -71,10 +100,10 @@ public struct HookEvent: Sendable, Hashable {
         title = (object["session_title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         prompt = object["prompt"] as? String
         agentID = (object["agent_id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        if name == "PostToolUse", let toolName {
+        if self.name == .postToolUse, let toolName {
             artifact = PublishedArtifact(tool: toolName, input: input ?? [:], response: object["tool_response"])
         }
-        if name == "PostToolUse", toolName == "Bash", (input?["command"] as? String)?.contains("gh pr create") == true {
+        if self.name == .postToolUse, toolName == "Bash", (input?["command"] as? String)?.contains("gh pr create") == true {
             pullRequests = GitHubLinks.urls(in: Self.text(object["tool_response"])).filter { $0.contains("/pull/") }
         }
         self.pid = pid

@@ -132,7 +132,7 @@ final class SlackService {
     func resolveLinked() {
         guard let model, token != nil else { return }
         let onTasks = model.tasks.flatMap(\.links).map(\.absoluteString)
-        let onNotices = model.notices.flatMap(\.links).compactMap(ModalRoute.init(noticeKey:)).compactMap { route -> String? in
+        let onNotices = model.notices.flatMap(\.links).compactMap(ModalRoute.init(key:)).compactMap { route -> String? in
             if case .slack(let url) = route { url } else { nil }
         }
         for url in onTasks + onNotices where SlackLink.isLink(url) { resolve(url) }

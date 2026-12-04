@@ -12,7 +12,7 @@ extension AppModel {
             return Vault(vault: URL(fileURLWithPath: path))
         }
         guard !Store.isOverridden else { return nil }
-        let chosen = Prefs.defaults.string(forKey: "vault.path")
+        let chosen = Prefs.vaultPath.value
         let notes = URL(fileURLWithPath: ((chosen ?? SetupStatus.defaultVault) as NSString).expandingTildeInPath)
         return FileManager.default.fileExists(atPath: notes.path) ? Vault(vault: notes) : nil
     }
