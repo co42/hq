@@ -37,6 +37,19 @@ func elapsed(_ seconds: TimeInterval, expected: String) {
     #expect(SessionState(key: SessionState.waiting(.plan).key) == .waiting(.plan))
 }
 
+@Test func hookEventSummaries() throws {
+    // A tool with none of the known keys: its input as JSON, cut at 500.
+    let long = try HookFixture.event(named: "PreToolUse", tool: "mcp__linear__save", input: ["team": "infra", "body": String(repeating: "x", count: 600)])
+    #expect(long.toolSummary?.count == 500 && long.toolSummary?.hasPrefix(#"{"body":"xxx"#) == true)
+    #expect(try HookFixture.event(HookFixture.elicitation).toolSummary == "Pick a team")
+    // A description that only repeats the summary is left out.
+    let described = try HookFixture.event(named: "PreToolUse", tool: "Task", input: ["description": "Explore the repo"])
+    #expect(described.toolSummary == "Explore the repo" && described.toolDetail == nil)
+    #expect(try HookFixture.event(HookFixture.permission()).toolDetail == "Restart the API")
+    let two = try HookFixture.event(named: "PreToolUse", tool: "AskUserQuestion", input: ["questions": [["question": "A?"], ["question": "B?"]]])
+    #expect(two.questionCount == 2 && two.question == "A?")
+}
+
 @Test func everyFixtureParsesAndSaysItsThread() throws {
     let all = [HookFixture.sessionStart(source: "startup"), HookFixture.prompt, HookFixture.question, HookFixture.questionAnswered,
                HookFixture.plan, HookFixture.permission(), HookFixture.permissionPrompt, HookFixture.elicitation, HookFixture.toolDone(),
@@ -100,8 +113,12 @@ private struct Walk {
     var clock = 0.0
 
     mutating func send(_ json: String) throws {
+        send(try HookFixture.event(json))
+    }
+
+    mutating func send(_ event: HookEvent) {
         clock += 1
-        live.apply(try HookFixture.event(json), now: Date(timeIntervalSince1970: clock))
+        live.apply(event, now: Date(timeIntervalSince1970: clock))
     }
 
     var state: SessionState { live.status.state }
@@ -184,4 +201,43 @@ private struct Walk {
     var later = SessionLive(status: SessionStatus(state: .working, since: stopped.addingTimeInterval(10)))
     let unchanged = later.interrupt(at: stopped, now: .now)
     #expect(!unchanged && later.status.state == .working)
+}
+
+// MARK: Waits and starts
+
+@Test func anElicitationWaitsOnAnMCPTool() throws {
+    var walk = Walk()
+    try walk.send(HookFixture.prompt)
+    try walk.send(HookFixture.elicitation)
+    #expect(walk.state == .waiting(.permission) && walk.live.tool == "an MCP tool" && walk.live.toolInput == "Pick a team")
+}
+
+/// A permission prompt that comes only as a Notification waits on the tool before it.
+@Test func aPermissionPromptAloneWaitsOnTheToolBefore() throws {
+    var walk = Walk()
+    try walk.send(HookFixture.prompt)
+    walk.send(try HookFixture.event(named: "PreToolUse", tool: "Bash", input: ["command": "go test ./...", "description": "Run tests"]))
+    #expect(walk.state == .working)
+    try walk.send(HookFixture.permissionPrompt)
+    #expect(walk.state == .waiting(.permission) && walk.live.tool == "Bash" && walk.live.toolInput == "go test ./...")
+    #expect(walk.live.toolDetail == "Run tests")
+}
+
+@Test func aCompactionDuringAWaitReturnsToIt() throws {
+    var walk = Walk()
+    try walk.send(HookFixture.prompt)
+    try walk.send(HookFixture.question)
+    try walk.send(HookFixture.preCompact)
+    #expect(walk.state == .compacting)
+    try walk.send(HookFixture.postCompact)
+    #expect(walk.state == .waiting(.question))
+}
+
+/// A new, resumed or cleared session waits for a prompt; a compaction's start goes on with the turn.
+@Test(arguments: [("startup", SessionState.idle), ("resume", .idle), ("clear", .idle), ("compact", .working)])
+func aSessionStartIsIdleButAfterACompaction(_ source: String, _ state: SessionState) throws {
+    var walk = Walk()
+    try walk.send(HookFixture.prompt)
+    try walk.send(HookFixture.sessionStart(source: source))
+    #expect(walk.state == state)
 }
