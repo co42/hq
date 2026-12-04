@@ -40,7 +40,7 @@ final class TeamCardView: NSView, NSDraggingSource {
     /// Where a dragged session lands among the rows, or beside the card on the grid.
     let lineView = DropLineView()
     /// A press on a session: a click, or a drag once it moves.
-    private var press: (id: String, at: NSPoint, face: Bool)?
+    private var press: Press<(id: String, face: Bool)>?
     private var outside: Any?
 
     nonisolated override var isFlipped: Bool { true }
@@ -78,13 +78,7 @@ final class TeamCardView: NSView, NSDraggingSource {
     /// The session under a point, and whether the point is on its face.
     func spot(at point: NSPoint) -> (id: String, face: Bool)? {
         guard let content, bounds.contains(point) else { return nil }
-        if point.y < Metric.card { return (content.session.id, SessionGrid.CardView.face.contains(point)) }
-        let top = Metric.card + SessionCard.rowsTop
-        let index = Int(((point.y - top) / Metric.teamRow).rounded(.down))
-        guard point.y >= top, content.team.indices.contains(index) else { return nil }
-        let member = content.team[index]
-        let face = SessionCard.rowFace(depth: member.depth).offsetBy(dx: 0, dy: top + CGFloat(index) * Metric.teamRow)
-        return (member.id, face.insetBy(dx: -Metric.lineGap, dy: -Metric.lineGap).contains(point))
+        return SessionCard.row(content, at: point, open: true, width: bounds.width)
     }
 
     /// A session's row in this view; the card's own row for its top session.
@@ -92,8 +86,7 @@ final class TeamCardView: NSView, NSDraggingSource {
         guard let content else { return nil }
         if id == content.session.id { return NSRect(x: 0, y: 0, width: bounds.width, height: Metric.card) }
         guard let index = content.team.firstIndex(where: { $0.id == id }) else { return nil }
-        let inset = Space.sm
-        return NSRect(x: inset, y: Metric.card + SessionCard.rowsTop + CGFloat(index) * Metric.teamRow, width: bounds.width - inset * 2, height: Metric.teamRow)
+        return SessionCard.rowFrame(index: index, width: bounds.width)
     }
 
     func scrollToVisible(row id: String) {
@@ -109,11 +102,6 @@ final class TeamCardView: NSView, NSDraggingSource {
         return parts[.state(id)]
     }
 
-    /// The session whose state capsule is under a point.
-    private func stateSpot(at point: NSPoint) -> String? {
-        content?.everyone.first { parts[.state($0.id)]?.contains(point) == true }?.id
-    }
-
     // MARK: Clicks
 
     override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
@@ -121,43 +109,28 @@ final class TeamCardView: NSView, NSDraggingSource {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        guard let model else { return }
-        link?.coordinator?.takeKeys()
+        guard let content, let grid = link?.coordinator else { return }
+        grid.takeKeys()
         let point = convert(event.locationInWindow, from: nil)
         press = nil
-        // The toggle takes every click: the second of a double-click hides what the first showed.
-        if let toggle, toggle.insetBy(dx: -Metric.lineGap, dy: -Metric.lineGap).contains(point) {
-            model.foldTeam()
-            return
-        }
-        // A state capsule opens its session's window on the press, the first click only; it selects nothing.
-        if let id = stateSpot(at: point) {
-            if event.clickCount == 1 {
-                AppLog.write("state capsule click on an open team's row: \(id.prefix(8))", to: "clicks.log")
-                model.openState(id)
-            }
-            return
-        }
-        guard let (id, face) = spot(at: point) else { return }
-        if event.clickCount == 2 {
-            if !face { model.open(.session(id)) }
-            return
-        }
-        link?.coordinator?.select(id, scroll: false)
-        press = (id, event.locationInWindow, face)
+        guard bounds.contains(point), let hit = SessionCard.hit(content, parts: parts, at: point, open: true, width: bounds.width) else { return }
+        // The toggle, a state capsule and a double-click act on the press (Coordinator.press); a row's press selects it.
+        guard let row = hit.row, event.clickCount != 2 else { return grid.press(hit, on: content.session.id, clickCount: event.clickCount) }
+        grid.select(row.id, scroll: false)
+        press = Press(row, event)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let press, hypot(event.locationInWindow.x - press.at.x, event.locationInWindow.y - press.at.y) >= 4 else { return }
+        guard let press, press.moved(event) else { return }
         self.press = nil
-        beginDrag(press.id, event: event)
+        beginDrag(press.target.id, event: event)
     }
 
     override func mouseUp(with event: NSEvent) {
         defer { press = nil }
-        guard let press, press.face, hypot(event.locationInWindow.x - press.at.x, event.locationInWindow.y - press.at.y) < 4 else { return }
-        AppLog.write("face click on an open team's row: \(press.id.prefix(8))", to: "clicks.log")
-        model?.openFace(press.id)
+        guard let press, press.target.face, !press.moved(event) else { return }
+        AppLog.write("face click on an open team's row: \(press.target.id.prefix(8))", to: "clicks.log")
+        model?.openFace(press.target.id)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -262,10 +235,8 @@ final class TeamCardView: NSView, NSDraggingSource {
         }
         let rows = content.team
         guard !rows.isEmpty else { return nil }
-        let y = point.y - Metric.card - SessionCard.rowsTop
-        let index = min(max(Int((y / Metric.teamRow).rounded(.down)), 0), rows.count - 1)
-        let row = CGRect(x: 0, y: CGFloat(index) * Metric.teamRow, width: bounds.width, height: Metric.teamRow)
-        switch DropZone.of(CGPoint(x: point.x, y: y), in: row) {
+        let index = min(max(SessionCard.rowIndex(atY: point.y), 0), rows.count - 1)
+        switch DropZone.of(point, in: SessionCard.rowFrame(index: index, width: bounds.width)) {
         case .before: return rowPlace(of: id, index, after: false)
         case .after: return rows.indices.contains(index + 1) ? rowPlace(of: id, index + 1, after: false) : rowPlace(of: id, index, after: true)
         case .onto: return model.canDrop(id, on: rows[index].id) ? .onto(rows[index].id) : nil

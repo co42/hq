@@ -182,11 +182,6 @@ extension SessionGrid {
         }
 
         /// A double-click outside the face shows the session.
-        func doubleClicked(at path: IndexPath) {
-            guard ids.indices.contains(path.item) else { return }
-            model.open(.session(ids[path.item]))
-        }
-
         /// The arrows walk the cards, ↓ an open team's rows first; ⌘↓ ⌘↑ show and hide the selected team's sessions; Escape
         /// folds it; Return opens the selected session in Ghostty, Space shows its details (DESIGN.md §18).
         func key(_ event: NSEvent) -> Bool {
@@ -277,17 +272,25 @@ extension SessionGrid {
             model.openFace(ids[path.item])
         }
 
-        /// A team's toggle shows or hides its rows; one of its faces focuses that session's terminal; the state capsule opens
-        /// the session's window, on its answer form when HQ holds its prompt. All act on the press.
-        func spotClicked(at path: IndexPath, _ spot: CardView.Spot) {
+        func press(_ hit: SessionCard.Hit, at path: IndexPath, clickCount: Int) {
             guard ids.indices.contains(path.item) else { return }
-            AppLog.write("\(spot) on card \(path.item)", to: "clicks.log")
-            switch spot {
+            press(hit, on: ids[path.item], clickCount: clickCount)
+        }
+
+        /// A press on a card, on the grid or the open team's, that acts at once and selects nothing: a team's toggle shows or
+        /// hides its rows, on every click; a state capsule opens its session's window (on its answer form when HQ holds its
+        /// prompt) and a tray's face focuses its session's terminal, on the first click; a double-click off a face opens the
+        /// session's window. A row's single press is its view's: it selects, and its face acts on the release.
+        func press(_ hit: SessionCard.Hit, on card: String, clickCount: Int) {
+            AppLog.write("\(hit) pressed on card \(card.prefix(8)), click \(clickCount)", to: "clicks.log")
+            switch hit {
             case .toggle:
-                model.toggleTeam(ids[path.item])
+                model.toggleTeam(card)
                 takeKeys()
-            case .face(let id): model.openFace(id)
-            case .state(let id): model.openState(id)
+            case .state(let id) where clickCount == 1: model.openState(id)
+            case .trayFace(let id) where clickCount == 1: model.openFace(id)
+            case .row(let id, face: false) where clickCount == 2: model.open(.session(id))
+            default: break
             }
         }
 
