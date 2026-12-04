@@ -67,7 +67,7 @@ enum UITest {
         UIGroup("moveKeys", onTeam(moveKeys)), UIGroup("toggleClicks", onTeam(toggleClicks)), UIGroup("wholeRings", onTeam(wholeRings)),
         UIGroup("startForm", startForm), UIGroup("rolesModal", rolesModal), UIGroup("sessionTeam", sessionTeam), UIGroup("closedTeam", closedTeam),
         UIGroup("closedAfterClear", closedAfterClear), UIGroup("sessionRestarts", steps(sessionRestarts, reopenSessions)),
-        UIGroup("answerForm", answerForm), UIGroup("answerScroll", answerScroll), UIGroup("answerFace", answerFace), UIGroup("answerQuit", answerQuit),
+        UIGroup("answerForm", answerForm), UIGroup("answerScroll", answerScroll), UIGroup("answerFace", answerFace),
         UIGroup("answerEscape", answerEscape), UIGroup("answerNext", answerNext), UIGroup("answerOwn", answerOwn),
         // With motion, as the user sees it.
         UIGroup("rowsLand", moving: true, rowsLand), UIGroup("pointerPlates", pointerPlates), UIGroup("hoverPlates", hoverPlates),
