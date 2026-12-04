@@ -14,11 +14,8 @@ enum KitIcon: String, CaseIterable {
     case bellFill = "bell-fill"
     case reminder = "alarm"
     case later = "clock"
-    case markUnread = "envelope-simple"
     case edit = "pencil-simple"
     case more = "dots-three"
-    case important = "flag"
-    case importantOn = "flag-fill"
     case pickDate = "calendar-blank"
     case search = "magnifying-glass"
     case closedSessions = "clock-counter-clockwise"
@@ -84,7 +81,6 @@ enum KitIcon: String, CaseIterable {
     case reload = "arrow-clockwise"
     /// Blocked, and what a task is blocked by.
     case blocked = "minus-circle"
-    case blockedOn = "minus-circle-fill"
     /// One task after another.
     case after = "arrow-down"
     case link = "link-simple"
@@ -110,8 +106,6 @@ enum KitIcon: String, CaseIterable {
     case workingRing = "circle-notch"
     case permission = "warning-circle-fill"
     case question = "question-fill"
-
-    var name: String { rawValue }
 
     /// A file's kind tile, a story's filter: the same icon as another case.
     static let fileTile = KitIcon.file

@@ -43,8 +43,6 @@ public struct SessionStatus: Sendable, Hashable {
     /// Blue: done since the user last looked.
     public var isNew: Bool { state == .done && unread }
 
-    public var isEnded: Bool { state == .ended }
-
     /// "Working", "Asks", "Plan ready", … for state lines and VoiceOver.
     public var title: String {
         switch state {

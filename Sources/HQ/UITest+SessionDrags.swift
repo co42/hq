@@ -9,7 +9,7 @@ extension UITest {
     static func sessionDrags(_ model: AppModel, _ ui: Driver) async {
         guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
               let lead = model.gridRoots.first(where: { model.team(of: $0.id).count == 4 })?.id else {
-            return await check("the seed's team on the grid", false)
+            return fail("the seed's team on the grid")
         }
         let picked = SessionGrid.pickDropChoice
         await gridLines(model, ui, collection, grid, lead)
@@ -59,7 +59,7 @@ extension UITest {
     private static func gridLines(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
                                   _ lead: String) async {
         let roots = grid.ids
-        guard roots.count > 3 else { return await check("four cards on the grid", false) }
+        guard roots.count > 3 else { return fail("four cards on the grid") }
         let picks = DropPicks()
         let moving = roots[0]
         await endUndoGroup(model)
@@ -92,7 +92,7 @@ extension UITest {
         // A team's session let go after the first card: top-level right there.
         model.openTeam = lead
         guard let open = await openCard(ui), let worker = model.team(of: lead).last?.session.id, let parent = model.session(worker)?.parent else {
-            return await check("the open team", false)
+            return fail("the open team")
         }
         await endUndoGroup(model)
         let row = FakeDrag(session: worker, source: open, at: cardEdge(0, after: true, collection, grid))
@@ -117,7 +117,7 @@ extension UITest {
         guard let open = await openCard(ui), rows.count == 4, model.sessionTree.parent(of: rows[2]) == lead, model.sessionTree.parent(of: rows[3]) == lead,
               let loose = roots.first(where: { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }),
               let third = open.rowFrame(rows[2]), let first = open.rowFrame(rows[0]) else {
-            return await check("the open team and a loose card", false)
+            return fail("the open team and a loose card")
         }
         let picks = DropPicks()
         await endUndoGroup(model)
@@ -173,7 +173,7 @@ extension UITest {
         let roots = grid.ids
         let loose = roots.filter { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }
         guard loose.count >= 2, let index = roots.firstIndex(of: loose[1]), let target = card(loose[1], collection, grid) else {
-            return await check("two loose cards", false)
+            return fail("two loose cards")
         }
         let picks = DropPicks("Move Below")
         await endUndoGroup(model)
@@ -196,7 +196,7 @@ extension UITest {
         // A row over another row's middle: Move Above, among that row's siblings.
         model.openTeam = lead
         let rows = model.team(of: lead).map(\.session.id)
-        guard let open = await openCard(ui), rows.count == 4, let third = open.rowFrame(rows[2]) else { return await check("the open team", false) }
+        guard let open = await openCard(ui), rows.count == 4, let third = open.rowFrame(rows[2]) else { return fail("the open team") }
         picks.choice = "Move Above"
         await endUndoGroup(model)
         let row = FakeDrag(session: rows[3], source: open, at: center(third, in: open))
@@ -229,7 +229,7 @@ extension UITest {
                                    _ lead: String) async {
         let roots = grid.ids
         let loose = roots.filter { $0 != lead && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }
-        guard loose.count >= 3 else { return await check("three loose cards", false) }
+        guard loose.count >= 3 else { return fail("three loose cards") }
         var during: () -> Void = {}
         SessionGrid.pickDropChoice = { menu in
             during()
@@ -239,7 +239,7 @@ extension UITest {
 
         // Onto a team's card: under its top session.
         model.openTeam = lead
-        guard let open = await openCard(ui), let top = open.rowFrame(lead) else { return await check("the open team", false) }
+        guard let open = await openCard(ui), let top = open.rowFrame(lead) else { return fail("the open team") }
         let onTop = FakeDrag(session: loose[0], source: collection, at: center(top, in: open))
         await check("a session over an open team's card drops onto its top session", open.dropOperation(onTop) == .move && open.dropOn == lead)
         AppLog.expected += ["onto team card \(lead.prefix(8))", "Move Under: \(loose[0].prefix(8))"]
@@ -254,7 +254,7 @@ extension UITest {
         await ui.until { model.session(loose[0])?.parent == nil && grid.ids == roots }
 
         // The card's session /clears while the menu shows.
-        guard let index = grid.ids.firstIndex(of: loose[1]), let target = card(loose[1], collection, grid) else { return await check("the card", false) }
+        guard let index = grid.ids.firstIndex(of: loose[1]), let target = card(loose[1], collection, grid) else { return fail("the card") }
         let onto = FakeDrag(session: loose[0], source: collection, at: center(target.bounds, in: target))
         _ = propose(grid, collection, onto, item: index, operation: .on)
         var cleared = ""
@@ -272,7 +272,7 @@ extension UITest {
         await ui.until { model.session(loose[0])?.parent == nil }
 
         // The card's session /clears under the drag: the grid still shows its old id.
-        guard let second = grid.ids.firstIndex(of: loose[2]), let other = card(loose[2], collection, grid) else { return await check("the card", false) }
+        guard let second = grid.ids.firstIndex(of: loose[2]), let other = card(loose[2], collection, grid) else { return fail("the card") }
         let held = FakeDrag(session: loose[0], source: collection, at: center(other.bounds, in: other))
         _ = propose(grid, collection, held, item: second, operation: .on)
         let continued = clear(loose[2], pid: 999_717, model)
@@ -401,7 +401,7 @@ extension UITest {
         guard let index = roots.indices.first(where: { $0 > 0 && $0 < roots.count - 1 && model.team(of: roots[$0]).isEmpty
                                                     && model.session(roots[$0])?.isRunning == true && model.session(roots[$0 - 1])?.isRunning == true
                                                     && model.team(of: roots[$0 - 1]).isEmpty }) else {
-            return await check("a loose card after a running one", false)
+            return fail("a loose card after a running one")
         }
         let id = roots[index], previous = roots[index - 1]
         ui.window.makeFirstResponder(collection)
@@ -476,7 +476,7 @@ extension UITest {
             ui.window.makeFirstResponder(collection)
             grid.select(id)
         } else {
-            await check("a task row for ⇧↑ in a text field", false, "outline \(ui.find(TaskOutlineView.self) != nil), tasks \(model.taskTree.top().count)")
+            fail("a task row for ⇧↑ in a text field", "outline \(ui.find(TaskOutlineView.self) != nil), tasks \(model.taskTree.top().count)")
         }
         await endUndoGroup(model)
         if let menu = sessionMenu(), let down = menu.items.firstIndex(where: { $0.title == "Move Down" }) { menu.performActionForItem(at: down) }
@@ -491,7 +491,7 @@ extension UITest {
         let rows = model.team(of: lead).map(\.session.id)
         guard let index = roots.indices.first(where: { $0 % columns == 0 && $0 + columns < roots.count && model.team(of: roots[$0]).isEmpty }), rows.count == 4,
               model.sessionTree.parent(of: rows[2]) == lead, model.sessionTree.parent(of: rows[0]) == lead else {
-            return await check("a card in the left column with cards right of and below it, and the seed's team", false)
+            return fail("a card in the left column with cards right of and below it, and the seed's team")
         }
         let id = roots[index]
         func at() -> Int { model.gridRoots.map(\.id).firstIndex(of: id) ?? -1 }
@@ -544,9 +544,9 @@ extension UITest {
     /// A team's toggle takes the next click at once: a double-click's second click hides what the first showed (T-441).
     private static func toggleClicks(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ grid: SessionGrid.Coordinator,
                                      _ lead: String) async {
-        guard let leadCard = card(lead, collection, grid) else { return await check("the team's card", false) }
+        guard let leadCard = card(lead, collection, grid) else { return fail("the team's card") }
         await ui.until { leadCard.tray != .zero }
-        guard let content = leadCard.content else { return await check("the team's card content", false) }
+        guard let content = leadCard.content else { return fail("the team's card content") }
         let toggle = center(SessionCard.traySpots(content, in: leadCard.tray).toggle, in: leadCard)
         await click(toggle, count: 1, ui, collection)
         await check("a click on a team's toggle shows its sessions", model.openTeam == lead, model.openTeam ?? "none")
@@ -578,7 +578,7 @@ extension UITest {
         let roots = grid.ids
         guard let id = roots.first(where: { $0 != lead && model.session($0)?.isRunning == true }), let session = model.session(id),
               let index = roots.firstIndex(of: id), let view = card(id, collection, grid), let page = grid.grid else {
-            return await check("a running card", false)
+            return fail("a running card")
         }
         let size = view.frame.size
         // Selected under the pointer, as when a drag starts on it, then dropped onto: drawn alone at its size, as a drag image is.
@@ -601,7 +601,7 @@ extension UITest {
         model.openTeam = lead
         guard let open = await openCard(ui), let row = model.team(of: lead).first?.session.id, let frame = open.rowFrame(row),
               let loose = roots.first(where: { $0 != lead && $0 != row && model.session($0)?.isRunning == true && model.team(of: $0).isEmpty }) else {
-            return await check("the open team", false)
+            return fail("the open team")
         }
         _ = open.dropOperation(FakeDrag(session: loose, source: collection, at: center(frame, in: open)))
         await ui.settle()

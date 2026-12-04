@@ -83,7 +83,7 @@ extension UITest {
     // MARK: Start a Session
 
     private static func startForm(_ model: AppModel, _ ui: Driver) async {
-        guard let team = await makeTeam(model, ui) else { return await check("three running sessions to make a team of", false) }
+        guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
 
         // Start Child Session…: the parent, its folder, the role its sessions have.
         model.beginStart(parent: team.lead.id)
@@ -147,7 +147,7 @@ extension UITest {
         await ui.until { ui.window.attachedSheet == nil }
 
         // From a task: its name and first message, at the top level.
-        guard let task = model.addTask(status: .todo, title: "Form task") else { return await check("a task", false) }
+        guard let task = model.addTask(status: .todo, title: "Form task") else { return fail("a task") }
         model.beginStart(task: task.id)
         await ui.until { shown(ui, "Role") != nil }
         await check("from a task: its name and first message, Parent None", model.startDraft?.name == "\(task.key) Form task"
@@ -159,7 +159,7 @@ extension UITest {
     // MARK: Roles
 
     private static func rolesModal(_ model: AppModel, _ ui: Driver) async {
-        guard let team = await makeTeam(model, ui) else { return await check("three running sessions to make a team of", false) }
+        guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
         await ui.click(ui.anchor("roles-button"))
         await ui.until { model.modal == .roles && ui.anchorFrame("role-page") != nil }
         await check("Roles on the Sessions header opens Roles, the first role picked", model.modal == .roles && model.pickedRole?.name == model.roles.first?.name,
@@ -279,7 +279,7 @@ extension UITest {
     // MARK: The session's modal
 
     private static func sessionTeam(_ model: AppModel, _ ui: Driver) async {
-        guard let team = await makeTeam(model, ui) else { return await check("three running sessions to make a team of", false) }
+        guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
         model.open(.session(team.lead.id))
         await ui.until { ui.anchorFrame("team-row:\(team.worker.id)") != nil }
         await check("a session's modal lists its team, each row under the other", ui.anchorFrame("team-row:\(team.worker.id)") != nil
@@ -298,7 +298,7 @@ extension UITest {
     // MARK: Closed Sessions
 
     private static func closedTeam(_ model: AppModel, _ ui: Driver) async {
-        guard let team = await makeTeam(model, ui) else { return await check("three running sessions to make a team of", false) }
+        guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
         for (offset, id) in [team.helper.id, team.worker.id, team.lead.id].enumerated() {
             guard var item = model.session(id) else { continue }
             var live = item.live
@@ -349,7 +349,7 @@ extension UITest {
     /// T-932: the conversation before /clear stays out of Closed Sessions at rest, its team under the one continuing it; a
     /// search finds it, with Resume.
     private static func closedAfterClear(_ model: AppModel, _ ui: Driver) async {
-        guard let team = await makeTeam(model, ui) else { return await check("three running sessions to make a team of", false) }
+        guard let team = await makeTeam(model, ui) else { return fail("three running sessions to make a team of") }
         if var item = model.session(team.worker.id) {
             var live = item.live
             live.end(.now)

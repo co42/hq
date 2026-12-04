@@ -5,14 +5,14 @@ import HQKit
 /// main thread (T-954).
 extension UITest {
     static func rowsLand(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self) else { return await check("the outline is on the page", false) }
+        guard let outline = ui.find(TaskOutlineView.self) else { return fail("the outline is on the page") }
         model.folded = []
         model.search = ""
         guard let below = model.addTask(status: .doing, title: "The story below"),
               model.addSubtask(to: below.id, title: "A step below") != nil,
               let story = model.addTask(status: .doing, title: "A story above"),
               model.addSubtask(to: story.id, title: "Its first step") != nil,
-              let step = model.addSubtask(to: story.id, title: "Its second step") else { return await check("two stories to look at", false) }
+              let step = model.addSubtask(to: story.id, title: "Its second step") else { return fail("two stories to look at") }
         await endUndoGroup(model)
         await ui.settle(0.6)
         // As seen in real use: a task added at the top, then two of its own; a step blocked and described while a task
@@ -61,7 +61,7 @@ extension UITest {
     /// A row view the outline no longer tracks goes at its next layout, unless a slide or a drag still holds it: then once
     /// that ends (T-960).
     private static func untrackedRowsGo(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, below: Int) async {
-        guard let coordinator = outline.coordinator else { return await check("the outline's coordinator", false) }
+        guard let coordinator = outline.coordinator else { return fail("the outline's coordinator") }
         func plant() -> NSTableRowView {
             let row = NSTableRowView(frame: NSRect(x: 0, y: outline.bounds.maxY, width: outline.bounds.width, height: 44))
             outline.addSubview(row)
@@ -77,7 +77,7 @@ extension UITest {
         coordinator.dragEnded()
         await ui.until(2) { left.superview == nil }
         await check("and goes once the drag ends", left.superview == nil)
-        guard let gone = model.addSubtask(to: below, title: "A step that goes") else { return await check("a step to delete", false) }
+        guard let gone = model.addSubtask(to: below, title: "A step that goes") else { return fail("a step to delete") }
         await endUndoGroup(model)
         await ui.settle(0.6)
         model.deleteTasks([gone.id], tell: false)

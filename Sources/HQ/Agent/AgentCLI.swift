@@ -325,6 +325,10 @@ enum AgentCLI {
             print(JSON.string(["commands": AgentCommands.all.map(schema)]))
             return 0
         }
+        if words.contains("--all") {
+            print(AgentCommands.all.map(usage).joined(separator: "\n\n"))
+            return 0
+        }
         let name = words.filter { !$0.hasPrefix("-") }.joined(separator: " ")
         if let command = AgentCommands.all.first(where: { $0.name == name }) {
             print(usage(command))
@@ -339,7 +343,7 @@ enum AgentCLI {
         for command in AgentCommands.all {
             lines.append("  " + command.name.padding(toLength: width, withPad: " ", startingAt: 0) + command.summary)
         }
-        lines += ["", "More: hq help <command> (its options, an example, its JSON), hq help --json (every command as a schema).",
+        lines += ["", "More: hq help <command> (its options, an example, its JSON), hq help --all (every command's), hq help --json (every command as a schema).",
                   "Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 app not running, 5 a task this session isn't on (--not-mine)."]
         print(lines.joined(separator: "\n"))
         return 0
@@ -381,7 +385,10 @@ enum AgentCLI {
     static func schema(_ command: AgentCommand) -> JSONObject {
         var properties: JSONObject = [:]
         for param in command.params {
-            properties[param.name] = ["type": param.kind.rawValue, "description": param.help]
+            var property: JSONObject = ["type": param.kind.rawValue, "description": param.help]
+            if !param.values.isEmpty { property["enum"] = param.values }
+            if !param.onlyWith.isEmpty { property["onlyWith"] = param.onlyWith }
+            properties[param.name] = property
         }
         if command.destructive {
             properties["yes"] = ["type": "boolean", "description": "Do it. Without yes it only shows what it would change."]

@@ -9,7 +9,7 @@ extension UITest {
     /// A top-level task is a one-line card until it has subtasks to show, then a story (2026-12-01, T-864).
     static func storyCards(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator) async {
         guard let loose = model.addTask(status: .todo, title: "Loose task with a title long enough to need the card's whole width, and more") else {
-            return await check("a loose top-level task", false)
+            return fail("a loose top-level task")
         }
         let id = loose.id
         func row() -> Int { outline.row(forItem: coordinator.node(.task(id))) }
@@ -67,13 +67,13 @@ extension UITest {
                             "line \(String(describing: line)) above \(above) below \(below)")
                 coordinator.dragEnded()
             } else {
-                await check("two root cards one under the other", false, "\(kids)")
+                fail("two root cards one under the other", "\(kids)")
             }
             _ = model.deleteTasks([next.id], tell: false)
             await ui.settle(0.3)
         }
         let looseGlyph = glyphX()
-        guard let step = model.addSubtask(to: id, title: "Its first step") else { return await check("a first subtask", false) }
+        guard let step = model.addSubtask(to: id, title: "Its first step") else { return fail("a first subtask") }
         // A story's card: one line open, its progress under it folded, its padding the same on its four sides (T-962).
         func padding() -> [CGFloat] {
             guard row() >= 0, let card = outline.cardFrame(ofRow: row()), let content = outline.contentFrame(ofRow: row()) else { return [] }
@@ -124,7 +124,7 @@ extension UITest {
     }
 
     static func outlineLooks(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return await check("the outline is on the page", false) }
+        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.shownDescriptions = []
         // Its checks step a card through Done and keep reading it: done tasks show.
         model.showDone = true
@@ -136,7 +136,7 @@ extension UITest {
         }
         let top = tops(model)
         guard top.count >= 2, let parent = top.first(where: { !model.taskTree.children(of: $0).isEmpty }),
-              let child = model.taskTree.children(of: parent).first else { return await check("tasks with subtasks on the overview", false) }
+              let child = model.taskTree.children(of: parent).first else { return fail("tasks with subtasks on the overview") }
         await ui.settle(0.4)
         func height(_ id: Int) -> CGFloat { outline.rect(ofRow: outline.row(forItem: coordinator.node(.task(id)))).height }
         await check("the Files and Artifacts section lists files", model.listedFiles.first.map { ui.anchor("item:file:\($0.id)") != nil } ?? true)
@@ -176,7 +176,7 @@ extension UITest {
         model.setDescription(child, "**Why**: the canary flaps.\n\nMore below.")
         await ui.settle(0.5)
         let row = outline.row(forItem: coordinator.node(.task(child)))
-        guard let first = outline.view(atColumn: 1, row: row, makeIfNecessary: true) as? TaskCell else { return await check("the subtask's row", false) }
+        guard let first = outline.view(atColumn: 1, row: row, makeIfNecessary: true) as? TaskCell else { return fail("the subtask's row") }
         // The edits below reload the row: always its current cell.
         var cell: TaskCell {
             outline.view(atColumn: 1, row: outline.row(forItem: coordinator.node(.task(child))), makeIfNecessary: true) as? TaskCell ?? first
@@ -210,7 +210,7 @@ extension UITest {
             model.setStatus(child, before)
             await ui.settle(0.3)
         } else {
-            await check("the subtask's status", false)
+            fail("the subtask's status")
         }
 
         // The status glyph picks any status; ⌘-click steps to the next.
@@ -264,7 +264,7 @@ extension UITest {
             model.deleteTasks([grandchild.id])
             await ui.settle(0.3)
         } else {
-            await check("a grandchild and a great-grandchild", false)
+            fail("a grandchild and a great-grandchild")
         }
 
         // A click on a row's key copies its key and title, through the outline as AppKit delivers it.
@@ -284,7 +284,7 @@ extension UITest {
                   "\(copied ?? "nothing"), hits \(cell.button(at: point).map { String(describing: type(of: $0)) } ?? "none"), row \(outline.row(at: outline.convert(point, from: nil))) of \(keyRow), in outline \(cell.superview != nil), key \(cell.key.frame) hidden \(cell.key.isHidden), copies \(cell.key.copied)")
             await check("and the key turns the accent color", cell.key.textColor == Ink.accentNS)
         } else {
-            await check("the subtask's row", false)
+            fail("the subtask's row")
         }
 
         // The face sits in its slot at the card's start; with nobody on the task, the plain avatar, a click offering Start Session….
@@ -317,9 +317,9 @@ extension UITest {
                 model.link(task: child, session: session.id)
                 await ui.settle(0.4)
                 faces.layoutSubtreeIfNeeded()
-                func face() -> NSView? { faces.subviews.first { $0 is FaceStackView } }
+                func face() -> NSView? { faces.subviews.first { $0 is FaceView } }
                 func facePoint() -> NSPoint { face().map { $0.convert(NSPoint(x: $0.bounds.midX, y: $0.bounds.midY), to: nil) } ?? .zero }
-                await check("the face shows at the card's start, before its status, and takes the click", ui.hitView(facePoint()) is FaceStackView
+                await check("the face shows at the card's start, before its status, and takes the click", ui.hitView(facePoint()) is FaceView
                       && (face().map { faces.convert($0.frame, to: outline).maxX <= cell.convert(cell.glyph.frame, to: outline).minX } ?? false),
                       String(describing: ui.hitView(facePoint()).map { type(of: $0) }))
                 let point = facePoint()
@@ -335,7 +335,7 @@ extension UITest {
                 await ui.settle(0.3)
             }
         } else {
-            await check("the subtask's faces", false)
+            fail("the subtask's faces")
         }
 
 
@@ -353,16 +353,14 @@ extension UITest {
         model.open(.task(child))
         await ui.settle(1)
         await check("+ shows after the tags in the modal", ui.anchor("tag-adder") != nil)
-        if let plus = ui.anchor("tag-adder"), ui.canClickTables {
+        if let plus = ui.anchor("tag-adder") {
             await ui.click(plus, inSheet: true)
             await ui.settle(0.5)
             await ui.type("fresh")
             await ui.key(.return)
             await ui.settle(0.5)
-            await tableCheck(ui, "+ after the tags adds one", model.task(child)?.tags.contains("fresh") == true, "\(model.task(child)?.tags ?? [])")
+            await check("+ after the tags adds one", model.task(child)?.tags.contains("fresh") == true, "\(model.task(child)?.tags ?? [])")
             await ui.key(.escape)
-        } else {
-            skip("+ after the tags adds one")
         }
         model.closeModal()
         model.shownDescriptions = []
@@ -391,7 +389,7 @@ extension UITest {
             model.deleteTasks([holder.id])
             await ui.settle(0.3)
         } else {
-            await check("a task that holds a block, and its subtask", false)
+            fail("a task that holds a block, and its subtask")
         }
 
     }

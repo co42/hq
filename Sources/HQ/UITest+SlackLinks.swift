@@ -54,10 +54,10 @@ extension UITest {
             let opened = model.slackLog.count
             await ui.click(token)
             await ui.settle(0.4)
-            await tableCheck(ui, "a click on the Slack link opens it in Slack", model.slackLog.count == opened + 1 && model.slackLog.last == url
+            await check("a click on the Slack link opens it in Slack", model.slackLog.count == opened + 1 && model.slackLog.last == url
                        && model.modal == nil, "\(model.slackLog)")
         } else {
-            await check("a link on a task's card", false, "no link on the card")
+            fail("a link on a task's card", "no link on the card")
         }
 
         // A link added from the CLI shows under the task's row at once, every kind (T-352): through the socket, as `hq` does it.
@@ -124,7 +124,7 @@ extension UITest {
 
         // Link… finds anything: typed words, ↓ to the next match, Return links it; the chip shows in the sheet.
         guard let target = model.addTask(status: .todo, title: "Slack link target"), let second = model.addTask(status: .todo, title: "Slack link second") else {
-            return await check("tasks to link", false)
+            return fail("tasks to link")
         }
         await endUndoGroup(model)
         await ui.settle(0.3)
@@ -144,7 +144,7 @@ extension UITest {
                   && ui.anchor("new-reminder-link:\(ModalRoute.task(target.id).selectionKey)") != nil,
                   "\(UITest.anchors.keys.filter { $0.hasPrefix("new-reminder-link:") })")
         } else {
-            await tableCheck(ui, "Link… lists the matches as the user types; ↓ and Return link the next one", false, "no popover")
+            fail("Link… lists the matches as the user types; ↓ and Return link the next one", "no popover")
         }
         let count = model.notices.count
         await ui.click(await ui.steadyAnchor("new-reminder-add"), inSheet: true)

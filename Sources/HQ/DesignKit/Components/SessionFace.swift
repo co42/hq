@@ -200,149 +200,22 @@ private struct FaceActions: ViewModifier {
     }
 }
 
-/// One session's face, or a dashed square when nobody is on it.
-struct FaceSlot: View {
-    let session: SessionItem?
+/// A face's slot when no session is on it: a dashed square.
+struct EmptyFaceSlot: View {
     var size: CGFloat = Metric.faceRow
 
     var body: some View {
-        if let session {
-            SessionFace(session, size: size, plated: false)
-                .padding(1)
-                .background(Ink.content, in: RoundedRectangle(cornerRadius: (size + 2) * FaceArt.corner, style: .continuous))
-        } else {
-            RoundedRectangle(cornerRadius: size * FaceArt.corner, style: .continuous)
-                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-                .foregroundStyle(.tertiary)
-                .frame(width: size, height: size)
-                .help("No session on it")
-                .accessibilityElement()
-                .accessibilityLabel("No session")
-        }
+        RoundedRectangle(cornerRadius: size * FaceArt.corner, style: .continuous)
+            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+            .foregroundStyle(.tertiary)
+            .frame(width: size, height: size)
+            .help("No session on it")
+            .accessibilityElement()
+            .accessibilityLabel("No session")
     }
 }
 
 // MARK: AppKit
-
-/// Faces for AppKit cells (the outline's faces column): overlapping, with badges, or a dashed square.
-/// A working session's head sways, unless Reduce Motion is on.
-final class FaceStackView: NSView {
-    struct Face: Equatable {
-        var spec: FaceSpec
-        var badge: FaceArt.Badge?
-        var label: String
-        var working = false
-        var ended = false
-        var session: String
-    }
-
-    var faces: [Face] = [] {
-        didSet {
-            toolTip = faces.isEmpty ? "No session on this task" : faces.map(\.label).joined(separator: "\n")
-            guard faces != oldValue else { return }
-            needsDisplay = true
-            setAccessibilityLabel(faces.isEmpty ? "No session" : faces.map(\.label).joined(separator: "; "))
-            updateTiles()
-        }
-    }
-    /// The first face, on its tile.
-    private var tiles: [FaceTile] = []
-    var faceLayers: [FaceLayer] { tiles.map(\.face) }
-    var size = Metric.faceRow
-    /// A click acts on the faces: it goes on to the superview, the window activated or not.
-    var clickable = false
-    /// VoiceOver's press, as a click: a face's menu, or a new session where there's none.
-    var press: (() -> Void)?
-    /// VoiceOver's other actions: each face's menu, Start Session….
-    var faceActions: [(name: String, run: () -> Void)] = []
-
-    override func accessibilityRole() -> NSAccessibility.Role? { press == nil ? .image : .button }
-    override func accessibilityPerformPress() -> Bool { press?(); return press != nil }
-    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-        faceActions.isEmpty ? nil : faceActions.map { action in NSAccessibilityCustomAction(name: action.name) { action.run(); return true } }
-    }
-
-    nonisolated override var isFlipped: Bool { true }
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        setAccessibilityElement(true)
-        setAccessibilityRole(.image)
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        updateTiles()
-        if window != nil { for tile in tiles { tile.face.resume() } }
-    }
-
-    override func layout() {
-        super.layout()
-        updateTiles()
-    }
-
-    override func viewDidChangeBackingProperties() {
-        super.viewDidChangeBackingProperties()
-        updateTiles()
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        updateTiles()
-    }
-
-    /// One tile per face shown, placed and colored for the view's appearance.
-    private func updateTiles() {
-        guard let layer else { return }
-        let shown = Array(faces.prefix(1))
-        while tiles.count > shown.count { tiles.removeLast().removeFromSuperlayer() }
-        while tiles.count < shown.count {
-            let tile = FaceTile()
-            layer.addSublayer(tile)
-            tiles.append(tile)
-        }
-        guard !shown.isEmpty else { return }
-        var ring: CGColor = .clear
-        var colors: [FaceArt.Badge: CGColor] = [:]
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            ring = Ink.contentNS.cgColor
-            colors = [.needsYou: FaceArt.color(.needsYou), .failed: FaceArt.color(.failed)]
-        }
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        let y = (bounds.height - size) / 2
-        for (index, face) in shown.enumerated() {
-            tiles[index].show(face, at: CGPoint(x: 0, y: y), size: size, ringed: false, content: ring,
-                              badge: face.badge.flatMap { colors[$0] }, scale: scale)
-        }
-    }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { clickable }
-
-    /// The session whose face is under `point` (this view's coordinates).
-    func session(at point: NSPoint) -> String? {
-        NSRect(x: 0, y: (bounds.height - size) / 2, width: size, height: size).contains(point) ? faces.first?.session : nil
-    }
-
-    /// The width the face takes.
-    var contentWidth: CGFloat { size }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        let y = (bounds.height - size) / 2
-        if faces.isEmpty {
-            let rect = CGRect(x: 0.5, y: y + 0.5, width: size - 1, height: size - 1)
-            let path = RoundedRectangle(cornerRadius: size * FaceArt.corner, style: .continuous).path(in: rect).cgPath
-            ctx.addPath(path)
-            ctx.setStrokeColor(NSColor.tertiaryLabelColor.cgColor)
-            ctx.setLineWidth(1)
-            ctx.setLineDash(phase: 0, lengths: [2, 2])
-            ctx.strokePath()
-        }
-    }
-}
 
 /// A task no session works on, in its face slot: a plain tile with a silhouette, quieter than any face (2026-11-10).
 final class NoSessionFace: NSView {

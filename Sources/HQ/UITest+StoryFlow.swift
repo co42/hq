@@ -6,14 +6,14 @@ extension UITest {
     // MARK: Stories: cards, blocks, Blocked and its links (T-372)
 
     static func storyFlow(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return await check("the outline is on the page", false) }
+        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.folded = []
         model.search = ""
         guard let goal = model.addTask(status: .todo, title: "Ship the story"),
               let first = model.addSubtask(to: goal.id, title: "First step"),
               let second = model.addSubtask(to: goal.id, title: "Second step"),
               let third = model.addSubtask(to: goal.id, title: "Third step"),
-              let part = model.addSubtask(to: second.id, title: "A part of the second") else { return await check("a story to look at", false) }
+              let part = model.addSubtask(to: second.id, title: "A part of the second") else { return fail("a story to look at") }
         await endUndoGroup(model)
         await ui.settle(0.6)
         func index(_ id: Int) -> Int { outline.row(forItem: coordinator.node(.task(id))) }
@@ -56,7 +56,7 @@ extension UITest {
             await endUndoGroup(model)
             await ui.settle(0.4)
         } else {
-            await check("a block in a block to look at", false)
+            fail("a block in a block to look at")
         }
         // Blocked, with a reason: the glyph stays the status (2026-11-10), the reason under the title; its card keeps a plain edge (T-1005).
         model.block(third.id, reason: "Waiting on a decision")
@@ -115,7 +115,7 @@ extension UITest {
             await ui.settle(0.4)
             await check("a click on a blocking task's chip selects it", model.selectedTasks == [first.id], "\(model.selectedTasks)")
         } else {
-            await check("a click on a blocking task's chip selects it", false, "no chip")
+            fail("a click on a blocking task's chip selects it", "no chip")
         }
         await check("the order stays the user's: neither link moved a task",
               model.taskTree.children(of: goal.id) == [first.id, second.id, third.id])
@@ -133,7 +133,7 @@ extension UITest {
             await ui.until(2) { model.task(first.id)?.blocked == false }
             await check("B on a Blocked row unblocks it", model.task(first.id)?.blocked == false)
         } else {
-            await tableCheck(ui, "B on a row asks why, and Return blocks it", false, "no popover")
+            fail("B on a row asks why, and Return blocks it", "no popover")
         }
         // A task dropped on a task: the menu, then Add Below.
         let saved = OutlineCoordinator.pickDropChoice
@@ -211,7 +211,7 @@ extension UITest {
             await ui.settle(0.4)
             await check("↓ on the last task keeps it selected", model.selectedTasks == [lastTask] && !ui.isTyping, "\(model.selectedTasks) \(ui.responder)")
         } else {
-            await check("a last task in the list", false)
+            fail("a last task in the list")
         }
         // The description button: a click selects its task and shows its description.
         model.setDescription(second.id, "What the second step is about.")
@@ -225,7 +225,7 @@ extension UITest {
             model.toggleDescription(second.id)
             await ui.settle(0.3)
         } else {
-            await check("a card with a description shows its button", false)
+            fail("a card with a description shows its button")
         }
         // N beside a doing subtask of a filtered story: the filter goes off, the new task shows, its title edited (it was
         // added out of sight and left empty in the vault).
@@ -303,7 +303,7 @@ extension UITest {
                 await check("a double-click on a subtask's title isn't taken by the window's description", area.take(event) != nil && !model.modalEditingDescription,
                       "catcher visible \(area.visibleRect.integral) has the point \(area.visibleRect.contains(point))")
             } else {
-                await check("a subtask's title and the window's description", false)
+                fail("a subtask's title and the window's description")
             }
             if let fieldView = require("the sheet's first field", ui.find(FocusField.self, in: sheet.contentView)) {
                 sheet.makeFirstResponder(fieldView)
@@ -315,7 +315,7 @@ extension UITest {
                 await check("Escape in the new subtask closes the window", model.modal == nil, String(describing: model.modal))
             }
         } else {
-            await check("the task's window and its subtasks", false)
+            fail("the task's window and its subtasks")
         }
         model.closeModal()
         await ui.settle(0.5)

@@ -39,7 +39,7 @@ extension UITest {
 
         // A ping from a running session that doesn't wait: its face first, a bell badge; a click focuses it and reads it.
         guard let quiet = model.gridSessions.first(where: { $0.isRunning && !$0.status.needsYou && $0.tty != nil }) else {
-            return await check("a running session that doesn't wait", false)
+            return fail("a running session that doesn't wait")
         }
         let ping = model.ping("Canary green, merge #418?", source: quiet.id)
         await ui.until(2) { ui.anchor("waiting:session:\(quiet.id)") != nil }

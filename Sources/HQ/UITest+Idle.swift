@@ -14,7 +14,7 @@ extension UITest {
         let wide = model.windowSize.width >= Metric.sectionBarWindow
         await check("the section bar is in the toolbar when the window has room for it, and gone when it hasn't",
               (ui.anchorFrame("section-bar") != nil) == wide && ui.anchorFrame("section-bar").map { $0.midY > ui.window.contentLayoutRect.maxY } ?? true, "\(Int(model.windowSize.width)) pt")
-        func faces() -> [FaceLayer] { ui.findAll(FaceView.self).map(\.face) + ui.findAll(FaceStackView.self).flatMap(\.faceLayers) }
+        func faces() -> [FaceLayer] { ui.findAll(FaceView.self).map(\.face) }
         func working() -> [FaceLayer] { faces().filter(\.isWorking) }
         await check("working faces are on the page", !working().isEmpty, "\(faces().count) faces")
         await check("each working face sways on the render server", working().allSatisfy(\.sways), "\(working().filter { !$0.sways }.count) of \(working().count) still")
@@ -59,7 +59,7 @@ extension UITest {
                         "\(before) turning before, \(rings().filter(\.spins).count) after")
             if let shown { model.put(shown) }
         } else {
-            await check("the seed has a running session on the grid", false)
+            fail("the seed has a running session on the grid")
         }
         let before = ThreadWork.instructions()
         await ui.wait(2)

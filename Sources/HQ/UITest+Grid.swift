@@ -8,7 +8,7 @@ extension UITest {
     static func grid(_ model: AppModel, _ ui: Driver) async {
         await ui.settle(0.5)
         guard let collection = ui.find(SessionGrid.CardCollection.self),
-              let coordinator = collection.delegate as? SessionGrid.Coordinator else { return await check("the session grid is on the page", false) }
+              let coordinator = collection.delegate as? SessionGrid.Coordinator else { return fail("the session grid is on the page") }
         guard let first = await require("a card on the grid", within: 2, { model.gridRoots.first }) else { return }
         // A card's name line is whole or cut (a ViewThatFits), its state capsule anchored on both: the capsule stays
         // anchored however often the line switches, back to a place it held before (T-993).
@@ -41,13 +41,13 @@ extension UITest {
         await check("cards take the click that brings HQ forward", ui.takesFirstClick(ui.cardPoint(first.id)))
         await ui.click(ui.cardPoint(first.id))
         await ui.settle(0.5)
-        await tableCheck(ui, "a click on a card selects it and opens nothing", model.modal == nil && model.selectedSession == first.id,
+        await check("a click on a card selects it and opens nothing", model.modal == nil && model.selectedSession == first.id,
                    "\(String(describing: model.modal))")
         guard let running = await require("a running card with a terminal", within: 2, { model.gridRoots.first { $0.tty != nil && $0.isRunning } }) else { return }
         let before = model.ghosttyLog.count
         await ui.click(ui.cardPoint(running.id), count: 2)
         await ui.settle(0.6)
-        await tableCheck(ui, "a double-click on a card opens its modal, not Ghostty", model.modal == .session(running.id) && model.ghosttyLog.count == before,
+        await check("a double-click on a card opens its modal, not Ghostty", model.modal == .session(running.id) && model.ghosttyLog.count == before,
                    "\(model.ghosttyLog.count - before) calls, modal \(String(describing: model.modal))")
         model.closeModal()
 
@@ -70,7 +70,7 @@ extension UITest {
         await check("Undo Move Session puts it back", model.gridRoots.map(\.id) == order)
 
         // A task dropped on a card links to that session.
-        guard let task = model.addTask(status: .todo, title: "Link me") else { return await check("a task to drop", false) }
+        guard let task = model.addTask(status: .todo, title: "Link me") else { return fail("a task to drop") }
         await endUndoGroup(model)
         await ui.settle(0.3)
         let taskDrag = FakeDrag(tasks: [task.id], source: nil)

@@ -6,7 +6,7 @@ extension UITest {
     /// With one session on the grid, a real click on its face focuses it, its card selected or not.
     static func singleSessionFace(_ model: AppModel, _ ui: Driver) async {
         guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
-              let only = grid.ids.first else { return await check("a session card", false) }
+              let only = grid.ids.first else { return fail("a session card") }
         // The others closed a moment, teams too: one card left.
         let others = model.sessions.filter { $0.id != only && $0.closedAt == nil }.map(\.id)
         func close(_ closed: Bool) { for id in others { if var item = model.session(id) { item.closedAt = closed ? .now : nil; model.put(item) } } }
@@ -28,12 +28,12 @@ extension UITest {
         collection.deselectAll(nil)
         await ui.settle(0.3)
         let unselected = await faceClick()
-        await tableCheck(ui, "the only card's face, unselected, focuses its session", unselected, "\(model.ghosttyLog.suffix(1))")
+        await check("the only card's face, unselected, focuses its session", unselected, "\(model.ghosttyLog.suffix(1))")
         grid.collectionView(collection, didSelectItemsAt: [IndexPath(item: 0, section: 0)])
         collection.selectionIndexPaths = [IndexPath(item: 0, section: 0)]
         await ui.settle(0.3)
         let selected = await faceClick()
-        await tableCheck(ui, "selected, its face still focuses its session", selected, "\(model.ghosttyLog.suffix(1))")
+        await check("selected, its face still focuses its session", selected, "\(model.ghosttyLog.suffix(1))")
         close(false)
         model.selectSection(nil)
         await ui.settle(0.4)

@@ -68,7 +68,7 @@ echo "SNAPSHOT $(command ls $shots/*.png 2>/dev/null | wc -l | tr -d ' ') images
 blank=(${(f)"$(for name in $names; do grep -h "^SNAPSHOT BLANK " $shots-$name.log; done 2>/dev/null | sed -E 's|^SNAPSHOT BLANK .*/([^/]+)\.png:.*|\1|' | sort -u)"})
 (( ${#blank} )) && echo "WARN  locked: the screen was locked, asleep or under its screen saver, so ${#blank} snapshots show their web page blank, as WebKit drew it: ${(j:, :)blank}"
 if (( ${names[(Ie)order]} )); then
-  order=$(swift -O $tools/snap-order.swift $shots-order $shots)
+  order=$($tools/shots.sh order $shots-order $shots)
   print -r -- $order
   # The order pass's pages by names of their own, "snapshot order <page>.png": a page drawn otherwise fails in place of its pass.
   print -r -- $order | awk -v copy=$shots-order.store.results.tsv '

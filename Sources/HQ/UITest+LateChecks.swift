@@ -5,7 +5,7 @@ import HQKit
 extension UITest {
     /// Last, as they move the page and the keyboard: a task whose last subtask goes loses its chevron; Tab scrolls into view.
     static func lateChecks(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return await check("the outline is on the page", false) }
+        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         // Every section folds to its header: Tab passes a folded one, Tasks keeps only its header.
         if model.hasRows(.files) {
             model.folded = [.files]

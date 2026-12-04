@@ -5,14 +5,14 @@ import HQKit
 extension UITest {
     static func foldedParentOpens(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
-              let container = outline.superview as? OutlineContainer else { return await check("the outline is on the page", false) }
+              let container = outline.superview as? OutlineContainer else { return fail("the outline is on the page") }
         model.folded = []
         model.search = ""
         // A new task goes first: from the bottom up.
         var below: [Int] = []
         for index in (0..<4).reversed() { if let task = model.addTask(status: .todo, title: "Below \(index)") { below.insert(task.id, at: 0) } }
         guard let parent = model.addTask(status: .todo, title: "Fold parent"), let above = model.addTask(status: .todo, title: "Fold above") else {
-            return await check("tasks to fold", false)
+            return fail("tasks to fold")
         }
         for index in 0..<3 { _ = model.addSubtask(to: above.id, title: "Above \(index)") }
         var subtasks: [Int] = []
@@ -137,7 +137,7 @@ extension UITest {
             model.setFold(subtasks[13], nil)
             await ui.settle(0.4)
         } else {
-            await check("a story with over 15 subtasks, one of them with its own", false)
+            fail("a story with over 15 subtasks, one of them with its own")
         }
         // The last tasks opened one after the other: the New Task line under them stays on the page, and takes its clicks.
         problems = []

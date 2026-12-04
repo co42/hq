@@ -47,23 +47,6 @@ extension AppModel {
         return session(id)?.name ?? "session \(id.prefix(8))"
     }
 
-    /// Once, the vault read and hq's log loaded: doing tasks from before the `doing` key take their last move to doing
-    /// from the log (T-934). The others show no days until they move again.
-    func fillDoingFromLog() {
-        let log = TaskEditLog.shared
-        guard log.loaded, !vaultLoading, !Prefs.defaults.bool(forKey: Self.doingFilledKey) else { return }
-        Prefs.defaults.set(true, forKey: Self.doingFilledKey)
-        let dates = tasks.filter { $0.status == .doing && $0.doing == nil }
-            .reduce(into: [Int: Date]()) { dates, task in dates[task.id] = log.lastMoveToDoing(task.id) }
-        guard !dates.isEmpty else { return }
-        undoManager?.disableUndoRegistration()
-        defer { undoManager?.enableUndoRegistration() }
-        editTasks("Doing Since") { tasks in for (id, date) in dates { tasks[id]?.doing = date } }
-        AppLog.write("doing since: \(dates.count) tasks dated from hq's log", to: "vault.log")
-    }
-
-    nonisolated static let doingFilledKey = "tasks.doingFilled"
-
     /// Each task an edit changed, still there, as it was before it.
     func revert(_ edit: TaskEdit) {
         var next = tasks
@@ -89,27 +72,15 @@ final class TaskEditLog {
     /// The last 7 days' edits: those recorded this run until `load` has read the file.
     private(set) var edits: [TaskEdit] = []
 
-    /// The file has been read.
-    private(set) var loaded = false
-
-    /// Reads the file in the background at launch, dropping what's older than 7 days; then `done`.
-    func load(then done: @escaping @MainActor () -> Void = {}) {
+    /// Reads the file in the background at launch, dropping what's older than 7 days.
+    func load() {
         let url = url
         Self.queue.async {
             let recent = Self.read(url)
             Task { @MainActor in
                 self.edits = recent + self.edits
-                self.loaded = true
-                done()
             }
         }
-    }
-
-    /// When a task last moved to doing through `hq`, if the log still has it.
-    func lastMoveToDoing(_ id: Int) -> Date? {
-        edits.last { edit in
-            edit.changes.contains { $0.id == id && $0.after?.status == .doing && $0.before?.status != .doing }
-        }?.at
     }
 
     /// The tasks a command changed, from the list before it ran and after.

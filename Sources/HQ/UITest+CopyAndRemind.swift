@@ -8,18 +8,18 @@ extension UITest {
     static func copyAndRemind(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
               let collection = ui.find(SessionGrid.CardCollection.self),
-              let cards = collection.delegate as? SessionGrid.Coordinator else { return await check("the outline and the grid are on the page", false) }
+              let cards = collection.delegate as? SessionGrid.Coordinator else { return fail("the outline and the grid are on the page") }
         model.folded = []
         model.search = ""
         guard let carried = model.addTask(status: .todo, title: "Carry me"),
-              let target = model.addTask(status: .todo, title: "Link it here") else { return await check("tasks to drag", false) }
+              let target = model.addTask(status: .todo, title: "Link it here") else { return fail("tasks to drag") }
         await endUndoGroup(model)
         await ui.settle(0.5)
         let index = outline.row(forItem: coordinator.node(.task(carried.id)))
         ui.show(row: index, in: outline)
         await ui.settle(0.2)
         guard let faces = outline.view(atColumn: 0, row: index, makeIfNecessary: true) as? FacesCell,
-              let cell = outline.view(atColumn: 1, row: index, makeIfNecessary: true) as? TaskCell else { return await check("the row's cells", false) }
+              let cell = outline.view(atColumn: 1, row: index, makeIfNecessary: true) as? TaskCell else { return fail("the row's cells") }
         faces.layoutSubtreeIfNeeded()
         let line = "Task \(carried.key): Carry me"
         func writer() -> NSPasteboardItem? { coordinator.outlineView(outline, pasteboardWriterForItem: coordinator.node(.task(carried.id))) as? NSPasteboardItem }
@@ -112,11 +112,11 @@ extension UITest {
         // The task selected: the menu acts on it.
         outline.selectRowIndexes([targetRow], byExtendingSelection: false)
         guard let row = outline.view(atColumn: 1, row: targetRow, makeIfNecessary: true) as? TaskCell, let taskMenu = coordinator.menu(forRow: targetRow) else {
-            return await check("the task's card and its menu", false)
+            return fail("the task's card and its menu")
         }
         taskMenu.update()
         guard let remindItem = taskMenu.items.firstIndex(where: { $0.title == "Remind Me…" }) else {
-            return await check("the card's menu has Remind Me…", false, taskMenu.items.map(\.title).joined(separator: ", "))
+            return fail("the card's menu has Remind Me…", taskMenu.items.map(\.title).joined(separator: ", "))
         }
         await check("no Remind Me… button on the card", !row.subviews.contains { ($0 as? NSButton)?.toolTip?.hasPrefix("Remind me") == true })
         taskMenu.performActionForItem(at: remindItem)

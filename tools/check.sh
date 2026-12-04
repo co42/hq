@@ -76,10 +76,7 @@ build=(./build.sh --dev)
 tools/stamp.sh hash >| $logs/hash
 step build $build
 step unit nice -n 10 swift test --package-path HQKit --scratch-path ~/Library/Developer/HQ/kit-build
-step grid-lint tools/grid-lint.sh
-step perf-lint tools/perf-lint.sh
-step io-lint tools/io-lint.sh
-step code-lint tools/code-lint.sh
+step lint tools/lint.pl
 step flow tools/check-flow.sh
 collect
 if ! verdict build; then
@@ -96,7 +93,7 @@ step snap env SNAP_ORDER=1 tools/snap.sh
 collect
 # The layout of this run's snapshots, in SNAP_DIR: skipped with them, never judged on an older run's.
 [[ $skip == *",snap,"* ]] && skip+="layout,"
-verdict snap && step layout zsh -c 'swift tools/check-layout.swift ${SNAP_DIR:-/tmp/HQ-shots}/*-layout.json'
+verdict snap && step layout zsh -c 'tools/shots.sh layout ${SNAP_DIR:-/tmp/HQ-shots}/*-layout.json'
 collect
 
 # A line in outline.log is a defect found at run time, from any test copy: it fails the run. A check that makes one on purpose

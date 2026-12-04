@@ -650,19 +650,27 @@ struct PRRow: View, Equatable {
         HStack(spacing: Space.sm) {
                 RowLead {
                     // As a task's faces: a click shows the first session's menu, or starts one.
-                    FaceSlot(session: sessions.first, size: Metric.faceRow)
-                        .facePlate(Metric.faceRow)
-                        .overlay {
-                            ClickTarget { view in
-                                if let first = sessions.first, let menu = model.faceMenu(first.id, pullRequest: item) {
-                                    FaceMenu.showUnder(view, menu, first.id)
-                                } else {
-                                    model.beginStart(pullRequest: item)
-                                }
+                    Group {
+                        if let first = sessions.first {
+                            SessionFace(first, size: Metric.faceRow, plated: false)
+                                .padding(1)
+                                .background(Ink.content, in: RoundedRectangle(cornerRadius: (Metric.faceRow + 2) * FaceArt.corner, style: .continuous))
+                        } else {
+                            EmptyFaceSlot(size: Metric.faceRow)
+                        }
+                    }
+                    .facePlate(Metric.faceRow)
+                    .overlay {
+                        ClickTarget { view in
+                            if let first = sessions.first, let menu = model.faceMenu(first.id, pullRequest: item) {
+                                FaceMenu.showUnder(view, menu, first.id)
+                            } else {
+                                model.beginStart(pullRequest: item)
                             }
                         }
-                        .help(sessions.isEmpty ? "Start a session on it" : sessions.map(\.name).joined(separator: "\n") + "\nClick the face for its session's menu")
-                        .uiTestAnchor("pr-face:\(item.number)")
+                    }
+                    .help(sessions.isEmpty ? "Start a session on it" : sessions.map(\.name).joined(separator: "\n") + "\nClick the face for its session's menu")
+                    .uiTestAnchor("pr-face:\(item.number)")
                 } icon: {
                     GitHubStateIcon.tile(item)
                 }
