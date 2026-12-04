@@ -162,15 +162,11 @@ public enum GitHubQuery {
               comments(last: 5) { nodes { author { __typename login } createdAt url\(text) } }
               timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 10) { nodes { ... on ReviewRequestedEvent {
                 createdAt requestedReviewer { __typename ... on User { login } } } } }
-              commits(last: 1) { nodes { commit { oid committedDate \(reviewStatuses) statusCheckRollup { state contexts(first: 30) {
+              commits(last: 1) { nodes { commit { oid committedDate status { contexts { context state } } statusCheckRollup { state contexts(first: 30) {
                 checkRunCountsByState { state count } statusContextCountsByState { state count } } } } } }
             }
             """
     }
-
-    /// The review checks' own states, asked by name: the first 30 contexts may not hold them.
-    static let reviewStatuses = "status { " + reviewChecks.enumerated().map { "review\($0): context(name: \(quoted($1))) { state }" }
-        .joined(separator: " ") + " }"
 
     /// The answers to `queries(linked:)`, in any order, read as one: `urls` are the linked URLs they covered.
     public static func parse(_ answers: [Data], linked urls: [String], now: Date = .now) throws -> GitHubSnapshot {
@@ -277,16 +273,20 @@ public enum GitHubQuery {
               connection["checkRunCountsByState"] != nil || connection["statusContextCountsByState"] != nil else { return item }
         var count = checkCount(connection)
         // A status that stands for a review, pending or failing until someone reviews, leaves the PR's checks (T-822, T-944).
-        let statuses = commit?["status"] as? [String: Any]
-        let reviewStates = reviewChecks.indices.compactMap { (statuses?["review\($0)"] as? [String: Any]).map { checks($0["state"] as? String) } }
+        let statuses = ((commit?["status"] as? [String: Any])?["contexts"] as? [[String: Any]]) ?? []
+        let reviewStates = statuses.filter { isReview($0["context"] as? String ?? "") }.map { checks($0["state"] as? String) }
         for review in reviewStates { count.add(review, -1) }
         item.checkCount = count
         if !reviewStates.isEmpty { item.checks = count.state }
         return item
     }
 
-    /// Commit statuses that stand for a review, left out of a PR's checks: the review status already says it.
-    static let reviewChecks = ["workloads-review", "require-moon-landing-review"]
+    /// A commit status that stands for a review, with "review" starting a word of its name (not `deploy/preview`): left out
+    /// of a PR's checks, its review status already says it.
+    static func isReview(_ status: String) -> Bool {
+        let name = status.lowercased()
+        return name.ranges(of: "review").contains { $0.lowerBound == name.startIndex || !name[name.index(before: $0.lowerBound)].isLetter }
+    }
 
     /// Every check of a rollup by state, from GitHub's counts: its contexts' nodes stop at a page.
     static func checkCount(_ connection: [String: Any]) -> GitHubItem.CheckCount {
@@ -296,14 +296,7 @@ public enum GitHubQuery {
                 count.add(read((entry["state"] as? String ?? "").uppercased()), entry["count"] as? Int ?? 0)
             }
         }
-        each("checkRunCountsByState") { state in
-            switch state {
-            case "SUCCESS", "NEUTRAL", "SKIPPED", "COMPLETED": .passed
-            case "IN_PROGRESS", "QUEUED", "PENDING", "WAITING", "REQUESTED": .running
-            case "": .none
-            default: .failed
-            }
-        }
+        each("checkRunCountsByState", checkRun)
         each("statusContextCountsByState") { checks($0) }
         return count
     }
@@ -315,6 +308,17 @@ public enum GitHubQuery {
                                    at: at, text: GitHubItem.Activity.firstLine(node["bodyText"]), url: node["url"] as? String)
     }
 
+    /// A check run's state or conclusion.
+    static func checkRun(_ state: String) -> GitHubItem.Checks {
+        switch state {
+        case "SUCCESS", "NEUTRAL", "SKIPPED", "COMPLETED": .passed
+        case "IN_PROGRESS", "QUEUED", "PENDING", "WAITING", "REQUESTED": .running
+        case "": .none
+        default: .failed
+        }
+    }
+
+    /// A status's state.
     static func checks(_ state: String?) -> GitHubItem.Checks {
         switch state?.uppercased() {
         case "SUCCESS": .passed
@@ -374,24 +378,18 @@ extension GitHubQuery {
         return found
     }
 
-    /// A check run or a status, read: its state, its CI when asked; nil for a review check.
+    /// A check run or a status, read: its state, its CI when asked; nil for a review status.
     static func check(_ context: [String: Any]) -> GitHubItem.Check? {
-        let found: GitHubItem.Check
         if let name = context["name"] as? String {
             let status = (context["status"] as? String ?? "").uppercased()
-            let conclusion = (context["conclusion"] as? String ?? "").uppercased()
-            let value: GitHubItem.Checks = status != "COMPLETED" ? .running
-                : ["SUCCESS", "NEUTRAL", "SKIPPED"].contains(conclusion) ? .passed : .failed
+            let value = status == "COMPLETED" ? checkRun((context["conclusion"] as? String ?? "").uppercased()) : .running
             let suite = context["checkSuite"] as? [String: Any]
             let workflow = ((suite?["workflowRun"] as? [String: Any])?["workflow"] as? [String: Any])?["name"] as? String
-            found = GitHubItem.Check(name: name, checks: value, workflow: workflow ?? (suite?["app"] as? [String: Any])?["name"] as? String)
-        } else if let name = context["context"] as? String {
-            let creator = (context["creator"] as? [String: Any])?["login"] as? String
-            found = GitHubItem.Check(name: name, checks: checks(context["state"] as? String), workflow: creator.map(app))
-        } else {
-            return nil
+            return GitHubItem.Check(name: name, checks: value, workflow: workflow ?? (suite?["app"] as? [String: Any])?["name"] as? String)
         }
-        return reviewChecks.contains(found.name) ? nil : found
+        guard let name = context["context"] as? String, !isReview(name) else { return nil }
+        let creator = (context["creator"] as? [String: Any])?["login"] as? String
+        return GitHubItem.Check(name: name, checks: checks(context["state"] as? String), workflow: creator.map(app))
     }
 
     /// A status's setter as its app is called: `vercel[bot]` is Vercel's.
