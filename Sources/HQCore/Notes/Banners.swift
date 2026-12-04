@@ -130,14 +130,14 @@ extension AppModel {
     /// A banner left out: its terminal has the focus. A test run keeps it in `ghosttyLog`.
     private func noBanner(_ title: String, opens: String) {
         AppLog.write("banner skipped: \(title) → \(opens): its terminal has the focus", to: "notices.log")
-        if Store.isOverridden { ghosttyLog.append("no banner \(title): its terminal has the focus") }
+        if Store.isOverridden { world.record("no banner \(title): its terminal has the focus") }
     }
 
     /// Why the user doesn't look at the terminal on `tty`, for notices.log.
     func notLooking(_ tty: String?) -> String {
         if tty == nil { return "no terminal known" }
-        if !(setup.ghosttyAllowed || Ghostty.faked) { return "no access to Ghostty" }
-        return Ghostty.inFront ? "another terminal has the focus" : "Ghostty isn't in front"
+        if !(setup.ghosttyAllowed) { return "no access to Ghostty" }
+        return world.ghosttyInFront() ? "another terminal has the focus" : "Ghostty isn't in front"
     }
 
     /// How long a session waits before its banner: an answer within it needs none.
@@ -146,8 +146,8 @@ extension AppModel {
     /// The terminal on `tty` really has the focus: Ghostty is the app in front, and it's the focused terminal of its front
     /// window's selected tab. Merely on screen isn't enough.
     func looksAtTerminal(_ tty: String?) async -> Bool {
-        guard let tty, setup.ghosttyAllowed || Ghostty.faked, Ghostty.inFront else { return false }
-        return await Task.detached { try? Ghostty.focusedTTY() }.value == tty
+        guard let tty, setup.ghosttyAllowed, world.ghosttyInFront() else { return false }
+        return await withCheckedContinuation { done in world.focusedTTY { done.resume(returning: $0) } } == tty
     }
 
     /// The banners a test run posted, for the self-test.
@@ -160,7 +160,7 @@ extension AppModel {
         if Store.isOverridden {
             Self.bannersPosted.append(banner)
             AppLog.write("banner shown: \(line)", to: "notices.log")
-            return ghosttyLog.append("banner \(banner.title): \(banner.body) → \(banner.opens)")
+            return world.record("banner \(banner.title): \(banner.body) → \(banner.opens)")
         }
         let center = UNUserNotificationCenter.current()
         let png = banner.picture?.png()

@@ -1,6 +1,5 @@
 import AppKit
 import HQKit
-import Synchronization
 
 /// Ghostty through AppleScript (PLAN.md §2): focus the terminal a session runs in, or open a
 /// tab that runs a command. HQ never owns a terminal.
@@ -27,11 +26,6 @@ enum Ghostty {
         !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
     }
 
-    /// Ghostty is the app in front.
-    static var inFront: Bool {
-        faked ? fake.withLock { $0.front } : NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
-    }
-
     /// Automation permission. With `ask`, macOS shows its prompt once; that call blocks, so run it off the main thread.
     nonisolated static func access(ask: Bool = false) -> Access {
         let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
@@ -54,12 +48,12 @@ enum Ghostty {
             activate
             return true
         end tell
-        """, test: NSAppleEventDescriptor(boolean: true))
+        """)
         return result.booleanValue
     }
 
     /// A tab opened for a session: its terminal's tty, and how long its shell took to reach its prompt.
-    struct Opened: Sendable {
+    struct Opened: Sendable, Equatable {
         let tty: String
         let waited: TimeInterval
         /// False when the shell never left canonical mode within `promptWait` and the command was typed anyway.
@@ -212,7 +206,7 @@ enum Ghostty {
     /// Ghostty terminal has it.
     nonisolated static func type(_ text: String, tty: String, interrupting: Bool = false, clearing: Bool = false) throws(Failure) -> Bool {
         guard reachable else { return false }
-        return try run(typeScript(text, tty: tty, interrupting: interrupting, clearing: clearing), test: NSAppleEventDescriptor(boolean: true)).booleanValue
+        return try run(typeScript(text, tty: tty, interrupting: interrupting, clearing: clearing)).booleanValue
     }
 
     /// The script `type` runs.
@@ -231,7 +225,7 @@ enum Ghostty {
     }
 
     /// A key in the terminal on `tty`, without Return: an answer to Claude's question when /exit would stop background work.
-    enum Key: Sendable { case text(String), escape }
+    enum Key: Sendable, Equatable { case text(String), escape }
 
     nonisolated static func press(_ key: Key, tty: String) throws(Failure) -> Bool {
         guard reachable else { return false }
@@ -246,7 +240,7 @@ enum Ghostty {
             \(send)
             return true
         end tell
-        """, test: NSAppleEventDescriptor(boolean: true)).booleanValue
+        """).booleanValue
     }
 
     /// Closes the terminal on `tty`: its tab goes with it when it was the tab's only one. False when no Ghostty terminal has it.
@@ -259,7 +253,7 @@ enum Ghostty {
             close (item 1 of found)
             return true
         end tell
-        """, test: NSAppleEventDescriptor(boolean: true)).booleanValue
+        """).booleanValue
     }
 
     /// Every terminal's tty and title.
@@ -273,7 +267,7 @@ enum Ghostty {
             end repeat
             return out
         end tell
-        """, test: NSAppleEventDescriptor.list())
+        """)
         guard list.numberOfItems > 0 else { return [] }
         return (1...list.numberOfItems).compactMap { index in
             let parts = (list.atIndex(index)?.stringValue ?? "").split(separator: "\t", maxSplits: 1).map(String.init)
@@ -286,7 +280,7 @@ enum Ghostty {
         guard reachable else { return nil }
         return try run("""
         tell application id "\(bundleID)" to get tty of focused terminal of selected tab of front window
-        """, test: fake.withLock { $0.focused }.map { NSAppleEventDescriptor(string: $0) } ?? NSAppleEventDescriptor.null()).stringValue
+        """).stringValue
     }
 
     /// The Automation prompt, from a harmless call (Setup › Allow, Settings › Ghostty › Test).
@@ -298,13 +292,10 @@ enum Ghostty {
 
     nonisolated private static let queue = DispatchQueue(label: "hq.ghostty", qos: .userInitiated)
 
-    /// A script, on the serial queue, Ghostty given `timeout` seconds per Apple event. A test copy runs none: it records
-    /// the script and answers `test`.
+    /// A script, on the serial queue, Ghostty given `timeout` seconds per Apple event.
     @discardableResult
-    nonisolated private static func run(_ body: String, timeout: Int = Ghostty.timeout,
-                                        test: @autoclosure () -> NSAppleEventDescriptor = NSAppleEventDescriptor()) throws(Failure) -> NSAppleEventDescriptor {
+    nonisolated private static func run(_ body: String, timeout: Int = Ghostty.timeout) throws(Failure) -> NSAppleEventDescriptor {
         let source = "with timeout of \(timeout) seconds\n\(body)\nend timeout"
-        if faked { return record(source, answer: test()) }
         let outcome = queue.sync { () -> (NSAppleEventDescriptor?, NSDictionary?) in
             var error: NSDictionary?
             let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
@@ -323,60 +314,5 @@ enum Ghostty {
         text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
     }
 
-    nonisolated private static var reachable: Bool { faked || isRunning }
-
-    // MARK: The test copy's Ghostty
-
-    /// A test copy (`APP_STORE`) never reaches Ghostty: its scripts go through the same queue and are recorded.
-    nonisolated static let faked = !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
-
-    /// What the test copy's Ghostty says, and how its scripts ran.
-    nonisolated struct Fake: Sendable {
-        /// In front, and the tty it says is focused.
-        var front = false
-        var focused: String?
-        /// How long each script takes.
-        var delay: TimeInterval = 0
-        var scripts: [String] = []
-        var onMain = 0
-        var running = 0
-        var mostAtOnce = 0
-    }
-
-    nonisolated static let fake = Mutex(Fake())
-
-    nonisolated private static func record(_ source: String, answer: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
-        let main = Thread.isMainThread
-        let delay = fake.withLock { fake in
-            fake.scripts.append(source)
-            if main { fake.onMain += 1 }
-            return fake.delay
-        }
-        queue.sync {
-            fake.withLock { fake in
-                fake.running += 1
-                fake.mostAtOnce = max(fake.mostAtOnce, fake.running)
-            }
-            Thread.sleep(forTimeInterval: delay)
-            fake.withLock { $0.running -= 1 }
-        }
-        return answer
-    }
-}
-
-extension AppModel {
-    /// Runs a Ghostty call; a missing Automation grant or an unreachable Ghostty shows the banner.
-    func ghostty(_ call: () throws -> Void) {
-        do {
-            try call()
-            if problem == .ghosttyAccess || problem == .ghosttyUnreachable { problem = nil }
-            setup.ghosttyAllowed = true
-        } catch Ghostty.Failure.notPermitted {
-            setup.ghosttyAllowed = false
-            problem = .ghosttyAccess
-        } catch {
-            problem = .ghosttyUnreachable
-            FileHandle.standardError.write(Data("HQ: Ghostty: \(error)\n".utf8))
-        }
-    }
+    nonisolated private static var reachable: Bool { isRunning }
 }

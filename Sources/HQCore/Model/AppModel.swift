@@ -530,9 +530,8 @@ final class AppModel {
     @ObservationIgnored var doneBefore: [Int: TaskStatus] = [:]
     /// The session or "claude" behind a socket command: what it changes turns blue.
     @ObservationIgnored var actor: String?
-    /// What a test run would have asked Ghostty to do; with `ghosttyFails`, every call fails.
-    @ObservationIgnored var ghosttyLog: [String] = []
-    @ObservationIgnored var ghosttyFails = false
+    /// What HQ reaches outside itself: Ghostty, or a test copy's recording.
+    @ObservationIgnored let world = LaunchHooks.world
     @ObservationIgnored var gitHubService: GitHubService?
     @ObservationIgnored var slackService: SlackService?
     /// The Slack links a test run would have opened.

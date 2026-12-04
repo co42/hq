@@ -75,16 +75,8 @@ extension AppModel {
             self.sessionRestarts[pid] = nil
             if var back = self.session(id) { back.restarting = false; self.put(back) }
         }
-        if Store.isOverridden {
-            ghosttyLog.append("restart: clear the input, then type /exit in \(tty)")
-            return afterExit(id, pid: pid, tty: tty, force: force, quietly: false, restart: true)
-        }
-        Task {
-            let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
-                do throws(Ghostty.Failure) { return .success(try Ghostty.type("/exit", tty: tty, clearing: true)) } catch { return .failure(error) }
-            }.value
-            ghostty { if case .failure(let failure) = typed { throw failure } }
-            if case .success(true) = typed { afterExit(id, pid: pid, tty: tty, force: force, quietly: false, restart: true) }
+        perform(.restart(tty: tty), of: item) { [weak self] outcome in
+            if outcome == .done(true) { self?.afterExit(id, pid: pid, tty: tty, force: force, quietly: false, restart: true) }
         }
     }
 
@@ -97,13 +89,7 @@ extension AppModel {
     private func typeClear(_ id: String) {
         guard let item = session(id), canChangeRun(item), let tty = item.tty else { return }
         AppLog.write("\(id.prefix(8)) \(item.name): clearing its conversation on \(tty)", to: "sessions.log")
-        if Store.isOverridden { return ghosttyLog.append("clear the input, then type /clear in \(tty)") }
-        Task {
-            let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
-                do throws(Ghostty.Failure) { return .success(try Ghostty.type("/clear", tty: tty, clearing: true)) } catch { return .failure(error) }
-            }.value
-            ghostty { if case .failure(let failure) = typed { throw failure } }
-        }
+        perform(.type("/clear", tty: tty), of: item)
     }
 
     /// Rename (T-905): a running session gets /rename typed at its prompt, its input emptied first, so Claude's title and
@@ -131,13 +117,7 @@ extension AppModel {
         named.customName = name
         put(named)
         AppLog.write("\(id.prefix(8)) \(item.name): renaming to \(name) on \(tty)", to: "sessions.log")
-        if Store.isOverridden { return ghosttyLog.append("clear the input, then type /rename \(name) in \(tty)") }
-        Task {
-            let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
-                do throws(Ghostty.Failure) { return .success(try Ghostty.type("/rename \(name)", tty: tty, clearing: true)) } catch { return .failure(error) }
-            }.value
-            ghostty { if case .failure(let failure) = typed { throw failure } }
-        }
+        perform(.type("/rename \(name)", tty: tty), of: item)
     }
 
     /// Why Rename… is off for a session, or nil: a running one only at its prompt.
@@ -153,20 +133,7 @@ extension AppModel {
     /// Its Claude quit for a restart: `claude --resume` in the same terminal once its shell is back.
     func resumeAfterRestart(_ id: String, tty: String) {
         guard let item = session(id) else { return }
-        let command = item.restartCommand
-        if Store.isOverridden {
-            ghosttyLog.append("type \(command) in \(tty)")
-            return awaitStart(id, tty: tty)
-        }
-        Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            let typed = await Task.detached { () -> Result<Bool, Ghostty.Failure> in
-                _ = Ghostty.waitForPrompt(on: tty, within: Ghostty.promptWait)
-                do throws(Ghostty.Failure) { return .success(try Ghostty.type(command, tty: tty)) } catch { return .failure(error) }
-            }.value
-            ghostty { if case .failure(let failure) = typed { throw failure } }
-            awaitStart(id, tty: tty)
-        }
+        perform(.typeAtPrompt(item.restartCommand, tty: tty), of: item) { [weak self] _ in self?.awaitStart(id, tty: tty) }
     }
 
     /// Restart Idle Sessions (N): asks with the counts, naming the ones with background tasks, then restarts each outdated
@@ -176,22 +143,14 @@ extension AppModel {
         guard !idle.isEmpty, let installedClaude else { return }
         let busy = outdatedSessions.count - idle.count
         let tasks = backgroundSentence(idle, "restarting")
-        let restart = { [weak self] in for item in idle { self?.restartSession(item.id, force: true) } }
-        if Store.isOverridden {
-            ghosttyLog.append("confirm restart \(idle.count) idle, \(busy) busy" + tasks)
-            return restart()
-        }
-        let alert = NSAlert()
-        alert.messageText = "Restart \(idle.count) idle session\(idle.count == 1 ? "" : "s") on Claude Code \(installedClaude)?"
-        alert.informativeText = "Each quits and resumes in its own tab, its conversation kept; text left unsent in its input is cleared."
-            + (busy == 0 ? "" : " The \(busy) working or waiting one\(busy == 1 ? " keeps" : "s keep") running until you restart \(busy == 1 ? "it" : "them").") + tasks
-        alert.addButton(withTitle: "Restart \(idle.count) Session\(idle.count == 1 ? "" : "s")")
-        alert.addButton(withTitle: "Cancel")
-        let finish = { (response: NSApplication.ModalResponse) in if response == .alertFirstButtonReturn { restart() } }
-        if let window = window.map({ $0.attachedSheet ?? $0 }) {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+        let question = Question(
+            title: "Restart \(idle.count) idle session\(idle.count == 1 ? "" : "s") on Claude Code \(installedClaude)?",
+            detail: "Each quits and resumes in its own tab, its conversation kept; text left unsent in its input is cleared."
+                + (busy == 0 ? "" : " The \(busy) working or waiting one\(busy == 1 ? " keeps" : "s keep") running until you restart \(busy == 1 ? "it" : "them").") + tasks,
+            buttons: ["Restart \(idle.count) Session\(idle.count == 1 ? "" : "s")", "Cancel"],
+            line: "confirm restart \(idle.count) idle, \(busy) busy" + tasks)
+        ask(question) { [weak self] yes in
+            if yes { for item in idle { self?.restartSession(item.id, force: true) } }
         }
     }
 }
