@@ -24,6 +24,8 @@ my $never = qr{^$};
 # Where a spacing or a size goes: padding, spacing, width, height and corner radius arguments.
 my $label = qr/(?:\.padding\((?:\.\w+|\[[^\]]*\])?,?\s*|(?<![\w.])(?:spacing|(?:min|max|ideal)(?:Width|Height)|width|height|cornerRadius):\s*)/;
 our %c;
+# Each file's @FocusState names, for the focus rule.
+my %focusNames;
 # The views' types, read from Views/ before the walk: Views, view modifiers, AppKit views and their coordinators.
 my %viewTypes;
 
@@ -37,7 +39,12 @@ my @rules = (
   [code => qr//, qr{/Views/Markdown/Markdown(?:Surface|View|Editor)\.swift$|$test}, sub { /\b(?:MarkdownView|MarkdownEditor)\(/ }, "markdown outside MarkdownSurface"],
   [code => qr//, qr{/Views/Markdown/Markdown(?:Surface|View|Editor)\.swift$|$test}, sub { /axis:\s*\.vertical/ }, "a multi-line field: use MarkdownField"],
   [code => qr//, qr{/Setup\.swift$}, sub { /\b(?:CGRequestPostEventAccess|CGRequestListenEventAccess|CGRequestScreenCaptureAccess|kAXTrustedCheckOptionPrompt|AXIsProcessTrustedWithOptions)\b|\.post\(tap:|\.postToPid\(/ }, "a call that can prompt for a permission outside Setup"],
-  [code => qr//, $never, sub { /\.(?:onAppear|task) \{[^}]*\b[a-z]*[Ff]ocus(?:ed)?(?:\.wrappedValue)? = / }, "focus set on appear: use .onInWindow, SwiftUI drops it before the field is in its window"],
+  [code => qr//, $never, sub {
+    # A file's @FocusState names, as the walk meets them: its properties come before the body that sets them.
+    $focusNames{$c{path}}{$1} = 1 if /\@FocusState\b.*?\bvar (\w+)/;
+    my $names = join '|', '[a-z]*[Ff]ocus(?:ed)?', keys %{$focusNames{$c{path}} // {}};
+    /\.(?:onAppear|task) \{[^}]*\b(?:$names)(?:\.wrappedValue)? = /
+  }, "focus set on appear: use .onInWindow, SwiftUI drops it before the field is in its window"],
   [code => qr//, $never, sub { /\bNSPasteboard\.general\b/ }, "the system pasteboard: use Pasteboard.board"],
   [code => qr//, qr{/(?:World|Terminal|Ghostty)\.swift$|$test}, sub { $c{code} =~ /\bGhostty\.((?:focus|focusedTTY|newTab|type|press|close|terminals|waitForPrompt)\(|access\(ask:)/ ? ($1 =~ s{\(.*}{}r) : () }, "a Ghostty call outside the world: only World and TerminalAction's run take it off the main thread"],
   [code => qr//, qr{/World\.swift$|$test}, sub { $c{code} =~ /\bNSWorkspace\.shared\.(open\w*|activateFileViewerSelecting|selectFile)\(/ ? $1 : () }, "an app opened outside the world: a link, an app or a file goes through world.open or world.reveal, which a test copy records"],
