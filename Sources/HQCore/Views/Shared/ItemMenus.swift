@@ -376,6 +376,13 @@ struct PullRequestMenu: View {
             }
             Divider()
             Button("Link to Task…") { context.pick(.linkToTask(route)) }
+            if item.kind == .pullRequest, !model.gridSessions.isEmpty {
+                Menu("Link to Session") {
+                    ForEach(model.gridSessions) { session in
+                        Button(session.name) { model.link(pullRequest: item.url, session: session.id) }
+                    }
+                }
+            }
             Divider()
             Button("Remind Me…") { model.beginReminder(about: route) }
             CopyMenu(route: route)
