@@ -66,7 +66,6 @@ final class DropLineView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.addSublayer(drawn)
-        setAccessibilityElement(false)
     }
 
     required init?(coder: NSCoder) { fatalError() }

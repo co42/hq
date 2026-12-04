@@ -15,6 +15,5 @@ struct AllClear: View {
         }
         .padding(Space.lg)
         .frame(maxWidth: .infinity, minHeight: Metric.allClear, maxHeight: .infinity)
-        .accessibilityElement(children: .combine)
     }
 }

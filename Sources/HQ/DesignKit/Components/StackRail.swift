@@ -14,7 +14,6 @@ struct StackRail: View {
             .padding(.top, rowHeight / 2)
             .padding(.leading, -Metric.stackRail / 2)
             .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }
 
@@ -43,6 +42,5 @@ struct StackToggle: View {
         }
         .buttonStyle(PlateButtonStyle(shape: .capsule))
         .help(open ? "Fold the stack into its base's row (←)" : "Show the \(stacked) pull request\(stacked == 1 ? "" : "s") stacked on it (→)")
-        .accessibilityLabel(open ? "Fold the stack" : "Show \(stacked) stacked")
     }
 }

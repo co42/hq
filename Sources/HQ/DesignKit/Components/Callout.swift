@@ -60,7 +60,6 @@ struct CalloutBox<Content: View>: View {
                 Button { folded.toggle() } label: { header.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .help(folded ? "Show it" : "Hide it")
-                    .accessibilityValue(folded ? "Folded" : "Open")
                     .ownsItsClicks()
             } else {
                 header

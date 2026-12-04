@@ -32,8 +32,6 @@ struct ChecksGlyph: View {
         // On a title line, centered on its text.
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + Space.xs }
         .help(help ?? Self.help(item, failing: failing))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Self.summary(item))
         .uiTestAnchor("checks:\(item.url)")
     }
 

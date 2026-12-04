@@ -20,7 +20,6 @@ struct RowDate: View {
             .fixedSize()
             .frame(width: inline ? nil : Metric.rowDate, alignment: .trailing)
             .help(Self.help(what, date, now: now))
-            .accessibilityLabel("\(what) \(Elapsed.spoken(from: date, to: now)) ago")
     }
 
     /// "Review asked Mon 30 Nov at 14:02", with the year when it isn't this one.

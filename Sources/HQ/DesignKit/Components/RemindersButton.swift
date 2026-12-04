@@ -14,6 +14,5 @@ struct RemindersButton: View {
         }
         .badge(due)
         .badgeProminence(due > 0 ? .increased : .decreased)
-        .accessibilityLabel(due > 0 ? "Reminders, \(due) due" : "Reminders")
     }
 }

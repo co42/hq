@@ -27,21 +27,6 @@ enum SessionGlyphKind: String, CaseIterable, Identifiable {
         case .ended: self = .ended
         }
     }
-
-    var accessibilityLabel: String {
-        switch self {
-        case .permission: "Needs you: permission"
-        case .question: "Needs you: question"
-        case .plan: "Needs you: plan"
-        case .ping: "Needs you: ping"
-        case .failed: "Failed"
-        case .unread: "Done, unread"
-        case .working: "Working"
-        case .compacting: "Compacting"
-        case .idle: "Idle"
-        case .ended: "Ended"
-        }
-    }
 }
 
 struct SessionGlyph: View {
@@ -68,8 +53,6 @@ struct SessionGlyph: View {
             case .ended: KitIcon.pending.image(Metric.glyphBox).foregroundStyle(onSelection ? AnyShapeStyle(Ink.onAccent) : AnyShapeStyle(Ink.quieter))
             }
         }
-        .accessibilityElement()
-        .accessibilityLabel(kind.accessibilityLabel)
     }
 
     private func fill(_ color: Color) -> AnyShapeStyle {
@@ -94,8 +77,6 @@ struct TaskGlyph: View {
             case .done: KitIcon.checkPassed.image(Metric.glyphBox).foregroundStyle(style(AnyShapeStyle(Ink.done)))
             }
         }
-        .accessibilityElement()
-        .accessibilityLabel(status.title)
     }
 
     private func style(_ color: AnyShapeStyle) -> AnyShapeStyle {
@@ -179,7 +160,7 @@ nonisolated private struct GlyphMark: Shape {
 
 /// The task glyph for AppKit rows: the same Phosphor icons, tinted.
 class TaskGlyphView: NSView {
-    var status = TaskStatus.todo { didSet { needsDisplay = true; setAccessibilityLabel(status.title) } }
+    var status = TaskStatus.todo { didSet { needsDisplay = true } }
     /// White on a selected row.
     var onSelection = false { didSet { needsDisplay = true } }
 

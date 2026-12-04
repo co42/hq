@@ -12,7 +12,6 @@ struct InlineBanner: View {
             KitIcon.problem.image
                 .foregroundStyle(Ink.needsYou)
                 .iconBaseline()
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Metric.lineGap) {
                 Text(message).kitType(.titleStrong)
                 if let detail {
@@ -26,7 +25,6 @@ struct InlineBanner: View {
         .padding(.horizontal, Space.md)
         .padding(.vertical, Space.sm)
         .background(Ink.bannerFill, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
-        .accessibilityElement(children: .contain)
     }
 }
 

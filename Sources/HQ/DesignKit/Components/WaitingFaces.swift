@@ -25,7 +25,6 @@ struct WaitingFaces: View {
                 }
                 .buttonStyle(WaitingButtonStyle())
                 .help(item.help)
-                .accessibilityLabel("\(item.name), \(item.what)")
                 .uiTestAnchor("waiting:\(item.id)")
             }
             if !rest.isEmpty {
@@ -49,7 +48,6 @@ struct WaitingFaces: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .help("\(rest.map(\.name).joined(separator: ", ")): a menu of the rest")
-                .accessibilityLabel("\(rest.count) more waiting")
                 .uiTestAnchor("waiting-more")
             }
         }

@@ -19,7 +19,6 @@ struct GroupLabel: View {
         .padding(.horizontal, Space.md)
         .padding(.top, Space.sm)
         .padding(.bottom, Space.xs)
-        .accessibilityElement(children: .combine)
         .uiTestAnchor("group:\(name)")
     }
 }

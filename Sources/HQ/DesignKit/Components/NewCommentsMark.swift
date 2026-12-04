@@ -22,8 +22,6 @@ struct NewCommentsMark: View {
         .kitType(.meta)
         .frame(height: Metric.glyphSlot)
         .help(new.isEmpty ? "" : Self.help(new, now: now))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(new.isEmpty ? "" : "\(new.count) new")
         .uiTestAnchor("new:\(url)")
     }
 
