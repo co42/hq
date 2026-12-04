@@ -273,7 +273,7 @@ enum PRCards {
     /// Rows an open card shows before it scrolls inside (T-527).
     static let scrollsPast = 20
     /// The rows' inset from the card's sides.
-    static var inset: CGFloat { Space.xs + 2 }
+    static var inset: CGFloat { Space.sm }
 }
 
 /// The page's cards and groups of rows, each opened past its first five on its own: the inbox's groups, files, artifacts.

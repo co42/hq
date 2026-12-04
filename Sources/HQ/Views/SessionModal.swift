@@ -133,7 +133,7 @@ struct SessionModal: View {
                         if let parent = model.parentSession(of: id) {
                             DetailRow(label: "Started by") {
                                 Button { model.open(.session(parent.id), push: true) } label: {
-                                    HStack(spacing: Space.xs + 2) {
+                                    HStack(spacing: Space.xs) {
                                         SessionFace(parent, size: Metric.faceChip, badged: false)
                                         Text(parent.name).lineLimit(1)
                                     }

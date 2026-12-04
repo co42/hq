@@ -35,7 +35,7 @@ struct StackToggle: View {
             .foregroundStyle(.primary)
             .lineLimit(1)
             .fixedSize()
-            .padding(.leading, Space.sm - 1)
+            .padding(.leading, Metric.pillPadding)
             .padding(.trailing, Space.xs)
             .frame(height: Metric.chipHeight)
             .background(Ink.labelFill, in: Capsule())

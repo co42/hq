@@ -1072,7 +1072,7 @@ final class TeamCardView: NSView, NSDraggingSource {
         guard let content else { return nil }
         if id == content.session.id { return NSRect(x: 0, y: 0, width: bounds.width, height: Metric.card) }
         guard let index = content.team.firstIndex(where: { $0.id == id }) else { return nil }
-        let inset = Space.xs + 2
+        let inset = Space.sm
         return NSRect(x: inset, y: Metric.card + SessionCard.rowsTop + CGFloat(index) * Metric.teamRow, width: bounds.width - inset * 2, height: Metric.teamRow)
     }
 

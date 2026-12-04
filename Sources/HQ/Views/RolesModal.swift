@@ -143,7 +143,7 @@ private struct RoleRow: View {
                     .kitType(.meta)
                     .fontWeight(.medium)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, Space.sm - 1)
+                    .padding(.horizontal, Metric.pillPadding)
                     .frame(height: Metric.chipHeight)
                     .background(Ink.chipFill, in: Capsule())
                     .help("Open sessions with this role: \(users)")
@@ -304,13 +304,13 @@ private struct UsedBy: View {
 
     var body: some View {
         Button { model.revealSession(session.id) } label: {
-            HStack(spacing: Space.xs + 1) {
+            HStack(spacing: Space.xs) {
                 SessionFace(session, size: Metric.faceChip, badged: false)
                 Text(session.name).lineLimit(1).truncationMode(.tail)
             }
             .kitType(.secondary)
             .foregroundStyle(session.isRunning ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-            .padding(.leading, Space.xs - 1)
+            .padding(.leading, Space.xs)
             .padding(.trailing, Space.sm)
             .frame(height: Metric.chipHeight + Space.xs)
             .frame(maxWidth: Metric.linkedTaskMax)

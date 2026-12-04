@@ -46,10 +46,11 @@ my @rules = (
   [code => qr//, qr{$kit|$test}, sub { /\bInk\.hoverFill\b/ && !/Radius\.row/ }, "a hover fill on a control: use .hoverPlate"],
   [code => qr//, $never, sub { $c{code} =~ /\b(?:NS|set|is)?[Aa]ccessibility(?!DisplayShouldIncreaseContrast|HighContrast)\w*/ }, "VoiceOver code: HQ has none (DESIGN.md §19)"],
   [grid => qr//, $ownGrid, \&Lint::offGrid, "off grid"],
+  [grid => qr//, $ownGrid, \&Lint::offScale, "off the spacing scale"],
   [grid => qr//, $ownGrid, sub { $c{code} =~ /\.offset\(/ }, "offset"],
   [grid => qr//, $ownGrid, sub { $c{code} =~ /\.position\(/ }, "position"],
   [perf => qr//, $never, sub { grep { $c{code} =~ /\b$_\b/ } qw(TimelineView Canvas MeshGradient phaseAnimator keyframeAnimator repeatForever drawingGroup displayLink CADisplayLink ImageRenderer) }, "redraws on its own or draws on the GPU"],
-  [io => qr//, $test, sub { $c{main} && $c{code} =~ /(String\(contentsOf|Data\(contentsOf|contentsOfFile|contentsOfDirectory|waitUntilExit|readDataToEndOfFile|AEDeterminePermissionToAutomateTarget|Ghostty\.access\(|pluginInstalled\(\)|Vault\.body\(|enumerator\(at|ClaudeModel\.usage\(|GitInfo\.(?:describe|origin)\(|TranscriptTitle\.(?:read|lastRename)\(|TranscriptInterrupt\.read\(|ClaudeSessionFile\.(?:idleSince|sessionID)\(|title\(ofPage)/ ? $1 : () }, "reads the disk or waits on the main thread"],
+  [io => qr//, $test, sub { $c{main} && $c{code} =~ /(String\(contentsOf|Data\(contentsOf|contentsOfFile|contentsOfDirectory|waitUntilExit|readDataToEndOfFile|AEDeterminePermissionToAutomateTarget|Ghostty\.access\(|pluginInstalled\(\)|Vault\.body\(|enumerator\(at|ClaudeModel\.usage\(|GitInfo\.(?:describe|origin)\(|TranscriptTitle\.(?:read|lastRename)\(|TranscriptInterrupt\.read\(|ClaudeSessionFile\.sessionID\(|title\(ofPage)/ ? $1 : () }, "reads the disk or waits on the main thread"],
 );
 my %silencer = (code => "lint", grid => "grid", perf => "perf", io => "io");
 my %about = (code => "lines break a house rule", grid => "lines off the grid", perf => "lines redraw on their own or draw on the GPU", io => "lines read the disk or wait on the main thread");
@@ -104,6 +105,19 @@ sub offGrid {
   while ($code =~ /$label(-?\d+(?:\.\d+)?)\b/g) {
     my $n = $1;
     push @bad, $n unless $n == 0 || $n == 1 || $n == 2 || ($n == int($n) && $n % 4 == 0);
+  }
+  return @bad;
+}
+
+# A spacing token moved off the scale: Space.xs + 2 is no step of it, Space.xs + 4 is. Metric sizes are tokens of their own.
+sub offScale {
+  my @bad;
+  my $code = $main::c{code};
+  while ($code =~ /$label([^,()]*)/g) {
+    my $argument = $1;
+    while ($argument =~ /(Space\.\w+\s*[-+]\s*(\d+(?:\.\d+)?))\b/g) {
+      push @bad, $1 unless $2 == int($2) && $2 % 4 == 0;
+    }
   }
   return @bad;
 }
