@@ -12,9 +12,10 @@
 #                               PERF_OPEN=@page: session updates, a scroll and a resize from half the screen to all of
 #                               it, every project shown then one alone, with what ran in each (perf page lines, T-891)
 #          HQ_FOREGROUND=1      the test copy in front: only while you are away, its window moves on your screen
-#        tools/perf.sh --check  the budgets below, on the seed: at rest, with tool calls coming in, and the page's redraws
-#                               per tool call, three test copies side by side. Exit code 1 over any. Each run adds a
-#                               line to ~/Library/Developer/HQ/perf-history.tsv.
+#        tools/perf.sh --check  the budgets below, on the seed: at rest and with tool calls coming in, two test copies
+#                               side by side. Exit code 1 over any. Each run adds a line to
+#                               ~/Library/Developer/HQ/perf-history.tsv. A tool call's redraws and work: the UI test's
+#                               performance group.
 set -u
 zmodload zsh/datetime
 # Not while tools/check.sh runs, which needs the machine to itself (tools/lock.zsh); HQ_RUN names its files (tools/lib.zsh).
@@ -51,13 +52,6 @@ budgets=(
   "busy cpu max 5 % CPU with tool calls coming in, 10 a second"
   # The store and its log (the user's held 161 MB of history before it was pruned, 2026-11-16).
   "busy store max 5 MB store size after the busy run"
-  # Under 20, the page took no update: the redraws below judged nothing.
-  "page refreshes min 20 refreshes the page's outline refreshes per 30 tool calls"
-  # Page, toolbar, PR and file row bodies and task row layouts (T-891: were 30, 30, 6, 10 and 9 each).
-  "page redraws max 0 redraws page, toolbar and row redraws per 30 tool calls"
-  # A loose bound (10 to 14 on the user's data, 2026-12-01, T-891).
-  "page hold max 100 ms a tool call's main-thread hold (median of 30)"
-  "page work max 65 M-instructions a tool call's main-thread work (median of 30)"
 )
 
 # "88.9M", "3136 KB", "1.2 GB": megabytes.
@@ -71,7 +65,7 @@ megabytes() {
   esac
 }
 
-# A measure in this run's results, beside the test copy's own (its launch, the page's redraws): METRIC name value unit.
+# A measure in this run's results, beside the test copy's own (its launch): METRIC name value unit.
 metric() { printf "METRIC\t%s\t%.3f\t%s\n" $1 $2 $3 >> $store.results.tsv }
 # A run that measured nothing: it fails by name, and the run stops.
 run_fail() { print "FAIL perf: $1 ($log)"; printf "FAIL\tperf run\t%s\n" "$1 ($log)" >> $store.results.tsv; exit 1 }
@@ -170,9 +164,9 @@ measure() {
 if [[ ${1:-} == --check ]]; then
   export PERF_SEED=1 PERF_ARCHIVE=10000
   unset PERF_BUSY PERF_STATES PERF_SAMPLE
-  # The three runs side by side, a test copy each (/tmp/HQ-<run>-<name>.*): what each measures is its own (T-993).
+  # The two runs side by side, a test copy each (/tmp/HQ-<run>-<name>.*): what each measures is its own (T-993).
   typeset -a pids copies
-  for name in rest busy page; do
+  for name in rest busy; do
     (
       run=$run-$name
       store=/tmp/HQ-$run.store vault=/tmp/HQ-$run-vault log=/tmp/HQ-$run.log
@@ -180,8 +174,6 @@ if [[ ${1:-} == --check ]]; then
       case $name in
         rest) measure 15 10;;
         busy) PERF_BUSY=10 measure 15 10;;
-        # A session's tool calls (PERF_OPEN=@page): they redraw no page, toolbar or row (T-891).
-        page) PERF_OPEN=@page:updates:all measure 8 16;;
       esac
     ) &
     pids+=($!)
@@ -212,7 +204,7 @@ if [[ ${1:-} == --check ]]; then
         print verdict "\t" what "\t" detail >> results
       }
       printf "%s\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f\n", row, value["rest", "cpu"], value["rest", "memory"], value["rest", "peak"], value["rest", "gpu"], value["busy", "cpu"] >> history
-    }' /tmp/HQ-$run-{rest,busy,page}.store.results.tsv(N) /dev/null
+    }' /tmp/HQ-$run-{rest,busy}.store.results.tsv(N) /dev/null
   [[ -n ${HQ_RESULTS:-} ]] && cp $results $HQ_RESULTS
   print "history: $perf_history"
   results_verdict PERF $results

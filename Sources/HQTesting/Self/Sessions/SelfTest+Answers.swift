@@ -244,13 +244,18 @@ extension SelfTest {
         let other = Waiter(request(otherID, "Bash", #"{"command":"ls"}"#))
         let otherSent = await held(model, otherID).map { model.answer($0.id, with: .allow) } ?? false
         let quick = await other.exit(within: 3)
+        // In order: it exits while the first hook still waits, which only Stop below ends.
+        let firstWaited = waiter.process.isRunning
         check("another session's request goes through while one waits: held at once, answered on its own (T-976)",
-              otherSent && quick.exited && quick.printed.contains("allow") && quick.after < 1 && model.prompt(of: id) != nil,
-              String(format: "%.2f s", quick.after))
+              otherSent && quick.exited && quick.printed.contains("allow") && firstWaited && model.prompt(of: id) != nil,
+              String(format: "%.2f s", quick.after) + ", the first still waiting: \(firstWaited)")
         _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"\#(otherID)","cwd":"/tmp","reason":"other"}"#])
-        let unread = await Waiter(request(otherID.replacingOccurrences(of: "ff", with: "fe"), "AskUserQuestion", #"{"questions":[]}"#)).exit(within: 3)
+        let unreadID = otherID.replacingOccurrences(of: "ff", with: "fe")
+        let unread = await Waiter(request(unreadID, "AskUserQuestion", #"{"questions":[]}"#)).exit(within: 3)
+        // In order: before its session ends, while the first hook still waits, and never held.
+        let unreadFirst = waiter.process.isRunning && model.prompt(of: unreadID) == nil
         check("a request HQ doesn't hold (a question it can't read) exits at once, printing nothing (T-976)",
-              unread.exited && unread.printed.isEmpty && unread.after < 1, String(format: "%.2f s", unread.after))
+              unread.exited && unread.printed.isEmpty && unreadFirst, String(format: "%.2f s", unread.after) + ", before the others: \(unreadFirst)")
         _ = agent("hook", ["event": #"{"hook_event_name":"SessionEnd","session_id":"a115e000-0000-4000-8000-0000000000fe","cwd":"/tmp","reason":"other"}"#])
         _ = agent("hook", ["event": #"{"hook_event_name":"Stop","session_id":"\#(id)","cwd":"/tmp"}"#])
         let stopped = await waiter.exit(within: 3)
