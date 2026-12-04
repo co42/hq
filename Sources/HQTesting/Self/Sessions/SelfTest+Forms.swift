@@ -72,10 +72,9 @@ extension SelfTest {
         check("Closed Sessions keeps a team closed together under the one that started it, the latest to close first",
               team?.rows.map(\.session.id) == [helper, worker] && team?.rows.allSatisfy { $0.depth == 1 } == true
               && !groups.contains { [worker, helper].contains($0.id) }, groups.map { "\($0.head.name): \($0.rows.map(\.session.name))" }.joined(separator: "; "))
-        if var item = model.session(lead) {
+        model.edit(session: lead) { item in
             item.closedAt = nil
             item.status = SessionStatus(state: .idle, since: .now)
-            model.put(item)
         }
         team = model.closedGroups.first { $0.id == lead }
         check("an open session heads its closed ones too", team?.head.isRunning == true && team?.rows.count == 2, "\(String(describing: team?.rows.map(\.session.name)))")

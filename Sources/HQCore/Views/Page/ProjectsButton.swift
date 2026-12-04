@@ -154,11 +154,11 @@ struct ProjectsPicker: View {
                 case .project(let row):
                     (row.shown ? KitIcon.checked : KitIcon.unchecked).image
                         .foregroundStyle(row.shown ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                    LabelDot(color: row.isDefault ? .gray : model.labelColor(.project, row.name))
+                    LabelDot(color: model.projectColor(row))
                     Text(row.name).kitType(.title).lineLimit(1).truncationMode(.tail)
                     // A hidden project says what waits there, and only there (T-863, Co).
                     if row.waiting > 0 {
-                        Text("\(row.waiting) need\(row.waiting == 1 ? "s" : "") you").kitType(.meta).foregroundStyle(Ink.needsYouText).fixedSize()
+                        Text(row.waitingWords).kitType(.meta).foregroundStyle(Ink.needsYouText).fixedSize()
                     }
                 case .settings:
                     Text("Projects…").kitType(.title)
@@ -215,19 +215,15 @@ struct ProjectsMenuItems: View {
             Label {
                 Text(row.name)
                 // A hidden project says what waits there, and only there (T-863, Co).
-                if row.waiting > 0 { Text("\(row.waiting) need\(row.waiting == 1 ? "s" : "") you") }
+                if row.waiting > 0 { Text(row.waitingWords) }
             } icon: {
-                Image(nsImage: LabelColor.menuDot(row.isDefault ? .gray : model.labelColor(.project, row.name)))
+                Image(nsImage: LabelColor.menuDot(model.projectColor(row)))
             }
         }
         .modifierKeyAlternate(.option) {
             Button("Show Only \(row.name)") { model.showOnlyProject(row.key) }
         }
     }
-}
-
-extension AppModel.ProjectRow {
-    var isDefault: Bool { key == ProjectFilter.defaultKey }
 }
 
 extension LabelColor {

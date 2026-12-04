@@ -51,7 +51,7 @@ struct SettingsView: View {
                     .tag(tab)
             }
         }
-        .noInitialFocus()
+        .hqWindow()
         .controlSize(Zoom.controlSize(zoom))
         .id(zoom)
     }

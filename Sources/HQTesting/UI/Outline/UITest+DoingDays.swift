@@ -17,11 +17,9 @@ extension UITest {
         for id in [story.id, sub.id, line.id] { model.changeTask(id, "Seed") { $0.doing = threeDays } }
         for url in ["https://example.com/a-first-page", "https://example.com/a-second-page"] { model.link(.web(url), to: line.id) }
         await endUndoGroup(model)
-        await ui.settle(0.5)
         func age(_ id: Int) -> NSTextField? { cell(ui, id)?.age }
         func shown(_ id: Int) -> String? { age(id).flatMap { $0.isHidden || $0.window == nil ? nil : $0.stringValue } }
         let since = "Doing since " + threeDays.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        await ui.until { shown(story.id) == "3d" && shown(line.id) == "3d" }
         for (id, name) in [(story.id, "a story's header"), (line.id, "a one-line card")] {
             await check("\(name) doing 3 days shows “3d”, its tooltip “Doing since” and its day", shown(id) == "3d" && age(id)?.toolTip == since,
                         "\(shown(id) ?? "hidden") / \(age(id)?.toolTip ?? "no tooltip")")
@@ -76,24 +74,20 @@ extension UITest {
 
         // Midnight: the count rolls over with HQ's clock.
         model.tick(Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
-        await ui.until { shown(line.id) == "4d" && shown(fresh.id) == "1d" }
         await check("at midnight it counts one more, and a task started today shows “1d”", shown(line.id) == "4d" && shown(fresh.id) == "1d",
                     "\(shown(line.id) ?? "hidden") / \(shown(fresh.id) ?? "hidden")")
         model.tick(.now)
 
         model.setStatus(line.id, .todo)
-        await ui.settle(0.3)
         await check("once it leaves doing, nothing", shown(line.id) == nil && model.task(line.id)?.doing == nil, shown(line.id) ?? "")
         model.deleteTasks([story.id, line.id, fresh.id])
         await endUndoGroup(model)
     }
 
-    /// The task's card, made if it's scrolled away.
+    /// The task's card, scrolled into view.
     private static func cell(_ ui: Driver, _ id: Int) -> TaskCell? {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return nil }
-        let row = outline.row(forItem: coordinator.node(.task(id)))
-        guard row >= 0 else { return nil }
-        ui.show(row: row, in: outline)
-        return outline.view(atColumn: 1, row: row, makeIfNecessary: true) as? TaskCell
+        guard let outline = ui.outline, ui.row(id) >= 0 else { return nil }
+        ui.show(row: ui.row(id), in: outline)
+        return ui.taskCell(id)
     }
 }

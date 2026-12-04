@@ -70,30 +70,27 @@ struct Driver {
     /// yet to run, which a capture doesn't see (T-993).
     static func holdStill(_ seconds: Double, drawn: Bool = false) async {
         let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        var last = Driver.stillness(drawn: drawn)
         var seen = Seen(drawn: drawn)
         var why: String?
         var still = 0
         while Date.now < deadline {
             try? await Task.sleep(for: .milliseconds(8))
-            let next = Driver.stillness(drawn: drawn)
-            if next == last, next != nil {
+            let now = Seen(drawn: drawn)
+            if let change = now.moving ?? now.change(from: seen) {
+                still = 0
+                why = change
+            } else {
                 still += 1
                 if still >= 3 { return }
-            } else {
-                still = 0
-                last = next
-                let now = Seen(drawn: drawn)
-                why = now.moving ?? now.change(from: seen) ?? why
-                seen = now
             }
+            seen = now
         }
         Driver.settledAtMost += 1
         Driver.settledAtMostSeconds += seconds
         print(String(format: "  settle at its limit, %.2f s: ", seconds) + (why ?? "nothing seen moving"))
     }
 
-    /// What `stillness` reads, layer by layer, to name what moved last when a settle hits its limit (T-993).
+    /// Every visible window and layer, where each is: a settle waits until it stays the same three frames, and names what moved last when it hits its limit (T-993).
     struct Seen {
         struct Place: Equatable {
             let position: CGPoint, size: CGSize, opacity: Float, hidden: Bool
@@ -178,48 +175,40 @@ struct Driver {
         return ["NSScrollPocket", "_NSTitlebarDecorationView"].contains(NSStringFromClass(Swift.type(of: view)))
     }
 
-    /// A print of every visible window's layers: nil while one runs a finite animation.
-    static func stillness(drawn: Bool = false) -> Int? {
-        var hasher = Hasher()
-        func walk(_ layer: CALayer) -> Bool {
-            if unwatched(layer, drawn: drawn) { return true }
-            if let keys = layer.animationKeys(), keys.contains(where: { layer.animation(forKey: $0).map { moving($0, on: layer, drawn: drawn) } ?? false }) {
-                return false
-            }
-            hasher.combine(layer.position.x)
-            hasher.combine(layer.position.y)
-            hasher.combine(layer.bounds.width)
-            hasher.combine(layer.bounds.height)
-            hasher.combine(layer.opacity)
-            hasher.combine(layer.isHidden)
-            for sublayer in layer.sublayers ?? [] where !walk(sublayer) { return false }
-            return true
+    /// The one wait for a condition: what `find` gives once it gives something, at most `seconds` (stretched by the
+    /// slowdown); with `stable`, once it gives the same twice in a row, as a sheet still sliding in moves what it finds (T-518).
+    static func poll<T>(within seconds: Double = 2, stable: ((T, T) -> Bool)? = nil, _ find: () async -> T?) async -> T? {
+        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
+        var last: T?
+        while true {
+            let value = await find()
+            if let value, stable.map({ same in last.map { same($0, value) } ?? false }) ?? true { return value }
+            if Date.now >= deadline { return value ?? last }
+            last = value
+            try? await Task.sleep(for: .milliseconds(16))
         }
-        for window in NSApp.windows where window.isVisible {
-            hasher.combine(window.windowNumber)
-            hasher.combine(window.frame.minX)
-            hasher.combine(window.frame.minY)
-            hasher.combine(window.frame.width)
-            hasher.combine(window.frame.height)
-            hasher.combine(window.alphaValue)
-            if let layer = (window.contentView?.superview ?? window.contentView)?.layer, !walk(layer) { return nil }
-        }
-        return hasher.finalize()
     }
 
     /// Waits until `done` holds, at most `seconds`.
     func until(_ seconds: Double = 2, _ done: () -> Bool) async {
-        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        while !done() && Date.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-        }
+        _ = await Driver.poll(within: seconds) { done() ? true : nil }
+    }
+
+    /// What `find` gives once it gives something, at most `seconds`: under load a control still being laid out (a card's
+    /// line that switched for its width) shows a moment later (T-993).
+    func found<T>(within seconds: Double = 2, _ find: () async -> T?) async -> T? {
+        await Driver.poll(within: seconds, find)
+    }
+
+    /// An anchor once it shows and stops moving: a sheet that just opened still slides in.
+    func steadyAnchor(_ name: String, within seconds: Double = 2) async -> NSPoint? {
+        await Driver.poll(within: seconds, stable: ==) { anchor(name) }
     }
 
     /// The middle of an anchored view, in its window's coordinates (the main window's or its sheet's).
     func anchor(_ name: String) -> NSPoint? {
         let probes = UITest.anchors[name, default: []].compactMap(\.view)
         guard let view = probes.last(where: { $0.window === window.attachedSheet && $0.window != nil }) ?? probes.last(where: { $0.window === window }) else {
-            if !Driver.polling { print("  (no anchor \(name))") }
             return nil
         }
         // Clear of the toolbar and the section bar that float over the page, as the page lays out after a scroll.
@@ -227,66 +216,6 @@ struct Driver {
         (view.window ?? window).layoutIfNeeded()
         let frame = view.convert(view.bounds, to: nil)
         return NSPoint(x: frame.midX, y: frame.midY)
-    }
-
-    /// An anchor once it stops moving: a sheet that just opened still slides in.
-    func steadyAnchor(_ name: String, within seconds: Double = 2) async -> NSPoint? {
-        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        var last: NSPoint?
-        while Date.now < deadline {
-            Driver.polling = true
-            let next = anchor(name)
-            Driver.polling = false
-            if let next, next == last { return next }
-            last = next
-            try? await Task.sleep(for: .milliseconds(16))
-        }
-        return anchor(name)
-    }
-
-    /// What `find` gives once it gives something, at most `seconds`: under load a control still being laid out (a card's
-    /// line that switched for its width) shows a moment later (T-993).
-    func found<T>(within seconds: Double = 2, _ find: () -> T?) async -> T? {
-        let deadline = Date.now.addingTimeInterval(seconds * Driver.slowdown)
-        while Date.now < deadline {
-            Driver.polling = true
-            let value = find()
-            Driver.polling = false
-            if let value { return value }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        return find()
-    }
-
-    /// True while a wait asks for an anchor that may not be there yet.
-    static var polling = false
-
-    /// Where a click aims once it holds still, at most 1 s: a sheet still sliding in, or a layout still settling under load,
-    /// moves what it aims at between the reading and the press (T-518).
-    func steady(_ first: NSPoint, _ point: () async -> NSPoint?) async -> NSPoint {
-        var last = first
-        let deadline = Date.now.addingTimeInterval(Driver.slowdown)
-        while Date.now < deadline {
-            try? await Task.sleep(for: .milliseconds(16))
-            Driver.polling = true
-            let next = await point()
-            Driver.polling = false
-            guard let next, next != last else { return last }
-            last = next
-        }
-        return last
-    }
-
-    /// What `point` gives once it gives something, at most 2 s: a view that just appeared, a sheet still opening.
-    func appearing(_ point: () async -> NSPoint?) async -> NSPoint? {
-        let deadline = Date.now.addingTimeInterval(2 * Driver.slowdown)
-        while true {
-            Driver.polling = true
-            let found = await point()
-            Driver.polling = false
-            if found != nil || Date.now >= deadline { return found }
-            try? await Task.sleep(for: .milliseconds(16))
-        }
     }
 
     /// An anchored view's frame in its window.
@@ -382,8 +311,10 @@ struct Driver {
     /// The mouse-up waits in the queue while the window handles the mouse-down, as AppKit's
     /// tracking loops (tables, outlines) expect.
     func click(_ point: @autoclosure () async -> NSPoint?, count: Int = 1, flags: NSEvent.ModifierFlags = [], inSheet: Bool = false, line: Int = #line, file: String = #fileID) async {
-        guard let found = await appearing(point) else { return UITest.record("a click at \(file):\(line) finds what it clicks", false, "no anchor or point") }
-        let point = await steady(found, point)
+        // Where it aims once that holds still: a sheet sliding in, or a layout settling under load, moves it (T-518).
+        guard let point = await Driver.poll(stable: ==, point) else {
+            return UITest.record("a click at \(file):\(line) finds what it clicks", false, "no anchor or point")
+        }
         let target = inSheet ? window.attachedSheet ?? window : window
         if UITest.verbose {
             let hit = hitView(point, in: target)

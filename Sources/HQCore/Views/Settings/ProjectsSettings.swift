@@ -74,7 +74,7 @@ private struct ProjectListRow: View {
         let use = model.projectCounts(row.key)
         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
             Circle()
-                .fill(row.isDefault ? LabelColor.gray.base : model.labelColor(.project, row.name).base)
+                .fill(model.projectColor(row).base)
                 .frame(width: Metric.labelDot, height: Metric.labelDot)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name)
@@ -238,5 +238,6 @@ private struct DeleteProjectSheet: View {
         }
         .padding(Space.xl)
         .frame(width: Metric.settingsWidth * 0.8)
+        .hqWindow()
     }
 }

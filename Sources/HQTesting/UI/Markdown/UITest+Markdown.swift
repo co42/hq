@@ -15,8 +15,7 @@ extension UITest {
             + "\n\n## The retry path\n\n```mermaid\ngraph LR\n  a[Upload part] -->|503| b{Budget left?}\n  b -->|yes| a\n  b -->|no| c[Return the error]\n```\n"
         guard let file = model.addFile(title: "Wide blocks", body: body) else { return fail("a note with a wide table") }
         model.open(.file(file.id))
-        await ui.until(3) { tableView(ui) != nil }
-        guard let shown = tableView(ui) else {
+        guard let shown = await ui.found(within: 3, { ui.inSheet(MarkdownTableView.self) }) else {
             return fail("the note shows its table")
         }
         // In place: every row, its cut edge fading; Expand in its corner under the pointer (the switch stands in for it).
@@ -27,16 +26,15 @@ extension UITest {
         model.showBlockControls = true
         await ui.until(2) { ui.anchor("expand-block") != nil }
         await ui.settle(0.4)
-        await check("Expand in its corner doesn't scroll the table", (tableView(ui)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1) == 0,
-                    "x \(tableView(ui)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1), responder \(String(describing: ui.window.attachedSheet?.firstResponder))")
+        await check("Expand in its corner doesn't scroll the table", (ui.inSheet(MarkdownTableView.self)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1) == 0,
+                    "x \(ui.inSheet(MarkdownTableView.self)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1), responder \(String(describing: ui.window.attachedSheet?.firstResponder))")
         await ui.click(ui.anchor("expand-block"), inSheet: true)
-        await ui.until(3) { expandedTable(ui) != nil }
-        await check("a click on Expand opens the whole table over the note", expandedTable(ui) != nil && model.modalStack == [.file(file.id)],
-                    "\(String(describing: model.modal))")
-        await sheetKey(ui, "\u{1b}", code: 53)
+        await check("a click on Expand opens the whole table over the note", ui.inSheet(ExpandedTableView.self) != nil && model.modalStack == [.file(file.id)],
+                    "\(String(describing: model.modal))", within: 3)
+        await sheetKey(ui, .escape)
         model.showBlockControls = false
-        await ui.until(3) { tableView(ui) != nil && model.modal == .file(file.id) }
-        guard let table = tableView(ui), let page = pageScroll(ui) else { return fail("back, the note shows its table") }
+        await ui.until(3) { ui.inSheet(MarkdownTableView.self) != nil && model.modal == .file(file.id) }
+        guard let table = ui.inSheet(MarkdownTableView.self), let page = pageScroll(ui) else { return fail("back, the note shows its table") }
         // Scrolled halfway down, then the table expanded from its menu.
         let reach = (page.documentView?.frame.height ?? 0) - page.contentView.bounds.height
         page.contentView.scroll(to: NSPoint(x: 0, y: (reach / 2).rounded()))
@@ -48,8 +46,7 @@ extension UITest {
         }
         await check("a table's menu: Expand, Copy Table", menu.items.map(\.title) == ["Expand", "Copy Table"], menu.items.map(\.title).joined(separator: ", "))
         menu.performActionForItem(at: menu.index(of: expand))
-        await ui.until(3) { expandedTable(ui) != nil }
-        guard let expanded = expandedTable(ui) else { return fail("Expand shows the whole table in the sheet", "\(String(describing: model.modal))") }
+        guard let expanded = await ui.found(within: 3, { ui.inSheet(ExpandedTableView.self) }) else { return fail("Expand shows the whole table in the sheet", "\(String(describing: model.modal))") }
         let titled: Bool = if case .block(let block) = model.modal { block.title == "Errors by region" } else { false }
         await check("Expand shows the whole table in the sheet, named by its heading, Back to the note under it",
                     titled && model.modalStack == [.file(file.id)] && expanded.numberOfRows == 40 && ui.anchor("expanded-rows") != nil,
@@ -70,16 +67,14 @@ extension UITest {
         expanded.selectRowIndexes(IndexSet([0, 1]), byExtendingSelection: false)
         expanded.copy(nil)
         await check("Copy gives the selected rows as tab-separated lines", Pasteboard.text == "region-40\t7\tfine\nregion-39\t14\tfine", Pasteboard.text ?? "-")
-        await sheetKey(ui, "\u{1b}", code: 53)
+        await sheetKey(ui, .escape)
         await check("Escape goes back to the note", model.modal == .file(file.id) && model.modalStack.isEmpty, "\(String(describing: model.modal))")
-        await ui.until(2) { pageScroll(ui).map { abs($0.contentView.bounds.origin.y - scrolled) <= 1 } == true }
         await check("scrolled where it was", scrolled > 0 && pageScroll(ui).map { abs($0.contentView.bounds.origin.y - scrolled) <= 1 } == true,
                     "\(pageScroll(ui)?.contentView.bounds.origin.y ?? -1) for \(scrolled)")
 
         // The diagram: fit, zoom by the keys, pan by a drag, back.
         model.expand(ExpandedBlock(heading: "The retry path", content: .diagram("graph LR\n  a[Upload part] -->|503| b{Budget left?}\n  b -->|yes| a\n  b -->|no| c[Return the error]")))
-        await ui.until(5) { diagramScroll(ui) != nil }
-        guard let diagram = diagramScroll(ui) else { return fail("Expand shows the diagram in the sheet") }
+        guard let diagram = await ui.found(within: 5, { diagramScroll(ui) }) else { return fail("Expand shows the diagram in the sheet") }
         await ui.settle(0.4)
         let fit = model.diagramZoom.scale
         let size = diagram.documentView?.frame.size ?? .zero
@@ -96,18 +91,16 @@ extension UITest {
         if let view = diagram.documentView, let down = ui.mouseDown(view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil), clicks: 1) {
             let before = diagram.contentView.bounds.origin
             view.mouseDown(with: down)
-            if let drag = NSEvent.mouseEvent(with: .leftMouseDragged, location: NSPoint(x: down.locationInWindow.x + 60, y: down.locationInWindow.y), modifierFlags: [],
-                                             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: down.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+            if let drag = ui.mouseEvent(.leftMouseDragged, at: NSPoint(x: down.locationInWindow.x + 60, y: down.locationInWindow.y)) {
                 view.mouseDragged(with: drag)
                 view.mouseUp(with: drag)
             }
             await check("a drag pans it", diagram.contentView.bounds.origin.x < before.x - 1, "\(before) → \(diagram.contentView.bounds.origin)")
         }
-        await sheetKey(ui, "\u{1b}", code: 53)
+        await sheetKey(ui, .escape)
         await check("Escape goes back to the note from the diagram too", model.modal == .file(file.id), "\(String(describing: model.modal))")
         // In the note, a diagram drawn at its size offers no Expand; a double-click on it expands it, where one on text edits.
-        await ui.until(5) { diagramView(ui) != nil }
-        if let shown = require("the diagram's view", diagramView(ui)) {
+        if let shown = await require("the diagram's view", within: 5, { ui.inSheet(DiagramImageView.self) }) {
             shown.scrollToVisible(shown.bounds)
             model.showBlockControls = true
             await ui.settle(0.4)
@@ -118,29 +111,27 @@ extension UITest {
             await ui.click(NSPoint(x: frame.midX, y: frame.midY), count: 2, inSheet: true)
             await check("a double-click on a diagram expands it, not the editor", model.diagramShown && model.editingFile == nil,
                         "\(String(describing: model.modal)), editing \(model.editingFile ?? "-")")
-            await sheetKey(ui, "\u{1b}", code: 53)
+            await sheetKey(ui, .escape)
         } else {
             fail("the note draws its diagram")
         }
 
         // Opened with Expand already showing, the table starts at its left edge.
-        model.closeModal()
-        await ui.settle(0.6)
+        await ui.closeModal()
         model.showBlockControls = true
         model.open(.file(file.id))
-        await ui.until(3) { tableView(ui) != nil }
+        await ui.until(3) { ui.inSheet(MarkdownTableView.self) != nil }
         await ui.settle(0.6)
-        await check("a note opens with its table at its left edge", (tableView(ui)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1) == 0,
-                    "x \(tableView(ui)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1), responder \(String(describing: ui.window.attachedSheet?.firstResponder))")
+        await check("a note opens with its table at its left edge", (ui.inSheet(MarkdownTableView.self)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1) == 0,
+                    "x \(ui.inSheet(MarkdownTableView.self)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1), responder \(String(describing: ui.window.attachedSheet?.firstResponder))")
         model.showBlockControls = false
-        model.closeModal()
-        await ui.settle(0.6)
+        await ui.closeModal()
         if let wide = require("a note with a wide table", model.addFile(title: "Errors by region", body: "One row per region, bucket and day.\n\n" + Snapshot.wideTable)) {
             model.open(.file(wide.id))
-            await ui.until(3) { tableView(ui) != nil }
+            await ui.until(3) { ui.inSheet(MarkdownTableView.self) != nil }
             await ui.settle(0.6)
-            await check("a note with a ten-column table opens with it at its left edge", (tableView(ui)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1) == 0,
-                        "x \(tableView(ui)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1), table \(tableView(ui)?.frame ?? .zero), responder \(String(describing: ui.window.attachedSheet?.firstResponder))")
+            await check("a note with a ten-column table opens with it at its left edge", (ui.inSheet(MarkdownTableView.self)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1) == 0,
+                        "x \(ui.inSheet(MarkdownTableView.self)?.enclosingScrollView?.contentView.bounds.origin.x ?? -1), table \(ui.inSheet(MarkdownTableView.self)?.frame ?? .zero), responder \(String(describing: ui.window.attachedSheet?.firstResponder))")
             model.closeModal()
             model.deleteFile(wide.id)
         }
@@ -150,8 +141,8 @@ extension UITest {
             await endUndoGroup(model)
             model.shownDescriptions.insert(task.id)
             await ui.settle(0.6)
-            if let outline = require("the outline", ui.find(TaskOutlineView.self)), let coordinator = require("the outline's coordinator", outline.coordinator) {
-                ui.show(row: outline.row(forItem: coordinator.node(.task(task.id))), in: outline)
+            if let outline = require("the outline", ui.outline), require("the outline's coordinator", outline.coordinator) != nil {
+                ui.show(row: ui.row(task.id), in: outline)
             }
             await ui.until(5) { ui.find(LinkHandView.self)?.handParts.isEmpty == false }
             if let hands = require("the link's hand view", ui.find(LinkHandView.self)), let part = require("a link part under the hand", hands.handParts.first) {
@@ -171,16 +162,15 @@ extension UITest {
             await endUndoGroup(model)
             model.shownDescriptions.insert(task.id)
             await ui.settle(0.6)
-            if let outline = require("the outline", ui.find(TaskOutlineView.self)), let coordinator = require("the outline's coordinator", outline.coordinator) {
-                ui.show(row: outline.row(forItem: coordinator.node(.task(task.id))), in: outline)
+            if let outline = require("the outline", ui.outline), require("the outline's coordinator", outline.coordinator) != nil {
+                ui.show(row: ui.row(task.id), in: outline)
             }
-            await ui.until(5) { ui.find(DiagramImageView.self) != nil }
-            if let shown = require("the drawn diagram", ui.find(DiagramImageView.self)) {
+            if let shown = await require("the drawn diagram", within: 5, { ui.find(DiagramImageView.self) }) {
                 shown.scrollToVisible(shown.bounds)
                 await ui.settle(0.4)
                 // A background run hands a click in the outline to the table itself: the two steps a real double-click takes.
                 let frame = shown.convert(shown.bounds, to: nil)
-                if let double = ui.mouseDown(NSPoint(x: frame.midX, y: frame.midY), clicks: 2), let coordinator = ui.find(TaskOutlineView.self)?.coordinator {
+                if let double = ui.mouseDown(NSPoint(x: frame.midX, y: frame.midY), clicks: 2), let coordinator = ui.outline?.coordinator {
                     let passed = coordinator.descriptionClick(double) != nil
                     shown.mouseDown(with: double)
                     await check("in the outline, a double-click on a diagram is left to it, and it opens the sheet on it, with no Back",
@@ -188,7 +178,7 @@ extension UITest {
                                 "passed \(passed), \(String(describing: model.modal)), editing \(String(describing: model.editingDescription))")
                 }
                 await ui.until(3) { diagramScroll(ui) != nil }
-                await sheetKey(ui, "\u{1b}", code: 53)
+                await sheetKey(ui, .escape)
                 await check("and Escape closes it", model.modal == nil)
             } else {
                 fail("a card's description draws its diagram")
@@ -198,23 +188,21 @@ extension UITest {
         }
 
         // A picture from the vault, `![[name.png]]`: drawn in the note, a double-click expands it (T-368 item 7).
-        model.closeModal()
-        await ui.settle(0.6)
+        await ui.closeModal()
         if let vault = model.vault?.root.deletingLastPathComponent(), let picture = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 200,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
             let png = picture.representation(using: .png, properties: [:]) {
             try? png.write(to: vault.appending(path: "uitest-picture.png"))
             if let note = require("a note with a picture", model.addFile(title: "With a picture", body: "Above.\n\n![[uitest-picture.png]]\n\nBelow.")) {
                 model.open(.file(note.id))
-                await ui.until(5) { diagramView(ui) != nil }
-                await check("a picture from the vault shows in the note, at its size", diagramView(ui).map { abs($0.frame.width - 200) < 1 } == true,
-                            "\(diagramView(ui)?.frame ?? .zero)")
-                if let shown = require("the picture's view", diagramView(ui)) {
+                await check("a picture from the vault shows in the note, at its size", ui.inSheet(DiagramImageView.self).map { abs($0.frame.width - 200) < 1 } == true,
+                            "\(ui.inSheet(DiagramImageView.self)?.frame ?? .zero)", within: 5)
+                if let shown = require("the picture's view", ui.inSheet(DiagramImageView.self)) {
                     let frame = shown.convert(shown.bounds, to: nil)
                     await ui.click(NSPoint(x: frame.midX, y: frame.midY), count: 2, inSheet: true)
                     let named: Bool = if case .block(let block) = model.modal { block.title == "Image" } else { false }
                     await check("a double-click on it expands it, zoomable as a diagram", named && model.diagramShown, "\(String(describing: model.modal))")
-                    await sheetKey(ui, "\u{1b}", code: 53)
+                    await sheetKey(ui, .escape)
                 }
                 model.closeModal()
                 model.deleteFile(note.id)
@@ -224,27 +212,13 @@ extension UITest {
         }
 
         // From the page, the sheet opens on the block and Escape closes it.
-        model.closeModal()
-        await ui.settle(0.6)
+        await ui.closeModal()
         model.expand(ExpandedBlock(heading: nil, content: .table(expanded.layout)))
-        await ui.until(3) { expandedTable(ui) != nil }
-        await check("from the page, the sheet opens on the block, with no Back", expandedTable(ui) != nil && model.modalStack.isEmpty && ui.anchor("modal-back") == nil)
-        await sheetKey(ui, "\u{1b}", code: 53)
+        await check("from the page, the sheet opens on the block, with no Back", ui.inSheet(ExpandedTableView.self) != nil && model.modalStack.isEmpty && ui.anchor("modal-back") == nil, within: 3)
+        await sheetKey(ui, .escape)
         await check("and Escape closes it", model.modal == nil)
         await ui.settle(0.6)
         model.deleteFile(file.id)
-    }
-
-    private static func tableView(_ ui: Driver) -> MarkdownTableView? {
-        ui.window.attachedSheet?.contentView.flatMap { ui.find(MarkdownTableView.self, in: $0) }
-    }
-
-    private static func diagramView(_ ui: Driver) -> DiagramImageView? {
-        ui.window.attachedSheet?.contentView.flatMap { ui.find(DiagramImageView.self, in: $0) }
-    }
-
-    private static func expandedTable(_ ui: Driver) -> ExpandedTableView? {
-        ui.window.attachedSheet?.contentView.flatMap { ui.find(ExpandedTableView.self, in: $0) }
     }
 
     /// The expanded diagram's scroll view: the one that magnifies.
@@ -263,14 +237,10 @@ extension UITest {
     }
 
     /// A key as the sheet gets it.
-    private static func sheetKey(_ ui: Driver, _ characters: String, code: UInt16) async {
+    private static func sheetKey(_ ui: Driver, _ key: Driver.Key) async {
         guard let sheet = ui.window.attachedSheet else { return }
-        for type in [NSEvent.EventType.keyDown, .keyUp] {
-            if let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                            windowNumber: sheet.windowNumber, context: nil, characters: characters,
-                                            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) {
-                NSApp.sendEvent(event)
-            }
+        for up in [false, true] {
+            if let event = ui.keyEvent(key, up: up, in: sheet) { NSApp.sendEvent(event) }
         }
         await ui.settle(0.4)
     }

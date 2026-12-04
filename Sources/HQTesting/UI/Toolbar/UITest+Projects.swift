@@ -8,7 +8,6 @@ extension UITest {
     static func projectsButton(_ model: AppModel, _ ui: Driver) async {
         model.closeModal()
         model.projectFilter = .all
-        await ui.settle(0.5)
         func xs() -> [CGFloat] { ["new", "projects", "reminders"].map { ui.anchor($0)?.x ?? -1 } + [ui.anchor("waiting")?.x ?? .infinity] }
         await check("the toolbar reads New, Projects, Reminders, then who waits (T-920)",
                     !xs().contains(-1) && xs() == xs().sorted() && Set(xs()).count == 4, "\(xs())")
@@ -22,7 +21,7 @@ extension UITest {
             return menu
         }
         // The menus follow the model on SwiftUI's next update.
-        for _ in 0..<40 where !(menu()?.items.contains { $0.title == "HQ" } ?? false) { try? await Task.sleep(for: .milliseconds(50)) }
+        await ui.until(2) { menu()?.items.contains { $0.title == "HQ" } ?? false }
         let titles = menu()?.items.filter { !$0.isSeparatorItem && !$0.isAlternate }.map(\.title) ?? []
         await check("View › Projects lists Show All, every project, then Default", titles.first == "Show All" && titles.last == model.defaultProjectName
                     && model.projectRows.allSatisfy { titles.contains($0.name) }, "\(titles) mirror \(MenuState.shared.projectRows.map(\.name)) all \(menu()?.items.map(\.title) ?? [])")
@@ -37,13 +36,11 @@ extension UITest {
         if let menu = require("the Projects menu", menu()), let index = require("the project's item", menu.items.firstIndex(where: { $0.title == name && !$0.isAlternate })) {
             menu.performActionForItem(at: index)
         }
-        await ui.until(2) { model.projectFilter.isFiltering && hidden.allSatisfy { ui.anchor("card-face:\($0.id)") == nil } }
         await check("a project's item hides its cards; the others stay", model.projectFilter == .hiding([registry])
                     && hidden.allSatisfy { ui.anchor("card-face:\($0.id)") == nil } && kept.allSatisfy { ui.anchor("card-face:\($0.id)") != nil },
                     "\(name): \(model.projectFilter), \(hidden.count) hidden, \(kept.count) kept")
         await check("the menu unchecks it", menu()?.items.first { $0.title == name && !$0.isAlternate }?.state == .off)
         if let menu = require("the Projects menu", menu()), let index = require("its Show All item", menu.items.firstIndex(where: { $0.title == "Show All" })) { menu.performActionForItem(at: index) }
-        await ui.until(2) { hidden.allSatisfy { ui.anchor("card-face:\($0.id)") != nil } }
         await check("Show All brings them back", model.projectFilter == .all && hidden.allSatisfy { ui.anchor("card-face:\($0.id)") != nil })
         await projectsPopover(model, ui)
         await projectsGlass(model, ui)
@@ -57,7 +54,7 @@ extension UITest {
         await ui.until(2) { ui.anchor("new-task-title") != nil }
         (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText("In the shown project", replacementRange: NSRange(location: NSNotFound, length: 0))
         await ui.settle(0.3)
-        await ui.click(await ui.steadyAnchor("new-task-add"), inSheet: true)
+        await ui.click(ui.anchor("new-task-add"), inSheet: true)
         await ui.until(2) { model.modal == nil }
         let task = model.tasks.last { $0.title == "In the shown project" }
         await check("New Task… while HQ shows alone adds it in HQ", task?.project == "HQ", task?.project ?? "no task or project")
@@ -77,7 +74,6 @@ extension UITest {
         guard rows.count >= 3 else { return fail("the seed has three projects for the popover", "\(rows.map(\.name))") }
         func open() -> Bool { model.projectsOpen && ui.popoverWindow("projects-picker")?.isVisible == true }
         await ui.click(ui.anchor("projects"))
-        await ui.until(2) { open() }
         await check("a click on Projects opens its popover", open(), "open \(model.projectsOpen)")
         await check("no line is highlighted as it opens, so no Only shows", rows.allSatisfy { ui.popoverWindow("project-only:\($0.name)") == nil })
         // ↓ past Show All to the first project, Space; then a click on the next two lines.
@@ -102,17 +98,14 @@ extension UITest {
         _ = await ui.clickInPopover("projects-show-all")
         await check("Show All in the popover shows every project", model.projectFilter == .all && open(), "\(model.projectFilter)")
         await ui.key(.escape, inPopover: "projects-picker")
-        await ui.until(2) { !open() }
         await check("Escape closes it", !open() && !model.projectsOpen)
         await ui.click(ui.anchor("projects"))
         await ui.until(2) { open() }
         await ui.key(.return, inPopover: "projects-picker")
-        await ui.until(2) { !open() }
         await check("Return closes it", !open() && !model.projectsOpen)
         await ui.click(ui.anchor("projects"))
         await ui.until(2) { open() }
         await ui.click(ui.anchor("projects"))
-        await ui.settle(0.5)
         await check("a click on the button again closes it", !open() && !model.projectsOpen, "open \(model.projectsOpen)")
         model.projectsOpen = false
         model.projectFilter = .all
@@ -128,7 +121,7 @@ extension UITest {
         defer { model.projectLinks = links }
         // The system's glass an anchored item sits in (AppKit's platter view), in window points.
         func platter(_ name: String) -> NSView? {
-            var view = UITest.anchors[name]?.compactMap(\.view).last { $0.window === ui.window }
+            var view = ui.anchorView(name)
             while let current = view, !String(describing: type(of: current)).contains("ToolbarPlatter") { view = current.superview }
             return view
         }

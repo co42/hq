@@ -6,7 +6,7 @@ import HQKit
 extension UITest {
     /// A row's description toggle sits after its title, the hover actions don't repeat it; the grip and the dot keep apart.
     static func rowControls(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return fail("the outline is on the page") }
+        guard let outline = ui.outline, let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.folded = []
         model.search = ""
         guard let plain = model.addTask(status: .todo, title: "No description"),
@@ -14,13 +14,11 @@ extension UITest {
         await endUndoGroup(model)
         await ui.settle(0.5)
         func row(_ id: Int) async -> (row: OutlineRowView, cell: TaskCell, faces: FacesCell)? {
-            let index = outline.row(forItem: coordinator.node(.task(id)))
+            let index = ui.row(id)
             guard index >= 0 else { return nil }
             ui.show(row: index, in: outline)
             await ui.settle(0.2)
-            guard let row = outline.rowView(atRow: index, makeIfNecessary: false) as? OutlineRowView,
-                  let cell = outline.view(atColumn: 1, row: index, makeIfNecessary: false) as? TaskCell,
-                  let faces = outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? FacesCell else { return nil }
+            guard let row = ui.rowView(id), let cell = ui.taskCell(id, make: false), let faces = ui.facesCell(id, make: false) else { return nil }
             return (row, cell, faces)
         }
         guard let quiet = await row(plain.id), let full = await row(noted.id) else { return fail("the rows are on the page") }
@@ -43,14 +41,9 @@ extension UITest {
         model.toggleDescription(noted.id)
         await ui.settle(0.4)
         _ = await row(noted.id)
-        func described() -> TaskCell? {
-            let index = outline.row(forItem: coordinator.node(.task(noted.id)))
-            return index < 0 ? nil : outline.view(atColumn: 1, row: index, makeIfNecessary: false) as? TaskCell
-        }
-        await check("Show Description shows it in the card", model.descriptionShownInOutline(noted.id) && described()?.descriptionHost != nil)
+        await check("Show Description shows it in the card", model.descriptionShownInOutline(noted.id) && ui.taskCell(noted.id, make: false)?.descriptionHost != nil)
         model.toggleDescription(noted.id)
-        await ui.settle(0.4)
-        await check("and hides it", !model.descriptionShownInOutline(noted.id))
+        await check("and hides it", !model.descriptionShownInOutline(noted.id) && ui.taskCell(noted.id, make: false)?.descriptionHost == nil)
         // One face per row, the same open or folded: the task's own session, never a subtask's (T-346).
         let ranked = model.byImportance(model.gridSessions)
         if let top = ranked.first, let low = ranked.last, top.id != low.id, let sub = model.addSubtask(to: plain.id, title: "Under it") {
@@ -93,8 +86,7 @@ extension UITest {
         await check("rows hold still while a drag ends, the button up", outline.numberOfRows == rowsBefore && coordinator.dragged == [plain.id],
               "\(rowsBefore) → \(outline.numberOfRows) rows, dragged \(coordinator.dragged)")
         coordinator.dragEnded()
-        await ui.settle(0.6)
-        await check("and move once it ended", outline.numberOfRows > rowsBefore && added.map { outline.row(forItem: coordinator.node(.task($0.id))) >= 0 } == true)
+        await check("and move once it ended", outline.numberOfRows > rowsBefore && added.map { ui.row($0.id) >= 0 } == true)
         // A drag whose end never comes lets the rows go 3 s after the button is up.
         coordinator.dragBegan([plain.id])
         AppLog.expected.append("a drag of [\(plain.id)] never ended")
@@ -103,7 +95,7 @@ extension UITest {
             let held = !coordinator.dragged.isEmpty
             await ui.until(4) { coordinator.dragged.isEmpty }
             await check("a drag that never ends holds the rows 3 s, no more",
-                        held && coordinator.dragged.isEmpty && outline.row(forItem: coordinator.node(.task(late.id))) >= 0 && AppLog.expected.isEmpty)
+                        held && coordinator.dragged.isEmpty && ui.row(late.id) >= 0 && AppLog.expected.isEmpty)
             AppLog.expected = []
             model.deleteTasks([late.id])
         }
@@ -134,18 +126,13 @@ extension UITest {
         // Link… on a row: the link picker opens under it, in its own popover (T-298). The row is on screen, as when right-clicked.
         _ = await row(plain.id)
         model.showLinkPicker(plain.id)
-        await ui.settle(0.6)
-        func picker() -> NSView? { UITest.anchors["link-picker", default: []].compactMap(\.view).last { $0.window != nil && $0.window !== ui.window } }
-        await check("Link… on a task's row opens the link picker under it", picker() != nil && outline.selectedRowIndexes.count == 1,
-              "row \(outline.row(forItem: coordinator.node(.task(plain.id)))), \(UITest.anchors["link-picker", default: []].compactMap(\.view).count) pickers, selected \(outline.selectedRowIndexes.count), modal \(String(describing: model.modal))")
-        picker()?.window?.close()
+        await check("Link… on a task's row opens the link picker under it", ui.popoverWindow("link-picker") != nil && outline.selectedRowIndexes.count == 1,
+              "row \(ui.row(plain.id)), \(UITest.anchors["link-picker", default: []].compactMap(\.view).count) pickers, selected \(outline.selectedRowIndexes.count), modal \(String(describing: model.modal))")
+        ui.popoverWindow("link-picker")?.close()
         await ui.settle(0.3)
         // A reminder that links the task: its mark before the title, the title after it (T-311).
         let reminder = model.remind("Look at it again", at: .now.addingTimeInterval(3600), links: [ModalRoute.task(plain.id).selectionKey])
-        await ui.until(3) {
-            let index = outline.row(forItem: coordinator.node(.task(plain.id)))
-            return index >= 0 && (outline.view(atColumn: 1, row: index, makeIfNecessary: false) as? TaskCell)?.reminderMark.isHidden == false
-        }
+        await ui.until(3) { ui.taskCell(plain.id, make: false)?.reminderMark.isHidden == false }
         if let listed = await row(plain.id) {
             let mark = listed.cell.reminderMark
             // After the key, on the first line: before the title on a card, before the project on a story's header.

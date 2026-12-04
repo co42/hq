@@ -11,15 +11,13 @@ extension UITest {
         model.setTags(task.id, ["kept"])
         await endUndoGroup(model)
         func open() async {
-            if model.modal != .task(task.id) { model.open(.task(task.id)) }
-            await ui.until(2) { ui.window.attachedSheet != nil }
-            await ui.settle(0.6)
+            if model.modal != .task(task.id) { await ui.open(.task(task.id)) }
         }
         let state = { "modal \(String(describing: model.modal)) responder \(ui.sheetResponder)" }
 
         // The tag field: Escape drops what was typed.
         await open()
-        await ui.click(await ui.steadyAnchor("tag-adder"), inSheet: true)
+        await ui.click(ui.anchor("tag-adder"), inSheet: true)
         await ui.until(2) { ui.sheetIsTyping }
         (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText("dropped", replacementRange: NSRange(location: 0, length: 0))
         await ui.key(.escape)
@@ -44,7 +42,6 @@ extension UITest {
             await ui.until(2) { ui.sheetIsTyping }
             (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText("Kept Project", replacementRange: NSRange(location: 0, length: 0))
             await ui.key(.return)
-            await ui.settle(0.3)
             await check("Return in the new project's field sets it", model.task(task.id)?.project == "Kept Project" && model.escapeDrops == nil && model.namingProject == nil,
                         "project \(model.task(task.id)?.project ?? "none") \(state())")
             model.setProject(task.id, nil)
@@ -64,8 +61,7 @@ extension UITest {
 
         // A subtask's title: Escape keeps it and selects its row; again, unselects it; again, closes the window.
         await open()
-        guard let scoped = OutlineCoordinator.scoped(task.id), let sheet = ui.window.attachedSheet,
-              let inner = ui.find(TaskOutlineView.self, in: sheet.contentView) else { return fail("the window's subtasks") }
+        guard let scoped = OutlineCoordinator.scoped(task.id), let inner = ui.inSheet(TaskOutlineView.self) else { return fail("the window's subtasks") }
         func selected() -> [Int] { inner.selectedRowIndexes.compactMap { (inner.item(atRow: $0) as? OutlineNode)?.task } }
         scoped.beginEditing(sub.id)
         await ui.until(2) { ui.sheetIsTyping }
@@ -78,7 +74,6 @@ extension UITest {
         await check("Escape on a selected subtask unselects it, the window kept", model.modal == .task(task.id) && selected().isEmpty,
                     "\(selected()) \(state())")
         await ui.key(.escape)
-        await ui.until(2) { model.modal == nil }
         await check("Escape with nothing edited or selected closes the window", model.modal == nil, state())
     }
 }

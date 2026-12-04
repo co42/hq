@@ -7,7 +7,7 @@ extension UITest {
     static func performance(_ model: AppModel, _ ui: Driver) async {
         // A baseline: the small page scrolled the same way, before the large seed.
         var baseline: Stall.Result?
-        if let outline = ui.find(TaskOutlineView.self), let scroll = outline.enclosingScrollView {
+        if let outline = ui.outline, let scroll = outline.enclosingScrollView {
             let end = max((scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height, 0)
             let steps = Array(stride(from: 0, through: end, by: 160))
             baseline = await Stall.measure((steps + steps.reversed()).map { y in {
@@ -19,7 +19,7 @@ extension UITest {
         seedLarge(model)
         model.showBacklog = false
         await ui.settle(3)
-        guard let outline = ui.find(TaskOutlineView.self), let scroll = outline.enclosingScrollView else {
+        guard let outline = ui.outline, let scroll = outline.enclosingScrollView else {
             return fail("the outline with the large seed")
         }
         func scrollPage(to y: CGFloat) {
@@ -127,7 +127,6 @@ extension UITest {
         await ui.settle(0.5)
         let scrolls = await Stall.measure((down + down.reversed()).map { y in { scrollPage(to: y) } }, gap: 0.016)
         scrollPage(to: bottom)
-        await ui.settle(0.5)
         await check("rows scrolled into view are drawn, to the last one", visibleRowsDrawn()
               && outline.rowView(atRow: outline.numberOfRows - 1, makeIfNecessary: false) != nil, "\(outline.visibleRect)")
         // The lists' cards are layers under the rows, the GPU's to draw: a scroll redraws nothing for them (T-337).

@@ -6,16 +6,13 @@ extension UITest {
     /// The toolbar's Reminders (T-893): a click shows the popover, Due then Upcoming; no row is ever selected, a row edits in
     /// its place (T-918).
     static func reminders(_ model: AppModel, _ ui: Driver) async {
-        model.closeModal()
-        await ui.settle(0.5)
+        await ui.closeModal()
         let due = model.remind("Call noor about the quota", at: .now.addingTimeInterval(-60), links: ["task:13"])
         let later = model.remind("Write the Q1 plan", at: .now.addingTimeInterval(3 * 86_400))
         model.fireDue()
-        await ui.until(2) { model.counts.due > 0 }
         await check("the button counts what's due, orange while one is", ui.anchor("reminders") != nil
                     && model.dueReminders.contains { $0.id == due.id } && model.counts.due == model.dueReminders.count, model.remindersSummary)
         await ui.click(ui.anchor("reminders"))
-        await ui.until(2) { ui.popoverWindow("reminder:\(later.id.uuidString)") != nil }
         await check("a click shows the popover, what's due and what comes later", ui.popoverWindow("reminders-popover") != nil
                     && ui.popoverWindow("reminder:\(due.id.uuidString)") != nil && ui.popoverWindow("reminder:\(later.id.uuidString)") != nil)
         // T-917: the list scrolls edge to edge, its scroll bar at the popover's right edge.
@@ -35,7 +32,6 @@ extension UITest {
         }
         await editing(later, model, ui)
         model.remindersShown = false
-        await ui.until(2) { ui.popoverWindow("reminders-popover") == nil }
         await check("and the popover closes", ui.popoverWindow("reminders-popover") == nil)
         model.notices.removeAll { $0.id == due.id || $0.id == later.id }
     }
@@ -47,12 +43,10 @@ extension UITest {
         let done = "reminder-done:\(reminder.id.uuidString)"
         guard let at = ui.popoverPoint(row) else { return fail("the reminder's row in the popover") }
         guard await mouse.click(at: at.point, in: at.window) else { return }
-        await ui.until(1) { ui.popoverWindow(done) != nil }
         await check("a click on a reminder edits nothing, the popover stays, its actions show under the pointer",
                     model.reminderEditing == nil && ui.popoverWindow("reminders-popover") != nil && ui.popoverWindow(done) != nil,
                     "editing \(String(describing: model.reminderEditing))")
         guard await mouse.click(at: at.point, in: at.window, count: 2) else { return }
-        await ui.until(2) { (ui.popoverWindow("reminder-edit-text")?.firstResponder as? NSTextView) != nil }
         await check("a double-click edits it, the keys in its words", model.reminderEditing == reminder.id
                     && (ui.popoverWindow("reminder-edit-text")?.firstResponder as? NSTextView) != nil, "editing \(String(describing: model.reminderEditing))")
         await ui.key(.escape, inPopover: "reminder-edit-text")
@@ -62,7 +56,6 @@ extension UITest {
         await ui.until(1) { ui.popoverWindow(done) != nil }
         guard let button = ui.popoverPoint(done) else { return fail("Done shows under the pointer") }
         guard await mouse.click(at: button.point, in: button.window) else { return }
-        await ui.until(2) { model.notices.first { $0.id == reminder.id }?.readAt != nil }
         await check("Done completes it", model.notices.first { $0.id == reminder.id }?.readAt != nil && !model.dueReminders.contains { $0.id == reminder.id })
     }
 

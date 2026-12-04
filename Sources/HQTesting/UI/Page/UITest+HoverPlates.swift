@@ -137,7 +137,7 @@ extension UITest {
 
     /// A story with every control a card can have, on the page, and the kinds to point at.
     private static func platePage(_ model: AppModel, _ ui: Driver) async -> PlatePage? {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else {
+        guard let outline = ui.outline else {
             fail("the outline is on the page")
             return nil
         }
@@ -158,12 +158,9 @@ extension UITest {
 
         // The story's views, its row in view, looked up by its id each time.
         func views() -> StoryViews? {
-            let index = outline.row(forItem: coordinator.node(.task(story.id)))
-            guard index >= 0 else { return nil }
-            ui.show(row: index, in: outline)
-            guard let row = outline.rowView(atRow: index, makeIfNecessary: false) as? OutlineRowView,
-                  let cell = outline.view(atColumn: 1, row: index, makeIfNecessary: false) as? TaskCell,
-                  let faces = outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? FacesCell else { return nil }
+            ui.show(row: ui.row(story.id, in: outline), in: outline)
+            guard let row = ui.rowView(story.id, in: outline), let cell = ui.taskCell(story.id, in: outline, make: false),
+                  let faces = ui.facesCell(story.id, in: outline, make: false) else { return nil }
             return StoryViews(row: row, cell: cell, faces: faces)
         }
         guard await require("the story's card on the page", within: 1, views) != nil else { return nil }

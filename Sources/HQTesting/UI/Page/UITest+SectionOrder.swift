@@ -8,7 +8,6 @@ extension UITest {
     static func sectionOrder(_ model: AppModel, _ ui: Driver) async {
         let order: [PageSection] = [.files, .tasks, .sessions, .pullRequests]
         model.sectionOrder = order
-        await ui.settle(0.3)
         /// The sections top to bottom as the page lays them out, and left to right in the section bar.
         func page() -> [PageSection] {
             PageSection.allCases.compactMap { section in ui.anchorFrame("page-section:\(section.rawValue)").map { (section, $0.maxY) } }
@@ -18,14 +17,14 @@ extension UITest {
             PageSection.allCases.compactMap { section in ui.anchorFrame("bar:\(section.rawValue)").map { (section, $0.minX) } }
                 .sorted { $0.1 < $1.1 }.map(\.0)
         }
-        await ui.until(2) { page() == order }
         await check("the page lays its sections out in the order set", page() == order, "\(page())")
         await check("the section bar follows it", !model.wideWindow || bar() == order, "\(bar())")
         let toggles = Set(PageSection.allCases.flatMap { ["Hide \($0.title)", "Show \($0.title)"] })
-        for menu in (NSApp.mainMenu?.items ?? []).compactMap(\.submenu) { menu.delegate?.menuNeedsUpdate?(menu); menu.update() }
-        let items: [NSMenuItem] = (NSApp.mainMenu?.items ?? []).flatMap { $0.submenu?.items ?? [] }
-        let menu = items.map(\.title).filter(toggles.contains)
-        await check("View's Show and Hide follow it", menu == order.map { "Hide \($0.title)" }, "\(menu)")
+        func menu() -> [String] {
+            for menu in (NSApp.mainMenu?.items ?? []).compactMap(\.submenu) { menu.delegate?.menuNeedsUpdate?(menu); menu.update() }
+            return (NSApp.mainMenu?.items ?? []).flatMap { $0.submenu?.items ?? [] }.map(\.title).filter(toggles.contains)
+        }
+        await check("View's Show and Hide follow it", menu() == order.map { "Hide \($0.title)" }, "\(menu())")
 
         // Settings › Appearance's list, hosted as Settings hosts it: in the order set, a dragged section dropped on its rows.
         let host = NSHostingView(rootView: Form { AppearanceSettings() }.formStyle(.grouped).environment(model).frame(width: Metric.settingsWidth, height: 900))
@@ -44,7 +43,6 @@ extension UITest {
         let takers = rows.filter { row in let frame = row.convert(row.bounds, to: nil); return drops.contains { $0.contains(NSPoint(x: frame.midX, y: frame.midY)) } }
         await check("each of its rows takes a dragged section", rows.count == order.count && takers.count == rows.count, "\(takers.count) of \(rows.count) rows, \(drops.count) drop views")
         model.dropSection(.files, onto: .pullRequests)
-        await ui.until(2) { page() == [.tasks, .sessions, .pullRequests, .files] }
         await check("a section moved in Settings moves on the page", page() == [.tasks, .sessions, .pullRequests, .files], "\(page())")
     }
 }

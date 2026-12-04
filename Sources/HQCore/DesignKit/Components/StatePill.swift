@@ -5,7 +5,36 @@ import SwiftUI
 /// Where a PR stands, as a colored capsule at its row's end (DESIGN.md §6, T-868): orange while it waits for the user,
 /// red for what to fix, green when approved, quiet otherwise.
 struct StatePill: View {
-    enum Tone { case needsYou, failed, done, quiet }
+    /// The tones every state capsule takes, a session's too.
+    enum Tone {
+        case needsYou, failed, done, motion, quiet
+        /// A new session's: its words in the primary color on the quiet fill.
+        case plain
+
+        var text: AnyShapeStyle {
+            switch self {
+            case .needsYou: AnyShapeStyle(Ink.needsYouText)
+            case .failed: AnyShapeStyle(Ink.failedText)
+            case .done: AnyShapeStyle(Ink.doneText)
+            case .motion: AnyShapeStyle(Ink.motion.text)
+            case .quiet: AnyShapeStyle(.secondary)
+            case .plain: AnyShapeStyle(.primary)
+            }
+        }
+
+        var fill: AnyShapeStyle {
+            switch self {
+            case .needsYou: AnyShapeStyle(Ink.needsYouFill)
+            case .failed: AnyShapeStyle(Ink.failedFill)
+            case .done: AnyShapeStyle(Ink.doneFill)
+            case .motion: AnyShapeStyle(Ink.motion.fill)
+            case .quiet, .plain: AnyShapeStyle(Ink.chipFill)
+            }
+        }
+
+        /// Quiet or plain: the capsule's fill alone says nothing.
+        var isNeutral: Bool { self == .quiet || self == .plain }
+    }
 
     let text: String
     let tone: Tone
@@ -19,31 +48,14 @@ struct StatePill: View {
                 seal.icon.image(Metric.iconMark).foregroundStyle(Color(nsColor: seal.color)).uiTestAnchor(sealAnchor)
             }
             Text(text)
-                .fontWeight(tone == .quiet ? .regular : .semibold)
-                .foregroundStyle(foreground)
+                .fontWeight(tone.isNeutral ? .regular : .semibold)
+                .foregroundStyle(tone.text)
                 .lineLimit(1)
         }
         .kitType(.secondary)
         .padding(.horizontal, Space.sm)
         .frame(height: Metric.chipHeight + 2)
-        .background(fill, in: Capsule())
+        .background(tone.fill, in: Capsule())
     }
 
-    private var foreground: AnyShapeStyle {
-        switch tone {
-        case .needsYou: AnyShapeStyle(Ink.needsYouText)
-        case .failed: AnyShapeStyle(Ink.failedText)
-        case .done: AnyShapeStyle(Ink.doneText)
-        case .quiet: AnyShapeStyle(.secondary)
-        }
-    }
-
-    private var fill: AnyShapeStyle {
-        switch tone {
-        case .needsYou: AnyShapeStyle(Ink.needsYouFill)
-        case .failed: AnyShapeStyle(Ink.failedFill)
-        case .done: AnyShapeStyle(Ink.doneFill)
-        case .quiet: AnyShapeStyle(Ink.chipFill)
-        }
-    }
 }

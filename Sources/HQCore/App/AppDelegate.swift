@@ -23,7 +23,7 @@ struct HQApp: App {
             .environment(delegate.model)
             .overlay { if GridOverlay.enabled { GridOverlay() } }
             .frame(minWidth: Metric.windowMin.width, minHeight: Metric.windowMin.height)
-            .noInitialFocus()
+            .hqWindow()
             .background(WindowAccessor { delegate.adopt($0) })
         }
         .defaultWindowPlacement { _, context in
