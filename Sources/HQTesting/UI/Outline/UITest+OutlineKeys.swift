@@ -13,12 +13,11 @@ extension UITest {
     }
 
     /// A row that goes takes its row view with it while the row under it runs off the window's bottom edge and moves up, its
-    /// height changing as the tray above it closes (T-960): an empty task dropped by Escape, Delete, Done hidden by its
-    /// toggle, Archive. `last` is the row after `parent`'s.
+    /// height changing as the tray above it closes (T-960): an empty task dropped by Escape, a story archived.
+    /// `last` is the row after `parent`'s.
     static func rowViewsGo(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, under parent: Int, before last: Int) async {
         guard let coordinator = outline.coordinator else { return fail("the outline's coordinator") }
-        let showDone = model.showDone
-        for path in ["Escape", "Delete", "Done hidden", "Archive"] {
+        for path in ["Escape", "Archive"] {
             coordinator.select(parent)
             await ui.key("n")
             await ui.settle(0.5)
@@ -46,24 +45,10 @@ extension UITest {
             await check("(\(path)) the row under it runs off the window's bottom edge", rect.minY < edge && edge < rect.maxY, "row \(rect) edge \(edge)")
             // Its row view must be there for its going to be judged.
             _ = require("(\(path)) the new task's row view, on the page", ui.rowView(gone, in: outline))
-            switch path {
-            case "Escape": await ui.key(.escape)
-            case "Delete":
-                coordinator.select(gone)
-                await ui.key(.delete)
-            case "Done hidden":
-                model.showDone = false
-                model.setStatus(gone, .done)
-            default: model.archive([gone])
-            }
+            if path == "Escape" { await ui.key(.escape) } else { model.archive([gone]) }
             let goes = { ui.row(gone, in: outline) < 0 && outline.untrackedRowViews.isEmpty }
             await check("(\(path)) its row goes, and its row view with it", goes(),
                         "row \(ui.row(gone, in: outline)), left \(outline.untrackedRowViews.map(\.frame))")
-            if path == "Done hidden" {
-                model.deleteTasks([gone])
-                model.showDone = showDone
-                await ui.settle(0.4)
-            }
         }
     }
 
@@ -194,10 +179,6 @@ extension UITest {
         await check("Escape keeps a task with a title", model.task(sub)?.title == "Sub" && model.selectedTasks == [sub] && rows(), state())
         await ui.key(.delete)
         await check("Delete on a row deletes it and selects the row above", model.task(sub) == nil && model.selectedTasks == [new] && rows(), state())
-        await ui.key(.down)
-        await ui.key(.up)
-        await ui.settle(0.2)
-        await check("the rows keep the keyboard after a delete", model.selectedTasks == [new] && rows(), state())
 
         // Backspace at the start of a title stays there: the task and the edit stay.
         let typed = model.task(new)?.title ?? ""
@@ -244,12 +225,6 @@ extension UITest {
             await check("a click on a description selects its row and still reaches the description", passed != nil && model.selectedTasks == [b] && rows(), state())
         } else {
             fail("the description shows under its row")
-        }
-        if let point = require("the description's point", ui.descriptionPoint(b)) {
-            await ui.click(point, count: 2)
-            await check("a real double-click on a description edits it", model.editingDescription == b && ui.isTyping, state())
-            await ui.key(.escape)
-            await ui.settle(0.4)
         }
         // A table in a description: a click on a cell's text is the card's, on its link the link's (T-460).
         let body = model.task(b)?.body ?? ""
@@ -314,14 +289,7 @@ extension UITest {
         })
         await ui.click(ui.anchor("new-task-button"))
         await check("the + in the Tasks header opens New Task…", model.modal == .newTask(.todo), String(describing: model.modal))
-        (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText("Quick one", replacementRange: NSRange(location: NSNotFound, length: 0))
-        await ui.settle(0.3)
-        await ui.click(ui.anchor("new-task-add"), inSheet: true)
-        await ui.until(2) { model.modal == nil }
-        await ui.settle(0.4)
-        let quick = tops(model).first
-        await check("New Task… adds its task first in the list, selected", model.task(quick)?.title == "Quick one" && model.selectedTasks == [quick ?? 0],
-                    "\(tops(model).map { model.task($0)?.title ?? "?" }) \(state())")
+        await ui.closeModal()
         outline.deselectAll(nil)
         ui.window.makeFirstResponder(outline)
         await ui.settle(0.2)

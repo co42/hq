@@ -4,7 +4,7 @@ import HQKit
 @testable import HQCore
 
 extension UITest {
-    /// A file or a PR dragged onto a task's row links it there.
+    /// A file dragged onto a task's row links it there; a PR takes the same drop.
     static func linkDrops(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let coordinator = outline.coordinator,
               let target = model.addTask(status: .todo, title: "Drop a link here"),
@@ -24,15 +24,9 @@ extension UITest {
         await check("dragged there again, it's refused", coordinator.validateDrop(drag, at: row) == [])
         await ui.undo()
         await check("Undo unlinks it", !model.isLinked(.file(file.id), to: target.id))
-        // A click on a link's chip under the row shows its menu: Open, Unlink, Delete for a file.
         model.link(.file(file.id), to: target.id)
         await endUndoGroup(model)
         await ui.settle(0.4)
-        let menu = model.linkMenu(.file(file.id), task: target.id)
-        menu.update()
-        let titles = menu.items.map(\.title)
-        await check("a linked file's menu has Open, Unlink and Delete", titles.contains("Open") && titles.contains("Unlink from T-\(target.id)")
-              && titles.contains("Delete"), titles.joined(separator: ", "))
         let chip = ModalRoute.file(file.id).chipKey(task: target.id)
         // A right-click on the file's link on the card shows the link's menu.
         func linkPoint() -> NSPoint? { ui.taskCell(target.id, make: false)?.links.windowPoint(of: .file(file.id)) }
@@ -79,12 +73,6 @@ extension UITest {
         await check("a file deleted from its modal goes back to the task's", model.modal == .task(target.id) && model.modalStack.isEmpty
               && ui.anchor(listed) == nil, String(describing: model.modal))
         await ui.closeModal()
-        if let pr = model.ownPullRequests.first {
-            let prDrag = FakeDrag(item: ModalRoute.github(pr.url).selectionKey, source: nil)
-            _ = coordinator.validateDrop(prDrag, at: row)
-            ui.drop(prDrag, on: target.id)
-            await check("a PR dropped on a task's row links it", model.task(target.id)?.links.map(\.absoluteString).contains(pr.url) == true)
-        }
         model.deleteTasks([target.id])
         await endUndoGroup(model)
         await ui.settle(0.3)

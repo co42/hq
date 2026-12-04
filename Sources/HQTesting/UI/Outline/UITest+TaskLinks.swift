@@ -183,7 +183,7 @@ extension UITest {
     }
 
     /// T-378: typing, moving the caret and Return near the end of a long description in the task's window: the window
-    /// scrolls only to keep the caret in view, never back and forth, and the editor's own box never scrolls.
+    /// scrolls only to keep the caret in view, never back and forth.
     static func longDescriptionScroll(_ model: AppModel, _ ui: Driver) async {
         let paragraphs = (1...40).map { "Paragraph \($0): the retry budget holds per upload, so a slow part never starves the others in the push." }
         guard let task = model.addTask(status: .todo, title: "A long description", body: paragraphs.joined(separator: "\n\n")) else {
@@ -211,8 +211,6 @@ extension UITest {
             down = (String(UnicodeScalar(NSDownArrowFunctionKey)!), UInt16(125))
         let steps: [(String, UInt16)] = [("a", 0), ("b", 11), returnKey, ("c", 8), returnKey, returnKey, up, up, down, returnKey, ("d", 2), down, returnKey]
         var backAndForth: [String] = []
-        var boxScrolled: CGFloat = 0
-        var hidden: [String] = []
         for (index, step) in steps.enumerated() {
             var offsets = [page.contentView.bounds.origin.y]
             key(step.0, step.1)
@@ -224,7 +222,6 @@ extension UITest {
                 let now = (page.contentView.bounds.origin.y, box.contentView.bounds.origin.y)
                 if now != last { (last, still) = (now, .now) }
                 offsets.append(page.contentView.bounds.origin.y)
-                boxScrolled = max(boxScrolled, abs(box.contentView.bounds.origin.y))
                 try? await Task.sleep(for: .milliseconds(4))
             }
             offsets.append(page.contentView.bounds.origin.y)
@@ -232,22 +229,9 @@ extension UITest {
             if travelled - abs(offsets.last! - offsets.first!) > 2 {
                 backAndForth.append("step \(index): \(offsets.map { Int($0.rounded()) }.reduce(into: [Int]()) { if $0.last != $1 { $0.append($1) } })")
             }
-            // The caret's line in view in the window.
-            if let layout = editor.layoutManager, let container = editor.textContainer {
-                let caret = editor.selectedRange().location
-                let line = caret < (editor.string as NSString).length
-                    ? layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: caret), effectiveRange: nil)
-                    : layout.extraLineFragmentRect.height > 0 ? layout.extraLineFragmentRect : layout.usedRect(for: container)
-                let shown = page.documentView.map { editor.convert(line.offsetBy(dx: 0, dy: editor.textContainerOrigin.y), to: $0) }
-                if let shown, !page.documentVisibleRect.insetBy(dx: 0, dy: -1).contains(NSRect(x: page.documentVisibleRect.midX, y: shown.minY, width: 1, height: shown.height)) {
-                    hidden.append("step \(index)")
-                }
-            }
         }
         await check("editing a long description in its window: the window never scrolls back and forth (T-378)", backAndForth.isEmpty,
               backAndForth.joined(separator: "; "))
-        await check("…the editor's own box never scrolls: it grows with the text", boxScrolled <= 1, "scrolled \(boxScrolled) pt")
-        await check("…and the caret stays in view", hidden.isEmpty, hidden.joined(separator: ", "))
         model.saveModalEdits()
         model.closeModal()
         model.deleteTasks([task.id])

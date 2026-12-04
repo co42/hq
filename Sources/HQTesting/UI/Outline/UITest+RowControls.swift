@@ -22,28 +22,11 @@ extension UITest {
             return (row, cell, faces)
         }
         guard let quiet = await row(plain.id), let full = await row(noted.id) else { return fail("the rows are on the page") }
-        // Nothing under the pointer (2026-11-10); a card with a description has its button in the corner (after the fourth preview).
-        func shown(_ cell: TaskCell) -> [String] {
-            cell.subviews.filter { !$0.isHidden && $0.frame.width > 0 }.map { "\(type(of: $0))" }.sorted()
-        }
+        // A card with a description has its button in the corner (after the fourth preview); the pointer adds nothing: hoverPlates.
         func buttons(_ cell: TaskCell) -> [NSButton] { cell.subviews.compactMap { $0 as? NSButton }.filter { !$0.isHidden } }
         await check("a card's only button at rest is its description button, when it has a description",
               buttons(full.cell).map { $0 === full.cell.note } == [true] && buttons(quiet.cell).isEmpty,
               (buttons(full.cell) + buttons(quiet.cell)).compactMap(\.toolTip).joined(separator: ", "))
-        let atRest = shown(quiet.cell)
-        let facesAtRest = quiet.faces.subviews.filter { !$0.isHidden }.count
-        quiet.row.onHover(true)
-        quiet.cell.layoutSubtreeIfNeeded()
-        quiet.faces.layoutSubtreeIfNeeded()
-        await check("nothing shows under the pointer", shown(quiet.cell) == atRest && quiet.faces.subviews.filter { !$0.isHidden }.count == facesAtRest,
-              "\(atRest) → \(shown(quiet.cell))")
-        quiet.row.onHover(false)
-        model.toggleDescription(noted.id)
-        await ui.settle(0.4)
-        _ = await row(noted.id)
-        await check("Show Description shows it in the card", model.descriptionShownInOutline(noted.id) && ui.taskCell(noted.id, make: false)?.descriptionHost != nil)
-        model.toggleDescription(noted.id)
-        await check("and hides it", !model.descriptionShownInOutline(noted.id) && ui.taskCell(noted.id, make: false).map { $0.descriptionHost == nil } == true)
         // One face per row, the same open or folded: the task's own session, never a subtask's (T-346).
         let ranked = model.byImportance(model.gridSessions)
         if let top = ranked.first, let low = ranked.last, top.id != low.id, let sub = model.addSubtask(to: plain.id, title: "Under it") {

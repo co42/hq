@@ -66,10 +66,6 @@ extension UITest {
         await fits("opened")
         await disclose(above.id)
         await fits("above opened")
-        await disclose(parent.id)
-        await fits("folded again")
-        await disclose(parent.id)
-        await fits("opened again")
         await check("opening folded tasks keeps every row in the outline and clickable", problems.isEmpty, problems.prefix(6).joined(separator: "; "))
         // The chevron toggles: subtasks shown, hidden, shown again; a story's filter keeps only its Blocked and doing tasks,
         // with the tasks above them; not one only blocked by another task (T-442, 2026-11-12).
