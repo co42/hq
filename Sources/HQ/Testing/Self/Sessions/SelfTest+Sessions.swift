@@ -530,3 +530,21 @@ extension SelfTest {
         model.sessions.removeAll { $0.id == id }
     }
 }
+
+extension SelfTest {
+    /// A session that asked something while HQ was off: `hq hook` kept the event; HQ replays it at launch, with its time.
+    static func spoolChecks(_ model: AppModel) {
+        let id = "5eed0000-5b00-4000-8000-000000000001"
+        let asked = Date.now.addingTimeInterval(-3600)
+        let event = "{\"hook_event_name\":\"PreToolUse\",\"session_id\":\"\(id)\",\"cwd\":\"/tmp\",\"tool_name\":\"AskUserQuestion\","
+            + "\"tool_input\":{\"questions\":[{\"question\":\"Which bucket?\",\"options\":[{\"label\":\"A\"}]}]}}"
+        let url = Store.directory.appending(path: HookSpool.fileName)
+        try? HookSpool.line(.init(event: event, at: asked))?.write(to: url)
+        model.replayPendingHooks()
+        let item = model.session(id)
+        check("an event kept while HQ was off replays at launch, with its time", item?.status.needsYou == true
+              && item.map { abs($0.status.since.timeIntervalSince(asked)) < 1 } == true, "\(String(describing: item?.status))")
+        check("and the kept events are gone", !FileManager.default.fileExists(atPath: url.path))
+        model.sessions.removeAll { $0.id == id }
+    }
+}
