@@ -121,7 +121,7 @@ extension AppModel {
     // MARK: A start that doesn't report (T-507)
 
     /// Seconds a tab HQ opened has for its Claude to report.
-    static var startDeadline: TimeInterval = Store.isOverridden ? 600 : 30
+    static var startDeadline: TimeInterval = 30
 
     /// The tab HQ opened for a session (its tty, nil when Ghostty didn't say) and what started it there, typed once more
     /// at the deadline; nil once typed again.

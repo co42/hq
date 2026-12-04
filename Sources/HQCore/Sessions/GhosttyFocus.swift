@@ -57,7 +57,7 @@ extension AppModel {
     /// While Ghostty is in front, the terminal the user looks at, every few seconds: a done session on it is read (DESIGN.md §11).
     /// Only with the Automation grant, and only while a done session waits unread on a terminal.
     func watchGhosttyFocus() {
-        guard !Store.isOverridden, activationObserver == nil else { return }
+        guard world.watchesMac, activationObserver == nil else { return }
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication

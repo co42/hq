@@ -53,7 +53,7 @@ struct ArtifactReader: View {
             } actions: {
                 Button("Try Again") { model.artifactReloads += 1 }
                     .uiTestAnchor("page-try-again")
-                Button("Open in Browser") { NSWorkspace.shared.open(artifact.id) }
+                Button("Open in Browser") { model.world.open(artifact.id) }
             }
             .background(Ink.editor)
         case .loading, .shown, .signIn:
