@@ -14,13 +14,13 @@ public enum Animal: Int, Sendable, CaseIterable {
     case parrot, bat, crab, skunk, zebra, hippo, flamingo, toucan, ram, rhino
 
     /// Its main color: what has to stand out from the background.
-    public var main: RGB {
-        RGB(Self.mains[rawValue])
+    public var main: SRGB {
+        SRGB(hex: Self.mains[rawValue])
     }
 
     /// It reads on `background`: lighter or darker by 1.4:1, and a hue apart (CIELAB ΔE 24), so a green head never sits on green.
-    public func standsOut(on background: RGB) -> Bool {
-        main.contrast(background) >= FaceSpec.skinContrast && main.difference(background) >= FaceSpec.hueDifference
+    public func standsOut(on background: SRGB) -> Bool {
+        main.contrast(with: background) >= FaceSpec.skinContrast && main.difference(background) >= FaceSpec.hueDifference
     }
 
     public var name: String {
@@ -69,7 +69,7 @@ public struct AnimalFace: Sendable, Hashable {
         }
         if !animal.standsOut(on: FacePalette.backgrounds[background]) {
             let main = animal.main
-            background = FacePalette.backgrounds.indices.max { main.contrast(FacePalette.backgrounds[$0]) < main.contrast(FacePalette.backgrounds[$1]) } ?? 0
+            background = FacePalette.backgrounds.indices.max { main.contrast(with: FacePalette.backgrounds[$0]) < main.contrast(with: FacePalette.backgrounds[$1]) } ?? 0
         }
         propColor = Self.propColor(from: propColor, on: animal)
     }
@@ -81,6 +81,6 @@ public struct AnimalFace: Sendable, Hashable {
     public static func propColor(from start: Int, on animal: Animal) -> Int {
         let count = FacePalette.clothes.count
         return (0..<count).map { (start + $0) % count }
-            .first { FacePalette.clothes[$0].contrast(animal.main) >= FaceSpec.propContrast } ?? start
+            .first { FacePalette.clothes[$0].contrast(with: animal.main) >= FaceSpec.propContrast } ?? start
     }
 }

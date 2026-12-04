@@ -5,12 +5,12 @@ import Testing
 @Test func skinTonesComeInThreeEvenGroups() {
     let skins = FacePalette.skins
     #expect(skins.count == 9)
-    #expect(zip(skins, skins.dropFirst()).allSatisfy { $0.lightness > $1.lightness }, "light to deep")
+    #expect(zip(skins, skins.dropFirst()).allSatisfy { $0.lab.l > $1.lab.l }, "light to deep")
     for (index, skin) in skins.enumerated() {
         switch FacePalette.group(ofSkin: index) {
-        case .light: #expect(skin.lightness >= 75, "tone \(index + 1) is light")
-        case .medium: #expect((56..<74).contains(skin.lightness), "tone \(index + 1) is medium, not dark")
-        case .deep: #expect(skin.lightness < 46, "tone \(index + 1) is deep")
+        case .light: #expect(skin.lab.l >= 75, "tone \(index + 1) is light")
+        case .medium: #expect((56..<74).contains(skin.lab.l), "tone \(index + 1) is medium, not dark")
+        case .deep: #expect(skin.lab.l < 46, "tone \(index + 1) is deep")
         }
     }
     #expect(FacePalette.SkinGroup.allCases.allSatisfy { group in skins.indices.filter { FacePalette.group(ofSkin: $0) == group }.count == 3 })

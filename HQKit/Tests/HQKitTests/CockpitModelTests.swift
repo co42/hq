@@ -90,8 +90,8 @@ func titleTags(_ text: String, _ title: String, _ tags: [String]) {
     for index in 0..<10_000 {
         let face = FaceSpec(id: "session-\(index)")
         let skin = FacePalette.skins[face.skin]
-        #expect(skin.contrast(FacePalette.backgrounds[face.background]) >= FaceSpec.skinContrast)
-        #expect(skin.contrast(FacePalette.ink(on: face.skin)) >= FaceSpec.featureContrast)
+        #expect(skin.contrast(with: FacePalette.backgrounds[face.background]) >= FaceSpec.skinContrast)
+        #expect(skin.contrast(with: FacePalette.ink(on: face.skin)) >= FaceSpec.featureContrast)
         #expect(FaceSpec.fits(face.hair, under: face.headwear))
         if face.headwear != .none && face.headwear != .headband { #expect(!face.extras.contains(.headphones)) }
     }
