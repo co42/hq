@@ -222,7 +222,7 @@ extension Driver {
     /// The middle of a task's title, in window coordinates, scrolled into view.
     func titlePoint(_ id: Int) -> NSPoint? {
         guard let outline = find(TaskOutlineView.self), let coordinator = outline.coordinator else { return nil }
-        let row = outline.row(forItem: coordinator.node(.task(id)))
+        let row = coordinator.row(of: id)
         guard row >= 0, let cell = outline.view(atColumn: 1, row: row, makeIfNecessary: true) as? TaskCell else { return nil }
         cell.title.scrollToVisible(cell.title.bounds.insetBy(dx: 0, dy: -Driver.overlayClearance))
         window.layoutIfNeeded()
@@ -239,7 +239,7 @@ extension Driver {
     /// The left of a task's shown description, in window coordinates.
     func descriptionPoint(_ id: Int) -> NSPoint? {
         guard let outline = find(TaskOutlineView.self), let coordinator = outline.coordinator else { return nil }
-        let row = outline.row(forItem: coordinator.node(.task(id)))
+        let row = coordinator.row(of: id)
         guard row >= 0, let host = (outline.view(atColumn: 1, row: row, makeIfNecessary: true) as? TaskCell)?.descriptionHost else { return nil }
         host.scrollToVisible(host.bounds)
         let frame = host.convert(host.bounds, to: nil)
@@ -257,7 +257,7 @@ extension Driver {
     /// A task's row in an outline, the page's by default; -1 when it shows none.
     func row(_ id: Int, in table: TaskOutlineView? = nil) -> Int {
         guard let table = table ?? outline, let coordinator = table.coordinator else { return -1 }
-        return table.row(forItem: coordinator.node(.task(id)))
+        return coordinator.row(of: id)
     }
 
     /// A task's title cell, made when it's off screen unless `make` is false.
@@ -285,9 +285,9 @@ extension Driver {
 
     /// A drag dropped on an outline, the page's by default: on a task, or between rows under `parent` (nil: the top) at `index`.
     @discardableResult
-    func drop(_ drag: FakeDrag, on id: Int?, index: Int = NSOutlineViewDropOnItemIndex, in table: TaskOutlineView? = nil) -> Bool {
+    func drop(_ drag: FakeDrag, on id: Int?, index: Int = OutlineDrop.onto, in table: TaskOutlineView? = nil) -> Bool {
         guard let table = table ?? outline, let coordinator = table.coordinator else { return false }
-        return coordinator.outlineView(table, acceptDrop: drag, item: id.map { coordinator.node(.task($0)) }, childIndex: index)
+        return coordinator.acceptDrop(drag, at: OutlineDrop(parent: id.map { .task($0) }, index: index))
     }
 
     // MARK: The session grid

@@ -74,7 +74,7 @@ Legend: ✅ verified on this Mac or in source · 🔍 to check during the build.
   - `Sessions/`: hook events, Ghostty, starting, closing and restarting sessions, roles, answers;
   - `Notes/`: tasks, files, the vault, projects, the archive, notices, reminders;
   - `GitHub/`, `Slack/`, `Web/` (web views, Mermaid, find), `Agent/` (CLI and socket);
-  - `Views/<Area>/`: `Page` (`CockpitView`), `Outline` (`TaskOutline`, an `NSOutlineView`), `Sessions` (`SessionGrid`, an `NSCollectionView`), `Modal` (`ModalHost`, the sheet and its kinds), `Markdown`, `Settings`, `QuickOpen`, `Archive`, `Shared`;
+  - `Views/<Area>/`: `Page` (`CockpitView`), `Outline` (`TaskOutline`, a flat `NSTableView` whose rows and fold come from the model: `OutlineSnapshot`), `Sessions` (`SessionGrid`, an `NSCollectionView`), `Modal` (`ModalHost`, the sheet and its kinds), `Markdown`, `Settings`, `QuickOpen`, `Archive`, `Shared`;
   - `DesignKit/`: tokens and parts;
   - `Probes/`: where test runs meet the app: `TestRun`'s flags, `LaunchHooks` (filled by `TestHooks.install()` before the app starts), the UI test's anchors, `PerfCount`, the grid probes and the results file;
 - `Sources/HQTesting`: the self-test, the UI test, snapshots, seed data, perf runs and the galleries, by area.
@@ -235,7 +235,6 @@ The cockpit was built in one go from the T-46 plan (2026-11-04). Since then HQ g
 
 - `hq hook` latency with the app binary as CLI. Over ~30 ms → a Foundation-only `hq-hook` target.
 - Ghostty ids across a Ghostty restart; `focus` when Ghostty is on another Space.
-- Gap feedback in a view-based `NSOutlineView` inside SwiftUI's scroll view: `.gap` is on and every drop lands right in the UI test, but the parting rows and the drop highlight need a look with a real drag (synthetic drags don't draw).
 - GitHub's limits over a working day: a poll's few queries every 2 minutes and a change check every 30 s on screen (about 15 s of GitHub's 60 s a minute, 2026-12-01), beside the user's sessions' own `gh` calls.
 
 ## 10. Risks

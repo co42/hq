@@ -63,7 +63,7 @@ extension TaskOutlineView {
 
     /// ⌘C, Edit › Copy: the selected tasks' lines (T-358).
     @objc func copy(_ sender: Any?) {
-        let tasks = selectedRowIndexes.compactMap { (item(atRow: $0) as? OutlineNode)?.task }
+        let tasks = selectedRowIndexes.compactMap { coordinator?.task(atRow: $0) }
         coordinator?.model.copy(tasks.map { .task($0) })
     }
 
@@ -145,7 +145,7 @@ extension TaskOutlineView {
             cell.cacheDisplay(in: cell.bounds, to: rep)
             return (convert(cell.bounds, from: cell), rep)
         }
-        let id = (item(atRow: row) as? OutlineNode)?.task
+        let id = coordinator?.task(atRow: row)
         let radius = id.flatMap { coordinator?.isBig($0) } == true ? Radius.row + 4 : Radius.row
         let appearance = effectiveAppearance
         return NSImage(size: card.size, flipped: true) { bounds in

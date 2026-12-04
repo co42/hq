@@ -5,28 +5,12 @@ import SwiftUI
 extension OutlineCoordinator {
     // MARK: Data source
 
-    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-        snapshot.children(of: kind(item)).count
-    }
+    func numberOfRows(in tableView: NSTableView) -> Int { snapshot.rows.count }
 
-    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-        node(snapshot.children(of: kind(item))[index])
-    }
+    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool { snapshot.row(at: row)?.spans ?? false }
 
-    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
-        switch kind(item) {
-        case .header: true
-        case .task(let id): snapshot.expandable.contains(id)
-        default: false
-        }
-    }
-
-    func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool {
-        (item as? OutlineNode)?.spans ?? false
-    }
-
-    func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
-        switch kind(item) {
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        switch snapshot.row(at: row) {
         case .header: headerAlone ? Metric.outlineHeader - Space.md : Metric.outlineHeader
         case .loading: Metric.outlineEmpty
         case .task(let id): gap(of: id) + height(of: id)
@@ -36,31 +20,31 @@ extension OutlineCoordinator {
 
     // MARK: Views
 
-    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
-        let row = outlineView.makeView(withIdentifier: OutlineRowView.id, owner: nil) as? OutlineRowView ?? OutlineRowView()
-        row.identifier = OutlineRowView.id
-        RowMotion.stop(row)
-        row.gap = (item as? OutlineNode)?.task.map(gap(of:)) ?? 0
-        let task = (item as? OutlineNode)?.task
-        row.alphaValue = task.map { outline?.lit?.contains($0) == false } == true ? Motion.dimmedOpacity : 1
-        return row
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        let view = tableView.makeView(withIdentifier: OutlineRowView.id, owner: nil) as? OutlineRowView ?? OutlineRowView()
+        view.identifier = OutlineRowView.id
+        RowMotion.stop(view)
+        let task = snapshot.row(at: row)?.task
+        view.gap = task.map(gap(of:)) ?? 0
+        view.alphaValue = task.map { outline?.lit?.contains($0) == false } == true ? Motion.dimmedOpacity : 1
+        return view
     }
 
-    func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-        guard let node = item as? OutlineNode else { return nil }
-        if node.spans {
-            let cell = hostCells[node.kind] ?? HostCell()
-            hostCells[node.kind] = cell
-            show(node, in: cell)
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard let kind = snapshot.row(at: row) else { return nil }
+        if kind.spans {
+            let cell = hostCells[kind] ?? HostCell()
+            hostCells[kind] = cell
+            show(kind, in: cell)
             return cell
         }
-        switch (tableColumn?.identifier, node.kind) {
+        switch (tableColumn?.identifier, kind) {
         case (Self.facesColumn, .task(let id)):
-            let cell = outlineView.makeView(withIdentifier: FacesCell.id, owner: nil) as? FacesCell ?? FacesCell()
+            let cell = tableView.makeView(withIdentifier: FacesCell.id, owner: nil) as? FacesCell ?? FacesCell()
             dress(cell, id)
             return cell
         case (Self.mainColumn, .task(let id)):
-            let cell = outlineView.makeView(withIdentifier: TaskCell.id, owner: nil) as? TaskCell ?? TaskCell()
+            let cell = tableView.makeView(withIdentifier: TaskCell.id, owner: nil) as? TaskCell ?? TaskCell()
             dress(cell, id)
             return cell
         default:
@@ -68,8 +52,8 @@ extension OutlineCoordinator {
         }
     }
 
-    func show(_ node: OutlineNode, in cell: HostCell) {
-        switch node.kind {
+    func show(_ kind: OutlineRow, in cell: HostCell) {
+        switch kind {
         case .header: cell.show("header") { AnyView(Color.clear) } // The section draws its header over this row.
         case .loading:
             let title = model.loadingTitle("tasks")
@@ -83,11 +67,16 @@ extension OutlineCoordinator {
         }
     }
 
-    func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
-        (item as? OutlineNode)?.task != nil
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { snapshot.row(at: row)?.task != nil }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        // Mid-change the table's rows are neither the old ones nor the new: the change notes the selection once done.
+        guard !changingRows else { return selectionChangedMidChange = true }
+        noteSelection()
     }
 
-    func outlineViewSelectionDidChange(_ notification: Notification) {
+    /// The selection changed: the focus, the page's selected tasks and the cards follow.
+    func noteSelection() {
         guard let outline else { return }
         // Back to one task, or a focus among several that still shows (2026-11-20, T-568); an update settles it once done (T-712).
         if !holdingFocus, !refreshing {
@@ -99,7 +88,7 @@ extension OutlineCoordinator {
             outline.placeCards()
             return
         }
-        let selected = outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? OutlineNode)?.task }
+        let selected = selectedIDs
         if model.selectedTasks != selected { model.selectedTasks = selected }
         noteFocus()
         // A chip under a row unselects when the rows change; a click on a chip selects it again after.
@@ -109,58 +98,11 @@ extension OutlineCoordinator {
         outline.placeCards()
     }
 
-    func outlineViewItemDidExpand(_ notification: Notification) {
-        guard !refreshing, let id = ((notification.userInfo?["NSObject"]) as? OutlineNode)?.task else { return }
-        // Not the outline's own expand: all its subtasks.
-        model.setFold(id, .all)
-        // AppKit loads its subtasks folded: the ones the user left open open again.
-        refreshing = true
-        defer {
-            refreshing = false
-            settleFocus()
-        }
-        expandOpen(snapshot.children(of: .task(id)))
-        replanRows()
-    }
-
-    /// A task opened or folded: its tray comes or goes, the gaps around it change.
-    private func replanRows() {
-        replan()
-        guard remeasure, let outline else { return }
-        remeasure = false
-        noteAllHeights()
-        outline.placeCards()
-        reportHeight()
-    }
-
     /// Every row's height noted again, at once: a refresh's rows slide over them as they slide over its moves (RowMotion).
     func noteAllHeights() {
         guard let outline else { return }
         if !landedAtOnce, onScreen { rowsMove = true }
         outline.cardsMove = rowsMove
         Motion.appKit(still: true) { outline.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<outline.numberOfRows)) }
-    }
-
-    func outlineViewItemWillCollapse(_ notification: Notification) {
-        guard let outline, let item = notification.userInfo?["NSObject"] as? OutlineNode else { return }
-        foldingSelection = outline.selectedRowIndexes.contains { row in
-            var parent = outline.parent(forItem: outline.item(atRow: row))
-            while let node = parent as? OutlineNode {
-                if node === item { return true }
-                parent = outline.parent(forItem: node)
-            }
-            return false
-        }
-    }
-
-    func outlineViewItemDidCollapse(_ notification: Notification) {
-        guard let item = notification.userInfo?["NSObject"] as? OutlineNode, let id = item.task else { return }
-        if foldingSelection {
-            foldingSelection = false
-            select(id, keyboard: outlineHasResponder)
-        }
-        guard !refreshing else { return }
-        model.setFold(id, .hidden)
-        replanRows()
     }
 }

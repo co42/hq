@@ -146,21 +146,19 @@ extension UITest {
         let targetRow = ui.row(second.id)
         if let card = require("the target row's card", outline.cardFrame(ofRow: targetRow)) {
             let rects = (0..<outline.numberOfRows).map { outline.rect(ofRow: $0) }
-            func proposal(at y: CGFloat, item: Any?, index: Int) -> (operation: NSDragOperation, onto: Bool, ring: Bool, line: CGRect?) {
+            func proposal(at y: CGFloat) -> (operation: NSDragOperation, onto: Bool, ring: Bool, line: CGRect?) {
                 let probe = FakeDrag(tasks: [first.id], source: outline, at: outline.convert(NSPoint(x: card.midX, y: y), to: nil))
-                let operation = coordinator.outlineView(outline, validateDrop: probe, proposedItem: item, proposedChildIndex: index)
+                let operation = coordinator.validateDrop(probe)
                 return (operation, coordinator.proposedOnto == second.id, outline.dropOnto == second.id, outline.cardsView.dropLine)
             }
-            let at = model.taskTree.children(of: goal.id).firstIndex(of: second.id) ?? 0
-            let middle = proposal(at: card.midY, item: coordinator.node(.task(goal.id)), index: at)
-            let edge = proposal(at: card.minY + 2, item: coordinator.node(.task(goal.id)), index: at)
-            // AppKit proposing the row itself, near its bottom: below the card, not refused.
-            let below = proposal(at: card.maxY - 2, item: coordinator.node(.task(second.id)), index: NSOutlineViewDropOnItemIndex)
+            let middle = proposal(at: card.midY)
+            let edge = proposal(at: card.minY + 2)
+            let below = proposal(at: card.maxY - 2)
             await check("a task dragged over the middle of a card goes onto it, the card ringed", middle.operation == .move && middle.onto && middle.ring && middle.line == nil,
                   "\(middle)")
             await check("over its top edge, between cards, a line in the gap above it", edge.operation == .move && !edge.onto && !edge.ring
                   && edge.line.map { $0.midY < card.minY && $0.midY > card.minY - Metric.taskGap && abs($0.minX - card.minX) < 1 } == true, "\(edge) card \(card)")
-            await check("AppKit proposing the card near its bottom moves the task below it", below.operation == .move && !below.onto
+            await check("near its bottom edge, the task moves below it", below.operation == .move && !below.onto
                   && below.line.map { $0.midY > card.maxY } == true, "\(below)")
             await check("and no card moves while dragging", rects == (0..<outline.numberOfRows).map { outline.rect(ofRow: $0) }
                   && outline.draggingDestinationFeedbackStyle == .none)
@@ -177,7 +175,7 @@ extension UITest {
         await check("Space opens the selected task", model.modal == .task(second.id), String(describing: model.modal))
         await ui.closeModal()
         // ↓ on the list's last task: nothing under it to go to (T-772), it stays selected.
-        if let lastTask = (0..<outline.numberOfRows).reversed().lazy.compactMap({ (outline.item(atRow: $0) as? OutlineNode)?.task }).first {
+        if let lastTask = (0..<outline.numberOfRows).reversed().lazy.compactMap({ outline.coordinator?.task(atRow: $0) }).first {
             coordinator.select(lastTask)
             await ui.settle(0.3)
             await ui.key(.down)
@@ -239,7 +237,7 @@ extension UITest {
            let inner = require("the window's outline", ui.inSheet(TaskOutlineView.self)) {
             scoped.selectLast()
             await ui.settle(0.3)
-            let lastSub = inner.selectedRow >= 0 ? (inner.item(atRow: inner.selectedRow) as? OutlineNode)?.task : nil
+            let lastSub = inner.selectedRow >= 0 ? inner.coordinator?.task(atRow: inner.selectedRow) : nil
             if let down = ui.keyEvent("", [.numericPad, .function], code: 125) { _ = scoped.key(down) }
             await ui.until(2) { sheet.firstResponder is NSTextView }
             let field = (sheet.firstResponder as? NSTextView)?.delegate as? NSTextField
@@ -248,7 +246,7 @@ extension UITest {
             if let field = require("the new subtask's field", field), let editor = require("its editor", sheet.firstResponder as? NSTextView) {
                 _ = field.delegate?.control?(field, textView: editor, doCommandBy: #selector(NSResponder.moveUp(_:)))
                 await check("↑ from it selects the last subtask", lastSub != nil && inner.selectedRow >= 0
-                      && (inner.item(atRow: inner.selectedRow) as? OutlineNode)?.task == lastSub && sheet.firstResponder === inner)
+                      && inner.coordinator?.task(atRow: inner.selectedRow) == lastSub && sheet.firstResponder === inner)
             }
             // A double-click on a subtask's title, as the window's description would see it: not its.
             if let title = ui.taskCell(first.id, in: inner)?.title, let area = ui.inSheet(EditOnDoubleClick.CatcherView.self),

@@ -62,7 +62,7 @@ extension UITest {
         // A subtask's title: Escape keeps it and selects its row; again, unselects it; again, closes the window.
         await open()
         guard let scoped = OutlineCoordinator.scoped(task.id), let inner = ui.inSheet(TaskOutlineView.self) else { return fail("the window's subtasks") }
-        func selected() -> [Int] { inner.selectedRowIndexes.compactMap { (inner.item(atRow: $0) as? OutlineNode)?.task } }
+        func selected() -> [Int] { inner.selectedRowIndexes.compactMap { inner.coordinator?.task(atRow: $0) } }
         scoped.beginEditing(sub.id)
         await ui.until(2) { ui.sheetIsTyping }
         await ui.key(.escape)

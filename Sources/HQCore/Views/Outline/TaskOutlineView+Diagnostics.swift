@@ -21,7 +21,7 @@ extension TaskOutlineView {
         }
         var names: Set<String> = []
         for row in 0..<numberOfRows {
-            guard let id = (item(atRow: row) as? OutlineNode)?.task, coordinator.isBig(id),
+            guard let id = coordinator.task(atRow: row), coordinator.isBig(id),
                   let card = cardFrame(ofRow: row), let content = contentFrame(ofRow: row, layout: false) else { continue }
             let name = "story-T-\(id)" + (coordinator.showsProgress(id) ? "-folded" : "")
             let (area, inner) = (top(card), top(content))
@@ -60,7 +60,7 @@ extension TaskOutlineView {
     func brokenRows() -> [String] {
         var broken: [String] = []
         enumerateAvailableRowViews { rowView, row in
-            guard row >= 0, row < numberOfRows, let id = (item(atRow: row) as? OutlineNode)?.task else { return }
+            guard row >= 0, row < numberOfRows, let id = coordinator?.task(atRow: row) else { return }
             let rect = rect(ofRow: row)
             if abs(rowView.frame.minY - rect.minY) > 0.5 || abs(rowView.frame.height - rect.height) > 0.5 {
                 broken.append(String(format: "T-%d at y %.1f h %.1f, not %.1f h %.1f", id, rowView.frame.minY, rowView.frame.height, rect.minY, rect.height))
