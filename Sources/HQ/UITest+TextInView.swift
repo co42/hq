@@ -7,7 +7,7 @@ extension UITest {
     static func textInView(_ model: AppModel, _ ui: Driver) async {
         model.zoom = 1.15
         let frame = ui.window.frame
-        guard let task = model.addTask(status: .todo, title: "Text in view") else { return await check("a task to write in", false) }
+        guard let task = model.addTask(status: .todo, title: "Text in view") else { return fail("a task to write in") }
         await endUndoGroup(model)
         defer { model.deleteTasks([task.id]) }
         for height in [frame.height, 640] as [CGFloat] {
@@ -84,7 +84,7 @@ extension UITest {
     /// shows, every view around it that clips it included.
     private static func typeParagraphs(_ ui: Driver, _ field: String, newline: (Driver) async -> Void) async {
         guard let start = editor(ui) as? MarkdownEditor.EditorTextView else {
-            return await check("\(field): the field has the keyboard", false, "it is in \(holder(ui))")
+            return fail("\(field): the field has the keyboard", "it is in \(holder(ui))")
         }
         var hidden: [String] = []
         for paragraph in ["A first paragraph", "A second paragraph", "A third paragraph"] {
@@ -103,7 +103,7 @@ extension UITest {
 
     /// One line of words that wraps past the four lines the field shows: at each step the caret's line whole.
     private static func typeWrapping(_ ui: Driver, _ field: String) async {
-        guard let start = editor(ui) else { return await check("\(field): the field has the keyboard", false, "it is in \(holder(ui))") }
+        guard let start = editor(ui) else { return fail("\(field): the field has the keyboard", "it is in \(holder(ui))") }
         start.selectAll(nil)
         var hidden: [String] = []
         for count in 1...12 {

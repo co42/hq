@@ -250,7 +250,7 @@ extension UITest {
             await check("the keyboard lent to Type something as the window shows chooses nothing",
                         lent && ui.anchor("answer-picked-3") == nil, "lent \(lent) to \(String(describing: type(of: field)))")
         } else {
-            await check("Type something's field in the sheet", false, "\(String(describing: ui.anchorFrame("answer-own")))")
+            fail("Type something's field in the sheet", "\(String(describing: ui.anchorFrame("answer-own")))")
         }
         await ui.click(await ui.steadyAnchor("answer-option-2"), inSheet: true)
         await check("Per part is picked", ui.anchor("answer-picked-2") != nil)
@@ -334,7 +334,7 @@ extension UITest {
         await check("HQ holds the card's question", model.prompt(of: asks) != nil, within: 3)
         guard let collection = ui.find(SessionGrid.CardCollection.self), let grid = collection.delegate as? SessionGrid.Coordinator,
               let card = Self.card(asks, collection, grid) else {
-            return await check("the asking session's card", false)
+            return fail("the asking session's card")
         }
         ui.window.layoutIfNeeded()
         func focused(_ id: String, after logged: Int) -> Bool {
@@ -346,7 +346,7 @@ extension UITest {
                     "\(String(describing: model.modal)), \(model.ghosttyLog.suffix(1))")
 
         await ui.until { card.stateCapsule != nil }
-        guard let capsule = card.stateCapsule else { return await check("the card's state capsule", false) }
+        guard let capsule = card.stateCapsule else { return fail("the card's state capsule") }
         logged = model.ghosttyLog.count
         await press(collection, at: center(capsule, in: card), ui)
         await check("a click on its state capsule opens its window on the question, not its terminal",
@@ -365,7 +365,7 @@ extension UITest {
         // A team's session: its face in the tray and on its open row focuses, its row's capsule opens the form.
         guard let lead = grid.ids.first(where: { !model.team(of: $0).isEmpty && model.session($0)?.isRunning == true }),
               let member = model.team(of: lead).map(\.session).first(where: { $0.isRunning && !$0.waitsOnUser }),
-              let leadCard = Self.card(lead, collection, grid) else { return await check("a team with a running session", false) }
+              let leadCard = Self.card(lead, collection, grid) else { return fail("a team with a running session") }
         let held = ask(member.id)
         await check("HQ holds the team's session's question", model.prompt(of: member.id) != nil, within: 3)
         await ui.until { leadCard.tray != .zero }
@@ -374,17 +374,17 @@ extension UITest {
             await press(collection, at: center(face.rect, in: leadCard), ui)
             await check("its face in the tray focuses its terminal", focused(member.id, after: logged), "\(model.ghosttyLog.suffix(1))")
         } else {
-            await check("its face in the tray", false)
+            fail("its face in the tray")
         }
         model.toggleTeam(lead)
         guard let open = await openCard(ui), let row = open.rowFrame(member.id), let depth = model.team(of: lead).first(where: { $0.session.id == member.id })?.depth else {
-            return await check("the open team's row", false)
+            return fail("the open team's row")
         }
         logged = model.ghosttyLog.count
         await press(open, at: center(SessionCard.rowFace(depth: depth).offsetBy(dx: 0, dy: row.minY), in: open), ui)
         await check("its face on the open row focuses its terminal", focused(member.id, after: logged), "\(model.ghosttyLog.suffix(1))")
         await ui.until { open.stateCapsule(member.id) != nil }
-        guard let rowCapsule = open.stateCapsule(member.id) else { return await check("the open row's state capsule", false) }
+        guard let rowCapsule = open.stateCapsule(member.id) else { return fail("the open row's state capsule") }
         await check("the row's capsule sits in its row", row.contains(NSPoint(x: rowCapsule.midX, y: rowCapsule.midY)), "\(rowCapsule) in \(row)")
         await press(open, at: center(rowCapsule, in: open), ui)
         await check("a click on the row's capsule opens its window on the question",

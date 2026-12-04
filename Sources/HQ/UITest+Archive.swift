@@ -6,7 +6,7 @@ import HQKit
 extension UITest {
     static func archiveWindow(_ model: AppModel, _ ui: Driver) async {
         guard let story = model.addTask(status: .todo, title: "Archive me"), let step = model.addSubtask(to: story.id, title: "Turn the knob") else {
-            return await check("a story to archive", false)
+            return fail("a story to archive")
         }
         model.setStatus(step.id, .done)
         model.setStatus(story.id, .done)
@@ -74,7 +74,7 @@ extension UITest {
 
         // Opened with a search, as Quick Open's row does: the first story found is selected, and ⌃⌘A brings it back.
         guard let other = model.addTask(status: .todo, title: "Pull the lever"), let dial = model.addTask(status: .todo, title: "Turn the dial") else {
-            return await check("two more stories", false)
+            return fail("two more stories")
         }
         model.setStatus(other.id, .done)
         model.setStatus(dial.id, .done)

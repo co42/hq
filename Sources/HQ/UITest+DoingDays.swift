@@ -9,7 +9,7 @@ extension UITest {
               let sub = model.addSubtask(to: story.id, title: "A doing subtask"),
               let line = model.addTask(status: .doing, title: "A one-line card doing a while"),
               let fresh = model.addTask(status: .doing, title: "Doing since today") else {
-            return await check("tasks for the days in doing", false)
+            return fail("tasks for the days in doing")
         }
         let threeDays = Calendar.current.date(byAdding: .day, value: -3, to: .now) ?? .now
         model.setStatus(sub.id, .doing)

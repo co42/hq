@@ -8,7 +8,7 @@ extension UITest {
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
               let target = model.addTask(status: .todo, title: "Drop a link here"),
               let file = model.addFile(title: "Dragged note", body: "# Dragged note\n", session: nil, task: nil) else {
-            return await check("a task and a file to drop on it", false)
+            return fail("a task and a file to drop on it")
         }
         await endUndoGroup(model)
         await ui.settle(0.4)

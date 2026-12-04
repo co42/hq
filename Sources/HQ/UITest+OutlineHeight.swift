@@ -5,7 +5,7 @@ import HQKit
 /// which SwiftUI rounds to the screen's pixels; that rounding is no defect, a row cut off is.
 extension UITest {
     static func outlineHeight(_ model: AppModel, _ ui: Driver) async {
-        guard let story = model.addTask(status: .todo, title: "Zoomed story") else { return await check("a story to grow", false) }
+        guard let story = model.addTask(status: .todo, title: "Zoomed story") else { return fail("a story to grow") }
         let logged = AppLog.written["outline.log", default: 0]
         var gaps: [String] = []
         var widest: CGFloat = 0

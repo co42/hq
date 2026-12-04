@@ -13,7 +13,7 @@ extension UITest {
                     "\(model.tasks.count) of \(notes)", within: 30)
         await check("and Files say they're empty", ui.anchorFrame("files-loading") == nil)
         // T-486: a file's window reads its note in the background, a loading line in place of its text.
-        guard let files = model.vault?.filesDirectory else { return await check("the slow vault has a files folder", false) }
+        guard let files = model.vault?.filesDirectory else { return fail("the slow vault has a files folder") }
         let name = "2026-11-16 - Slow note.md"
         try? "---\ntitle: Slow note\n---\n# Slow note\n\nRead slowly.\n".write(to: files.appending(path: name), atomically: true, encoding: .utf8)
         model.rescanVault()

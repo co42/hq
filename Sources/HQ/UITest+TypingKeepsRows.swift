@@ -10,7 +10,7 @@ extension UITest {
         seedLarge(model)
         await ui.settle(3)
         guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator,
-              let container = outline.superview as? OutlineContainer else { return await check("the outline is on the page", false) }
+              let container = outline.superview as? OutlineContainer else { return fail("the outline is on the page") }
         var short: [String] = []
         func holds() -> Bool {
             let last = outline.numberOfRows - 1
@@ -26,7 +26,7 @@ extension UITest {
         await ui.settle(0.6)
         await fits("open")
         guard let parent = model.addTask(status: .todo, title: "Typing parent"), let child = model.addSubtask(to: parent.id, title: "First child") else {
-            return await check("tasks to type in", false)
+            return fail("tasks to type in")
         }
         await endUndoGroup(model)
         await ui.settle(0.6)

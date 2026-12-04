@@ -5,11 +5,11 @@ import HQKit
 extension UITest {
     /// A task's fold chevron sits on its first line as it gets subtasks, moves in and out of a parent and between lists.
     static func disclosures(_ model: AppModel, _ ui: Driver) async {
-        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return await check("the outline is on the page", false) }
+        guard let outline = ui.find(TaskOutlineView.self), let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.folded = []
         model.search = ""
         guard let parent = model.addTask(status: .todo, title: "Caret parent"), let above = model.addTask(status: .todo, title: "Caret above") else {
-            return await check("tasks for the carets", false)
+            return fail("tasks for the carets")
         }
         await endUndoGroup(model)
         await ui.settle(0.5)
@@ -27,7 +27,7 @@ extension UITest {
                 && chevron.minX > card.maxX - Metric.cardEndControl - Space.sm && chevron.maxX <= card.maxX + 0.5
             return (ok, "chevron \(chevron.integral) glyph \(glyph.integral) hidden \(button.isHidden)")
         }
-        guard let child = model.addSubtask(to: parent.id, title: "Caret child") else { return await check("a subtask", false) }
+        guard let child = model.addSubtask(to: parent.id, title: "Caret child") else { return fail("a subtask") }
         await endUndoGroup(model)
         await ui.settle(0.6)
         var result = await caret(parent.id)

@@ -5,11 +5,11 @@ import HQKit
 extension UITest {
     /// A click on a PR's face, in Reviews and in Yours, shows its session's menu under the face, an ended session's too.
     static func prFaces(_ model: AppModel, _ ui: Driver) async {
-        guard let ended = model.sessions.first(where: { !$0.isRunning }) else { return await check("an ended session", false) }
+        guard let ended = model.sessions.first(where: { !$0.isRunning }) else { return fail("an ended session") }
         let show = FaceMenu.show
         defer { FaceMenu.show = show }
         for (group, pr) in [("Reviews", model.reviewRequests.first), ("Yours", model.ownPullRequests.first)] {
-            guard let pr else { await check("a PR in \(group)", false); continue }
+            guard let pr else { fail("a PR in \(group)"); continue }
             let before = model.sessions(onPullRequest: pr, includeEnded: true).map(\.id)
             for id in before where id != ended.id { if var item = model.session(id) { item.links.removeAll { $0 == pr.url }; model.put(item) } }
             model.link(pullRequest: pr.url, session: ended.id)

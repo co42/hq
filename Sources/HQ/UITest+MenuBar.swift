@@ -26,7 +26,7 @@ extension UITest {
             model.closeModal()
             await ui.settle(0.4)
         } else {
-            await check("File has Close ⌘W", false, titles("File").joined(separator: ", "))
+            fail("File has Close ⌘W", titles("File").joined(separator: ", "))
         }
         // Several backlog rows: Move Out of the Backlog, and it takes them out.
         if let a = require("a new backlog task", model.addTask(status: .backlog, title: "Back one")), let b = require("a second backlog task", model.addTask(status: .backlog, title: "Back two")) {
@@ -55,7 +55,7 @@ extension UITest {
             model.bringBackReview(review.url)
             await endUndoGroup(model)
         } else {
-            await check("the seed has a review that waits", false)
+            fail("the seed has a review that waits")
         }
         // A PR selected on the page: the menu bar's Open on GitHub and Copy Link act on it.
         if let pr = require("a pull request in the seed", model.reviewRequests.first ?? model.ownPullRequests.first) {
