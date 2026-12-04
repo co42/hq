@@ -274,7 +274,14 @@ extension AppModel {
         var name: String
         var shown: Bool
         var waiting: Int
+
+        var isDefault: Bool { key == ProjectFilter.defaultKey }
+        /// "1 needs you", "2 need you".
+        var waitingWords: String { "\(waiting) need\(waiting == 1 ? "s" : "") you" }
     }
+
+    /// A project's color in its menus and lists: Default's is gray.
+    func projectColor(_ row: ProjectRow) -> LabelColor { row.isDefault ? .gray : labelColor(.project, row.name) }
 
     /// Every project by name, then Default; a hidden one counts the sessions, reviews, pings and due reminders that wait on
     /// the user there.

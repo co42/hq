@@ -187,6 +187,32 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     /// What it waits on the user for; its ping's words when it pinged them (T-893).
     var waitReason: String? { reason ?? ping.map { "Pinged: \($0.text)" } }
 
+    /// Its capsule's word (T-964): "Asks", "Permission", "Plan ready", "Pinged", "Working"; the sentence is `stateWords`.
+    var stateShort: String {
+        if startTrouble == nil, !restarting, isRunning, !showsPinged {
+            if status.state == .waiting(.permission) { return "Permission" }
+            if status.state == .waiting(.question) { return "Asks" }
+        }
+        return stateWords
+    }
+
+    /// When its state began: when it ended for a closed one.
+    var stateSince: Date { isRunning ? status.since : closedAt ?? status.since }
+
+    /// "Working", "Asks a question", "Wants permission", "Done": its whole state, for tooltips and menus; the
+    /// capsule says `stateShort`.
+    var stateWords: String {
+        if let startTrouble { return startTrouble.title }
+        if restarting { return "Restarting" }
+        guard isRunning else { return "Ended" }
+        if showsPinged { return "Pinged" }
+        return status.state == .waiting(.question) ? "Asks a question" : status.title
+    }
+
+    /// Its capsule says Pinged (T-893): at its prompt with a ping the user hasn't seen; a working one keeps Working and glows.
+    var showsPinged: Bool {
+        isRunning && ping != nil && startTrouble == nil && !restarting && !status.needsYou && ![.working, .compacting].contains(status.state)
+    }
 
     var place: String { branch.isEmpty ? repo : "\(repo) · \(branch)" }
 
@@ -196,7 +222,6 @@ nonisolated struct SessionItem: Identifiable, Hashable, Sendable {
     var isWorking: Bool { status.state == .working }
 }
 
-/// A session HQ opened a tab for whose Claude didn't report in time (T-507).
 /// A session's ping (T-893): what it said, what it links and when, until the user looks at it.
 nonisolated struct SessionPing: Hashable, Sendable {
     var id: UUID
@@ -205,7 +230,7 @@ nonisolated struct SessionPing: Hashable, Sendable {
     var links: [String]
 }
 
-
+/// A session HQ opened a tab for whose Claude didn't report in time (T-507).
 nonisolated enum StartTrouble: String, Hashable, Sendable {
     /// No Claude reported, and none runs on its terminal.
     case didntStart
