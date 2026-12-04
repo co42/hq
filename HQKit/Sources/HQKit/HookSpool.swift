@@ -79,7 +79,7 @@ public enum HookSpool {
     // MARK: Parts
 
     private static func isToolCall(_ object: [String: Any]) -> Bool {
-        ["PreToolUse", "PostToolUse", "PostToolUseFailure"].contains(object["hook_event_name"] as? String ?? "")
+        HookEvent.Name.toolCalls.contains(HookEvent.Name(rawValue: object["hook_event_name"] as? String ?? ""))
     }
 
     private static func readsSomething(_ object: [String: Any]) -> Bool {

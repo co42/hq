@@ -13,7 +13,7 @@ extension AppModel {
     var inLater: Set<String> {
         var urls = Set<String>()
         for notice in notices where notice.readAt == nil && (notice.dueAt ?? .distantPast) > now {
-            for case .github(let url) in notice.links.compactMap(ModalRoute.init(noticeKey:)) { urls.insert(url) }
+            for case .github(let url) in notice.links.compactMap(ModalRoute.init(key:)) { urls.insert(url) }
         }
         return urls
     }

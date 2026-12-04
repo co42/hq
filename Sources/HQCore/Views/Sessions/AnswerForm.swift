@@ -4,35 +4,29 @@ import SwiftUI
 
 /// A question HQ holds for its session, answered in the session's window (DESIGN.md §8, The answer form; T-976): a tab per question
 /// and Review when there are several, each option with its description, the focused option's preview beside them,
-/// Type something, a note. 1–9 pick, ↑ ↓ move, Tab moves between questions, Return goes on and sends.
+/// Type something, a note. 1–9 pick, ↑ ↓ move, Tab moves between questions, Return goes on and sends. Its rules are
+/// `QuestionDraft`'s.
 struct QuestionForm: View {
     let prompt: PendingPrompt
     @Environment(AppModel.self) private var model
-    @State private var tab = 0
-    @State private var picks: [Int: Set<Int>] = [:]
-    @State private var own: [Int: String] = [:]
-    @State private var notes: [Int: String] = [:]
-    @State private var focus = 0
-    @FocusState private var typing: Field?
+    @State private var draft: QuestionDraft
+    @FocusState private var typing: QuestionDraft.Field?
 
-    private enum Field { case own, note }
+    init(prompt: PendingPrompt) {
+        self.prompt = prompt
+        _draft = State(initialValue: QuestionDraft(questions: prompt.questions))
+    }
 
-    private var questions: [PendingPrompt.Question] { prompt.questions }
-    private var several: Bool { questions.count > 1 }
-    /// The Review tab, after the questions: every answer, then Send Answers.
-    private var reviewing: Bool { several && tab == questions.count }
-    private var current: PendingPrompt.Question? { questions.indices.contains(tab) ? questions[tab] : nil }
-    /// Options, then Type something.
-    private var rowCount: Int { (current?.options.count ?? 0) + 1 }
+    private var questions: [PendingPrompt.Question] { draft.questions }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.md) {
-            if several { tabs }
+            if draft.several { tabs }
             AnswerScroll {
-                if let question = current {
+                if let question = draft.current {
                     MarkdownSurface(text: question.question)
                         .kitType(.title)
-                        .uiTestAnchor("answer-question-\(tab)")
+                        .uiTestAnchor("answer-question-\(draft.tab)")
                     if question.multiSelect { Text("Pick any.").kitType(.secondary).foregroundStyle(.secondary) }
                     let previews = question.options.contains { $0.preview != nil }
                     if previews, !model.narrowWindow {
@@ -48,8 +42,8 @@ struct QuestionForm: View {
                     summary
                 }
             }
-            if current != nil {
-                TextField("Note for Claude (optional)", text: noteText(tab))
+            if draft.current != nil {
+                TextField("Note for Claude (optional)", text: noteText(draft.tab))
                     .textFieldStyle(.roundedBorder)
                     .focused($typing, equals: .note)
                     .uiTestAnchor("answer-note")
@@ -59,11 +53,11 @@ struct QuestionForm: View {
                 Button("Decline") { send(.decline) }
                     .help("Answer nothing: Claude goes on without it, as Esc in the terminal")
                     .uiTestAnchor("answer-decline")
-                Button(lastStep ? (several ? "Send Answers" : "Send Answer") : "Next") { next() }
+                Button(draft.lastStep ? (draft.several ? "Send Answers" : "Send Answer") : "Next") { next() }
                     .mainButton()
                     .keyboardShortcut(.defaultAction)
-                    .disabled(lastStep && !complete)
-                    .help(lastStep ? "Send to Claude (Return)" : "The next question (Return)")
+                    .disabled(draft.lastStep && !draft.complete)
+                    .help(draft.lastStep ? "Send to Claude (Return)" : "The next question (Return)")
                     .uiTestAnchor("answer-send")
             }
         }
@@ -74,7 +68,7 @@ struct QuestionForm: View {
     private var tabs: some View {
         HStack(spacing: Space.xs) {
             ForEach(Array(questions.enumerated()), id: \.offset) { index, question in
-                tabButton(question.header.isEmpty ? "Question \(index + 1)" : question.header, index: index, done: answered(index))
+                tabButton(question.header.isEmpty ? "Question \(index + 1)" : question.header, index: index, done: draft.answered(index))
             }
             tabButton("Review", index: questions.count, done: false)
         }
@@ -88,8 +82,8 @@ struct QuestionForm: View {
             }
             .padding(.horizontal, Space.sm)
             .frame(height: Metric.boxRow - Space.sm)
-            .foregroundStyle(tab == index ? AnyShapeStyle(Ink.onAccent.color) : AnyShapeStyle(.primary))
-            .background(tab == index ? AnyShapeStyle(Ink.accent.color) : AnyShapeStyle(Ink.neutralFill.color), in: Capsule())
+            .foregroundStyle(draft.tab == index ? AnyShapeStyle(Ink.onAccent.color) : AnyShapeStyle(.primary))
+            .background(draft.tab == index ? AnyShapeStyle(Ink.accent.color) : AnyShapeStyle(Ink.neutralFill.color), in: Capsule())
         }
         .buttonStyle(.plain)
         .help(index == questions.count ? "Every answer, to check before Send Answers" : questions[index].question)
@@ -97,10 +91,11 @@ struct QuestionForm: View {
     }
 
     private func options(_ question: PendingPrompt.Question) -> some View {
-        VStack(alignment: .leading, spacing: Metric.lineGap) {
+        let picks = draft.picks[draft.tab] ?? []
+        return VStack(alignment: .leading, spacing: Metric.lineGap) {
             ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
                 Button { pick(index) } label: {
-                    row(index, picked: picks[tab]?.contains(index) == true, multi: question.multiSelect) {
+                    row(index, picked: picks.contains(index), multi: question.multiSelect) {
                         VStack(alignment: .leading, spacing: Metric.lineGap) {
                             Text(option.label).kitType(.titleStrong)
                             if !option.description.isEmpty {
@@ -113,18 +108,15 @@ struct QuestionForm: View {
                 .buttonStyle(.plain)
                 .uiTestAnchor("answer-option-\(index + 1)")
             }
-            let typed = !(own[tab] ?? "").trimmingCharacters(in: .whitespaces).isEmpty
-            row(question.options.count, picked: question.multiSelect ? typed : picks[tab]?.contains(question.options.count) == true,
+            let typed = !(draft.own[draft.tab] ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+            row(question.options.count, picked: question.multiSelect ? typed : picks.contains(question.options.count),
                 multi: question.multiSelect) {
-                TextField("Type something…", text: ownText(tab))
+                TextField("Type something…", text: ownText)
                     .textFieldStyle(.plain)
                     .kitType(.title)
                     .focused($typing, equals: .own)
                     // A click into it chooses it, its row ringed: never the keyboard AppKit lends it as the window shows.
                     .simultaneousGesture(TapGesture().onEnded { pick(question.options.count) })
-                    .onChange(of: own[tab] ?? "") { _, text in
-                        if !question.multiSelect, !text.isEmpty { picks[tab] = [question.options.count] }
-                    }
             }
             .uiTestAnchor("answer-own")
         }
@@ -148,7 +140,7 @@ struct QuestionForm: View {
         .background(picked ? AnyShapeStyle(Ink.rowSelection.color) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .uiTestAnchor(picked ? "answer-picked-\(index + 1)" : "answer-row-\(index + 1)")
         .overlay {
-            if focus == index {
+            if draft.focus == index {
                 RoundedRectangle(cornerRadius: Radius.row, style: .continuous).strokeBorder(Ink.accent.color.opacity(0.6))
             }
         }
@@ -156,10 +148,10 @@ struct QuestionForm: View {
 
     @ViewBuilder
     private func preview(_ question: PendingPrompt.Question) -> some View {
-        let shown = question.options.indices.contains(focus) ? focus : (picks[tab]?.min() ?? 0)
+        let shown = question.options.indices.contains(draft.focus) ? draft.focus : (draft.picks[draft.tab]?.min() ?? 0)
         if let text = question.options.indices.contains(shown) ? question.options[shown].preview : nil {
             MarkdownSurface(text: text)
-                .id("\(tab)-\(shown)")
+                .id("\(draft.tab)-\(shown)")
                 .uiTestAnchor("answer-preview")
         } else {
             Text("No preview for this option.").kitType(.secondary).foregroundStyle(.secondary)
@@ -173,7 +165,7 @@ struct QuestionForm: View {
                     Text(question.header.isEmpty ? "Question \(index + 1)" : question.header)
                         .kitType(.secondary).foregroundStyle(.secondary)
                         .frame(width: Metric.boxRow * 3, alignment: .leading)
-                    let text = answer(index).text
+                    let text = draft.answer(index).text
                     Text(text.isEmpty ? "Not answered" : text)
                         .kitType(text.isEmpty ? .title : .titleStrong)
                         .foregroundStyle(text.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
@@ -183,73 +175,41 @@ struct QuestionForm: View {
         .uiTestAnchor("answer-summary")
     }
 
-    /// 1–9 pick, ↑ ↓ move, Space picks, Tab and ⇧Tab move between questions, Escape goes back one (none: the modal
-    /// closes): true for a key it took.
+    /// A key the draft takes; ↑ ↓ leave the keyboard where it is, the others move it as their pick or move says.
     private func take(_ event: NSEvent) -> Bool {
-        switch event.keyCode {
-        case 53:
-            guard several, tab > 0 else { return false }
-            go(tab - 1)
-        case 125: focus = (focus + 1) % max(rowCount, 1)
-        case 126: focus = (focus + rowCount - 1) % max(rowCount, 1)
-        case 49: pick(focus)
-        case 48:
-            guard several else { return false }
-            go(event.modifierFlags.contains(.shift) ? tab - 1 : tab + 1)
-        default:
-            guard let digit = event.charactersIgnoringModifiers.flatMap(Int.init), digit >= 1, digit <= rowCount else { return false }
-            pick(digit - 1)
-        }
+        guard let key = Self.key(event), draft.handle(key) else { return false }
+        if key != .down, key != .up { typing = draft.keyboard }
         return true
+    }
+
+    private static func key(_ event: NSEvent) -> QuestionDraft.Key? {
+        switch event.keyCode {
+        case 53: .escape
+        case 125: .down
+        case 126: .up
+        case 49: .space
+        case 48: event.modifierFlags.contains(.shift) ? .backTab : .tab
+        default: event.charactersIgnoringModifiers.flatMap(Int.init).map(QuestionDraft.Key.digit)
+        }
     }
 
     // MARK: Answering
 
-    private var lastStep: Bool { !several || reviewing }
-    private var complete: Bool { questions.indices.allSatisfy(answered) }
-
-    private func answered(_ index: Int) -> Bool { !answer(index).isEmpty }
-
-    private func answer(_ index: Int) -> PromptAnswer.Answer {
-        let question = questions[index]
-        let labels = (picks[index] ?? []).sorted().compactMap { question.options.indices.contains($0) ? question.options[$0].label : nil }
-        // A single choice sends the typed text only while Type something is the choice; a multi-select adds it to the ticks.
-        let typed = question.multiSelect || picks[index]?.contains(question.options.count) == true
-        return .init(labels: labels, other: typed ? own[index] : nil, note: notes[index])
-    }
-
     private func pick(_ index: Int) {
-        guard let question = current else { return }
-        focus = index
-        guard index < question.options.count else {
-            typing = .own
-            if !question.multiSelect { picks[tab] = [index] }
-            return
-        }
-        typing = nil
-        var set = picks[tab] ?? []
-        if question.multiSelect {
-            if set.contains(index) { set.remove(index) } else { set.insert(index) }
-        } else {
-            // The typed text stays, for when Type something is chosen again.
-            set = [index]
-        }
-        picks[tab] = set
-        // As the terminal does: a single choice moves on to the next question.
-        if several, !question.multiSelect { go(tab + 1) }
+        draft.pick(index)
+        typing = draft.keyboard
     }
 
     private func go(_ index: Int) {
-        tab = min(max(index, 0), several ? questions.count : 0)
-        focus = 0
-        typing = nil
+        draft.go(index)
+        typing = draft.keyboard
     }
 
     private func next() {
-        if lastStep {
-            send(.answers(Dictionary(questions.indices.map { (questions[$0].question, answer($0)) }, uniquingKeysWith: { first, _ in first })))
+        if let answers = draft.next() {
+            send(.answers(answers))
         } else {
-            go(tab + 1)
+            typing = draft.keyboard
         }
     }
 
@@ -258,11 +218,12 @@ struct QuestionForm: View {
     }
 
     private func noteText(_ index: Int) -> Binding<String> {
-        Binding { notes[index] ?? "" } set: { notes[index] = $0 }
+        Binding { draft.notes[index] ?? "" } set: { draft.notes[index] = $0 }
     }
 
-    private func ownText(_ index: Int) -> Binding<String> {
-        Binding { own[index] ?? "" } set: { own[index] = $0 }
+    /// The question shown's own text: typed into, on a single choice it becomes the choice.
+    private var ownText: Binding<String> {
+        Binding { draft.own[draft.tab] ?? "" } set: { draft.type($0) }
     }
 }
 

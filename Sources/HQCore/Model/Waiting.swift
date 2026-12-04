@@ -11,13 +11,11 @@ extension AppModel {
         shownSessions.filter { $0.isRunning && $0.status.needsYou }
     }
 
-    /// Not read nor done, and its time came.
-    func unread(_ notice: Notice) -> Bool {
-        notice.readAt == nil && (notice.dueAt.map { $0 <= now } ?? true)
-    }
+    /// Not read nor done, and its time came, by the page's clock.
+    func unread(_ notice: Notice) -> Bool { notice.unread(now: now) }
 
     /// A session's ping the user hasn't read.
-    func isUnreadPing(_ notice: Notice) -> Bool { notice.kind == .session && unread(notice) }
+    func isUnreadPing(_ notice: Notice) -> Bool { notice.isUnreadPing(now: now) }
 
     /// Who waits, as the toolbar shows it (T-893): the Dock badge and the menu bar's count.
     var waitingCount: Int { waitingItems.count }

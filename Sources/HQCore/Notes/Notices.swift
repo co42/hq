@@ -3,93 +3,6 @@ import HQKit
 import UniformTypeIdentifiers
 import UserNotifications
 
-/// A session's ping or a reminder (DESIGN.md §5, §11; T-893): what waits on the user until they look, or comes back at its time.
-nonisolated struct Notice: Codable, Hashable, Identifiable, Sendable {
-    enum Kind: String, Codable, Sendable { case session, reminder }
-
-    var id = UUID()
-    var kind: Kind
-    /// A ping's session; a reminder: the session that set it, if one did.
-    var source: String?
-    var text: String
-    /// Pings of its session it took the place of, counting itself.
-    var count = 1
-    /// Selection keys of what it links: `task:12`, `file:<id>`, `artifact:<url>`, `github:<url>`, `session:<id>`.
-    var links: [String] = []
-    var at: Date
-    /// Read (a ping), done (a reminder).
-    var readAt: Date?
-    /// A reminder's time, until it comes.
-    var dueAt: Date?
-    /// The texts this ping had before newer ones of its session replaced them, newest first (T-511).
-    var replaced: [String]?
-    /// A reminder's own project, when what it links has none: the one the Projects filter showed alone as it was made (T-916).
-    var project: String?
-}
-
-/// What `reminders.json` keeps: reminders and pings (T-893).
-nonisolated struct NoticeStore: Codable, Sendable {
-    var notices: [Notice] = []
-    /// When the user last looked at what waits: who waits and the menu bar's mark breathe for what came after.
-    var waitsSeenAt: Date = .distantPast
-    /// Review requests that had their banner, by key, for a month: none repeats.
-    var githubEvents: [String: Date] = [:]
-    /// Rows the last read couldn't decode: the file then goes aside before HQ saves over it.
-    var dropped = 0
-
-    enum CodingKeys: String, CodingKey { case notices, waitsSeenAt = "bellSeenAt", githubEvents }
-}
-
-extension NoticeStore {
-    /// Every key may be missing, and a row that doesn't decode costs that row only: a field added later, or a new
-    /// case an older build doesn't know, never empties the reminders.
-    nonisolated init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        if var rows = try? c.nestedUnkeyedContainer(forKey: .notices) {
-            while !rows.isAtEnd {
-                if let row = try? rows.decode(Notice.self) {
-                    notices.append(row)
-                } else {
-                    _ = try? rows.decode(Skipped.self)
-                    dropped += 1
-                }
-            }
-        }
-        waitsSeenAt = (try? c.decodeIfPresent(Date.self, forKey: .waitsSeenAt)) ?? .distantPast
-        githubEvents = (try? c.decodeIfPresent([String: Date].self, forKey: .githubEvents)) ?? [:]
-    }
-
-    /// Reads past one row.
-    private struct Skipped: Decodable { nonisolated init(from decoder: Decoder) {} }
-}
-
-extension Notice {
-    /// Only what a row can't do without is required: its kind, text and time.
-    nonisolated init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
-        kind = try c.decode(Kind.self, forKey: .kind)
-        source = try? c.decodeIfPresent(String.self, forKey: .source)
-        text = try c.decode(String.self, forKey: .text)
-        count = (try? c.decodeIfPresent(Int.self, forKey: .count)) ?? 1
-        links = (try? c.decodeIfPresent([String].self, forKey: .links)) ?? []
-        at = try c.decode(Date.self, forKey: .at)
-        readAt = try? c.decodeIfPresent(Date.self, forKey: .readAt)
-        dueAt = try? c.decodeIfPresent(Date.self, forKey: .dueAt)
-        replaced = try? c.decodeIfPresent([String].self, forKey: .replaced)
-        project = try? c.decodeIfPresent(String.self, forKey: .project)
-    }
-}
-
-extension ModalRoute {
-    /// A notice's link: every route's selection key, tasks and sessions included.
-    init?(noticeKey key: String) {
-        if key.hasPrefix("task:"), let id = Int(key.dropFirst(5)) { self = .task(id) }
-        else if key.hasPrefix("session:") { self = .session(String(key.dropFirst(8))) }
-        else { self.init(selectionKey: key) }
-    }
-}
-
 extension AppModel {
 
     // MARK: Reminders on rows
@@ -137,25 +50,10 @@ extension AppModel {
         open(.newReminder, push: modal != nil)
     }
 
-    /// How many replaced texts a ping keeps.
-    static let replacedKept = 9
-
     /// A session pings the user (`hq ping`, T-893): its unread ping takes the new words in, else a new one; a banner.
     @discardableResult
     func ping(_ text: String, source: String?, links: [String] = []) -> Notice {
-        if source != nil, let index = notices.firstIndex(where: { $0.source == source && isUnreadPing($0) && $0.dueAt == nil }) {
-            var row = notices[index]
-            if row.text != text { row.replaced = Array(([row.text] + (row.replaced ?? [])).prefix(Self.replacedKept)) }
-            row.text = text
-            row.count += 1
-            row.links = links + row.links.filter { !links.contains($0) }
-            row.at = .now
-            notices[index] = row
-            banner(row)
-            return row
-        }
-        let row = Notice(kind: .session, source: source, text: text, links: links, at: .now)
-        notices.append(row)
+        let row = noticeStore.ping(text, source: source, links: links, now: .now)
         banner(row)
         return row
     }
@@ -167,7 +65,7 @@ extension AppModel {
         notices.append(row)
         registerUndo("Add Reminder") { $0.notices.removeAll { $0.id == row.id } }
         scheduleDue()
-        for case .slack(let url) in links.compactMap(ModalRoute.init(noticeKey:)) { resolveSlack(url) }
+        for case .slack(let url) in links.compactMap(ModalRoute.init(key:)) { resolveSlack(url) }
         return row
     }
 
@@ -246,18 +144,10 @@ extension AppModel {
 
     /// Reminders whose time came: due, each with a banner (T-921). Then waits for the next.
     func fireDue() {
-        let now = Date.now
-        var next = notices
-        var fired: [Notice] = []
-        for index in next.indices {
-            guard let due = next[index].dueAt, due <= now else { continue }
-            next[index].dueAt = nil
-            next[index].at = due
-            next[index].readAt = nil
-            fired.append(next[index])
-        }
+        var store = noticeStore
+        let fired = store.fireDue(now: .now)
         if !fired.isEmpty {
-            notices = next
+            noticeStore = store
             for row in fired { banner(row) }
         }
         scheduleDue()
