@@ -51,14 +51,17 @@ extension OutlineCoordinator {
         Self.dragStarted?(dragged)
     }
 
-    func dragBegan(_ ids: [Int]) { dragged = ids }
+    func dragBegan(_ ids: [Int]) {
+        dragged = ids
+        dragHold.begin()
+    }
     /// The UI test hears AppKit start a drag, with its tasks.
     static var dragStarted: (([Int]) -> Void)?
     /// The UI test hears each task AppKit's tracking would drag, instead of a drag.
     static var dragHeard: ((Int) -> Void)?
 
     /// A change or a drag holds the row views AppKit no longer tracks: they go once it ends.
-    var holdsRowViews: Bool { changingRows || !dragged.isEmpty }
+    var holdsRowViews: Bool { changingRows || dragHold.held }
 
     func tableView(_ tableView: NSTableView, validateDrop info: NSDraggingInfo, proposedRow row: Int,
                    proposedDropOperation dropOperation: NSTableView.DropOperation) -> NSDragOperation {
@@ -276,33 +279,7 @@ extension OutlineCoordinator {
     func dragEnded() {
         dragged = []
         outline?.clearDrop()
-        DispatchQueue.main.async { [weak self] in
-            self?.refreshVisibleCells()
-            self?.refresh()
-        }
-    }
-
-    /// The mouse button is down: the system's, which a UI test sets so the user's own clicks beside it don't count.
-    static var buttonDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
-
-    /// A drag whose end never comes (its source gone) holds the rows until the button has been up 3 s.
-    func holdUntilDragEnds() {
-        guard dragWatch == nil else { return }
-        dragWatch = Task { [weak self] in
-            var upSince: Date?
-            while let self, !self.dragged.isEmpty {
-                try? await Task.sleep(for: .milliseconds(250))
-                guard !Self.buttonDown() else { upSince = nil; continue }
-                let since = upSince ?? .now
-                upSince = since
-                if Date.now.timeIntervalSince(since) >= 3 {
-                    AppLog.write("outline: a drag of \(self.dragged) never ended; rows move again", to: "outline.log")
-                    self.dragged = []
-                }
-            }
-            self?.dragWatch = nil
-            self?.refresh()
-        }
+        dragHold.end()
     }
 
     /// What of the carried items can link to a task: not the task itself, nor what's linked there already.

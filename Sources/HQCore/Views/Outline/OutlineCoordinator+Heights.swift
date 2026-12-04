@@ -64,7 +64,7 @@ extension OutlineCoordinator {
     func descriptionsChanged() {
         heights.removeAll()
         // Mid-drag the gap's heights stay: the refresh after the drag notes the new ones.
-        guard dragged.isEmpty else { return }
+        guard !dragHold.held else { return }
         noteDescriptionHeights()
         refreshVisibleCells()
         reportHeight()

@@ -20,8 +20,11 @@ extension SessionGrid {
         var drop: SessionDrop?
         /// A session landed where it was let go: the cards it moved take their places at once, nothing slides.
         var landing = false
-        /// A drag from or over the grid, since then: the cards hold still until it ends, so AppKit's indexes stay true.
-        private(set) var heldSince: Date?
+        /// A drag from or over the grid: the cards hold still until it ends, then the cards that came or went show.
+        lazy var dragHold = DragHold(log: "clicks.log", what: { "grid: a drag" }) { [weak self] in
+            guard let self, let latest else { return }
+            apply(latest.sessions, width: latest.width, now: now, selected: model.selectedSession, open: model.openTeam)
+        }
         /// The last cards asked for, shown once a drag ends.
         private var latest: (sessions: [SessionItem], width: CGFloat, selected: String?, open: String?)?
 
@@ -41,17 +44,12 @@ extension SessionGrid {
             self.now = now
             latest = (sessions, width, selected, open)
             let newIDs = sessions.map(\.id)
-            // A drag whose end never came lets the cards go 3 s after the button is up.
-            if let since = heldSince, Date.now.timeIntervalSince(since) > 3, !OutlineCoordinator.buttonDown() {
-                AppLog.write("grid: a drag never ended; cards move again", to: "clicks.log")
-                heldSince = nil
-            }
             let tree = model.sessionTree
             let item = SessionGrid.itemWidth(width)
             let built = Dictionary(sessions.map { ($0.id, model.cardContent($0, tree: tree, open: open, selected: selected, width: item)) },
                                    uniquingKeysWith: { first, _ in first })
             reveal(selected, among: newIDs, tree: tree, open: open)
-            if heldSince != nil, newIDs != ids {
+            if dragHold.held, newIDs != ids {
                 for (id, content) in built where contents[id] != nil { contents[id] = content }
                 refreshVisible()
                 return
@@ -300,23 +298,17 @@ extension SessionGrid {
 
         /// A drag starts over the grid: what came or went since the last one shows first, then the cards hold still.
         func hold() {
-            guard heldSince == nil else { return }
+            guard !dragHold.held else { return }
             if let latest, latest.sessions.map(\.id) != ids {
                 apply(latest.sessions, width: latest.width, now: now, selected: latest.selected, open: latest.open)
             }
-            heldSince = .now
+            dragHold.begin()
         }
 
         /// A drag ended, dropped or not: no card stays marked, and the cards that came or went while it lasted show.
         func dragEnded() {
             show(nil)
-            guard heldSince != nil else { return }
-            heldSince = nil
-            // After AppKit is done with the drag session.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.heldSince == nil, let latest = self.latest else { return }
-                self.apply(latest.sessions, width: latest.width, now: self.now, selected: self.model.selectedSession, open: self.model.openTeam)
-            }
+            dragHold.end()
         }
 
         func copySelection() {

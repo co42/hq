@@ -78,7 +78,7 @@ extension UITest {
         // Rows hold still until AppKit ends a drag, also once the button is up: a drop elsewhere changes the model before the
         // drag's end, and AppKit then closes its drop gap on the rows it had (T-353, a crash).
         // The button as the test says, never the user's own mouse beside the run.
-        OutlineCoordinator.buttonDown = { false }
+        DragHold.buttonDown = { false }
         let rowsBefore = outline.numberOfRows
         coordinator.dragBegan([plain.id])
         let added = model.addTask(status: .todo, title: "Added mid-drag")
@@ -99,7 +99,7 @@ extension UITest {
             AppLog.expected = []
             model.deleteTasks([late.id])
         }
-        OutlineCoordinator.buttonDown = { NSEvent.pressedMouseButtons & 1 != 0 }
+        DragHold.buttonDown = { NSEvent.pressedMouseButtons & 1 != 0 }
         if let added { model.deleteTasks([added.id]) }
         await endUndoGroup(model)
         await ui.settle(0.4)
