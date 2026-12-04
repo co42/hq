@@ -38,7 +38,7 @@ extension UITest {
         }
 
         // X on a lone task starts keeping it; ↓ moves the focus, the selection stays; X adds, X again removes.
-        coordinator.select(a)
+        coordinator.select([a])
         await ui.settle(0.3)
         await check("one task selected has no focus", coordinator.focus == nil && rings(selected: [a]), state())
         await ui.key("x", code: 7)
@@ -81,7 +81,7 @@ extension UITest {
         await check("Escape again unselects", model.selectedTasks.isEmpty, state())
 
         // X on the last one kept goes back to one task, never none.
-        coordinator.select(b)
+        coordinator.select([b])
         await ui.key("x", code: 7)
         await ui.key("x", code: 7)
         await check("X on the last one kept goes back to one task", model.selectedTasks == [b] && coordinator.focus == nil && rings(selected: [b]), state())
@@ -123,7 +123,7 @@ extension UITest {
                                        _ state: () -> String) async {
         guard let a = ids["A"], let a2 = ids["A2"], let b = ids["B"], let c = ids["C"] else { return fail("the outline's tasks for several updates") }
         if ui.window.firstResponder !== outline { ui.window.makeFirstResponder(outline) }
-        coordinator.select(a)
+        coordinator.select([a])
         await ui.settle(0.2)
         for key in ["x", "↓", "↓", "↓", "x", "↑"] {
             if key == "x" { await ui.key("x", code: 7) } else { await ui.key(key == "↓" ? .down : .up) }

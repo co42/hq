@@ -472,13 +472,13 @@ final class TaskCell: NSTableCellView {
     /// Turns the story's filter on or off, the task selected as the click on its card does.
     @objc private func toggleFilter() {
         guard let id else { return }
-        coordinator?.select(id)
+        coordinator?.select([id])
         coordinator?.toggleFilter(id)
     }
     /// Shows or hides the description, the task selected as the click on its card does.
     @objc private func toggleNote() {
         guard let id else { return }
-        coordinator?.select(id)
+        coordinator?.select([id])
         model?.toggleDescription(id)
     }
     @objc private func showReminder() { if let reminderNotice { model?.showReminder(reminderNotice) } }

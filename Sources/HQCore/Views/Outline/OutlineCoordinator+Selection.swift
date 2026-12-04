@@ -94,7 +94,7 @@ extension OutlineCoordinator {
     func backToOne() {
         guard let outline, let id = focus else { return }
         focus = nil
-        select(id)
+        select([id])
         noteFocus()
         outline.placeCards()
     }
@@ -139,28 +139,28 @@ extension OutlineCoordinator {
         if kept.isEmpty || !outlineHasResponder { outline.window?.makeFirstResponder(outline) }
     }
 
-    /// Selects tasks' rows, with the keyboard; `focus`, the one the keys act on, when it shows.
-    func select(_ ids: [Int], focus kept: Int? = nil) {
+    /// Selects tasks' rows and brings the first into view; `focus`, the one the keys act on, when it shows. With the
+    /// keyboard, the outline takes it.
+    func select(_ ids: [Int], focus kept: Int? = nil, keyboard: Bool = true) {
         guard let outline else { return }
         let rows = IndexSet(ids.map(row(of:)).filter { $0 >= 0 })
         guard let first = rows.first else { return }
-        outline.selectRowIndexes(rows, byExtendingSelection: false)
+        if outline.selectedRowIndexes != rows { outline.selectRowIndexes(rows, byExtendingSelection: false) }
         if let kept, row(of: kept) >= 0, kept != focus {
             focus = kept
             noteFocus()
             outline.placeCards()
         }
         outline.scrollRowToVisible(first)
-        if outline.window?.firstResponder !== outline { outline.window?.makeFirstResponder(outline) }
+        if keyboard, outline.window?.firstResponder !== outline { outline.window?.makeFirstResponder(outline) }
     }
 
-    /// Selects a task's row; with the keyboard, the outline takes it.
     /// A task anywhere in the list, brought into view and selected: its parents unfold, Tasks shows, and a toggle that hides
     /// it turns on.
     func reveal(_ id: Int) {
         // In a task's window: one of its subtasks selected there, any other task's window opened over it.
         if root != nil {
-            if row(of: id) >= 0 { select(id) } else { model.open(.task(id), push: true) }
+            if row(of: id) >= 0 { select([id]) } else { model.open(.task(id), push: true) }
             return
         }
         model.folded.remove(.tasks)
@@ -179,28 +179,19 @@ extension OutlineCoordinator {
             if let story = ancestors.last { model.setStoryFilter(story, false) }
         }
         refresh()
-        DispatchQueue.main.async { [weak self] in self?.select(id) }
-    }
-
-    func select(_ id: Int, keyboard: Bool = true) {
-        guard let outline else { return }
-        let row = row(of: id)
-        guard row >= 0 else { return }
-        if outline.selectedRowIndexes != [row] { outline.selectRowIndexes([row], byExtendingSelection: false) }
-        outline.scrollRowToVisible(row)
-        if keyboard, outline.window?.firstResponder !== outline { outline.window?.makeFirstResponder(outline) }
+        DispatchQueue.main.async { [weak self] in self?.select([id]) }
     }
 
     /// A request from the description's editor.
     func take(_ focus: OutlineFocus) {
         switch focus {
         case .row(let id):
-            select(id)
+            select([id])
             dropIfEmpty(id)
         case .rows(let ids):
             select(ids)
         case .title(let id, let offset):
-            if let target = offset == 0 ? id : neighbor(of: id, by: offset) { beginEditing(target) } else { select(id) }
+            if let target = offset == 0 ? id : neighbor(of: id, by: offset) { beginEditing(target) } else { select([id]) }
             if offset != 0 { dropIfEmpty(id) }
         case .left(let id):
             dropIfEmpty(id)

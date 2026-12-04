@@ -207,7 +207,7 @@ extension UITest {
         await ui.settle(0.6)
         await fits("added")
         // A new subtask's title, as the user types one.
-        coordinator.select(child.id)
+        coordinator.select([child.id])
         ui.window.makeFirstResponder(outline)
         await ui.key("n", code: 45)
         await ui.settle(0.5)

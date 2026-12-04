@@ -27,7 +27,6 @@ extension OutlineCoordinator {
                 text.selectedRange = NSRange(location: min(index, end), length: 0)
             }
         }
-        if model.focusedTask != id { model.focusedTask = id }
         if reEditing == id { reEditing = nil }
         keyboardChanged()
     }
@@ -72,11 +71,11 @@ extension OutlineCoordinator {
         case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)):
             // The row above or below, selected: arrows leave the title as Escape does.
             commitTitle(field)
-            select(neighbor(of: id, by: selector == #selector(NSResponder.moveUp(_:)) ? -1 : 1) ?? id)
+            select([neighbor(of: id, by: selector == #selector(NSResponder.moveUp(_:)) ? -1 : 1) ?? id])
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             commitTitle(field)
-            select(id)
+            select([id])
             return true
         case #selector(NSResponder.moveLeftAndModifySelection(_:)), #selector(NSResponder.moveRightAndModifySelection(_:)):
             // ⇧← at the start of the title outdents the task, ⇧→ at its end indents it; the title stays edited.
@@ -127,11 +126,6 @@ extension OutlineCoordinator {
         }
     }
 
-    func controlTextDidBeginEditing(_ notification: Notification) {
-        if let field = notification.object as? TitleField, let id = field.task, model.focusedTask != id { model.focusedTask = id }
-        keyboardChanged()
-    }
-
     private func commitTitle(_ field: TitleField) {
         guard let id = field.task, let task = model.task(id) else { return }
         let text = field.stringValue
@@ -168,7 +162,7 @@ extension OutlineCoordinator {
         // A diagram takes its own double-click: it expands (T-490); a control takes two clicks (T-573).
         if event.clickCount >= 2, hit is DiagramImageView || OwnClicks.Mark.covers(event.locationInWindow, in: window) { return event }
         guard event.clickCount >= 2 else {
-            DispatchQueue.main.async { [weak self] in self?.select(id) }
+            DispatchQueue.main.async { [weak self] in self?.select([id]) }
             return event
         }
         if outline.selectedRowIndexes != [row] { outline.selectRowIndexes([row], byExtendingSelection: false) }
@@ -188,7 +182,7 @@ extension OutlineCoordinator {
     /// ↑ from a task window's new subtask: its last subtask, selected.
     func selectLast() {
         guard let outline, let id = (stride(from: outline.numberOfRows - 1, through: 0, by: -1).lazy.compactMap { self.task(atRow: $0) }).first else { return }
-        select(id)
+        select([id])
     }
 
     /// The task window's outline that shows a task's subtasks.

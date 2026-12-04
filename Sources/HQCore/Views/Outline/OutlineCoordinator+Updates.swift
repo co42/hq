@@ -77,7 +77,7 @@ extension OutlineCoordinator {
             if !back.isEmpty {
                 DispatchQueue.main.async { [weak self] in self?.select(back, focus: kept); self?.tookKeyboard() }
             } else if let id = model.focusedTask.flatMap({ row(of: $0) >= 0 ? $0 : nil }) ?? first {
-                DispatchQueue.main.async { [weak self] in self?.select(id); self?.tookKeyboard() }
+                DispatchQueue.main.async { [weak self] in self?.select([id]); self?.tookKeyboard() }
             }
         }
         if let edit = pendingEdit {

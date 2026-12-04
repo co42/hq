@@ -126,7 +126,7 @@ extension OutlineCoordinator {
         refresh()
         guard let hidden = selected.first(where: { row(of: $0) < 0 }),
               let holder = model.taskTree.ancestors(of: hidden).first(where: hiding.contains) else { return }
-        select(holder, keyboard: keyboard)
+        select([holder], keyboard: keyboard)
     }
 
     /// ←: hides the selected tasks' subtasks; on one that shows none, or has none, its parent takes the selection.
@@ -135,7 +135,7 @@ extension OutlineCoordinator {
         let open = ids.filter(snapshot.expandable.contains)
         if !open.isEmpty { return fold(open, .hidden) }
         guard ids.count == 1, focus == nil, let parent = model.taskTree.parent(of: ids[0]), row(of: parent) >= 0 else { return }
-        select(parent)
+        select([parent])
     }
 
     /// →: shows the selected tasks' subtasks; on one that shows them, its first subtask takes the selection.
@@ -144,7 +144,7 @@ extension OutlineCoordinator {
         let shut = ids.filter { snapshot.foldable.contains($0) && !snapshot.expandable.contains($0) }
         if !shut.isEmpty { return fold(shut, .all) }
         guard ids.count == 1, focus == nil, case .task(let first)? = snapshot.children(of: .task(ids[0])).first else { return }
-        select(first)
+        select([first])
     }
 
     /// Tab and ⇧Tab on rows: the next section takes the keyboard; the rows unselect, kept aside for when Tab comes back.
