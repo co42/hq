@@ -54,8 +54,9 @@ func turnEndingWithoutStopGoesIdle(_ index: Int) throws {
     let idle = base.addingTimeInterval(2.5)
     let record = try TurnEndFixture.record("idle", at: idle)
     defer { try? FileManager.default.removeItem(atPath: record) }
-    let said = try #require(ClaudeSessionFile.idleSince(record, sessionID: TurnEndFixture.session), "\(ending.name)")
-    #expect(abs(said.timeIntervalSince(idle)) < 0.01)
+    let read = try #require(ClaudeSessionFile.status(record, sessionID: TurnEndFixture.session), "\(ending.name)")
+    let said = read.since
+    #expect(read.status == "idle" && abs(said.timeIntervalSince(idle)) < 0.01)
     var live = SessionLive(status: SessionStatus(state: .working, since: base))
     let early = live.claudeIdle(since: said, now: idle.addingTimeInterval(1))
     #expect(!early, "\(ending.name): a Stop just behind still wins")
@@ -70,10 +71,10 @@ func turnEndingWithoutStopGoesIdle(_ index: Int) throws {
     let waiting = try TurnEndFixture.record("waiting", at: base)
     let other = try TurnEndFixture.record("idle", at: base, session: "another-session")
     defer { for path in [busy, waiting, other] { try? FileManager.default.removeItem(atPath: path) } }
-    #expect(ClaudeSessionFile.idleSince(busy, sessionID: TurnEndFixture.session) == nil)
-    #expect(ClaudeSessionFile.idleSince(waiting, sessionID: TurnEndFixture.session) == nil)
-    #expect(ClaudeSessionFile.idleSince(other, sessionID: TurnEndFixture.session) == nil, "a pid reused by another session")
-    #expect(ClaudeSessionFile.idleSince("/nonexistent/4242.json", sessionID: TurnEndFixture.session) == nil)
+    #expect(ClaudeSessionFile.status(busy, sessionID: TurnEndFixture.session)?.status == "busy")
+    #expect(ClaudeSessionFile.status(waiting, sessionID: TurnEndFixture.session)?.status == "waiting")
+    #expect(ClaudeSessionFile.status(other, sessionID: TurnEndFixture.session) == nil, "a pid reused by another session")
+    #expect(ClaudeSessionFile.status("/nonexistent/4242.json", sessionID: TurnEndFixture.session) == nil)
     // A prompt just sent: Claude's record may still say idle from before it. Working holds until Claude had time to say busy.
     var fresh = SessionLive(status: SessionStatus(state: .working, since: base.addingTimeInterval(100)))
     let tooSoon = fresh.claudeIdle(since: base, now: base.addingTimeInterval(101))
