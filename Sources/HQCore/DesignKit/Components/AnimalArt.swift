@@ -107,40 +107,29 @@ enum AnimalArt {
         guard let figure = figures[face.animal] else { return }
         ctx.saveGState()
         ctx.concatenate(figure.fit)
-        // Strokes stay at least 1 pt wide on screen (1.25 pt for silhouettes).
-        let minimum = (detail == .silhouette ? 1.25 : 1) / (scale * figure.scale)
+        let pen = GridPen(ctx, detail: detail, scale: scale * figure.scale)
         let shown = figure.shapes.filter { $0.opt.detail <= detail }
         var eyesDone = false
         for shape in shown where !shape.opt.roles.contains(.over) {
-            if shape.isEyes { eyes(figure.eyes, detail: detail, in: ctx); eyesDone = true } else { paint(shape, minimum: minimum, in: ctx) }
+            if shape.isEyes { eyes(figure.eyes, detail: detail, in: ctx); eyesDone = true } else { paint(shape, pen: pen) }
         }
         if !eyesDone { eyes(figure.eyes, detail: detail, in: ctx) }
-        let props = Props(ctx: ctx, figure: figure, face: face, detail: detail, minimum: minimum)
+        let props = Props(pen: pen, figure: figure, face: face, detail: detail)
         if face.prop.isUnder { props.draw() }
-        for shape in shown where shape.opt.roles.contains(.over) { paint(shape, minimum: minimum, in: ctx) }
+        for shape in shown where shape.opt.roles.contains(.over) { paint(shape, pen: pen) }
         if !face.prop.isUnder { props.draw() }
         if figure.eyesOverHat && face.prop.isHat { eyes(figure.eyes, detail: detail, in: ctx) }
         ctx.restoreGState()
     }
 
-    private static func paint(_ shape: Shape, minimum: CGFloat, in ctx: CGContext) {
-        ctx.setAlpha(shape.opt.alpha)
+    private static func paint(_ shape: Shape, pen: GridPen) {
+        pen.ctx.setAlpha(shape.opt.alpha)
         switch shape.kind {
-        case .fill(let path):
-            ctx.addPath(path)
-            ctx.setFillColor(shape.color)
-            ctx.fillPath()
-        case .stroke(let path, let width):
-            ctx.addPath(path)
-            ctx.setStrokeColor(shape.color)
-            ctx.setLineWidth(max(width, minimum))
-            ctx.setLineCap(.round)
-            ctx.setLineJoin(.round)
-            ctx.strokePath()
-        case .eyes:
-            break
+        case .fill(let path): pen.fill(path, shape.color)
+        case .stroke(let path, let width): pen.stroke(path, shape.color, width)
+        case .eyes: break
         }
-        ctx.setAlpha(1)
+        pen.ctx.setAlpha(1)
     }
 
     private static func eyes(_ eyes: Eyes?, detail: FaceArt.Detail, in ctx: CGContext) {
@@ -645,27 +634,16 @@ enum AnimalArt {
 
     /// What an animal wears, placed from its head's measures on its own grid.
     private struct Props {
-        let ctx: CGContext
+        let pen: GridPen
         let figure: Figure
         let face: AnimalFace
         let detail: FaceArt.Detail
-        let minimum: CGFloat
 
-        private static let pink = SRGB(hex: 0xF59ABF)
-        private static let yellow = SRGB(hex: 0xF6D04D)
-        private static let cream = SRGB(hex: 0xFFF4D6)
-        private static let leaf = SRGB(hex: 0x5FA35A)
-        private static let pirate = SRGB(hex: 0x24242A)
-        private static let bone = SRGB(hex: 0xF4F1EA)
         private static let mic = SRGB(hex: 0x26262B)
-        private static let chefEdge = SRGB(hex: 0xCFCFD6)
-        private static let chefPleat = SRGB(hex: 0xDADAE0)
-        private static let crownRim = SRGB(hex: 0xA87A1E)
 
         private var hat: SRGB { FacePalette.clothes[face.propColor] }
-        /// A detail on a hat: dark on a light hat, light on a dark one.
+        /// A detail on a prop: dark on a light one, light on a dark one.
         private var trim: SRGB { hat.luminance > 0.45 ? FacePalette.clothes[0] : FacePalette.white }
-        private var gem: SRGB { FacePalette.backgrounds[(face.background + 6) % FacePalette.backgrounds.count] }
         private var features: Bool { detail >= .features }
         private var full: Bool { detail == .full }
 
@@ -676,12 +654,12 @@ enum AnimalArt {
                 let box = figure.hatBox
                 let x = box.map { ($0.x0 + $0.x1) / 2 } ?? a.hx
                 let k = box.map { ($0.x1 - $0.x0) / 19 } ?? a.k
-                ctx.saveGState()
-                ctx.translateBy(x: x, y: AnimalArt.hatTop(figure, face.prop))
-                ctx.scaleBy(x: k, y: k)
-                ctx.translateBy(x: -20, y: -10)
-                hatArt()
-                ctx.restoreGState()
+                pen.ctx.saveGState()
+                pen.ctx.translateBy(x: x, y: AnimalArt.hatTop(figure, face.prop))
+                pen.ctx.scaleBy(x: k, y: k)
+                pen.ctx.translateBy(x: -20, y: -10)
+                if let hat = HatArt.Hat(face.prop) { HatArt.draw(hat, color: self.hat, background: face.background, detail: detail, pen: pen) }
+                pen.ctx.restoreGState()
                 return
             }
             let k = a.k, x = a.x, y = a.eyeY, dx = a.eyeDX
@@ -693,15 +671,15 @@ enum AnimalArt {
                 band.move(to: CGPoint(x: left + 0.4, y: level - 1.6))
                 band.addCurve(to: CGPoint(x: right - 0.4, y: level - 1.6), control1: CGPoint(x: left + 0.4, y: a.top - 4.2 * k),
                               control2: CGPoint(x: right - 0.4, y: a.top - 4.2 * k))
-                stroke(band, hat, max(1.8 * k, minimum * 1.2))
-                for side in [left, right] { rect(side - 2 * k, level - 3.2 * k, 4 * k, 6.6 * k, 1.6 * k, hat) }
+                pen.stroke(band, hat, max(1.8 * k, pen.minimum * 1.2))
+                for side in [left, right] { pen.rect(side - 2 * k, level - 3.2 * k, 4 * k, 6.6 * k, 1.6 * k, hat) }
                 if face.prop == .headset {
                     let mouth = CGPoint(x: a.hx - 3.4 * k, y: y + 0.62 * (a.bottom - y))
                     let boom = CGMutablePath()
                     boom.move(to: CGPoint(x: left, y: level + 2.4 * k))
                     boom.addQuadCurve(to: mouth, control: CGPoint(x: left + 1, y: mouth.y + 0.6))
-                    stroke(boom, Self.mic, max(0.9 * k, minimum))
-                    circle(mouth.x, mouth.y, 1.1 * k, Self.mic)
+                    pen.stroke(boom, Self.mic, max(0.9 * k, pen.minimum))
+                    pen.circle(mouth.x, mouth.y, 1.1 * k, Self.mic)
                 }
             case .glasses:
                 guard features else { return }
@@ -709,7 +687,7 @@ enum AnimalArt {
                 for center in [x - dx, x + dx] { frame.addEllipse(in: CGRect(x: center - lens, y: y - lens, width: lens * 2, height: lens * 2)) }
                 frame.move(to: CGPoint(x: x - dx + lens, y: y - 0.4))
                 frame.addQuadCurve(to: CGPoint(x: x + dx - lens, y: y - 0.4), control: CGPoint(x: x, y: y - 1.2))
-                stroke(frame, figure.darkEyes ? FacePalette.inkLight : FacePalette.inkDark, max(1.1, minimum))
+                pen.stroke(frame, figure.darkEyes ? FacePalette.inkLight : FacePalette.inkDark, max(1.1, pen.minimum))
             case .shades:
                 let shades = CGMutablePath()
                 for center in [x - dx, x + dx] {
@@ -720,26 +698,21 @@ enum AnimalArt {
                     shades.addQuadCurve(to: CGPoint(x: center - w, y: y + 0.4), control: CGPoint(x: center, y: y + lens + 1.8))
                     shades.closeSubpath()
                 }
-                fill(shades, FacePalette.lens)
+                pen.fill(shades, FacePalette.lens)
                 // A light rim on dark fur, half the thinnest stroke wide, so the shades still read as dark.
-                if figure.darkEyes {
-                    ctx.addPath(shades)
-                    ctx.setStrokeColor(FaceArt.cg(FacePalette.inkLight, 0.7))
-                    ctx.setLineWidth(minimum / 2)
-                    ctx.strokePath()
-                }
-                rect(x - dx + lens, y - 1.5, max(0.4, 2 * (dx - lens)), 1.1, 0, FacePalette.lens)
-                if full { stroke(line(x - dx - lens + 0.6, y - 0.6, x - dx, y - 0.6), FacePalette.white, 0.7, alpha: 0.5) }
+                if figure.darkEyes { pen.hairline(shades, FacePalette.inkLight, pen.minimum / 2, alpha: 0.7) }
+                pen.rect(x - dx + lens, y - 1.5, max(0.4, 2 * (dx - lens)), 1.1, 0, FacePalette.lens)
+                if full { pen.stroke(GridPen.line(x - dx - lens + 0.6, y - 0.6, x - dx, y - 0.6), FacePalette.white, 0.7, alpha: 0.5) }
             case .monocle:
                 guard features else { return }
                 let glass = CGPath(ellipseIn: CGRect(x: x + dx - lens - 0.2, y: y - lens - 0.2, width: (lens + 0.2) * 2, height: (lens + 0.2) * 2), transform: nil)
-                fill(glass, FacePalette.white, alpha: 0.18)
-                stroke(glass, FacePalette.gold, max(1.1, minimum))
+                pen.fill(glass, FacePalette.white, alpha: 0.18)
+                pen.stroke(glass, FacePalette.gold, max(1.1, pen.minimum))
                 if full {
                     let chain = CGMutablePath()
                     chain.move(to: CGPoint(x: x + dx + lens * 0.7, y: y + lens * 0.7))
                     chain.addQuadCurve(to: CGPoint(x: x + dx + lens, y: a.bottom), control: CGPoint(x: x + dx + lens + 1.6, y: y + 4))
-                    stroke(chain, FacePalette.gold, 0.6)
+                    pen.stroke(chain, FacePalette.gold, 0.6)
                 }
             case .bowTie:
                 let level = a.bottom - 0.8 * k, w = 4.2 * k, h = 2.2 * k
@@ -750,9 +723,9 @@ enum AnimalArt {
                     bow.addLine(to: CGPoint(x: a.hx + side, y: level + h))
                     bow.closeSubpath()
                 }
-                fill(bow, hat)
-                circle(a.hx, level, 1.2 * k, hat)
-                if features { circle(a.hx, level, 0.55 * k, trim) }
+                pen.fill(bow, hat)
+                pen.circle(a.hx, level, 1.2 * k, hat)
+                if features { pen.circle(a.hx, level, 0.55 * k, trim) }
             case .scarf:
                 let level = a.bottom - 3 * k, left = a.hx - 0.42 * a.width, right = a.hx + 0.42 * a.width
                 let wrap = CGMutablePath()
@@ -766,138 +739,24 @@ enum AnimalArt {
                 wrap.addLine(to: CGPoint(x: right - 0.6 * k, y: level + 8 * k))
                 wrap.addLine(to: CGPoint(x: right - 3.6 * k, y: level + 8.2 * k))
                 wrap.closeSubpath()
-                fill(wrap, hat)
+                pen.fill(wrap, hat)
                 if full {
                     let knit = CGMutablePath()
                     knit.move(to: CGPoint(x: left + 2, y: level + 1.6 * k))
                     knit.addQuadCurve(to: CGPoint(x: right - 2, y: level + 1.6 * k), control: CGPoint(x: a.hx, y: level + 4.6 * k))
-                    stroke(knit, trim, 0.7, alpha: 0.6)
+                    pen.stroke(knit, trim, 0.7, alpha: 0.6)
                 }
             case .flower:
                 guard features else { return }
                 let center = CGPoint(x: a.x1 - 2.4 * k, y: a.top + 2.6 * k)
                 for petal in 0..<5 {
                     let angle = -CGFloat.pi / 2 + CGFloat(petal) * 2 * .pi / 5
-                    circle(center.x + 1.7 * k * cos(angle), center.y + 1.7 * k * sin(angle), 1.5 * k, Self.pink)
+                    pen.circle(center.x + 1.7 * k * cos(angle), center.y + 1.7 * k * sin(angle), 1.5 * k, HatArt.pink)
                 }
-                circle(center.x, center.y, k, FacePalette.gold)
+                pen.circle(center.x, center.y, k, FacePalette.gold)
             default:
                 break
             }
-        }
-
-        private func hatArt() {
-            switch face.prop {
-            case .beanie:
-                fill("M10 16.4 Q10 6.6 20 6.6 Q30 6.6 30 16.4 Z", hat)
-                rect(9.4, 14.2, 21.2, 3.6, 1.4, trim)
-                circle(20, 5.4, 2, trim)
-            case .cap:
-                fill("M10.4 16 Q10.4 7.2 20 7.2 Q29.6 7.2 29.6 16 Z", hat)
-                fill("M18.6 14.4 L32.6 14.4 Q33.2 17 30.4 17 L18.6 17 Z", hat)
-                if full { circle(20, 7.4, 0.8, trim) }
-            case .capBack:
-                fill("M13.6 9.6 Q20 2.8 26.4 9.6 Q20 7.4 13.6 9.6 Z", hat)
-                fill("M10.4 16 Q10.4 7.2 20 7.2 Q29.6 7.2 29.6 16 Z", hat)
-                if features { fill("M17.2 16.1 Q20 12.6 22.8 16.1 Z", trim, alpha: 0.85) }
-            case .topHat:
-                rect(13.6, 3.4, 12.8, 10.6, 1, hat)
-                rect(9, 13, 22, 3, 1.4, hat)
-                rect(13.6, 10, 12.8, 2.2, 0, trim)
-            case .beret:
-                fill("M8.8 13.4 Q11.8 6 22 6.8 Q30.6 7.6 31.4 12.6 Q21 17.2 8.8 13.4 Z", hat)
-                rect(19.4, 4.6, 1.6, 2.6, 0.6, hat)
-            case .party:
-                fill("M20 3.6 L25.6 15 L14.4 15 Z", hat)
-                if features { fill("M16.8 10 L23.2 10 L23.9 11.4 L16.1 11.4 Z M18.4 6.6 L21.6 6.6 L22.2 7.8 L17.8 7.8 Z", trim) }
-                circle(20, 3.4, 1.5, FacePalette.gold)
-            case .crown:
-                let crown = AnimalArt.parse("M11.6 14.6 L12.4 6.6 L16.2 10.6 L20 4.4 L23.8 10.6 L27.6 6.6 L28.4 14.6 Z").0
-                stroke(crown, Self.crownRim, 1.8)
-                fill(crown, FacePalette.gold)
-                if features { circle(20, 11.6, 1, gem) }
-            case .flowerCrown:
-                let spots: [(CGFloat, CGFloat)] = [(11.4, 14.4), (14.6, 11.2), (20, 9.8), (25.4, 11.2), (28.6, 14.4)]
-                let colors = [Self.pink, Self.yellow, FacePalette.white, Self.yellow, Self.pink]
-                if features {
-                    stroke(AnimalArt.parse("M10.6 15.4 Q20 7.4 29.4 15.4").0, Self.leaf, 1.2)
-                    for (cx, turn) in [(17.2, -20.0), (22.8, 20.0)] as [(CGFloat, CGFloat)] {
-                        var t = CGAffineTransform(translationX: cx, y: 10.4).rotated(by: turn * .pi / 180)
-                        fill(CGPath(ellipseIn: CGRect(x: -1.4, y: -0.7, width: 2.8, height: 1.4), transform: &t), Self.leaf)
-                    }
-                }
-                for (index, (cx, cy)) in spots.enumerated() {
-                    guard features else { circle(cx, cy, 2, colors[index]); continue }
-                    for petal in 0..<5 {
-                        let angle = -CGFloat.pi / 2 + CGFloat(petal) * 2 * .pi / 5
-                        circle(cx + 1.3 * cos(angle), cy + 1.3 * sin(angle), 1.15, colors[index])
-                    }
-                    circle(cx, cy, 0.8, index == 2 ? Self.yellow : Self.cream)
-                }
-            case .wizard:
-                fill("M12.6 15.4 Q16.4 10.6 18.6 5.8 Q20.6 2 25.6 3.4 Q22.2 4.2 22.4 7.4 Q24.6 11.6 27.4 15.4 Z", hat)
-                fill(CGPath(ellipseIn: CGRect(x: 8.8, y: 13.5, width: 22.4, height: 3.8), transform: nil), hat)
-                if features { fill("M19.4 9.4 L20 8 L20.6 9.4 L22 9.6 L20.9 10.5 L21.2 11.9 L20 11.1 L18.8 11.9 L19.1 10.5 L18 9.6 Z", FacePalette.gold) }
-                if full { circle(23.4, 12.6, 0.5, FacePalette.gold); circle(17, 12.8, 0.4, FacePalette.gold) }
-            case .chef:
-                let puffs = CGMutablePath()
-                for (cx, cy, r) in [(15.2, 9.4, 3.6), (24.8, 9.4, 3.6), (20, 7.6, 4.2)] as [(CGFloat, CGFloat, CGFloat)] {
-                    puffs.addEllipse(in: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
-                }
-                let band = CGPath(roundedRect: CGRect(x: 12.6, y: 10.6, width: 14.8, height: 5.4), cornerWidth: 1.2, cornerHeight: 1.2, transform: nil)
-                if features { stroke(puffs, Self.chefEdge, 1.2); stroke(band, Self.chefEdge, 1.2) }
-                fill(puffs, FacePalette.white)
-                fill(band, FacePalette.white)
-                if full { stroke(AnimalArt.parse("M16 11.4 L16 15.4 M20 11 L20 15.4 M24 11.4 L24 15.4").0, Self.chefPleat, 0.6) }
-            case .pirate:
-                fill("M8.4 15.8 Q11.6 6.2 20 7.4 Q28.4 6.2 31.6 15.8 Q20 12.2 8.4 15.8 Z", Self.pirate)
-                if features {
-                    stroke(AnimalArt.parse("M9.4 15 Q20 11.6 30.6 15").0, FacePalette.gold, 0.8)
-                    circle(20, 10.6, 1.4, Self.bone)
-                }
-                if full { circle(19.5, 10.4, 0.3, Self.pirate); circle(20.5, 10.4, 0.3, Self.pirate) }
-            case .bandana:
-                fill("M10.4 15.8 Q10.4 8.2 20 8.2 Q29.6 8.2 29.6 15.8 Q20 13.6 10.4 15.8 Z", hat)
-                fill("M28.4 13.4 L32.8 11.2 L31.8 14.8 Z M28.6 14.8 L32.4 17.2 L29.2 16.6 Z", hat)
-                if full { for (cx, cy) in [(14, 12.4), (18, 10.6), (22.4, 10.8), (26, 12.6), (20, 13.4)] as [(CGFloat, CGFloat)] { circle(cx, cy, 0.55, trim) } }
-            default:
-                break
-            }
-        }
-
-        // MARK: Drawing
-
-        private func fill(_ d: String, _ color: SRGB, alpha: CGFloat = 1) { fill(AnimalArt.parse(d).0, color, alpha: alpha) }
-
-        private func fill(_ path: CGPath, _ color: SRGB, alpha: CGFloat = 1) {
-            ctx.addPath(path)
-            ctx.setFillColor(FaceArt.cg(color, alpha))
-            ctx.fillPath()
-        }
-
-        private func stroke(_ path: CGPath, _ color: SRGB, _ width: CGFloat, alpha: CGFloat = 1) {
-            ctx.addPath(path)
-            ctx.setStrokeColor(FaceArt.cg(color, alpha))
-            ctx.setLineWidth(max(width, minimum))
-            ctx.setLineCap(.round)
-            ctx.setLineJoin(.round)
-            ctx.strokePath()
-        }
-
-        private func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ color: SRGB) {
-            let radius = min(r, w / 2, h / 2)
-            fill(CGPath(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerWidth: radius, cornerHeight: radius, transform: nil), color)
-        }
-
-        private func circle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ color: SRGB) {
-            fill(CGPath(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2), transform: nil), color)
-        }
-
-        private func line(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> CGPath {
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: x0, y: y0))
-            path.addLine(to: CGPoint(x: x1, y: y1))
-            return path
         }
     }
 }
