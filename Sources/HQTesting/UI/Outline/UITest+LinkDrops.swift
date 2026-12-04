@@ -13,16 +13,15 @@ extension UITest {
         }
         await endUndoGroup(model)
         await ui.settle(0.4)
-        let row = coordinator.node(.task(target.id))
+        let row = OutlineDrop.onto(target.id)
         let drag = FakeDrag(item: ModalRoute.file(file.id).selectionKey, source: nil)
-        let proposed = coordinator.outlineView(outline, validateDrop: drag, proposedItem: row, proposedChildIndex: NSOutlineViewDropOnItemIndex)
+        let proposed = coordinator.validateDrop(drag, at: row)
         await check("a file dragged onto a task's row proposes a link", proposed == .link)
         ui.drop(drag, on: target.id)
         await endUndoGroup(model)
         await check("dropped, it links to that task and shows under its row", model.isLinked(.file(file.id), to: target.id)
               && model.outputs(ofTask: target.id).contains(.file(file.id)))
-        await check("dragged there again, it's refused", coordinator.outlineView(outline, validateDrop: drag, proposedItem: row,
-                                                                          proposedChildIndex: NSOutlineViewDropOnItemIndex) == [])
+        await check("dragged there again, it's refused", coordinator.validateDrop(drag, at: row) == [])
         await ui.undo()
         await check("Undo unlinks it", !model.isLinked(.file(file.id), to: target.id))
         // A click on a link's chip under the row shows its menu: Open, Unlink, Delete for a file.
@@ -82,7 +81,7 @@ extension UITest {
         await ui.closeModal()
         if let pr = model.ownPullRequests.first {
             let prDrag = FakeDrag(item: ModalRoute.github(pr.url).selectionKey, source: nil)
-            _ = coordinator.outlineView(outline, validateDrop: prDrag, proposedItem: row, proposedChildIndex: NSOutlineViewDropOnItemIndex)
+            _ = coordinator.validateDrop(prDrag, at: row)
             ui.drop(prDrag, on: target.id)
             await check("a PR dropped on a task's row links it", model.task(target.id)?.links.map(\.absoluteString).contains(pr.url) == true)
         }

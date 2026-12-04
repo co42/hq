@@ -2,18 +2,33 @@ import AppKit
 import HQKit
 import SwiftUI
 
+/// Where a drop lands, as the list shows it: onto a task (`index` is `onto`), or before the `index`-th shown child of a
+/// parent (`.header` for the list's top level, none for a task window's own subtasks).
+struct OutlineDrop: Equatable {
+    static let onto = -1
+
+    var parent: OutlineRow?
+    var index: Int
+
+    /// Onto a task's card: its menu asks what to do.
+    static func onto(_ id: Int) -> OutlineDrop { OutlineDrop(parent: .task(id), index: onto) }
+
+    /// The task it drops onto, if any.
+    var target: Int? { index == Self.onto ? parent?.task : nil }
+}
+
 extension OutlineCoordinator {
     // MARK: Drag and drop
 
-    func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
-        guard let id = (item as? OutlineNode)?.task, let task = model.task(id) else { return nil }
+    func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
+        guard let id = task(atRow: row), let task = model.task(id) else { return nil }
         // A background test copy hears which tasks AppKit's tracking drags, and no session starts: one holds every app's keys.
         if let heard = Self.dragHeard {
             heard(id)
             return nil
         }
         // Never while its title is being edited: the field editor keeps its text drags.
-        if (outlineView.window?.firstResponder as? NSTextView)?.editedTitle?.task == id { return nil }
+        if (tableView.window?.firstResponder as? NSTextView)?.editedTitle?.task == id { return nil }
         // The whole card drags (2026-11-10): between cards it moves, onto a task the drop menu asks, onto a session card it
         // links, in another app it's the task's line.
         let pasteboard = NSPasteboardItem()
@@ -22,19 +37,17 @@ extension OutlineCoordinator {
         return pasteboard
     }
 
-    func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]) {
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint, forRowIndexes rowIndexes: IndexSet) {
         session.draggingFormation = .list
         // Each dragged task as its card alone.
-        if let outline = outlineView as? TaskOutlineView {
-            let rows = draggedItems.map { outline.row(forItem: $0) }
+        if let outline = tableView as? TaskOutlineView {
+            let rows = Array(rowIndexes)
             session.enumerateDraggingItems(options: [], for: outline, classes: [NSPasteboardItem.self], searchOptions: [:]) { item, index, _ in
-                guard index < rows.count, rows[index] >= 0, let card = outline.cardFrame(ofRow: rows[index]),
-                      let image = outline.cardImage(ofRow: rows[index]) else { return }
+                guard index < rows.count, let card = outline.cardFrame(ofRow: rows[index]), let image = outline.cardImage(ofRow: rows[index]) else { return }
                 item.setDraggingFrame(card, contents: image)
             }
         }
-        DragItem.began()
-        dragBegan(draggedItems.compactMap { ($0 as? OutlineNode)?.task })
+        dragBegan(rowIndexes.compactMap(task(atRow:)))
         Self.dragStarted?(dragged)
     }
 
@@ -47,10 +60,19 @@ extension OutlineCoordinator {
     /// A change or a drag holds the row views AppKit no longer tracks: they go once it ends.
     var holdsRowViews: Bool { changingRows || !dragged.isEmpty }
 
-    func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
-        let outline = outlineView as? TaskOutlineView
-        let operation = proposeDrop(info, item: item, index: index, outline: outlineView)
-        // The cards hold still (2026-11-10): the card it drops onto takes a ring, a move between cards shows its line.
+    func tableView(_ tableView: NSTableView, validateDrop info: NSDraggingInfo, proposedRow row: Int,
+                   proposedDropOperation dropOperation: NSTableView.DropOperation) -> NSDragOperation {
+        validateDrop(info)
+    }
+
+    func tableView(_ tableView: NSTableView, acceptDrop info: NSDraggingInfo, row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
+        acceptDrop(info)
+    }
+
+    /// A drag over the rows, where `drop` says or else where the pointer is. The cards hold still (2026-11-10): the card it
+    /// drops onto takes a ring, a move between cards shows its line.
+    func validateDrop(_ info: NSDraggingInfo, at drop: OutlineDrop? = nil) -> NSDragOperation {
+        let operation = proposeDrop(info, drop ?? dropAt(info))
         if operation.isEmpty {
             outline?.clearDrop()
         } else if let onto = proposedOnto {
@@ -58,108 +80,127 @@ extension OutlineCoordinator {
             outline?.showDropLine(nil)
         } else {
             outline?.dropOnto = nil
-            outline?.showDropLine(outline.flatMap { outline in proposedBetween.flatMap { dropLine(item: $0.item, index: $0.index, in: outline) } })
+            outline?.showDropLine(proposedBetween.flatMap(dropLine(_:)))
         }
         return operation
     }
 
-    private func proposeDrop(_ info: NSDraggingInfo, item: Any?, index: Int, outline outlineView: NSOutlineView) -> NSDragOperation {
+    private func proposeDrop(_ info: NSDraggingInfo, _ drop: OutlineDrop?) -> NSDragOperation {
         proposedOnto = nil
         proposedBetween = nil
-        var item = item
-        var index = index
+        guard let drop else { return [] }
         let carried = DragItem.routes(on: info.draggingPasteboard)
         if !carried.isEmpty {
-            // Onto the task under the pointer: they link there, or tasks ask what to do.
-            guard let id = linkTarget(info, item: item, index: index, outline: outlineView),
-                  !linkable(carried, to: id).isEmpty || carried.contains(where: { $0.taskID.map { $0 != id } ?? false }) else { return [] }
-            outlineView.setDropItem(node(.task(id)), dropChildIndex: NSOutlineViewDropOnItemIndex)
+            // Onto a task: they link there, or tasks ask what to do.
+            guard let id = drop.target, !linkable(carried, to: id).isEmpty || carried.contains(where: { $0.taskID.map { $0 != id } ?? false })
+            else { return [] }
             proposedOnto = id
             return .link
         }
-        // The middle of a card takes the drop (its menu asks); its top and bottom quarters, and the space between cards,
-        // move the task there.
-        if let ids = draggedIDs(info), let outline = outlineView as? TaskOutlineView {
-            let point = outline.convert(info.draggingLocation, from: nil)
-            let row = outline.row(at: point)
-            if row >= 0, let target = (outline.item(atRow: row) as? OutlineNode)?.task, let card = outline.cardFrame(ofRow: row),
-               !ids.contains(where: { model.taskTree.subtree(of: $0).contains(target) }) {
-                let edge = min(Metric.dropEdge, card.height / 4)
-                if point.y > card.minY + edge, point.y < card.maxY - edge {
-                    outline.setDropItem(node(.task(target)), dropChildIndex: NSOutlineViewDropOnItemIndex)
-                    proposedOnto = target
-                    return .move
-                }
-            }
+        guard let ids = draggedIDs(info), !ids.isEmpty else { return [] }
+        // On its own card, or one under it: nothing.
+        if let id = drop.target {
+            guard !ids.contains(where: { model.taskTree.subtree(of: $0).contains(id) }) else { return [] }
+            proposedOnto = id
+            return .move
         }
-        // Onto a row outside its card's middle: above the card or below it, by the half the pointer is in.
-        if index == NSOutlineViewDropOnItemIndex, let id = (item as? OutlineNode)?.task {
-            // On its own card, or one under it: nothing.
-            if let ids = draggedIDs(info), ids.contains(where: { model.taskTree.subtree(of: $0).contains(id) }) { return [] }
-            let parent = outlineView.parent(forItem: item)
-            let row = outlineView.row(forItem: item)
-            guard var position = snapshot.children(of: kind(parent)).firstIndex(of: .task(id)), row >= 0,
-                  let card = (outlineView as? TaskOutlineView)?.cardFrame(ofRow: row) else { return [] }
-            if outlineView.convert(info.draggingLocation, from: nil).y > card.midY { position += 1 }
-            outlineView.setDropItem(parent, dropChildIndex: position)
-            item = parent
-            index = position
-        }
-        guard let ids = draggedIDs(info), !ids.isEmpty, let target = dropTarget(item: item, index: index, outline: outlineView) else { return [] }
-        guard model.taskTree.canMove(ids, to: target.container) else { return [] }
-        proposedBetween = (item, index)
+        guard let target = dropTarget(drop), model.taskTree.canMove(ids, to: target.container) else { return [] }
+        proposedBetween = drop
         return .move
+    }
+
+    /// Where the pointer drops: links onto the task under it; tasks onto the middle of a card (its menu asks), else in the
+    /// gap nearest the pointer, at the depth its x picks.
+    private func dropAt(_ info: NSDraggingInfo) -> OutlineDrop? {
+        guard let outline else { return nil }
+        let point = outline.convert(info.draggingLocation, from: nil)
+        let row = outline.row(at: point)
+        if !DragItem.routes(on: info.draggingPasteboard).isEmpty { return task(atRow: row).map(OutlineDrop.onto) }
+        let gap: Int
+        if let id = task(atRow: row), let card = outline.cardFrame(ofRow: row) {
+            // Over its own card or one under it: nowhere.
+            if let ids = draggedIDs(info), ids.contains(where: { model.taskTree.subtree(of: $0).contains(id) }) { return nil }
+            let edge = min(Metric.dropEdge, card.height / 4)
+            if point.y > card.minY + edge, point.y < card.maxY - edge { return .onto(id) }
+            gap = point.y < card.midY ? row : row + 1
+        } else if row >= 0 {
+            // The header row: before the first task.
+            gap = snapshot.row(at: row) == .header ? row + 1 : row
+        } else {
+            gap = point.y < 0 ? 0 : outline.numberOfRows
+        }
+        return drop(inGap: gap, x: point.x)
+    }
+
+    /// A drop in the gap above row `gap`: after the task above it, or after one of its parents, down to the level of the
+    /// task below; the deepest whose card starts left of `x`.
+    func drop(inGap gap: Int, x: CGFloat) -> OutlineDrop {
+        let top: OutlineRow? = root == nil ? .header : nil
+        let below = task(atRow: gap)
+        guard let above = task(atRow: gap - 1) else {
+            if let below, let slot = snapshot.slot(of: .task(below)) { return OutlineDrop(parent: snapshot.parents[.task(below)], index: slot) }
+            return OutlineDrop(parent: top, index: snapshot.children(of: top).count)
+        }
+        // Under a task whose subtasks show: its first subtask's place.
+        if let below, snapshot.parents[.task(below)] == .task(above) { return OutlineDrop(parent: .task(above), index: 0) }
+        let floor = below.flatMap { snapshot.parents[.task($0)] }
+        var options: [(left: CGFloat, drop: OutlineDrop)] = []
+        var row: OutlineRow? = .task(above)
+        while let current = row, let id = current.task, let slot = snapshot.slot(of: current) {
+            let parent = snapshot.parents[current]
+            options.append((plan.card(of: id).left, OutlineDrop(parent: parent, index: slot + 1)))
+            if below != nil, parent == floor { break }
+            row = parent
+        }
+        return options.first { $0.left <= x }?.drop ?? options.last?.drop ?? OutlineDrop(parent: top, index: snapshot.children(of: top).count)
     }
 
     /// Where a move between cards lands, as a line: in the gap above the card it goes before, else under its new
     /// parent's last subtask, at that card's left; in a task with no subtasks shown, a level in under its card.
-    private func dropLine(item: Any?, index: Int, in outline: TaskOutlineView) -> NSRect? {
-        let parent = kind(item)
-        let kids = snapshot.children(of: parent).filter { if case .task = $0 { true } else { false } }
+    private func dropLine(_ drop: OutlineDrop) -> NSRect? {
+        guard let outline else { return nil }
+        let kids = snapshot.children(of: drop.parent).compactMap(\.task)
         let thickness = Space.sm
         func line(_ card: NSRect, x: CGFloat, y: CGFloat) -> NSRect {
             NSRect(x: x, y: y - thickness / 2, width: max(card.maxX - x, 0), height: thickness)
         }
-        if index >= 0, index < kids.count {
-            let row = outline.row(forItem: node(kids[index]))
-            guard row >= 0, let card = outline.cardFrame(ofRow: row) else { return nil }
+        if drop.index >= 0, drop.index < kids.count {
+            guard case let row = row(of: kids[drop.index]), row >= 0, let card = outline.cardFrame(ofRow: row) else { return nil }
             return line(card, x: card.minX, y: card.minY - Metric.taskGap / 2)
         }
         if let last = kids.last {
-            let row = outline.row(forItem: node(last))
-            guard row >= 0, let card = outline.cardFrame(ofRow: row) else { return nil }
+            guard case let row = row(of: last), row >= 0, let card = outline.cardFrame(ofRow: row) else { return nil }
             return line(card, x: card.minX, y: outline.rect(ofRow: outline.lastRow(under: row)).maxY + Metric.taskGap / 2)
         }
-        guard case .task(let id)? = parent else { return nil }
-        let row = outline.row(forItem: node(.task(id)))
-        guard row >= 0, let card = outline.cardFrame(ofRow: row) else { return nil }
+        guard let id = drop.parent?.task, case let row = row(of: id), row >= 0, let card = outline.cardFrame(ofRow: row) else { return nil }
         let pad = plan.depth[id] == 0 ? Metric.storyTrayPadding : Metric.trayPadding
         return line(card, x: card.minX + pad + Metric.subtaskIndent, y: card.maxY + Metric.taskGap / 2)
     }
 
-    func outlineView(_ outlineView: NSOutlineView, acceptDrop info: NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
-        (outlineView as? TaskOutlineView)?.clearDrop()
+    /// A drop where `drop` says, or else where the pointer is.
+    func acceptDrop(_ info: NSDraggingInfo, at given: OutlineDrop? = nil) -> Bool {
+        outline?.clearDrop()
+        guard let drop = given ?? dropAt(info) else { return false }
         let carried = DragItem.routes(on: info.draggingPasteboard)
         // Tasks onto a task: a menu asks where they go or how they link, once the drag is over.
-        if index == NSOutlineViewDropOnItemIndex, let target = (item as? OutlineNode)?.task {
+        if let target = drop.target {
             let moved = draggedIDs(info) != nil
             let tasks = (draggedIDs(info) ?? carried.compactMap(\.taskID)).filter { $0 != target }
-            if !tasks.isEmpty {
+            if !tasks.isEmpty, let outline {
                 let others = linkable(carried.filter { $0.taskID == nil }, to: target)
                 if !others.isEmpty { model.link(others, to: target) }
-                let point = outlineView.convert(info.draggingLocation, from: nil)
+                let point = outline.convert(info.draggingLocation, from: nil)
                 DispatchQueue.main.async { [weak self] in self?.showDropMenu(tasks, onto: target, at: point, moved: moved) }
                 return true
             }
         }
         if !carried.isEmpty {
-            guard let id = (item as? OutlineNode)?.task, case let routes = linkable(carried, to: id), !routes.isEmpty else { return false }
+            guard let id = drop.target, case let routes = linkable(carried, to: id), !routes.isEmpty else { return false }
             model.link(routes, to: id)
             return true
         }
-        guard let ids = draggedIDs(info), let target = dropTarget(item: item, index: index, outline: outlineView),
-              model.taskTree.canMove(ids, to: target.container) else { return false }
-        // The rows change once the drag session is over: until then AppKit keeps the drop gap's row heights.
+        guard let ids = draggedIDs(info), let target = dropTarget(drop), model.taskTree.canMove(ids, to: target.container) else { return false }
+        // The rows change once the drag session is over.
         DispatchQueue.main.async { [weak self] in self?.drop(ids, into: target.container, at: target.index) }
         return true
     }
@@ -225,7 +266,7 @@ extension OutlineCoordinator {
         if !rows.isEmpty { outline?.selectRowIndexes(rows, byExtendingSelection: false) }
     }
 
-    func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
         DragItem.ended("task", operation: operation)
         dragEnded()
     }
@@ -269,51 +310,34 @@ extension OutlineCoordinator {
         routes.filter { $0 != .task(id) && !model.isLinked($0, to: id) }
     }
 
-    /// The task a link drop lands on: the row proposed, else the task row under the pointer.
-    private func linkTarget(_ info: NSDraggingInfo, item: Any?, index: Int, outline: NSOutlineView) -> Int? {
-        if index == NSOutlineViewDropOnItemIndex, let id = (item as? OutlineNode)?.task { return id }
-        let row = outline.row(at: outline.convert(info.draggingLocation, from: nil))
-        return row >= 0 ? (outline.item(atRow: row) as? OutlineNode)?.task : nil
-    }
-
     /// The tasks a grip moves.
     private func draggedIDs(_ info: NSDraggingInfo) -> [Int]? {
         let ids = info.draggingPasteboard.pasteboardItems?.compactMap { $0.string(forType: DragItem.taskType).flatMap(Int.init) } ?? []
         return ids.isEmpty ? nil : ids
     }
 
-    /// Where a drop lands, as the tree counts it; the outline is told where to show it.
-    private func dropTarget(item: Any?, index: Int, outline: NSOutlineView) -> (container: TaskTree.Container, index: Int)? {
+    /// Where a drop between cards lands, as the tree counts it.
+    private func dropTarget(_ drop: OutlineDrop) -> (container: TaskTree.Container, index: Int)? {
         let tree = model.taskTree
-        switch kind(item) {
-        case nil where root != nil:
-            // A task's window: among its subtasks.
-            guard let root else { return nil }
-            let shown = snapshot.children(of: nil).compactMap { kind -> Int? in if case .task(let id) = kind { id } else { nil } }
-            if index == NSOutlineViewDropOnItemIndex { return (.task(root), tree.children(of: root).count) }
-            return (.task(root), treeIndex(before: index, of: shown, in: tree.children(of: root)))
+        let onto = drop.index == OutlineDrop.onto
+        switch drop.parent {
         case nil:
-            // Outside the list's rows: its end.
-            let header = node(.header)
-            let count = snapshot.children(of: .header).filter { if case .task = $0 { true } else { false } }.count
-            outline.setDropItem(header, dropChildIndex: count)
-            return (.top, tree.top().count)
+            // The page: the end of the list; a task's window: among its subtasks.
+            guard let root else { return (.top, tree.top().count) }
+            let shown = snapshot.children(of: nil).compactMap(\.task)
+            if onto { return (.task(root), tree.children(of: root).count) }
+            return (.task(root), treeIndex(before: drop.index, of: shown, in: tree.children(of: root)))
         case .header:
+            // On the header: the end of the list.
+            if onto { return (.top, tree.top().count) }
             let shown = snapshot.children(of: .header)
-            let tasks = shown.compactMap { kind -> Int? in if case .task(let id) = kind { id } else { nil } }
-            if index == NSOutlineViewDropOnItemIndex {
-                // On the header: the end of the list.
-                return (.top, tree.top().count)
-            }
-            // After the quick-add line: snap to the tasks.
-            let before = shown.prefix(max(index, 0)).filter { if case .task = $0 { true } else { false } }.count
-            let snapped = before
-            if snapped != index { outline.setDropItem(node(.header), dropChildIndex: snapped) }
+            let tasks = shown.compactMap(\.task)
+            let before = shown.prefix(max(drop.index, 0)).compactMap(\.task).count
             return (.top, treeIndex(before: before, of: tasks, in: tree.top()))
         case .task(let parent):
-            let shown = snapshot.children(of: .task(parent)).compactMap { kind -> Int? in if case .task(let id) = kind { id } else { nil } }
-            if index == NSOutlineViewDropOnItemIndex { return (.task(parent), tree.children(of: parent).count) }
-            return (.task(parent), treeIndex(before: index, of: shown, in: tree.children(of: parent)))
+            let shown = snapshot.children(of: .task(parent)).compactMap(\.task)
+            if onto { return (.task(parent), tree.children(of: parent).count) }
+            return (.task(parent), treeIndex(before: drop.index, of: shown, in: tree.children(of: parent)))
         case .loading:
             return nil
         }

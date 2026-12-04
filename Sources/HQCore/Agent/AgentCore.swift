@@ -1,4 +1,5 @@
 import Foundation
+import HQKit
 
 // The agent interface: one list of commands (AgentCommands.swift) that the
 // CLI and its help read. Commands run inside the app, on the main actor,
@@ -35,6 +36,11 @@ struct AgentCommand {
     /// Removes data or cannot be undone. Without --yes it only reports what it would do.
     var destructive = false
     var run: (Args, AppModel) throws -> Any
+
+    /// A key a request may carry: a param, --yes when destructive, and the session and folder the CLI adds.
+    func takes(_ key: String) -> Bool {
+        params.contains { $0.name == key } || (destructive && key == "yes") || key == AgentCommands.sessionArg || key == AgentCommands.cwdArg
+    }
 }
 
 /// The values a command was called with, checked against its params.
@@ -56,9 +62,10 @@ struct Args {
         return value
     }
 
-    func int(_ name: String, default fallback: Int) throws -> Int {
+    func int(_ name: String, default fallback: Int, min: Int = 0) throws -> Int {
         guard let raw = values[name] else { return fallback }
         guard let value = Int(raw) else { throw AgentError.usage("--\(name) must be a whole number, not \"\(raw)\"") }
+        guard value >= min else { throw AgentError.usage("--\(name) must be \(min) or more, not \(value)") }
         return value
     }
 
@@ -72,27 +79,6 @@ struct Args {
     }
 
     var confirmed: Bool { (try? bool("yes")) == true }
-}
-
-/// An error with a stable code an agent can branch on, a message that says
-/// how to fix it, and the exit code the CLI returns.
-nonisolated struct AgentError: Error {
-    var code: String
-    var message: String
-    var exit: Int32
-
-    static func usage(_ message: String) -> AgentError { AgentError(code: "usage", message: message, exit: 2) }
-    static func notFound(_ message: String) -> AgentError { AgentError(code: "not_found", message: message, exit: 3) }
-    /// A task this session isn't on: refused unless --not-mine.
-    static func notMine(_ message: String) -> AgentError { AgentError(code: "not_mine", message: message, exit: 5) }
-    static func invalid(_ message: String) -> AgentError { AgentError(code: "invalid", message: message, exit: 1) }
-    static func unavailable(_ message: String) -> AgentError { AgentError(code: "app_unavailable", message: message, exit: 4) }
-    /// A description changed since the session last read it.
-    static func stale(_ message: String) -> AgentError { AgentError(code: "stale", message: message, exit: 1) }
-    /// The app tried and the disk said no: a note that wouldn't go to the Trash.
-    static func failed(_ message: String) -> AgentError { AgentError(code: "failed", message: message, exit: 1) }
-
-    var json: JSONObject { ["ok": false, "error": ["code": code, "message": message]] }
 }
 
 /// What a request reads from disk on the socket's thread before it runs on the main actor: the Archive (T-471) and
@@ -129,10 +115,15 @@ enum AgentRouter {
             guard let object = try JSONSerialization.jsonObject(with: request) as? JSONObject,
                   let name = object["command"] as? String else { throw AgentError.usage("bad request") }
             guard let command = AgentCommands.all.first(where: { $0.name == name }) else {
-                throw AgentError.usage("unknown command \"\(name)\". Run `hq help`")
+                throw AgentError.outdated("HQ \(AgentVersion.atLaunch) has no command \"\(name)\": this hq is newer than the HQ that runs. Ask the user to restart HQ")
+            }
+            let values = object["args"] as? [String: String] ?? [:]
+            // The CLI checked them against its own table: one this HQ doesn't know comes from a newer hq.
+            if let unknown = values.keys.sorted().first(where: { !command.takes($0) }) {
+                throw AgentError.outdated("HQ \(AgentVersion.atLaunch) has no --\(unknown) for \(name): this hq is newer than the HQ that runs. Ask the user to restart HQ")
             }
             guard let model else { throw AgentError.unavailable("the app is still starting. Try again") }
-            let args = Args(values: object["args"] as? [String: String] ?? [:],
+            let args = Args(values: values,
                             positional: Set(command.params.filter(\.positional).map(\.name)), example: command.example)
             // Claude's changes stay out of the user's Edit › Undo: they arrive outside any event, and ⌘Z
             // would undo them along with their own.
@@ -155,7 +146,6 @@ enum AgentRouter {
             reply = AgentError.invalid(error.localizedDescription).json
         }
         if !warnings.isEmpty { reply["warnings"] = warnings }
-        reply["app"] = AgentVersion.atLaunch
         return JSON.data(reply)
     }
 }
@@ -172,11 +162,6 @@ nonisolated enum AgentVersion {
         let info = NSDictionary(contentsOf: plist)
         guard let version = info?["CFBundleShortVersionString"] as? String else { return "dev" }
         return (info?["CFBundleVersion"] as? String).map { "\(version) (\($0))" } ?? version
-    }
-
-    /// The build stamp in `17 (202611111020)`, to order two builds.
-    static func build(_ version: String) -> Int? {
-        version.split(separator: "(").last.flatMap { Int($0.dropLast()) }
     }
 }
 

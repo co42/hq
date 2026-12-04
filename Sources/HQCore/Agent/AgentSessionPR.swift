@@ -44,7 +44,7 @@ extension AgentCommands {
     /// This session, or --session: one it started or one of theirs, as close and clear decide.
     private static func sessionForPR(_ args: Args, _ model: AppModel, _ verb: String) throws -> SessionItem {
         if args.string("session") != nil { return try sessionUnderCaller(args, model, verb, allowingSelf: true) }
-        guard let caller = model.session(args.string(sessionArg)) else {
+        guard let caller = args.caller(model) else {
             throw AgentError.usage("hq session \(verb) acts on this session: run it from a Claude session, or give --session")
         }
         return caller

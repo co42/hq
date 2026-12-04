@@ -2,7 +2,7 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// Tasks and the Backlog as one view-based `NSOutlineView` (DESIGN.md §7), with no scroll view of its
+/// Tasks and the Backlog as one view-based `NSTableView` of flat rows (DESIGN.md §7), with no scroll view of its
 /// own: it sits in the page's. Edited like a markdown todo file; rows drag between and into each other.
 struct TaskOutline: View {
     let width: CGFloat

@@ -19,15 +19,11 @@ final class OutlineContainer: NSView {
         main.resizingMask = .autoresizingMask
         outline.addTableColumn(faces)
         outline.addTableColumn(main)
-        outline.outlineTableColumn = main
         outline.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         outline.headerView = nil
         outline.style = .plain
         outline.backgroundColor = .clear
         outline.intercellSpacing = .zero
-        outline.indentationPerLevel = Metric.subtaskIndent
-        outline.indentationMarkerFollowsCell = true
-        outline.autoresizesOutlineColumn = false
         outline.floatsGroupRows = false
         // ⌘-click adds or removes a task, ⇧-click selects a range (2026-11-20, T-568).
         outline.allowsMultipleSelection = true

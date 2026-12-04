@@ -7,7 +7,7 @@ import SwiftUI
 /// a change mid-motion stacks on the one running (2026-12-04, T-954).
 @MainActor final class RowMotion {
     /// Each row's top before a change, by what it shows.
-    typealias Tops = [OutlineNode.Kind: CGFloat]
+    typealias Tops = [OutlineRow: CGFloat]
 
     private weak var outline: TaskOutlineView?
     private var count = 0
@@ -21,16 +21,16 @@ import SwiftUI
         guard let outline else { return [:] }
         var tops = Tops(minimumCapacity: outline.numberOfRows)
         for row in 0..<outline.numberOfRows {
-            if let kind = (outline.item(atRow: row) as? OutlineNode)?.kind { tops[kind] = outline.rect(ofRow: row).minY }
+            if let kind = outline.coordinator?.snapshot.row(at: row) { tops[kind] = outline.rect(ofRow: row).minY }
         }
         return tops
     }
 
     /// Rows about to go: an image of each, faded out where it was.
-    func leave(_ kinds: Set<OutlineNode.Kind>) {
+    func leave(_ kinds: Set<OutlineRow>) {
         guard let outline, !kinds.isEmpty else { return }
         for kind in kinds {
-            guard case .task = kind, let node = outline.coordinator?.nodes[kind], case let row = outline.row(forItem: node), row >= 0,
+            guard case .task = kind, let row = outline.coordinator?.snapshot.index[kind],
                   outline.rowView(atRow: row, makeIfNecessary: false) != nil,
                   let card = outline.cardFrame(ofRow: row), let image = outline.cardImage(ofRow: row, background: false) else { continue }
             let ghost = Ghost(frame: card)
@@ -65,7 +65,7 @@ import SwiftUI
     private func run(from tops: Tops) {
         guard let outline else { return }
         outline.enumerateAvailableRowViews { rowView, row in
-            guard row >= 0, row < outline.numberOfRows, let kind = (outline.item(atRow: row) as? OutlineNode)?.kind, let layer = rowView.layer else { return }
+            guard row >= 0, row < outline.numberOfRows, let kind = outline.coordinator?.snapshot.row(at: row), let layer = rowView.layer else { return }
             let top = outline.rect(ofRow: row).minY
             guard let before = tops[kind] else {
                 if case .task = kind { fade(layer, from: 0, to: layer.opacity) }

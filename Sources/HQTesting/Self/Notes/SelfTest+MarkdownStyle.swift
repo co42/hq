@@ -6,7 +6,7 @@ import SwiftUI
 extension SelfTest {
     // MARK: Markdown style
 
-    /// A description's first line, the editor's styling against the viewer, callouts, highlights and pictures.
+    /// A description's first line, the editor's styling against the viewer, highlights.
     static func markdownStyleChecks(_ model: AppModel) {
         check("a description's first line drops markdown marks",
               Markdown.firstLine("\n# Retry **budget**\nMore") == "Retry budget" && Markdown.firstLine("```\ncode\n```") == "code"
@@ -65,14 +65,7 @@ extension SelfTest {
         let titledNote = NSTextStorage(string: titled[0])
         MarkdownStyle.apply(to: titledNote, title: true)
         func size(_ needle: String) -> CGFloat? { (titledNote.attribute(.font, at: (titledNote.string as NSString).range(of: needle).location, effectiveRange: nil) as? NSFont)?.pointSize }
-        // What the viewer draws since T-368 item 7: callouts, highlights.
-        let callout = ViewerBlock.prepare(Markdown.blocks("> [!warning]- Before the release\n> Ship after the canary.\n>\n> - one"), style: .current)
-        if case .callout(let kind, let title, let fold, let inside)? = callout.first {
-            check("a `> [!kind]` quote is a callout: its kind, title, fold and blocks", kind == "warning" && title == "Before the release" && fold == "-" && inside.count == 2,
-                  "\(kind) \(title) \(fold) \(inside.count)")
-        } else {
-            check("a `> [!kind]` quote is a callout", false, "\(callout)")
-        }
+        // What the viewer draws since T-368 item 7: highlights; HQKit's tests hold callouts and pictures.
         if case .block(.paragraph(let marked))? = ViewerBlock.prepare(Markdown.blocks("Never ==retry a 4xx== and `==code==`"), style: .current).first {
             let lit = marked.runs.filter { $0.backgroundColor != nil }.map { String(marked[$0.range].characters) }
             check("`==words==` are highlighted, their marks gone, never in code", String(marked.characters) == "Never retry a 4xx and ==code==" && lit == ["retry a 4xx"],
@@ -80,17 +73,6 @@ extension SelfTest {
         } else {
             check("a highlighted paragraph", false)
         }
-        let pictures = ["![A chart](https://example.com/chart.png)", "![[diagram.png]]", "![[Retry budget plan]]"]
-            .map { ViewerBlock.prepare(Markdown.blocks($0), style: .current).first }
-        let kinds = pictures.map { block -> String in
-            switch block {
-            case .image(let url, let alt): "image \(url.absoluteString) \(alt)"
-            case .embed(let name): "embed \(name)"
-            default: "other"
-            }
-        }
-        check("an image alone is drawn, `![[picture.png]]` too; `![[Note]]` is a card that opens it",
-              kinds == ["image https://example.com/chart.png A chart", "image hq-note:diagram.png diagram.png", "embed Retry budget plan"], "\(kinds)")
         check("a note's leading # Title is in Title 1 in the editor, its other headings at theirs",
               size("Retry") == KitType.pageTitle.nsFont.pointSize && size("Why") == KitType.heading2.nsFont.pointSize, "\(size("Retry") ?? 0) \(size("Why") ?? 0)")
     }

@@ -12,12 +12,16 @@ extension OutlineCoordinator {
         var keyboard: Bool
     }
 
-    func row(of id: Int) -> Int { outline?.row(forItem: node(.task(id))) ?? -1 }
+    /// A task's row, -1 when the list shows none.
+    func row(of id: Int) -> Int { snapshot.index[.task(id)] ?? -1 }
 
     /// The task has a row here.
-    func shows(_ id: Int) -> Bool { nodes[.task(id)].map { (outline?.row(forItem: $0) ?? -1) >= 0 } ?? false }
+    func shows(_ id: Int) -> Bool { row(of: id) >= 0 }
 
-    func task(atRow row: Int) -> Int? { (outline?.item(atRow: row) as? OutlineNode)?.task }
+    func task(atRow row: Int) -> Int? { snapshot.row(at: row)?.task }
+
+    /// A row's depth: 0 for a top-level task, -1 for the header and loading rows.
+    func depth(ofRow row: Int) -> Int { task(atRow: row).flatMap { plan.depth[$0] } ?? -1 }
 
     var selectedIDs: [Int] { outline?.selectedRowIndexes.compactMap { task(atRow: $0) } ?? [] }
 

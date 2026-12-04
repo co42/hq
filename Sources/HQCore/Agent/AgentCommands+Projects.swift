@@ -17,9 +17,9 @@ extension AgentCommands {
         },
         AgentCommand(name: "project delete", summary: "Delete a project: what names it moves to --into, else to Default; its folders and repositories go. Only when the user asks.",
                      params: [.init(name: "project", required: true, positional: true, help: "its name"),
-                              .init(name: "into", help: "the project what names it moves to (default: none, Default)"),
-                              .init(name: "yes", kind: .boolean, help: "delete it; without: what would move")],
-                     example: "hq project delete Jobs --into Workloads --yes", output: projectsOutput + "; without --yes {wouldDelete, text}") { args, model in
+                              .init(name: "into", help: "the project what names it moves to (default: none, Default)")],
+                     example: "hq project delete Jobs --into Workloads --yes", output: projectsOutput + "; without --yes {wouldDelete, text}",
+                     destructive: true) { args, model in
             try deleteProjectCommand(args, model)
         },
         AgentCommand(name: "project show", summary: "Show projects on HQ's page again (the Projects menu), or every one with --all: only when the user asks.",

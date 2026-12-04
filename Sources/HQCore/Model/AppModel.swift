@@ -188,6 +188,8 @@ final class AppModel {
     var installedClaude: String?
     /// Sessions asked to quit for Restart Session, by their Claude's pid: their terminal gets `claude --resume` once it quits.
     @ObservationIgnored var sessionRestarts: [Int32: (id: String, tty: String)] = [:]
+    /// Names for running sessions away from their prompt, typed as /rename once each reaches it (T-1062).
+    @ObservationIgnored var queuedRenames: [SessionItem.ID: String] = [:]
     @ObservationIgnored var claudeCheckedAt = Date.distantPast
     /// The sessions open when HQ quit whose Claude was gone at launch: Closed Sessions offers to reopen them (T-505).
     var reopenOffer: ReopenOffer?

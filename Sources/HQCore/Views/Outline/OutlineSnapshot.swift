@@ -2,34 +2,59 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// One row of the outline. Classes, so the outline keeps their identity across updates.
-final class OutlineNode: NSObject {
-    enum Kind: Hashable {
-        case header
-        case task(Int)
-        case loading
-    }
+/// One row of the list: its header, a task, or the line while the vault loads.
+enum OutlineRow: Hashable {
+    case header
+    case task(Int)
+    case loading
 
-    let kind: Kind
+    var task: Int? { if case .task(let id) = self { id } else { nil } }
 
-    init(_ kind: Kind) {
-        self.kind = kind
-    }
-
-    var task: Int? { if case .task(let id) = kind { id } else { nil } }
-
-    /// Header, filter and empty rows span both columns.
+    /// Header and loading rows span both columns.
     var spans: Bool {
-        switch kind {
+        switch self {
         case .header, .loading: true
         case .task: false
         }
     }
 }
 
-/// What the outline shows: children per parent, after the searches and the Backlog and Done toggles.
+/// What the list shows: children per parent, after the searches and the Backlog and Done toggles, and the same as the
+/// flat rows the table shows, in order. Fold lives in the model alone: a folded task's subtasks have no rows.
 struct OutlineSnapshot: Equatable {
-    var children: [OutlineNode.Kind?: [OutlineNode.Kind]] = [:]
+    var children: [OutlineRow?: [OutlineRow]] = [:]
+    /// The rows, in order: each parent followed by its shown children.
+    private(set) var rows: [OutlineRow] = []
+    /// Each row's index in `rows`.
+    private(set) var index: [OutlineRow: Int] = [:]
+    /// Each shown row's parent: `.header` for the list's top-level tasks, none for a task window's own subtasks.
+    private(set) var parents: [OutlineRow: OutlineRow] = [:]
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.children == b.children && a.expandable == b.expandable && a.foldable == b.foldable && a.stories == b.stories
+    }
+
+    /// The rows, their indexes and parents, from `children`.
+    mutating func flatten() {
+        rows = []
+        index = [:]
+        parents = [:]
+        func visit(_ parent: OutlineRow?) {
+            for child in children[parent] ?? [] {
+                index[child] = rows.count
+                rows.append(child)
+                if let parent { parents[child] = parent }
+                visit(child)
+            }
+        }
+        visit(nil)
+    }
+
+    /// The row at an index, none past the ends.
+    func row(at index: Int) -> OutlineRow? { rows.indices.contains(index) ? rows[index] : nil }
+
+    /// Where a row sits among its parent's shown children.
+    func slot(of row: OutlineRow) -> Int? { children(of: parents[row]).firstIndex(of: row) }
     /// It shows at least one task.
     var hasTasks: Bool { children.values.contains { $0.contains { if case .task = $0 { true } else { false } } } }
     /// Tasks with subtasks shown: the outline keeps them open.
@@ -115,6 +140,7 @@ struct OutlineSnapshot: Equatable {
             let kids = tree.children(of: root)
             kids.forEach { add($0, shown: { _ in true }, found: nil, only: nil) }
             snapshot.children[nil] = kids.map { .task($0) }
+            snapshot.flatten()
             return snapshot
         }
         snapshot.children[nil] = [.header]
@@ -129,14 +155,15 @@ struct OutlineSnapshot: Equatable {
             // On, a filter that keeps nothing leaves its story big, so the button that turns it off stays.
             if filtered || snapshot.foldable.contains(id) { snapshot.stories.insert(id) }
         }
-        var rows = tops.map { OutlineNode.Kind.task($0) }
+        var rows = tops.map { OutlineRow.task($0) }
         if !model.folded.contains(.tasks) {
             // An empty list is its header's line (T-902).
             if tops.isEmpty, model.vaultLoading { rows.append(.loading) }
         }
         snapshot.children[.header] = rows
+        snapshot.flatten()
         return snapshot
     }
 
-    func children(of parent: OutlineNode.Kind?) -> [OutlineNode.Kind] { children[parent] ?? [] }
+    func children(of parent: OutlineRow?) -> [OutlineRow] { children[parent] ?? [] }
 }

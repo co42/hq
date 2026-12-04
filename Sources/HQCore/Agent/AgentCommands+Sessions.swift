@@ -21,7 +21,7 @@ extension AgentCommands {
             try newSessionCommand(args, model)
         },
         AgentCommand(name: "session edit", summary: "Rename a session, or move it under another, as Rename… and Move Under do in HQ (--parent none: the top level; never under its own team). "
-                        + "A running session gets /rename typed at its prompt, so Claude's title and HQ's stay one: one that works or waits on the user is refused; an ended one is renamed in HQ. One whose terminal runs another session's Claude is refused: HQ types nothing there.",
+                        + "A running session gets /rename typed at its prompt, so Claude's title and HQ's stay one: one that works or waits on the user shows the name at once and gets /rename at its next prompt (a session may rename itself); an ended one is renamed in HQ. One whose terminal runs another session's Claude is refused: HQ types nothing there.",
                      params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name"),
                               .init(name: "name", help: "its new name"),
                               .init(name: "parent", help: "the session it goes under: its id or name; none: the top level")],
@@ -42,12 +42,9 @@ extension AgentCommands {
             try unlinkSessionCommand(args, model)
         },
         AgentCommand(name: "session show", summary: "Show a session: its state, name, folder and the tasks it works on. Didn't start: HQ opened its tab but its Claude never reported, its command typed twice, in a minute (Not reporting: Claude runs there without HQ's hooks); hq session close removes it.",
-                     params: [.init(name: "session", required: true, positional: true, help: "its id, or the start of it (6 characters or more)")],
+                     params: [.init(name: "session", required: true, positional: true, help: "its id (6 characters or more) or name")],
                      example: "hq session show 5e55a1", output: sessionOutput, readOnly: true) { args, model in
-            let ref = try args.required("session").trimmingCharacters(in: .whitespaces)
-            guard let session = model.session(ref) ?? (ref.count >= 6 ? model.session(prefix: ref) : nil) else {
-                throw AgentError.notFound("no session \(ref). Run `hq ls sessions --all`")
-            }
+            let session = try AgentCommands.session(args.required("session"), model, for: "<session>", followingClear: false)
             var json = session.agentJSON(model)
             if session.id == args.string(sessionArg) { json["thisSession"] = true }
             if let live = model.continuing(session.id) {

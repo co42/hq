@@ -522,7 +522,7 @@ extension Snapshot {
     private static func scroll(task id: Int, above: CGFloat) {
         guard let root = mainWindow?.contentView, let outline = views(TaskOutlineView.self, in: root).first, let coordinator = outline.coordinator,
               let scroll = TestReset.pageScroll(mainWindow), let document = scroll.documentView else { return }
-        let row = outline.row(forItem: coordinator.node(.task(id)))
+        let row = coordinator.row(of: id)
         guard row >= 0 else { return }
         let frame = outline.convert(outline.rect(ofRow: row), to: document)
         let bottom = document.isFlipped ? frame.maxY : document.frame.height - frame.minY
@@ -607,7 +607,7 @@ extension Snapshot {
     private static func select(task id: Int) {
         guard let root = mainWindow?.contentView, let outline = views(TaskOutlineView.self, in: root).first,
               let coordinator = outline.coordinator else { return }
-        let row = outline.row(forItem: coordinator.node(.task(id)))
+        let row = coordinator.row(of: id)
         if row >= 0 { outline.selectRowIndexes([row], byExtendingSelection: false) }
     }
 
