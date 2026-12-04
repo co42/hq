@@ -29,21 +29,39 @@ private struct HeaderControl<Label: View>: View {
     var body: some View {
         let height = pinned ? Metric.pinnedControl : Metric.headerControl
         label
-            .labelStyle(.iconOnly)            .kitType(.callout)
+            .labelStyle(.iconOnly)
+            .kitType(.callout)
             .fontWeight(.medium)
             .lineLimit(1)
             .foregroundStyle(on ? AnyShapeStyle(Ink.onText.color) : hovering && enabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-            .padding(.horizontal, Space.sm)
-            .frame(minWidth: height, minHeight: height, maxHeight: height)
-            .contentShape(Capsule())
-            .hoverPlate(.capsule, pressed: pressed)
-            // Glass, over a solid gray capsule while on: its white text reads in a background window too (T-1005).
-            .background { if on { Capsule().fill(Ink.on).contrastProbe("header-toggle-on") } }
-            .glassEffect(.regular.interactive(), in: Capsule())
-            .scaleEffect(pressed ? 0.96 : 1)
-            .opacity(enabled ? 1 : 0.45)
+            .modifier(GlassControl(shape: Capsule(), plate: .capsule, height: height, padding: Space.sm, pressed: pressed, on: on))
             .onHover { hovering = $0 }
             .animation(Motion.hover, value: hovering)
+    }
+}
+
+/// A header's or a modal header's control (DESIGN.md §8): glass at one height, its plate under the pointer, a little
+/// smaller pressed, faded while it can't act.
+private struct GlassControl<S: Shape>: ViewModifier {
+    let shape: S
+    let plate: PlateShape
+    let height: CGFloat
+    let padding: CGFloat
+    let pressed: Bool
+    var on = false
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, padding)
+            .frame(minWidth: height, minHeight: height, maxHeight: height)
+            .contentShape(shape)
+            .hoverPlate(plate, pressed: pressed)
+            // Glass, over a solid gray fill while on: its white text reads in a background window too (T-1005).
+            .background { if on { shape.fill(Ink.on).contrastProbe("header-toggle-on") } }
+            .glassEffect(.regular.interactive(), in: shape)
+            .scaleEffect(pressed ? Motion.pressedScale : 1)
+            .opacity(enabled ? 1 : Motion.disabledOpacity)
             .animation(Motion.hover, value: pressed)
     }
 }
@@ -70,21 +88,14 @@ private struct ModalControl<Label: View>: View {
     let circle: Bool
     let pressed: Bool
     @ViewBuilder let label: Label
-    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: circle ? Metric.modalButton / 2 : Radius.control)
         label
             .lineLimit(1)
             .foregroundStyle(.primary)
-            .padding(.horizontal, circle ? 0 : Space.sm)
-            .frame(minWidth: Metric.modalButton, minHeight: Metric.modalButton, maxHeight: Metric.modalButton)
-            .contentShape(shape)
-            .hoverPlate(circle ? .circle : .rounded(Radius.control), pressed: pressed)
-            .glassEffect(.regular.interactive(), in: shape)
-            .scaleEffect(pressed ? 0.96 : 1)
-            .opacity(enabled ? 1 : 0.45)
-            .animation(Motion.hover, value: pressed)
+            .modifier(GlassControl(shape: RoundedRectangle(cornerRadius: circle ? Metric.modalButton / 2 : Radius.control),
+                                   plate: circle ? .circle : .rounded(Radius.control), height: Metric.modalButton,
+                                   padding: circle ? 0 : Space.sm, pressed: pressed))
     }
 }
 

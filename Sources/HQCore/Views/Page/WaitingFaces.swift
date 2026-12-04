@@ -103,7 +103,7 @@ private struct WaitingPlate<Label: View>: View {
             .frame(width: Metric.waitingButton, height: Metric.sectionBarItem)
             .contentShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .hoverPlate(.rounded(Radius.control), pressed: pressed)
-            .scaleEffect(pressed ? 0.96 : 1)
+            .scaleEffect(pressed ? Motion.pressedScale : 1)
             .animation(Motion.hover, value: pressed)
     }
 }

@@ -10,9 +10,11 @@ import SwiftUI
 /// Meaning tokens. Parts and views read only these.
 enum Ink {
     /// One meaning's color, for SwiftUI (as a style, or `color`) and AppKit (`ns`) alike.
-    struct Paint: ShapeStyle {
+    struct Paint: ShapeStyle, Equatable {
         let ns: NSColor
         let color: Color
+
+        static func == (a: Paint, b: Paint) -> Bool { a.ns == b.ns }
 
         init(_ ns: NSColor) {
             self.ns = ns

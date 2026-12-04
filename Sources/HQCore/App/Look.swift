@@ -56,6 +56,8 @@ import Synchronization
 
     /// Posted on any change, for the AppKit views that draw cards and bars.
     static let changed = Notification.Name("Look.changed")
+    /// Counts the changes: a drawing made from the look keys on it.
+    private(set) var revision = 0
 
     private enum Key {
         static let sky = "look.sky"
@@ -93,6 +95,7 @@ import Synchronization
 
     private func save(_ value: Any, _ key: String) {
         Prefs.defaults.set(value, forKey: key)
+        revision += 1
         NotificationCenter.default.post(name: Self.changed, object: nil)
     }
 

@@ -1,0 +1,43 @@
+import AppKit
+import SwiftUI
+
+/// How a card is painted in the look (DESIGN.md §12): one spec for `surface()` and the outline's `CardsView`.
+struct CardPaint: Equatable {
+    struct Shadow: Equatable {
+        let color: Ink.Paint
+        let opacity: Double
+        let radius: CGFloat
+        let y: CGFloat
+    }
+
+    let fill: Ink.Paint
+    /// How much of its fill stays: below 1 while frosted, the sky through it.
+    let opacity: Double
+    /// Its hairline, or a selection's ring.
+    let edge: Ink.Paint
+    let edgeWidth: CGFloat
+    /// The contact shadow; frosted, cut out under the card.
+    let near: Bool
+    let far: Shadow?
+    /// The light down its fill and along its top rim, while cards are lit.
+    let light: Double?
+
+    var frosted: Bool { opacity < 1 }
+
+    /// A raised card, a done task's flat card or a block's tray; `lifted` under the pointer; `solid` never frosted.
+    static func resolve(_ kind: CardShape.Kind = .card, ring: CardShape.Ring? = nil, lifted: Bool = false, solid: Bool = false,
+                        look: Look = .shared) -> CardPaint {
+        let raised = kind == .card
+        let lit = raised ? look.lit : nil
+        let fill = ring == .drop ? Ink.dropCard : kind == .tray ? (look.cardOpacity < 1 ? Ink.trayFrosted : Ink.tray)
+            : kind == .flat ? Ink.doneCard : Ink.card
+        let ringed = ring == .selected || ring == .drop
+        let far = !raised ? nil : lifted ? Shadow(color: Ink.shadowLifted, opacity: 1, radius: Metric.shadowLiftRadius, y: Metric.shadowLiftY)
+            : lit.map { Shadow(color: Ink.shadowLit, opacity: min(1, $0), radius: Metric.shadowLitRadius, y: Metric.shadowLitY) }
+            ?? Shadow(color: Ink.shadowFar, opacity: 1, radius: Metric.shadowFarRadius, y: Metric.shadowFarY)
+        return CardPaint(fill: fill, opacity: raised && !solid && ring != .drop ? look.cardOpacity : 1,
+                         edge: ringed ? Ink.accent : ring == .kept ? Ink.keptRing : Ink.cardHairline,
+                         edgeWidth: ringed ? Metric.selectionRing : ring == .kept ? Metric.keptRing : 1,
+                         near: raised, far: far, light: lit)
+    }
+}
