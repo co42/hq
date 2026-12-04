@@ -35,3 +35,29 @@ func prNode(_ number: Int, repo: String = "a/b", author: String = "alex", extra:
 func answer(_ data: [String: Any]) throws -> Data {
     try JSONSerialization.data(withJSONObject: ["data": data])
 }
+
+/// A folder of temporary files for one test, removed when its body returns.
+struct Scratch {
+    let folder: URL
+
+    static func with<T>(_ body: (Scratch) throws -> T) throws -> T {
+        let scratch = Scratch(folder: FileManager.default.temporaryDirectory.appending(path: "hq-test-\(UUID().uuidString)"))
+        try FileManager.default.createDirectory(at: scratch.folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        return try body(scratch)
+    }
+
+    /// A new file holding `text`: its path.
+    func file(_ text: String, ext: String = "txt") throws -> String {
+        try write(text, to: "\(UUID().uuidString).\(ext)").path
+    }
+
+    /// Writes `text` at `path` in the folder, making the folders on the way.
+    @discardableResult
+    func write(_ text: String, to path: String) throws -> URL {
+        let url = folder.appending(path: path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+}
