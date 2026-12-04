@@ -358,7 +358,7 @@ struct Driver {
         }
     }
 
-    /// How much longer a wait may take than alone: shards run side by side (UITEST_SLOWDOWN, 1 by default).
+    /// How much longer a wait and a clock bound may take than alone: shards run side by side (UITEST_SLOWDOWN, 1 by default).
     static let slowdown = ProcessInfo.processInfo.environment["UITEST_SLOWDOWN"].flatMap(Double.init) ?? 1
     /// Settles that reached their limit, and their seconds: something kept moving.
     static var settledAtMost = 0
