@@ -32,18 +32,33 @@ perf_history="$HOME/Library/Developer/HQ/perf-history.tsv"
 trap 'for p in ${(f)"$(lsof -t $store 2>/dev/null)"}; do kill $p 2>/dev/null; done' EXIT
 trap 'exit 130' INT TERM HUP
 
-# Budgets for --check: loose enough for any machine, tight enough to catch a redraw loop or SwiftUI's GPU renderer.
-budget_rest_cpu=3        # % at rest, faces swaying and cards breathing (0.1 alone; 1.0 beside the tests, 2026-11-11)
-budget_memory=200        # MB at rest (about 90)
-budget_peak=200          # MB at any time since launch (about 90; 380 to 540 before 2026-11-06)
-budget_gpu=20            # MB of GPU memory at rest (3; 260 to 420 before)
-budget_busy_cpu=5        # % with tool calls coming in at 10 a second (1.5; 28 before)
-budget_launch=5          # s from opening HQ to its window with the tasks shown, a loose bound (0.4 on the user's store and vault, 2026-11-16)
-budget_launch_work=5500  # millions of the main thread's instructions to that window, which load doesn't change (T-993)
-budget_store=5           # MB of the store and its log after the busy run (the user's held 161 MB of history before it was pruned, 2026-11-16)
-budget_redraws=0         # page, toolbar, PR and file row bodies and task row layouts per 30 tool calls (T-891: were 30, 30, 6, 10 and 9 each)
-budget_update=100        # ms a tool call holds the main thread, the median of 30, a loose bound (10 to 14 on the user's data, 2026-12-01, T-891)
-budget_update_work=65    # millions of the main thread's instructions a tool call runs, the median of 30 (T-993)
+# Budgets for --check: loose enough for any machine, tight enough to catch a redraw loop or SwiftUI's GPU renderer. A line
+# each: the run that measures it, its metric in that run's results, at most (max) or at least (min), the budget, the unit,
+# and the check's name.
+budgets=(
+  # From the process's start to its window with the tasks shown, a loose bound (0.4 on the user's store and vault, 2026-11-16).
+  "rest launch max 5 s launch to the window with its tasks, 10,000 archived"
+  # The main thread's instructions to that window, which load doesn't change (T-993).
+  "rest launch-work max 5500 M-instructions launch's main-thread work to that window"
+  # Faces swaying and cards breathing (0.1 alone; 1.0 beside the tests, 2026-11-11).
+  "rest cpu max 3 % CPU at rest"
+  "rest memory max 200 MB memory at rest"
+  # About 90; 380 to 540 before 2026-11-06.
+  "rest peak max 200 MB memory peak since launch"
+  # 3; 260 to 420 before.
+  "rest gpu max 20 MB GPU memory at rest"
+  # 1.5; 28 before.
+  "busy cpu max 5 % CPU with tool calls coming in, 10 a second"
+  # The store and its log (the user's held 161 MB of history before it was pruned, 2026-11-16).
+  "busy store max 5 MB store size after the busy run"
+  # Under 20, the page took no update: the redraws below judged nothing.
+  "page refreshes min 20 refreshes the page's outline refreshes per 30 tool calls"
+  # Page, toolbar, PR and file row bodies and task row layouts (T-891: were 30, 30, 6, 10 and 9 each).
+  "page redraws max 0 redraws page, toolbar and row redraws per 30 tool calls"
+  # A loose bound (10 to 14 on the user's data, 2026-12-01, T-891).
+  "page hold max 100 ms a tool call's main-thread hold (median of 30)"
+  "page work max 65 M-instructions a tool call's main-thread work (median of 30)"
+)
 
 # "88.9M", "3136 KB", "1.2 GB": megabytes.
 megabytes() {
@@ -56,10 +71,15 @@ megabytes() {
   esac
 }
 
-# One run: sets launch, cpu, memory, peak, gpu, store_size and events.
+# A measure in this run's results, beside the test copy's own (its launch, the page's redraws): METRIC name value unit.
+metric() { printf "METRIC\t%s\t%.3f\t%s\n" $1 $2 $3 >> $store.results.tsv }
+# A run that measured nothing: it fails by name, and the run stops.
+run_fail() { print "FAIL perf: $1 ($log)"; printf "FAIL\tperf run\t%s\n" "$1 ($log)" >> $store.results.tsv; exit 1 }
+
+# One run: its measures in $store.results.tsv, ended by an END line.
 measure() {
   local measure=$1 settle=$2
-  rm -f $store $store-shm $store-wal $store.sock $log
+  rm -f $store $store-shm $store-wal $store.sock $store.results.tsv $log
   rm -rf $vault $store.d && mkdir -p $vault $store.d
   local env=(--env APP_STORE=$store --env HQ_VAULT=$vault --env HQ_GITHUB=fixtures --env HQ_LAUNCH_LOG=1)
   [[ -n ${PERF_OPEN:-} ]] && env+=(--env "HQ_PERF_OPEN=$PERF_OPEN")
@@ -85,7 +105,6 @@ measure() {
     env[${env[(i)HQ_GITHUB=fixtures]}]=HQ_GITHUB=cache
     env+=(--env HQ_PREFS=copy)
   fi
-  local opened=$EPOCHREALTIME
   local front=(-g)
   [[ ${HQ_FOREGROUND:-0} == 1 ]] && front=()
   open $front -n "$app" $env --stdout $log --stderr $log --args -ApplePersistenceIgnoreState YES
@@ -96,12 +115,8 @@ measure() {
     [[ -n $pid ]] && break
     sleep 0.2
   done
-  [[ -n $pid ]] || { print "perf: the test copy didn't start"; exit 1 }
+  [[ -n $pid ]] || run_fail "the test copy didn't start"
   sleep $settle
-  # The window with the tasks shown, from the launch marks HQ prints (LaunchLog).
-  local shown=$(awk '$1 == "launch" && ($2 == "window" || $2 == "tasks") {n++; if ($3 > t) t = $3} END {if (n == 2) printf "%.3f", t}' $log)
-  launch=$(( ${shown:-0} > 0 ? shown - opened : 999 ))
-  launch_work=$(awk '$1 == "launch" && ($2 == "window" || $2 == "tasks") && $4 > w {w = $4} END {print (w > 0 ? w : 999999)}' $log)
   local busy=""
   if [[ -n ${PERF_BUSY:-} ]]; then
     hook() { print -r -- "{\"hook_event_name\":\"$1\",\"session_id\":\"perf-busy\",\"cwd\":\"/tmp\"$2}" | APP_AGENT_SOCKET=$store.sock "$app/Contents/MacOS/HQ" hook >/dev/null 2>&1 }
@@ -122,10 +137,10 @@ measure() {
   local sampler=""
   if [[ -n ${PERF_SAMPLE:-} ]]; then sample $pid $measure -file $PERF_SAMPLE >/dev/null 2>&1 & sampler=$!; fi
   # top's second sample covers the measured seconds.
-  cpu=$(top -l 2 -s $measure -pid $pid -stats pid,cpu | awk '/^PID/{n++} n==2 && $1 ~ /^[0-9]+$/ {print $2}')
+  local cpu=$(top -l 2 -s $measure -pid $pid -stats pid,cpu | awk '/^PID/{n++} n==2 && $1 ~ /^[0-9]+$/ {print $2}')
   [[ -n $sampler ]] && wait $sampler
-  [[ -n $cpu ]] || { print "FAIL perf: the test copy ($pid) quit while measured: $log"; exit 1 }
-  events=0
+  [[ -n $cpu ]] || run_fail "the test copy ($pid) quit while measured"
+  local events=0
   if [[ -n $busy ]]; then
     kill $busy
     local sent=$(cat /tmp/HQ-$run.busy 2>/dev/null)
@@ -134,30 +149,30 @@ measure() {
   if [[ ${PERF_SEED:-0} == 1 ]]; then
     # The seed's tasks outlive the vault's scans (T-563).
     local seeded=$(APP_AGENT_SOCKET=$store.sock "$app/Contents/MacOS/HQ" ls tasks --all --json 2>/dev/null | jq '.tasks | length' 2>/dev/null)
-    (( ${seeded:-0} > 0 )) || { print "FAIL perf: the seed's tasks are gone once the vault was read ($log)"; kill $pid; exit 1 }
+    (( ${seeded:-0} > 0 )) || { kill $pid; run_fail "the seed's tasks are gone once the vault was read" }
   fi
   local summary=$(vmmap --summary $pid 2>/dev/null)
-  memory=$(megabytes "$(print -r -- $summary | awk -F: '/^Physical footprint:/ {print $2}')")
-  peak=$(megabytes "$(print -r -- $summary | awk -F: '/^Physical footprint \(peak\):/ {print $2}')")
+  local memory=$(megabytes "$(print -r -- $summary | awk -F: '/^Physical footprint:/ {print $2}')")
+  local peak=$(megabytes "$(print -r -- $summary | awk -F: '/^Physical footprint \(peak\):/ {print $2}')")
   local graphics=$(footprint $pid 2>/dev/null | awk '/unmapped\) \(graphics\)/ {print $1, $2; exit}')
-  gpu=$(megabytes "${graphics:-0 KB}")
+  local gpu=$(megabytes "${graphics:-0 KB}")
   kill $pid
   sleep 0.5
-  store_size=$(( ($(stat -f %z $store) + $(stat -f %z $store-wal 2>/dev/null || print 0)) / 1048576.0 ))
+  metric cpu $cpu %
+  metric memory $memory MB
+  metric peak $peak MB
+  metric gpu $gpu MB
+  metric store $(( ($(stat -f %z $store) + $(stat -f %z $store-wal 2>/dev/null || print 0)) / 1048576.0 )) MB
+  metric events $events events
+  printf "END\tperf\n" >> $store.results.tsv
 }
 
 if [[ ${1:-} == --check ]]; then
-  failed=0
-  verdict() {   # name, value, budget, unit
-    if (( $2 > $3 )); then failed=1; printf 'FAIL %s: %.1f %s, over %s\n' $1 $2 $4 $3
-    else printf 'PASS %s: %.1f %s (budget %s)\n' $1 $2 $4 $3; fi
-  }
   export PERF_SEED=1 PERF_ARCHIVE=10000
   unset PERF_BUSY PERF_STATES PERF_SAMPLE
   # The three runs side by side, a test copy each (/tmp/HQ-<run>-<name>.*): what each measures is its own (T-993).
-  typeset -a pids
+  typeset -a pids copies
   for name in rest busy page; do
-    rm -f /tmp/HQ-$run-$name.vars
     (
       run=$run-$name
       store=/tmp/HQ-$run.store vault=/tmp/HQ-$run-vault log=/tmp/HQ-$run.log
@@ -168,52 +183,43 @@ if [[ ${1:-} == --check ]]; then
         # A session's tool calls (PERF_OPEN=@page): they redraw no page, toolbar or row (T-891).
         page) PERF_OPEN=@page:updates:all measure 8 16;;
       esac
-      typeset -p launch launch_work cpu memory peak gpu store_size events >| /tmp/HQ-$run.vars
-    ) >| /tmp/HQ-$run-$name.out 2>&1 &
+    ) &
     pids+=($!)
+    copies+=("the perf $name run" /tmp/HQ-$run-$name.store.results.tsv)
   done
   wait $pids
-  for name in rest busy page; do
-    [[ -s /tmp/HQ-$run-$name.vars ]] && continue
-    print "FAIL perf: the $name run ended early: $(cat /tmp/HQ-$run-$name.out) (/tmp/HQ-$run-$name.log)"
-    exit 1
-  done
-  source /tmp/HQ-$run-rest.vars
-  rest_cpu=$cpu rest_memory=$memory rest_peak=$peak rest_gpu=$gpu
-  verdict "launch to the window with its tasks, 10,000 archived" $launch $budget_launch s
-  verdict "launch's main-thread work to that window" $launch_work $budget_launch_work "M instructions"
-  verdict "CPU at rest" $rest_cpu $budget_rest_cpu %
-  verdict "memory at rest" $rest_memory $budget_memory MB
-  verdict "memory peak since launch" $rest_peak $budget_peak MB
-  verdict "GPU memory at rest" $rest_gpu $budget_gpu MB
-  source /tmp/HQ-$run-busy.vars
-  verdict "CPU with tool calls coming in ($(( events / 15 )) a second)" $cpu $budget_busy_cpu %
-  verdict "store size after the busy run" $store_size $budget_store MB
-  updates=$(grep -m1 "perf page round 1, every project, session updates" /tmp/HQ-$run-page.log)
-  counted() { local n=$(print -r -- $updates | grep -oE "$1 [0-9]+×" | grep -oE "[0-9]+"); print ${n:-0} }
-  if (( $(counted "outline refresh") < 20 )); then
-    failed=1; print "FAIL tool calls: the page took no update (\"${updates:-no perf page line}\")"
-  else
-    verdict "page, toolbar and row redraws per 30 tool calls" \
-      $(( $(counted "page body") + $(counted "toolbar body") + $(counted "PR row body") + $(counted "item row body") + $(counted "row layout") )) $budget_redraws redraws
-    # The clock's median, "median 12, 0 of 30 over 34 ms": the line goes on with the instructions' (T-989).
-    hold=$(print -r -- $updates | sed -nE 's/.*, median ([0-9]+), [0-9]+ of [0-9]+ over .*/\1/p')
-    if [[ -z $hold ]]; then failed=1; print "FAIL a tool call's main-thread hold: no median in \"$updates\""
-    else verdict "a tool call's main-thread hold (median of 30)" $hold $budget_update ms; fi
-    work=$(print -r -- $updates | sed -nE 's/.*; work worst [0-9.]+M, median ([0-9.]+)M instructions.*/\1/p')
-    if [[ -z $work ]]; then failed=1; print "FAIL a tool call's main-thread work: no median in \"$updates\""
-    else verdict "a tool call's main-thread work (median of 30)" $work $budget_update_work "M instructions"; fi
-  fi
+  results=/tmp/HQ-$run.results.tsv
+  HQ_RESULTS= results_gather $results $copies
+  # Each budget against its run's metric, a check each; the history keeps a line per run.
   mkdir -p ${perf_history:h}
   [[ -f $perf_history ]] || print "date\tcommit\trest cpu %\tmemory MB\tpeak MB\tgpu MB\tbusy cpu %" >| $perf_history
   commit=$(git -C ${0:A:h:h} rev-parse --short HEAD 2>/dev/null)$(git -C ${0:A:h:h} diff --quiet 2>/dev/null || print +)
-  printf '%s\t%s\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f\n' "$(date '+%Y-%m-%d %H:%M')" $commit $rest_cpu $rest_memory $rest_peak $rest_gpu $cpu >> $perf_history
-  (( failed )) && { print "FAIL perf: over budget (history: $perf_history)"; exit 1 }
-  print "PASS perf (history: $perf_history)"
-  exit 0
+  awk -F'\t' -v budgets="${(j:|:)budgets}" -v results=$results -v history=$perf_history -v row="$(date '+%Y-%m-%d %H:%M')\t$commit" '
+    FNR == 1 { run = FILENAME; sub(/\.store\.results\.tsv$/, "", run); sub(/.*-/, "", run) }
+    $1 == "METRIC" { value[run, $2] = $3 }
+    END {
+      n = split(budgets, lines, "|")
+      for (i = 1; i <= n; i++) {
+        split(lines[i], f, " "); unit = f[5]; gsub(/-/, " ", unit)
+        what = lines[i]; for (k = 1; k <= 5; k++) sub(/^[^ ]+ /, "", what)
+        if (!((f[1], f[2]) in value)) { verdict = "FAIL"; detail = "not measured: the " f[1] " run has no " f[2] }
+        else {
+          v = value[f[1], f[2]]; over = f[3] == "max" ? v > f[4] + 0 : v < f[4] + 0
+          verdict = over ? "FAIL" : "PASS"
+          detail = sprintf("%.1f %s", v, unit) (over ? sprintf(", %s %s", f[3] == "max" ? "over" : "under", f[4]) : sprintf(" (budget %s)", f[4]))
+        }
+        print verdict " " what ": " detail
+        print verdict "\t" what "\t" detail >> results
+      }
+      printf "%s\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f\n", row, value["rest", "cpu"], value["rest", "memory"], value["rest", "peak"], value["rest", "gpu"], value["busy", "cpu"] >> history
+    }' /tmp/HQ-$run-{rest,busy,page}.store.results.tsv(N) /dev/null
+  [[ -n ${HQ_RESULTS:-} ]] && cp $results $HQ_RESULTS
+  print "history: $perf_history"
+  results_verdict PERF $results
+  exit
 fi
 
 measure ${1:-30} ${2:-20}
-printf 'launch %.2f s  cpu %s%%  memory %.0f MB (peak %.0f MB)  GPU memory %.1f MB  store %.1f MB' $launch $cpu $memory $peak $gpu $store_size
-(( events )) && printf '  busy: %s hook events sent' $events
-print
+awk -F'\t' '$1 == "METRIC" { v[$2] = $3 } $1 == "FAIL" { print "FAIL " $2 ": " $3 }
+  END { printf "launch %.2f s  cpu %.1f%%  memory %.0f MB (peak %.0f MB)  GPU memory %.1f MB  store %.1f MB", v["launch"], v["cpu"], v["memory"], v["peak"], v["gpu"], v["store"]
+        if (v["events"]) printf "  busy: %d hook events sent", v["events"]; print "" }' $store.results.tsv

@@ -176,11 +176,14 @@ extension UITest {
             model.startFromDraft()
             await ui.until { ui.window.attachedSheet == nil }
             await ui.settle(0.6)
-            let views = cardViews(collection), bounds = collection.bounds.insetBy(dx: -1, dy: -1)
+            func outside() -> [NSView] {
+                let bounds = collection.bounds.insetBy(dx: -1, dy: -1)
+                return cardViews(collection).filter { !bounds.contains(NSPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+            }
             await check("round \(round): cards moved into a team leave with their views, the others inside the grid",
-                        grid.ids == model.gridRoots.map(\.id) && views.count == grid.ids.count && views.allSatisfy { $0.alphaValue == 1 }
-                            && views.allSatisfy { bounds.contains(NSPoint(x: $0.frame.midX, y: $0.frame.midY)) },
-                        "\(views.count) card views for \(grid.ids.count) cards, \(views.filter { !bounds.contains(NSPoint(x: $0.frame.midX, y: $0.frame.midY)) }.count) outside")
+                        grid.ids == model.gridRoots.map(\.id) && cardViews(collection).count == grid.ids.count
+                            && cardViews(collection).allSatisfy { $0.alphaValue == 1 } && outside().isEmpty,
+                        "\(cardViews(collection).count) card views for \(grid.ids.count) cards, \(outside().count) outside")
             await scenario(model, ui)
         }
     }
@@ -238,16 +241,17 @@ extension UITest {
         await press(collection, at: center(spots.toggle, in: leadCard), ui)
         await check("the toggle opens the team", model.openTeam == lead)
         guard let open = await openCard(ui) else { return fail("the open team's card") }
-        let cardFrame = leadCard.convert(leadCard.bounds, to: nil), openFrame = open.convert(open.bounds, to: nil)
-        await check("the open card starts where its card is, a row per session", abs(openFrame.minX - cardFrame.minX) < 1 && abs(openFrame.maxY - cardFrame.maxY) < 1
-                    && abs(openFrame.width - cardFrame.width) < 1 && abs(openFrame.height - SessionCard.openHeight(rows: 4)) < 1, "\(openFrame) over \(cardFrame)")
+        func cardFrame() -> NSRect { leadCard.convert(leadCard.bounds, to: nil) }
+        func openFrame() -> NSRect { open.convert(open.bounds, to: nil) }
+        await check("the open card starts where its card is, a row per session", abs(openFrame().minX - cardFrame().minX) < 1 && abs(openFrame().maxY - cardFrame().maxY) < 1
+                    && abs(openFrame().width - cardFrame().width) < 1 && abs(openFrame().height - SessionCard.openHeight(rows: 4)) < 1, "\(openFrame()) over \(cardFrame())")
         await check("nothing on the page moves", collection.convert(collection.bounds, to: nil) == gridFrame
                     && (0..<collection.numberOfItems(inSection: 0)).compactMap { collection.item(at: IndexPath(item: $0, section: 0))?.view.frame } == frames)
         if let index = grid.ids.firstIndex(of: lead), grid.ids.indices.contains(index + grid.columns),
            let below = collection.item(at: IndexPath(item: index + grid.columns, section: 0))?.view {
-            let overlap = below.convert(below.bounds, to: nil).intersection(openFrame)
-            await check("it floats over the card below and takes its clicks", !overlap.isEmpty && ui.hitView(NSPoint(x: overlap.midX, y: overlap.midY)) === open,
-                        "\(overlap)")
+            func overlap() -> NSRect { below.convert(below.bounds, to: nil).intersection(openFrame()) }
+            await check("it floats over the card below and takes its clicks", !overlap().isEmpty && ui.hitView(NSPoint(x: overlap().midX, y: overlap().midY)) === open,
+                        "\(overlap())")
         }
 
         // Its rows: a click selects, a double-click opens, a face focuses.
@@ -299,14 +303,16 @@ extension UITest {
             last.scrollToVisible(last.bounds)
             ui.window.layoutIfNeeded()
             await ui.settle(0.3)
-            let lastFrame = last.convert(last.bounds, to: nil), bottom = collection.convert(collection.bounds, to: nil).minY
-            let past = NSPoint(x: lastFrame.midX, y: (lastFrame.minY + bottom) / 2)
+            // Read again by the check as it waits: the card, the grid's bottom and the point past it.
+            func lastFrame() -> NSRect { last.convert(last.bounds, to: nil) }
+            func bottom() -> CGFloat { collection.convert(collection.bounds, to: nil).minY }
+            func past() -> NSPoint { NSPoint(x: lastFrame().midX, y: (lastFrame().minY + bottom()) / 2) }
             // Its part past the grid: Sessions' pinned header draws over its top, as over every card (§4).
-            let over = drawnOver(last, in: NSRect(x: lastFrame.minX, y: lastFrame.minY, width: lastFrame.width, height: bottom - lastFrame.minY))
+            func over() -> [String] { drawnOver(last, in: NSRect(x: lastFrame().minX, y: lastFrame().minY, width: lastFrame().width, height: bottom() - lastFrame().minY)) }
             await check("at the grid's end, the open card floats over the next section and takes its clicks\(name)",
-                        lastFrame.minY < bottom - Space.lg && ui.anchorFrame("page-section:\(next.rawValue)")?.contains(past) == true && ui.hitView(past) === last
-                            && over.isEmpty,
-                        "card bottom \(Int(lastFrame.minY)), grid bottom \(Int(bottom)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero), drawn over it: \(over.prefix(4))")
+                        lastFrame().minY < bottom() - Space.lg && ui.anchorFrame("page-section:\(next.rawValue)")?.contains(past()) == true && ui.hitView(past()) === last
+                            && over().isEmpty,
+                        "card bottom \(Int(lastFrame().minY)), grid bottom \(Int(bottom())), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero), drawn over it: \(over().prefix(4))")
             model.toggleTeam(lead)
         }
         model.sectionOrder = PageSection.allCases

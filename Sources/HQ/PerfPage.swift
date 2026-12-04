@@ -65,7 +65,7 @@ enum PerfPage {
                     window.setFrame(half, display: true)
                     await quiet()
                     let phases = ["updates", "scroll", "resize"]
-                    if runs("updates", among: phases) { await phase("round \(round), \(name), session updates") { await updates(model, round) } }
+                    if runs("updates", among: phases) { await phase("round \(round), \(name), session updates", budgeted: round == 1 && key == "all") { await updates(model, round) } }
                     if runs("scroll", among: phases) { await phase("round \(round), \(name), scroll") { await scroll(window, model) } }
                     if runs("resize", among: phases) { await phase("round \(round), \(name), resize") { await resize(window, from: half, to: full) } }
                 }
@@ -84,10 +84,18 @@ enum PerfPage {
         }
     }
 
-    private static func phase(_ name: String, _ run: () async -> Stall.Result) async {
+    /// `budgeted`: the phase tools/perf.sh --check judges, its measures written as metrics.
+    private static func phase(_ name: String, budgeted: Bool = false, _ run: () async -> Stall.Result) async {
         PerfCount.reset()
         let result = await run()
         report("\(name): \(result); \(PerfCount.summary)")
+        guard budgeted else { return }
+        let counts = PerfCount.counts
+        TestResults.metric("refreshes", Double(counts["outline refresh"] ?? 0), "outline refreshes")
+        let redraws = ["page body", "toolbar body", "PR row body", "item row body", "row layout"].reduce(0) { $0 + (counts[$1] ?? 0) }
+        TestResults.metric("redraws", Double(redraws), "redraws")
+        TestResults.metric("hold", Double(result.median), "ms")
+        if !result.work.isEmpty { TestResults.metric("work", result.workMedian, "M instructions") }
     }
 
     /// A session's tool input changed 30 times, 100 ms apart: what each tool call costs the page.

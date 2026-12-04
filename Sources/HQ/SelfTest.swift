@@ -89,7 +89,7 @@ enum SelfTest {
             await modelChecks(model)
             await undoStepChecks(model)
             await answerChecks(model)
-            print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
+            TestResults.end("selftest")
             finish(code: failures == 0 ? 0 : 1)
         }
     }
@@ -688,12 +688,14 @@ enum SelfTest {
         // Far past the end HQ reads, Claude's next title doesn't undo the /rename.
         append(String(repeating: "{\"type\":\"progress\"}\n", count: 4_000) + "{\"type\":\"ai-title\",\"aiTitle\":\"Something else\"}\n")
         hook("Stop", id, ",\"transcript_path\":\"\(transcript)\"")
+        await settleReads(model)
         check("a /rename stays when Claude retitles later", model.session(id)?.name == "Registry retries", model.session(id)?.name ?? "-")
         check("the last /rename is found however far back", TranscriptTitle.lastRename(transcript) == "Registry retries")
         // The user renames it in HQ after: the old /rename doesn't come back.
         model.renameSession(id, to: "My own name")
         append("{\"type\":\"custom-title\",\"customTitle\":\"Registry retries\"}\n")
         hook("Stop", id, ",\"transcript_path\":\"\(transcript)\"")
+        await settleReads(model)
         check("an old /rename doesn't undo the user's rename in HQ", model.session(id)?.name == "My own name", model.session(id)?.name ?? "-")
         // Esc or Ctrl+C in the terminal: no Stop comes; the transcript's interrupt makes the session idle.
         hook("UserPromptSubmit", id, #","prompt":"Go on""#)
@@ -1786,7 +1788,7 @@ enum SelfTest {
     static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
         count += 1
         if !ok { failures += 1 }
-        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+        TestResults.check(name, ok, detail)
     }
 
     /// Quits through NSApp.terminate and closes sheets first: an open sheet refuses terminate.

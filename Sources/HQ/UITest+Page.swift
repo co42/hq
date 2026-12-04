@@ -505,10 +505,10 @@ extension UITest {
         await ui.click(fewer)
         // Files is the page's last section (T-873): at the page's end the page keeps its end, Show More under the pointer,
         // moved by what the page lacked of its end.
-        let atEnd = (page?.contentView.bounds.minY ?? 0) < offset - 1
+        func atEnd() -> Bool { (page?.contentView.bounds.minY ?? 0) < offset - 1 }
         await check("Show Fewer folds the long card back to five, its top where it was, or at the page's end Show More where Show Fewer was",
                     !model.expandedCards.contains(.files) && ui.anchorFrame("card-scroll:files") == nil
-                    && (atEnd ? abs((ui.anchorFrame("show-more:files")?.midY ?? 0) - (button?.midY ?? .infinity) - short) < 1
+                    && (atEnd() ? abs((ui.anchorFrame("show-more:files")?.midY ?? 0) - (button?.midY ?? .infinity) - short) < 1
                               : abs((ui.anchorFrame("card:files")?.maxY ?? 0) - top) < 1),
                     "top \(top), now \(String(describing: ui.anchorFrame("card:files"))), button \(String(describing: button)) now \(String(describing: ui.anchorFrame("show-more:files"))); page before \(before), after \(scrolled()), \(short) short of its end")
 

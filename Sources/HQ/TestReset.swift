@@ -16,6 +16,8 @@ enum TestReset {
         NSApp.windows.filter { $0 !== window && $0.isVisible && $0.className.contains("Popover") }.forEach { $0.close() }
         model.closeModal()
         model.editingDescription = nil
+        // An editor closed above asks the outline to select its row and scroll to it: the reset drops that too (T-1043).
+        model.outlineFocus = nil
         model.showSetup = false
         model.showBlockControls = false
         model.search = ""
@@ -67,6 +69,21 @@ enum TestReset {
         SlackClipboard.testText = nil
         SlackClipboard.testChange += 1
         model.undoManager?.removeAllActions()
+        if let scroll = pageScroll(window) {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+    }
+
+    /// The page's scroll view: the one with the tallest content.
+    static func pageScroll(_ window: NSWindow?) -> NSScrollView? {
+        func all(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
+        return window?.contentView.flatMap { all($0).max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) } }
+    }
+
+    /// How far the page is scrolled down from its top.
+    static func scrolled(_ window: NSWindow?) -> CGFloat {
+        pageScroll(window).map { $0.contentView.bounds.minY + $0.contentView.contentInsets.top } ?? 0
     }
 
     /// What the reset didn't clear: each names a field or window off its default.
@@ -79,6 +96,9 @@ enum TestReset {
         if !model.answerNotes.isEmpty { left.append("answerNotes") }
         if hooks.contains(where: \.isRunning) { left.append("a running hook") }
         if !AppLog.expected.isEmpty { left.append("AppLog.expected \(AppLog.expected)") }
+        if model.outlineFocus != nil { left.append("outlineFocus") }
+        if !model.folded.isEmpty { left.append("folded \(PageSection.allCases.filter(model.folded.contains).map(\.rawValue).joined(separator: ", "))") }
+        if case let down = scrolled(window), down > 0.5 { left.append("the page scrolled \(Int(down)) pt down") }
         if model.projectFilter != .all { left.append("projectFilter") }
         if model.projectsOpen { left.append("projectsOpen") }
         if model.wideNotes { left.append("wideNotes") }
