@@ -16,7 +16,7 @@ struct CardPaint: Equatable {
     /// Its hairline, or a selection's ring.
     let edge: Ink.Paint
     let edgeWidth: CGFloat
-    /// The contact shadow; frosted, cut out under the card.
+    /// The contact shadow: none while frosted, where it would show under the card.
     let near: Bool
     let far: Shadow?
     /// The light down its fill and along its top rim, while cards are lit.
@@ -35,9 +35,10 @@ struct CardPaint: Equatable {
         let far = !raised ? nil : lifted ? Shadow(color: Ink.shadowLifted, opacity: 1, radius: Metric.shadowLiftRadius, y: Metric.shadowLiftY)
             : lit.map { Shadow(color: Ink.shadowLit, opacity: min(1, $0), radius: Metric.shadowLitRadius, y: Metric.shadowLitY) }
             ?? Shadow(color: Ink.shadowFar, opacity: 1, radius: Metric.shadowFarRadius, y: Metric.shadowFarY)
-        return CardPaint(fill: fill, opacity: raised && !solid && ring != .drop ? look.cardOpacity : 1,
+        let opacity = raised && !solid && ring != .drop ? look.cardOpacity : 1
+        return CardPaint(fill: fill, opacity: opacity,
                          edge: ringed ? Ink.accent : ring == .kept ? Ink.keptRing : Ink.cardHairline,
                          edgeWidth: ringed ? Metric.selectionRing : ring == .kept ? Metric.keptRing : 1,
-                         near: raised, far: far, light: lit)
+                         near: raised && opacity == 1, far: far, light: lit)
     }
 }
