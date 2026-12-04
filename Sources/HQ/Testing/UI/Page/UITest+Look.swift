@@ -1,0 +1,92 @@
+import AppKit
+import HQKit
+import SwiftUI
+
+extension UITest {
+    /// Settings › Appearance reaches the page's sky at once: where it shows, its strength, the day's mood (T-642, T-790).
+    static func look(_ model: AppModel, _ ui: Driver) async {
+        let look = Look.shared
+        let (sky, strength) = (look.sky, look.skyStrength)
+        defer { look.sky = sky; look.skyStrength = strength }
+        func shown() -> [SkyLayerView.Sky?] { ui.findAll(SkyLayerView.self).map(\.shown) }
+        func says() -> String { shown().map { $0.map { "\($0.part) \($0.mood) \($0.strength)" } ?? "nothing" }.joined(separator: ", ") }
+        await check("the page shows the sky at its top and foot", shown().count == 2 && shown().allSatisfy { $0?.mood == model.skyMood }, says())
+        look.skyStrength = 2
+        await check("a stronger sky redraws the page's sky", shown().count == 2 && shown().allSatisfy { $0?.strength == 2 }, says())
+        look.sky = .top
+        await check("Top shows the sky at the top only", shown().count == 1 && shown().first??.part == .top, says())
+        look.sky = .none
+        await check("None shows no sky", shown().isEmpty, says())
+
+        /// One pixel of the window as the window server draws it, at a point from its top left.
+        func pixel(_ image: CGImage, x: CGFloat, y: CGFloat) -> [Int] {
+            let scale = CGFloat(image.width) / ui.window.frame.width
+            guard let crop = image.cropping(to: CGRect(x: Int(x * scale), y: Int(y * scale), width: 1, height: 1)),
+                  let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return [] }
+            return (0..<3).map { Int(data[$0]) }
+        }
+
+        // At rest the toolbar draws nothing of its own: just above and below its foot, the same sky (T-800).
+        look.sky = .topAndBottom
+        await Driver.holdStill(0.5, drawn: true)
+        let foot = ui.window.frame.height - ui.window.contentLayoutRect.maxY
+        let footName = "at rest the toolbar's foot shows no edge over the sky"
+        let image = Snapshot.screenHidden ? nil : await Snapshot.grab(ui.window)
+        if UITest.skipHidden(footName) {
+            // Nothing to judge.
+        } else if let image {
+            let above = pixel(image, x: 4, y: foot - 4), below = pixel(image, x: 4, y: foot + 4)
+            await check(footName, above.count == 3 && below.count == 3 && zip(above, below).allSatisfy { abs($0 - $1) <= 4 }, "above \(above), below \(below)")
+        } else {
+            fail("the window captures for the toolbar's foot", "no capture: \(Snapshot.whyNoCapture(ui.window))")
+        }
+
+        // AppKit cards (the task list's) follow the switches without a reload.
+        let (frosted, lit) = (look.frosted, look.litCards)
+        defer { look.frosted = frosted; look.litCards = lit }
+        look.frosted = true
+        let cardsView = CardsView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        ui.window.contentView?.addSubview(cardsView, positioned: .below, relativeTo: nil)
+        defer { cardsView.removeFromSuperview() }
+        cardsView.show([CardShape(rect: CGRect(x: 20, y: 20, width: 300, height: 80), radius: Radius.card)])
+        func cards() -> [(alpha: CGFloat, rim: Bool)] { cardsView.raised }
+        func tells() -> String { cards().map { "\(String(format: "%.2f", $0.alpha))\($0.rim ? " rim" : "")" }.joined(separator: ", ") }
+        await check("AppKit cards are frosted and lit", !cards().isEmpty && cards().allSatisfy { $0.alpha < 1 && $0.rim }, tells())
+        look.frosted = false
+        look.litCards = false
+        await check("switched off, they are solid and unlit at once", !cards().isEmpty && cards().allSatisfy { $0.alpha == 1 && !$0.rim }, tells())
+        cardsView.show([CardShape(rect: CGRect(x: 20, y: 20, width: 300, height: 40), radius: Radius.card, kind: .flat),
+                        CardShape(rect: CGRect(x: 20, y: 80, width: 300, height: 40), radius: Radius.card, dimmed: true)])
+        await check("a done card and a faded one show the page through them, never the sky (T-1085)",
+                    cardsView.shapes.count == 2 && cardsView.seeThrough.isEmpty, cardsView.seeThrough.joined(separator: ", "))
+        await cardNamesWhole(model, ui)
+    }
+
+    /// On a half-laptop window, at 100% and the user's 115%, every card's name up to 200 pt shows whole beside its state
+    /// capsule, whose time goes first (T-964).
+    private static func cardNamesWhole(_ model: AppModel, _ ui: Driver) async {
+        let frame = ui.window.frame
+        defer { ui.window.setFrame(frame, display: true); model.zoom = 1 }
+        ui.window.setContentSize(NSSize(width: 756, height: 640)) // grid: ok a half-laptop window
+        for zoom in [1, 1.15] as [CGFloat] {
+            model.zoom = zoom
+            await ui.settle(0.3)
+            /// The names cut: what they need and the room their line leaves them before the capsule.
+            func cut() -> [String] {
+                model.shownRoots.compactMap { session in
+                    guard let shown = ui.anchorFrame("card-name:\(session.id)") else { return "\(session.name): no name" }
+                    let font = session.isRunning ? KitType.titleStrong.nsFont
+                        : NSFont.systemFont(ofSize: KitType.titleStrong.nsFont.pointSize, weight: .medium)
+                    let needs = (session.name as NSString).size(withAttributes: [.font: font]).width
+                    guard needs <= 200 * zoom else { return nil } // grid: ok the longest name a 756 pt card keeps whole
+                    return shown.width + 1 < needs ? "\(session.name): \(Int(shown.width)) of \(Int(needs.rounded(.up))) pt" : nil
+                }
+            }
+            await check("at \(Int((zoom * 100).rounded()))% and 756 pt, every card's name up to 200 pt shows whole beside its capsule",
+                        !model.shownRoots.isEmpty && cut().isEmpty, cut().joined(separator: ", "))
+        }
+    }
+}
