@@ -106,7 +106,7 @@ public struct ArchiveIndex: Codable, Sendable, Equatable {
     }
 
     static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        Fuzzy.fold(text)
     }
 
     /// What the search reads of the index, folded once: build it when the Archive opens, ask it on each keystroke.

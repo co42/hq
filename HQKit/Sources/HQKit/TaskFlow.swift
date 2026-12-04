@@ -72,13 +72,16 @@ public struct TaskFlow: Sendable {
     }
 
     private let nodes: [Int: Node]
-    private let children: [Int: [Int]]
+    private let tree: TaskTree
+
+    /// `tree` is the tasks' own: their parents as the outline shows them.
+    public init(_ nodes: [Node], tree: TaskTree) {
+        self.nodes = Dictionary(nodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        self.tree = tree
+    }
 
     public init(_ nodes: [Node]) {
-        self.nodes = Dictionary(nodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var children: [Int: [Int]] = [:]
-        for node in nodes { if let parent = node.parent, parent != node.id { children[parent, default: []].append(node.id) } }
-        self.children = children
+        self.init(nodes, tree: TaskTree(nodes.map { TaskTree.Node(id: $0.id, parent: $0.parent) }))
     }
 
     /// A link to a task that's gone or done holds nothing.
@@ -98,24 +101,12 @@ public struct TaskFlow: Sendable {
 
     /// The nearest open task above it that's Blocked or blocked by an open task: it holds what's under it.
     public func holder(_ id: Int) -> Int? {
-        var seen: Set<Int> = [id]
-        var next = nodes[id]?.parent
-        while let parent = next, seen.insert(parent).inserted, let node = nodes[parent] {
-            if !node.done, node.blocked || node.blockedBy.contains(where: open) { return parent }
-            next = node.parent
-        }
-        return nil
+        tree.ancestors(of: id).first { nodes[$0].map { !$0.done && ($0.blocked || $0.blockedBy.contains(where: open)) } ?? false }
     }
 
     /// An open task above it is in the backlog: what's under a later story is later too.
     private func laterAbove(_ id: Int) -> Bool {
-        var seen: Set<Int> = [id]
-        var next = nodes[id]?.parent
-        while let parent = next, seen.insert(parent).inserted, let node = nodes[parent] {
-            if !node.done, node.later { return true }
-            next = node.parent
-        }
-        return false
+        tree.ancestors(of: id).contains { nodes[$0].map { !$0.done && $0.later } ?? false }
     }
 
     /// The tasks still holding it, in its order.
@@ -124,17 +115,9 @@ public struct TaskFlow: Sendable {
     /// The tasks it still comes after.
     public func openBefore(_ id: Int) -> [Int] { (nodes[id]?.after ?? []).filter(open) }
 
-    /// Its subtasks without subtasks, at any depth; each once, also when notes' parents go in a circle.
+    /// Its subtasks without subtasks, at any depth, in outline order.
     public func leaves(of id: Int) -> [Int] {
-        var out: [Int] = []
-        var seen: Set<Int> = [id]
-        var stack = (children[id] ?? []).reversed().map { $0 }
-        while let next = stack.popLast() {
-            guard seen.insert(next).inserted else { continue }
-            let kids = (children[next] ?? []).filter { !seen.contains($0) }
-            if kids.isEmpty { out.append(next) } else { stack.append(contentsOf: kids.reversed()) }
-        }
-        return out
+        tree.subtree(of: id).dropFirst().filter { tree.children(of: $0).isEmpty }
     }
 
     public func tally(of id: Int) -> Tally {
@@ -186,12 +169,7 @@ public struct TaskFlow: Sendable {
     }
 
     private func descendants(of id: Int) -> Set<Int> {
-        var out = Set<Int>()
-        var stack = children[id] ?? []
-        while let next = stack.popLast() {
-            if out.insert(next).inserted { stack.append(contentsOf: children[next] ?? []) }
-        }
-        return out
+        Set(tree.subtree(of: id).dropFirst())
     }
 
     /// Everything a task waits for: its subtasks, what blocks it and what it comes after, and theirs.
@@ -200,7 +178,7 @@ public struct TaskFlow: Sendable {
         var stack = [id]
         while let next = stack.popLast() {
             guard let node = nodes[next] else { continue }
-            for other in (children[next] ?? []) + node.blockedBy + node.after where out.insert(other).inserted { stack.append(other) }
+            for other in tree.children(of: next) + node.blockedBy + node.after where out.insert(other).inserted { stack.append(other) }
         }
         return out
     }

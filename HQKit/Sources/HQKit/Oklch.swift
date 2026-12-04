@@ -33,6 +33,21 @@ public struct SRGB: Hashable, Sendable {
         return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 
+    /// CIELAB L*, a*, b* under D65; L* says how light it looks, 0 to 100.
+    public var lab: (l: Double, a: Double, b: Double) {
+        let (r, g, b) = (Self.linear(red), Self.linear(green), Self.linear(blue))
+        let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+        func f(_ t: Double) -> Double { t > 0.008856 ? cbrt(t) : 7.787 * t + 16.0 / 116 }
+        return (116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z)))
+    }
+
+    /// How far apart two colors look: CIE76 ΔE.
+    public func difference(_ other: SRGB) -> Double {
+        let (p, q) = (lab, other.lab)
+        return ((p.l - q.l) * (p.l - q.l) + (p.a - q.a) * (p.a - q.a) + (p.b - q.b) * (p.b - q.b)).squareRoot()
+    }
+
     /// This color with `other` laid over it at `amount`.
     public func under(_ other: SRGB, _ amount: Double) -> SRGB {
         SRGB(red: red + (other.red - red) * amount, green: green + (other.green - green) * amount, blue: blue + (other.blue - blue) * amount)
@@ -65,6 +80,13 @@ public struct SRGB: Hashable, Sendable {
 
     static func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
     static func gamma(_ c: Double) -> Double { c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1 / 2.4) - 0.055 }
+}
+
+/// The faces' name for it, until the app's face art says SRGB.
+public typealias RGB = SRGB
+
+extension SRGB {
+    public init(_ hex: UInt32) { self.init(hex: hex) }
 }
 
 /// A color as lightness, chroma and hue in Oklab's polar form: lightness as the eye sees it.

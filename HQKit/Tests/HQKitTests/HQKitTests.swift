@@ -207,10 +207,18 @@ private func connector(_ tool: String, input: String = "{}", answer: String, ser
     try "ref: refs/heads/main\n".write(to: main.appending(path: ".git/HEAD"), atomically: true, encoding: .utf8)
     try "ref: refs/heads/push-hardening\n".write(to: main.appending(path: ".git/worktrees/push/HEAD"), atomically: true, encoding: .utf8)
     try "gitdir: \(main.path)/.git/worktrees/push\n".write(to: tree.appending(path: ".git"), atomically: true, encoding: .utf8)
+    try "[remote \"origin\"]\n\turl = git@github.com:acme/registry.git\n".write(to: main.appending(path: ".git/config"), atomically: true, encoding: .utf8)
+    let stray = root.appending(path: "stray")
+    try files.createDirectory(at: stray, withIntermediateDirectories: true)
+    try "not a gitdir line\n".write(to: stray.appending(path: ".git"), atomically: true, encoding: .utf8)
     defer { try? files.removeItem(at: root) }
     #expect(GitInfo.describe(main.path) == ("registry", "main"))
     #expect(GitInfo.describe(tree.appending(path: "src").path) == ("registry", "push-hardening"))
     #expect(GitInfo.describe(root.path).branch == "")
+    #expect(GitInfo.origin(main.path) == "acme/registry")
+    #expect(GitInfo.origin(tree.appending(path: "src").path) == "acme/registry", "a worktree reads the main repository's config")
+    #expect(GitInfo.describe(stray.path) == ("stray", ""))
+    #expect(GitInfo.origin(stray.path) == nil)
 }
 
 @Test func interruptedTurnGoesIdle() throws {

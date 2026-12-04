@@ -23,7 +23,7 @@ import Testing
     for index in 0..<4_000 {
         let face = AnimalFace(id: "session-\(index)")
         #expect(face.animal.standsOut(on: FacePalette.backgrounds[face.background]), "\(face)")
-        #expect(FacePalette.clothes[face.propColor].contrast(face.animal.main) >= FaceSpec.propContrast, "\(face)")
+        #expect(FacePalette.clothes[face.propColor].contrast(with: face.animal.main) >= FaceSpec.propContrast, "\(face)")
     }
 }
 

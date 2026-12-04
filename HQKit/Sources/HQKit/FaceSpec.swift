@@ -1,87 +1,46 @@
 import Foundation
 
-/// An sRGB color as numbers, for the face palette and its contrast rules.
-public struct RGB: Sendable, Hashable {
-    public var red: Double
-    public var green: Double
-    public var blue: Double
-
-    public init(_ hex: UInt32) {
-        red = Double((hex >> 16) & 0xFF) / 255
-        green = Double((hex >> 8) & 0xFF) / 255
-        blue = Double(hex & 0xFF) / 255
-    }
-
-    /// WCAG relative luminance.
-    public var luminance: Double {
-        func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
-    }
-
-    /// CIELAB L*: how light it looks, 0 to 100.
-    public var lightness: Double {
-        let y = luminance
-        return y > 0.008856 ? 116 * pow(y, 1.0 / 3) - 16 : 903.3 * y
-    }
-
-    public func contrast(_ other: RGB) -> Double {
-        let (a, b) = (luminance, other.luminance)
-        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
-    }
-
-    /// CIELAB L*, a*, b* under D65.
-    public var lab: (l: Double, a: Double, b: Double) {
-        func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
-        let (r, g, b) = (linear(red), linear(green), linear(blue))
-        let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, y = 0.2126 * r + 0.7152 * g + 0.0722 * b
-        let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
-        func f(_ t: Double) -> Double { t > 0.008856 ? cbrt(t) : 7.787 * t + 16.0 / 116 }
-        return (116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z)))
-    }
-
-    /// How far apart two colors look: CIE76 ΔE.
-    public func difference(_ other: RGB) -> Double {
-        let (p, q) = (lab, other.lab)
-        return ((p.l - q.l) * (p.l - q.l) + (p.a - q.a) * (p.a - q.a) + (p.b - q.b) * (p.b - q.b)).squareRoot()
-    }
-}
-
 /// The faces' colors. Backgrounds come in two tiers (pastel and deep) of one OKLCH lightness and
 /// chroma each, so every skin tone has backgrounds it stands out from; none is near orange or red.
 public enum FacePalette {
-    public static let backgrounds: [RGB] = [
+    public static let backgrounds: [SRGB] = [
         0xE3DCB3, 0xBCE7CE, 0xB2E5F2, 0xC7DCFF, 0xE3D2F9, 0xF8CDE0,
         0x59914D, 0x00958F, 0x3188BE, 0x7377C3, 0x9E68AB, 0xB3628A,
-    ].map(RGB.init)
+    ].map { SRGB(hex: $0) }
     /// Three light (CIELAB L* 90, 84, 78), three medium (71, 64, 60) and three deep (43, 33, 22) tones (T-293).
-    public static let skins: [RGB] = [
+    public static let skins: [SRGB] = [
         0xF9DFCB, 0xF2CBAA, 0xE8B993,
         0xD9A472, 0xC8905F, 0xBA8556,
         0x8B5A3A, 0x6C432B, 0x4B2D1D,
-    ].map(RGB.init)
+    ].map { SRGB(hex: $0) }
 
     public enum SkinGroup: Int, Sendable, CaseIterable { case light, medium, deep }
 
     /// Three tones in each group, light to deep.
     public static func group(ofSkin index: Int) -> SkinGroup { SkinGroup(rawValue: min(index / 3, 2)) ?? .deep }
     /// Six natural colors, then two playful ones.
-    public static let hair: [RGB] = [0x2A1E19, 0x4B2E20, 0x7A4A2A, 0xC99A5B, 0xA9A4A0, 0xA8482A, 0x5B6CE0, 0xD06AB0].map(RGB.init)
-    public static let clothes: [RGB] = [0x33363D, 0xEDEFF2, 0x3E6A9E, 0x2A8C88, 0x3F7F4E, 0x7546A0, 0xB0446F, 0xCDB894, 0x24324F, 0x6AA7E0].map(RGB.init)
-    public static let inkDark = RGB(0x160C08)
-    public static let inkLight = RGB(0xFFF4EA)
-    public static let gold = RGB(0xE9B949)
-    public static let lens = RGB(0x15161A)
-    public static let visor = RGB(0x4FB3E8)
-    public static let blush = RGB(0xF08AA0)
-    public static let freckle = RGB(0x8B5A2B)
-    public static let mouth = RGB(0x3B1F14)
-    public static let tongue = RGB(0xE96A7E)
-    public static let white = RGB(0xFFFFFF)
-    public static let black = RGB(0x000000)
+    public static let hair: [SRGB] = [0x2A1E19, 0x4B2E20, 0x7A4A2A, 0xC99A5B, 0xA9A4A0, 0xA8482A, 0x5B6CE0, 0xD06AB0].map { SRGB(hex: $0) }
+    public static let clothes: [SRGB] = [0x33363D, 0xEDEFF2, 0x3E6A9E, 0x2A8C88, 0x3F7F4E, 0x7546A0, 0xB0446F, 0xCDB894, 0x24324F, 0x6AA7E0].map { SRGB(hex: $0) }
+    public static let inkDark = SRGB(hex: 0x160C08)
+    public static let inkLight = SRGB(hex: 0xFFF4EA)
+    public static let gold = SRGB(hex: 0xE9B949)
+    public static let lens = SRGB(hex: 0x15161A)
+    public static let visor = SRGB(hex: 0x4FB3E8)
+    public static let blush = SRGB(hex: 0xF08AA0)
+    public static let freckle = SRGB(hex: 0x8B5A2B)
+    public static let mouth = SRGB(hex: 0x3B1F14)
+    public static let tongue = SRGB(hex: 0xE96A7E)
+    public static let white = SRGB(hex: 0xFFFFFF)
+    public static let black = SRGB(hex: 0x000000)
 
     /// Eyes and mouth: whichever ink stands out more from the skin.
-    public static func ink(on skin: Int) -> RGB {
-        skins[skin].contrast(inkDark) >= skins[skin].contrast(inkLight) ? inkDark : inkLight
+    public static func ink(on skin: Int) -> SRGB {
+        skins[skin].contrast(with: inkDark) >= skins[skin].contrast(with: inkLight) ? inkDark : inkLight
+    }
+
+    /// The background that stands out most from `color`.
+    static func bestBackground(for color: SRGB) -> Int {
+        backgrounds.indices.max { color.contrast(with: backgrounds[$0]) < color.contrast(with: backgrounds[$1]) } ?? 0
     }
 }
 
@@ -128,7 +87,7 @@ public struct FaceSpec: Sendable, Hashable {
         pattern = random.pick([.none: 5, .diagonal: 2, .stripes: 2, .rings: 2, .dots: 2])
         skin = random.index(FacePalette.skins.count)
         shape = random.pick([.round: 3, .oval: 3, .square: 2, .soft: 2])
-        hair = random.pick([.bald: 1, .short: 3, .swoop: 3, .curly: 3, .bun: 2, .long: 3, .bob: 3, .afro: 2, .mohawk: 1, .spikes: 1])
+        hair = random.pick(Self.hairWeights)
         hairColor = random.pick(Dictionary(uniqueKeysWithValues: (0..<FacePalette.hair.count).map { ($0, $0 < 6 ? 4 : 1) }))
         headwear = random.pick([.none: 12, .beanie: 2, .cap: 2, .topHat: 1, .beret: 1, .party: 1, .headband: 1, .crown: 1, .bucket: 1, .hood: 1])
         headwearColor = random.index(FacePalette.clothes.count)
@@ -142,16 +101,16 @@ public struct FaceSpec: Sendable, Hashable {
 
         // Rules, each redrawn from the same stream so the result stays stable.
         for _ in 0..<12 where !Self.fits(hair, under: headwear) {
-            hair = random.pick([.bald: 1, .short: 3, .swoop: 3, .curly: 3, .bun: 2, .long: 3, .bob: 3, .afro: 2, .mohawk: 1, .spikes: 1])
+            hair = random.pick(Self.hairWeights)
         }
         if !Self.fits(hair, under: headwear) { hair = .short }
         if headwear != .none && headwear != .headband { extras.remove(.headphones) }
         if facialHair == .beard || facialHair == .stubble, mouth == .tongue { mouth = .smile }
-        for _ in 0..<12 where FacePalette.skins[skin].contrast(FacePalette.backgrounds[background]) < Self.skinContrast {
+        for _ in 0..<12 where FacePalette.skins[skin].contrast(with: FacePalette.backgrounds[background]) < Self.skinContrast {
             background = random.index(FacePalette.backgrounds.count)
         }
-        if FacePalette.skins[skin].contrast(FacePalette.backgrounds[background]) < Self.skinContrast {
-            background = FacePalette.backgrounds.indices.max { FacePalette.skins[skin].contrast(FacePalette.backgrounds[$0]) < FacePalette.skins[skin].contrast(FacePalette.backgrounds[$1]) } ?? 0
+        if FacePalette.skins[skin].contrast(with: FacePalette.backgrounds[background]) < Self.skinContrast {
+            background = FacePalette.bestBackground(for: FacePalette.skins[skin])
         }
     }
 
@@ -163,6 +122,9 @@ public struct FaceSpec: Sendable, Hashable {
     public static let propContrast = 1.3
     /// Eyes and mouth against the skin.
     public static let featureContrast = 3.0
+
+    /// How often each hairstyle is drawn.
+    static let hairWeights: [Hair: Int] = [.bald: 1, .short: 3, .swoop: 3, .curly: 3, .bun: 2, .long: 3, .bob: 3, .afro: 2, .mohawk: 1, .spikes: 1]
 
     /// A hat that would cut a hairstyle badly: that hair is drawn again.
     public static func fits(_ hair: Hair, under headwear: Headwear) -> Bool {
@@ -248,13 +210,7 @@ struct SeededRandom {
 
     /// A weighted pick, in a fixed order so the stream gives the same answer every run.
     mutating func pick<T: Hashable & RawRepresentable>(_ weights: [T: Int]) -> T where T.RawValue == Int {
-        let ordered = weights.sorted { $0.key.rawValue < $1.key.rawValue }
-        var roll = Int(next() % UInt64(ordered.reduce(0) { $0 + $1.value }))
-        for (value, weight) in ordered {
-            if roll < weight { return value }
-            roll -= weight
-        }
-        return ordered[0].key
+        T(rawValue: pick(Dictionary(uniqueKeysWithValues: weights.map { ($0.key.rawValue, $0.value) })))!
     }
 
     mutating func pick(_ weights: [Int: Int]) -> Int {

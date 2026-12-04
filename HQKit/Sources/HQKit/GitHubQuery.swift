@@ -1,159 +1,5 @@
 import Foundation
 
-/// A pull request or an issue, as HQ shows it.
-public struct GitHubItem: Sendable, Hashable, Codable, Identifiable {
-    public enum Kind: String, Sendable, Codable { case pullRequest, issue }
-    public enum State: String, Sendable, Codable { case open, draft, merged, closed }
-    public enum Review: String, Sendable, Codable { case approved, changesRequested, required, none }
-    public enum Checks: String, Sendable, Codable { case passed, failed, running, none }
-
-    /// A review or a comment someone left.
-    public struct Activity: Sendable, Hashable, Codable {
-        public enum Kind: String, Sendable, Codable { case approved, changesRequested, reviewed, commented }
-        public var kind: Kind
-        public var author: String
-        public var bot: Bool
-        public var at: Date
-        /// Its first line, if it says something.
-        public var text: String?
-        /// Its page: the PR's, at the review or comment (T-328).
-        public var url: String?
-
-        public init(kind: Kind, author: String, bot: Bool = false, at: Date, text: String? = nil, url: String? = nil) {
-            self.kind = kind
-            self.author = author
-            self.bot = bot
-            self.at = at
-            self.text = text
-            self.url = url
-        }
-    }
-
-    /// How many of its checks passed, failed and still run, every one counted.
-    public struct CheckCount: Sendable, Hashable, Codable {
-        public var passed = 0
-        public var failed = 0
-        public var running = 0
-
-        public var total: Int { passed + failed + running }
-
-        /// Failed over running over passed.
-        public var state: Checks { failed > 0 ? .failed : running > 0 ? .running : passed > 0 ? .passed : .none }
-
-        mutating func add(_ checks: Checks, _ n: Int) {
-            switch checks {
-            case .passed: passed += n
-            case .failed: failed += n
-            case .running: running += n
-            case .none: break
-            }
-        }
-
-        public init(passed: Int = 0, failed: Int = 0, running: Int = 0) {
-            self.passed = passed
-            self.failed = failed
-            self.running = running
-        }
-    }
-
-    public struct Check: Sendable, Hashable, Codable {
-        /// Its job, or a status's context.
-        public var name: String
-        public var checks: Checks
-        public var detail: String?
-        /// Its CI, as GitHub names it: the workflow, else the app that ran it, or for a status the app that set it.
-        public var workflow: String?
-
-        public init(name: String, checks: Checks, detail: String? = nil, workflow: String? = nil) {
-            self.name = name
-            self.checks = checks
-            self.detail = detail
-            self.workflow = workflow
-        }
-    }
-
-    public var url: String
-    public var kind: Kind
-    public var number: Int
-    /// `owner/name`.
-    public var repo: String
-    public var title: String
-    public var author: String
-    public var state: State
-    public var updatedAt: Date
-    public var headBranch: String?
-    /// The branch it merges into: another PR's head when it's stacked on that one.
-    public var baseBranch: String?
-    public var review: Review
-    /// Who approved, or who asked for changes, for "Approved by noor".
-    public var reviewers: [String]
-    public var checks: Checks
-    public var lastCommitAt: Date?
-    /// Its last commit: what its checks ran on.
-    public var headOid: String?
-    /// The user's latest review on it.
-    public var myReviewAt: Date?
-    /// What the user's latest review said: approved, changes requested, or none (a comment).
-    public var myReview: Review = .none
-    /// When GitHub last asked the user, or a team of theirs, to review it.
-    public var reviewRequestedAt: Date?
-    /// GitHub asks the user to review it.
-    public var reviewRequested: Bool
-    public var mine: Bool
-    public var body: String?
-    /// All its checks by state, the review checks left out; nil from a cache written before HQ counted them.
-    public var checkCount: CheckCount?
-    /// Its latest reviews and comments, newest last: what its row counts as new (T-893).
-    public var activity: [Activity] = []
-
-    public var id: String { url }
-
-    /// Someone else's PR the user reviewed: GitHub drops their review request once they submit a review.
-    public var reviewedByMe: Bool { myReviewAt != nil && !mine }
-
-    /// Approved, by its reviews or by the user: their review is done.
-    public var approved: Bool { review == .approved || myReview == .approved }
-
-    /// When its review was asked of the user, else when they reviewed it, else its last update.
-    public var reviewAskedAt: Date { reviewRequestedAt ?? myReviewAt ?? updatedAt }
-
-    /// "registry #418".
-    public var reference: String { "\(repo.split(separator: "/").last.map(String.init) ?? repo) #\(number)" }
-
-    public init(url: String, kind: Kind, number: Int, repo: String, title: String, author: String, state: State,
-                updatedAt: Date, headBranch: String? = nil, baseBranch: String? = nil, review: Review = .none, reviewers: [String] = [],
-                checks: Checks = .none, lastCommitAt: Date? = nil, myReviewAt: Date? = nil,
-                reviewRequested: Bool = false, mine: Bool = false, body: String? = nil) {
-        self.url = url
-        self.kind = kind
-        self.number = number
-        self.repo = repo
-        self.title = title
-        self.author = author
-        self.state = state
-        self.updatedAt = updatedAt
-        self.headBranch = headBranch
-        self.baseBranch = baseBranch
-        self.review = review
-        self.reviewers = reviewers
-        self.checks = checks
-        self.lastCommitAt = lastCommitAt
-        self.myReviewAt = myReviewAt
-        self.reviewRequested = reviewRequested
-        self.mine = mine
-        self.body = body
-    }
-
-    /// Waits for the user's review: requested, open, and not reviewed since the last commit or the last time their review
-    /// was asked.
-    public var waitsForReview: Bool {
-        guard reviewRequested, state == .open || state == .draft else { return false }
-        let since = max(lastCommitAt ?? .distantPast, reviewRequestedAt ?? .distantPast)
-        if let mine = myReviewAt, mine >= since { return false }
-        return true
-    }
-}
-
 /// What one poll knows.
 public struct GitHubSnapshot: Sendable, Hashable, Codable {
     public var viewer: String
@@ -465,9 +311,8 @@ public enum GitHubQuery {
     static func activity(_ kind: GitHubItem.Activity.Kind, _ node: [String: Any], at: Date) -> GitHubItem.Activity {
         let author = node["author"] as? [String: Any]
         let login = author?["login"] as? String ?? "ghost"
-        let line = (node["bodyText"] as? String)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
-        return GitHubItem.Activity(kind: kind, author: login, bot: author?["__typename"] as? String == "Bot" || login.hasSuffix("[bot]"),
-                                   at: at, text: line?.isEmpty == false ? line : nil, url: node["url"] as? String)
+        return GitHubItem.Activity(kind: kind, author: login, bot: GitHubItem.Activity.isBot(login, type: author?["__typename"]),
+                                   at: at, text: GitHubItem.Activity.firstLine(node["bodyText"]), url: node["url"] as? String)
     }
 
     static func checks(_ state: String?) -> GitHubItem.Checks {
@@ -480,152 +325,77 @@ public enum GitHubQuery {
     }
 
     static func date(_ value: Any?) -> Date? {
-        guard let text = value as? String else { return nil }
-        return try? iso.parse(text)
+        (value as? String).flatMap { Date(iso: $0) }
     }
-
-    private static let iso = Date.ISO8601FormatStyle()
 
     static func quoted(_ text: String) -> String {
         "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 }
 
-/// How PRs and issues attach to sessions and tasks.
-public enum GitHubLinks {
-    /// Pull request and issue URLs in text, such as `gh pr create`'s output.
-    public static func urls(in text: String) -> [String] {
-        var seen = Set<String>()
-        return text.matches(of: pattern).map { String($0.0) }.filter { seen.insert($0).inserted }
-    }
+extension GitHubQuery {
+    /// PRs asked per failing-checks request, each poll: one point.
+    public static let failingPerRequest = 20
 
-    /// True for a GitHub pull request or issue URL.
-    public static func isItem(_ url: String) -> Bool {
-        url.wholeMatch(of: pattern) != nil
-    }
-
-    /// A PR's own address from one as copied (`/files`, `/commits`, a `?` or `#` tail): nil for an issue or anything else.
-    public static func pullRequestURL(_ text: String) -> String? {
-        text.trimmingCharacters(in: .whitespacesAndNewlines).prefixMatch(of: pullRequestPattern).map { String($0.0) }
-    }
-
-    /// A PR whose head branch and repository are the session's.
-    public static func matches(_ item: GitHubItem, branch: String, origin: String?) -> Bool {
-        guard item.kind == .pullRequest, let head = item.headBranch, !branch.isEmpty, head == branch,
-              let origin, !origin.isEmpty else { return false }
-        return item.repo.caseInsensitiveCompare(origin) == .orderedSame
-    }
-
-    nonisolated(unsafe) private static let pullRequestPattern = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+(?=[\/?#]|$)/
-    nonisolated(unsafe) private static let pattern = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+/
-}
-
-extension GitInfo {
-    /// `owner/name` of the `origin` remote, read from the repository's config.
-    public static func origin(_ cwd: String) -> String? {
-        var dir = URL(fileURLWithPath: (cwd as NSString).expandingTildeInPath).standardizedFileURL
-        let files = FileManager.default
-        while dir.path != "/" {
-            let dotGit = dir.appending(path: ".git")
-            var isDirectory: ObjCBool = false
-            if files.fileExists(atPath: dotGit.path, isDirectory: &isDirectory) {
-                var config = dotGit.appending(path: "config")
-                if !isDirectory.boolValue {
-                    let line = (try? String(contentsOf: dotGit, encoding: .utf8)) ?? ""
-                    let path = line.dropFirst(7).trimmingCharacters(in: .whitespacesAndNewlines)
-                    let gitDir = URL(fileURLWithPath: path, relativeTo: dir).standardizedFileURL
-                    // A worktree's config is the main repository's: <main>/.git/worktrees/<name> → <main>/.git/config.
-                    config = gitDir.deletingLastPathComponent().deletingLastPathComponent().appending(path: "config")
-                }
-                return remote(in: (try? String(contentsOf: config, encoding: .utf8)) ?? "")
-            }
-            dir.deleteLastPathComponent()
+    /// The PRs whose failing checks to ask: failed on a commit not read yet, open and draft ones first (the rows show
+    /// them), at most `failingPerRequest`.
+    public static func pickFailing(_ items: [GitHubItem], known: [String: FailingChecks]) -> [String] {
+        let unread = items.filter { item in
+            guard item.checks == .failed, let oid = item.headOid else { return false }
+            return known[item.url]?.oid != oid
         }
-        return nil
+        let ended: Set<GitHubItem.State> = [.merged, .closed]
+        return Array((unread.filter { !ended.contains($0.state) } + unread.filter { ended.contains($0.state) }).map(\.url).prefix(failingPerRequest))
     }
 
-    /// The origin's `owner/name`, from `git@github.com:owner/name.git` or `https://github.com/owner/name`.
-    public static func remote(in config: String) -> String? {
-        var inOrigin = false
-        for line in config.split(separator: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("[") { inOrigin = trimmed == "[remote \"origin\"]"; continue }
-            guard inOrigin, trimmed.hasPrefix("url") else { continue }
-            let url = trimmed.split(separator: "=", maxSplits: 1).last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-            guard let range = url.range(of: "github.com") else { return nil }
-            var path = url[range.upperBound...].drop { $0 == ":" || $0 == "/" }
-            if path.hasSuffix(".git") { path = path.dropLast(4) }
-            return path.isEmpty ? nil : String(path)
+    /// Each PR's last commit's first 100 checks, with their CI: GitHub can't filter them by state.
+    public static func failingQuery(_ urls: [String]) -> String {
+        let fields = urls.prefix(failingPerRequest).enumerated().map { index, url in
+            "  f\(index): resource(url: \(quoted(url))) { __typename ... on PullRequest { url commits(last: 1) { nodes { commit { oid "
+                + "statusCheckRollup { contexts(first: 100) { nodes { __typename "
+                + "... on CheckRun { name conclusion status checkSuite { app { name } workflowRun { workflow { name } } } } "
+                + "... on StatusContext { context state creator { login } } } } } } } } } }"
+        }.joined(separator: "\n")
+        return "query {\n  rateLimit { cost }\n\(fields)\n}"
+    }
+
+    /// What `failingQuery` answered, by PR: its commit and the checks that failed on it, review checks left out.
+    public static func parseFailing(_ data: Data, urls: [String]) -> [String: FailingChecks] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let body = root["data"] as? [String: Any] else { return [:] }
+        var found: [String: FailingChecks] = [:]
+        for index in urls.prefix(failingPerRequest).indices {
+            guard let node = body["f\(index)"] as? [String: Any], let url = node["url"] as? String,
+                  let commit = (((node["commits"] as? [String: Any])?["nodes"] as? [[String: Any]])?.first?["commit"]) as? [String: Any],
+                  let oid = commit["oid"] as? String else { continue }
+            let contexts = (((commit["statusCheckRollup"] as? [String: Any])?["contexts"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []
+            found[url] = FailingChecks(oid: oid, checks: contexts.compactMap(check).filter { $0.checks == .failed })
         }
-        return nil
+        return found
     }
-}
 
-/// GitHub's unread notifications for threads the user takes part in (T-893): one read there is read in HQ, and a mention
-/// or a reply outside the inbox shows in its Replies group.
-public enum GitHubThreads {
-    public struct Thread: Sendable, Hashable, Codable {
-        public var reason: String
-        /// The PR's or issue's page.
-        public var url: String
-        public var title: String
-        public var updatedAt: Date
-        /// The API URL of the comment that made it unread.
-        public var latestComment: String?
-        /// That comment, once read: an issue's only news, which the PR query doesn't ask.
-        public var latest: GitHubItem.Activity?
-
-        public init(reason: String, url: String, title: String, updatedAt: Date, latestComment: String? = nil, latest: GitHubItem.Activity? = nil) {
-            self.reason = reason
-            self.url = url
-            self.title = title
-            self.updatedAt = updatedAt
-            self.latestComment = latestComment
-            self.latest = latest
+    /// A check run or a status, read: its state, its CI when asked; nil for a review check.
+    static func check(_ context: [String: Any]) -> GitHubItem.Check? {
+        let found: GitHubItem.Check
+        if let name = context["name"] as? String {
+            let status = (context["status"] as? String ?? "").uppercased()
+            let conclusion = (context["conclusion"] as? String ?? "").uppercased()
+            let value: GitHubItem.Checks = status != "COMPLETED" ? .running
+                : ["SUCCESS", "NEUTRAL", "SKIPPED"].contains(conclusion) ? .passed : .failed
+            let suite = context["checkSuite"] as? [String: Any]
+            let workflow = ((suite?["workflowRun"] as? [String: Any])?["workflow"] as? [String: Any])?["name"] as? String
+            found = GitHubItem.Check(name: name, checks: value, workflow: workflow ?? (suite?["app"] as? [String: Any])?["name"] as? String)
+        } else if let name = context["context"] as? String {
+            let creator = (context["creator"] as? [String: Any])?["login"] as? String
+            found = GitHubItem.Check(name: name, checks: checks(context["state"] as? String), workflow: creator.map(app))
+        } else {
+            return nil
         }
-
-        /// A mention or a reply: worth a row in Replies when it's outside the inbox.
-        public var asksTheUser: Bool { ["mention", "team_mention", "comment"].contains(reason) }
+        return reviewChecks.contains(found.name) ? nil : found
     }
 
-    /// Every unread thread about a PR or an issue, whatever its reason.
-    public static func parse(_ data: Data) -> [Thread] {
-        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
-        return list.compactMap { entry in
-            guard let reason = entry["reason"] as? String, entry["unread"] as? Bool != false,
-                  let subject = entry["subject"] as? [String: Any], let api = subject["url"] as? String,
-                  let url = page(api), let updated = GitHubQuery.date(entry["updated_at"]) else { return nil }
-            return Thread(reason: reason, url: url, title: subject["title"] as? String ?? "", updatedAt: updated,
-                          latestComment: subject["latest_comment_url"] as? String)
-        }
-    }
-
-    /// Threads gone from GitHub's unread list since `before`, changed after `floor`: read on github.com.
-    public static func read(before: [Thread], now: [Thread], floor: Date) -> [String] {
-        let unread = Set(now.map(\.url))
-        return before.filter { !unread.contains($0.url) && $0.updatedAt > floor }.map(\.url)
-    }
-
-    /// A comment's author, whether a bot wrote it, and its first line.
-    public static func comment(_ data: Data) -> (author: String, bot: Bool, text: String?, url: String?)? {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let user = json["user"] as? [String: Any], let login = user["login"] as? String else { return nil }
-        let line = (json["body"] as? String)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
-        return (login, user["type"] as? String == "Bot" || login.hasSuffix("[bot]"), line?.isEmpty == false ? line : nil, json["html_url"] as? String)
-    }
-
-    /// `https://api.github.com/repos/acme/registry/pulls/418` → `https://github.com/acme/registry/pull/418`.
-    public static func page(_ api: String) -> String? {
-        guard let range = api.range(of: "https://api.github.com/repos/") else { return nil }
-        let parts = api[range.upperBound...].split(separator: "/")
-        guard parts.count == 4, ["pulls", "issues"].contains(parts[2]) else { return nil }
-        return "https://github.com/\(parts[0])/\(parts[1])/\(parts[2] == "pulls" ? "pull" : "issues")/\(parts[3])"
-    }
-
-    /// "registry #418" from its page.
-    public static func reference(_ url: String) -> String? {
-        let parts = url.split(separator: "/")
-        guard parts.count >= 6, let number = Int(parts[5]) else { return nil }
-        return "\(parts[3]) #\(number)"
+    /// A status's setter as its app is called: `vercel[bot]` is Vercel's.
+    static func app(_ login: String) -> String {
+        login.hasSuffix("[bot]") ? String(login.dropLast(5)).capitalized : login
     }
 }
