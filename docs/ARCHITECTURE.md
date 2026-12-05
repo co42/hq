@@ -1,6 +1,6 @@
 # HQ — architecture
 
-How the code is laid out, what goes where, and the rules each layer keeps. Read it before you add a file, move code or reach outside the app. What HQ does: [PLAN.md](../PLAN.md). How it looks and acts: [DESIGN.md](../DESIGN.md). How it's checked: TESTING.md.
+How the code is laid out, what goes where, and the rules each layer keeps. Read it before you add a file, move code or reach outside the app. What HQ does: [PLAN.md](../PLAN.md). How it looks and acts: [DESIGN.md](../DESIGN.md). How it's checked: [TESTING.md](TESTING.md).
 
 ## The shape
 
