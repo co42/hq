@@ -121,6 +121,7 @@ enum UITest {
             }
             // A menu shown for real runs a tracking loop a test copy never leaves: one no check captures fails by name instead.
             FaceMenu.show = { menu, id, _, _ in fail("a menu shows only where a check captures it", "\(group ?? "-"): \(id), \(menu.items.map(\.title))") }
+            CompletionWatch.start()
             let only = ProcessInfo.processInfo.environment["UITEST_ONLY"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
             // UITEST_EXCEPT=a,b runs every other group: the shard that takes what no other names.
             let except = Set((ProcessInfo.processInfo.environment["UITEST_EXCEPT"] ?? "").split(separator: ",").map(String.init))

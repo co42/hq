@@ -92,6 +92,16 @@ extension UITest {
                 await check("Escape closes the list and keeps what was typed", !listShows() && editor.string.contains(" T-"), editor.string)
             } else {
                 await check("a window that isn't key opens no list, which nothing could answer (T-1107)", !listShows())
+                // The list opened as T-1107 found it, from a main-queue block: the watch names it and closes it.
+                final class Seen { var what: String? }
+                let seen = Seen()
+                CompletionWatch.found = { seen.what = $0 }
+                DispatchQueue.main.async { editor.complete(nil) }
+                await ui.until(15 * Driver.slowdown) { seen.what != nil && !listShows() }
+                CompletionWatch.found = CompletionWatch.failing
+                await check("a list left open with nothing answering it fails by name and closes", seen.what?.contains("markdownEditing") == true && !listShows(),
+                            seen.what ?? "never seen")
+                await check("Escape to the list keeps what was typed", editor.string.contains(" T-"), editor.string)
             }
             editor.insertText("write", replacementRange: editor.selectedRange())
             let tasks = rows()
