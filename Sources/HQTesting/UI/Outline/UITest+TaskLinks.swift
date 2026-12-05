@@ -12,7 +12,7 @@ extension UITest {
         // A front run's copy is the active app: only a background run is behind another.
         if Store.background { await check("HQ is behind another app", !NSApp.isActive) } else { skip("HQ is behind another app", because: "a front run's copy is the active app") }
         // The rule the user's HQ applies shows them; this copy's windows follow its own world.
-        let users = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+        let users = TestWindow(style: [])
         HQWindow.apply(users, in: .live)
         func setAsTheirs(_ window: NSWindow?) -> Bool {
             users.allowsToolTipsWhenApplicationIsInactive && window?.allowsToolTipsWhenApplicationIsInactive == !model.world.staysBehind

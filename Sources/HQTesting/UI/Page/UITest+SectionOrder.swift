@@ -28,8 +28,7 @@ extension UITest {
 
         // Settings › Appearance's list, hosted as Settings hosts it: in the order set, a dragged section dropped on its rows.
         let host = NSHostingView(rootView: Form { AppearanceSettings() }.formStyle(.grouped).environment(model).frame(width: Metric.settingsWidth, height: 900))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Metric.settingsWidth, height: 900), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = TestWindow(NSSize(width: Metric.settingsWidth, height: 900))
         window.contentView = host
         window.orderBack(nil)
         defer { window.orderOut(nil) }

@@ -318,7 +318,7 @@ extension SelfTest {
             .coordinateSpace(.named("flow"))
             let host = NSHostingView(rootView: root)
             host.frame = NSRect(x: 0, y: 0, width: width, height: 100)
-            let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: true)
+            let window = TestWindow(host.frame.size, style: .borderless)
             window.contentView = host
             host.layoutSubtreeIfNeeded()
             try? await Task.sleep(for: .milliseconds(10))
