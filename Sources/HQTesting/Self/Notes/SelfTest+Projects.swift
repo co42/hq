@@ -35,6 +35,11 @@ extension SelfTest {
               (model.reviewRequests + model.ownPullRequests).allSatisfy { lookup.pullRequest($0) != registry }
               && model.listedFiles.allSatisfy { lookup.output($0) != registry } && model.listedArtifacts.allSatisfy { lookup.output($0) != registry }
               && model.shownNotices.allSatisfy { lookup.notice($0) != registry })
+        let hiddenFiles = model.files.filter { lookup.output($0) == registry }.count
+        check("the Files card counts a filter's rows against the projects shown only (T-1067)", hiddenFiles > 0
+              && model.filesTotals.files == model.files.count - hiddenFiles
+              && model.filesTotals.artifacts == model.artifacts.count - model.artifacts.filter { lookup.output($0) == registry }.count,
+              "\(model.filesTotals) of \(model.files.count) files, \(hiddenFiles) hidden")
         let routes = QuickOpen.results(model, query: "").map(\.route)
         check("Quick Open finds only what shows", !routes.contains { route in
             switch route {
