@@ -39,6 +39,11 @@ func parseReadsValues(words: [String], values: [String: String]) throws {
     #expect(try show.parse(["T-12", "T-13"]).values == ["task": "T-12,T-13"])
 }
 
+@Test func aRetiredFlagIsAcceptedAndDropped() throws {
+    #expect(try add.parse(["Title", "--not-mine", "--project", "HQ"]).values == ["title": "Title", "project": "HQ"])
+    #expect(try show.parse(["T-12", "--not-mine"]).values == ["task": "T-12"])
+}
+
 @Test func yesGoesOnlyWithADestructiveCommand() throws {
     #expect(try delete.parse(["T-12", "--yes"]).values == ["task": "T-12", "yes": "true"])
     #expect(throws: AgentError.self) { try add.parse(["Title", "--yes"]) }

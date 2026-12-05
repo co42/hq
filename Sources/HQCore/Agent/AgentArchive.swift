@@ -32,7 +32,7 @@ nonisolated enum AgentArchive {
 
 extension AgentCommands {
     static func archiveCommand(_ args: Args, _ model: AppModel) throws -> AgentResult {
-        let task = try ownTask(args, model)
+        let task = try changedTask(args, model)
         if let parent = model.taskTree.ancestors(of: task.id).last {
             throw AgentError.usage("\(task.key) is a subtask: a story goes to the Archive whole, hq task archive T-\(parent)")
         }
@@ -54,9 +54,10 @@ extension AgentCommands {
         guard entry.root == id else {
             throw AgentError.usage("T-\(id) is under T-\(entry.root): a story comes back whole, hq task unarchive T-\(entry.root)")
         }
-        try owns({ note.sessions.contains($0) }, "T-\(id) is yours", refusal: "T-\(id) is “\(note.title)”, a task this session isn't on. "
-                 + "Check the key (`hq ls tasks --archived`); if it's the one the user means, run again with --not-mine", args, model)
         model.unarchive(id)
+        if let caller = args.caller(model)?.id, !note.sessions.contains(caller) {
+            AgentRouter.warn(notOn("T-\(id)", note.sessions, besides: caller, model, undo: false))
+        }
         var result: JSONObject = ["id": "T-\(id)", "title": note.title, "status": note.status.rawValue, "tags": note.tags]
         if let project = note.project { result["project"] = project }
         result["note"] = "Back first in the list, with its tasks"

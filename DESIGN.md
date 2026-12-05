@@ -741,6 +741,7 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | The task list's trays as a shade: a story's 3.5% over the page, a block's inside it 3.5% more, lighter than the cards on it in dark mode | T-1147 (2026-12-04, Co: "we see the depth via the outline and the shadow") | a tray is painted as a card: the list has the same two colors as every other section |
 | A selection fading the cards it isn't linked to: the content of every card but the selected task's tree, what blocks it and what it comes after, to 62% | T-1147 (2026-12-04, Co) | nothing fades: the blocked-by chips and the task's window say what a task waits on |
 | The PR window's Link menu: Link to Task ▸, every open task in one unsearchable menu, and Link to Session ▸ | T-1150 (2026-12-04, plan answer 8) | Link… opens the searchable task finder, as in every item window; Link to Session ▸ is in the PR's ⋯ and right-click menu |
+| A task this session isn't on refused (exit code 5) unless `--not-mine`, and a reminder it didn't set the same; the flag is accepted and dropped for one release (v22), then refused as unknown | T-1169 (2026-12-05, Co: 22 refusals in 11 sessions came from Leaders changing their Workers' tasks) | any session changes any task or reminder: one it isn't on runs, with a note naming who works on it and what to do |
 
 **Retired names**: words the docs, the skills and `hq help` no longer use, each with what took its place. `tools/docs-lint.sh` reads this table and fails on any of them outside this section.
 
@@ -815,6 +816,8 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | `adds it important` | Return adds it (T-921) |
 | `an important one is due` | one is due (T-921) |
 | `due when important` | once due (T-921) |
+| `--not-mine` | nothing: any session changes any task, and hq notes one it isn't on (T-1169) |
+| `exit code 5` | nothing: a task the session isn't on changes, with a note (T-1169) |
 | `Descriptions in Tasks` | Show Description on a task or its selected rows (⇧Return) (T-538) |
 | `On the overview` | nothing: one list, the glyph says the status (T-471) |
 | `In the Backlog` | the backlog status (T-471) |
