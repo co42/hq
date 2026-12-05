@@ -59,6 +59,18 @@ extension SelfTest {
 
         // Closed Sessions (T-770): a team under the session that started it, closed or open, the latest to close first.
         let closedAt = Date.now
+        model.edit(session: lead) { item in
+            var live = item.live
+            live.end(.now)
+            item.live = live
+            item.closedAt = closedAt
+        }
+        let parents = model.startParentRows
+        let leadAt = parents.firstIndex { $0.session.id == lead }
+        check("Start a Session's Parent keeps a closed leader over its running sessions, stepped in, not one to pick (T-1066)",
+              leadAt.map { parents.count > $0 + 2 && parents[$0].depth == 0 && !parents[$0].session.isRunning
+                  && parents[$0 + 1].session.id == worker && parents[$0 + 1].depth == 1 && parents[$0 + 2].depth == 1 } ?? false,
+              parents.map { "\($0.session.name) \($0.depth)" }.joined(separator: ", "))
         for id in [lead, worker, helper] {
             guard var item = model.session(id) else { continue }
             var live = item.live
