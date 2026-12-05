@@ -108,6 +108,20 @@ enum UITest {
             try? await Task.sleep(for: .seconds(1))
             Driver.front(window)
             try? await Task.sleep(for: .seconds(0.5))
+            // macOS turns down an activation while the user just typed in another app: asked again a few seconds, then the run
+            // stops at once, naming that app, instead of judging every real click in a copy behind it.
+            if !Store.background {
+                for _ in 0..<10 where !NSApp.isActive {
+                    Driver.front(window)
+                    try? await Task.sleep(for: .seconds(0.5))
+                }
+                if !NSApp.isActive {
+                    fail("a front run's copy becomes the active app", "\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "another app") kept it: run again once the Mac is left alone")
+                    TestResults.end("uitest")
+                    SelfTest.finish(code: 1)
+                    return
+                }
+            }
             if verbose { print("  responder: \(window.firstResponder.map { String(describing: type(of: $0)) } ?? "none"), active: \(NSApp.isActive), key: \(window.isKeyWindow), front: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")") }
             let ui = Driver(window: window, model: model)
             WindowSweep.start()
