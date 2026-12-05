@@ -1,0 +1,48 @@
+# 4. The page
+
+The first section starts 8 pt under the toolbar (`Metric.pageTop`), with no title over it (2026-12-02, Co). No scroll bar at the page's right edge, whatever the user's scroll bar setting (2026-12-02, Co): the section bar says where the page is; a card that scrolls inside keeps its own thin one.
+
+Top to bottom, one scroll view on the canvas, under the sky (§12). By default Sessions comes first, Files and Artifacts last (2026-12-01, Co). **The user sets the order** (2026-12-02, Co) in Settings › Appearance › Sections: each section dragged onto another takes its place, Reset to Default brings this one back; remembered (`page.order`). The section bar, Tab and View's Show and Hide follow it:
+
+1. **Sessions**: "Sessions · 6", then on the trailing edge Roles (`mask-happy`, first: it's opened the least; a mask reads as playing a role, an ID card would read as Contacts), Closed Sessions (`clock-counter-clockwise` and its count, "4") and New Session (`plus`). A grid of session cards (§5).
+2. **Pull Requests**: "Pull Requests · 5", then on the trailing edge Refresh (`arrow-clockwise`) and "Open GitHub". Refresh's tooltip says when GitHub last answered, and near GitHub's rate limit until when HQ waits; it dims while HQ asks. HQ asks every two minutes while its window is on screen, every five otherwise, and when it comes forward; on screen it looks for changes every 30 s between and asks at once when something moved. One inbox by what to do (§6).
+3. **Tasks**: "Tasks · 6 open" (its open top-level tasks, todo and doing), then its search field, two toggles, each remembered: **Backlog** (`circle-dashed`, the backlog glyph's ring, with the count of backlog tasks, every level; ⌃⌘B) and **Done** (`check-circle`, with the count of done tasks, every level); then **Archive** (`archive`, a menu: Show Archive ⇧⌘A, the Archive's window, §8; Archive All Done…); then **New Task** (`plus`, last, as Sessions' New Session: New Task…, the sheet, §7). Backlog and Done start off: at rest the list shows what's open now. The outline (§7).
+4. **Files and Artifacts**: "Files and Artifacts · 12", then on the trailing edge its own search ("Search Files and Artifacts": titles that have it, both cards; Escape clears it), Pinned Only (a `pin` toggle, remembered), New File (`plus`: New File…, a small sheet asks the title; the note opens in its modal, in the editor) and Import Artifact (`download-simple`: Import Artifact…, a small sheet with the link, filled from the clipboard when it holds one, and a title; the imported artifact is selected and brought into view). Both are sheets, as New Task…, so ⌃⌘N and File › Import Artifact… work with the section folded or scrolled away; over an item they go back to it. Two group cards: Files (notes under hq/files) and Artifacts (§6).
+
+**Every section folds**: a chevron after its count, turned down while open; a click on the title hides the section down to its header (Hide and Show, as Finder's sidebar), and its header's actions go with it. HQ remembers it (all shown at first). Tab passes a hidden section; View has Hide and Show for each; New Task shows Tasks.
+
+**A header pins**: while its section scrolls under the toolbar, its header, controls and all, stays right under the toolbar, then leaves with its section's end, pushed up by the next header as it arrives (their edges touch: nothing pinned between them).
+
+- Pinned, it slims and joins the toolbar as one band: its tile 18 pt, its title Title 3 semibold, its controls and search 26 pt, no chevron, in the same 32 pt on the page so nothing moves; it grows back once its section's top comes back under the toolbar.
+- The band (`pinsWhileScrolling`, `PinBand`) is the window's own background, canvas and sky where the page has them, from the window's top to 4 pt under the header, ending in one hairline, so what scrolls under it goes and the sky doesn't move. The window toolbar has no background of its own, so toolbar and header are one band and its hairline the one line; at rest the toolbar's glass floats over the same sky as the page.
+- Its controls take clicks there, over the session grid and the outline too (AppKit under SwiftUI: the header draws over them). Tasks' header is SwiftUI over the outline's first row, an empty row that keeps the drops onto the list's top.
+- An open team's card, which floats over the next sections, folds once the next section's header pins (its top card has gone under the toolbar), so it never covers a pinned header; under Sessions' own pinned header it goes under the band, as the cards do, and the header's controls keep their clicks.
+- The sections draw in the page's order, whatever the user's, so a pinned header's band covers the sections above it.
+- Pushed away by the next header, a pinned header's title and controls fade out by half its height while its band leaves with it whole, its foot on the arriving header's top: as a table's group header goes under Finder's toolbar, nothing scrolled past shows between the window's top and the headers at any point of the hand-over.
+
+**Header actions are icons**: every action on a section header's trailing edge is an icon (§12) (a count beside it when it has one), its name in its tooltip; toggles show highlighted while on.
+
+A section header is its **tile** (the section's symbol in secondary on a 24 pt rounded square of one quiet gray, the same for every section: color stays for state, 2026-12-01, Co; the section bar's symbols the same, primary on the section in view), its title in Title 2 bold, its count in a quiet capsule (monospaced digits, rolling when it changes), then the chevron. 28 pt between sections, 12 pt from a header to its content.
+
+The controls on a header's right (buttons, toggles, pop-ups, the searches) are one family and **one glass group**, like a toolbar of the section's own: 28 pt tall glass capsules (`GlassEffectContainer`, interactive glass), icons secondary (primary under the pointer) in a 16 pt slot so icon buttons are one width, 8 pt apart. A toggle that is on is a solid gray capsule under its glass (`Ink.on`, as macOS draws the accent in a background window; Co), its icon and count in white at 4.5:1 or more on the drawn pixels (`tools/shots.sh layout`, rule 8): a glass tint alone draws far lighter than its color in light mode. A search is the same capsule with a magnifying glass and a clear button.
+
+**One selection on the page.** A click selects what it lands on (a PR, a card, a file, a task's row, a chip under a row) and the other sections unselect, each keeping its selection aside for when Tab comes back; a click on nothing (the page around the sections, a header's empty part, between cards) unselects everything. A click on a PR, file or artifact also gives its section the keyboard.
+
+- A link chip under a task selects on a click, opens on a double-click, and shows its menu on a right-click: Open, the link's own actions (Open in Obsidian, Open in Browser, Open on GitHub), Copy (its line, §7) and Copy Link, Unlink from T-12 when it was linked by hand, and Delete for a file or Remove from HQ for an artifact. A link's row in the task's modal has the same menu.
+- A row clicked inside the modal selects there only: the page keeps its own selection, and the modal's goes when it closes.
+- An item deleted while its modal is open goes back to the modal it was opened from. Deleted or removed from its own window, the window closes as it was, never showing This Item Is Gone or its actions on the way out.
+
+**Empty sections**: a section with nothing to show has no card, only its header, with a quiet line after its count (`SectionNote`: callout, secondary, cut first when the header is short, its whole text in the tooltip) and a link (accent, the pointing hand) where one helps (2026-12-01, Co). Folded, the line goes with the section.
+
+- Sessions: "None running · New Session…", "Their projects are hidden · Show All", "No match for “…”".
+- Pull Requests: "Nothing to do · 4 waiting on others · Show" (Show switches the filter to All; under All, "Nothing to do"), "No match for “…”". Before GitHub is set up it keeps its card: "GitHub CLI is signed out" with the fix.
+- Tasks: "Nothing open · Show the backlog (3)" (no link when there's no backlog or it shows), "Their projects are hidden · Show All", "No match for “…”".
+- Files and Artifacts, when both cards are empty: "None yet · New File…", "Nothing pinned · Show All" (Pinned Only off), "Their projects are hidden · Show All", "No match for “…”". Archived ones keep their cards, for the foot line; one empty card beside a full one keeps its line in the card.
+
+**Loading**: the window comes up at once and reads the vault behind it.
+
+- Until the first read is in, an empty Tasks list and an empty Files card show a loading line (`LoadingLine`: a small spinner and "Loading tasks…" or "Loading files…", callout, secondary) where their empty state would be, never the empty state. While notes iCloud evicted come down it says "Downloading 12 notes from iCloud…", and the tasks already read show as they arrive.
+- Pull Requests show "Loading pull requests…" until GitHub's first answer, only when no earlier answer is cached. A section with something to show shows it at once, never a spinner over it (2026-11-16, Co).
+- Nothing after launch reads the disk on the main thread (`tools/lint.pl io`): a file's window shows "Loading the note…" and a plan "Loading the plan…" until their text is in, and Edit waits for it. Saves to notes go to a background writer, in order. The setup check that runs each time HQ comes to the front asks macOS in the background.
+
+Its decisions, dated: [DESIGN-HISTORY.md, §4](../DESIGN-HISTORY.md).
