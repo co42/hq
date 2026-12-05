@@ -5,7 +5,7 @@ import SwiftUI
 /// only while the outline has the keyboard, so editors keep ⌘Return, ⇧Return, ⌘⌫ and ⇧ with arrows.
 struct HQCommands: Commands {
     let model: AppModel
-    @ObservedObject var menu: MenuState
+    let menu: MenuState
     let quickOpen: () -> Void
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings

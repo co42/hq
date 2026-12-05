@@ -80,7 +80,6 @@ private struct FindsInPage: ViewModifier {
             }
             .background(WindowAccessor { [weak find] in find?.window = $0 })
             .onAppear {
-                find.onShown = { [weak model = model] in model?.syncMenu() }
                 model.pageFind = find
             }
             .onDisappear { if model.pageFind === find { model.pageFind = nil } }

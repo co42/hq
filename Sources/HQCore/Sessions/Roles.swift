@@ -238,7 +238,6 @@ extension AppModel {
         guard selectedRole != name else { return }
         saveModalEdits()
         selectedRole = name
-        syncMenu()
     }
 
     /// ↑ ↓ in the list.
@@ -312,7 +311,6 @@ extension AppModel {
         if roleEdit?.role == roles[index].name { roleEdit = nil }
         deleteRole(name)
         if picking { selectedRole = roles.indices.contains(index) ? roles[index].name : roles.last?.name }
-        syncMenu()
     }
 
     /// "Role Leader: Leads a story…", for Copy.

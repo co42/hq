@@ -129,7 +129,7 @@ extension SelfTest {
         let idleRename = menu(idle)?.items.first { $0.title == "Rename…" }, busyRename = menu(busy)?.items.first { $0.title == "Rename…" }
         check("Rename… is on at its prompt, off while it works (T-905)", idleRename?.isEnabled == true && busyRename?.isEnabled == false,
               "\(String(describing: idleRename?.isEnabled)) \(String(describing: busyRename?.isEnabled))")
-        model.syncMenuSoon()
+        model.flushMenu()
         await expect("the Session menu's Restart Idle Sessions counts the idle one only", MenuState.shared.restartIdleCount == 1,
                      "\(MenuState.shared.restartIdleCount)")
 
@@ -187,7 +187,7 @@ extension SelfTest {
            let b = require("a second backlog task", model.addTask(status: .backlog, title: "Back two")) {
             await undoStep(model)
             model.selectedTasks = [a.id, b.id]
-            model.syncMenu()
+            model.flushMenu()
             await expect("with several backlog rows selected the Task menu takes them out of the backlog", !MenuState.shared.tasksToBacklog)
             model.toggleBacklog([a.id, b.id])
             await expect("and they go to todo", model.task(a.id)?.status == .todo && model.task(b.id)?.status == .todo)
