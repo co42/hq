@@ -179,7 +179,7 @@ if [[ ${1:-} == --check ]]; then
   done
   wait $pids
   results=/tmp/HQ-$run.results.tsv
-  HQ_RESULTS= results_gather $results $copies
+  HQ_RESULTS= results_gather $results perf $copies
   # Each budget against its run's metric, a check each; the history keeps a line per run.
   mkdir -p ${perf_history:h}
   [[ -f $perf_history ]] || print "date\tcommit\trest cpu %\tmemory MB\tpeak MB\tgpu MB\tbusy cpu %" >| $perf_history

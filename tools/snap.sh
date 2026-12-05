@@ -92,5 +92,5 @@ if (( ${#orders} )); then
     grep -h "^SNAPSHOT SHEET .*/$page.png:" $shots-*.log | sed -E "s|^SNAPSHOT SHEET $shots-order-[0-9]+/|  one pass: |; s|^SNAPSHOT SHEET $shots/|  six:      |"
   done
 fi
-results_gather $shots.results.tsv $copies
+results_gather $shots.results.tsv snap $copies
 results_verdict SNAPSHOT $shots.results.tsv

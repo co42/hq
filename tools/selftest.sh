@@ -12,5 +12,5 @@ results=/tmp/HQ-${SELFTEST_RUN:-self}.results.tsv
 rm -f $store $store-shm $store-wal $store.sock $store.results.tsv $log
 "${0:A:h}/watchdog.sh" $log $store 45 open -g -n -W "${HQ_APP:-$HOME/Library/Developer/HQ/HQ.app}" --env APP_STORE=$store --env HQ_FOREGROUND=${HQ_FOREGROUND:-0} --env SELFTEST_ONLY=${SELFTEST_ONLY:-} --stdout $log --stderr $log --args --selftest
 cat $log
-results_gather $results "the self-test copy" $store.results.tsv
+results_gather $results selftest "the self-test copy" $store.results.tsv
 results_verdict SELFTEST $results
