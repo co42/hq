@@ -6,6 +6,7 @@ private let add = CommandSpec(name: "task add", summary: "", params: [
     .init(name: "project", help: ""),
     .init(name: "backlog", kind: .boolean, help: ""),
     .init(name: "link", list: true, help: ""),
+    .init(name: "tag", list: true, help: ""),
 ], example: "hq task add \"Title\"")
 
 private let show = CommandSpec(name: "task show", summary: "", params: [
@@ -60,6 +61,7 @@ func parseReadsValues(words: [String], values: [String: String]) throws {
 
 @Test(arguments: [
     (["Title", "--type", "bug"], "task add has no option --type"),
+    (["Title", "--add-tag", "x"], "task add has no option --add-tag (did you mean --tag?)"),
     (["Title", "--project", "A", "--project", "B"], "--project is given twice"),
     (["Title", "Other"], "unexpected \"Other\""),
     (["Title", "--project"], "--project needs a value"),
@@ -76,4 +78,10 @@ func parseRefuses(words: [String], refusal: String) {
 @Test func takesItsParamsYesWhenDestructiveAndWhatTheCLIAdds() {
     #expect(add.takes("project") && add.takes(CommandSpec.sessionArg) && add.takes(CommandSpec.cwdArg))
     #expect(!add.takes("yes") && delete.takes("yes") && !add.takes("fresh"))
+}
+
+@Test func nearNamesShareAWord() {
+    #expect(CommandSpec.near("tag", ["add-tag", "remove-tag", "title"]) == ["add-tag", "remove-tag"])
+    #expect(CommandSpec.near("add-tag", ["tag", "project"]) == ["tag"])
+    #expect(CommandSpec.near("type", ["tag", "project"]).isEmpty)
 }

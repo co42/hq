@@ -88,6 +88,7 @@ hq ctx                                    # this session's role and leader, what
 hq ls tasks | sessions | prs | files | artifacts | projects | reminders | roles
 hq ls sessions --here                     # the sessions in this repository
 hq ls sessions --tree                     # each team under its top session
+hq ls files --search "retry budget"       # notes with every word in the title, project or #tags; artifacts too
 hq task add "Dedup layers on push" --project Registry -q    # prints the new key
 hq task move T-12 doing                   # backlog | todo | doing | done
 hq task move T-12 --after T-34            # its place in the list (--before, --first, --last)

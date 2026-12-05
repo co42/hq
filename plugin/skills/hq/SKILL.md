@@ -88,7 +88,7 @@ They answer your AskUserQuestion, plan and permission prompts in HQ as well as i
 
 ```
 hq ctx [--all]                       # this session's role, leader, tasks, sessions and files
-hq ls tasks [--backlog] [--search words] [--project p] | sessions | prs | files | artifacts | projects | reminders | roles
+hq ls tasks [--backlog] [--search words] [--project p] | sessions | prs | files [--search words] | artifacts [--search words] | projects | reminders | roles
 hq task show T-12 [--deep|--brief|--body]
 hq task add "Title" [--project p] [--parent T-12] [--status doing|backlog] [--link url] [-q]
 hq task move T-12 backlog|todo|doing|done [--after T-34]
