@@ -112,7 +112,7 @@ struct MarkdownEditor: NSViewRepresentable {
             restyle(editor)
             // `[[` or a word's `T-` just typed: the list of what it can be shows once the edit is done (T-368 item 6).
             if parent.completions != nil, let editor = editor as? EditorTextView, editor.justOpenedCompletion {
-                editor.perform(#selector(EditorTextView.openCompletions), with: nil, afterDelay: 0)
+                editor.askCompletions()
             }
         }
 

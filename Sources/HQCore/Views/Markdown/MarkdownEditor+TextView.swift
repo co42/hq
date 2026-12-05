@@ -282,10 +282,31 @@ extension MarkdownEditor {
         /// What the caret completes: the words after an open `[[` on its line, or a `T-` word, with their range.
         func completionContext() -> (MarkdownCompletion, NSRange)? { MarkdownTyping.completion(string as NSString, selection: selectedRange()) }
 
-        /// The keystroke that just went in opened a list: `[[`, or `T-` starting a word.
+        /// The keystroke that just went in opened a list: `[[`, or `T-` starting a word, typed at the caret; never an edit
+        /// elsewhere, as a checkbox ticked, nor the list's own, as Escape putting back the `T-` it replaced.
         var justOpenedCompletion: Bool {
-            guard let (kind, range) = completionContext() else { return false }
+            guard !insertingCompletion, let change = lastChange, selectedRange() == NSRange(location: NSMaxRange(change), length: 0),
+                  let (kind, range) = completionContext() else { return false }
             return range.length == (kind == .note ? 0 : 2)
+        }
+
+        /// What the last edit wrote: where, as long as its text.
+        private var lastChange: NSRange?
+        /// The list writes its row or puts back what was typed.
+        private var insertingCompletion = false
+        /// The lists the editor's text asked for.
+        private(set) var completionsAsked = 0
+
+        override func shouldChangeText(in range: NSRange, replacementString: String?) -> Bool {
+            guard super.shouldChangeText(in: range, replacementString: replacementString) else { return false }
+            lastChange = replacementString.map { NSRange(location: range.location, length: ($0 as NSString).length) }
+            return true
+        }
+
+        /// Opens the list once the edit is done.
+        func askCompletions() {
+            completionsAsked += 1
+            perform(#selector(openCompletions), with: nil, afterDelay: 0)
         }
 
         override var rangeForUserCompletion: NSRange { completionContext()?.1 ?? super.rangeForUserCompletion }
@@ -299,13 +320,20 @@ extension MarkdownEditor {
 
         /// A task's row puts its key in, a note's its name and the closing `]]`; Escape puts back what was typed.
         override func insertCompletion(_ word: String, forPartialWordRange charRange: NSRange, movement: Int, isFinal flag: Bool) {
+            insertingCompletion = true
+            defer {
+                insertingCompletion = false
+                if flag {
+                    completing = nil
+                    NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(openCompletions), object: nil)
+                }
+            }
             guard let kind = completing, movement != NSTextMovement.cancel.rawValue else { return super.insertCompletion(word, forPartialWordRange: charRange, movement: movement, isFinal: flag) }
             let inserted = switch kind {
             case .task: String(word.prefix { $0 != " " })
             case .note: flag ? word + "]]" : word
             }
             super.insertCompletion(inserted, forPartialWordRange: charRange, movement: movement, isFinal: flag)
-            if flag { completing = nil }
         }
 
         /// A URL pasted over words on one line links them.
