@@ -107,7 +107,7 @@ structure='
     # Every identifier the code, tools and plugin hold; and the § their comments cite.
     for my $f (split /\n/, $ENV{CODE}) {
       open my $h, "<", "$root/$f" or next;
-      $id{$_} = 1 for split m{/}, $f;
+      $id{$_} = 1 for map { s/\.[^.]*$//r } split m{/}, $f;
       while (<$h>) {
         $id{$_} = 1 for /[A-Za-z_][A-Za-z0-9_]*/g;
         while (/\b(DESIGN|PLAN)(?:\.md)? ?§ ?(\d+)/g) { push @cited, [$f, $., $1, $2] }
