@@ -115,6 +115,10 @@ extension UITest {
 
         await severalUpdates(model, ui, outline, coordinator, ids, state)
         await severalDrag(model, ui, outline, coordinator, b, c, a)
+        // Once the posted drag let go of the rows: while it listens, no row gives AppKit a drag.
+        await ui.withRealMouse("a real drag of two cards runs and ends") { mouse in
+            await severalRealDrag(model, ui, outline, coordinator, b, c, a, mouse)
+        }
     }
 
     /// The tasks change under several kept (a session, the vault): the selection and the focus stay, and X still adds the
@@ -190,9 +194,6 @@ extension UITest {
                     "\(tops(model)) \(model.selectedTasks)")
         await ui.undo()
         await check("one Undo puts both back", tops(model) == [a, b, c], "\(tops(model))")
-        await ui.withRealMouse("a real drag of two cards runs and ends") { mouse in
-            await severalRealDrag(model, ui, outline, coordinator, b, c, a, mouse)
-        }
     }
 
     /// The same two cards dragged by the system's mouse, AppKit's drag session start to end: onto the top of A's card,
@@ -201,6 +202,7 @@ extension UITest {
                                         _ b: Int, _ c: Int, _ a: Int, _ mouse: RealMouse) async {
         coordinator.select([b, c])
         await ui.settle(0.3)
+        guard OutlineCoordinator.dragHeard == nil else { return fail("the real drag starts with no posted drag listening, which keeps every row's drag back") }
         let rowA = ui.row(a, in: outline)
         guard rowA >= 0, let onto = outline.cardFrame(ofRow: rowA), let start = ui.rowPoint(b, in: outline) else {
             return fail("A's card and a point on B's that the row takes, for the real drag")
