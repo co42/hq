@@ -1,8 +1,8 @@
 import Foundation
 import HQKit
 
-/// HQ's preferences. A test, snapshot or preview run keeps its own, emptied at launch: it never reads or writes the
-/// user's, nor another run's. HQ_PREFS=copy starts it from a copy of the user's (tools/preview.sh).
+/// HQ's preferences. A test, snapshot or perf run keeps its own, emptied at launch: it never reads or writes the
+/// user's, nor another run's. HQ_PREFS=copy starts it from a copy of the user's (tools/perf.sh).
 enum Prefs {
     static let defaults: UserDefaults = {
         guard Store.isOverridden else { return .standard }
