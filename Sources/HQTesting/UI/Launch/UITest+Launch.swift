@@ -15,6 +15,9 @@ extension UITest {
         await check("the tasks show once read", notes > 0 && model.tasks.count == notes && ui.anchorFrame("tasks-loading") == nil,
                     "\(model.tasks.count) of \(notes)", within: 30)
         await check("and Files say they're empty", ui.anchorFrame("files-loading") == nil)
+        // Every launch writes its steps to launch.log once its vault is read.
+        await check("launch.log has the launch's steps", ["window", "tasks", "loaded"].allSatisfy { LaunchLog.line?.contains(" \($0) ") == true },
+                    LaunchLog.line ?? "no line")
         // T-486: a file's window reads its note in the background, a loading line in place of its text.
         guard let files = model.vault?.filesDirectory else { return fail("the slow vault has a files folder") }
         let name = "2026-11-16 - Slow note.md"

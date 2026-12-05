@@ -264,7 +264,12 @@ final class AppModel {
 
     /// No App Nap while a session works or compacts, idle system sleep still allowed; let go once none does (T-1033).
     func holdAwakeWhileWorking() {
-        let working = sessions.contains { $0.status.state == .working || $0.status.state == .compacting }
+        let all = sessions
+        var working = false
+        for index in all.indices where all[index].status.state == .working || all[index].status.state == .compacting {
+            working = true
+            break
+        }
         if working, runtime.workActivity == nil {
             runtime.workActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "A session works")
         } else if !working, let activity = runtime.workActivity {
@@ -399,6 +404,7 @@ final class AppModel {
         }
         TaskEditLog.shared.load()
         loadNotices()
+        LaunchLog.mark("store")
         // A test run starts on its own empty preferences (Prefs): zoom 1, nothing folded.
         Zoom.factor = settings.zoom
         KitType.resetFonts()

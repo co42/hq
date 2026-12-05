@@ -1,19 +1,35 @@
 import Foundation
 import HQKit
 
-/// Lines in ~/Library/Logs/HQ/<name>, to see afterwards what happened in the user's HQ. Never in a test run.
-/// HQ_LAUNCH_LOG=1: when each step of the launch happened, as `launch <step> <seconds since 1970> <millions of the main
-/// thread's instructions so far>` (tools/launch.sh, tools/perf.sh).
+/// The launch's steps, once all are done, as one line in launch.log: `steps: main 32 ms 116M, store 84 ms 406M, …`,
+/// each with the ms since the process started and the millions of main-thread instructions so far.
+/// HQ_LAUNCH_LOG=1 also prints each as it happens, `launch <step> <seconds since 1970> <millions of instructions>`
+/// (tools/launch.sh, tools/perf.sh).
 enum LaunchLog {
     private static let enabled = ProcessInfo.processInfo.environment["HQ_LAUNCH_LOG"] == "1"
     /// When each step first happened, since the process started (a UI test reads them).
     private(set) static var times: [String: TimeInterval] = [:]
+    /// Each step in order, for the line in launch.log.
+    private static var steps: [String] = []
+    /// The line written to launch.log, once.
+    private(set) static var line: String?
+    /// The steps the line waits for: the window, its tasks drawn, the vault read. Missing after 30 s, it goes without them.
+    private static let last = ["window", "tasks", "loaded"]
 
     static func mark(_ step: String) {
         guard times[step] == nil else { return }
-        times[step] = Date.now.timeIntervalSince(started)
-        guard enabled else { return }
+        let time = Date.now.timeIntervalSince(started)
+        times[step] = time
         let work = ThreadWork.instructions() / 1_000_000
+        steps.append("\(step) \(Int(time * 1000)) ms \(work)M")
+        if steps.count == 1 {
+            Task {
+                try? await Task.sleep(for: .seconds(30))
+                write()
+            }
+        }
+        if last.allSatisfy({ times[$0] != nil }) { write() }
+        guard enabled else { return }
         print("launch \(step) \(Date.now.timeIntervalSince1970) \(work)")
         fflush(stdout)
         // The window with its tasks shown, whichever came last: what tools/perf.sh budgets.
@@ -21,6 +37,13 @@ enum LaunchLog {
             TestResults.metric("launch", max(window, tasks), "s")
             TestResults.metric("launch-work", Double(work), "M instructions")
         }
+    }
+
+    private static func write() {
+        guard line == nil else { return }
+        let text = "steps: " + steps.joined(separator: ", ")
+        line = text
+        AppLog.write(text, to: "launch.log")
     }
 
     /// When the process started, as the kernel has it.
@@ -34,6 +57,7 @@ enum LaunchLog {
     }()
 }
 
+/// Lines in ~/Library/Logs/HQ/<name>, to see afterwards what happened in the user's HQ. Never in a test run.
 enum AppLog {
     /// Lines a check makes on purpose, by a part of their text: printed apart from the defects a run finds.
     static var expected: [String] = []
