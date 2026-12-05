@@ -73,8 +73,9 @@ run_fail() { print "FAIL perf: $1 ($log)"; printf "FAIL\tperf run\t%s\n" "$1 ($l
 # One run: its measures in $store.results.tsv, ended by an END line.
 measure() {
   local measure=$1 settle=$2
-  rm -f $store $store-shm $store-wal $store.sock $store.results.tsv $log
-  rm -rf $vault $store.d && mkdir -p $vault $store.d
+  store_reset $store
+  rm -f $log
+  rm -rf $vault && mkdir -p $vault $store.d
   local env=(--env APP_STORE=$store --env HQ_VAULT=$vault --env HQ_GITHUB=fixtures --env HQ_LAUNCH_LOG=1)
   [[ -n ${PERF_OPEN:-} ]] && env+=(--env "HQ_PERF_OPEN=$PERF_OPEN")
   [[ ${HQ_FOREGROUND:-0} == 1 ]] && env+=(--env HQ_FOREGROUND=1)

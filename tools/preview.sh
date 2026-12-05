@@ -26,12 +26,13 @@ if [[ ${1:-} != --keep || ! -f $store ]]; then
     print "preview: one is still open. Quit it (HQ › Quit in the preview's menu), then run this again"
     exit 1
   fi
-  rm -f $store $store-shm $store-wal $store.sock $log
-  rm -rf $vault $store.d && mkdir -p $vault $store.d
+  store_reset $store
+  rm -f $log
+  rm -rf $vault && mkdir -p $vault
+  copy_store $store
   support="$HOME/Library/Application Support/HQ"
-  sqlite3 "$support/HQ.store" ".backup $store"
-  # Its notifications, GitHub's and Slack's last answers and the tasks' history, as your HQ has them.
-  for file in notifications.json github.json slack.json task-edits.jsonl; do [[ -f $support/$file ]] && cp "$support/$file" $store.d/; done
+  # Its Archive, Slack's last answers and the tasks' history, as your HQ has them.
+  for file in archive.json slack.json task-edits.jsonl; do [[ -f $support/$file ]] && cp "$support/$file" $store.d/; done
   cp -R "$notes/hq" $vault/
 fi
 # GitHub live, read-only: the PRs' states as they are (a test copy otherwise uses fixtures).

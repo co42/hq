@@ -28,7 +28,8 @@ test_lock shared "tools/uitest.sh${UITEST_RUN:+ UITEST_RUN=$UITEST_RUN}${UITEST_
 one() {
   local run=$1 only=$2 except=$3 slowdown=$4
   local store=/tmp/HQ-$run.store vault=/tmp/HQ-$run-vault log=/tmp/HQ-$run.log
-  rm -f $store $store-shm $store-wal $store.sock $store.results.tsv $log
+  store_reset $store
+  rm -f $log
   rm -rf $vault && mkdir -p $vault/hq/tasks $vault/hq/files
   # slowVault: a launch on 40 task notes, each read taking a quarter second, as notes iCloud evicted.
   local slow=()

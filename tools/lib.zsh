@@ -43,6 +43,13 @@ results_verdict() {
           printf "%s %s%d checks%s\n", label, f ? "FAIL " f " of " : "PASS ", n, s ? ", " s " skipped" : ""; exit f > 0 }' $2
 }
 
+# store_reset <store>: a test copy's store emptied before its run: its files in <store>.d (JSON, hang reports, the hook
+# spool), v21's SQLite store beside it, its socket and results.
+store_reset() {
+  rm -f $1 $1-shm $1-wal $1.sock $1.results.tsv
+  rm -rf $1.d
+}
+
 # copy_store <store>: copies of your HQ's store for a test copy's, in <store>.d: its JSON files, and v21's HQ.store at <store>
 # while there's no sessions.json yet, which the test copy imports.
 copy_store() {

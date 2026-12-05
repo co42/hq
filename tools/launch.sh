@@ -14,8 +14,9 @@ store=/tmp/HQ-launch${HQ_RUN:+-$HQ_RUN}.store
 vault=/tmp/HQ-launch${HQ_RUN:+-$HQ_RUN}-vault
 log=/tmp/HQ-launch${HQ_RUN:+-$HQ_RUN}.log
 notes="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Notes"
-rm -f $store $store-shm $store-wal $store.sock $log
-rm -rf $vault $store.d && mkdir -p $vault
+store_reset $store
+rm -f $log
+rm -rf $vault && mkdir -p $vault
 env=(--env APP_STORE=$store --env HQ_VAULT=$vault --env HQ_GITHUB=fixtures --env HQ_LAUNCH_LOG=1)
 if [[ ${PERF_SEED:-0} == 1 ]]; then
   mkdir -p $vault/hq/tasks $vault/hq/files
@@ -44,5 +45,6 @@ for _ in {1..$(( seconds * 2 ))}; do
     "$(footprint $pid 2>/dev/null | grep 'unmapped) (graphics)' | awk '{print $1, $2}')"
   sleep 0.5
 done
-grep "^launch" $log | while read -r _ step at; do printf "%-9s %5.2f s\n" $step $(( at - start )); done
+# launch <step> <seconds since 1970> <millions of main-thread instructions> (LaunchLog).
+grep "^launch " $log | while read -r _ step at work; do printf "%-9s %5.2f s  %6d M instructions\n" $step $(( at - start )) $work; done
 kill $pid
