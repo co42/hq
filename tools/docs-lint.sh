@@ -8,8 +8,8 @@
 # the hook's start text (StartContext.swift). The HQ section of ~/.claude/CLAUDE.md is read too, as warnings:
 # it's the user's file. RELEASE_NOTES.md keeps history and is skipped.
 # Usage: tools/docs-lint.sh [files…]      (after ./build.sh --dev, so the help matches this branch)
-# Silence one line with a reason: <!-- docs: ok <why> -->. DESIGN.md §19 (Gone) names retired things on purpose: its
-# Retired names table is the list.
+# Silence one line with a reason: <!-- docs: ok <why> -->. docs/DESIGN-HISTORY.md names retired things on purpose:
+# its Retired names table is the list.
 set -euo pipefail
 here=${0:A:h:h}
 # HQ_RUN or HQ_APP: the test copy whose hq help it reads (tools/lib.zsh).
@@ -39,9 +39,9 @@ if (( ! $# )); then
 fi
 skills=(${(f)"$(command ls "$here/plugin/skills")"})
 
-# Names the app no longer has, and what replaced them: DESIGN.md §19, Retired names.
-retired=$(perl -ne '$in = 1 if /^\*\*Retired names\*\*/; $in = 0 if /^## /; print "$1\t$2\n" if $in && /^\| `(.*)` \| (.*) \|$/' "$here/DESIGN.md")
-[[ -n $retired ]] || { print "FAIL docs-lint: no Retired names table in DESIGN.md §19"; exit 1; }
+# Names the app no longer has, and what replaced them: docs/DESIGN-HISTORY.md, Retired names.
+retired=$(perl -ne '$in = 1 if /^\*\*Retired names\*\*/; $in = 0 if /^## /; print "$1\t$2\n" if $in && /^\| `(.*)` \| (.*) \|$/' "$here/docs/DESIGN-HISTORY.md")
+[[ -n $retired ]] || { print "FAIL docs-lint: no Retired names table in docs/DESIGN-HISTORY.md"; exit 1; }
 
 lint='
   BEGIN {
@@ -62,7 +62,7 @@ lint='
     print(($ENV{WARN} ? "WARN " : "") . "$file:$.: $what: $l\n");
   }
   $fence = !$fence if /^\s*```/;
-  $gone = /^## 19\. Gone/ ? 1 : /^## / ? 0 : $gone;
+  $gone = $ARGV =~ m{/DESIGN-HISTORY\.md$};
   if (!/docs: ok/ && !$gone) {
     for my $r (@retired) { bad("\"$r->[0]\" is retired, now $r->[1]") if index($_, $r->[0]) >= 0; }
     while (/`?\b(hq(?:-[a-z]+)*)`?\s+skills?\b/g) { bad("no skill $1") unless $skill{$1} }
@@ -85,7 +85,7 @@ lint='
       }
     }
   }
-  if (eof) { close ARGV; $fence = 0; $gone = 0; }
+  if (eof) { close ARGV; $fence = 0; }
   END {
     exit 0 if $ENV{WARN};
     if ($count) { print "FAIL docs-lint: $count lines out of date\n"; exit 1 }
@@ -126,8 +126,7 @@ structure='
     my ($doc, $n) = @_;
     bad("no $doc.md §$n") unless $sec{$doc}{$n};
   }
-  $gone = /^## 19\. Gone/ ? 1 : /^## / ? 0 : $gone;
-  my $history = $gone || $ARGV =~ m{/DESIGN-HISTORY\.md$};
+  my $history = $ARGV =~ m{/DESIGN-HISTORY\.md$};
   my $family = $ARGV =~ m{/PLAN\.md$} ? "PLAN" : "DESIGN";
   if (!/docs: ok/) {
     unless ($history) {
@@ -152,7 +151,7 @@ structure='
       bad("no file $link") unless -e "$dir/$link";
     }
   }
-  if (eof) { close ARGV; $gone = 0 }
+  if (eof) { close ARGV }
   END {
     for my $c (@cited) {
       my ($f, $line, $doc, $n) = @$c;
