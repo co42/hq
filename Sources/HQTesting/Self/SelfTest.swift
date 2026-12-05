@@ -52,6 +52,7 @@ enum SelfTest {
         Section("sessions") { await sessionChecks($0) },
         Section("sessionFixes") { await sessionFixChecks($0) },
         Section("vault") { await vaultChecks($0) },
+        Section("vaultSwitch") { await vaultSwitchChecks($0) },
         Section("archive", needs: [.vault]) { await archiveChecks($0) },
         Section("artifactLinks", needs: [.vault]) { await artifactLinkChecks($0) },
         Section("projectArchive", needs: [.vault]) { await projectArchiveChecks($0) },
@@ -256,15 +257,15 @@ enum SelfTest {
     /// Waits until HQ's queued note writes have landed and it knows they have.
     static func notesWritten(_ model: AppModel) async {
         model.flushNoteWrites()
-        for _ in 0..<200 where !model.pendingWrites.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<200 where !model.vaultSync.pendingWrites.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
         model.flushNoteWrites()
     }
 
     /// A read of the vault, once it has finished: after one already going on.
     static func vaultRead(_ model: AppModel) async {
-        for _ in 0..<150 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<150 where model.vaultSync.scanning { try? await Task.sleep(for: .milliseconds(20)) }
         model.rescanVault()
-        for _ in 0..<150 where model.vaultScanning { try? await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<150 where model.vaultSync.scanning { try? await Task.sleep(for: .milliseconds(20)) }
     }
 
     /// Waits for the reads of sessions' files a hook started off the main thread (T-683).

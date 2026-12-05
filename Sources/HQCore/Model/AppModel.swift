@@ -329,26 +329,12 @@ final class AppModel {
     @ObservationIgnored var dueTimer: Task<Void, Never>?
     @ObservationIgnored let bannerDelegate = BannerDelegate()
     @ObservationIgnored var vault: Vault? = AppModel.resolveVault()
-    @ObservationIgnored var vaultWatcher: VaultWatcher?
-    @ObservationIgnored var vaultCache = Vault.Cache()
-    @ObservationIgnored var vaultScanning = false
-    @ObservationIgnored var vaultRescanAgain = false
+    /// Its scans and HQ's writes to it, afresh for each vault opened.
+    var vaultSync = VaultSync()
     /// The Archive's migration to artifact links started this launch (`adoptArchivedArtifactLinks`).
     @ObservationIgnored var archivedArtifactLinksAdopted = false
-    /// Task notes the last scan couldn't read, logged once.
-    @ObservationIgnored var vaultUnreadable: Set<String> = []
-    /// Whether a scan of the vault has finished since it was opened.
-    var vaultRead = false
-    /// Notes iCloud evicted, asked for and not in yet.
-    var vaultDownloading = 0
     /// Tasks and Files say they're loading until the vault is read, and while its notes come from iCloud.
-    var vaultLoading: Bool { vault != nil && (!vaultRead || vaultDownloading > 0) }
-    /// Set while a scan of the vault replaces tasks and files: nothing to write back.
-    @ObservationIgnored var readingVault = false
-    /// When HQ last wrote each note (by path).
-    @ObservationIgnored var vaultWrites: [String: Date] = [:]
-    /// Writes to notes queued or running on the background writer, by path.
-    @ObservationIgnored var pendingWrites: [String: Int] = [:]
+    var vaultLoading: Bool { vault != nil && (!vaultSync.read || vaultSync.downloading > 0) }
     /// Sample files' text, with no vault.
     @ObservationIgnored var fileDrafts: [FileItem.ID: String] = [:]
     /// Notes' and plans' text read in the background, by path, with the date it was read for.
