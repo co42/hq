@@ -48,7 +48,7 @@ extension AgentCommands {
             session = caller
         }
         let key = model.projectLookup.session(session)
-        if !model.projectFilter.shows(key) {
+        if !model.settings.projectFilter.shows(key) {
             AgentRouter.warn("this session's project, \(model.projectName(ofKey: key)), is hidden in HQ: the user sees neither its card nor its pings until they show it")
         }
         let mine = model.tasks(of: session.id)

@@ -54,17 +54,17 @@ extension SelfTest {
         model.setLabelColor(nil, .tag, "infra")
         check("Automatic goes back to the name's color", model.labelColor(.tag, "infra") == automatic)
         // Labels gave up the status hues (T-1005): a stored one reads, then is stored, as the nearest hue left.
-        let colors = model.labelColors
-        model.labelColors = colors.merging(["tag:old-red": "red", "tag:old-orange": "orange", "project:old-yellow": "yellow",
-                                            "project:old-green": "green", "tag:kept": "teal"]) { $1 }
+        let colors = model.settings.labelColors
+        model.settings.labelColors = colors.merging(["tag:old-red": "red", "tag:old-orange": "orange", "project:old-yellow": "yellow",
+                                                     "project:old-green": "green", "tag:kept": "teal"]) { $1 }
         check("a retired label hue reads as its nearest", model.labelColor(.tag, "old-red") == .pink && model.labelColor(.tag, "old-orange") == .brown
               && model.labelColor(.project, "old-yellow") == .brown && model.labelColor(.project, "old-green") == .mint)
         AppLog.expected.append("moved to the nearest label hue")
         model.migrateLabelColors()
-        let stored = (Prefs.defaults.dictionary(forKey: Prefs.labelColors.name) as? [String: String]) ?? [:]
+        let stored = Prefs.settings.value?.labelColors ?? [:]
         check("and is stored again as it, the others kept", stored["tag:old-red"] == "pink" && stored["tag:old-orange"] == "brown"
               && stored["project:old-yellow"] == "brown" && stored["project:old-green"] == "mint" && stored["tag:kept"] == "teal", "\(stored)")
-        model.labelColors = colors
+        model.settings.labelColors = colors
         // Pins and labels on files.
         if let old = require("a note titled Older note", model.addFile(title: "Older note")), let pinned = require("a note titled Pinned note", model.addFile(title: "Pinned note")) {
             model.setFileLabels(pinned.id, project: .some("Registry"), tags: ["#perf", "perf"])
@@ -74,10 +74,10 @@ extension SelfTest {
             check("a file's project, tags and pin go to its front matter", saved.contains("pinned: true") && saved.contains("project: Registry") && saved.contains("perf")
                   && model.file(pinned.id)?.tags == ["perf"], saved)
             check("pinned files come first", model.listedFiles.first?.id == pinned.id)
-            model.pinnedOnly = true
+            model.settings.pinnedOnly = true
             check("Pinned Only shows pinned files only", model.listedFiles.allSatisfy(\.pinned) && model.listedFiles.contains { $0.id == pinned.id }
                   && !model.listedFiles.contains { $0.id == old.id }, model.listedFiles.map { "\($0.title) pinned \($0.pinned)" }.joined(separator: ", "))
-            model.pinnedOnly = false
+            model.settings.pinnedOnly = false
         }
         // An artifact found by its address follows every change to the list: an insert before it, a label, its removal.
         let url = URL(string: "https://claude.ai/artifact/selftest-index")!

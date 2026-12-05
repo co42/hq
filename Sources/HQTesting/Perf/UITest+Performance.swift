@@ -18,7 +18,7 @@ extension UITest {
         }
         let repairs = OutlineCoordinator.repairs
         seedLarge(model)
-        model.showBacklog = false
+        model.settings.showBacklog = false
         await ui.settle(3)
         guard let outline = ui.outline, let scroll = outline.enclosingScrollView else {
             return fail("the outline with the large seed")
@@ -39,8 +39,8 @@ extension UITest {
         // The backlog and done tasks shown below the fold, then scrolled to.
         scrollPage(to: bottom)
         await ui.settle(0.3)
-        model.showBacklog = true
-        model.showDone = true
+        model.settings.showBacklog = true
+        model.settings.showDone = true
         await ui.settle(0.1)
         scrollPage(to: bottom)
         await ui.settle(1.2)
@@ -197,7 +197,7 @@ extension UITest {
             await ui.until(2) { holds() }
             if !holds() { short.append("\(step): frame \(Int(container.frame.height)) outline \(Int(outline.frame.height)) rows \(Int(container.contentHeight)), 2 s on") }
         }
-        model.showBacklog = true
+        model.settings.showBacklog = true
         await ui.settle(0.6)
         await fits("open")
         guard let parent = model.addTask(status: .todo, title: "Typing parent"), let child = model.addSubtask(to: parent.id, title: "First child") else {
@@ -250,7 +250,7 @@ extension UITest {
         await check("typing never leaves the outline shorter than its rows", short.isEmpty, short.prefix(6).joined(separator: "; "))
         await check("the outline's rows always matched its snapshot", OutlineCoordinator.repairs == repairs, "\(OutlineCoordinator.repairs - repairs) repairs")
         model.deleteTasks([parent.id])
-        model.showBacklog = false
+        model.settings.showBacklog = false
         await endUndoGroup(model)
         await ui.settle(0.4)
     }

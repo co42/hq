@@ -163,19 +163,19 @@ extension OutlineCoordinator {
             if row(of: id) >= 0 { select([id]) } else { model.open(.task(id), push: true) }
             return
         }
-        model.folded.remove(.tasks)
+        model.settings.folded.remove(.tasks)
         // Hidden by a toggle, under a folded task or by its story's filter: those show it.
         for hidden in [id] + model.taskTree.ancestors(of: id) {
             switch model.task(hidden)?.status {
-            case .backlog: model.showBacklog = true
-            case .done where !model.openBelow().contains(hidden): model.showDone = true
+            case .backlog: model.settings.showBacklog = true
+            case .done where !model.openBelow().contains(hidden): model.settings.showDone = true
             default: break
             }
         }
         // Hidden under a folded task or by its story's filter: those show it.
         if !OutlineSnapshot.make(model).children.values.contains(where: { $0.contains(.task(id)) }) {
             let ancestors = model.taskTree.ancestors(of: id)
-            for ancestor in ancestors where model.fold[ancestor] == .hidden { model.setFold(ancestor, nil) }
+            for ancestor in ancestors where model.settings.fold[ancestor] == .hidden { model.setFold(ancestor, nil) }
             if let story = ancestors.last { model.setStoryFilter(story, false) }
         }
         refresh()

@@ -276,7 +276,7 @@ enum SeedData {
             model.github = github
             for url in [pr80, pr418, issue77] { model.seen[.read(url)] = ago(30) }
         }
-        model.storyFilter = [13]
+        model.settings.storyFilter = [13]
         model.shownDescriptions = [44]
         model.roles = roles(now: now)
         model.sortRoles()

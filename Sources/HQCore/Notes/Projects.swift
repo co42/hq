@@ -65,7 +65,7 @@ extension AppModel {
     var allProjects: [String] { labelNames.all }
 
     func links(of project: String) -> ProjectLinks {
-        projectLinks[Self.projectKey(project)]?.links ?? ProjectLinks()
+        settings.projectLinks[Self.projectKey(project)]?.links ?? ProjectLinks()
     }
 
     /// Sets a project's folders (`folder`: that one alone) and repositories; nil leaves one as it is. A project named here
@@ -84,7 +84,7 @@ extension AppModel {
             var seen = Set<String>()
             links.repos = repos.compactMap(GitHubRef.repository).filter { seen.insert($0.lowercased()).inserted }
         }
-        projectLinks[Self.projectKey(name)] = StoredProject(name: projectsInUse.first { Self.projectKey($0) == Self.projectKey(name) } ?? name, links: links)
+        settings.projectLinks[Self.projectKey(name)] = StoredProject(name: projectsInUse.first { Self.projectKey($0) == Self.projectKey(name) } ?? name, links: links)
     }
 
     /// The project a GitHub repository belongs to.
@@ -116,15 +116,15 @@ extension AppModel {
                                    "openTasks": tasks.filter { $0.status != .done && $0.project.map(Self.projectKey) == key }.count]
         if let folder = links.folder { json["folder"] = folder; json["folders"] = links.folders } else if let guess = guessedFolder(of: project) { json["folderGuess"] = guess }
         if !links.repos.isEmpty { json["repos"] = links.repos }
-        if !projectFilter.shows(key) { json["hidden"] = true }
+        if !settings.projectFilter.shows(key) { json["hidden"] = true }
         return json
     }
 
     /// `hq ls projects`: every project, then Default, what matches none.
     var projectsListJSON: [[String: Any]] {
-        var fallback: [String: Any] = ["name": defaultProjectName, "default": true,
+        var fallback: [String: Any] = ["name": settings.defaultProjectName, "default": true,
                                        "openTasks": tasks.filter { $0.status != .done && project(ofTask: $0.id) == nil }.count]
-        if !projectFilter.shows(ProjectFilter.defaultKey) { fallback["hidden"] = true }
+        if !settings.projectFilter.shows(ProjectFilter.defaultKey) { fallback["hidden"] = true }
         return allProjects.map(projectJSON) + [fallback]
     }
 
@@ -257,7 +257,7 @@ extension AppModel {
     /// Each item's project, until the sessions, tasks, files, artifacts, PRs or projects' links change (T-867).
     var projectLookup: ProjectLookup {
         // What it reads, read here too: a view that asks for it redraws when one changes, the lookup cached or not.
-        _ = (sessions.count, tasks.count, files.count, artifacts.count, github?.items.count, projectLinks.count)
+        _ = (sessions.count, tasks.count, files.count, artifacts.count, github?.items.count, settings.projectLinks.count)
         if let lookupCache { return lookupCache }
         let lookup = ProjectLookup(self)
         lookupCache = lookup
@@ -266,8 +266,8 @@ extension AppModel {
 
     /// The items of a list whose project the filter shows; all of them while nothing is filtered.
     func inShownProjects<Item>(_ items: [Item], _ key: (ProjectLookup, Item) -> String) -> [Item] {
-        guard projectFilter.isFiltering else { return items }
-        let lookup = projectLookup, filter = projectFilter
+        guard settings.projectFilter.isFiltering else { return items }
+        let lookup = projectLookup, filter = settings.projectFilter
         return items.filter { filter.shows(key(lookup, $0)) }
     }
 
@@ -276,7 +276,7 @@ extension AppModel {
 
     /// The notifications and reminders the filter shows.
     var shownNotices: [Notice] {
-        guard projectFilter.isFiltering else { return notices }
+        guard settings.projectFilter.isFiltering else { return notices }
         // Read before the cache: a view that shows these redraws when a notification comes, the lookup's inputs too.
         _ = (noticeStore.notices.count, projectLookup)
         if let shownNoticesCache { return shownNoticesCache }
@@ -286,7 +286,7 @@ extension AppModel {
     }
 
     func shows(_ session: SessionItem) -> Bool {
-        !projectFilter.isFiltering || projectFilter.shows(projectLookup.session(session))
+        !settings.projectFilter.isFiltering || settings.projectFilter.shows(projectLookup.session(session))
     }
 
     /// One project in the Projects menu: shown or not, and what waits there while hidden.
@@ -308,7 +308,7 @@ extension AppModel {
     /// the user there.
     var projectRows: [ProjectRow] {
         var waits: [String: Int] = [:]
-        if projectFilter.isFiltering {
+        if settings.projectFilter.isFiltering {
             let lookup = projectLookup
             for session in gridSessions where session.waitsOnUser { waits[lookup.session(session), default: 0] += 1 }
             for item in allReviewRequests where waitsForReview(item) && !dismissed(item) { waits[lookup.pullRequest(item), default: 0] += 1 }
@@ -316,9 +316,9 @@ extension AppModel {
                 waits[lookup.notice(notice), default: 0] += 1
             }
         }
-        let names = allProjects.map { ($0, Self.projectKey($0)) } + [(defaultProjectName, ProjectFilter.defaultKey)]
+        let names = allProjects.map { ($0, Self.projectKey($0)) } + [(settings.defaultProjectName, ProjectFilter.defaultKey)]
         return names.map { name, key in
-            let shown = projectFilter.shows(key)
+            let shown = settings.projectFilter.shows(key)
             return ProjectRow(key: key, name: name, shown: shown, waiting: shown ? 0 : waits[key] ?? 0)
         }
     }
@@ -331,36 +331,36 @@ extension AppModel {
 
     /// The Projects button's label while filtered; nil while every project shows.
     var projectFilterLabel: ProjectsLabel? {
-        guard projectFilter.isFiltering else { return nil }
+        guard settings.projectFilter.isFiltering else { return nil }
         let shown = projectRows.filter(\.shown)
         return shown.count == 1 ? .one(shown[0].name) : .count(shown.count)
     }
 
     /// A click on a project in the Projects menu: shown, it hides; hidden, it shows.
-    func toggleProject(_ key: String) { projectFilter = projectFilter.toggled(key, among: projectFilterKeys) }
+    func toggleProject(_ key: String) { settings.projectFilter = settings.projectFilter.toggled(key, among: projectFilterKeys) }
 
     /// ⌥-click: that project alone.
-    func showOnlyProject(_ key: String) { projectFilter = ProjectFilter.only([key]).normalized(among: projectFilterKeys) }
+    func showOnlyProject(_ key: String) { settings.projectFilter = ProjectFilter.only([key]).normalized(among: projectFilterKeys) }
 
-    func showAllProjects() { projectFilter = .all }
+    func showAllProjects() { settings.projectFilter = .all }
 
     /// The one project the filter shows, by name: what the user creates starts in it (T-916). Nil while several, all or Default show.
     var shownProject: String? {
-        let shown = projectFilterKeys.filter(projectFilter.shows)
-        guard projectFilter.isFiltering, shown.count == 1, shown[0] != ProjectFilter.defaultKey else { return nil }
+        let shown = projectFilterKeys.filter(settings.projectFilter.shows)
+        guard settings.projectFilter.isFiltering, shown.count == 1, shown[0] != ProjectFilter.defaultKey else { return nil }
         return labelNames.project(key: shown[0])
     }
 
     /// A project's key from what a session typed: a project's name, any case, or Default.
     func projectKey(named name: String) -> String? {
-        if name.caseInsensitiveCompare(defaultProjectName) == .orderedSame { return ProjectFilter.defaultKey }
+        if name.caseInsensitiveCompare(settings.defaultProjectName) == .orderedSame { return ProjectFilter.defaultKey }
         let key = Self.projectKey(name)
         return projectFilterKeys.contains(key) && !key.isEmpty ? key : nil
     }
 
     /// The project's name for a key.
     func projectName(ofKey key: String) -> String {
-        key == ProjectFilter.defaultKey ? defaultProjectName : labelNames.project(key: key) ?? key
+        key == ProjectFilter.defaultKey ? settings.defaultProjectName : labelNames.project(key: key) ?? key
     }
 }
 
@@ -383,8 +383,8 @@ extension AppModel {
     func renameProject(_ old: String, to new: String) {
         let name = new.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty, name != old else { return }
-        if Self.projectKey(old) == ProjectFilter.defaultKey || old.caseInsensitiveCompare(defaultProjectName) == .orderedSame {
-            return defaultProjectName = name
+        if Self.projectKey(old) == ProjectFilter.defaultKey || old.caseInsensitiveCompare(settings.defaultProjectName) == .orderedSame {
+            return settings.defaultProjectName = name
         }
         moveProject(old, to: labelNames.project(named: name) ?? name,
                     action: allProjects.contains { Self.projectKey($0) == Self.projectKey(name) && $0 != old } ? "Merge Projects" : "Rename Project")
@@ -423,9 +423,9 @@ extension AppModel {
         renameProject(in: \.artifacts, \.project, action, to: new, where: named)
         renameProject(in: \.sessions, \.project, action, to: new, where: named)
         renameProject(in: \.notices, \.project, action, to: new, where: named)
-        let before = (links: projectLinks, colors: labelColors, filter: projectFilter)
+        let before = (links: settings.projectLinks, colors: settings.labelColors, filter: settings.projectFilter)
         // Its folders and repositories join the project it becomes; deleted, they go.
-        var links = projectLinks
+        var links = settings.projectLinks
         let moved = links.removeValue(forKey: oldKey)
         if let new, let newKey, let moved {
             var merged = links[newKey]?.links ?? ProjectLinks()
@@ -433,18 +433,18 @@ extension AppModel {
             merged.repos += moved.links.repos.filter { repo in !merged.repos.contains { $0.caseInsensitiveCompare(repo) == .orderedSame } }
             links[newKey] = StoredProject(name: new, links: merged)
         }
-        projectLinks = links
+        settings.projectLinks = links
         let oldColor = "\(LabelKind.project.rawValue):\(old.lowercased())"
-        if let color = labelColors.removeValue(forKey: oldColor), let new {
+        if let color = settings.labelColors.removeValue(forKey: oldColor), let new {
             let newColor = "\(LabelKind.project.rawValue):\(new.lowercased())"
-            if labelColors[newColor] == nil { labelColors[newColor] = color }
+            if settings.labelColors[newColor] == nil { settings.labelColors[newColor] = color }
         }
-        projectFilter = (newKey.map { projectFilter.renamed(oldKey, to: $0) } ?? projectFilter).normalized(among: projectFilterKeys)
+        settings.projectFilter = (newKey.map { settings.projectFilter.renamed(oldKey, to: $0) } ?? settings.projectFilter).normalized(among: projectFilterKeys)
         let change = moveArchived(oldKey, to: new)
         registerUndo(action) { model in
-            model.projectLinks = before.links
-            model.labelColors = before.colors
-            model.projectFilter = before.filter
+            model.settings.projectLinks = before.links
+            model.settings.labelColors = before.colors
+            model.settings.projectFilter = before.filter
             model.restoreArchived(change, to: old)
         }
         undoManager?.setActionName(action)

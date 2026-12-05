@@ -20,7 +20,7 @@ extension UITest {
                                              (.newFile, "new-file-create"), (.importArtifact, "import-add")]
         let frame = ui.window.frame
         // A story's window open while the window narrows to a half screen: its subtasks' column narrows with it (T-779).
-        model.zoom = 1.15
+        model.settings.zoom = 1.15
         ui.window.setContentSize(NSSize(width: 1200, height: 640)) // grid: ok the user's half screen
         if let story = model.addTask(status: .todo, title: "A story to narrow"), model.addSubtask(to: story.id, title: "Its step, long enough to fill the column it is given") != nil {
             model.open(.task(story.id))
@@ -41,7 +41,7 @@ extension UITest {
         }
         ui.window.setContentSize(NSSize(width: 756, height: 640)) // grid: ok a half-laptop window
         for zoom in [1.15, 1.5] as [CGFloat] {
-            model.zoom = zoom
+            model.settings.zoom = zoom
             for (route, button) in forms {
                 if route == .start { model.beginStart() } else { model.open(route) }
                 /// The parts of the sheet that run past its edges.
@@ -58,7 +58,7 @@ extension UITest {
             }
         }
         ui.window.setFrame(frame, display: true)
-        model.zoom = 1
+        model.settings.zoom = 1
         await ui.settle(0.4)
     }
 
@@ -72,7 +72,7 @@ extension UITest {
         switch title {
         case "Zoom In": model.zoom(by: 1)
         case "Zoom Out": model.zoom(by: -1)
-        default: model.zoom = 1
+        default: model.settings.zoom = 1
         }
     }
 
@@ -97,7 +97,7 @@ extension UITest {
                 "sky " + gap(sky?.bounds.height, Metric.skyHeight),
                 "section bar " + (shows ? gap(bar, Metric.sectionBarItem + Metric.lineGap * 2) : bar == nil ? "" : "shown below \(Metric.sectionBarWindow)"),
                 // View's Zoom In, Zoom Out and Actual Size turn on and off by it.
-                "menu " + (MenuState.shared.zoom == model.zoom ? "" : "at \(MenuState.shared.zoom)"),
+                "menu " + (MenuState.shared.zoom == model.settings.zoom ? "" : "at \(MenuState.shared.zoom)"),
             ]
             if let panel = AppDelegate.shared?.quickOpenPanel {
                 off.append("Quick Open " + gap(panel.contentLayoutRect.width, Metric.quickOpenWidth))
@@ -116,7 +116,7 @@ extension UITest {
             chooseView(model, title)
             AppDelegate.shared?.quickOpenPanel.fit()
             await check("View › \(title) to \(Int((zoom * 100).rounded()))%: the page's column, sky, banner, section bar and Quick Open follow at once",
-                        model.zoom == zoom && off().isEmpty, "zoom \(model.zoom): \(off().joined(separator: ", "))")
+                        model.settings.zoom == zoom && off().isEmpty, "zoom \(model.settings.zoom): \(off().joined(separator: ", "))")
         }
         model.problem = nil
         await zoomKeepsKeyboard(model, ui)
@@ -302,7 +302,7 @@ extension UITest {
     /// and Hide, as drafts do.
     static func waitingFoldLine(_ model: AppModel, _ ui: Driver) async {
         model.search = ""
-        model.prFilter = .active
+        model.settings.prFilter = .active
         await ui.until(3) { ui.anchorFrame("fold:waiting") != nil }
         let waiting = (model.prInbox[.waiting] ?? []).joined().map(\.url)
         let drawn = { waiting.filter { ui.anchorFrame("pill:\($0)") != nil } }
@@ -313,11 +313,11 @@ extension UITest {
             guard let group = ui.anchorFrame("group:waiting"), let line = ui.anchorFrame("fold:waiting") else { return false }
             return group.minY > line.maxY
         }
-        await check("Show shows them as a group above the line, which says Hide", model.prFilter == .all && !drawn().isEmpty && above(),
-                    "\(model.prFilter), \(drawn().count) drawn")
+        await check("Show shows them as a group above the line, which says Hide", model.settings.prFilter == .all && !drawn().isEmpty && above(),
+                    "\(model.settings.prFilter), \(drawn().count) drawn")
         await ui.click(ui.anchor("fold:waiting"))
         await ui.until(2) { ui.anchorFrame("group:waiting") == nil }
-        await check("Hide folds them back into the line", model.prFilter == .active && drawn().isEmpty)
+        await check("Hide folds them back into the line", model.settings.prFilter == .active && drawn().isEmpty)
         // T-1039: a dismissed PR folds into a line of its own, apart from what waits on others.
         guard let review = model.reviewRequests.first(where: model.waitsForReview) else {
             fail("a review waits in the seed")
@@ -386,7 +386,7 @@ extension UITest {
         await ui.click(ui.anchor("show-more:files"))
         await check("Show Fewer folds the card back to five", !model.expandedCards.contains(.files))
         for file in made { model.setPinned(.file(file.id), true) }
-        model.pinnedOnly = true
+        model.settings.pinnedOnly = true
         // Pinning rewrites each note and the vault reads its time back from disk: the rows hold their order once every one is read.
         func listed() -> [String] { model.listedFiles.map { ModalRoute.file($0.id).selectionKey } }
         func readBack() -> Bool {
@@ -531,11 +531,11 @@ extension UITest {
             fail("a seed team to open")
         }
         await scrollPast(outline, by: outline.bounds.height / 3)
-        let backlog = model.showBacklog
+        let backlog = model.settings.showBacklog
         await check("Tasks' header pins over its outline", pinned("toggle:backlog") != nil, "\(String(describing: ui.anchorFrame("toggle:backlog"))) under \(under)")
         await ui.click(pinned("toggle:backlog").map { NSPoint(x: $0.midX, y: $0.midY) })
-        await check("its toggle takes a click there", model.showBacklog != backlog)
-        model.showBacklog = backlog
+        await check("its toggle takes a click there", model.settings.showBacklog != backlog)
+        model.settings.showBacklog = backlog
     }
 
     /// ⇧⌘B in a task's window moves the selected subtask to the backlog, as B and ⌘⌫ act on it, not the window's task.

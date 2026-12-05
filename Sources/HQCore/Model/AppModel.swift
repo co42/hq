@@ -87,49 +87,13 @@ final class AppModel {
     // MARK: The page
 
     var search = ""
-    /// Tasks' Backlog toggle: backlog tasks show, in place (2026-11-16, T-471); remembered, off by default.
-    var showBacklog = Prefs.showBacklog.value {
-        didSet { Prefs.showBacklog.value = showBacklog; syncMenu() }
-    }
-    /// Tasks' Done toggle: done tasks show, in place; remembered, off by default.
-    var showDone = Prefs.showDone.value {
-        didSet { Prefs.showDone.value = showDone; syncMenu() }
-    }
-    var taskShow: TaskShow { TaskShow(backlog: showBacklog, done: showDone) }
+    /// What the user sets and HQ remembers: the page's toggles, folds and filters, the zoom, the projects.
+    let settings = Settings.load()
+    var taskShow: TaskShow { TaskShow(backlog: settings.showBacklog, done: settings.showDone) }
     /// Each list's own search, in its header.
     var taskSearch = ""
     /// Files and Artifacts' own search, by title.
     var filesSearch = ""
-    /// Sections folded to their header, remembered; the Backlog has its own.
-    var folded = Prefs.folded.value {
-        didSet { Prefs.folded.value = folded; syncMenu() }
-    }
-    /// The page's sections top to bottom (T-924, Settings › Appearance): the section bar, Tab and View's Show and Hide
-    /// follow it; remembered.
-    var sectionOrder = Prefs.sectionOrder.value {
-        didSet { Prefs.sectionOrder.value = sectionOrder; syncMenu() }
-    }
-    /// A note's card as wide as the sheet (T-523); remembered, off by default.
-    var wideNotes = Prefs.wideNotes.value {
-        didSet { Prefs.wideNotes.value = wideNotes }
-    }
-    /// View › Zoom, remembered: every size scales with it.
-    var zoom: CGFloat = {
-        let stored = CGFloat(Prefs.zoom.value)
-        return Zoom.steps.contains(stored) ? stored : 1
-    }() {
-        didSet {
-            Zoom.factor = zoom
-            KitType.resetFonts()
-            Prefs.zoom.value = Double(zoom)
-            updateWideWindow()
-            syncMenu()
-        }
-    }
-    /// What the Pull Requests' inbox lists, remembered (T-868).
-    var prFilter = Prefs.prFilter.value {
-        didSet { Prefs.prFilter.value = prFilter }
-    }
     /// Claude Code's own model and effort, which the Model and Effort pop-ups name: read with its version, and as Start a
     /// Session and Roles open.
     var claudeDefaults: (model: String?, effort: String?) = (nil, nil)
@@ -139,10 +103,6 @@ final class AppModel {
             claudeDefaults = (model, effort)
         }
     }
-    /// Draft PRs in Reviews and Needs You: hidden by default, remembered (T-457).
-    var reviewDrafts = Prefs.reviewDrafts.value {
-        didSet { Prefs.reviewDrafts.value = reviewDrafts; syncMenuSoon() }
-    }
     /// GitHub is being asked: the PR section's Refresh turns into a spinner.
     var githubPolling = false
     /// GitHub's rate limit is nearly spent: no poll before this.
@@ -150,16 +110,8 @@ final class AppModel {
     /// When GitHub last answered, when that's later than `github`: a poll that changed nothing sets only this.
     var githubAnswered: Date?
     var githubUpdated: Date? { [githubAnswered, github?.fetchedAt].compactMap(\.self).max() }
-    /// How far back GitHub events notify, in days: what HQ catches up on after being off. Settings › GitHub.
-    var githubLookback = Prefs.githubLookback.value {
-        didSet { Prefs.githubLookback.value = githubLookback }
-    }
     static let defaultLookback = 10
     static let lookbackChoices = [3, 7, 10, 14, 30]
-    /// Files and Artifacts shows pinned items only, remembered.
-    var pinnedOnly = Prefs.pinnedOnly.value {
-        didSet { Prefs.pinnedOnly.value = pinnedOnly }
-    }
     /// Descriptions shown one by one.
     var shownDescriptions: Set<Int> = []
     /// The description whose markdown is in an editor in the outline.
@@ -199,39 +151,10 @@ final class AppModel {
     /// Counts moves by keys and the Task menu (Move Up, Move Down, Indent, Outdent): the rows take each at once, as a drop,
     /// with no slide (Co, 2026-11-16, T-514).
     @ObservationIgnored var keyMoves = 0
-    /// Tasks whose subtasks are hidden or shown by the user's choice, by key; a task not in it shows them.
-    var fold = Prefs.fold.value {
-        didSet { Prefs.fold.value = fold }
-    }
-    /// Stories whose filter is on: their tree shows only its Blocked and doing tasks, with the tasks above them (2026-11-12).
-    var storyFilter = Prefs.storyFilter.value {
-        didSet { Prefs.storyFilter.value = storyFilter }
-    }
-    /// Colors the user picked, by "tag:name" or "project:name" (lowercased); the others follow their name.
-    var labelColors = Prefs.labelColors.value {
-        didSet { Prefs.labelColors.value = labelColors }
-    }
-    /// Each project's folder and repositories, by its key.
-    var projectLinks = Prefs.projectLinks.value {
-        didSet { lookupCache = nil; Prefs.projectLinks.value = projectLinks }
-    }
-    /// Which projects the page shows (DESIGN.md §3, T-863): the toolbar's Projects menu, View › Projects, `hq project`.
-    var projectFilter = Prefs.projectFilter.value {
-        didSet {
-            projectKeptCache = nil
-            shownNoticesCache = nil
-            Prefs.projectFilter.value = projectFilter
-            syncMenu()
-        }
-    }
     /// The project the chip's Edit Project… opens Settings › Projects on.
     var projectEditing: String?
     /// The toolbar's Projects popover shows (T-910).
     var projectsOpen = false
-    /// Default's name in the Projects menu and Settings: what matches no project. Renaming it writes no note.
-    var defaultProjectName = Prefs.defaultProjectName.value {
-        didSet { Prefs.defaultProjectName.value = defaultProjectName; syncMenu() }
-    }
     /// The tasks the project filter keeps in the outline, with their parents, per tasks' version.
     @ObservationIgnored var projectKeptCache: (key: String, kept: Set<Int>)?
     /// The task row or the session card the Task and Session menus act on.
@@ -407,10 +330,6 @@ final class AppModel {
         let narrow = windowSize.width < Metric.narrowWindow
         if narrow != narrowWindow { narrowWindow = narrow }
     }
-    /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
-    var settingsTab = Prefs.settingsTab.value {
-        didSet { Prefs.settingsTab.value = settingsTab }
-    }
 
     @ObservationIgnored private var clock: AnyCancellable?
     /// Held while a session works: macOS doesn't nap HQ, so its commands and hooks are answered with the screen locked (T-1033).
@@ -542,8 +461,9 @@ final class AppModel {
         TaskEditLog.shared.load()
         loadNotices()
         // A test run starts on its own empty preferences (Prefs): zoom 1, nothing folded.
-        Zoom.factor = zoom
+        Zoom.factor = settings.zoom
         KitType.resetFonts()
+        settings.changed = { [weak self] field in self?.settingChanged(field) }
         clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect().sink { [weak self] date in
             MainActor.assumeIsolated {
                 // A test copy's timing check measures its own steps only; snapshots keep the seed's clock.
@@ -569,20 +489,40 @@ final class AppModel {
 
     /// A section's header shows it or folds it.
     func sectionOpen(_ section: PageSection) -> Binding<Bool> {
-        Binding(get: { !self.folded.contains(section) }, set: { open in
-            if open { self.folded.remove(section) } else { self.folded.insert(section) }
+        Binding(get: { !self.settings.folded.contains(section) }, set: { open in
+            if open { self.settings.folded.remove(section) } else { self.settings.folded.insert(section) }
         })
     }
 
+    /// What follows a setting the user changed: the menus that show it, the sizes for the zoom, the caches that read it.
+    private func settingChanged(_ field: PartialKeyPath<Settings>) {
+        switch field {
+        case \Settings.zoom:
+            Zoom.factor = settings.zoom
+            KitType.resetFonts()
+            updateWideWindow()
+        case \Settings.projectLinks:
+            lookupCache = nil
+        case \Settings.projectFilter:
+            projectKeptCache = nil
+            shownNoticesCache = nil
+        case \Settings.reviewDrafts:
+            syncMenuSoon()
+        default:
+            break
+        }
+        let menus: [PartialKeyPath<Settings>] = [\.showBacklog, \.showDone, \.folded, \.sectionOrder, \.zoom, \.projectFilter, \.defaultProjectName]
+        if menus.contains(field) { syncMenu() }
+    }
 
     /// Zoom In and Zoom Out: the next step of View › Zoom, if there is one.
     func zoom(by step: Int) {
         // An expanded diagram takes View › Zoom while it shows, as Preview's page does (T-490).
         if diagramShown { return diagramZoom.step(step) }
         let steps = Zoom.steps
-        let index = steps.firstIndex(of: zoom) ?? steps.firstIndex(of: 1) ?? 0
+        let index = steps.firstIndex(of: settings.zoom) ?? steps.firstIndex(of: 1) ?? 0
         let next = min(max(index + step, 0), steps.count - 1)
-        if steps[next] != zoom { zoom = steps[next] }
+        if steps[next] != settings.zoom { settings.zoom = steps[next] }
     }
 
     // MARK: The modal

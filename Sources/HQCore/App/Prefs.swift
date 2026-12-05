@@ -77,35 +77,15 @@ extension Prefs.Key {
 }
 
 extension Prefs {
+    /// What the user sets (`Settings`), as one JSON value.
+    static let settings = Key<Settings?>(json: "settings")
+
     // Tasks
-    static let showBacklog = Key("tasks.showBacklog", default: false)
-    static let showDone = Key("tasks.showDone", default: false)
     static let givenHighestKey = Key("tasks.highestKey", default: 0)
     static let archivedHighestKey = Key("archive.highestKey", default: 0)
-    static let fold = Key("outline.fold", default: [String: String]()).map({ saved in
-        Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in Int(key).flatMap { id in FoldMode(rawValue: value).map { (id, $0) } } })
-    }, { fold in Dictionary(uniqueKeysWithValues: fold.map { (String($0.key), $0.value.rawValue) }) })
-    static let storyFilter = Key("outline.filter", default: [Int]()).map({ Set($0) }, { $0.sorted() })
 
-    // The page
-    static let folded = Key("page.folded", default: [String]()).map({ Set($0.compactMap(PageSection.init(rawValue:))) }, { $0.map(\.rawValue).sorted() })
-    static let sectionOrder = Key<[String]?>("page.order").map(PageSection.ordered, { $0.map(\.rawValue) })
-    static let wideNotes = Key("notes.wide", default: false)
-    static let zoom = Key("view.zoom", default: 1.0)
-    static let settingsTab = Key("settings.tab", default: "").map({ SettingsTab(rawValue: $0) ?? .general }, \.rawValue)
-
-    // Pull requests
-    static let prFilter = Key("prs.filter", default: "").map({ PRFilter(rawValue: $0) ?? .active }, \.rawValue)
-    static let reviewDrafts = Key("prs.reviewDrafts", default: false)
-    static let githubLookback = Key("github.lookbackDays", default: AppModel.defaultLookback)
-
-    // Files, projects and labels
-    static let pinnedOnly = Key("files.pinnedOnly", default: false)
+    // Files and artifacts
     static let archivedArtifactLinksAdopted = Key("artifacts.archivedLinksAdopted", default: false)
-    static let labelColors = Key("labels.colors", default: [String: String]())
-    static let projectLinks = Key(json: "projects.links", default: [String: StoredProject]())
-    static let projectFilter = Key(json: "projects.filter", default: ProjectFilter.all)
-    static let defaultProjectName = Key("projects.defaultName", default: "Default")
 
     // Sessions
     static let reopenOffer = Key<ReopenOffer?>(json: "sessions.reopen")
@@ -129,4 +109,27 @@ extension Prefs {
     static let frostStrength = Key("look.frostStrength", default: 1.0)
     static let richMarks = Key("look.richMarks", default: false)
     static let faces = Key("look.faces", default: "").map({ FaceStyle(rawValue: $0) ?? .animals }, \.rawValue)
+}
+
+/// The keys each setting had before v22, read once into `Settings`; they go in v23.
+extension Prefs {
+    static let showBacklog = Key("tasks.showBacklog", default: false)
+    static let showDone = Key("tasks.showDone", default: false)
+    static let fold = Key("outline.fold", default: [String: String]()).map({ saved in
+        Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in Int(key).flatMap { id in FoldMode(rawValue: value).map { (id, $0) } } })
+    }, { fold in Dictionary(uniqueKeysWithValues: fold.map { (String($0.key), $0.value.rawValue) }) })
+    static let storyFilter = Key("outline.filter", default: [Int]()).map({ Set($0) }, { $0.sorted() })
+    static let folded = Key("page.folded", default: [String]()).map({ Set($0.compactMap(PageSection.init(rawValue:))) }, { $0.map(\.rawValue).sorted() })
+    static let sectionOrder = Key<[String]?>("page.order").map(PageSection.ordered, { $0.map(\.rawValue) })
+    static let wideNotes = Key("notes.wide", default: false)
+    static let zoom = Key("view.zoom", default: 1.0)
+    static let settingsTab = Key("settings.tab", default: "").map({ SettingsTab(rawValue: $0) ?? .general }, \.rawValue)
+    static let prFilter = Key("prs.filter", default: "").map({ PRFilter(rawValue: $0) ?? .active }, \.rawValue)
+    static let reviewDrafts = Key("prs.reviewDrafts", default: false)
+    static let githubLookback = Key("github.lookbackDays", default: AppModel.defaultLookback)
+    static let pinnedOnly = Key("files.pinnedOnly", default: false)
+    static let labelColors = Key("labels.colors", default: [String: String]())
+    static let projectLinks = Key(json: "projects.links", default: [String: StoredProject]())
+    static let projectFilter = Key(json: "projects.filter", default: ProjectFilter.all)
+    static let defaultProjectName = Key("projects.defaultName", default: "Default")
 }

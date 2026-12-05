@@ -10,7 +10,7 @@ extension UITest {
         var gaps: [String] = []
         var widest: CGFloat = 0
         for zoom in [1.15, 0.85, 1.3] as [CGFloat] {
-            model.zoom = zoom
+            model.settings.zoom = zoom
             await ui.settle(0.4)
             for step in 0..<4 {
                 if step % 2 == 0 { _ = model.addSubtask(to: story.id, title: "Step \(step) at \(zoom)") }
@@ -25,7 +25,7 @@ extension UITest {
                 }
             }
         }
-        model.zoom = 1
+        model.settings.zoom = 1
         await ui.settle(0.4)
         await check("at zooms 0.85, 1.15 and 1.3 the outline's container holds its rows to the pixel",
                     widest <= 0.5, gaps.joined(separator: "; "))

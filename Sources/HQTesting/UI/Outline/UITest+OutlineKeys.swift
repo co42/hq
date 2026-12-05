@@ -123,11 +123,11 @@ extension UITest {
         await ui.key(.return, .command)
         await check("Command-Return on a row moves it to the next status", model.task(new)?.status == .doing && rows())
         // With done tasks shown, the row stays through Done.
-        model.showDone = true
+        model.settings.showDone = true
         await ui.settle(0.3)
         for _ in 0..<2 { await ui.key(.return, .command) }
         await check("through Done, then back to Todo, the row still selected", model.task(new)?.status == .todo && model.selectedTasks == [new] && rows(), state())
-        model.showDone = false
+        model.settings.showDone = false
         model.setStatus(new, .todo)
         // In its title too, the text kept (T-966: a field's ⌘Return never reached its insertNewline).
         await ui.key(.return)
@@ -147,7 +147,7 @@ extension UITest {
         await ui.key(.return, .shift)
         await check("and again", model.descriptionShownInOutline(new) == shown)
         // Marked done while done tasks are hidden, it leaves at once; ⌘Z brings it back, selected (2026-11-16, T-471).
-        model.showDone = false
+        model.settings.showDone = false
         model.setStatus(new, .doing)
         await endUndoGroup(model)
         await ui.key(.return, .command)
@@ -272,14 +272,14 @@ extension UITest {
         coordinator.fold([a], .all)
         await ui.settle(0.3)
         await ui.key(.left)
-        await check("← hides the selected task's subtasks", model.fold[a] == .hidden && model.selectedTasks == [a], state())
+        await check("← hides the selected task's subtasks", model.settings.fold[a] == .hidden && model.selectedTasks == [a], state())
         await ui.key(.right)
-        await check("→ shows all its subtasks", model.fold[a] == .all && ui.row(a2, in: outline) >= 0, state())
+        await check("→ shows all its subtasks", model.settings.fold[a] == .all && ui.row(a2, in: outline) >= 0, state())
         await ui.key(.right)
         let firstChild = tree().children(of: a).first
         await check("→ on an open task selects its first subtask", firstChild.map { model.selectedTasks == [$0] } == true, state())
         await ui.key(.left)
-        await check("← on a subtask without subtasks selects its parent", model.selectedTasks == [a] && model.fold[a] == .all, state())
+        await check("← on a subtask without subtasks selects its parent", model.selectedTasks == [a] && model.settings.fold[a] == .all, state())
 
         // New Task (T-772): no card in the list; the header's + and N with nothing selected open New Task…, which adds first.
         await check("the list has no New Task card: only its header and its tasks", (0..<outline.numberOfRows).allSatisfy { row in

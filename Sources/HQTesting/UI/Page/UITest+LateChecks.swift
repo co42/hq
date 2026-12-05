@@ -9,18 +9,18 @@ extension UITest {
         guard let outline = ui.outline, let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         // Every section folds to its header: Tab passes a folded one, Tasks keeps only its header.
         if model.hasRows(.files) {
-            model.folded = [.files]
+            model.settings.folded = [.files]
             await ui.until { !model.hasRows(.files) }
             let next = model.moveSection(from: .tasks, by: 1)
             await check("a folded section has no rows for Tab", !model.hasRows(.files) && next != .files, String(describing: next))
-            model.folded = []
+            model.settings.folded = []
             await ui.settle(0.3)
         }
-        model.folded = [.tasks]
+        model.settings.folded = [.tasks]
         await check("folded, Tasks shows its header and no rows", coordinator.snapshot.rows == [.header] && outline.numberOfRows == 1)
         if let added = require("a task added while folded", model.addTask(status: .todo, title: "Added while folded")) {
             model.show(newTask: added.id)
-            await check("a task New Task… adds unfolds Tasks", !model.folded.contains(.tasks) && !coordinator.snapshot.children(of: .header).isEmpty)
+            await check("a task New Task… adds unfolds Tasks", !model.settings.folded.contains(.tasks) && !coordinator.snapshot.children(of: .header).isEmpty)
             model.deleteTasks([added.id])
         }
         model.selectSection(nil)

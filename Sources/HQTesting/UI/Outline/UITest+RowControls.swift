@@ -7,7 +7,7 @@ extension UITest {
     /// A row's description toggle sits after its title, the hover actions don't repeat it; the grip and the dot keep apart.
     static func rowControls(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let coordinator = outline.coordinator else { return fail("the outline is on the page") }
-        model.folded = []
+        model.settings.folded = []
         model.search = ""
         guard let plain = model.addTask(status: .todo, title: "No description"),
               let noted = model.addTask(status: .todo, title: "With a description", body: "Some words.") else { return fail("tasks for the toggle") }

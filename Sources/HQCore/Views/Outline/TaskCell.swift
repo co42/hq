@@ -179,7 +179,7 @@ final class TaskCell: NSTableCellView {
             fold.image = (self.open ? KitIcon.disclosed : KitIcon.disclosure).nsImage(.mark)
         }
         fold.toolTip = self.open ? "Hide its subtasks (←)" : "Show its subtasks (→)"
-        let filtered = model.storyFilter.contains(id)
+        let filtered = model.settings.storyFilter.contains(id)
         filter.isHidden = !filterable
         if filterShown != filtered {
             filterShown = filtered

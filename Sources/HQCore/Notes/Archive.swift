@@ -148,9 +148,9 @@ extension AppModel {
             let known = Set(tasks.map(\.id))
             tasks.append(contentsOf: restored.filter { !known.contains($0.id) })
             if !inPlace {
-                if top.status == .done && !openBelow().contains(story) { showDone = true }
-                if top.status == .backlog { showBacklog = true }
-                folded.remove(.tasks)
+                if top.status == .done && !openBelow().contains(story) { settings.showDone = true }
+                if top.status == .backlog { settings.showBacklog = true }
+                settings.folded.remove(.tasks)
             }
             if select { outlineFocus = .row(story) }
         }

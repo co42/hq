@@ -22,6 +22,6 @@ extension AppModel {
 
     /// Events older than the lookback (Settings › GitHub) never notify. Their keys last 30 days, longer than any lookback, so nothing notifies twice.
     func githubFloor(now: Date = .now) -> Date {
-        now.addingTimeInterval(-Double(githubLookback) * 86_400)
+        now.addingTimeInterval(-Double(settings.githubLookback) * 86_400)
     }
 }

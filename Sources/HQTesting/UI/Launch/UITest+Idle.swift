@@ -28,10 +28,10 @@ extension UITest {
             return ui.window.contentView?.superview.map(search) ?? []
         }
         let inToolbar = { glows().contains { glow in ui.window.contentView.map { !glow.isDescendant(of: $0) } ?? false } }
-        model.zoom = 1.15
+        model.settings.zoom = 1.15
         await check("after a zoom step every glow, the waiting face's among them, is drawn at the new zoom",
                     inToolbar() && glows().allSatisfy { $0.drawnZoom == 1.15 }, "\(glows().map { $0.drawnZoom ?? 0 }), toolbar \(inToolbar())")
-        model.zoom = 1
+        model.settings.zoom = 1
         await ui.settle(0.5)
         // Running checks' rings and Refresh while it asks turn on the render server, and hold still in a test copy (T-870).
         func rings() -> [SpinningIconView] { ui.findAll(SpinningIconView.self) }

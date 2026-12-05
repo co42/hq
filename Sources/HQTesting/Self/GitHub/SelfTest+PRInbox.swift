@@ -13,16 +13,16 @@ extension SelfTest {
         // The inbox (T-868): Active is what needs the user, Review, Fix and Merge, and Waiting for review; All adds Waiting on
         // others, which Active folds into the card's foot line (T-961).
         let github = model.github
-        let filter = model.prFilter
+        let filter = model.settings.prFilter
         if model.github == nil { model.github = GitHubService.fixture() }
-        model.prFilter = .active
+        model.settings.prFilter = .active
         let active = model.reviewRequests
         let inbox = model.prInbox
         let activeListed = AppModel.prListed(inbox, under: .active), allListed = AppModel.prListed(inbox, under: .all)
         check("the section's count is what the card lists, each PR once", model.search.isEmpty && model.prListedCount == activeListed.count
               && Set(allListed.map(\.item.url)).count == allListed.count,
               "\(model.prListedCount) counted, \(activeListed.count) listed")
-        model.prFilter = .all
+        model.settings.prFilter = .all
         let all = model.reviewRequests
         check("under All the section counts Waiting on others too", model.prListedCount == allListed.count, "\(model.prListedCount) of \(allListed.count)")
         // T-941: a review approved by someone else that still asks for the user's stays in Review under Active; T-946: its pill
@@ -102,7 +102,7 @@ extension SelfTest {
               "\(wrong.map { "#\($0.number) \(model.prDate($0).what)" }) · \(help)")
         // T-941: hq ls prs lists what the page lists, group by group, under each filter: the folded stacks' PRs too (T-961).
         for (pageFilter, args) in [(PRFilter.active, ["kind": "prs"]), (.all, ["kind": "prs", "all": "true"])] {
-            model.prFilter = pageFilter
+            model.settings.prFilter = pageFilter
             let page = AppModel.prListed(model.prInbox, under: pageFilter).map { "\($0.group.rawValue) #\($0.item.number)" }
             let cli = ((agent("ls", args)["prs"] as? [JSONObject]) ?? []).compactMap { pr in
                 (pr["group"] as? String).map { "\($0) #\(pr["number"] as? Int ?? 0)" }
@@ -112,7 +112,7 @@ extension SelfTest {
                   "page: \(page.joined(separator: ", "))\ncli: \(cli.joined(separator: ", "))")
         }
         stackFoldChecks(model)
-        model.prFilter = filter
+        model.settings.prFilter = filter
         model.github = github
         check("the PR section says when GitHub last answered", PullRequestsSection.updated(.now, now: .now) == "Updated just now"
               && PullRequestsSection.updated(.now.addingTimeInterval(-180), now: .now).hasPrefix("Updated 3 min"),

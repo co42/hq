@@ -65,24 +65,24 @@ extension AppModel {
     // MARK: Outline state
 
     func setFold(_ id: Int, _ mode: FoldMode?) {
-        if fold[id] != mode { fold[id] = mode }
+        if settings.fold[id] != mode { settings.fold[id] = mode }
     }
 
     /// All of a task's subtasks show: one was just added, indented or dropped under it; its story's filter goes off.
     func showSubtasks(_ id: Int) {
-        if fold[id] == .hidden { setFold(id, nil) }
-        if let story = ([id] + taskTree.ancestors(of: id)).last, storyFilter.contains(story) { setStoryFilter(story, false) }
+        if settings.fold[id] == .hidden { setFold(id, nil) }
+        if let story = ([id] + taskTree.ancestors(of: id)).last, settings.storyFilter.contains(story) { setStoryFilter(story, false) }
     }
 
     /// A story's filter: on, its tree shows only its Blocked and doing tasks, each one's way opened.
     func setStoryFilter(_ id: Int, _ on: Bool) {
-        guard storyFilter.contains(id) != on else { return }
+        guard settings.storyFilter.contains(id) != on else { return }
         if on {
             let kept = taskFlow.blockedOrDoing(under: id, in: taskTree)
-            for task in [id] + kept.flatMap({ taskTree.ancestors(of: $0) }) where fold[task] == .hidden { setFold(task, nil) }
-            storyFilter.insert(id)
+            for task in [id] + kept.flatMap({ taskTree.ancestors(of: $0) }) where settings.fold[task] == .hidden { setFold(task, nil) }
+            settings.storyFilter.insert(id)
         } else {
-            storyFilter.remove(id)
+            settings.storyFilter.remove(id)
         }
     }
 }

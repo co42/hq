@@ -51,8 +51,8 @@ extension SelfTest {
             model.setStatus(openDone.id, .done)
             model.setStatus(openLater.id, .backlog)
             model.setStatus(finished.id, .done)
-            let saved = (model.showBacklog, model.showDone)
-            (model.showBacklog, model.showDone) = (false, false)
+            let saved = (model.settings.showBacklog, model.settings.showDone)
+            (model.settings.showBacklog, model.settings.showDone) = (false, false)
             var snapshot = OutlineSnapshot.make(model)
             let tops = snapshot.children(of: .header)
             check("at rest: no backlog or done task at any level, a backlog story with its steps",
@@ -60,14 +60,14 @@ extension SelfTest {
                   && OutlineSnapshot.matches(model).contains(open.id), "\(snapshot.children(of: .task(open.id)))")
             check("a done task with an open one under it stays, so no open task hides",
                   tops.contains(.task(finished.id)) && snapshot.children(of: .task(finished.id)) == [.task(leftover.id)])
-            model.showBacklog = true
+            model.settings.showBacklog = true
             snapshot = OutlineSnapshot.make(model)
             check("Backlog shows them where they sit, steps too", snapshot.children(of: .header).contains(.task(later.id))
                   && snapshot.children(of: .task(later.id)) == [.task(laterStep.id)] && snapshot.children(of: .task(open.id)) == [.task(openLater.id)])
-            (model.showBacklog, model.showDone) = (false, true)
+            (model.settings.showBacklog, model.settings.showDone) = (false, true)
             snapshot = OutlineSnapshot.make(model)
             check("Done shows done tasks where they sit", snapshot.children(of: .task(open.id)) == [.task(openDone.id)])
-            (model.showBacklog, model.showDone) = saved
+            (model.settings.showBacklog, model.settings.showDone) = saved
             model.deleteTasks([open.id, later.id, finished.id])
         }
     }

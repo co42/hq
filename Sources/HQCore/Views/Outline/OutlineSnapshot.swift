@@ -94,10 +94,10 @@ struct OutlineSnapshot: Equatable {
     /// The Projects filter (T-863): the tasks whose project shows, and their parents as context. Nil while every project
     /// shows. Kept per tasks' version; a new filter empties it.
     static func projectKept(_ model: AppModel) -> Set<Int>? {
-        guard model.projectFilter.isFiltering else { return nil }
+        guard model.settings.projectFilter.isFiltering else { return nil }
         let key = "\(model.tasksVersion)"
         if let cached = model.projectKeptCache, cached.key == key { return cached.kept }
-        let tree = model.taskTree, lookup = model.projectLookup, filter = model.projectFilter
+        let tree = model.taskTree, lookup = model.projectLookup, filter = model.settings.projectFilter
         var kept = Set<Int>()
         for task in model.tasks where filter.shows(lookup.task(task.id)) {
             kept.insert(task.id)
@@ -131,7 +131,7 @@ struct OutlineSnapshot: Equatable {
             }
             guard !children.isEmpty else { return }
             snapshot.foldable.insert(id)
-            guard found != nil || model.fold[id] != .hidden else { return }
+            guard found != nil || model.settings.fold[id] != .hidden else { return }
             snapshot.expandable.insert(id)
             snapshot.children[.task(id)] = children.map { .task($0) }
             children.forEach { add($0, shown: shown, found: found, only: only) }
@@ -147,16 +147,16 @@ struct OutlineSnapshot: Equatable {
         let found = found(model)
         let open = found == nil ? model.openBelow() : []
         let shown: (Int) -> Bool = found == nil ? { model.shows($0, openBelow: open) } : { _ in true }
-        let tops = model.folded.contains(.tasks) ? [] : matches(model, found: found)
+        let tops = model.settings.folded.contains(.tasks) ? [] : matches(model, found: found)
         for id in tops {
             // A story's filter, on, keeps only its tree's Blocked and doing tasks.
-            let filtered = model.storyFilter.contains(id) && !tree.children(of: id).isEmpty
+            let filtered = model.settings.storyFilter.contains(id) && !tree.children(of: id).isEmpty
             add(id, shown: shown, found: found, only: filtered ? flow.blockedOrDoing(under: id, in: tree) : nil)
             // On, a filter that keeps nothing leaves its story big, so the button that turns it off stays.
             if filtered || snapshot.foldable.contains(id) { snapshot.stories.insert(id) }
         }
         var rows = tops.map { OutlineRow.task($0) }
-        if !model.folded.contains(.tasks) {
+        if !model.settings.folded.contains(.tasks) {
             // An empty list is its header's line (T-902).
             if tops.isEmpty, model.vaultLoading { rows.append(.loading) }
         }

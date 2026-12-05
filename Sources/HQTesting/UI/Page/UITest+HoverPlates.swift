@@ -141,7 +141,7 @@ extension UITest {
             fail("the outline is on the page")
             return nil
         }
-        model.folded = []
+        model.settings.folded = []
         guard let story = model.addTask(status: .doing, title: "Plates story", body: "Its description.", project: "Registry"),
               model.addSubtask(to: story.id, title: "Plates subtask") != nil,
               let blocker = model.addTask(status: .todo, title: "Plates blocker") else {

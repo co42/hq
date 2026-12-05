@@ -8,7 +8,7 @@ extension UITest {
 
     static func storyFlow(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let coordinator = outline.coordinator else { return fail("the outline is on the page") }
-        model.folded = []
+        model.settings.folded = []
         model.search = ""
         guard let goal = model.addTask(status: .todo, title: "Ship the story"),
               let first = model.addSubtask(to: goal.id, title: "First step"),
@@ -183,8 +183,8 @@ extension UITest {
         await ui.settle(0.3)
         await ui.key("n")
         await check("N beside a doing subtask of a filtered story: its filter goes off, the new task shows, its title edited",
-              model.focusedTask.map { $0 != third.id && ui.row($0) >= 0 } == true && ui.isTyping && model.storyFilter.isEmpty,
-              "\(String(describing: model.focusedTask)) \(model.storyFilter)")
+              model.focusedTask.map { $0 != third.id && ui.row($0) >= 0 } == true && ui.isTyping && model.settings.storyFilter.isEmpty,
+              "\(String(describing: model.focusedTask)) \(model.settings.storyFilter)")
         let besides = model.focusedTask
         await ui.key(.escape)
         await check("and Escape drops it, empty", besides.map { model.task($0) == nil } == true,

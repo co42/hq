@@ -27,4 +27,79 @@ extension SelfTest {
         check("Prefs: a set is stored as a sorted array", defaults.array(forKey: Prefs.folded.name) as? [String] == ["files", "tasks"]
               && Prefs.folded.value == [.tasks, .files], "\(defaults.array(forKey: Prefs.folded.name) ?? [])")
     }
+
+    /// Settings as one value (4e): v21's keys read once with every value, a change saved at once, an unknown or missing field
+    /// read as its default. The run's own preferences, put back after.
+    static func settingsChecks(_ model: AppModel) {
+        let defaults = Prefs.defaults
+        let names = [Prefs.settings.name, Prefs.showBacklog.name, Prefs.showDone.name, Prefs.folded.name, Prefs.sectionOrder.name,
+                     Prefs.wideNotes.name, Prefs.zoom.name, Prefs.prFilter.name, Prefs.reviewDrafts.name, Prefs.githubLookback.name,
+                     Prefs.pinnedOnly.name, Prefs.fold.name, Prefs.storyFilter.name, Prefs.labelColors.name, Prefs.projectLinks.name,
+                     Prefs.projectFilter.name, Prefs.defaultProjectName.name, Prefs.settingsTab.name]
+        let saved = names.map { defaults.object(forKey: $0) }
+        defer { for (name, value) in zip(names, saved) { defaults.set(value, forKey: name) } }
+
+        // Every old key away from its default, as a user's v21 preferences.
+        let expected = Settings()
+        expected.showBacklog = true
+        expected.showDone = true
+        expected.folded = [.pullRequests, .files]
+        expected.sectionOrder = [.tasks, .sessions, .files, .pullRequests]
+        expected.wideNotes = true
+        expected.zoom = 1.15
+        expected.prFilter = .all
+        expected.reviewDrafts = true
+        expected.githubLookback = 30
+        expected.pinnedOnly = true
+        expected.fold = [12: .hidden, 40: .all]
+        expected.storyFilter = [7, 51]
+        expected.labelColors = ["tag:perf": "teal"]
+        expected.projectLinks = ["registry": StoredProject(name: "Registry", links: ProjectLinks(folders: ["~/registry"], repos: ["acme/registry"]))]
+        expected.projectFilter = .only(["registry"])
+        expected.defaultProjectName = "Inbox"
+        expected.settingsTab = .github
+        Prefs.showBacklog.value = expected.showBacklog
+        Prefs.showDone.value = expected.showDone
+        Prefs.folded.value = expected.folded
+        Prefs.sectionOrder.value = expected.sectionOrder
+        Prefs.wideNotes.value = expected.wideNotes
+        Prefs.zoom.value = Double(expected.zoom)
+        Prefs.prFilter.value = expected.prFilter
+        Prefs.reviewDrafts.value = expected.reviewDrafts
+        Prefs.githubLookback.value = expected.githubLookback
+        Prefs.pinnedOnly.value = expected.pinnedOnly
+        Prefs.fold.value = expected.fold
+        Prefs.storyFilter.value = expected.storyFilter
+        Prefs.labelColors.value = expected.labelColors
+        Prefs.projectLinks.value = expected.projectLinks
+        Prefs.projectFilter.value = expected.projectFilter
+        Prefs.defaultProjectName.value = expected.defaultProjectName
+        Prefs.settingsTab.value = expected.settingsTab
+        defaults.removeObject(forKey: Prefs.settings.name)
+
+        let fields = { (settings: Settings) in
+            (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(settings))) as? [String: NSObject] ?? [:]
+        }
+        let wanted = fields(expected), plain = fields(Settings())
+        let unset = Settings.CodingKeys.allCases.map(\.rawValue).filter { wanted[$0] == nil || wanted[$0] == plain[$0] }
+        check("Settings: the check sets every field away from its default", unset.isEmpty, "\(unset)")
+        let loaded = fields(Settings.load())
+        let lost = Settings.CodingKeys.allCases.map(\.rawValue).filter { loaded[$0] != wanted[$0] }
+        check("Settings: a store with only v21's keys comes out with every value", lost.isEmpty,
+              lost.map { "\($0): \(loaded[$0].map(String.init(describing:)) ?? "none")" }.joined(separator: ", "))
+        check("Settings: v21's keys are saved as one value, and kept", Prefs.settings.value.map(fields) == wanted
+              && defaults.object(forKey: Prefs.showBacklog.name) as? Bool == true)
+
+        // A change is in Prefs before the next turn: a quit right after keeps it.
+        let wide = model.settings.wideNotes
+        model.settings.wideNotes = !wide
+        check("Settings: a change is saved at once", Prefs.settings.value?.wideNotes == !wide)
+        model.settings.wideNotes = wide
+
+        defaults.set(Data(#"{"prFilter":"sideways","zoom":1.15,"retired":true}"#.utf8), forKey: Prefs.settings.name)
+        let odd = Prefs.settings.value
+        check("Settings: an unknown value or a missing field reads as its default, a known one as saved",
+              odd?.prFilter == .active && odd?.zoom == 1.15 && odd?.sectionOrder == PageSection.allCases && odd?.defaultProjectName == "Default",
+              "\(odd.map(fields) ?? [:])")
+    }
 }

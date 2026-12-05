@@ -52,7 +52,7 @@ struct ProjectsButton: View {
         .popover(isPresented: $model.projectsOpen, arrowEdge: .bottom) {
             ProjectsPicker(model: model) {
                 model.projectsOpen = false
-                model.settingsTab = .projects
+                model.settings.settingsTab = .projects
                 openSettings()
             }
         }
@@ -150,7 +150,7 @@ struct ProjectsPicker: View {
             HStack(spacing: Space.sm) {
                 switch line {
                 case .showAll:
-                    Text("Show All").kitType(.title).foregroundStyle(model.projectFilter.isFiltering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                    Text("Show All").kitType(.title).foregroundStyle(model.settings.projectFilter.isFiltering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 case .project(let row):
                     (row.shown ? KitIcon.checked : KitIcon.unchecked).image
                         .foregroundStyle(row.shown ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -168,7 +168,7 @@ struct ProjectsPicker: View {
             .pickerLine(highlighted: highlighted)
         }
         .buttonStyle(.plain)
-        .disabled(line == .showAll && !model.projectFilter.isFiltering)
+        .disabled(line == .showAll && !model.settings.projectFilter.isFiltering)
         .overlay(alignment: .trailing) {
             if highlighted, case .project(let row) = line {
                 Button { model.showOnlyProject(row.key) } label: {

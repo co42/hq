@@ -93,7 +93,7 @@ extension UITest {
         guard let scroll = collection.superview?.enclosingScrollView, let document = scroll.documentView, let outline = ui.outline else {
             return fail("the page, its grid and its outline")
         }
-        let order = model.sectionOrder, line = ui.window.contentLayoutRect.maxY, height = ui.window.frame.height
+        let order = model.settings.sectionOrder, line = ui.window.contentLayoutRect.maxY, height = ui.window.frame.height
         func move(by: CGFloat) async {
             let origin = scroll.contentView.bounds.origin.y
             scroll.contentView.scroll(to: NSPoint(x: 0, y: document.isFlipped ? origin + by : origin - by))
@@ -106,7 +106,7 @@ extension UITest {
             await ui.settle(0.3)
         }
         defer {
-            model.sectionOrder = order
+            model.settings.sectionOrder = order
             scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
             scroll.reflectScrolledClipView(scroll.contentView)
         }
@@ -126,10 +126,10 @@ extension UITest {
         }
         await covered(cardViews(collection), under: PageSection.allCases[1], "the next header's band covers the cards gone under the toolbar")
         await top()
-        model.sectionOrder = [.tasks, .pullRequests, .sessions, .files]
+        model.settings.sectionOrder = [.tasks, .pullRequests, .sessions, .files]
         await Driver.holdStill(1, drawn: true)
         await covered([outline], under: .pullRequests, "with Tasks first, Pull Requests' band covers its outline gone under the toolbar")
-        model.sectionOrder = order
+        model.settings.sectionOrder = order
         await top()
         await Driver.holdStill(1, drawn: true)
 
@@ -351,7 +351,7 @@ extension UITest {
         _ = model.placeSession(lead, at: SessionPlace(parent: nil))
         let orders: [([PageSection], String)] = [(PageSection.allCases, ""), ([.files, .sessions, .pullRequests, .tasks], ", Sessions second")]
         for (order, name) in orders {
-            model.sectionOrder = order
+            model.settings.sectionOrder = order
             guard let index = order.firstIndex(of: .sessions), order.indices.contains(index + 1) else { continue }
             let next = order[index + 1]
             await ui.settle(0.3)
@@ -374,12 +374,12 @@ extension UITest {
                         "card bottom \(Int(lastFrame().minY)), grid bottom \(Int(bottom())), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero), drawn over it: \(over().prefix(4))")
             model.toggleTeam(lead)
         }
-        model.sectionOrder = PageSection.allCases
+        model.settings.sectionOrder = PageSection.allCases
     }
 
     /// With the sections below folded, the page makes room past its end for the open card: its last row scrolls into view.
     static func openCardFits(_ model: AppModel, _ ui: Driver, _ lead: String) async {
-        model.folded = Set(PageSection.allCases.drop { $0 != .sessions }.dropFirst())
+        model.settings.folded = Set(PageSection.allCases.drop { $0 != .sessions }.dropFirst())
         _ = model.placeSession(lead, at: SessionPlace(parent: nil))
         // A big team, last on the grid: its card reaches past the page's end, and past the window's.
         for index in 0..<12 {
@@ -401,7 +401,7 @@ extension UITest {
         model.openTeam = nil
         await check("folded, the room goes: the page ends where its content does", ui.find(TeamCardView.self)?.window == nil && document.bounds.height < opened,
                     "\(Int(document.bounds.height)) after \(Int(opened))")
-        model.folded = []
+        model.settings.folded = []
     }
 
     // MARK: Keys
