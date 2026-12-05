@@ -31,8 +31,8 @@ struct World {
     var trash: @MainActor (URL) throws -> URL?
     /// Where HQ's window opens, and where it's kept as the user moves it.
     var windowPlace: (restore: @MainActor (NSWindow) -> Void, save: @MainActor (NSWindow) -> Void)
-    /// HQ opens at login, or not.
-    var loginItem: @MainActor (Bool) -> Void
+    /// Sets HQ to open at login when given on or off, then says what macOS has.
+    var loginItem: @MainActor (Bool?) -> LoginItem
     /// Runs the plugin installer at this path and waits: Setup › Install.
     var installPlugin: @MainActor (String) async -> Shell.Result
     /// HQ lives on the user's Mac: its menu bar icon, its setup checked, banner clicks, the terminal in front, the prompts
@@ -156,11 +156,14 @@ struct World {
         },
         windowPlace: (restore: { _ = WindowFrame.restore($0) }, save: { WindowFrame.save($0) }),
         loginItem: { on in
-            if on {
-                if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
-            } else {
-                try? SMAppService.mainApp.unregister()
+            var refused: String?
+            do {
+                if on == true, SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
+                if on == false, SMAppService.mainApp.status != .notRegistered { try SMAppService.mainApp.unregister() }
+            } catch {
+                refused = error.localizedDescription
             }
+            return LoginItem(SMAppService.mainApp.status, refused: refused)
         },
         installPlugin: { script in
             let home = URL.homeDirectory.path
@@ -177,6 +180,23 @@ struct World {
         githubPage: nil,
         artifactPage: nil
     )
+}
+
+/// HQ at login, as macOS has it: on, off, waiting for the user's yes in System Settings, or refused and why.
+enum LoginItem: Equatable {
+    case on, off, needsApproval
+    case refused(String)
+
+    init(_ status: SMAppService.Status, refused: String? = nil) {
+        switch status {
+        case .enabled: self = .on
+        case .requiresApproval: self = .needsApproval
+        default: self = refused.map(LoginItem.refused) ?? .off
+        }
+    }
+
+    /// The switch shows on while macOS has it or waits for the user's yes.
+    var isOn: Bool { self == .on || self == .needsApproval }
 }
 
 /// What HQ asks the user in an alert.

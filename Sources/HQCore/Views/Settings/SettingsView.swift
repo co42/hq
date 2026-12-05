@@ -83,16 +83,25 @@ struct SettingsView: View {
 
 struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
-    @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+    /// What macOS says, read when the pane shows and after each switch (T-1067).
+    @State private var login: LoginItem?
 
     var body: some View {
         Section {
-            Toggle("Open HQ at login", isOn: $openAtLogin)
+            Toggle("Open HQ at login", isOn: Binding(get: { login?.isOn ?? false }, set: { login = model.world.loginItem($0) }))
                 .controlSize(.mini)
-                .onChange(of: openAtLogin) { _, on in
-                    model.world.loginItem(on)
+        } footer: {
+            switch login {
+            case .needsApproval:
+                HStack(spacing: Space.xs) {
+                    Text("macOS waits for your yes in Login Items.").foregroundStyle(.secondary)
+                    Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }.controlSize(.small)
                 }
+            case .refused(let why): Text("macOS refused: \(why)").foregroundStyle(Ink.attention.text)
+            default: EmptyView()
+            }
         }
+        .onAppear { login = model.world.loginItem(nil) }
         Section {
             LabeledContent("Vault") {
                 HStack(spacing: Space.sm) {
