@@ -184,12 +184,32 @@ enum AgentCLI {
             if result.json["clearing"] as? Bool == true {
                 result = .session(awaitClear(result.json) { showSession($0, values) })
             }
-            print(json ? JSON.string(result.json) : parsed.quiet ? result.keys?.joined(separator: "\n") ?? result.text : result.text)
+            let (out, older) = output(result, reply: object, json: json, quiet: parsed.quiet, running: runningVersion())
+            print(out)
+            if let older { note("note: " + older) }
             return 0
         }
         let error = object["error"] as? JSONObject ?? [:]
         let code = error["code"] as? String ?? "error"
         throw AgentError.coded(code, error["message"] as? String ?? "unknown error")
+    }
+
+    /// What hq prints for a reply: its text, or the keys with -q. An HQ older than this hq sends no text: its JSON then, never
+    /// nothing, and a note saying why (T-1146).
+    static func output(_ result: AgentResult, reply: JSONObject, json: Bool, quiet: Bool,
+                       running: @autoclosure () -> String?) -> (out: String, note: String?) {
+        if json { return (JSON.string(result.json), nil) }
+        guard reply["text"] != nil else {
+            let app = running().map { "HQ \($0)" } ?? "HQ"
+            return (JSON.string(result.json), "\(app) is older than this hq and sent no text, so this is its JSON. Ask the user to restart HQ")
+        }
+        return (quiet ? result.keys?.joined(separator: "\n") ?? result.text : result.text, nil)
+    }
+
+    /// The running HQ's build, from `hq status`; nil when it doesn't answer.
+    private static func runningVersion() -> String? {
+        guard let reply = try? AgentSocket.exchange(AgentRequest(command: "status", args: [:]).data, timeout: 2) else { return nil }
+        return (((try? JSONSerialization.jsonObject(with: reply)) as? JSONObject)?["result"] as? JSONObject)?["version"] as? String
     }
 
     /// `session close`: its Claude gets a few seconds to quit. One still running asked about background work its transcript

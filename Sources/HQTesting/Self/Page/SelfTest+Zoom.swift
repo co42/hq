@@ -21,8 +21,8 @@ extension SelfTest {
 
     /// A note's tables are measured again at a new zoom, not kept at the one they were first shown at (T-1068).
     private static func noteTableZoomChecks(_ model: AppModel) {
-        // A file of its own, with no note on disk: its text is the draft.
-        let file = FileItem(id: "zoom-table-\(UUID().uuidString).md", title: "Zoom table", date: .now, modified: .now)
+        // A note of its own, with no file on disk: its text is its draft, with a vault or without.
+        let file = FileItem(id: "zoom-table.md", title: "Zoom table", date: .now, modified: .now)
         model.files.append(file)
         defer { model.files.removeAll { $0.id == file.id }; model.fileDrafts[file.id] = nil; model.settings.zoom = 1 }
         model.fileDrafts[file.id] = "| Name | Size |\n|---|---|\n| retry budget | 3 |\n"

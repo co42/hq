@@ -50,6 +50,14 @@ extension SelfTest {
               AgentCLI.nearCommands(["notification", "done"]) == " (did you mean hq reminder done?)"
                 && AgentCLI.nearCommands(["notify", "Ready to check"]) == " (did you mean hq ping?)" && AgentCLI.nearCommands(["frobnicate"]).isEmpty,
               AgentCLI.nearCommands(["notification", "done"]))
+        // A reply from an HQ older than this hq has no text: hq prints its JSON and says so, never nothing (T-1146).
+        let older: JSONObject = ["ok": true, "result": ["sessions": [JSONObject](), "total": 0]]
+        let current: JSONObject = older.merging(["text": "(none)"]) { $1 }
+        let printed = AgentCLI.output(AgentResult(reply: older), reply: older, json: false, quiet: false, running: "21.4 (202612041200)")
+        let fresh = AgentCLI.output(AgentResult(reply: current), reply: current, json: false, quiet: false, running: nil)
+        check("a reply with no text, from an older HQ, prints its JSON and says to restart HQ (T-1146)",
+              printed.out == JSON.string(["sessions": [JSONObject](), "total": 0]) && printed.note?.hasPrefix("HQ 21.4 (202612041200) is older than this hq") == true
+                && fresh.out == "(none)" && fresh.note == nil, "\(printed)")
         // ls files and ls artifacts take --search, as tasks do (T-1144).
         for (kind, texts) in [("files", model.files.map { ($0.title, $0.searchText) }), ("artifacts", model.artifacts.map { ($0.title, $0.searchText) })] {
             guard let title = require("a seed \(kind) title", texts.first?.0) else { continue }
