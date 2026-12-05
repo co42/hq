@@ -67,7 +67,7 @@ enum SelfTest {
         Section("editors") { await editorChecks($0) },
         Section("slack") { await slackChecks($0) },
         Section("labels", needs: [.vault]) { labelChecks($0) },
-        Section("markdownStyle") { markdownStyleChecks($0) },
+        Section("markdownStyle") { markdownStyleChecks($0); await missingImageChecks() },
         Section("cliRows", needs: [.vault]) { cliRowChecks($0) },
         Section("vaultReads") { vaultReadChecks($0) },
         Section("links") { linkChecks($0) },
