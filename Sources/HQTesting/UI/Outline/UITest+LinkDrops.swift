@@ -34,13 +34,26 @@ extension UITest {
             ui.show(row: ui.row(target.id), in: outline)
             await ui.settle(0.3)
         }
+        var pressed = "no point"
         let shown = await ui.capturingFaceMenu {
-            if let outline = ui.outline, let point = linkPoint(), let down = ui.mouseEvent(.rightMouseDown, at: point) { outline.rightMouseDown(with: down) }
+            if let outline = ui.outline, let point = linkPoint() {
+                pressed = linkPress(outline, ui, target.id, point)
+                ui.press(outline, at: point, on: .links, right: true)
+            } else {
+                let cell = ui.taskCell(target.id, make: false)
+                pressed = "no point: outline \(ui.outline != nil), row \(ui.row(target.id)), cell \(cell != nil), card's links \(cell?.links.tokens.map(\.routes) ?? []), "
+                    + "hidden \(cell?.links.isHidden ?? true), model's \(model.outputs(ofTask: target.id)), refresh due \(ui.outline?.coordinator?.follow.pending ?? false)"
+            }
+        }
+        if pressed.hasPrefix("no point") {
+            let start = Date.now
+            await ui.until(2) { linkPoint() != nil }
+            pressed += String(format: "; the link showed %.2f s later", Date.now.timeIntervalSince(start))
         }
         shown?.menu.update()
         await check("a right-click on a link on its task's card shows the link's menu", shown?.id == chip
                    && shown?.menu.items.contains { $0.title == "Unlink from T-\(target.id)" } == true,
-              shown?.id ?? "no menu at \(String(describing: linkPoint()))")
+              shown?.id ?? "no menu: \(pressed)")
         // A Control-click on the link gives the link's menu too; on the title, the task's.
         if let outline = ui.outline, let cell = ui.taskCell(target.id, make: false) {
             func menu(at point: NSPoint?) -> [String] {
@@ -76,5 +89,16 @@ extension UITest {
         model.deleteTasks([target.id])
         await endUndoGroup(model)
         await ui.settle(0.3)
+    }
+
+    /// Where a press on a task's link lands, as the table sees it: the row it hits against the task's, and its card's cell.
+    private static func linkPress(_ outline: TaskOutlineView, _ ui: Driver, _ id: Int, _ point: NSPoint) -> String {
+        let hit = outline.row(at: outline.convert(point, from: nil))
+        let cell = ui.taskCell(id, make: false)
+        let cellRow = cell.map { outline.row(for: $0) } ?? -2
+        let rect = ui.row(id) >= 0 ? outline.convert(outline.rect(ofRow: ui.row(id)), to: nil) : .zero
+        let frame = cell.map { $0.convert($0.bounds, to: nil) } ?? .zero
+        return "at \(point): hit row \(hit), task's row \(ui.row(id)), its cell's row \(cellRow), row rect \(rect), cell \(frame), "
+            + "links hidden \(cell?.links.isHidden ?? true), needs layout \(outline.needsLayout), rows \(outline.numberOfRows)"
     }
 }
