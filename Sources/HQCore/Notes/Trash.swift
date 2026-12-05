@@ -61,7 +61,7 @@ extension AppModel {
     func trash(_ path: String?) throws(NoteStayed) -> URL? {
         guard let path else { return nil }
         // A queued save would write the note back after it went.
-        if pendingWrites[path] != nil { flushNoteWrites() }
+        if vaultSync.pendingWrites[path] != nil { flushNoteWrites() }
         wrote(path)
         let url = URL(fileURLWithPath: path)
         var result: URL?

@@ -109,7 +109,6 @@ extension AppModel {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Prefs.vaultPath.value = url.path
         vault = Vault(vault: url)
-        vaultCache = Vault.Cache()
         startVault()
         checkSetup()
     }

@@ -28,6 +28,32 @@ extension SelfTest {
         return root
     }
 
+    /// Another vault opened (4e): what HQ knew of the last one (a write queued for it, a note it couldn't read, notes still
+    /// in iCloud) goes with it, and the write lands in that vault's record alone.
+    static func vaultSwitchChecks(_ model: AppModel) async {
+        if model.vault == nil { scratchVault(model) }
+        guard let folder = model.vault?.root.deletingLastPathComponent() else { return check("a vault to open again", false) }
+        await vaultRead(model)
+        let old = model.vaultSync
+        old.unreadable = ["T-9.md"]
+        old.downloading = 2
+        let path = "hq/tasks/T-1.md"
+        model.writeNote(path) { Thread.sleep(forTimeInterval: 0.2) }
+        // The same folder, opened again as Setup opens a vault: its notes stay for the sections after.
+        model.vault = Vault(vault: folder)
+        model.startVault()
+        check("a vault opened starts with nothing of the last one: no write queued, no note unread or downloading",
+              model.vaultSync !== old && model.vaultSync.pendingWrites.isEmpty && model.vaultSync.unreadable.isEmpty
+              && model.vaultSync.downloading == 0 && model.vaultSync.writes.isEmpty,
+              "pending \(model.vaultSync.pendingWrites), unreadable \(model.vaultSync.unreadable), downloading \(model.vaultSync.downloading)")
+        model.flushNoteWrites()
+        for _ in 0..<100 where !old.pendingWrites.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+        check("a write queued before lands in the last one's record, not the new one's",
+              old.pendingWrites.isEmpty && old.writes[path] != nil && model.vaultSync.writes[path] == nil && model.vaultSync.pendingWrites.isEmpty,
+              "old \(old.writes.keys.sorted()), new \(model.vaultSync.writes.keys.sorted())")
+        await vaultRead(model)
+    }
+
     /// Task notes on a scratch vault: the first scan, then edits through the tree.
     static func vaultChecks(_ model: AppModel) async {
         let root = scratchVault(model)

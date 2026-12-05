@@ -21,19 +21,18 @@ extension AppModel {
     func startVault() {
         guard let vault else { return }
         setup.vaultPath = vault.root.deletingLastPathComponent().path
-        vaultRead = false
-        vaultDownloading = 0
+        vaultSync = VaultSync()
         ArchiveStore.shared.use(file: Store.directory.appending(path: "archive.json"), vault: vault)
-        vaultWatcher = VaultWatcher(vault.root) { [weak self] in self?.rescanVault() }
+        vaultSync.watcher = VaultWatcher(vault.root) { [weak self] in self?.rescanVault() }
         rescanVault()
     }
 
     /// What Tasks and Files say while the vault loads: what they wait for.
     func loadingTitle(_ kind: String) -> String {
-        switch vaultDownloading {
+        switch vaultSync.downloading {
         case 0: "Loading \(kind)…"
         case 1: "Downloading 1 note from iCloud…"
-        default: "Downloading \(vaultDownloading) notes from iCloud…"
+        default: "Downloading \(vaultSync.downloading) notes from iCloud…"
         }
     }
 
@@ -46,36 +45,38 @@ extension AppModel {
 
     func rescanVault() {
         guard let vault else { return }
-        guard !vaultScanning else {
-            vaultRescanAgain = true
+        guard !vaultSync.scanning else {
+            vaultSync.rescanAgain = true
             return
         }
-        vaultScanning = true
-        let cache = vaultCache
+        vaultSync.scanning = true
+        let sync = vaultSync, cache = vaultSync.cache
         let started = Date.now
         Task {
             let scanned = await Task.detached { Result { try vault.scan(cache) } }.value
+            // Another vault opened meanwhile: this one's notes are not its.
+            guard sync === vaultSync else { return }
             guard case .success(let result) = scanned else {
                 // Nothing changes: the tasks and files stay as last read, and nothing is written over.
                 if problem != .vaultUnreadable {
                     if case .failure(let error) = scanned { AppLog.write("vault: \(error.localizedDescription); kept what HQ had", to: "vault.log") }
                     problem = .vaultUnreadable
                 }
-                vaultScanning = false
+                vaultSync.scanning = false
                 try? await Task.sleep(for: .seconds(5))
                 rescanVault()
                 return
             }
             if problem == .vaultUnreadable { problem = nil }
             for line in result.log { AppLog.write("vault: \(line)", to: "vault.log") }
-            vaultCache = result.cache
+            vaultSync.cache = result.cache
             // A note HQ wrote after the scan began: the scan read it too early, HQ's copy is newer.
-            let recent = Set(vaultWrites.filter { $0.value >= started }.keys).union(pendingWrites.keys)
+            let recent = Set(vaultSync.writes.filter { $0.value >= started }.keys).union(vaultSync.pendingWrites.keys)
             let tasks = Self.merged(result.tasks, self.tasks, recent: recent, path: \.path, key: \.id).sorted { $0.id < $1.id }
             let files = Self.merged(result.files, self.files, recent: recent, path: \.path, key: \.id).sorted { $0.id < $1.id }
             let roles = Self.merged(result.roles, self.roles, recent: recent, path: \.path) { $0.name.lowercased() }
             LaunchLog.mark("vault")
-            readingVault = true
+            vaultSync.applyingScan = true
             if self.tasks != tasks { self.tasks = tasks }
             givenHighestKey = tasks.map(\.id).max() ?? 0
             if self.files != files { self.files = files }
@@ -83,16 +84,16 @@ extension AppModel {
                 self.roles = roles
                 sortRoles()
             }
-            readingVault = false
-            if vaultDownloading == 0, !result.evicted.isEmpty {
+            vaultSync.applyingScan = false
+            if vaultSync.downloading == 0, !result.evicted.isEmpty {
                 AppLog.write("vault: \(result.evicted.count) notes were in iCloud only; asked for them", to: "vault.log")
             }
-            if vaultDownloading != result.evicted.count { vaultDownloading = result.evicted.count }
-            if !vaultRead { vaultRead = true }
+            if vaultSync.downloading != result.evicted.count { vaultSync.downloading = result.evicted.count }
+            if !vaultSync.read { vaultSync.read = true }
             if !vaultLoading { LaunchLog.mark("loaded") }
             writeShippedRoles()
-            vaultWrites = vaultWrites.filter { $0.value >= started }
-            vaultScanning = false
+            vaultSync.writes = vaultSync.writes.filter { $0.value >= started }
+            vaultSync.scanning = false
             migrateLabelColors()
             adoptArtifactLinks()
             adoptArchivedArtifactLinks()
@@ -101,12 +102,12 @@ extension AppModel {
             if !vaultLoading { forgetEmptySessions() }
             // A note read too early (mid-write) keeps its last read: read it again soon. So does one still coming from iCloud.
             let unreadable = Set(result.unreadable)
-            if unreadable != vaultUnreadable {
+            if unreadable != vaultSync.unreadable {
                 if !unreadable.isEmpty { AppLog.write("vault: couldn't read \(unreadable.sorted().joined(separator: ", ")); kept their last read, trying again", to: "vault.log") }
-                vaultUnreadable = unreadable
+                vaultSync.unreadable = unreadable
             }
-            if vaultRescanAgain {
-                vaultRescanAgain = false
+            if vaultSync.rescanAgain {
+                vaultSync.rescanAgain = false
                 rescanVault()
             } else if !unreadable.isEmpty || !result.evicted.isEmpty {
                 try? await Task.sleep(for: .seconds(3))
@@ -117,7 +118,7 @@ extension AppModel {
 
     /// Writes the notes whose hq keys changed. New and removed notes go through their own calls.
     func persistTasks(from old: [TaskItem]) {
-        guard let vault, !readingVault else { return }
+        guard let vault, !vaultSync.applyingScan else { return }
         let before = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for task in tasks {
             guard let previous = before[task.id], !task.sameFields(as: previous) else { continue }
@@ -126,7 +127,7 @@ extension AppModel {
     }
 
     func persistFiles(from old: [FileItem]) {
-        guard let vault, !readingVault else { return }
+        guard let vault, !vaultSync.applyingScan else { return }
         let before = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for file in files {
             guard let previous = before[file.id], !file.sameFields(as: previous) else { continue }
@@ -136,7 +137,7 @@ extension AppModel {
 
     /// Remembers when HQ wrote a note, so a scan that read it earlier doesn't undo the write.
     func wrote(_ path: String?) {
-        if let path { vaultWrites[path] = .now }
+        if let path { vaultSync.writes[path] = .now }
     }
 
     /// A write that failed: a beep, and the error in vault.log.
