@@ -20,7 +20,7 @@ extension SessionItem {
             if let effort { json["effort"] = effort }
             if let contextTokens { json["context"] = contextTokens }
             if let running = model.runningBackgroundTasks(id) { json["backgroundTasks"] = running }
-            if model.keptRunning.contains(id) { json["keptRunning"] = true }
+            if model.runtime.keptRunning.contains(id) { json["keptRunning"] = true }
         }
         return json
     }

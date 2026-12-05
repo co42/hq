@@ -29,7 +29,7 @@ extension AppModel {
 
     /// A session open at launch ended within its first seconds: it was gone with HQ, so it joins the offer.
     func endedAtLaunch(_ id: SessionItem.ID) {
-        guard openAtLaunch.ids.contains(id), Date.now < openAtLaunch.until else { return }
+        guard runtime.openAtLaunch.ids.contains(id), Date.now < runtime.openAtLaunch.until else { return }
         offerReopen([id])
     }
 

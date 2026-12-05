@@ -160,9 +160,9 @@ extension SelfTest {
         // After /clear the new id keeps the role: same process, a new session id.
         let source = DispatchSource.makeProcessSource(identifier: getpid(), eventMask: .exit, queue: .main)
         source.resume()
-        model.exitWatchers[pid] = source
+        model.runtime.exitWatchers[pid] = source
         if !start(cleared, "clear", pid: pid).contains(RoleItem.workerText) { missed.append("clear") }
-        model.exitWatchers.removeValue(forKey: pid)?.cancel()
+        model.runtime.exitWatchers.removeValue(forKey: pid)?.cancel()
         check("the role's text comes at start, on resume, after a compact (as it reads now), after /clear and in a fork", missed.isEmpty, missed.joined(separator: ", "))
         check("hooks.json sends every SessionStart, whatever its source, to hq hook", sessionStartHooked(), "no SessionStart without a matcher")
 

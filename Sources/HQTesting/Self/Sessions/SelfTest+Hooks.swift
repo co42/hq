@@ -145,7 +145,7 @@ extension SelfTest {
             item.pid = 999_998
             item.tty = "/dev/ttys098"
             model.put(item)
-            model.backgroundHandles[id] = "bg123456"
+            model.runtime.backgroundHandles[id] = "bg123456"
             let logged = model.ghosttyLog.count
             model.open(id)
             check("a background session's face looks for the tab that shows it, and never opens one",
@@ -153,9 +153,9 @@ extension SelfTest {
                   model.ghosttyLog.last ?? "-")
             model.closeSession(id)
             check("Close Session stops a background session, with no /exit typed", model.ghosttyLog.last == "claude stop bg123456"
-                  && model.closingTerminals[999_998] == nil, model.ghosttyLog.last ?? "-")
+                  && model.runtime.closingTerminals[999_998] == nil, model.ghosttyLog.last ?? "-")
             model.processExited(999_998)
-            check("an ended background session forgets its handle", model.backgroundHandles[id] == nil)
+            check("an ended background session forgets its handle", model.runtime.backgroundHandles[id] == nil)
             hook("SessionStart", id, #","source":"resume""#)
         }
     }

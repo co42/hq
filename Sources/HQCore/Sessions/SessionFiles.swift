@@ -51,11 +51,11 @@ extension AppModel {
     /// `transcript`: its titles and last reply, and with `interrupt`, an Esc that no Stop reported.
     func readSessionFiles(_ id: String, git cwd: String? = nil, transcript path: String? = nil, interrupt: Bool = false) {
         guard cwd != nil || path != nil else { return }
-        sessionReads += 1
+        runtime.sessionReads += 1
         Task {
             let found = await Task.detached(priority: .userInitiated) { SessionFiles.read(git: cwd, transcript: path, interrupt: interrupt) }.value
-            sessionReads -= 1
-            if let running = found.backgroundTasks { backgroundTasks[id] = running }
+            runtime.sessionReads -= 1
+            if let running = found.backgroundTasks { runtime.backgroundTasks[id] = running }
             guard var item = session(id) else { return }
             var changed = false
             if let repo = found.repo, let branch = found.branch, (item.repo, item.branch, item.origin) != (repo, branch, found.origin) {

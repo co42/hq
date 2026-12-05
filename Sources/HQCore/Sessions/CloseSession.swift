@@ -11,7 +11,7 @@ extension AppModel {
     func closeSession(_ id: String, quietly: Bool = false, force: Bool = false) {
         guard let item = session(id) else { return }
         guard item.isRunning, !neverReported(item) else { return closeCard(id) }
-        let known = backgroundHandles[id]
+        let known = runtime.backgroundHandles[id]
         let tty = item.tty
         if known == nil, tty != nil, case .waiting = item.status.state { return askToAnswerFirst(item) }
         if known == nil, tty != nil, !force, !quietly, let running = runningBackgroundTasks(id) {
@@ -26,17 +26,17 @@ extension AppModel {
 
     /// Close Session's keys, or `claude stop` for a background session.
     private func typeExit(_ item: SessionItem, quietly: Bool, force: Bool) {
-        let id = item.id, known = backgroundHandles[id], tty = item.tty
+        let id = item.id, known = runtime.backgroundHandles[id], tty = item.tty
         let interrupting = item.status.state == .working || item.status.state == .compacting
-        keptRunning.remove(id)
+        runtime.keptRunning.remove(id)
         if known == nil, let pid = item.pid, let tty { expectExit(pid, closing: tty) }
         perform(.exit(session: id, pid: item.pid, tty: tty, interrupting: interrupting, background: known), of: item) { [weak self] outcome in
             guard let self else { return }
-            if outcome != .closed(.exited), let pid = item.pid { closingTerminals.removeValue(forKey: pid) }
+            if outcome != .closed(.exited), let pid = item.pid { runtime.closingTerminals.removeValue(forKey: pid) }
             guard case .closed(let closed) = outcome else { return }
             switch closed {
             case .exited: if let pid = item.pid, let tty { afterExit(id, pid: pid, tty: tty, force: force, quietly: quietly) }
-            case .stopped(let handle): backgroundHandles[id] = handle
+            case .stopped(let handle): runtime.backgroundHandles[id] = handle
             // From hq (quietly), nothing opens in front of the user: the log says it.
             case .unreachable: if !quietly, modal != .session(id) { open(.session(id)) }
             }
@@ -50,10 +50,10 @@ extension AppModel {
 
     /// Its terminal closes once Claude quits, if it quits soon: a /exit that didn't take never closes the terminal later.
     private func expectExit(_ pid: Int32, closing tty: String) {
-        closingTerminals[pid] = tty
+        runtime.closingTerminals[pid] = tty
         Task { [weak self] in
             try? await Task.sleep(for: Self.exitWait)
-            if self?.closingTerminals[pid] == tty { self?.closingTerminals[pid] = nil }
+            if self?.runtime.closingTerminals[pid] == tty { self?.runtime.closingTerminals[pid] = nil }
         }
     }
 
@@ -73,7 +73,7 @@ extension AppModel {
 
     /// The background tasks a session's Claude runs, as its transcript says; nil for none.
     func runningBackgroundTasks(_ id: String) -> Int? {
-        backgroundTasks[id].flatMap { $0 > 0 ? $0 : nil }
+        runtime.backgroundTasks[id].flatMap { $0 > 0 ? $0 : nil }
     }
 
     /// For an alert over several sessions: the ones with background tasks running, which `doing` ("closing") stops.
@@ -94,8 +94,8 @@ extension AppModel {
             AppLog.write("\(id.prefix(8)) \(item.name): still running after /exit\(force ? ", answering 1" : quietly ? ", Esc" : ", asking")", to: "sessions.log")
             if force { return perform(.press(.text("1"), tty: tty)) }
             if quietly {
-                keptRunning.insert(id)
-                closingTerminals[pid] = nil
+                runtime.keptRunning.insert(id)
+                runtime.closingTerminals[pid] = nil
                 return perform(.press(.escape, tty: tty))
             }
             askToStopBackground(item, running: nil, restart: restart)
@@ -131,17 +131,17 @@ extension AppModel {
     private func typeAnswer(_ id: String, stop: Bool, restart: Bool) {
         guard var item = session(id), let pid = item.pid, let tty = item.tty else { return }
         if stop, restart {
-            sessionRestarts[pid] = (id, tty)
+            runtime.sessionRestarts[pid] = (id, tty)
             item.restarting = true
             put(item)
         } else if stop {
             expectExit(pid, closing: tty)
         } else if restart {
-            sessionRestarts[pid] = nil
+            runtime.sessionRestarts[pid] = nil
             item.restarting = false
             put(item)
         } else {
-            closingTerminals[pid] = nil
+            runtime.closingTerminals[pid] = nil
         }
         perform(.press(stop ? .text("1") : .escape, tty: tty))
     }
@@ -173,9 +173,9 @@ extension AppModel {
 
     /// A running session Ghostty doesn't have: whether it runs in the background, for its modal.
     func learnBackground(_ id: SessionItem.ID) {
-        guard let item = session(id), item.isRunning, !item.inGhostty, backgroundHandles[id] == nil else { return }
+        guard let item = session(id), item.isRunning, !item.inGhostty, runtime.backgroundHandles[id] == nil else { return }
         world.claude.backgroundHandle(id, item.pid) { [weak self] handle in
-            if let handle { self?.backgroundHandles[id] = handle }
+            if let handle { self?.runtime.backgroundHandles[id] = handle }
         }
     }
 

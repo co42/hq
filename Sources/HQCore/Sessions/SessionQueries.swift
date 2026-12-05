@@ -15,8 +15,8 @@ extension AppModel {
     }
 
     func forget(_ id: SessionItem.ID) {
-        titleWatchers.removeValue(forKey: id)?.cancel()
-        backgroundHandles.removeValue(forKey: id)
+        runtime.titleWatchers.removeValue(forKey: id)?.cancel()
+        runtime.backgroundHandles.removeValue(forKey: id)
         sessions.removeAll { $0.id == id }
     }
 
@@ -73,14 +73,14 @@ extension AppModel {
 
     /// When a session last sent a hook event, tool calls kept aside included.
     func lastActivity(_ session: SessionItem) -> Date {
-        max(activity[session.id] ?? .distantPast, session.status.lastActivity)
+        max(runtime.activity[session.id] ?? .distantPast, session.status.lastActivity)
     }
 
     /// The tool calls kept aside go into the sessions: on the clock's tick, and before a save at quit.
     func settleActivity() {
-        guard !activity.isEmpty else { return }
-        let pending = activity
-        activity = [:]
+        guard !runtime.activity.isEmpty else { return }
+        let pending = runtime.activity
+        runtime.activity = [:]
         for (id, date) in pending {
             guard var item = session(id), date > item.status.lastActivity else { continue }
             item.status.lastActivity = date

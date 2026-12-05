@@ -22,15 +22,15 @@ extension AppModel {
         // A background session has no terminal of its own: the Ghostty tab that shows it comes forward, the only one titled
         // with its name that runs Claude (Claude's agent view titles it so), whichever session owns that tab. HQ never
         // opens one: without such a tab, its modal says where it runs.
-        perform(.focus(session: id, name: item.name, pid: item.pid, tty: tty, background: backgroundHandles[id]), of: item) { [weak self] outcome in
+        perform(.focus(session: id, name: item.name, pid: item.pid, tty: tty, background: runtime.backgroundHandles[id]), of: item) { [weak self] outcome in
             guard let self, case .reached(let reached) = outcome else { return }
             switch reached {
             case .terminal: setInGhostty(id, true)
             case .shown(let handle, _):
-                backgroundHandles[id] = handle
+                runtime.backgroundHandles[id] = handle
                 setInGhostty(id, false)
             case .background(let handle):
-                backgroundHandles[id] = handle
+                runtime.backgroundHandles[id] = handle
                 fallthrough
             case .nowhere:
                 setInGhostty(id, false)
@@ -57,8 +57,8 @@ extension AppModel {
     /// While Ghostty is in front, the terminal the user looks at, every few seconds: a done session on it is read (DESIGN.md §11).
     /// Only with the Automation grant, and only while a done session waits unread on a terminal.
     func watchGhosttyFocus() {
-        guard world.watchesMac, activationObserver == nil else { return }
-        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+        guard world.watchesMac, runtime.activationObserver == nil else { return }
+        runtime.activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             let ghostty = app?.bundleIdentifier == Ghostty.bundleID
@@ -67,8 +67,8 @@ extension AppModel {
     }
 
     private func ghosttyInFront(_ front: Bool) {
-        focusTimer?.invalidate()
-        focusTimer = nil
+        runtime.focusTimer?.invalidate()
+        runtime.focusTimer = nil
         guard front, setup.ghosttyAllowed else { return }
         checkFocusedTerminal()
         let timer = Timer(timeInterval: 2.5, repeats: true) { [weak self] _ in
@@ -76,14 +76,14 @@ extension AppModel {
         }
         timer.tolerance = 0.5
         RunLoop.main.add(timer, forMode: .common)
-        focusTimer = timer
+        runtime.focusTimer = timer
     }
 
     func checkFocusedTerminal() {
-        guard !focusChecking, terminalLookMatters else { return }
-        focusChecking = true
+        guard !runtime.focusChecking, terminalLookMatters else { return }
+        runtime.focusChecking = true
         world.focusedTTY { [weak self] tty in
-            self?.focusChecking = false
+            self?.runtime.focusChecking = false
             if let tty { self?.lookedAt(tty: tty) }
         }
     }

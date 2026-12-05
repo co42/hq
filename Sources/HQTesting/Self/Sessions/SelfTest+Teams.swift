@@ -74,13 +74,13 @@ extension SelfTest {
         }
         let source = DispatchSource.makeProcessSource(identifier: getpid(), eventMask: .exit, queue: .main)
         source.resume()
-        model.exitWatchers[pid] = source
+        model.runtime.exitWatchers[pid] = source
         agent("hook", ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(cleared)\",\"cwd\":\"\(NSTemporaryDirectory())\",\"source\":\"clear\"}",
                        "pid": "\(pid)"])
         check("after /clear the session keeps its role and leads its team",
               model.session(cleared)?.role == "Leader" && model.session(child)?.parent == cleared,
               "\(String(describing: model.session(cleared)?.role)), \(String(describing: model.session(child)?.parent))")
-        model.exitWatchers.removeValue(forKey: pid)?.cancel()
+        model.runtime.exitWatchers.removeValue(forKey: pid)?.cancel()
 
         // Start a Session under a parent, with a role and another session's history.
         let log = model.ghosttyLog.count

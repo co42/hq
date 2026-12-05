@@ -86,7 +86,7 @@ extension AgentCommands {
                 throw AgentError.invalid("“\(session.name)” (\(session.id.prefix(8))) can't be renamed now: \(refused)")
             }
             let typed = session.isRunning && name.trimmingCharacters(in: .whitespaces) != session.name
-            notes.append(model.queuedRenames[session.id] != nil ? "Renamed in HQ: /rename waits for its next prompt, typed then so its Claude takes the name too"
+            notes.append(model.runtime.queuedRenames[session.id] != nil ? "Renamed in HQ: /rename waits for its next prompt, typed then so its Claude takes the name too"
                          : typed ? "Renamed: /rename typed in its terminal, so its Claude takes the name too" : "Renamed in HQ")
         }
         if let move {

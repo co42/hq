@@ -1,0 +1,56 @@
+import AppKit
+import HQKit
+import Observation
+
+/// What HQ holds while sessions run and forgets when it quits: the watches on their processes and transcripts, their
+/// terminals waiting to close or restart, the hook events not yet in `sessions`, the Claude Code installed.
+@Observable final class SessionRuntime {
+    /// Each running Claude's exit, by its pid.
+    @ObservationIgnored var exitWatchers: [Int32: DispatchSourceProcess] = [:]
+    /// Close Session's terminals, by their Claude's pid: they close when it exits.
+    @ObservationIgnored var closingTerminals: [Int32: String] = [:]
+    /// Sessions asked to quit for Restart Session, by their Claude's pid: their terminal gets `claude --resume` once it quits.
+    @ObservationIgnored var sessionRestarts: [Int32: (id: String, tty: String)] = [:]
+    /// Sessions whose hook event named another open session's pid, logged once each (T-979).
+    @ObservationIgnored var pidClashes: Set<SessionItem.ID> = []
+    /// Background sessions (`claude --bg`) by their handle in `claude stop`, learnt when first reached.
+    var backgroundHandles: [String: String] = [:]
+    /// The background tasks each running session's Claude has running, from its transcript (T-830).
+    @ObservationIgnored var backgroundTasks: [String: Int] = [:]
+    /// Sessions whose Claude didn't quit on a close from hq: it asked about its background work and HQ pressed Esc (T-830).
+    @ObservationIgnored var keptRunning: Set<String> = []
+    /// Running sessions' transcripts, watched for a /rename.
+    @ObservationIgnored var titleWatchers: [String: DispatchSourceFileSystemObject] = [:]
+    /// Sessions whose transcript changed, read again in a moment.
+    @ObservationIgnored var titleReads: Set<String> = []
+    /// Reads of sessions' files under way (`readSessionFiles`): the checks wait for them.
+    @ObservationIgnored var sessionReads = 0
+    /// Hook events that moved only a session's last activity, by session: not in `sessions` yet (`settleActivity`).
+    @ObservationIgnored var activity: [String: Date] = [:]
+    /// A working session's latest tool, kept aside with its activity: put back on its next event (T-986).
+    @ObservationIgnored var heldTools: [String: SessionItem.HeldTool] = [:]
+    /// The tab HQ opened for a session and what it typed there, typed once more when its Claude hasn't started by the deadline.
+    @ObservationIgnored var startWatches: [SessionItem.ID: AppModel.StartWatch] = [:]
+    /// Names for running sessions away from their prompt, typed as /rename once each reaches it (T-1062).
+    @ObservationIgnored var queuedRenames: [SessionItem.ID: String] = [:]
+    /// The sessions still open at launch, and until when one that ends joins the reopen offer: its end was kept while HQ was
+    /// off, or its Claude was still quitting (T-505).
+    @ObservationIgnored var openAtLaunch: (ids: Set<SessionItem.ID>, until: Date) = ([], .distantPast)
+    /// Held while a session works: macOS doesn't nap HQ, so its commands and hooks are answered with the screen locked (T-1033).
+    @ObservationIgnored var workActivity: NSObjectProtocol?
+    /// While Ghostty is in front: reads the terminal the user looks at, every few seconds.
+    @ObservationIgnored var focusTimer: Timer?
+    @ObservationIgnored var focusChecking = false
+    @ObservationIgnored var activationObserver: NSObjectProtocol?
+    /// The Claude Code `claude` starts now, read every 10 minutes (T-454).
+    var installedClaude: String?
+    @ObservationIgnored var claudeCheckedAt = Date.distantPast
+
+    /// A session's Claude exited: what HQ watched of it goes.
+    func ended(_ id: SessionItem.ID) {
+        titleWatchers.removeValue(forKey: id)?.cancel()
+        backgroundHandles.removeValue(forKey: id)
+        backgroundTasks.removeValue(forKey: id)
+        keptRunning.remove(id)
+    }
+}

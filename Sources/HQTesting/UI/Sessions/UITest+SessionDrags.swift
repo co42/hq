@@ -238,7 +238,7 @@ extension UITest {
         await check("its card's session /cleared under the drag: the card still takes it, Move Under puts it under the one continuing it",
                     ring.0 == .move && model.session(loose[0])?.parent == continued,
                     "ring \(ring), grid showed the old id \(stale), parent \(parent()), continued by \(continued.prefix(8))")
-        model.exitWatchers.removeValue(forKey: 999_717)?.cancel()
+        model.runtime.exitWatchers.removeValue(forKey: 999_717)?.cancel()
     }
 
     /// `id` runs /clear: it ends, and a new id continues its card, its team and its place. The new id.
@@ -247,7 +247,7 @@ extension UITest {
         // Its Claude stands for a running one: the exit watch is on HQ's own process.
         let watch = DispatchSource.makeProcessSource(identifier: getpid(), eventMask: .exit, queue: .main)
         watch.resume()
-        model.exitWatchers[pid] = watch
+        model.runtime.exitWatchers[pid] = watch
         if var item = model.session(id) {
             item.pid = pid
             model.put(item)

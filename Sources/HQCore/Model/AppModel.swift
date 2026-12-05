@@ -136,18 +136,8 @@ final class AppModel {
     @ObservationIgnored var preparingNotes: Set<FileItem.ID> = []
     /// Counts the notes prepared off the main thread: a view showing one is drawn again when it lands.
     var notesPrepared = 0
-    /// The Claude Code `claude` starts now, read every 10 minutes (T-454).
-    var installedClaude: String?
-    /// Sessions asked to quit for Restart Session, by their Claude's pid: their terminal gets `claude --resume` once it quits.
-    @ObservationIgnored var sessionRestarts: [Int32: (id: String, tty: String)] = [:]
-    /// Names for running sessions away from their prompt, typed as /rename once each reaches it (T-1062).
-    @ObservationIgnored var queuedRenames: [SessionItem.ID: String] = [:]
-    @ObservationIgnored var claudeCheckedAt = Date.distantPast
     /// The sessions open when HQ quit whose Claude was gone at launch: Closed Sessions offers to reopen them (T-505).
     var reopenOffer: ReopenOffer?
-    /// The sessions still open at launch, and until when one that ends joins that offer: its end was kept while HQ was off,
-    /// or its Claude was still quitting (T-505).
-    @ObservationIgnored var openAtLaunch: (ids: Set<SessionItem.ID>, until: Date) = ([], .distantPast)
     /// Counts moves by keys and the Task menu (Move Up, Move Down, Indent, Outdent): the rows take each at once, as a drop,
     /// with no slide (Co, 2026-11-16, T-514).
     @ObservationIgnored var keyMoves = 0
@@ -283,11 +273,11 @@ final class AppModel {
     /// No App Nap while a session works or compacts, idle system sleep still allowed; let go once none does (T-1033).
     func holdAwakeWhileWorking() {
         let working = sessions.contains { $0.status.state == .working || $0.status.state == .compacting }
-        if working, workActivity == nil {
-            workActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "A session works")
-        } else if !working, let activity = workActivity {
+        if working, runtime.workActivity == nil {
+            runtime.workActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "A session works")
+        } else if !working, let activity = runtime.workActivity {
             ProcessInfo.processInfo.endActivity(activity)
-            workActivity = nil
+            runtime.workActivity = nil
         }
     }
     /// What the toolbar, the sky, the day's line and the menu bar count, made once a turn after a change (`flushMenu`): a
@@ -332,28 +322,9 @@ final class AppModel {
     }
 
     @ObservationIgnored private var clock: AnyCancellable?
-    /// Held while a session works: macOS doesn't nap HQ, so its commands and hooks are answered with the screen locked (T-1033).
-    @ObservationIgnored private(set) var workActivity: NSObjectProtocol?
     @ObservationIgnored let storage = Storage()
-    @ObservationIgnored var exitWatchers: [Int32: DispatchSourceProcess] = [:]
-    /// Close Session's terminals, by their Claude's pid: they close when it exits.
-    @ObservationIgnored var closingTerminals: [Int32: String] = [:]
-    /// Sessions whose hook event named another open session's pid, logged once each (T-979).
-    @ObservationIgnored var pidClashes: Set<SessionItem.ID> = []
-    /// Background sessions (`claude --bg`) by their handle in `claude stop`, learnt when first reached.
-    var backgroundHandles: [String: String] = [:]
-    /// The background tasks each running session's Claude has running, from its transcript (T-830).
-    @ObservationIgnored var backgroundTasks: [String: Int] = [:]
-    /// Sessions whose Claude didn't quit on a close from hq: it asked about its background work and HQ pressed Esc (T-830).
-    @ObservationIgnored var keptRunning: Set<String> = []
-    /// Running sessions' transcripts, watched for a /rename.
-    @ObservationIgnored var titleWatchers: [String: DispatchSourceFileSystemObject] = [:]
-    /// Hook events that moved only a session's last activity, by session: not in `sessions` yet (`settleActivity`).
-    @ObservationIgnored var activity: [String: Date] = [:]
-    /// A working session's latest tool, kept aside with its activity: put back on its next event (T-986).
-    @ObservationIgnored var heldTools: [String: SessionItem.HeldTool] = [:]
-    /// Sessions whose transcript changed, read again in a moment.
-    @ObservationIgnored var titleReads: Set<String> = []
+    /// What HQ holds while sessions run: their watches, terminals and hook events not yet in `sessions`.
+    let runtime = SessionRuntime()
     /// Wakes when the next reminder or row put Later is due.
     @ObservationIgnored var dueTimer: Task<Void, Never>?
     @ObservationIgnored let bannerDelegate = BannerDelegate()
@@ -378,8 +349,6 @@ final class AppModel {
     @ObservationIgnored var vaultWrites: [String: Date] = [:]
     /// Writes to notes queued or running on the background writer, by path.
     @ObservationIgnored var pendingWrites: [String: Int] = [:]
-    /// The tab HQ opened for a session and what it typed there, typed once more when its Claude hasn't started by the deadline.
-    @ObservationIgnored var startWatches: [SessionItem.ID: StartWatch] = [:]
     /// Sample files' text, with no vault.
     @ObservationIgnored var fileDrafts: [FileItem.ID: String] = [:]
     /// Notes' and plans' text read in the background, by path, with the date it was read for.
@@ -427,8 +396,6 @@ final class AppModel {
     @ObservationIgnored var outputsCache: [Int: [ModalRoute]]?
     /// Open reminders by the selection key of what they link, the soonest first (T-311).
     @ObservationIgnored var reminderMarks: [String: [Notice]]?
-    /// Reads of sessions' files under way (`readSessionFiles`): the checks wait for them.
-    @ObservationIgnored var sessionReads = 0
     /// The status a done task had, for ⌘Return twice.
     @ObservationIgnored var doneBefore: [Int: TaskStatus] = [:]
     /// The session or "claude" behind a socket command: what it changes turns blue.
@@ -439,10 +406,6 @@ final class AppModel {
     @ObservationIgnored var slackService: SlackService?
     /// Files HQ couldn't read and moved aside this run (Problem.movedAside shows them).
     @ObservationIgnored var movedAside: [String] = []
-    /// While Ghostty is in front: reads the terminal the user looks at, every few seconds.
-    @ObservationIgnored var focusTimer: Timer?
-    @ObservationIgnored var focusChecking = false
-    @ObservationIgnored var activationObserver: NSObjectProtocol?
     /// The main window: its undo manager backs Edit › Undo.
     @ObservationIgnored weak var window: NSWindow?
     var undoManager: UndoManager? { window?.undoManager }
@@ -471,7 +434,7 @@ final class AppModel {
                 self?.settleActivity()
                 self?.tick(date)
                 // Every 10 minutes, a newer Claude Code (T-454).
-                if let self, date.timeIntervalSince(self.claudeCheckedAt) >= 600 { self.checkClaudeVersions() }
+                if let self, date.timeIntervalSince(self.runtime.claudeCheckedAt) >= 600 { self.checkClaudeVersions() }
             }
         }
         reviveSessions()
