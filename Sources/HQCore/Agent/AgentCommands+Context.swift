@@ -170,8 +170,7 @@ extension AgentCommands {
             // What the page lists under Active, the search aside (--all: under All), group by group in the page's order;
             // then the other linked ones.
             let grouped = AppModel.prListed(model.prInbox(searched: false), under: all ? .all : .active)
-            let reminded = model.inLater
-            let inboxed = Set((model.allReviewRequests.filter { !reminded.contains($0.url) } + model.allOwnPullRequests + model.prReplies).map(\.url))
+            let inboxed = Set((model.allReviewRequests + model.allOwnPullRequests + model.prReplies).map(\.url))
             let others = (model.github?.items ?? []).filter { !inboxed.contains($0.url) && (all || $0.state == .open || $0.state == .draft) }
             @MainActor func json(_ item: GitHubItem, group: PRGroupKind?) -> JSONObject {
                 var json = item.agentJSON

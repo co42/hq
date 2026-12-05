@@ -22,7 +22,7 @@ extension AppModel {
 
     /// PRs that wait for the user's review, neither dismissed nor reminded for later: the Review group's orange ones (T-319).
     var waitingReviews: [GitHubItem] {
-        reviewRequests.filter { waitsForReview($0) && !dismissed($0) }
+        reviewRequests.filter(waitsForReview)
     }
 
     /// Who waits and the menu bar's mark breathe until the user looks after the latest of them: HQ comes to the front,

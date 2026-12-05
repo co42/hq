@@ -18,17 +18,19 @@ extension AppModel {
         registerUndo("Bring Back") { $0.seen[.dismissed(url)] = old }
     }
 
-    /// Where a PR stands for the user: its words, group, seal and whether it waits, as the dismiss they gave it leaves them.
+    /// Where a PR stands for the user: its words, group, seal and whether it waits, as the dismiss they gave it and a
+    /// reminder still to come leave them.
     func standing(_ item: GitHubItem) -> PRStanding {
-        PRStanding(item, dismissedAt: seen[.dismissed(item.url)])
+        PRStanding(item, dismissedAt: seen[.dismissed(item.url)], later: inLater.contains(item.url))
     }
 
     /// A review that waits, or one of the user's PRs, dismissed: its menus offer Bring Back.
     func isDismissed(_ item: GitHubItem) -> Bool { standing(item).showsDismissed }
 
-    /// Its menus offer Dismiss: a review in Needs You, or one of the user's open PRs (T-818).
+    /// Its menus offer Dismiss: a review in Needs You, or one of the user's open PRs (T-818), not one in Later (T-1119).
     func canDismiss(_ item: GitHubItem) -> Bool {
-        inNeedsYou(item) || item.role == .mine && (item.state == .open || item.state == .draft) && !dismissed(item)
+        let standing = standing(item)
+        return inNeedsYou(item) || item.role == .mine && (item.state == .open || item.state == .draft) && !standing.dismissed && !standing.later
     }
 
     /// Dismissed since it last changed for the user (`PRStanding.dismissed`).

@@ -24,12 +24,19 @@ extension Snapshot {
         let pr = "https://github.com/acme/registry/pull/418"
         return [
             Page(name: "cockpit"),
-            // A review dismissed, under All: "Dismissed" in its own group, no orange (T-693, T-1039), each fold saying Hide;
-            // the image-sync stack open and the drafts shown (T-961).
+            // A review dismissed, under All: "Dismissed" in its own group, no orange (T-693, T-1039), with #430, whose reminder is
+            // still to come, its mark and its words kept (T-1119); each fold saying Hide; the image-sync stack open and the drafts shown (T-961).
             Page(name: "cockpit-dismissed") { model in
                 model.settings.prFilter = .all
                 model.openStacks = ["https://github.com/acme/image-sync/pull/80"]
                 model.expandedCards = [.drafts, .dismissed]
+                if let review = need(model.reviewRequests.first(where: model.waitsForReview), "review that waits") { model.dismissReview(review.url) }
+            },
+            // Dismissed shown under Active, Sessions folded to bring it up: #430, its reminder still to come, with its mark and
+            // its quiet "Waiting for you", beside a review the user dismissed (T-1119).
+            Page(name: "cockpit-later") { model in
+                model.settings.folded = [.sessions]
+                model.expandedCards = [.dismissed]
                 if let review = need(model.reviewRequests.first(where: model.waitsForReview), "review that waits") { model.dismissReview(review.url) }
             },
             // The Projects filter on (T-863): Registry and CDN hidden, the count shown beside the glyph, on its own glass (T-927).

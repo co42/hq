@@ -22,7 +22,7 @@ extension UITest {
 
     /// A row clicked in the modal selects there: the page's selection is still the one thing selected once it closes.
     static func modalSelection(_ model: AppModel, _ ui: Driver) async {
-        guard let pr = model.reviewRequests.first ?? model.ownPullRequests.first, let file = model.addFile(title: "Linked note"),
+        guard let pr = model.reviewRequests.first(where: { model.prGroup($0) != .dismissed }) ?? model.ownPullRequests.first, let file = model.addFile(title: "Linked note"),
               let task = model.addTask(status: .todo, title: "Has a note") else { return fail("a PR, a file and a task") }
         model.link(.file(file.id), to: task.id)
         await endUndoGroup(model)
