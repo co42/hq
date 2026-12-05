@@ -1,6 +1,413 @@
 # hq — design history
 
-What HQ's design removed, and the names that went with it. How HQ is now: [DESIGN.md](../DESIGN.md).
+The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each under its §: the rule, its date and key, at most a clause of why. Grep a § or a key here; how HQ is now is in the area file. Then what was removed, so it doesn't come back, and the names that went with it.
+
+## 1. Feeling and principles
+
+- HQ is a cockpit: one page, everything else in a sheet over it (2026-11-04, T-46)
+- Look reworked: raised cards on a canvas, a sky that follows the day (2026-11-05, T-218: the HQ file "HQ UI rework plan")
+- A task moves only when the user, or a session through `hq`, moves it (2026-11-09, T-345)
+- Siblings match: parts that do the same job are one DesignKit part (2026-11-07)
+- One mark per meaning (2026-11-07)
+- One list, the backlog a status in it (2026-11-16, T-471)
+- No list of events to read once: the page shows state, what waits shows on what it's about (2026-12-01, T-893)
+- One search field and one empty-search line for the Archive, Closed Sessions and Quick Open (2026-12-04, T-1148)
+
+## 2. References
+
+- GitHub's pull request colors dropped, merged's violet kept (T-1005)
+
+## 3. Window and toolbar
+
+- The window reopens where it was and at its size, one frame per screen setup (2026-11-11, T-373)
+- Toolbar: New, Projects, Reminders, who waits, the search (2026-11-06)
+- New, Projects, Reminders left to right, each on a glass of its own, Reminders where the bell was (2026-12-02, T-920, T-927, Co): one shared group moved its icons as Projects changed width
+- Projects button with no arrow, its count in a gray capsule (2026-12-01, T-863, T-1005, Co)
+- Projects as a popover that stays open (2026-12-01, T-910, Co): a menu closed after each pick
+- One project shown is where new things start (2026-12-02, T-916, Co)
+- Reminders button in the toolbar, orange with the prominent badge while one is due (2026-12-02, T-893, T-921): every due reminder needs the user
+- Who waits in the toolbar, one glass group of faces (2026-11-20, T-655): option A of the v18 mockups
+- Who waits on a solid orange fill (2026-12-03, T-1032): "+2" reads at 4.5:1
+- Due reminders stay out of who waits, on Reminders, and add to the menu bar mark's count (2026-12-02, T-919, Co)
+- Menu bar mark, orange with a count while something waits (2026-11-07, T-309); its menu (T-325)
+- The menu bar mark blinks only while a session asks (2026-12-02, T-925, Co)
+- Focus ▸ lists a team's sessions under its top card, a level in each (2026-11-11, T-411)
+- Opening HQ from another Space takes the user there (2026-11-11, T-380): as macOS's own apps do (System Settings from the Wi-Fi menu)
+- The search stays alone at the toolbar's end (undated): a flexible spacer left New adrift, `.automatic` and `DefaultToolbarItem(kind: .search)` didn't move it, centered clipped it at 756 pt
+- Section bar in the toolbar, one header row (2026-11-07, T-326)
+- What waits on the user in the section bar, after each section's name (2026-12-02, T-963, Co): the day's line moved where a click takes them
+
+## 4. The page
+
+- No title over the first section (2026-12-02, T-973, Co): the date was useless
+- No scroll bar at the page's right edge (2026-12-02, T-974, Co): the section bar says where the page is
+- Default order: Sessions first, Files and Artifacts last (2026-12-01, T-873, Co)
+- The user orders the sections in Settings › Appearance › Sections (2026-12-02, T-924, Co)
+- Roles first on Sessions' header (2026-11-11): it's opened the least
+- Pull Requests ask GitHub every two minutes on screen (2026-11-10), and look for changes every 30 s between (2026-12-01, T-872)
+- Tasks as one list with Backlog and Done toggles (2026-11-16, T-471)
+- Tasks' Archive button a menu: Show Archive, Archive All Done… (2026-11-17, T-537)
+- New Task on Tasks' header, last (2026-11-24, T-772)
+- New File… and Import Artifact… as sheets, back to the item under them (2026-11-11)
+- Every section folds; header controls one family (2026-11-05)
+- A section's header pins under the toolbar (2026-11-17, T-542)
+- A pinned header slims and joins the toolbar as one band (2026-11-20, T-644): option A of the v18 mockups
+- The toolbar's glass floats over the page's sky at rest (2026-11-24, T-800): the toolbar's own background showed at rest
+- Pinned headers hand over as a table's group headers under Finder's toolbar (2026-12-03, T-980)
+- Sections draw in the page's order, so a pinned band covers those above (2026-12-05, T-1149)
+- Section tiles one quiet gray (2026-12-01, T-906, Co): color stays for state
+- A toggle that is on is a solid gray capsule, `Ink.on` (T-1005, Co): as macOS draws the accent in a background window
+- A link chip under a task selects, opens on a double-click, has its menu (2026-11-06)
+- A row clicked in the modal selects there only (2026-11-11)
+- Deleted from its own window, the window closes as it was (2026-12-04, T-1150)
+- Empty sections: the header alone with a quiet line and a link (2026-12-01, T-902, Co): a big seal in a 170 pt card was ugly
+- The window comes up at once, a loading line until the vault is read (2026-11-12, T-431)
+- Never a spinner over a section with something to show (2026-11-16, Co)
+- No disk reads on the main thread after launch (2026-11-16, T-486)
+
+## 5. Session cards
+
+- Grid of cards at least 340 pt wide, 4 columns at most, two lines per card at every width, pills shortening on a narrow card (2026-12-01, T-901, Co): two cards in a row at his HQ window, three at half his desktop.
+- Repo · branch and model pills in the role chip's capsule, without a color (2026-11-13, Co).
+- Model pill: family, short effort and the tokens its context holds (2026-11-13, T-446, T-475).
+- Model pill before the first reply shows what it started on, never the effort alone (2026-12-02, T-930).
+- State and its time in one capsule, `SessionStatePill` (2026-12-02, T-964, Co): one way to show a state, so the name gets the width.
+- One row part, `SessionRowLine`, for the window's Its sessions and Closed Sessions, with the state capsule (2026-12-04, T-1148).
+- A click on the capsule opens the window, on the answer form when HQ holds the prompt (2026-12-03, T-996, Co): the face focuses, the capsule answers.
+- "Pinged" in the capsule while a ping waits on the user (2026-12-01, T-893).
+- "Didn't start" or "Not reporting" 30 s after HQ opened the tab with no word from its Claude, with Start Again (2026-11-16, T-507).
+- The start command typed once the shell is at its prompt, retyped only in the tab HQ opened (2026-12-03, T-1000): fish dropped a command typed early; a resume was retyped into its previous tab.
+- The start command retyped once at 30 s before "Didn't start" (2026-12-01, T-887): a loaded machine lost the first one.
+- Restart Session: /exit, then claude --resume in the same terminal, only on a click (2026-11-16, T-454, Co): an unasked restart would lose unsent input.
+- Clear Conversation in the session's menu (2026-11-24, T-757).
+- A team opens by its toggle, not the selection (2026-11-10, Co).
+- An open team floats over the cards and sections below, drawn once over all sections (2026-12-05, T-1149, T-929).
+- Card drags work as a task's: the cards hold still, a line with a ring where it lands (2026-11-11, T-437).
+- After /clear the new conversation keeps the card (2026-11-11).
+- The conversation before a /clear gives up its open tasks and stays out of Closed Sessions at rest, found by its search (2026-12-02, T-932, T-758, Co): over folding it under the live session or labeling it Cleared.
+- Every open session is on the grid or in its team's card (2026-11-06).
+- A session dropped on another asks Move Under, Above, Below or Make Root (2026-11-11, T-410, T-437).
+- A drop acts on the session the card shows when it runs (2026-12-01, T-716).
+- Hover lifts a card and never grows it; drags in a list formation (2026-11-11, T-438): growing cut a dragged card's ring.
+- A click on a card's face focuses its terminal at once, no menu (2026-11-05).
+- On two columns or more, ⇧ arrows move cards on screen only (2026-11-11, T-440).
+- Background sessions focused through the Ghostty tab that shows them, stopped with claude stop (2026-11-09, T-327).
+- Empty sessions outside Ghostty stay off the grid and leave no record (2026-11-09, T-354).
+- Start Session from Its History… replaced Fork (2026-11-11, T-408).
+- The session menu's order and items (2026-11-18, T-540).
+- Rename… edits the name in its window and types /rename (2026-12-01, T-905, Co).
+- Role ▸ types one line naming the role (2026-11-20, T-666).
+- Close Team names sessions with background tasks; its one answer stops them (2026-12-01, T-830).
+- Closed Sessions: the Archive's search field over names, tasks, roles, folders (2026-11-24, T-744).
+- Closed Sessions as teams closed in the last 14 days, nothing archived (2026-11-24, T-770, Co): a Leader's Workers made the list long.
+- Resume opens in the parent's Ghostty window and keeps the session's place (2026-11-12, T-450).
+- Open when HQ quit: Reopen All in Closed Sessions, nothing else says it (2026-11-16, T-505, Co).
+
+## 6. Pull requests
+
+- One inbox, one full-width card grouped by what the user does next (2026-12-01, T-868, Co): option A of three mockups; it replaced the Reviews and Yours cards
+- Replies group, from GitHub's unread notifications (2026-12-01, T-893): PR events stopped being rows to read once
+- New comments mark on each row (2026-12-01, T-893, Co)
+- Checks as one glyph, no words; a ring turning while they run (2026-12-01, T-870, Co)
+- Every status of the last commit counted by state (2026-12-01, T-871)
+- Waiting for review group: the user's PRs that wait for a reviewer (2026-12-02, T-936, Co)
+- Approved PRs stay in Merge while checks run (2026-12-02, T-959, Co): an approved PR left Active for the length of a CI run
+- Date column, its tooltip saying what the date is (2026-12-02, T-939, Co)
+- Review seal before the pill's words; "Changes requested" names who in its tooltip (2026-12-02, T-945, Co): as on a task's PR chip
+- A review approved by someone else still waits for the user: "Waiting for you", who approved in the tooltip (2026-12-02, T-941, T-946, Co)
+- No title line, the filter and drafts in a foot line; stacks fold to their base's row; under 900 pt the date and key end the byline (2026-12-02, T-961, Co): at 756 pt the right columns took 45% of the row, and Fix held four PRs of a stack with nothing to fix
+- `hq ls prs` lists what the card lists, one source (2026-12-02, T-941, T-961)
+- Drafts and waiting on others show whole, no Show N More (2026-12-02, T-972, Co): it offered rows already drawn
+- Groups fold at five during a search (2026-12-02, T-955, Co): each keystroke paid for every match
+- Dismissed is its own group, folded (2026-12-03, T-1039, Co)
+- A team's request on the user's own PR makes it a review (2026-12-04, T-1074)
+- A check that stands for a review is left out by its name's word "review" (2026-12-04, T-1065, Co): the rule, no names; pending ones kept "Checks running" for days (T-822), failing ones put PRs in Fix (T-944)
+- One `PageRow` for PR, file and artifact rows, the task list's highlight; one "no session" mark everywhere (2026-12-04, T-1148)
+- Link to Session in the row's menu (2026-12-04, T-1150): moved from the PR window's Link menu
+- A PR with a reminder to come waits in Dismissed until due (2026-12-05, T-1119, Co): it showed nowhere until then
+- Every pill in Dismissed is quiet (2026-12-05, T-1171)
+- PR, file and artifact rows share their columns; one face per row (2026-11-05)
+- PRs the user reviews include those they reviewed, `reviewed-by:@me` (2026-11-06)
+- Order: latest first, a review by when it was asked (2026-11-06)
+- A review comes back on a new commit or a new request (2026-11-11)
+- Show Drafts for drafts that ask the user's review (2026-11-13, T-457)
+- Context menu: Open, Open on GitHub, Start Review Session…, Dismiss, Link, Remind Me…, Copy (2026-11-18, T-540)
+- Open group grows to 20 rows, then scrolls inside (2026-11-20, T-527)
+- Stacks: PRs on another's head branch stay together under their base (2026-11-20, T-570): option A of the mockups
+- Dismiss a review until it changes; Bring Back clears it (2026-11-20, T-693, T-710)
+- A stack cut at the fifth row runs on behind Show N More (2026-11-24, T-767)
+- Dismiss on the user's own PRs, until a commit or someone's review or comment (2026-11-25, T-818, Co): as on a review
+- Under All, the reviews the user gave wait on others (2026-12-01, Co): nothing for them to do until a re-review is asked
+- Next Review goes to the next PR of Review, around (2026-12-01)
+- An artifact's title is its published page's `<title>`, captured only from a publish (2026-12-03, T-1029)
+- File and artifact rows of one line, 32 pt (2026-11-05)
+- No kind tile on the Files and Artifacts cards (2026-12-01, T-907, Co): each card holds one kind
+- Filters show every row they leave (2026-11-11)
+- Each Files card takes its own height (2026-12-02, T-958)
+- A file or artifact whose tasks all left is put away (2026-11-24, T-776, Co)
+- Put away files fold into an "archived" foot line (2026-12-03, T-1040, Co): 22 of 32 artifacts were gone with nothing saying so
+- Files counts: rows listed at rest, all in the projects shown while filtered (2026-12-05, T-1067)
+
+## 7. The outline: Tasks and Backlog
+
+- One list: the Backlog's section went, the backlog is a status, at any level, with four statuses (2026-11-16, T-471)
+- Raised means now: a backlog card is flat, as a done one (2026-11-16, T-471)
+- Each task a card, each story a block; cards reach the section's edges, no lines between tasks (2026-11-10, T-372)
+- No edge for a state on a card (2026-11-10, T-1005): a doing edge was too loud, the glyph says Blocked
+- A top-level task without subtasks is a one-line card, 44 pt, its title semibold; 16 pt around a story (2026-12-01, T-864, Co): 36 pt was a bit small, two lines nearly doubled it, 24 pt around a story a third too much
+- A story's header is one line, its title first, 12 pt of padding on four sides (2026-12-02, T-962, Co)
+- A story is one block, its header bare on its tray; 12 pt padding in every card and header; a story's subtasks 24 pt in (2026-12-03, T-991, Co): the story's own card made a folded story a card in a card
+- A tray is painted as a card; a selection fades nothing (2026-12-04, T-1147, Co): the outline and the shadow show the depth
+- The outline is one flat AppKit table, a change one diff of row ids (2026-12-04, T-1118)
+- A card is the same at rest and under the pointer; the whole card drags, no grip (2026-11-10, T-372)
+- The face in a slot at the start of every card's line, a plain avatar with no session (2026-11-10, T-372): third preview
+- A subtask whose session is its parent's shows its face (2026-11-13, T-452): a blank slot read as no session
+- The description button (`text-align-left`) beside the chevron (2026-11-10, T-372): fourth preview
+- The key always on its quiet pill, everywhere a task's key shows (2026-12-01, T-874, Co)
+- The title before the chips: tags, then the project, hide first (2026-12-02, T-968): at 756 pt titles cut while their chips stayed whole
+- A task's age in its status on every card and header, every status (2026-12-05, T-1120, Co): a top-level doing task's alone before (T-934)
+- The chevron shows or hides subtasks; a story's filter button keeps its Blocked and doing tasks, between the description button and the chevron (2026-11-12, T-442, Co): the chevron's three modes didn't work as expected
+- No "N ready" on a story's progress line (2026-11-11): ready is the rest, its accent mark the loudest on every story
+- A block's header on its tray, a tray's padding on both sides, one column per level (2026-11-11, T-422, T-445): sharing the story tray's right edge left no right margin
+- The key takes the list's longest key's width (2026-11-11)
+- Selected: a 2 pt accent ring and a faint tint (2026-11-10)
+- Several tasks selected: ⌘-click, ⇧-click, X (2026-11-20, T-568, Co): one at a time from 2026-11-10 while moving several crashed
+- No second ring: the focus not selected gets the hover fill (2026-11-20, T-708, Co): two highlights on one card were useless
+- The focus stays while tasks change, and comes back with Tab (2026-11-20, T-712)
+- No task types (2026-11-06; `hq` and its skills 2026-11-09, T-220): not used
+- A Blocked task's glyph stays its status; no line for blocked by (2026-11-10, T-372)
+- A Blocked task holds what's under it (2026-11-11)
+- A reason is one line, as a title (2026-12-01, T-780)
+- Edit Reason… (2026-11-24, T-760)
+- A held ⇧→ ⇧← does nothing more (2026-11-06)
+- ⇧↑ ⇧↓ step over hidden siblings (2026-11-16, T-479)
+- Escape in a task's window ends an edit before it closes (2026-12-04, T-1150)
+- ⇧⌘B at any level; a task marked done or moved to the backlog with its toggle off leaves at once, ⌘Z brings it back (2026-11-16, T-471)
+- ⇧⌘B in a task's window acts on the selected subtask (2026-11-11)
+- Descriptions shown one task at a time, no toggle for all (2026-11-16, T-538)
+- A double-click puts the editor's caret on the source under it (2026-11-09, T-368)
+- The description editor's accent outline 4 pt around the text (2026-11-16, T-469)
+- The description editor grows to 480 pt, then scrolls (2026-11-10): the row doesn't move
+- A description shows whole blocks up to its 20th line (2026-11-16, T-368): 20 lines since 2026-11-05
+- Links at the end of a card's first line, one family (2026-11-10, T-372)
+- A PR's state as one glyph, CI first (2026-12-02, T-945, Co); orange when it waits for the user's review (T-946)
+- A link HQ hasn't fetched shows its kind's icon, gray (2026-11-11, T-433), its number on a card (2026-11-13, T-449)
+- "+1" opens its menu, as "+N" (2026-12-01, T-888, Co): it opened a PR he couldn't see first
+- Link tooltips wrap at 64 characters (2026-11-11, T-429): a Slack message's first line can run for a paragraph
+- New Task… opens a sheet of its own (2026-11-08, T-332)
+- New Task…'s title lists statuses, projects and tags after `#`; a new top-level task goes first (2026-11-24, T-772, Co)
+- New Task…'s description in the markdown editor (2026-11-16, T-469)
+- A search shows hidden backlog and done tasks; no filters (2026-11-16, T-471)
+- Nothing moves on its own: a status change never moves a card (2026-11-09, T-345)
+- Stories go to the Archive only by hand, Archive All Done… (2026-11-16, T-537)
+- HQ takes ⌃⌘A before the menus (2026-11-16, T-533): AppKit fell to Go › Archive while the item was off
+- One order for the list (2026-11-16)
+- The cards hold still under a drag: a line where it lands, a ring on the card it drops onto (2026-11-10, T-372): the cards parted as the pointer came near, so nothing could be dropped onto one
+- A dragged card lands where it's let go; the drag image is the card alone (2026-11-10)
+- Tasks dropped on a task ask in a menu (2026-11-10, T-391)
+- The rows hold still until AppKit ends a drag (2026-11-09, T-353): a crash
+- A task's chip dropped on a session's card links it (2026-12-05, T-1069)
+
+## 8. The modal
+
+- The modal never wider or taller than the window; a form's fields scroll, its buttons stay (2026-11-17, T-544, T-564).
+- One header bar rule for every header, asked of Co before it changes (2026-11-18, T-540, T-569).
+- Escape is a form's Cancel (2026-11-11).
+- A field with the keyboard ends its own edit on Escape first, HQ taking the key before the field does (2026-12-02, T-912, T-889).
+- Copy copies the item's link when it has one (2026-11-20, T-619, Co).
+- The main button goes gray in a background window, on purpose (2026-12-03, T-1032, Co).
+- Find in the page, in every web page HQ shows (2026-12-01, T-876, Co): as a browser does.
+- The find bar floats at the page's foot (2026-12-02, T-923, Co): as Safari's and Preview's.
+- Every frame searched, the page's first (2026-12-02, T-876): claude.ai draws an artifact in a cross-origin frame.
+- The shown match scrolls to the middle whatever scrolls it; only the last key scrolls; removed marks leave nothing painted (2026-12-03, T-994, Co): on a PR it marked matches and didn't move, and jumped around on the first letters.
+- Mark repaints wait for WebKit's frames, not a clock (2026-12-04, T-1070).
+- A file's window has the same find bar, over the rendered note (2026-12-02, T-922, Co).
+- A page whose web process ends reloads once; a second end in a minute shows the failure (2026-12-03, T-1026).
+- One signed-in web view for PRs, issues and artifacts, differing by site (2026-12-04, T-1077).
+- A PR's page in a web view: no leaving HQ to read or review (2026-11-05).
+- Task window drawn as Things and Linear draw a to-do (2026-11-11, T-422).
+- "Subtask of" with the parent as a link (2026-11-16).
+- Since when a task is in its status, in its window and as its age on Works on lines (2026-12-05, T-1120).
+- A task window's progress line, subtasks as the list's own outline, the new subtask's card, related tasks listed (2026-11-10).
+- What blocks a task in one row (2026-11-24, T-760, Co).
+- Links lists every kind (2026-11-11, T-433).
+- A session window's model pill beside its state; the header keeps only its controls (2026-11-18, T-602).
+- Randomize Face out of the session's menu into its window's header (2026-11-18).
+- A prompt HQ doesn't hold says why, with Focus (2026-12-03, T-985).
+- Works on as `TaskLine`; Started by as `SessionLinkChip` (2026-12-04, T-1148).
+- Its sessions in the session window, as a task's Subtasks (2026-11-11, T-411).
+- A note rendered on a card (2026-11-16, T-470).
+- The note's card 760 pt, with Widen on the card, not in the header (2026-11-16, T-523, Co): 680 read narrow.
+- A note's edit saves on Escape or ⌘Return (2026-11-05), and on leaving it (2026-12-04, T-1150).
+- One Links group in every item window; a web page's links on the line above it; a PR's Link… is the task finder, its menu of open tasks and Link to Session gone from the window (2026-12-04, T-1150).
+- A PR window shows its row's own pill (2026-12-04, T-1066, T-1150).
+- An artifact's Reload arrow turns while it loads (2026-11-06).
+- Next Review in a PR's window, the next of the Reviews list (2026-11-13, T-456); it only moves on (2026-11-18).
+- The Archive as Mail's search over its archive (2026-11-16, T-471).
+- An archived task's window, read only (2026-11-16, T-525).
+- Expanded table or diagram over the sheet (2026-11-16, T-490).
+- Start form: Role, Model, Parent and History pop-ups (2026-11-11, T-408); Model and Effort, Claude Code's own first (2026-11-13, T-446).
+- Start form: a closed top card stays in Parent, off (2026-12-05, T-1066).
+- A form's Cancel goes back to the window it was opened over (2026-12-04, T-1148).
+- Roles modal (2026-11-11, T-415); the role's path under its name (2026-11-13, T-451): above it read wrong; Starts on Model and Effort (2026-11-13, T-446).
+- A role's text saves on leaving its editor (2026-12-04, T-1150).
+- The answer form for questions HQ holds (2026-12-02, T-976).
+- Review, not Submit, as the answer form's last tab (2026-12-03, Co).
+- An option's preview drawn as a note draws it (2026-12-03, Co).
+- Over a form the box's title says only what it asks; under it nothing of the terminal (2026-12-03, Co).
+- A held prompt comes back after HQ restarts; permission buttons as the terminal's (2026-12-03, T-990).
+- Escape steps back one layer in the answer form (2026-12-03, Co).
+- A long answer body scrolls inside the form (2026-12-03).
+- Close Session types /exit after Escape and Control-C; a session waiting on the user gets no keys (2026-11-11, T-443).
+- Keys only to a terminal whose Claude runs that session (2026-12-03, T-979).
+- Close asks first when Claude runs background tasks (2026-12-01, T-830).
+
+## 9. Markdown and Mermaid
+
+- Editor and viewer one look: same fonts and heading sizes (2026-11-09, T-368)
+- Done items secondary, behind the open ones (2026-11-09)
+- Switching to the editor moves no text (2026-11-10)
+- The editor's box grows and the page follows (2026-11-11, T-378)
+- One part, `MarkdownSurface`, for every place that shows or edits markdown (2026-11-16, T-469, Co: "the same display and editing")
+- Mermaid in HQ's look, on the cards' color, edge labels included (2026-11-16, T-469, T-509): as Obsidian does
+- Tables: sized columns, sideways scroll, Expand; a cell never scrolls its table (2026-11-16, T-460, T-490)
+- A note keeps its card and title while editing, `# Title` in Title 1 (2026-11-16, T-470)
+- No inner scroll bar in a window's editor, Widen and Narrow on a note card (2026-11-16, T-523, Co)
+- Task keys and HQ `[[links]]` open in HQ; a typed mark wraps the selection; `[[` and `T-` completion (2026-11-16, T-368)
+- ⌘B, ⌘I and ⌘K are Format's keys only while an editor has the keyboard (2026-11-16, T-513)
+- Every other blank line is a whole line in the editor (2026-11-17, T-550)
+- More spacing: 16 pt between blocks, 6 between items, 2 between lines, no setting (2026-11-17, T-529, Co): 12, 4 and 0 before
+- A form's editor scrolls the caret's line into view (2026-11-24, T-778): a half screen at zoom 1.15 hid the last line under the buttons
+- GitHub references link to GitHub (2026-12-03, T-987)
+- The empty last line counts toward the box's height (2026-12-03, T-1034)
+- No scroll bar until the text outgrows the box (2026-12-04, T-1045): one flashed while a row caught up
+- One grammar for editor and viewer, `MarkdownSyntax` (2026-12-04, T-1075)
+- Only a plain double-click edits; every link HQ draws opens in HQ (2026-12-04, T-1150)
+- Completion opens only on what's typed at the caret (2026-12-05, T-535)
+- Highlights in table cells; a missing vault image looked for again (2026-12-05, T-1068)
+
+## 10. Faces
+
+- Faces are animal heads by default, people in Settings › Appearance › Faces (2026-12-01, T-862, Co): style A of three mockups
+- Every animal reads as itself at every size on every background; the skunk added without moving any session's animal (2026-12-01, T-903, Co)
+- An animal's background a hue apart from its main color, CIELAB ΔE ≥ 24 (2026-12-01, T-903)
+- People and animals share one pen and one set of hats; an animal's main color is its main shape's; the people gallery in any style (2026-12-04, T-1077)
+- People's skin tones in three groups by CIELAB lightness; a new face shares no background, headwear or tone with an open one (2026-11-08, T-293)
+- A face acts on the press (2026-11-05): AppKit takes it, so no row waits out a double-click
+- No badge on the maker's face on a file row (2026-11-11)
+- A team's small faces, 26 pt, carry their state as a badge (2026-11-11, T-409)
+- The toolbar's faces of who waits carry the badge, a ping's a bell (2026-11-20, T-655)
+
+## 11. Waits, pings and reminders
+
+- No list of events: each wait shows on what it's about (2026-12-01, T-893, Co): the plan "Notifications without the center"
+- Looking at a session's terminal reads it (2026-11-20, T-697, Co): focusing its window and selected tab is enough
+- Due reminders stay out of who waits, the Dock badge and the sky (2026-12-02, T-919, Co)
+- The Reminders popover from the toolbar and ⌘J (2026-12-01, T-893, Co): option A of the plan
+- The popover's scroll bar at its right edge (2026-12-02, T-917, Co)
+- No Important: every reminder is alike, each due one with a banner (2026-12-02, T-921, Co)
+- No reminder is ever selected; a double-click edits it in place (2026-12-02, T-918, Co): the editor had a When button, an Important toggle, Cancel and Save
+- New Reminder… as a sheet of its own (2026-11-07); a copied Slack link names it (T-313, T-333)
+- Remind Me… on a task, PR, file or artifact (2026-11-09, T-343)
+- `hq ping` whenever the session waits on the user to act or they asked (2026-11-20, T-705); the session's state, one at a time (2026-12-01, T-893)
+- GitHub adds nothing to the waits; HQ's own news has no row (2026-12-01, T-893)
+- Banners, with their sound, for what waits on the user, HQ in front or not (2026-11-20, T-657, Co)
+- A banner names who or what, its picture on its right (2026-12-02, T-911, Co): a sender's picture on the left needs a communication entitlement HQ's signing can't have
+- A banner click opens its item (2026-11-20, T-690); a held prompt opens on the answer form (T-976)
+
+## 12. Look
+
+- Slate palette, one hue one meaning; the needs-you sky warm, no violet (2026-12-03, T-1005, Co): picked among Stock, three tuned families and three of its own, in the mockup HQ Colors
+- One `Ink.Paint` per color meaning; cards take the recipe's wash and 35% edge; Frosted drops SwiftUI cards' contact shadow (2026-12-04, T-1077): the `…NS` twins and the role aliases went
+- Chips are neutral capsules, color only in their mark (2026-12-04, T-1077, Co)
+- Look's lights each behind a switch with a strength in Settings › Appearance, Co's defaults (2026-11-24, T-642, Co)
+- The sky redraws when its mood, strength or the accent changes (2026-11-24, T-790): the page kept its first mood
+- Done task cards and trays on the page's own color (2026-12-04, T-1085, T-1125, T-1147, Co): they caught the sky's light
+- No size a step off the scale; chip text 6 pt from its ends (2026-12-04, T-1072, Co): 8 cost full cards their chips
+- View › Zoom lays out at once (2026-11-11, T-432)
+- The column centers in the width the scroll view leaves (2026-11-13, T-436)
+- Every icon Phosphor's, bold; status glyphs at a box that makes a 14 pt ring (2026-12-01, T-869, Co)
+- A glyph button takes a click anywhere in its slot (2026-11-16, T-487)
+- The working glyph turns, as GitHub Actions (2026-12-02, T-978, Co)
+- A ring turns while something runs, `SpinningIcon` (2026-12-01, T-870)
+- Every change lands at once, the motion drawn on top (2026-12-04, T-954, Co): it replaced rows that held each change until AppKit's slide landed (T-503, T-534)
+- A move by keys and a drop land without motion (2026-11-16, T-514)
+- A row view AppKit no longer tracks goes at the next layout (2026-12-02, T-960): a row moved half off the window left its old view below the outline
+- A card's fold chevron is its own button; a card drags from anywhere, no grip (2026-11-10)
+- The pointer as macOS does: the hand only over links in text (2026-11-18, T-601, Co)
+- A hover plate on every small control (2026-11-20, T-637, Co): option A of the mockups
+- A task card has no fill under the pointer: only the control lights (2026-11-20, Co)
+- Tooltips while HQ is behind (2026-12-03, T-1030, Co): a failed PR's checks showed nothing from another app
+- A test copy behind shows no tooltips, lets clicks through, draws over no app (2026-12-04, T-1109)
+- Every UI run checks each window has HQ's window settings (2026-12-04, T-1077)
+
+## 13. Commands and keys
+
+- Quick Open typed: a Top Hit, then three of each kind, ranked in tiers (2026-12-02, T-966, Co): Co's pick from the windows proposals
+- ⌘Return in Quick Open's field taken as a key equivalent (2026-12-02): AppKit's text view made it a newline
+- Quick Open's last row searches the Archive; archived tasks aren't listed (2026-11-16, T-471); its footer names no ⌘Return action (2026-12-05, T-1069)
+- Format's items and their keys on only in a markdown editor (2026-11-16, T-513)
+- View's zoom items zoom an expanded diagram (2026-11-16, T-490)
+- Show/Hide Backlog and Done in View, as the Tasks header's toggles (2026-11-16)
+- Session's Model, Effort and Role on while a running session waits (2026-11-20, T-694)
+- Session's moves: Move Up, Move Down, Indent, Outdent (2026-11-11, T-437); Move Right and Left on columns (T-440)
+- Task's menu acts on every selected row (2026-11-20, T-568)
+- A task window's keys act on its selected subtask (2026-11-11)
+- Tooltips show sooner than AppKit's second (2026-11-10)
+
+## 14. Words
+
+- Backlog is a status (2026-11-16, T-471)
+- Asks, Permission and Plan ready as a state capsule's words, the sentence in its tooltip (T-964)
+- Update, Read and Later as a notification's words went with the notification center; Done and Later are a reminder's (T-893)
+
+## 15. Setup, health, Settings
+
+- One rule judges the plugin, Ghostty, the vault and GitHub in the setup sheet and Settings alike (2026-12-04, T-1150)
+- Open at login on from the first launch, the switch reading back what macOS has; leaving a project's name field renames it (2026-12-05, T-1067)
+- Appearance › Faces: Animals or People (2026-12-01, T-862)
+- Appearance › Sections orders the page (2026-12-02, T-924)
+- Appearance › Sky, the lights and the cards' looks, each with its strength (2026-11-24, T-642)
+- Settings › Projects, as Internet Accounts (2026-12-01, T-863)
+- Deleting a project counts the reminders that name it (2026-12-02, T-926)
+- Settings › Claude: Installed only at the app's version, else Update (2026-12-02, T-931)
+
+## 16. Parts, gallery, sample data
+
+- `PickList`, one search-and-pick part for Link…, Blocked By…, After… and Link to Task… (2026-12-04, T-1148)
+
+## 17. Review
+
+- Snapshots draw 756 pt in light only (2026-12-03, T-1037, Co): dark has no layout of its own
+- No VoiceOver code (2026-12-04, T-1081, Co): its two users don't use it
+
+## 18. Interactions
+
+- Context menus: one builder per kind, four groups in order, asked of Co before they change (2026-11-18, T-540)
+- Open in Obsidian on a task's menu (2026-11-20, T-617, Co): as a file's
+- Start Review Session… and Dismiss on a review's link chip (2026-11-25, T-818)
+- Status ▸, Project ▸ and Color ▸ one part each; `PickList`; the plain avatar offers Start Session…; a closed session's row opens on a double-click (2026-12-04, T-1148)
+- A row in a session's Made and linked has the link chip's menu; an archived subtask's menu names its story; its window closes as it was when deleted (2026-12-04, T-1150)
+- Delete goes through the Trash, or not at all (2026-11-25, T-805); a note the Trash refuses for permission is written again as HQ's own and tried once more (v19.2): macOS lets HQ move out only the notes it wrote in Obsidian's iCloud container
+- A control inside a row is its own: its clicks never count toward the row's double-click (2026-11-18, T-572); the same in rendered markdown (2026-11-20, T-573)
+- Nothing appears under the pointer on a task card (2026-11-10)
+- ⌘-click and ⇧-click on task cards (2026-11-20, T-568)
+- Tables in rendered markdown scroll sideways, expand and sort (2026-11-16, T-490)
+- Widen or Narrow a note's card (2026-11-16, T-523)
+- Images in rendered markdown expand as a diagram (2026-11-16, T-368)
+- A card's fold chevron and a story's filter button (2026-11-12)
+- A face focuses its terminal even when HQ holds the prompt; the state capsule opens the answer form (2026-12-03, T-996, Co)
+- A team's toggle on its card; sessions dropped between cards land there (2026-11-11); each toggle click acts at once (T-441)
+- PR stacks fold behind their base; foot lines show drafts, waiting on others, dismissed and archived (2026-12-02, T-961)
+- The answer form's options take 1–9, ↑ ↓ and Space (2026-12-02, T-976)
+- In the answer form, Escape steps back and closes on the first question; typed text adds to a multi-select's ticks; Escape in a field leaves it (2026-12-03, Co)
+- An option picked again keeps Type something's text aside (2026-12-04, T-1074): it took the text back as the choice
+- A role's row in Roles (2026-11-11)
+- No reminder is ever selected, a double-click edits it in place (2026-12-02, T-918)
+- Tasks' Backlog and Done toggles (2026-11-16, T-471); the Archive button a menu (2026-11-17, T-537)
+- A team's closed sessions fold under its top session in Closed Sessions (2026-11-24, T-770)
+- A banner click opens its item (2026-11-20, T-690)
+- A face in who waits focuses its terminal and reads its pings (2026-11-20, T-655)
 
 ## 19. Gone
 
@@ -109,7 +516,7 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | The PR window's Link menu: Link to Task ▸, every open task in one unsearchable menu, and Link to Session ▸ | T-1150 (2026-12-04, plan answer 8) | Link… opens the searchable task finder, as in every item window; Link to Session ▸ is in the PR's ⋯ and right-click menu |
 | A task this session isn't on refused (exit code 5) unless `--not-mine`, and a reminder it didn't set the same; the flag is accepted and dropped for one release (v22), then refused as unknown | T-1169 (2026-12-05, Co: 22 refusals in 11 sessions came from Leaders changing their Workers' tasks) | any session changes any task or reminder: one it isn't on runs, with a note naming who works on it and what to do |
 
-**Retired names**: words the docs, the skills and `hq help` no longer use, each with what took its place. `tools/docs-lint.sh` reads this table and fails on any of them outside this section.
+**Retired names**: words the docs, the skills and `hq help` no longer use, each with what took its place. `tools/docs-lint.sh` reads this table and fails on any of them outside this file.
 
 | Name | Now |
 |---|---|
