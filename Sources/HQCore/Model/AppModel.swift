@@ -259,7 +259,7 @@ final class AppModel {
 
     /// "4 minutes ago", against the model's clock, which snapshots hold on the seed's.
     func ago(_ date: Date) -> String {
-        date.formatted(Date.AnchoredRelativeFormatStyle(anchor: now, presentation: .named))
+        now.formatted(Date.AnchoredRelativeFormatStyle(anchor: date, presentation: .named))
     }
 
     /// No App Nap while a session works or compacts, idle system sleep still allowed; let go once none does (T-1033).

@@ -15,6 +15,10 @@ extension SelfTest {
               && pr.map { model.shortTitle(of: .github($0.url)) == "#\($0.number)" } ?? true
               && long.map { model.shortTitle(of: .file($0.id)).hasSuffix("…") && model.shortTitle(of: .file($0.id)).count <= AppModel.shortTitleLength + 1 } ?? true,
               "\(model.shortTitle(of: .task(task.id))) \(pr.map { model.shortTitle(of: .github($0.url)) } ?? "-") \(long.map { model.shortTitle(of: .file($0.id)) } ?? "-")")
+        let past = model.now.addingTimeInterval(-20 * 60), said = RelativeDateTimeFormatter()
+        said.dateTimeStyle = .named
+        check("a time 20 minutes before the model's clock reads as past (T-1167)",
+              model.ago(past) == said.localizedString(for: past, relativeTo: model.now), "\(model.ago(past))")
         model.setProject(task.id, "Machine Identities")
         model.setTitle(task.id, "Rotate keys #doing #machine-identities #infra")
         let renamed = model.task(task.id)
