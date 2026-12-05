@@ -48,7 +48,7 @@ enum UITest {
         UIGroup("linksOnSelectedCards", linksOnSelectedCards), UIGroup("plusOnePicks", plusOnePicks), UIGroup("longDescriptionScroll", longDescriptionScroll),
         UIGroup("prChipMarks", prChipMarks), UIGroup("tipsWhileBehind", tipsWhileBehind), UIGroup("markdownEditing", markdownEditing), UIGroup("markdownWide", markdownWide),
         // The page and its cards.
-        UIGroup("pageSelection", steps(pageSelection, singleSessionFace)), UIGroup("sectionOrder", sectionOrder), UIGroup("prFaces", prFaces),
+        UIGroup("pageSelection", steps(pageSelection, singleSessionFace)), UIGroup("sectionOrder", steps(sectionOrder, settingsProjects)), UIGroup("prFaces", prFaces),
         UIGroup("waitingFaces", waitingFaces), UIGroup("stackPastFive", stackPastFive), UIGroup("waitingFoldLine", waitingFoldLine), UIGroup("narrowRows", narrowRows),
         UIGroup("wideDateColumns", wideDateColumns), UIGroup("keysPastFive", keysPastFive), UIGroup("capsAtTwenty", capsAtTwenty), UIGroup("prPageStays", prPageStays),
         UIGroup("zoomSteps", zoomSteps), UIGroup("linkRows", linkRows), UIGroup("pinnedHeaders", pinnedHeaders),

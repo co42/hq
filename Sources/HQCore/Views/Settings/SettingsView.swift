@@ -91,14 +91,13 @@ struct GeneralSettings: View {
             Toggle("Open HQ at login", isOn: Binding(get: { login?.isOn ?? false }, set: { login = model.world.loginItem($0) }))
                 .controlSize(.mini)
         } footer: {
-            switch login {
-            case .needsApproval:
+            if let login, let note = login.note {
                 HStack(spacing: Space.xs) {
-                    Text("macOS waits for your yes in Login Items.").foregroundStyle(.secondary)
-                    Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }.controlSize(.small)
+                    Text(note).foregroundStyle(login == .needsApproval ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.attention.text))
+                    if login == .needsApproval {
+                        Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }.controlSize(.small)
+                    }
                 }
-            case .refused(let why): Text("macOS refused: \(why)").foregroundStyle(Ink.attention.text)
-            default: EmptyView()
             }
         }
         .onAppear { login = model.world.loginItem(nil) }

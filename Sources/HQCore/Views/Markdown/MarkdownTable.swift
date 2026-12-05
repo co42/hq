@@ -79,7 +79,7 @@ nonisolated final class MarkdownTableLayout: @unchecked Sendable {
 
     func columnX(_ column: Int) -> CGFloat { widths.prefix(column).reduce(0, +) + style.columnGap * CGFloat(column) }
 
-    /// A cell's text with the viewer's fonts: bold, italic, code, struck through and links as SwiftUI draws them. True when
+    /// A cell's text with the viewer's fonts: bold, italic, code, struck through, highlights and links as SwiftUI draws them. True when
     /// it holds code, whose line is taller.
     private static func cell(_ text: AttributedString, header: Bool, style: Style) -> (NSMutableAttributedString, Bool) {
         let out = NSMutableAttributedString()
@@ -94,6 +94,7 @@ nonisolated final class MarkdownTableLayout: @unchecked Sendable {
             if traits != font.fontDescriptor.symbolicTraits { font = NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: font.pointSize) ?? font }
             var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: style.color]
             if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+            if run.backgroundColor != nil { attributes[.backgroundColor] = style.highlight }
             if let link = run.link {
                 attributes[.link] = link
                 attributes[.foregroundColor] = style.link

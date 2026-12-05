@@ -197,6 +197,15 @@ enum LoginItem: Equatable {
 
     /// The switch shows on while macOS has it or waits for the user's yes.
     var isOn: Bool { self == .on || self == .needsApproval }
+
+    /// What Settings › General says under the switch.
+    var note: String? {
+        switch self {
+        case .needsApproval: "macOS waits for your yes in Login Items."
+        case .refused(let why): "macOS refused: \(why)"
+        case .on, .off: nil
+        }
+    }
 }
 
 /// What HQ asks the user in an alert.
