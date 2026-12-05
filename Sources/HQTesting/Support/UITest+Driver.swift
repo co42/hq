@@ -236,6 +236,33 @@ extension Driver {
                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)
     }
 
+    /// A press handed straight to an outline, as a background click reaches a table, once the point lands on `target`
+    /// there: else it fails by name and presses nothing, since a press on a card's control can open a real menu.
+    @discardableResult
+    func press(_ outline: TaskOutlineView, at point: NSPoint?, on target: TaskOutlineView.Press.Kind, right: Bool = false,
+               clicks: Int = 1, line: Int = #line, file: String = #fileID) -> Bool {
+        let lands = point.map { outline.press(at: $0).kind.rawValue } ?? "no point"
+        guard let point, lands == target.rawValue,
+              let event = right ? mouseEvent(.rightMouseDown, at: point) : mouseDown(point, clicks: clicks) else {
+            UITest.record("a press at \(file):\(line) lands on the card's \(target.rawValue)", false, "it lands on \(lands)")
+            return false
+        }
+        if right { outline.rightMouseDown(with: event) } else { outline.mouseDown(with: event) }
+        return true
+    }
+
+    /// A point on a task's card where a press goes to the row, which selects and drags: off its controls, face, blockers
+    /// and links, on its middle line from three quarters of its width.
+    func rowPoint(_ id: Int, in outline: TaskOutlineView) -> NSPoint? {
+        let row = row(id, in: outline)
+        guard row >= 0, let card = outline.cardFrame(ofRow: row) else { return nil }
+        for x in stride(from: card.minX + card.width * 0.75, to: card.minX, by: -Space.xs) {
+            let point = outline.convert(NSPoint(x: x, y: card.midY), to: nil)
+            if outline.press(at: point).kind == .row { return point }
+        }
+        return nil
+    }
+
     /// The left of a task's shown description, in window coordinates.
     func descriptionPoint(_ id: Int) -> NSPoint? {
         guard let outline = find(TaskOutlineView.self), let coordinator = outline.coordinator else { return nil }

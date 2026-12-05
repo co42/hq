@@ -81,11 +81,8 @@ extension UITest {
         TestRun.keyWindow = false
         coordinator.keyboardChanged()
         // A click on a blocking task's chip selects that task.
-        if let point = ui.taskCell(third.id)?.blockers.windowPoint(of: first.id), let click = ui.mouseDown(point, clicks: 1) {
-            outline.mouseDown(with: click)
+        if ui.press(outline, at: ui.taskCell(third.id)?.blockers.windowPoint(of: first.id), on: .blockers) {
             await check("a click on a blocking task's chip selects it", model.selectedTasks == [first.id], "\(model.selectedTasks)")
-        } else {
-            fail("a click on a blocking task's chip selects it", "no chip")
         }
         // Keys: B asks for a reason, Return blocks; B again unblocks.
         coordinator.select([first.id])
