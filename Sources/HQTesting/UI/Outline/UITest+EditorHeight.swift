@@ -21,7 +21,7 @@ extension UITest {
         // view on pixels, a fraction of a point off its box.
         var wrong: [String] = []
         for zoom in [1, 1.15] as [CGFloat] {
-            model.zoom = zoom
+            model.settings.zoom = zoom
             await ui.settle(0.3)
             for nudge in [0.1, 0.3] as [CGFloat] {
                 if let editor = await editRow(model, ui, longer.id, at: .zero, nudge: nudge), let box = editor.enclosingScrollView {
@@ -42,7 +42,7 @@ extension UITest {
         await check("a task's row: a longer description opens whole in its editor, at 100% and 115% (T-1034)", wrong.isEmpty, wrong.joined(separator: "; "))
 
         // Its last three lines deleted: the box goes down by their height, still holding the whole text.
-        model.zoom = 1.15
+        model.settings.zoom = 1.15
         await ui.settle(0.3)
         if let editor = await editRow(model, ui, longer.id), let box = editor.enclosingScrollView, let layout = editor.layoutManager,
            let container = editor.textContainer {

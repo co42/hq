@@ -27,18 +27,18 @@ extension Snapshot {
             // A review dismissed, under All: "Dismissed" in its own group, no orange (T-693, T-1039), each fold saying Hide;
             // the image-sync stack open and the drafts shown (T-961).
             Page(name: "cockpit-dismissed") { model in
-                model.prFilter = .all
+                model.settings.prFilter = .all
                 model.openStacks = ["https://github.com/acme/image-sync/pull/80"]
                 model.expandedCards = [.drafts, .dismissed]
                 if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
             },
             // The Projects filter on (T-863): Registry and CDN hidden, the count shown beside the glyph, on its own glass (T-927).
-            Page(name: "cockpit-projects") { $0.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")]) },
+            Page(name: "cockpit-projects") { $0.settings.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")]) },
             // One project shown: its name beside the glyph (T-927).
-            Page(name: "cockpit-project-one") { $0.projectFilter = .only([AppModel.projectKey("HQ")]) },
+            Page(name: "cockpit-project-one") { $0.settings.projectFilter = .only([AppModel.projectKey("HQ")]) },
             // The Projects popover (T-910): Registry and CDN unchecked, what waits there on their lines.
             Page(name: "cockpit-projects-open", capture: .popover) { model in
-                model.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")])
+                model.settings.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")])
                 model.projectsOpen = true
             },
             // The Reminders popover past its height: the list scrolls, its bar at the popover's right edge (T-917).
@@ -82,14 +82,14 @@ extension Snapshot {
             Page(name: "cockpit-zoom", zoom: 1.3),
             // Tasks with the Backlog toggle on: backlog tasks where they sit, flat, the dashed glyph (T-471).
             Page(name: "cockpit-backlog") { model in
-                model.showBacklog = true
+                model.settings.showBacklog = true
                 await ready()
                 scroll(to: 1)
                 select(task: 36)
             },
             // Tasks with the Done toggle on: done tasks where they sit.
             Page(name: "cockpit-done") { model in
-                model.showDone = true
+                model.settings.showDone = true
                 await ready()
                 scroll(to: 1)
             },
@@ -112,7 +112,7 @@ extension Snapshot {
                 await ready()
                 scroll(to: 0.45)
             },
-            Page(name: "cockpit-folded") { $0.folded = [.pullRequests, .files] },
+            Page(name: "cockpit-folded") { $0.settings.folded = [.pullRequests, .files] },
             Page(name: "cockpit-nested") { model in
                 // A block inside a story, with a block of its own: every tray's edges (T-445).
                 if let inner = model.addSubtask(to: 51, title: "Token exchange in the init container") {
@@ -368,7 +368,7 @@ extension Snapshot {
                 await ready()
                 await find(model, "retry")
             },
-            Page(name: "modal-file-full", capture: .sheet) { model in model.wideNotes = true; model.showBlockControls = true; if let file = model.files.first { model.open(.file(file.id)) } },
+            Page(name: "modal-file-full", capture: .sheet) { model in model.settings.wideNotes = true; model.showBlockControls = true; if let file = model.files.first { model.open(.file(file.id)) } },
             // T-490: a wide table in place, cut and fading, Expand in its corner as under the pointer.
             Page(name: "modal-file-wide", capture: .sheet) { model in
                 if let file = model.addFile(title: "Errors by region, last 14 days", body: "One row per region, bucket and day.\n\n" + wideTable) {

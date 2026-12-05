@@ -92,7 +92,7 @@ extension AgentCommands {
         }
         // Hidden means hidden (T-863): the session learns the user won't see it, so it can say so in its chat.
         let key = model.projectLookup.notice(row)
-        if !model.projectFilter.shows(key) {
+        if !model.settings.projectFilter.shows(key) {
             AgentRouter.warn("\(model.projectName(ofKey: key)) is hidden in HQ's Projects menu: the user sees this once they show it")
         }
         return .notice(model.noticeJSON(row))

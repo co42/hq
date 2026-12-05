@@ -85,10 +85,10 @@ extension UITest {
     /// capsule, whose time goes first (T-964).
     private static func cardNamesWhole(_ model: AppModel, _ ui: Driver) async {
         let frame = ui.window.frame
-        defer { ui.window.setFrame(frame, display: true); model.zoom = 1 }
+        defer { ui.window.setFrame(frame, display: true); model.settings.zoom = 1 }
         ui.window.setContentSize(NSSize(width: 756, height: 640)) // grid: ok a half-laptop window
         for zoom in [1, 1.15] as [CGFloat] {
-            model.zoom = zoom
+            model.settings.zoom = zoom
             await ui.settle(0.3)
             /// The names cut: what they need and the room their line leaves them before the capsule.
             func cut() -> [String] {

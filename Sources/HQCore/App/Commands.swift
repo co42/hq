@@ -41,7 +41,7 @@ struct HQCommands: Commands {
 
         CommandGroup(replacing: .help) {
             Button("Keyboard Shortcuts") {
-                model.settingsTab = .keys
+                model.settings.settingsTab = .keys
                 openSettings()
             }
         }
@@ -102,23 +102,23 @@ struct HQCommands: Commands {
         }
 
         CommandGroup(before: .toolbar) {
-            Button(menu.showBacklog ? "Hide Backlog" : "Show Backlog") { model.showBacklog.toggle() }
+            Button(menu.showBacklog ? "Hide Backlog" : "Show Backlog") { model.settings.showBacklog.toggle() }
                 .keyboardShortcut("b", modifiers: [.command, .control])
-            Button(menu.showDone ? "Hide Done" : "Show Done") { model.showDone.toggle() }
+            Button(menu.showDone ? "Hide Done" : "Show Done") { model.settings.showDone.toggle() }
             Divider()
             ForEach(menu.sectionOrder, id: \.self) { section in
                 Button(menu.folded.contains(section) ? "Show \(section.title)" : "Hide \(section.title)") {
-                    model.folded.formSymmetricDifference([section])
+                    model.settings.folded.formSymmetricDifference([section])
                 }
             }
             Divider()
             Button("Refresh Pull Requests") { model.refreshGitHub() }
                 .disabled(!menu.github)
-            Picker("Pull Requests", selection: Binding(get: { menu.prFilter }, set: { model.prFilter = $0 })) {
+            Picker("Pull Requests", selection: Binding(get: { menu.prFilter }, set: { model.settings.prFilter = $0 })) {
                 ForEach(PRFilter.allCases) { Text($0.title).tag($0) }
             }
-            Toggle("Show Drafts", isOn: Binding(get: { menu.reviewDrafts }, set: { model.reviewDrafts = $0 }))
-            Toggle("Pinned Files and Artifacts Only", isOn: Binding(get: { menu.pinnedOnly }, set: { model.pinnedOnly = $0 }))
+            Toggle("Show Drafts", isOn: Binding(get: { menu.reviewDrafts }, set: { model.settings.reviewDrafts = $0 }))
+            Toggle("Pinned Files and Artifacts Only", isOn: Binding(get: { menu.pinnedOnly }, set: { model.settings.pinnedOnly = $0 }))
             Menu("Projects") {
                 ProjectsMenuItems(model: model, rows: menu.projectRows, filtering: menu.projectsFiltered)
             }
@@ -133,7 +133,7 @@ struct HQCommands: Commands {
             Button("Zoom to Fit") { model.diagramZoom.fit() }
                 .keyboardShortcut("9")
                 .disabled(!menu.diagram)
-            Button("Actual Size") { if menu.diagram { model.diagramZoom.set(1) } else { model.zoom = 1 } }
+            Button("Actual Size") { if menu.diagram { model.diagramZoom.set(1) } else { model.settings.zoom = 1 } }
                 .disabled(!menu.diagram && menu.zoom == 1)
             Divider()
             Button("Reload Page") { model.artifactReloads += 1 }

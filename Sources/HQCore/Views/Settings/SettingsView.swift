@@ -41,10 +41,10 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         // Sizes read `Zoom.factor`, which SwiftUI doesn't observe: each zoom step makes Settings again (T-448).
-        let zoom = model.zoom
-        TabView(selection: $model.settingsTab) {
+        let zoom = model.settings.zoom
+        TabView(selection: $settings.settingsTab) {
             ForEach(SettingsTab.allCases) { tab in
                 page(tab)
                     .tabItem { Label(tab.title, icon: tab.icon, size: Metric.iconToolbar) }
@@ -131,9 +131,9 @@ struct AppearanceSettings: View {
                 .foregroundStyle(.secondary)
         }
         Section {
-            ForEach(model.sectionOrder, id: \.self) { SectionOrderRow(section: $0) }
-            Button("Reset to Default") { model.sectionOrder = PageSection.allCases }
-                .disabled(model.sectionOrder == PageSection.allCases)
+            ForEach(model.settings.sectionOrder, id: \.self) { SectionOrderRow(section: $0) }
+            Button("Reset to Default") { model.settings.sectionOrder = PageSection.allCases }
+                .disabled(model.settings.sectionOrder == PageSection.allCases)
         } header: {
             Text("Sections")
         } footer: {
@@ -293,8 +293,8 @@ struct GitHubSettings: View {
                 .foregroundStyle(.secondary)
         }
         Section {
-            @Bindable var model = model
-            Picker("Look back", selection: $model.githubLookback) {
+            @Bindable var settings = model.settings
+            Picker("Look back", selection: $settings.githubLookback) {
                 ForEach(AppModel.lookbackChoices, id: \.self) { Text("\($0) days").tag($0) }
             }
             .uiTestAnchor("github-lookback")

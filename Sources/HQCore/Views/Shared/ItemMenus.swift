@@ -207,9 +207,9 @@ struct TaskMenu: View {
             Menu("Show") {
                 choice("Description", model.descriptionShownInOutline(id)) { model.toggleDescription(id) }
                 if hasSubtasks {
-                    let shown = model.fold[id] != .hidden
+                    let shown = model.settings.fold[id] != .hidden
                     choice("Subtasks", shown) { model.foldTasks([id], shown ? .hidden : .all) }
-                    if top { choice("Only Blocked and Doing", model.storyFilter.contains(id)) { model.filterStory(id) } }
+                    if top { choice("Only Blocked and Doing", model.settings.storyFilter.contains(id)) { model.filterStory(id) } }
                 }
             }
         }
@@ -243,7 +243,7 @@ struct TaskMenu: View {
             choice("Descriptions", ids.allSatisfy(model.descriptionShownInOutline)) { model.toggleDescriptions(ids) }
             let parents = ids.filter { !model.taskTree.children(of: $0).isEmpty }
             if !parents.isEmpty {
-                let shown = parents.allSatisfy { model.fold[$0] != .hidden }
+                let shown = parents.allSatisfy { model.settings.fold[$0] != .hidden }
                 choice("Subtasks", shown) { model.foldTasks(parents, shown ? .hidden : .all) }
             }
         }

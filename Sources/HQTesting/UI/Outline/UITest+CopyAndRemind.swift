@@ -9,7 +9,7 @@ extension UITest {
     static func copyAndRemind(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let coordinator = outline.coordinator,
               let (collection, _) = ui.grid else { return fail("the outline and the grid are on the page") }
-        model.folded = []
+        model.settings.folded = []
         model.search = ""
         guard let carried = model.addTask(status: .todo, title: "Carry me"),
               let target = model.addTask(status: .todo, title: "Link it here") else { return fail("tasks to drag") }

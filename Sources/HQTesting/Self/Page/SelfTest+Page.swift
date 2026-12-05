@@ -48,9 +48,9 @@ extension SelfTest {
         model.search = ""
         let cards: [RowCard] = [.review, .fix, .merge, .waitingReview, .waiting, .files, .artifacts]
         // Waiting on others shown, as All shows it (T-961).
-        let filter = model.prFilter
-        model.prFilter = .all
-        defer { model.prFilter = filter }
+        let filter = model.settings.prFilter
+        model.settings.prFilter = .all
+        defer { model.settings.prFilter = filter }
         let folded = cards.map { model.shown(model.cardRoutes($0), in: $0).count }
         model.expandedCards = Set(cards)
         let open = cards.map { model.shown(model.cardRoutes($0), in: $0).count }
@@ -132,19 +132,19 @@ extension SelfTest {
     private static func sectionOrderChecks(_ model: AppModel) {
         check("a saved order is made whole: unknown names dropped, a repeat once, a missing section at its default place",
               PageSection.ordered(["tasks", "nope", "tasks", "sessions"]) == [.tasks, .sessions, .pullRequests, .files] && PageSection.ordered(nil) == PageSection.allCases)
-        let folded = model.folded
-        defer { model.sectionOrder = PageSection.allCases; model.folded = folded; model.selectSection(nil); model.sectionFocus = nil }
-        model.folded = []
+        let folded = model.settings.folded
+        defer { model.settings.sectionOrder = PageSection.allCases; model.settings.folded = folded; model.selectSection(nil); model.sectionFocus = nil }
+        model.settings.folded = []
         model.dropSection(.files, onto: .sessions)
-        check("a section dragged first leads the order, and it's remembered", model.sectionOrder == [.files, .sessions, .pullRequests, .tasks]
-              && Prefs.defaults.array(forKey: Prefs.sectionOrder.name) as? [String] == ["files", "sessions", "pullRequests", "tasks"], "\(model.sectionOrder)")
+        check("a section dragged first leads the order, and it's remembered", model.settings.sectionOrder == [.files, .sessions, .pullRequests, .tasks]
+              && Prefs.settings.value?.sectionOrder == [.files, .sessions, .pullRequests, .tasks], "\(model.settings.sectionOrder)")
         check("Tab follows the order, round the page", model.moveSection(from: .tasks, by: 1) == .files && model.moveSection(from: .files, by: -1) == .tasks,
               "\(String(describing: model.moveSection(from: .tasks, by: 1)))")
-        model.sectionOrder = PageSection.allCases
+        model.settings.sectionOrder = PageSection.allCases
         model.dropSection(.sessions, onto: .tasks)
-        check("dropped onto a section further down, it takes that one's place", model.sectionOrder == [.pullRequests, .tasks, .sessions, .files], "\(model.sectionOrder)")
+        check("dropped onto a section further down, it takes that one's place", model.settings.sectionOrder == [.pullRequests, .tasks, .sessions, .files], "\(model.settings.sectionOrder)")
         check("dropped onto itself, nothing moves", !model.dropSection(.tasks, onto: .tasks))
-        model.sectionOrder = PageSection.allCases
-        check("Reset to Default brings the default order back", Prefs.defaults.array(forKey: Prefs.sectionOrder.name) as? [String] == PageSection.allCases.map(\.rawValue))
+        model.settings.sectionOrder = PageSection.allCases
+        check("Reset to Default brings the default order back", Prefs.settings.value?.sectionOrder == PageSection.allCases)
     }
 }

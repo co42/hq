@@ -48,7 +48,7 @@ extension AppModel {
     /// section left keeps its selection aside, unselected, for when Tab comes back.
     @discardableResult
     func moveSection(from section: PageSection, by offset: Int) -> PageSection? {
-        let all = sectionOrder
+        let all = settings.sectionOrder
         guard var index = all.firstIndex(of: section) else { return nil }
         for _ in all.indices {
             index = (index + offset + all.count) % all.count
@@ -71,10 +71,10 @@ extension AppModel {
     /// A section dragged onto another in Settings › Appearance › Sections (T-924): it takes that one's place.
     @discardableResult
     func dropSection(_ dragged: PageSection, onto target: PageSection) -> Bool {
-        guard dragged != target, let place = sectionOrder.firstIndex(of: target) else { return false }
-        var order = sectionOrder.filter { $0 != dragged }
+        guard dragged != target, let place = settings.sectionOrder.firstIndex(of: target) else { return false }
+        var order = settings.sectionOrder.filter { $0 != dragged }
         order.insert(dragged, at: place)
-        sectionOrder = order
+        settings.sectionOrder = order
         return true
     }
 
@@ -103,7 +103,7 @@ extension AppModel {
     }
 
     func hasRows(_ section: PageSection) -> Bool {
-        if section != .tasks && folded.contains(section) { return false }
+        if section != .tasks && settings.folded.contains(section) { return false }
         return switch section {
         case .pullRequests, .files: !sectionRoutes(section).isEmpty
         case .sessions: !filteredGrid.isEmpty

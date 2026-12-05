@@ -16,7 +16,7 @@ struct LabelColorMenu: View {
         if kind == .project {
             Button("Edit Project…") {
                 model.projectEditing = name
-                model.settingsTab = .projects
+                model.settings.settingsTab = .projects
                 openSettings()
             }
         }

@@ -215,9 +215,9 @@ extension SelfTest {
 
     /// T-392, T-462: a review with something about it in Later leaves the Reviews list until it comes back; a reminder done before its time doesn't.
     private static func remindedReviewChecks(_ model: AppModel) {
-        let filter = model.prFilter
-        model.prFilter = .all
-        defer { model.prFilter = filter }
+        let filter = model.settings.prFilter
+        model.settings.prFilter = .all
+        defer { model.settings.prFilter = filter }
         guard let review = model.waitingReviews.first(where: { !model.inLater.contains($0.url) }) else {
             return check("the seed has a review that waits, with no reminder on it", false)
         }
@@ -250,9 +250,9 @@ extension SelfTest {
             snapshot.items.append(copy)
         }
         model.github = snapshot
-        let filter = model.prFilter
-        defer { model.prFilter = filter }
-        model.prFilter = .active
+        let filter = model.settings.prFilter
+        defer { model.settings.prFilter = filter }
+        model.settings.prFilter = .active
         let waiting = model.reviewRequests.filter(model.waitsForReview)
         guard waiting.count >= 3 else { return check("three reviews that wait", false, "\(waiting.count)") }
         model.open(.archive)
@@ -282,7 +282,7 @@ extension SelfTest {
     /// T-457: a draft that asks for the user's review leaves Reviews and Needs You until Show Drafts.
     private static func draftReviewChecks(_ model: AppModel) {
         let saved = model.github
-        defer { model.github = saved; model.reviewDrafts = false }
+        defer { model.github = saved; model.settings.reviewDrafts = false }
         guard var snapshot = saved, let index = snapshot.items.firstIndex(where: { item in model.waitingReviews.contains { $0.url == item.url } }) else {
             return check("the seed has a review that waits", false)
         }
@@ -293,7 +293,7 @@ extension SelfTest {
             (model.allReviewRequests.contains { $0.url == url }, model.waitingReviews.contains { $0.url == url })
         }
         check("a draft that asks for your review leaves Reviews and Needs You by default (T-457)", shown() == (false, false), "\(shown())")
-        model.reviewDrafts = true
+        model.settings.reviewDrafts = true
         check("Show Drafts brings it back to both", shown() == (true, true), "\(shown())")
     }
 

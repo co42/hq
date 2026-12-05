@@ -35,7 +35,7 @@ extension AppModel {
     @discardableResult
     func addTask(after id: Int, title: String = "") -> TaskItem? {
         let tree = taskTree
-        let open = !tree.children(of: id).isEmpty && fold[id] != .hidden
+        let open = !tree.children(of: id).isEmpty && settings.fold[id] != .hidden
         guard let (placement, renumber) = tree.placeNew(after: id, asFirstChild: open) else { return nil }
         if open { showSubtasks(id) } else if let parent = tree.parent(of: id) { showSubtasks(parent) }
         return addTask(title: title, placement: placement, project: project(ofTask: id), renumber: renumber)
@@ -93,7 +93,7 @@ extension AppModel {
     /// A task New Task… added: Tasks unfolds and its row is selected, so the user sees where it went; a backlog task while
     /// the backlog is hidden only rolls the Backlog toggle's count.
     func show(newTask id: Int) {
-        folded.remove(.tasks)
+        settings.folded.remove(.tasks)
         if task(id).map({ !taskShow.hides($0.status, openBelow: false) }) ?? false { outlineFocus = .row(id) }
     }
 }

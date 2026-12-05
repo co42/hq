@@ -57,7 +57,7 @@ extension UITest {
         for before in sections where before != .tasks {
             let others = [PageSection.files, .pullRequests, .sessions].filter { $0 != before }
             for order in [others + [before, .tasks], [others[0], before, .tasks, others[1]]] {
-                model.sectionOrder = order
+                model.settings.sectionOrder = order
                 outline.deselectAll(nil)
                 model.selectSection(nil)
                 model.focusedTask = nil
@@ -70,7 +70,7 @@ extension UITest {
                       rows() && model.selectedTasks.count == 1 && model.selectedSection == .tasks, state())
             }
         }
-        model.sectionOrder = PageSection.allCases
+        model.settings.sectionOrder = PageSection.allCases
         coordinator.select([new])
         await ui.settle(0.3)
         if let page, let scrolled { page.scroll(to: scrolled) }

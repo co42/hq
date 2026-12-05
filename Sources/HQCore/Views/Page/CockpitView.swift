@@ -23,7 +23,7 @@ struct CockpitView: View {
         let _ = PerfCount.count("window body")
         @Bindable var model = model
         // Sizes read `Zoom.factor`, which SwiftUI doesn't observe: read here, each step makes the page again at once.
-        let zoom = model.zoom
+        let zoom = model.settings.zoom
         ScrollViewReader { scroller in
             PageScroll(tops: tops, keyboard: $keyboard, scroller: scroller, zoom: zoom)
                 // One row (T-326): the section bar sits in the toolbar, while the window has room for it.
@@ -76,7 +76,7 @@ private struct PageScroll: View {
         let column = CockpitView.column(visible)
         ScrollView {
             PageStack(spacing: PageStack.gap) {
-                let order = model.sectionOrder
+                let order = model.settings.sectionOrder
                 ForEach(PageStack.drawn, id: \.self) { section in
                     let place = (order.firstIndex(of: section) ?? 0) + 1
                     let afterSessions = order.firstIndex(of: section) == order.firstIndex(of: .sessions).map { $0 + 1 }
@@ -143,7 +143,7 @@ private struct PageScroll: View {
                     .id(zoom)
             }
         }
-        .onChange(of: model.sectionOrder, initial: true) { _, order in
+        .onChange(of: model.settings.sectionOrder, initial: true) { _, order in
             tops.order = order
             tops.update()
         }
@@ -276,7 +276,7 @@ private struct SectionBar: View {
         let current = tops.current
         GlassEffectContainer {
             HStack(spacing: Metric.lineGap) {
-                ForEach(model.sectionOrder, id: \.self) { section in
+                ForEach(model.settings.sectionOrder, id: \.self) { section in
                     Button { go(section) } label: {
                         HStack(spacing: Space.xs) {
                             section.icon.image(Metric.iconRow)
@@ -415,7 +415,7 @@ struct SessionsSection: View {
             .gridProbe("sessions-header", area: "page")
             // Over its cards when it pins: a zIndex inside the probe doesn't reach the stack.
             .zIndex(1)
-            if !model.folded.contains(.sessions), !shown.isEmpty {
+            if !model.settings.folded.contains(.sessions), !shown.isEmpty {
                 SessionCards(width: width)
             }
         }

@@ -7,7 +7,7 @@ extension UITest {
     /// A task's fold chevron sits on its first line as it gets subtasks, moves in and out of a parent and between lists.
     static func disclosures(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let coordinator = outline.coordinator else { return fail("the outline is on the page") }
-        model.folded = []
+        model.settings.folded = []
         model.search = ""
         guard let parent = model.addTask(status: .todo, title: "Caret parent"), let above = model.addTask(status: .todo, title: "Caret above") else {
             return fail("tasks for the carets")
@@ -47,7 +47,7 @@ extension UITest {
         model.toggleBacklog([parent.id])
         await endUndoGroup(model)
         await ui.settle(0.6)
-        model.showBacklog = true
+        model.settings.showBacklog = true
         await ui.settle(0.4)
         await caretCheck("moved to the backlog and shown, it keeps its chevron on its line", parent.id)
         model.toggleBacklog([parent.id])

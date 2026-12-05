@@ -109,14 +109,14 @@ enum Snapshot {
                         // A page that showed the sidebar in a narrow window grew it: back to this size.
                         if main.frame.width != size.width { resize(main, to: size) }
                         // A page that zoomed made the page and its search field again: back to 1, settled before the next page's state.
-                        if model.zoom != 1 { model.zoom = 1; await ready() }
+                        if model.settings.zoom != 1 { model.settings.zoom = 1; await ready() }
                         let gone = goneShown
                         let path = "\(dir)/\(page.name)-\(Int(size.width))-\(mode).png"
                         // The lead-in is judged in the span before, where it follows its own page.
                         if !(leadIn && offset == 0) { pages.append(path) }
                         making = path
                         reset(model)
-                        if let zoom = page.zoom { model.zoom = zoom }
+                        if let zoom = page.zoom { model.settings.zoom = zoom }
                         await page.configure(model)
                         making = nil
                         if page.capture == .sheet { await until { main.attachedSheet != nil } }
@@ -154,7 +154,7 @@ enum Snapshot {
                 for mode in modes {
                     appearance(mode)
                     for tab in SettingsTab.allCases {
-                        model.settingsTab = tab
+                        model.settings.settingsTab = tab
                         await ready()
                         let path = "\(dir)/settings-\(tab.rawValue)-\(mode).png"
                         pages.append(path)

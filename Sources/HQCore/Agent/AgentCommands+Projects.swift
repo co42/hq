@@ -27,20 +27,20 @@ extension AgentCommands {
                               .init(name: "all", kind: .boolean, help: "every project")],
                      example: "hq project show Registry", output: projectsOutput) { args, model in
             if try args.bool("all") == true { model.showAllProjects() } else {
-                for key in try projectKeys(args, model) where !model.projectFilter.shows(key) { model.toggleProject(key) }
+                for key in try projectKeys(args, model) where !model.settings.projectFilter.shows(key) { model.toggleProject(key) }
             }
             return projectsResult(model)
         },
         AgentCommand(name: "project hide", summary: "Hide projects from HQ's page, its reminders and banners (the Projects menu): only when the user asks.",
                      params: [.init(name: "projects", required: true, positional: true, list: true, help: "project names, comma separated; Default for what matches no project")],
                      example: "hq project hide Jobs,Default", output: projectsOutput) { args, model in
-            for key in try projectKeys(args, model) where model.projectFilter.shows(key) { model.toggleProject(key) }
+            for key in try projectKeys(args, model) where model.settings.projectFilter.shows(key) { model.toggleProject(key) }
             return projectsResult(model)
         },
         AgentCommand(name: "project only", summary: "Show only these projects on HQ's page (Only in the Projects filter): only when the user asks.",
                      params: [.init(name: "projects", required: true, positional: true, list: true, help: "project names, comma separated; Default for what matches no project")],
                      example: "hq project only HQ,Registry", output: projectsOutput) { args, model in
-            model.projectFilter = ProjectFilter.only(Set(try projectKeys(args, model))).normalized(among: model.projectFilterKeys)
+            model.settings.projectFilter = ProjectFilter.only(Set(try projectKeys(args, model))).normalized(among: model.projectFilterKeys)
             return projectsResult(model)
         },
     ]
@@ -112,7 +112,7 @@ extension AgentCommands {
             }
             return target
         }
-        let text = "\(model.projectUseText(name)) move to \(into ?? model.defaultProjectName)"
+        let text = "\(model.projectUseText(name)) move to \(into ?? model.settings.defaultProjectName)"
         guard args.confirmed else { return AgentResult(said: ["wouldDelete": name, "text": "Would delete \(name): \(text). Again with --yes to delete."]) }
         model.deleteProject(name, into: into)
         return projectsResult(model)

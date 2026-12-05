@@ -21,7 +21,7 @@ extension AppModel {
     /// Every open PR that asks for the user's review, waiting or reviewed, and the others' open PRs they reviewed:
     /// the latest asked first. Drafts only with Show Drafts, here and in Needs You (T-457).
     var allReviewRequests: [GitHubItem] {
-        let drafts = reviewDrafts
+        let drafts = settings.reviewDrafts
         return (github?.items ?? []).filter { $0.role == .reviewer && ($0.state == .open || $0.state == .draft && drafts) }
             .sorted { ($0.reviewAskedAt, $0.number) > ($1.reviewAskedAt, $1.number) }
     }
@@ -33,7 +33,7 @@ extension AppModel {
     }
 
     /// Yours, as the filter shows them: dismissed ones only under All (T-818).
-    var ownPullRequests: [GitHubItem] { ownPullRequests(under: prFilter) }
+    var ownPullRequests: [GitHubItem] { ownPullRequests(under: settings.prFilter) }
 
     func ownPullRequests(under filter: PRFilter) -> [GitHubItem] {
         inShownProjects(filter == .all ? allOwnPullRequests : allOwnPullRequests.filter { !dismissed($0) }) { $0.pullRequest($1) }

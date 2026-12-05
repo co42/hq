@@ -26,12 +26,12 @@ struct OutlineHeader: View {
     private var emptyNote: SectionNote {
         let words = OutlineSnapshot.searchWords(model)
         if !words.isEmpty { return SectionNote(text: "No match for “\(words.joined(separator: " "))”") }
-        if model.projectFilter.isFiltering, OutlineSnapshot.projectKept(model)?.isEmpty == true, !model.tasks.isEmpty {
+        if model.settings.projectFilter.isFiltering, OutlineSnapshot.projectKept(model)?.isEmpty == true, !model.tasks.isEmpty {
             return SectionNote(text: "Their projects are hidden", link: "Show All") { model.showAllProjects() }
         }
         let backlog = model.tasks.count { $0.status == .backlog }
-        guard backlog > 0, !model.showBacklog else { return SectionNote(text: "Nothing open") }
-        return SectionNote(text: "Nothing open", link: "Show the backlog (\(backlog))") { model.showBacklog = true }
+        guard backlog > 0, !model.settings.showBacklog else { return SectionNote(text: "Nothing open") }
+        return SectionNote(text: "Nothing open", link: "Show the backlog (\(backlog))") { model.settings.showBacklog = true }
     }
 }
 
@@ -41,13 +41,13 @@ private struct TaskToggles: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var settings = model.settings
         let backlog = model.tasks.filter { $0.status == .backlog }.count
         let done = model.tasks.filter { $0.status == .done }.count
-        Toggle(isOn: $model.showBacklog) { HeaderIcon(icon: .showBacklog, count: backlog) }
+        Toggle(isOn: $settings.showBacklog) { HeaderIcon(icon: .showBacklog, count: backlog) }
             .help("Backlog: show the \(backlog) backlog tasks where they sit (⌃⌘B)")
             .uiTestAnchor("toggle:backlog")
-        Toggle(isOn: $model.showDone) { HeaderIcon(icon: .showDone, count: done) }
+        Toggle(isOn: $settings.showDone) { HeaderIcon(icon: .showDone, count: done) }
             .help("Done: show the \(done) done tasks where they sit")
             .uiTestAnchor("toggle:done")
         // The Archive (T-471): no count, it only grows. A menu on a click: show it, or archive every done story (T-537).

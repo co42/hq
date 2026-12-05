@@ -179,7 +179,7 @@ extension AppModel {
 
 extension AppModel {
     /// The page's search, the section's or Pinned Only narrows Files and Artifacts.
-    var filesFiltered: Bool { !search.isEmpty || !filesSearch.isEmpty || pinnedOnly }
+    var filesFiltered: Bool { !search.isEmpty || !filesSearch.isEmpty || settings.pinnedOnly }
 
     /// New File… (⌃⌘N): its own small sheet, over what's open, as New Task….
     func beginNewFile() {
@@ -199,7 +199,7 @@ extension AppModel {
     /// its row selected there.
     func newFile(title: String) {
         guard let file = addFile(title: title, project: shownProject) else { return }
-        pinnedOnly = false
+        settings.pinnedOnly = false
         filesSearch = ""
         if modal == nil { show(onPage: .file(file.id)) }
         open(.file(file.id), push: modal != nil)
@@ -209,13 +209,13 @@ extension AppModel {
     /// An artifact Import Artifact… added: from the page, its row selected and in view.
     func show(imported artifact: ArtifactItem) {
         guard modal == nil else { return }
-        pinnedOnly = pinnedOnly && artifact.pinned
+        settings.pinnedOnly = settings.pinnedOnly && artifact.pinned
         show(onPage: .artifact(artifact.id))
     }
 
     /// A file's or an artifact's row selected: Files and Artifacts unfolds and the page brings the row into view.
     private func show(onPage route: ModalRoute) {
-        folded.remove(.files)
+        settings.folded.remove(.files)
         selectedItem = route.selectionKey
         selectSection(.files)
         scrollTarget = route.selectionKey
@@ -268,7 +268,7 @@ extension AppModel {
     /// A card's items, the searches and Pinned Only applied: those it lists, and those put away, which its foot shows (T-1040).
     func lists<Item: PageOutput>(_ items: [Item]) -> (kept: [Item], away: [Item]) {
         let away = putAway
-        let shown = inShownProjects(items) { $0.output($1) }.filter { (!pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
+        let shown = inShownProjects(items) { $0.output($1) }.filter { (!settings.pinnedOnly || $0.pinned) && (search.isEmpty || $0.searchText.localizedStandardContains(search))
             && (filesSearch.isEmpty || $0.title.localizedStandardContains(filesSearch)) }
             .sorted { ($0.pinned ? 1 : 0, $0.changed) > ($1.pinned ? 1 : 0, $1.changed) }
         return (shown.filter { !away($0.tasks, $0.pinned) }, shown.filter { away($0.tasks, $0.pinned) })

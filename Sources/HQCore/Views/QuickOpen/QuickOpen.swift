@@ -71,7 +71,7 @@ enum QuickOpen {
             }
         }
         // Only what the Projects filter shows (DESIGN.md §3, T-863, Co).
-        let lookup = model.projectLookup, filter = model.projectFilter
+        let lookup = model.projectLookup, filter = model.settings.projectFilter
         let shows = { (key: String) in !filter.isFiltering || filter.shows(key) }
         let tree = model.sessionTree
         // Typed, a session that ended and left the page is a closed one, Resume on ⌘Return (T-966).
@@ -235,7 +235,7 @@ struct QuickOpenView: View {
     var body: some View {
         @Bindable var model = model
         // Made again at each zoom step, as the page is.
-        let zoom = model.zoom
+        let zoom = model.settings.zoom
         let list = QuickOpen.list(model, query: model.quickOpenQuery, expanded: model.quickOpenExpanded)
         let results = list.results
         let index = min(model.quickOpenIndex, max(results.count - 1, 0))

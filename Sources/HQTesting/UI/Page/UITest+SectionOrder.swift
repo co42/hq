@@ -7,7 +7,7 @@ import SwiftUI
 extension UITest {
     static func sectionOrder(_ model: AppModel, _ ui: Driver) async {
         let order: [PageSection] = [.files, .tasks, .sessions, .pullRequests]
-        model.sectionOrder = order
+        model.settings.sectionOrder = order
         /// The sections top to bottom as the page lays them out, and left to right in the section bar.
         func page() -> [PageSection] {
             PageSection.allCases.compactMap { section in ui.anchorFrame("page-section:\(section.rawValue)").map { (section, $0.maxY) } }

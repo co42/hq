@@ -100,10 +100,10 @@ extension AppModel {
 
     /// The PRs to review, fix or merge, each once as the section counts them, the search aside: Pull Requests' count on the
     /// section bar (T-963).
-    var prToDo: Int { Self.prListed(prInbox(searched: false), under: prFilter).filter { Self.prNeedsYou.contains($0.group) }.count }
+    var prToDo: Int { Self.prListed(prInbox(searched: false), under: settings.prFilter).filter { Self.prNeedsYou.contains($0.group) }.count }
 
     /// The PRs the inbox lists, the search aside: the section's count.
-    var prListedCount: Int { Self.prListed(prInbox(searched: false), under: prFilter).count }
+    var prListedCount: Int { Self.prListed(prInbox(searched: false), under: settings.prFilter).count }
 
     /// A filter narrows Files and Artifacts: they show every row it leaves. PR groups fold at five during a search too (T-955).
     func cardFiltered(_ card: RowCard) -> Bool {
@@ -185,7 +185,7 @@ extension AppModel {
     func foldedShown(_ card: RowCard) -> Bool? {
         switch card {
         case .drafts, .dismissed, .archivedFiles, .archivedArtifacts: !expandedCards.contains(card)
-        case .waiting: prFilter != .all
+        case .waiting: settings.prFilter != .all
         default: nil
         }
     }

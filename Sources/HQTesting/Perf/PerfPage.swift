@@ -15,14 +15,14 @@ enum PerfPage {
             guard let window = model.window, let screen = window.screen ?? NSScreen.main else { return report("no window") }
             let full = screen.visibleFrame
             let half = NSRect(x: full.minX, y: full.minY, width: (full.width / 2).rounded(), height: full.height)
-            let alone = model.projectFilter.isFiltering ? model.projectFilter
+            let alone = model.settings.projectFilter.isFiltering ? model.settings.projectFilter
                 : ProjectFilter.only([model.allProjects.first.map(AppModel.projectKey) ?? ProjectFilter.defaultKey])
             report("\(model.sessions.count) sessions (\(model.gridSessions.count) on the grid), \(model.tasks.count) tasks, "
                    + "\(model.notices.count) notifications, \(model.github?.items.count ?? 0) GitHub items; screen \(Int(full.width)) × \(Int(full.height)) pt")
             for round in 1... {
                 let filters = ["all", "one"]
                 for (key, name, filter) in [("all", "every project", ProjectFilter.all), ("one", "one project", alone)] where runs(key, among: filters) {
-                    model.projectFilter = filter
+                    model.settings.projectFilter = filter
                     window.setFrame(half, display: true)
                     await quiet()
                     let phases = ["updates", "scroll", "resize"]

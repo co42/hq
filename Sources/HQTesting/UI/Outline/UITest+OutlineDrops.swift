@@ -9,7 +9,7 @@ extension UITest {
     static func outlineDrops(_ model: AppModel, _ ui: Driver) async {
         await linkDrops(model, ui)
         let ids = await makeTree(model)
-        model.showBacklog = true
+        model.settings.showBacklog = true
         await ui.settle(0.8)
         guard let outline = ui.outline, let coordinator = outline.coordinator,
               let a = ids["A"], let a1 = ids["A1"], let b = ids["B"], let c = ids["C"], let d = ids["D"], let e = ids["E"] else {
@@ -42,7 +42,7 @@ extension UITest {
                     && model.task(d)?.status == .backlog, "\(tree().top())")
         await ui.undo()
         // With the backlog hidden, a drop between two cards lands right before the card under the line, wherever hidden ones sit.
-        model.showBacklog = false
+        model.settings.showBacklog = false
         model.toggleBacklog([b])
         await endUndoGroup(model)
         await ui.settle(0.4)
@@ -57,6 +57,6 @@ extension UITest {
         if require("the refused drop target's row view, on the page", ui.rowView(a1, in: outline)) != nil {
             await check("a cancelled drag leaves no row marked as a drop target", (0..<outline.numberOfRows).allSatisfy { !(outline.rowView(atRow: $0, makeIfNecessary: false)?.isTargetForDropOperation ?? false) })
         }
-        model.showBacklog = false
+        model.settings.showBacklog = false
     }
 }

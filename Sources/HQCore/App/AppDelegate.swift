@@ -37,7 +37,7 @@ struct HQApp: App {
             HQCommands(model: delegate.model, menu: menu) { delegate.toggleQuickOpen() }
         }
 
-        Settings {
+        SwiftUI.Settings {
             SettingsView()
                 .environment(delegate.model)
                 .environment(\.openURL, World.links)

@@ -94,11 +94,11 @@ extension UITest {
         await check("its tray takes its new size with its rows", outline.brokenRows().isEmpty && outline.cardsView.shapes.first { $0.key == "tray:\(id)" }
                         .map { tray in trayFoot().map { abs(tray.rect.maxY - $0) < 0.5 } ?? false } == true,
                     within: 3)
-        model.showDone = false
+        model.settings.showDone = false
         model.setStatus(step.id, .done)
         await check("its only subtask done and hidden by the Done toggle: a one-line card again, its progress at the line's end",
                     oneLine() && cell().map { !$0.progress.isHidden } == true, "height \(cardHeight())")
-        model.showDone = true
+        model.settings.showDone = true
         await check("Done shown: a story again", coordinator.isBig(id))
         _ = model.deleteTasks([step.id], tell: false)
         await check("its last subtask deleted: a one-line card again", oneLine(), "height \(cardHeight())")
@@ -110,7 +110,7 @@ extension UITest {
         guard let outline = ui.outline, let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.shownDescriptions = []
         // Its checks step a card through Done and keep reading it: done tasks show.
-        model.showDone = true
+        model.settings.showDone = true
         // Run alone, the overview has none of the earlier groups' tasks.
         if !tops(model).contains(where: { !model.taskTree.children(of: $0).isEmpty }),
            model.addTask(status: .todo, title: "Looks after") != nil, let parent = model.addTask(status: .todo, title: "Looks parent") {

@@ -7,7 +7,7 @@ import HQKit
 extension UITest {
     static func rowsLand(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline else { return fail("the outline is on the page") }
-        model.folded = []
+        model.settings.folded = []
         model.search = ""
         guard let below = model.addTask(status: .doing, title: "The story below"),
               model.addSubtask(to: below.id, title: "A step below") != nil,

@@ -5,9 +5,9 @@ extension SelfTest {
     /// Quick Open's lists (DESIGN.md §13, T-966): a top hit, then three of each kind, closed sessions in their own group with
     /// Resume. QuickRankTests holds the ranking.
     static func quickOpenChecks(_ model: AppModel) {
-        let before = model.projectFilter
-        defer { model.projectFilter = before }
-        model.projectFilter = .all
+        let before = model.settings.projectFilter
+        defer { model.settings.projectFilter = before }
+        model.settings.projectFilter = .all
         let list = QuickOpen.list(model, query: "retry")
         let results = list.results
         let tiers = results.map { Fuzzy.match("retry", in: searched($0, model))?.tier ?? .scattered }
