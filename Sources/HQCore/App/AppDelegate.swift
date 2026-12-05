@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// The launch in launch.log: the build, and the app whose open event started it (the Dock, a banner, a login item…).
     func applicationWillFinishLaunching(_ notification: Notification) {
+        CaughtExceptions.install()
         guard model.world.watchesMac else { return }
         let sender = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"

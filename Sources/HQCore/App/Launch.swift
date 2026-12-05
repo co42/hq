@@ -41,3 +41,34 @@ public enum HQLaunch {
         return "\(name) (\(pid))"
     }
 }
+
+/// An exception AppKit catches goes to exceptions.log with its stack, then to AppKit's own report, where a test copy
+/// crashes (T-1168). Added to the class NSApp is, SwiftUI's own, so the app stays the one SwiftUI made.
+enum CaughtExceptions {
+    /// The exception the self-test raises: logged, and the copy goes on.
+    static let probe = NSExceptionName("HQSelfTestProbe")
+    private(set) static var installed = false
+
+    static func install() {
+        let selector = #selector(NSApplication.reportException(_:))
+        guard !installed, let app = NSApp, let method = class_getInstanceMethod(type(of: app), selector) else { return }
+        typealias Report = @convention(c) (NSApplication, Selector, NSException) -> Void
+        let report = unsafeBitCast(method_getImplementation(method), to: Report.self)
+        let logged: @convention(block) (NSApplication, NSException) -> Void = { app, exception in
+            AppLog.write(line(exception), to: "exceptions.log")
+            if exception.name == probe, TestRun.selfTest { return }
+            report(app, selector, exception)
+        }
+        let implementation = imp_implementationWithBlock(logged)
+        // Its own method when the class has one, else one of its own over NSApplication's.
+        if !class_addMethod(type(of: app), selector, implementation, method_getTypeEncoding(method)) { method_setImplementation(method, implementation) }
+        installed = true
+    }
+
+    /// `NSRangeException: index 3 beyond bounds`, then the stack where it was thrown, a frame a line.
+    static func line(_ exception: NSException) -> String {
+        let stack = exception.callStackSymbols
+        return "\(exception.name.rawValue): \(exception.reason ?? "no reason")\n"
+            + (stack.isEmpty ? "  (no stack)" : stack.map { "  " + $0 }.joined(separator: "\n"))
+    }
+}
