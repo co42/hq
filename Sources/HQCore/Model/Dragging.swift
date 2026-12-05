@@ -9,6 +9,8 @@ enum DragItem {
     nonisolated static let sessionType = NSPasteboard.PasteboardType("io.github.co42.hq.session")
     nonisolated static let taskType = NSPasteboard.PasteboardType("io.github.co42.hq.task")
     nonisolated static let itemType = NSPasteboard.PasteboardType("io.github.co42.hq.item")
+    /// What a task drags as: its grip's, or a row's or chip's. Every view that takes a task registers both (T-1069).
+    nonisolated static let taskTypes = [taskType, itemType]
 
     /// The tasks on a drag: moved by their grip, or carried from their row or a chip.
     static func tasks(on pasteboard: NSPasteboard) -> [Int] {

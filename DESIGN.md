@@ -270,7 +270,7 @@ The most important interaction. It must feel buttery smooth.
 - A cancelled drag (Escape, or a drop outside the window) leaves nothing behind. The rows hold still until AppKit ends the drag, also after a drop elsewhere in the window and while a refused drag's image slides back: AppKit closes its drop gap on the rows it had (2026-11-09, T-353, a crash). A drag whose end never comes lets them go 3 s after the button is up.
 - Every drop is one Undo step. Option copies nothing: tasks are unique, so the cursor shows a move only.
 - A task dropped on a session card is linked to that session (§5).
-- **Linking by drag**: a file, an artifact or a PR (its row in Files and Artifacts or Pull Requests) dropped on a task's card links it to that task: the card under the pointer highlights, the link shows on it, one Undo. Something already linked there is refused. A task asks (above). Other apps get its line.
+- **Linking by drag**: a file, an artifact or a PR (its row in Files and Artifacts or Pull Requests) dropped on a task's card links it to that task: the card under the pointer highlights, the link shows on it, one Undo. Something already linked there is refused. A task asks (above). A task, by its grip, its row or a chip, dropped on a session's card or an open team's row links it to that session (a chip on a card too since 2026-12-05, T-1069). Other apps get its line.
 
 ## 8. The modal
 

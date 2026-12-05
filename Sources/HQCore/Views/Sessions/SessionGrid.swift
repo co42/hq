@@ -93,7 +93,7 @@ struct SessionGrid: NSViewRepresentable {
             collection.isSelectable = true
             collection.allowsEmptySelection = true
             collection.register(CardItem.self, forItemWithIdentifier: CardItem.id)
-            collection.registerForDraggedTypes([DragItem.sessionType, DragItem.taskType])
+            collection.registerForDraggedTypes([DragItem.sessionType] + DragItem.taskTypes)
             collection.setDraggingSourceOperationMask(.move, forLocal: true)
             collection.setDraggingSourceOperationMask(.copy, forLocal: false)  // Into another app (Ghostty): its line, as a task gives (T-348)
             collection.register(NoGap.self, forSupplementaryViewOfKind: NSCollectionView.elementKindInterItemGapIndicator, withIdentifier: NoGap.id)
