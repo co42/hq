@@ -264,7 +264,8 @@ final class AppModel {
 
     /// No App Nap while a session works or compacts, idle system sleep still allowed; let go once none does (T-1033).
     func holdAwakeWhileWorking() {
-        let working = sessions.contains { $0.status.state == .working || $0.status.state == .compacting }
+        let all = sessions
+        let working = all.indices.contains { all[$0].status.state == .working || all[$0].status.state == .compacting }
         if working, runtime.workActivity == nil {
             runtime.workActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "A session works")
         } else if !working, let activity = runtime.workActivity {

@@ -4,27 +4,34 @@ import HQKit
 extension AppModel {
     func put(_ item: SessionItem) {
         if !prompts.isEmpty { endPrompts(after: nil, of: item) }
-        if let index = sessions.firstIndex(where: { $0.id == item.id }) {
-            if sessions[index] != item {
-                keepsStructure = sessions[index].structure == item.structure
-                sessions[index] = item
-            }
-        } else {
-            sessions.append(item)
-        }
+        guard let index = sessionIndex(item.id) else { return sessions.append(item) }
+        let stored = sessions[index]
+        guard stored != item else { return }
+        keepsStructure = stored.structure == item.structure
+        sessions[index] = item
+    }
+
+    /// A session's place in `sessions`. Fields are read on a local copy of the array: `sessions[i].id` read through the
+    /// model copies the whole session, and a scan of every session would copy them all.
+    func sessionIndex(_ id: String) -> Int? {
+        let all = sessions
+        if let index = sessionPlaces[id], all.indices.contains(index), all[index].id == id { return index }
+        return all.indices.first { all[$0].id == id }
     }
 
     func session(_ id: String?) -> SessionItem? {
         // The index follows every change of the sessions: an id it lacks has no session.
         guard let id, let index = sessionPlaces[id] else { return nil }
-        if sessions.indices.contains(index), sessions[index].id == id { return sessions[index] }
-        return sessions.first { $0.id == id }
+        let all = sessions
+        if all.indices.contains(index), all[index].id == id { return all[index] }
+        return all.indices.first { all[$0].id == id }.map { all[$0] }
     }
 
     /// Each session's place in `sessions`, by id, until their structure changes.
     var sessionPlaces: [String: Int] {
         if sessionIndexCache?.version != sessionsStructure {
-            sessionIndexCache = (sessionsStructure, Dictionary(sessions.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }))
+            let all = sessions
+            sessionIndexCache = (sessionsStructure, Dictionary(all.indices.map { (all[$0].id, $0) }, uniquingKeysWith: { first, _ in first }))
         }
         return sessionIndexCache?.index ?? [:]
     }

@@ -48,6 +48,7 @@ enum SelfTest {
         Section("pagePerf") { pagePerfChecks($0) },
         Section("resizePerf") { resizePerfChecks($0) },
         Section("indexPerf") { indexPerfChecks($0) },
+        Section("hookCost") { hookCostChecks($0) },
         Section("projectManage") { await projectManageChecks($0) },
         Section("sessions") { await sessionChecks($0) },
         Section("sessionFixes") { await sessionFixChecks($0) },

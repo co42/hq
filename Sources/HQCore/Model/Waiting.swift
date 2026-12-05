@@ -74,11 +74,16 @@ extension AppModel {
         for notice in noticeStore.notices where isUnreadPing(notice) {
             if let id = notice.source, (latest[id]?.at ?? .distantPast) <= notice.at { latest[id] = notice }
         }
-        guard !latest.isEmpty || sessions.contains(where: { $0.ping != nil }) else { return }
-        for index in sessions.indices {
-            let ping = latest[sessions[index].id].map { SessionPing(id: $0.id, text: $0.text, at: $0.at, links: $0.links) }
-            if sessions[index].ping != ping { sessions[index].ping = ping }
-        }
+        // Read on a local copy, written once it's gone: a write while it holds the array would copy every session.
+        let changes: [(index: Int, ping: SessionPing?)] = {
+            let all = sessions
+            guard !latest.isEmpty || all.indices.contains(where: { all[$0].ping != nil }) else { return [] }
+            return all.indices.compactMap { index in
+                let ping = latest[all[index].id].map { SessionPing(id: $0.id, text: $0.text, at: $0.at, links: $0.links) }
+                return all[index].ping == ping ? nil : (index, ping)
+            }
+        }()
+        for change in changes { sessions[change.index].ping = change.ping }
     }
 
     /// The user answered the session, or it asked them to forget it (`hq ping --clear`): its pings are read.
