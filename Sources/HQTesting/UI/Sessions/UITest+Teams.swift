@@ -274,7 +274,7 @@ extension UITest {
         _ = model.placeSession(lead, at: SessionPlace(parent: nil))
         let orders: [([PageSection], String)] = [(PageSection.allCases, ""), ([.files, .sessions, .pullRequests, .tasks], ", Sessions second")]
         for (order, name) in orders {
-            model.sectionOrder = order
+            model.settings.sectionOrder = order
             guard let index = order.firstIndex(of: .sessions), order.indices.contains(index + 1) else { continue }
             let next = order[index + 1]
             await ui.settle(0.3)
@@ -297,12 +297,12 @@ extension UITest {
                         "card bottom \(Int(lastFrame().minY)), grid bottom \(Int(bottom())), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero), drawn over it: \(over().prefix(4))")
             model.toggleTeam(lead)
         }
-        model.sectionOrder = PageSection.allCases
+        model.settings.sectionOrder = PageSection.allCases
     }
 
     /// With the sections below folded, the page makes room past its end for the open card: its last row scrolls into view.
     static func openCardFits(_ model: AppModel, _ ui: Driver, _ lead: String) async {
-        model.folded = Set(PageSection.allCases.drop { $0 != .sessions }.dropFirst())
+        model.settings.folded = Set(PageSection.allCases.drop { $0 != .sessions }.dropFirst())
         _ = model.placeSession(lead, at: SessionPlace(parent: nil))
         // A big team, last on the grid: its card reaches past the page's end, and past the window's.
         for index in 0..<12 {
@@ -324,7 +324,7 @@ extension UITest {
         model.openTeam = nil
         await check("folded, the room goes: the page ends where its content does", ui.find(TeamCardView.self)?.window == nil && document.bounds.height < opened,
                     "\(Int(document.bounds.height)) after \(Int(opened))")
-        model.folded = []
+        model.settings.folded = []
     }
 
     // MARK: Keys

@@ -42,22 +42,22 @@ enum TestReset {
         model.escapeDrops = nil
         model.reopenOffer = nil
         model.problem = nil
-        model.zoom = 1
-        model.showBacklog = false
-        model.showDone = false
-        model.wideNotes = false
-        model.projectFilter = .all
+        model.settings.zoom = 1
+        model.settings.showBacklog = false
+        model.settings.showDone = false
+        model.settings.wideNotes = false
+        model.settings.projectFilter = .all
         model.projectsOpen = false
         model.archiveShown = nil
         model.archiveSelection = nil
-        model.folded = []
-        model.fold = [:]
-        model.storyFilter = []
-        model.sectionOrder = PageSection.allCases
-        model.pinnedOnly = false
+        model.settings.folded = []
+        model.settings.fold = [:]
+        model.settings.storyFilter = []
+        model.settings.sectionOrder = PageSection.allCases
+        model.settings.pinnedOnly = false
         model.expandedCards = []
         model.openStacks = []
-        model.prFilter = .active
+        model.settings.prFilter = .active
         model.shownDescriptions = []
         model.selectSection(nil)
         model.selectedTasks = []
@@ -110,11 +110,11 @@ enum TestReset {
         if !AppLog.expected.isEmpty { left.append("AppLog.expected \(AppLog.expected)") }
         if TestRun.keyWindow { left.append("TestRun.keyWindow") }
         if model.outlineFocus != nil { left.append("outlineFocus") }
-        if !model.folded.isEmpty { left.append("folded \(PageSection.allCases.filter(model.folded.contains).map(\.rawValue).joined(separator: ", "))") }
+        if !model.settings.folded.isEmpty { left.append("folded \(PageSection.allCases.filter(model.settings.folded.contains).map(\.rawValue).joined(separator: ", "))") }
         if case let down = scrolled(window), down > 0.5 { left.append("the page scrolled \(Int(down)) pt down") }
-        if model.projectFilter != .all { left.append("projectFilter") }
+        if model.settings.projectFilter != .all { left.append("projectFilter") }
         if model.projectsOpen { left.append("projectsOpen") }
-        if model.wideNotes { left.append("wideNotes") }
+        if model.settings.wideNotes { left.append("wideNotes") }
         if model.archiveShown != nil { left.append("archiveShown") }
         if model.showBlockControls { left.append("showBlockControls") }
         if !model.search.isEmpty || !model.taskSearch.isEmpty || !model.filesSearch.isEmpty { left.append("a search") }

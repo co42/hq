@@ -84,6 +84,7 @@ enum SelfTest {
         Section("pluginVersion") { _ in pluginVersionChecks() },
         Section("shell") { await shellChecks($0) },
         Section("prefs") { _ in prefsChecks() },
+        Section("settings") { settingsChecks($0) },
         Section("model") { await modelChecks($0) },
         Section("undoSteps") { await undoStepChecks($0) },
         Section("answers") { await answerChecks($0) },

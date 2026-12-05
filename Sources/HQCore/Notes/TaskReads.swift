@@ -27,10 +27,10 @@ extension AppModel {
     /// The projects' and tags' names, until the tasks, files, artifacts, sessions or projects' links change.
     var labelNames: LabelNames {
         // What it reads, read here too: a view that asks for it redraws when one changes, the names cached or not.
-        _ = (sessions.count, tasks.count, files.count, artifacts.count, projectLinks.count)
+        _ = (sessions.count, tasks.count, files.count, artifacts.count, settings.projectLinks.count)
         if let labelsCache { return labelsCache }
         let projects = tasks.compactMap(\.project) + files.compactMap(\.project) + artifacts.compactMap(\.project) + sessions.compactMap(\.project)
-        let names = LabelNames(projects: projects, linked: projectLinks.compactMap { link in link.value.name.map { (key: link.key, name: $0) } },
+        let names = LabelNames(projects: projects, linked: settings.projectLinks.compactMap { link in link.value.name.map { (key: link.key, name: $0) } },
                                tags: tasks.flatMap(\.tags) + files.flatMap(\.tags) + artifacts.flatMap(\.tags))
         labelsCache = names
         return names
@@ -46,20 +46,20 @@ extension AppModel {
 
     /// The color the user picked; nil while the name gives it.
     func ownLabelColor(_ kind: LabelKind, _ name: String) -> LabelColor? {
-        labelColors["\(kind.rawValue):\(name.lowercased())"].flatMap(LabelColor.init(stored:))
+        settings.labelColors["\(kind.rawValue):\(name.lowercased())"].flatMap(LabelColor.init(stored:))
     }
 
     /// The user's pick; nil goes back to the color the name gives.
     func setLabelColor(_ color: LabelColor?, _ kind: LabelKind, _ name: String) {
-        labelColors["\(kind.rawValue):\(name.lowercased())"] = color?.rawValue
+        settings.labelColors["\(kind.rawValue):\(name.lowercased())"] = color?.rawValue
     }
 
     /// Colors picked before labels gave up their status hues (T-1005), stored again as the nearest hue left.
     func migrateLabelColors() {
-        let migrated = labelColors.mapValues { LabelColor(stored: $0)?.rawValue ?? $0 }
-        guard migrated != labelColors else { return }
-        AppLog.write("label colors: \(migrated.filter { labelColors[$0.key] != $0.value }.count) moved to the nearest label hue", to: "store.log")
-        labelColors = migrated
+        let migrated = settings.labelColors.mapValues { LabelColor(stored: $0)?.rawValue ?? $0 }
+        guard migrated != settings.labelColors else { return }
+        AppLog.write("label colors: \(migrated.filter { settings.labelColors[$0.key] != $0.value }.count) moved to the nearest label hue", to: "store.log")
+        settings.labelColors = migrated
     }
 
     /// What `#word` in a title means: a status, an existing project, else a tag (T-220: `#bug` is a tag).

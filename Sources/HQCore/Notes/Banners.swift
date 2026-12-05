@@ -59,7 +59,7 @@ extension AppModel {
     /// A macOS banner with its sound for what needs the user (DESIGN.md §11, T-657), HQ in front or not; a session's
     /// ping none while its terminal has the focus.
     func banner(_ row: Notice) {
-        guard !projectFilter.isFiltering || projectFilter.shows(projectLookup.notice(row)) else {
+        guard !settings.projectFilter.isFiltering || settings.projectFilter.shows(projectLookup.notice(row)) else {
             return AppLog.write("banner skipped: \(noticeLogName(row)): its project is hidden", to: "notices.log")
         }
         let banner = noticeBanner(row)

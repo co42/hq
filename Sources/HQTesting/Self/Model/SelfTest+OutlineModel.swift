@@ -22,15 +22,15 @@ extension SelfTest {
     /// T-479: a task the Done toggle hides is stepped over, as the outline showing it sees it: ⇧→ goes under the shown task
     /// above, ⇧↑ past it.
     private static func hiddenSiblingChecks(_ model: AppModel) async {
-        let (showDone, filter, search, taskSearch, folded) = (model.showDone, model.projectFilter, model.search, model.taskSearch, model.folded)
-        model.projectFilter = .all
+        let (showDone, filter, search, taskSearch, folded) = (model.settings.showDone, model.settings.projectFilter, model.search, model.taskSearch, model.settings.folded)
+        model.settings.projectFilter = .all
         model.search = ""
         model.taskSearch = ""
-        model.folded = []
+        model.settings.folded = []
         guard let new = model.addTask(status: .todo, title: "Steps over a hidden one"),
               let hidden = model.addTask(status: .todo, title: "Hidden by the Done toggle"),
               let shown = model.addTask(status: .todo, title: "Shown above it") else { return check("tasks for the hidden-sibling checks", false) }
-        model.showDone = false
+        model.settings.showDone = false
         model.setStatus(hidden.id, .done)
         await undoStep(model)
         let ready = { OutlineCoordinator.owner(of: new.id).map { $0.shows(new.id) && $0.shows(shown.id) && !$0.shows(hidden.id) } == true }
@@ -48,7 +48,7 @@ extension SelfTest {
                   top.firstIndex(of: new.id).map { top.dropFirst($0).prefix(3) == [new.id, shown.id, hidden.id] } == true, "\(top.prefix(4))")
         }
         model.deleteTasks([new.id, hidden.id, shown.id])
-        (model.showDone, model.projectFilter, model.search, model.taskSearch, model.folded) = (showDone, filter, search, taskSearch, folded)
+        (model.settings.showDone, model.settings.projectFilter, model.search, model.taskSearch, model.settings.folded) = (showDone, filter, search, taskSearch, folded)
         await undoStep(model)
     }
 

@@ -23,7 +23,7 @@ extension UITest {
         }
         model.slackMessages = SlackService.fixtures
         model.closeModal()
-        model.folded = []
+        model.settings.folded = []
         await ui.settle(0.4)
 
         // New Task… with a Slack link copied: its own sheet, the link, the message's words.

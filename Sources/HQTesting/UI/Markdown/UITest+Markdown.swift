@@ -81,10 +81,10 @@ extension UITest {
         await check("the diagram opens fit to the sheet", abs(fit - min(diagram.contentSize.width / size.width, diagram.contentSize.height / size.height, 2)) < 0.01,
                     "\(fit) for \(size) in \(diagram.contentSize)")
         await ui.key("=", .command, code: 24)
-        await check("Command-= zooms it in", model.diagramZoom.scale > fit + 0.01 && model.zoom == 1, "\(model.diagramZoom.scale), page \(model.zoom)")
+        await check("Command-= zooms it in", model.diagramZoom.scale > fit + 0.01 && model.settings.zoom == 1, "\(model.diagramZoom.scale), page \(model.settings.zoom)")
         await ui.key("-", .command, code: 27)
         await ui.key("-", .command, code: 27)
-        await check("Command-minus zooms it out", model.diagramZoom.scale < fit - 0.01 && model.zoom == 1, "\(model.diagramZoom.scale)")
+        await check("Command-minus zooms it out", model.diagramZoom.scale < fit - 0.01 && model.settings.zoom == 1, "\(model.diagramZoom.scale)")
         await ui.key("9", .command, code: 25)
         await check("Command-9 fits it again", abs(model.diagramZoom.scale - fit) < 0.01, "\(model.diagramZoom.scale)")
         model.diagramZoom.set(3)

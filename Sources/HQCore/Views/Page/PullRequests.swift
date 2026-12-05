@@ -9,7 +9,7 @@ struct PullRequestsSection: View {
     var body: some View {
         // One inbox per change: the count without the search only while one narrows it.
         let inbox = model.prInbox
-        let shown = AppModel.prListed(inbox, under: model.prFilter).count
+        let shown = AppModel.prListed(inbox, under: model.settings.prFilter).count
         let total = model.search.isEmpty ? shown : model.prListedCount
         // A dismissed PR keeps the card, for its foot line's Show (T-1039).
         let note = model.github != nil && shown == 0 && inbox[.dismissed] == nil ? emptyNote(waiting: inbox[.waiting]?.joined().count ?? 0) : nil
@@ -20,7 +20,7 @@ struct PullRequestsSection: View {
                 Button { model.world.open(URL(string: "https://github.com/pulls")!) } label: { HeaderIcon(icon: .openExternal) }
                     .help("Open your pull requests on github.com")
             }
-            if model.folded.contains(.pullRequests) {
+            if model.settings.folded.contains(.pullRequests) {
                 EmptyView()
             } else if model.github == nil, model.problem != .githubMissing, model.problem != .githubSignedOut {
                 LoadingLine(title: "Loading pull requests…")
@@ -40,8 +40,8 @@ struct PullRequestsSection: View {
     /// No card with nothing in it (T-902): "Nothing to do", and under Active what waits on others, with Show (T-961).
     private func emptyNote(waiting: Int) -> SectionNote {
         if !model.search.isEmpty { return SectionNote(text: "No match for “\(model.search)”") }
-        guard waiting > 0, model.prFilter == .active else { return SectionNote(text: "Nothing to do") }
-        return SectionNote(text: "Nothing to do · \(waiting) waiting on others", link: "Show") { model.prFilter = .all }
+        guard waiting > 0, model.settings.prFilter == .active else { return SectionNote(text: "Nothing to do") }
+        return SectionNote(text: "Nothing to do · \(waiting) waiting on others", link: "Show") { model.settings.prFilter = .all }
     }
 
     /// Refresh. When GitHub last answered: in the tooltip, not on the page. It turns while HQ asks.
@@ -171,10 +171,10 @@ private struct PRFoldLine: View {
                 }
             }
             if waiting > 0 {
-                FootFold(words: "\(waiting) waiting on others", open: model.prFilter == .all, name: "waiting",
+                FootFold(words: "\(waiting) waiting on others", open: model.settings.prFilter == .all, name: "waiting",
                          help: "Show the reviews you gave (View › Pull Requests › All)",
                          hide: "Fold what waits on others into this line (View › Pull Requests › Active)") {
-                    model.prFilter = model.prFilter == .all ? .active : .all
+                    model.settings.prFilter = model.settings.prFilter == .all ? .active : .all
                 }
             }
             if dismissed > 0 {

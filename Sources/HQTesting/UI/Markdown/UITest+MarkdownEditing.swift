@@ -9,7 +9,7 @@ extension UITest {
     static func markdownEditing(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.closeModal()
-        model.folded = []
+        model.settings.folded = []
         model.search = ""
         let body = "# Plan\n\nFirst line.\n\nSecond line.\n\n- one\n- [ ] two\n\n```\ncode\n```\n\nLast line."
         guard let task = model.addTask(status: .todo, title: "Write it down", body: body) else { return fail("a task to describe") }
@@ -267,10 +267,10 @@ extension UITest {
                     let wide = ui.anchorFrame("file-card")?.width ?? 0
                     return wide > Metric.pageWidth + 0.5 || (narrow < Metric.pageWidth - 0.5 && abs(wide - narrow) <= 0.5)
                 }
-                await check("Widen takes a note's card past its readable width, remembered (T-523)", model.wideNotes && widened(),
+                await check("Widen takes a note's card past its readable width, remembered (T-523)", model.settings.wideNotes && widened(),
                             "\(narrow) → \(String(describing: ui.anchorFrame("file-card")))")
                 await ui.click(ui.anchor("note-width"), inSheet: true)
-                await check("and Narrow brings it back", !model.wideNotes && abs((ui.anchorFrame("file-card")?.width ?? 0) - narrow) <= 0.5,
+                await check("and Narrow brings it back", !model.settings.wideNotes && abs((ui.anchorFrame("file-card")?.width ?? 0) - narrow) <= 0.5,
                             "\(narrow) → \(String(describing: ui.anchorFrame("file-card")))")
                 model.showBlockControls = false
             } else {

@@ -9,6 +9,7 @@ struct FilesSection: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var settings = model.settings
         let fileLists = model.fileLists, artifactLists = model.artifactLists
         let files = fileLists.kept
         let artifacts = artifactLists.kept
@@ -24,7 +25,7 @@ struct FilesSection: View {
                 HeaderSearch(prompt: "Search Files and Artifacts", text: $model.filesSearch)
                     .help("Show the files and artifacts whose title has this (Escape clears)")
                     .uiTestAnchor("search:files")
-                Toggle(isOn: $model.pinnedOnly) { HeaderIcon(icon: model.pinnedOnly ? .pinned : .pin) }
+                Toggle(isOn: $settings.pinnedOnly) { HeaderIcon(icon: model.settings.pinnedOnly ? .pinned : .pin) }
                     .help("Pinned Only: show pinned files and artifacts only")
                 Button { model.beginNewFile() } label: { HeaderIcon(icon: .new) }
                     .help("New File: write a note in the vault (⌃⌘N)")
@@ -33,7 +34,7 @@ struct FilesSection: View {
                     .help("Import Artifact: add a claude.ai artifact by its link")
                     .uiTestAnchor("import-artifact")
             }
-            if !model.folded.contains(.files), !empty {
+            if !model.settings.folded.contains(.files), !empty {
                 let layout = width >= Metric.prSideBySide
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: Metric.cardGap))
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Metric.cardGap))
@@ -52,19 +53,19 @@ struct FilesSection: View {
     }
 
     private func emptyNote(total: Int) -> SectionNote {
-        if total == 0, model.projectFilter.isFiltering, !model.files.isEmpty || !model.artifacts.isEmpty {
+        if total == 0, model.settings.projectFilter.isFiltering, !model.files.isEmpty || !model.artifacts.isEmpty {
             return SectionNote(text: "Their projects are hidden", link: "Show All") { model.showAllProjects() }
         }
         let words = [model.search, model.filesSearch].filter { !$0.isEmpty }.joined(separator: " ")
         if !words.isEmpty { return SectionNote(text: "No match for “\(words)”") }
-        if model.pinnedOnly { return SectionNote(text: "Nothing pinned", link: "Show All") { model.pinnedOnly = false } }
+        if model.settings.pinnedOnly { return SectionNote(text: "Nothing pinned", link: "Show All") { model.settings.pinnedOnly = false } }
         return SectionNote(text: "None yet", link: "New File…") { model.beginNewFile() }
     }
 
     private func emptyText(kind: String) -> String {
         let words = [model.search, model.filesSearch].filter { !$0.isEmpty }.joined(separator: " ")
         if !words.isEmpty { return "No match for “\(words)”." }
-        if model.pinnedOnly { return "No pinned \(kind)." }
+        if model.settings.pinnedOnly { return "No pinned \(kind)." }
         return "No \(kind) yet."
     }
 }

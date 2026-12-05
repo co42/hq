@@ -32,7 +32,7 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     var onHeight: (CGFloat) -> Void = { _ in }
     /// The heights reported so far: a container check judges only the last one.
     var reports = 0
-    /// The zoom it was made at: the page and a task's window are made again at another (`.id(model.zoom)`).
+    /// The zoom it was made at: the page and a task's window are made again at another (`.id(model.settings.zoom)`).
     let zoom = Zoom.factor
     var width: CGFloat = 0 { didSet { if width != oldValue { heights.removeAll(); remeasure = true } } }
     var outline: TaskOutlineView? { container?.outline }
@@ -57,7 +57,7 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     func size(of id: Int) -> TaskCell.Size { isBig(id) ? .big : plan.depth[id] == 0 ? .root : .line }
 
     /// A story folded, or its filter on: its progress shows under its line (T-962).
-    func showsProgress(_ id: Int) -> Bool { isBig(id) && (!snapshot.expandable.contains(id) || model.storyFilter.contains(id)) }
+    func showsProgress(_ id: Int) -> Bool { isBig(id) && (!snapshot.expandable.contains(id) || model.settings.storyFilter.contains(id)) }
 
     /// The longest key among the tasks: the width of every card's key column.
     var longestKey: String { "T-\(model.tasks.lazy.map(\.id).max() ?? 0)" }
@@ -195,6 +195,6 @@ extension AppModel {
 
     /// Turns a story's filter on or off, as its button does.
     func filterStory(_ id: Int) {
-        if let coordinator = OutlineCoordinator.owner(of: id) { coordinator.toggleFilter(id) } else { setStoryFilter(id, !storyFilter.contains(id)) }
+        if let coordinator = OutlineCoordinator.owner(of: id) { coordinator.toggleFilter(id) } else { setStoryFilter(id, !settings.storyFilter.contains(id)) }
     }
 }

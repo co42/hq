@@ -224,7 +224,7 @@ private struct DeleteProjectSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Picker("Move them to", selection: $target) {
-                Text(model.defaultProjectName).tag("")
+                Text(model.settings.defaultProjectName).tag("")
                 ForEach(model.allProjects.filter { $0 != name }, id: \.self) { Text($0).tag($0) }
             }
             HStack {

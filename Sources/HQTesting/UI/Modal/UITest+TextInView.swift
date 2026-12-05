@@ -6,7 +6,7 @@ import HQKit
 /// what the field shows, the line with the caret shows whole, at the user's zoom, in a window tall enough for the form and in one where the form scrolls.
 extension UITest {
     static func textInView(_ model: AppModel, _ ui: Driver) async {
-        model.zoom = 1.15
+        model.settings.zoom = 1.15
         let frame = ui.window.frame
         guard let task = model.addTask(status: .todo, title: "Text in view") else { return fail("a task to write in") }
         await endUndoGroup(model)
@@ -38,7 +38,7 @@ extension UITest {
             await ui.closeModal()
             model.setTitle(task.id, "Text in view")
         }
-        model.zoom = 1
+        model.settings.zoom = 1
         ui.window.setFrame(frame, display: true)
         await ui.settle(0.6)
     }

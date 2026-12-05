@@ -54,7 +54,7 @@ extension UITest {
         if let notes { model.deleteFile(notes.id) }
         await ui.until(2) { model.modal == nil }
         await check("closed, the page selects the story it brought back, Done turned on to show it",
-                    model.selectedTasks == [story.id] && model.showDone, "\(model.selectedTasks) done shown \(model.showDone)")
+                    model.selectedTasks == [story.id] && model.settings.showDone, "\(model.selectedTasks) done shown \(model.settings.showDone)")
 
         // Opened with a search, as Quick Open's row does: the first story found is selected, and ⌃⌘A brings it back.
         guard let dial = model.addTask(status: .done, title: "Turn the dial") else { return fail("one more story") }

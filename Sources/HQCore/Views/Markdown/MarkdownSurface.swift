@@ -54,9 +54,9 @@ struct MarkdownSurface: View {
             TextCard(size: .page, editing: isEditing) { content }
                 .overlay(alignment: .topTrailing) {
                     if hovering || model.showBlockControls {
-                        CornerButton(title: model.wideNotes ? "Narrow" : "Widen", icon: model.wideNotes ? .narrow : .widen,
-                                     help: model.wideNotes ? "Back to a readable width" : "Widen the note to the window",
-                                     anchor: "note-width") { model.wideNotes.toggle() }
+                        CornerButton(title: model.settings.wideNotes ? "Narrow" : "Widen", icon: model.settings.wideNotes ? .narrow : .widen,
+                                     help: model.settings.wideNotes ? "Back to a readable width" : "Widen the note to the window",
+                                     anchor: "note-width") { model.settings.wideNotes.toggle() }
                             .padding(Space.sm)
                     }
                 }

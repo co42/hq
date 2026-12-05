@@ -102,7 +102,7 @@ extension OutlineCoordinator {
     func fold(_ ids: [Int], _ mode: FoldMode, deep: Bool = false) {
         let tree = model.taskTree
         let targets = deep ? ids.flatMap { tree.subtree(of: $0) }.filter { !tree.children(of: $0).isEmpty } : ids.filter(snapshot.foldable.contains)
-        let change = targets.filter { (model.fold[$0] ?? .all) != mode }
+        let change = targets.filter { (model.settings.fold[$0] ?? .all) != mode }
         guard !change.isEmpty else { return }
         changeRows(hiding: change) { for id in change { model.setFold(id, mode) } }
     }
@@ -114,7 +114,7 @@ extension OutlineCoordinator {
 
     /// A story's filter button: on, only its Blocked and doing tasks show (2026-11-12).
     func toggleFilter(_ id: Int) {
-        let on = !model.storyFilter.contains(id)
+        let on = !model.settings.storyFilter.contains(id)
         changeRows(hiding: [id]) { model.setStoryFilter(id, on) }
     }
 

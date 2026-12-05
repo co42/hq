@@ -7,9 +7,9 @@ extension SelfTest {
     /// The Projects filter (DESIGN.md §3, T-863): every item resolves to one project, Default last; hiding one takes its
     /// sessions, tasks, PRs, notifications and waits off the page, the counts and Quick Open; the menu says what waits.
     static func projectChecks(_ model: AppModel) {
-        let before = model.projectFilter
-        defer { model.projectFilter = before }
-        model.projectFilter = .all
+        let before = model.settings.projectFilter
+        defer { model.settings.projectFilter = before }
+        model.settings.projectFilter = .all
         let keys = model.projectFilterKeys
         check("the Projects menu lists every project, then Default", model.projectRows.last?.key == ProjectFilter.defaultKey
               && model.projectRows.count == keys.count && model.projectRows.allSatisfy(\.shown) && model.projectFilterLabel == nil,
@@ -23,8 +23,8 @@ extension SelfTest {
         let all = model.shownSessions.count
         let openTasks = OutlineSnapshot.matches(model)
         model.toggleProject(registry)
-        check("a click hides a project", model.projectFilter == .hiding([registry]) && model.projectFilterLabel == .count(keys.count - 1),
-              "\(model.projectFilter) \(String(describing: model.projectFilterLabel))")
+        check("a click hides a project", model.settings.projectFilter == .hiding([registry]) && model.projectFilterLabel == .count(keys.count - 1),
+              "\(model.settings.projectFilter) \(String(describing: model.projectFilterLabel))")
         let tops = OutlineSnapshot.matches(model)
         check("its tasks leave the outline, the others stay", !tops.contains { lookup.task($0) == registry }
               && tops.count < openTasks.count && !tops.isEmpty, "\(tops.count) of \(openTasks.count)")
@@ -46,9 +46,9 @@ extension SelfTest {
         // What waits in a hidden project says so in its row, and only there (Co, 2026-12-01).
         if let waiting = model.gridSessions.first(where: { $0.isRunning && $0.status.needsYou }) {
             let key = lookup.session(waiting)
-            model.projectFilter = .all
+            model.settings.projectFilter = .all
             let needs = model.waitingCount
-            model.projectFilter = .hiding([key])
+            model.settings.projectFilter = .hiding([key])
             check("a hidden project's waits leave the counts and show in its menu row", model.waitingCount < needs
                   && (model.projectRows.first { $0.key == key }?.waiting ?? 0) > 0 && !model.waitingItems.contains { $0.session?.id == waiting.id },
                   "\(needs) → \(model.waitingCount), key '\(key)', blocked \(model.blockedSessions.map { "\($0.name):\(lookup.session($0))" }), waiting \(waiting.name), row \(model.projectRows.first { $0.key == key }.map { "\($0.name) \($0.waiting)" } ?? "none")")
@@ -59,17 +59,17 @@ extension SelfTest {
               && OutlineSnapshot.matches(model).allSatisfy { lookup.task($0) == AppModel.projectKey("HQ") })
         createdInShownProject(model)
         model.showAllProjects()
-        check("Show All shows every project again", model.projectFilter == .all && model.shownSessions.count == all
+        check("Show All shows every project again", model.settings.projectFilter == .all && model.shownSessions.count == all
               && OutlineSnapshot.matches(model) == openTasks)
         // hq project hide|show|only, and ls projects says what is hidden.
         let hidden = agent("project hide", ["projects": "Registry,Default"])
-        check("hq project hide hides projects", model.projectFilter == .hiding([registry, ProjectFilter.defaultKey])
+        check("hq project hide hides projects", model.settings.projectFilter == .hiding([registry, ProjectFilter.defaultKey])
               && ((hidden["projects"] as? [JSONObject])?.filter { $0["hidden"] as? Bool == true }.count) == 2, "\(hidden)")
         check("hq project hide refuses a project HQ doesn't know", agent("project hide", ["projects": "Nope"])["error"] != nil)
         _ = agent("project only", ["projects": "HQ"])
-        check("hq project only shows one", model.projectFilter == .only([AppModel.projectKey("HQ")]))
+        check("hq project only shows one", model.settings.projectFilter == .only([AppModel.projectKey("HQ")]))
         _ = agent("project show", ["all": "true"])
-        check("hq project show --all shows every one", model.projectFilter == .all)
+        check("hq project show --all shows every one", model.settings.projectFilter == .all)
     }
 
     /// With HQ shown alone, what the user creates starts in HQ and stays on the page; several or Default shown, no project (T-916).
@@ -95,12 +95,12 @@ extension SelfTest {
             check("a session started on a task keeps the task's project", model.startDraft?.project == nil)
             model.closeModal()
         }
-        let only = model.projectFilter
-        model.projectFilter = .only([AppModel.projectKey("HQ"), AppModel.projectKey("Registry")])
+        let only = model.settings.projectFilter
+        model.settings.projectFilter = .only([AppModel.projectKey("HQ"), AppModel.projectKey("Registry")])
         check("two projects shown: nothing starts in one", model.shownProject == nil)
-        model.projectFilter = .only([ProjectFilter.defaultKey])
+        model.settings.projectFilter = .only([ProjectFilter.defaultKey])
         check("Default shown alone: nothing gets a project", model.shownProject == nil)
-        model.projectFilter = only
+        model.settings.projectFilter = only
     }
 }
 
@@ -108,11 +108,11 @@ extension SelfTest {
     /// With projects hidden, a session's update and the counts stay quick on a large store (T-867): each item's project is
     /// found once per change, never by scanning every session and task for each notification (a 78 s freeze before).
     static func projectCostChecks(_ model: AppModel) {
-        let sessions = model.sessions, notices = model.notices, filter = model.projectFilter
+        let sessions = model.sessions, notices = model.notices, filter = model.settings.projectFilter
         defer {
             model.sessions = sessions
             model.notices = notices
-            model.projectFilter = filter
+            model.settings.projectFilter = filter
         }
         let ids = (0..<400).map { String(format: "7e1e0000-0000-4000-8000-%012d", 867_000 + $0) }
         var many = sessions
@@ -125,7 +125,7 @@ extension SelfTest {
             Notice(kind: .session, source: ids[index % ids.count], text: "Load \(index)",
                    links: ["session:\(ids[(index * 7) % ids.count])"], at: .now, readAt: index % 3 == 0 ? nil : .now)
         }
-        model.projectFilter = .hiding([AppModel.projectKey("Registry")])
+        model.settings.projectFilter = .hiding([AppModel.projectKey("Registry")])
         // Twenty session updates, each read by the counts as the menu bar, the Dock and who waits do.
         let built = ProjectLookup.builds
         let work = ThreadWork.millions {
@@ -171,13 +171,13 @@ extension SelfTest {
         let legacy = #"{"name":"Old","links":{"folder":"~/code/old","repos":["acme/old"]}}"#
         let stored = try? JSONDecoder().decode(StoredProject.self, from: Data(legacy.utf8))
         check("a project's one folder from before reads as a list of one", stored?.links.folders == ["~/code/old"] && stored?.links.repos == ["acme/old"])
-        let links = model.projectLinks, colors = model.labelColors, filter = model.projectFilter
-        defer { model.projectLinks = links; model.labelColors = colors; model.projectFilter = filter }
+        let links = model.settings.projectLinks, colors = model.settings.labelColors, filter = model.settings.projectFilter
+        defer { model.settings.projectLinks = links; model.settings.labelColors = colors; model.settings.projectFilter = filter }
         let cdn = model.tasks.filter { $0.project == "CDN" }.map(\.id)
         guard !cdn.isEmpty, let undo = model.undoManager else { return check("the seed has CDN tasks and Undo", false) }
         model.setLinks("CDN", folders: ["~/code/cdn", "~/code/cdn-bench"], repos: ["acme/cdn"])
         model.setLabelColor(.teal, .project, "CDN")
-        model.projectFilter = .hiding([AppModel.projectKey("CDN")])
+        model.settings.projectFilter = .hiding([AppModel.projectKey("CDN")])
         let reminder = model.remind("CDN reminder", at: .now.addingTimeInterval(3600), project: "CDN").id
         defer { model.notices.removeAll { $0.id == reminder } }
         await undoStep(model)
@@ -186,10 +186,10 @@ extension SelfTest {
         check("a reminder's own project follows the rename", model.notices.first { $0.id == reminder }?.project == "Edge")
         check("its folders, repositories, color and place in the filter follow", model.links(of: "Edge").folders == ["~/code/cdn", "~/code/cdn-bench"]
               && model.links(of: "Edge").repos == ["acme/cdn"] && model.labelColor(.project, "Edge") == .teal
-              && model.projectFilter == .hiding([AppModel.projectKey("Edge")]), "\(model.projectFilter)")
+              && model.settings.projectFilter == .hiding([AppModel.projectKey("Edge")]), "\(model.settings.projectFilter)")
         undo.undo()
         check("one Undo puts the name back everywhere", cdn.allSatisfy { model.task($0)?.project == "CDN" } && model.links(of: "CDN").folders.count == 2
-              && model.labelColor(.project, "CDN") == .teal && model.projectFilter == .hiding([AppModel.projectKey("CDN")])
+              && model.labelColor(.project, "CDN") == .teal && model.settings.projectFilter == .hiding([AppModel.projectKey("CDN")])
               && model.notices.first { $0.id == reminder }?.project == "CDN")
         await renameKeepsNewSessions(model, undo)
         await undoStep(model)
@@ -207,10 +207,10 @@ extension SelfTest {
         check("Delete into another project moves what named it there", cdn.allSatisfy { model.task($0)?.project == "HQ" })
         undo.undo()
         // Default renames only its name.
-        let fallback = model.defaultProjectName
+        let fallback = model.settings.defaultProjectName
         model.renameProject(fallback, to: "Loose Ends")
-        check("Default takes a new name, nothing written", model.defaultProjectName == "Loose Ends" && model.projectRows.last?.name == "Loose Ends")
-        model.defaultProjectName = fallback
+        check("Default takes a new name, nothing written", model.settings.defaultProjectName == "Loose Ends" && model.projectRows.last?.name == "Loose Ends")
+        model.settings.defaultProjectName = fallback
         // A session's own project comes before its tasks and folder.
         if let session = model.gridSessions.first(where: { $0.parent == nil }) {
             await undoStep(model)

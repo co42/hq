@@ -11,9 +11,9 @@ extension UITest {
         guard let outline = ui.outline, let scroll = outline.enclosingScrollView, let document = scroll.documentView else {
             return fail("the page scrolls")
         }
-        let order = model.sectionOrder
+        let order = model.settings.sectionOrder
         defer {
-            model.sectionOrder = order
+            model.settings.sectionOrder = order
             scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
             scroll.reflectScrolledClipView(scroll.contentView)
         }
@@ -27,7 +27,7 @@ extension UITest {
         }
         let moved = PageSection.allCases.filter { $0 != .sessions }
         for sections in [PageSection.allCases, [moved[0], .sessions] + moved.dropFirst()] {
-            model.sectionOrder = sections
+            model.settings.sectionOrder = sections
             await Driver.holdStill(1, drawn: true)
             // Moved, only Sessions arriving: its leaving, drawn over the next one, is the first order's.
             for (from, to) in zip(sections, sections.dropFirst()) where sections == PageSection.allCases || to == .sessions {

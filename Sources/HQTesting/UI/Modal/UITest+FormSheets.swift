@@ -49,7 +49,7 @@ extension UITest {
 
     /// New File… and Import Artifact… are sheets: they work with Files folded, and over a task go back to it.
     static func fileSheets(_ model: AppModel, _ ui: Driver) async {
-        model.folded.insert(.files)
+        model.settings.folded.insert(.files)
         await ui.settle(0.4)
         // File › New File… (⌃⌘N): the menu's action.
         model.beginNewFile()
@@ -60,13 +60,13 @@ extension UITest {
         // Looked up again at each try: under load the note comes after the click.
         func note() -> FileItem? { model.files.first { $0.title == "Sheet note" } }
         await check("Create writes the note and opens it in its editor; Files unfolds with its row selected",
-              note() != nil && model.modal == note().map { .file($0.id) } && model.editingFile == note()?.id && !model.folded.contains(.files)
+              note() != nil && model.modal == note().map { .file($0.id) } && model.editingFile == note()?.id && !model.settings.folded.contains(.files)
               && model.selectedItem == note().map { ModalRoute.file($0.id).selectionKey }, "\(String(describing: model.modal)) \(model.selectedItem ?? "none")")
         model.editingFile = nil
         await ui.closeModal()
 
         // Import Artifact… with Files folded: a sheet; the artifact imported is selected on the page.
-        model.folded.insert(.files)
+        model.settings.folded.insert(.files)
         await ui.settle(0.4)
         model.beginImport()
         await check("Import Artifact… with Files folded opens its sheet with the keyboard", model.modal == .importArtifact && ui.sheetIsTyping,
@@ -84,7 +84,7 @@ extension UITest {
         let key = URL(string: link).map { ModalRoute.artifact($0).selectionKey }
         await check("Import adds it, the sheet goes and its row is selected in Files and Artifacts",
               model.artifacts.contains { $0.title == "Imported page" } && model.modal == nil && model.selectedItem == key
-              && model.selectedSection == .files && !model.folded.contains(.files),
+              && model.selectedSection == .files && !model.settings.folded.contains(.files),
               "\(model.selectedItem ?? "none"), modal \(String(describing: model.modal)), fields \(fields.map { "\($0.placeholderString ?? "-")=\($0.stringValue)" })")
 
         // Over a task's window: Cancel (Escape) goes back to it.

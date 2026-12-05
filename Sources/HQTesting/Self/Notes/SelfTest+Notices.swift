@@ -39,16 +39,16 @@ extension SelfTest {
         }
         // T-818: Dismiss on one of the user's PRs hides it from the inbox until it changes; All shows it, "Dismissed".
         if let own = model.ownPullRequests.first {
-            let filter = model.prFilter
-            model.prFilter = .active
+            let filter = model.settings.prFilter
+            model.settings.prFilter = .active
             await undoStep(model)
             model.dismissReview(own.url)
             let hidden = !model.ownPullRequests.contains { $0.url == own.url }
-            model.prFilter = .all
+            model.settings.prFilter = .all
             check("Dismiss takes one of the user's PRs out of the inbox; All shows it, \"Dismissed\" (T-818)",
                   hidden && model.ownPullRequests.contains { $0.url == own.url } && model.reviewText(own) == "Dismissed" && model.isDismissed(own),
                   "hidden \(hidden), \(model.reviewText(own))")
-            model.prFilter = .active
+            model.settings.prFilter = .active
             let saved = model.github
             if var commented = saved, let index = commented.items.firstIndex(where: { $0.url == own.url }) {
                 commented.items[index].activity.append(.init(kind: .commented, author: "a-bot[bot]", bot: true, at: .now.addingTimeInterval(60)))
@@ -72,7 +72,7 @@ extension SelfTest {
                 check("a dismissed draft is in Dismissed, not Drafts (T-1039)", model.prGroup(draft) == .dismissed && !inDrafts, "in drafts \(inDrafts)")
                 model.undoManager?.undo()
             }
-            model.prFilter = filter
+            model.settings.prFilter = filter
         } else {
             check("the seed has a PR of the user's", false)
         }
