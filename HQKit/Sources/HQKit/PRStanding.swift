@@ -50,18 +50,21 @@ public struct PRStanding: Sendable {
     /// Dismissed since it last changed for the user: their review asked again or a commit (T-693); on theirs, a commit or
     /// someone else's word (T-818).
     public let dismissed: Bool
-    /// Waits for the user's review and wasn't dismissed: orange, in Review and Needs You.
+    /// A reminder or a notification about it is still to come: in Dismissed until then, its words kept (T-1119).
+    public let later: Bool
+    /// Waits for the user's review, neither dismissed nor later: orange, in Review and Needs You.
     public let waits: Bool
 
-    public init(_ item: GitHubItem, dismissedAt: Date?) {
+    public init(_ item: GitHubItem, dismissedAt: Date?, later: Bool = false) {
         self.item = item
+        self.later = later
         role = item.role
         dismissed = dismissedAt.map { at in
             guard item.role == .mine else { return at >= max(item.reviewAskedAt, item.lastCommitAt ?? .distantPast) }
             let others = item.activity.filter { !$0.bot && $0.author != item.author }.map(\.at).max()
             return at >= max(item.lastCommitAt ?? .distantPast, others ?? .distantPast)
         } ?? false
-        waits = item.waitsForReview && !dismissed
+        waits = item.waitsForReview && !dismissed && !later
     }
 
     /// A review that waits, or one of the user's PRs, dismissed: it says so, and its menus offer Bring Back (T-710).
@@ -82,7 +85,7 @@ public struct PRStanding: Sendable {
             case .closed: return "Closed"
             }
         case .reviewer:
-            if waits { return "Waiting for you" }
+            if item.waitsForReview && !dismissed { return "Waiting for you" }
             if item.myReview == .approved { return "Approved by you" }
             if item.review == .approved { return by("Approved") }
             return item.myReview == .changesRequested ? "You asked for changes" : "Reviewed"
@@ -105,11 +108,11 @@ public struct PRStanding: Sendable {
         return text == "Changes requested" ? "Changes requested by \(names)" : text
     }
 
-    /// Its inbox group (T-868): one dismissed, Dismissed, a draft too (T-1039); a draft, Drafts; one the user reviews,
-    /// Review while it waits for them, else Waiting on others; one of theirs, Fix for changes requested or failed checks,
-    /// Merge once approved, its checks running too (T-959), else Waiting for review (T-936).
+    /// Its inbox group (T-868): one dismissed or later, Dismissed, a draft too (T-1039, T-1119); a draft, Drafts; one the
+    /// user reviews, Review while it waits for them, else Waiting on others; one of theirs, Fix for changes requested or
+    /// failed checks, Merge once approved, its checks running too (T-959), else Waiting for review (T-936).
     public var group: PRGroupKind {
-        if dismissed { return .dismissed }
+        if dismissed || later { return .dismissed }
         if item.state == .draft { return .drafts }
         if role != .mine { return waits ? .review : .waiting }
         if item.review == .changesRequested || item.checks == .failed { return .fix }
@@ -134,7 +137,7 @@ public struct PRStanding: Sendable {
     public var tone: Tone {
         if waits { return .needsYou }
         if role == .other { return .quiet }
-        guard role == .mine, item.state != .draft, !showsDismissed else {
+        guard role == .mine, item.state != .draft, !showsDismissed, !later else {
             return item.myReview == .approved || item.review == .approved ? .done : .quiet
         }
         switch item.review {
