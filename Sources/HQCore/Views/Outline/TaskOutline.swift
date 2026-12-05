@@ -43,12 +43,8 @@ private struct OutlineHost: NSViewRepresentable {
 
     func updateNSView(_ container: OutlineContainer, context: Context) {
         context.coordinator.model = model
-        // Read what the outline shows, so SwiftUI calls this again when it changes.
-        _ = (model.tasks, model.sessions, model.search, model.taskSearch, model.settings.showBacklog, model.settings.showDone, model.shownDescriptions,
-             model.settings.folded, model.settings.fold, model.settings.storyFilter, model.editingDescription, model.descriptionEditorHeight, model.seen,
-             model.github, model.files, model.artifacts, model.outlineFocus, model.today, model.settings.labelColors,
-             model.sectionFocus, model.selectedSection, model.notices.count, // notices: reminders' marks on rows (T-311)
-             model.slackMessages, model.vaultLoading)
+        // What it shows, it follows on its own (`OutlineCoordinator.follow`): SwiftUI gives it its width.
+        guard context.coordinator.width != width else { return }
         context.coordinator.width = width
         context.coordinator.update()
     }

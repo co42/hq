@@ -5,8 +5,6 @@ extension AppModel {
     // MARK: Reading tasks
 
     var taskTree: TaskTree {
-        // Reading the tasks makes SwiftUI views that use the tree follow them.
-        _ = tasks.count
         if let cached = treeCache, cached.version == tasksVersion { return cached.tree }
         let tree = TaskTree(tasks.map(\.node))
         treeCache = (tasksVersion, tree)
@@ -25,14 +23,12 @@ extension AppModel {
     var allTags: [String] { labelNames.tags }
 
     /// The projects' and tags' names, until the tasks, files, artifacts, sessions or projects' links change.
-    var labelNames: LabelNames {
-        // What it reads, read here too: a view that asks for it redraws when one changes, the names cached or not.
-        _ = (sessions.count, tasks.count, files.count, artifacts.count, settings.projectLinks.count)
-        if let labelsCache { return labelsCache }
+    var labelNames: LabelNames { labelsMemo.current }
+
+    func makeLabelNames() -> LabelNames {
         let projects = tasks.compactMap(\.project) + files.compactMap(\.project) + artifacts.compactMap(\.project) + sessions.compactMap(\.project)
         let names = LabelNames(projects: projects, linked: settings.projectLinks.compactMap { link in link.value.name.map { (key: link.key, name: $0) } },
                                tags: tasks.flatMap(\.tags) + files.flatMap(\.tags) + artifacts.flatMap(\.tags))
-        labelsCache = names
         return names
     }
 

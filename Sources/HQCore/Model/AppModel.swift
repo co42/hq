@@ -30,7 +30,6 @@ final class AppModel {
     var sessions: [SessionItem] = [] {
         didSet {
             applyPings()
-            lookupCache = nil
             if keepsStructure { keepsStructure = false } else { sessionsStructure += 1 }
             storage.save(sessions: sessions)
             holdAwakeWhileWorking()
@@ -40,19 +39,17 @@ final class AppModel {
     var tasks: [TaskItem] = [] {
         didSet {
             tasksVersion += 1
-            outputsCache = nil
-            lookupCache = nil
             taskIndex = Dictionary(tasks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
             persistTasks(from: oldValue)
         }
     }
-    var files: [FileItem] = [] { didSet { outputsCache = nil; lookupCache = nil; persistFiles(from: oldValue) } }
+    var files: [FileItem] = [] { didSet { persistFiles(from: oldValue) } }
     /// The roles a session can start with: notes in <vault>/hq/roles/, Leader and Worker first.
     var roles: [RoleItem] = []
     /// Pages Claude published, captured from its hooks. Saved a second after a change.
-    var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; artifactIndex = nil; if artifacts != oldValue { storage.save(artifacts: artifacts) } } }
+    var artifacts: [ArtifactItem] = [] { didSet { artifactIndex = nil; if artifacts != oldValue { storage.save(artifacts: artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
-    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; githubIndex = nil } }
+    var github: GitHubSnapshot? { didSet { githubIndex = nil } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
     var githubFailing: [String: FailingChecks] = [:]
     /// The web page shown, for Find (⌘F, ⌘G; T-876).
@@ -67,7 +64,7 @@ final class AppModel {
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
     var seen: [SeenKey: Date] = [:] { didSet { storage.save(seen: seen) } }
     /// The pings and reminders, and what HQ remembers of them (`reminders.json`).
-    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; applyPings(); storage.reminders.save(noticeStore) } }
+    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; applyPings(); storage.reminders.save(noticeStore) } }
     var notices: [Notice] {
         get { noticeStore.notices }
         set { noticeStore.notices = newValue }
@@ -331,7 +328,7 @@ final class AppModel {
     @ObservationIgnored var fileDrafts: [FileItem.ID: String] = [:]
     /// Notes' and plans' text read in the background, by path, with the date it was read for.
     var diskTexts: [String: DiskText] = [:]
-    @ObservationIgnored var tasksVersion = 0
+    var tasksVersion = 0
     /// The last search's tasks and their parents, by tasks' version and words.
     @ObservationIgnored var foundCache: (key: String, found: Set<Int>)?
     @ObservationIgnored var treeCache: (version: Int, tree: TaskTree)?
@@ -339,7 +336,7 @@ final class AppModel {
     @ObservationIgnored var taskIndex: [Int: Int] = [:]
     /// Counts the changes to the sessions' structure (`SessionItem.Structure`): the teams, the grid's and Closed Sessions'
     /// order and each session's place in `sessions` hold until it moves (T-891).
-    @ObservationIgnored var sessionsStructure = 0
+    var sessionsStructure = 0
     /// `put` replaces a session with one of the same structure: the next change of `sessions` keeps it.
     @ObservationIgnored var keepsStructure = false
     /// Each session's place in `sessions`, by their structure.
@@ -351,12 +348,12 @@ final class AppModel {
     @ObservationIgnored var closedCache: (versions: [Int], ended: [(id: SessionItem.ID, at: Date, continued: Bool)])?
     /// The tasks each session works on, by tasks' version.
     @ObservationIgnored var sessionTasksCache: (version: Int, tasks: [String: [Int]])?
-    /// Each item's project (`projectLookup`): emptied when what it reads changes.
-    @ObservationIgnored var lookupCache: ProjectLookup? { didSet { if lookupCache == nil { shownNoticesCache = nil; labelsCache = nil } } }
-    /// The projects' and tags' names (`labelNames`): emptied with the lookup.
-    @ObservationIgnored var labelsCache: LabelNames?
-    /// The notifications the project filter shows: emptied with the lookup, the notifications and the filter.
-    @ObservationIgnored var shownNoticesCache: [Notice]?
+    /// Each item's project (`projectLookup`).
+    @ObservationIgnored lazy var lookupMemo = Memo { [unowned self] in ProjectLookup(self) }
+    /// The projects' and tags' names (`labelNames`).
+    @ObservationIgnored lazy var labelsMemo = Memo { [unowned self] in makeLabelNames() }
+    /// The notifications the project filter shows (`shownNotices`).
+    @ObservationIgnored lazy var shownNoticesMemo = Memo { [unowned self] in inShownProjects(notices) { $0.notice($1) } }
     /// The menus' snapshot and the counts, made again once a turn after what they read changed (`follow`).
     @ObservationIgnored private var follows: [Tracked] = []
     /// The sessions on each PR by its URL, and on each repository's branch (`owner/name#branch`, lowercased), by the
@@ -368,8 +365,8 @@ final class AppModel {
     @ObservationIgnored var githubIndex: [String: Int]?
     /// Each artifact's place in `artifacts`, by its URL (`artifactItem`).
     @ObservationIgnored var artifactIndex: [URL: Int]?
-    /// Every task's outputs, by task.
-    @ObservationIgnored var outputsCache: [Int: [ModalRoute]]?
+    /// Every task's outputs, by task (`outputs(ofTask:)`).
+    @ObservationIgnored lazy var outputsMemo = Memo { [unowned self] in makeOutputsIndex() }
     /// Open reminders by the selection key of what they link, the soonest first (T-311).
     @ObservationIgnored var reminderMarks: [String: [Notice]]?
     /// The status a done task had, for ⌘Return twice.
@@ -434,18 +431,15 @@ final class AppModel {
         })
     }
 
-    /// What follows a setting the user changed: the sizes for the zoom, the caches that read projects.
+    /// What follows a setting the user changed: the sizes for the zoom, the outline's kept tasks.
     private func settingChanged(_ field: PartialKeyPath<Settings>) {
         switch field {
         case \Settings.zoom:
             Zoom.factor = settings.zoom
             KitType.resetFonts()
             updateWideWindow()
-        case \Settings.projectLinks:
-            lookupCache = nil
         case \Settings.projectFilter:
             projectKeptCache = nil
-            shownNoticesCache = nil
         default:
             break
         }
@@ -598,6 +592,7 @@ final class AppModel {
     /// once a turn of the main loop, however many changes came in it (T-867, T-891).
     private func follow() {
         follows = [Tracked { [unowned self] in MenuState.shared.update(model: self) }, Tracked { [unowned self] in updateCounts() }]
+        for follow in follows { follow.run() }
     }
 
     /// What waits for the end of the turn, now: for a key that reads the menus in the same turn as a change.
@@ -608,7 +603,7 @@ final class AppModel {
     /// The keyboard's place changed (an editor took it or let it go): the menus read the window that has it, which isn't
     /// observed.
     func keyboardMoved() {
-        follows.first?.rerun()
+        follows.first?.run()
     }
 
     private func updateCounts() {

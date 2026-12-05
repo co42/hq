@@ -91,8 +91,16 @@ extension UITest {
             func added(_ name: String) -> Int { (PerfCount.counts[name] ?? 0) - (before[name] ?? 0) }
             let redrawn = ["page body", "toolbar body", "PR row body", "item row body", "row layout"].filter { added($0) > 0 }
             print("  perf: 30 tool calls \(calls)")
-            // Under 20, SwiftUI updated no page: the redraws judged nothing.
-            await check("30 tool calls refresh the outline 20 times or more", added("outline refresh") >= 20, "\(added("outline refresh")) refreshes")
+            // Under 20, SwiftUI updated no card: the redraws judged nothing.
+            await check("30 tool calls update the session's card 20 times or more", added("grid apply") >= 20, "\(added("grid apply")) updates")
+            // The outline follows what it read: a row in view that shows the session, else nothing of it.
+            let rows = outline.rows(in: outline.visibleRect)
+            let shown = (rows.location..<rows.location + rows.length).contains { row in
+                outline.coordinator?.snapshot.row(at: row)?.task.map { model.sessions(on: $0, includeEnded: true).contains { $0.id == id } } == true
+            }
+            await check("30 tool calls refresh the outline when a row in view shows the session, never else",
+                        shown ? added("outline refresh") >= 20 : added("outline refresh") == 0,
+                        "\(added("outline refresh")) refreshes, \(shown ? "a row in view shows it" : "no row in view shows it")")
             await check("30 tool calls redraw no page, toolbar, PR row, file row nor row layout", redrawn.isEmpty,
                         redrawn.map { "\($0) \(added($0))" }.joined(separator: ", "))
             // About 110M on release (2026-12-04): the budget fails when the work doubles.

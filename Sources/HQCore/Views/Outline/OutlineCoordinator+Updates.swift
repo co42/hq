@@ -8,8 +8,9 @@ extension OutlineCoordinator {
     /// The window shows on screen: a locked screen or a covered window draws no motion, so its rows take none (T-534).
     var onScreen: Bool { outline?.window?.occlusionState.contains(.visible) == true }
 
-    /// The model changed: structure as a diff with animations, content in place.
-    func refresh() { PerfCount.time("outline refresh") { refreshNow() } }
+    /// Structure as a diff with animations, content in place: now, and again once a turn after anything it read changed
+    /// (`follow`).
+    func refresh() { follow.run() }
 
     static let updatesPerTurn = 12
 
@@ -23,7 +24,7 @@ extension OutlineCoordinator {
         DispatchQueue.main.async { [weak self] in self?.refresh() }
     }
 
-    private func refreshNow() {
+    func refreshNow() {
         // Rows hold still until AppKit ends the drag: it closes the drop gap on the rows it had, after the drop elsewhere
         // and after a refused drag's image slides back, with the button already up (T-353).
         guard !dragHold.held else { return }

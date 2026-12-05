@@ -6,7 +6,6 @@ extension AppModel {
 
     /// Each task's place in its story, worked out once per change to the tasks.
     var taskFlow: TaskFlow {
-        _ = tasks.count
         if let cached = flowCache, cached.version == tasksVersion { return cached.flow }
         let flow = TaskFlow(tasks.map {
             TaskFlow.Node(id: $0.id, parent: $0.parent, done: $0.status == .done, doing: $0.status == .doing,
