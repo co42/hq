@@ -22,9 +22,10 @@ import AppKit
 
     /// HQ's own: a titled window or a sheet whose content HQ draws in SwiftUI, and Quick Open's panel. Left out: the
     /// windows SwiftUI and AppKit open on their own, child or untitled (a field's suggestions, popovers, menus, tooltips),
-    /// and AppKit's alerts and open panels, whose content AppKit draws.
+    /// AppKit's alerts and open panels, whose content AppKit draws, and a test's own `TestWindow`.
     static func isHQs(_ window: NSWindow) -> Bool {
         if window is QuickOpenPanel { return true }
+        if window is TestWindow { return false }
         guard window.parent == nil, window.styleMask.contains(.titled) || window.sheetParent != nil, let content = window.contentView else { return false }
         return String(describing: type(of: content)).contains("Hosting")
     }
