@@ -42,7 +42,7 @@ Read what your change touches, not every doc:
 Most of what the user sent back in v1–v9 was one of these. Settle them before writing the view:
 
 1. **Look first.** How two or three of the best native apps do the same thing (Apple's own, then Things, Linear, Raycast…), and what the view's DESIGN.md area already says. A new surface gets a plan (an HQ file) and, when it's a new screen or a new way to act, a mockup artifact the user reviews before the build.
-2. **Siblings match.** List the parts that do the same job elsewhere: task, PR, file, artifact and notification rows; link chips; faces on cards, rows and chips; header controls; pickers; empty states. Use their DesignKit part and change them together, never one kind alone (DESIGN.md §1.9).
+2. **Siblings match.** List the parts that do the same job elsewhere: task, PR, file, artifact and reminder rows; link chips; faces on cards, rows and chips; header controls; pickers; empty states. Use their DesignKit part and change them together, never one kind alone (DESIGN.md §1.9).
 3. **Menus and headers follow their rules**: a new menu item follows DESIGN.md §18 Context menus, a new header control §8 Header bar; a change to either rule is asked of Co first.
 4. **Interactions follow the table** in DESIGN.md §18: what a click, double-click, right-click and key do on each kind of element. Change the table first, then the code.
 5. **Less on screen.** At rest a row shows what tells its story; actions show under the pointer or when selected. Read DESIGN.md §19 (what was removed and why, in docs/DESIGN-HISTORY.md) before adding a control. A feature whose use isn't clear is a question for the user, not a build: they'd rather remove it.
