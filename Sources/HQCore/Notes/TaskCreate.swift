@@ -12,7 +12,8 @@ extension AppModel {
                             parent: placement.parent, order: placement.order,
                             sessions: session.map { [$0] } ?? [], created: .now, modified: .now, body: body)
         item.links = links
-        item.set(status: status)
+        item.status = status
+        item.stamp()
         apply(split.tags, to: &item)
         if let vault {
             do {

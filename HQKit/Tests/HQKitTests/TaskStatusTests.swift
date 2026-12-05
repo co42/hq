@@ -80,6 +80,39 @@ private func task(_ status: TaskStatus = .todo) -> TaskItem {
     #expect(item.done == nil && item.doing == nil)
 }
 
+@Test func everyStatusTakesItsTimeAndOnlyItsOwn() {
+    let start = Date(timeIntervalSince1970: 1_000), later = Date(timeIntervalSince1970: 2_000)
+    var item = task(.doing)
+    item.set(status: .todo, now: start)
+    #expect(item.todo == start && item.since == start && item.doing == nil && item.backlog == nil)
+    item.set(status: .backlog, now: later)
+    #expect(item.backlog == later && item.since == later && item.todo == nil)
+    // A key left from another status, as a note edited by hand has, counts for nothing and goes at the next move.
+    item.todo = start
+    #expect(item.since == later)
+    item.set(status: .doing, now: later)
+    #expect(item.since == later && item.todo == nil && item.backlog == nil)
+    // A new task: stamped at once, though its status didn't change.
+    var new = task()
+    new.stamp(now: start)
+    #expect(new.todo == start && new.since == start)
+}
+
+@Test func daysInStatusCountAtMidnightAndFallBackToCreated() throws {
+    let calendar = Calendar.current
+    let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 9)))
+    let lateLastNight = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 23)))
+    var item = task(.doing)
+    item.doing = lateLastNight
+    #expect(item.daysInStatus(at: now)?.days == 1 && item.daysInStatus(at: now)?.fromCreated == false)
+    item.doing = nil
+    #expect(item.daysInStatus(at: now) == nil, "a doing task HQ didn't see start")
+    var old = TaskItem(id: 2, title: "Old", status: .backlog, created: now.addingTimeInterval(-10 * 86_400), modified: now)
+    #expect(old.daysInStatus(at: now)?.days == 10 && old.daysInStatus(at: now)?.fromCreated == true)
+    old.set(status: .todo, now: now)
+    #expect(old.daysInStatus(at: now)?.days == 0 && old.daysInStatus(at: now)?.fromCreated == false)
+}
+
 @Test func onlyDoneEndsBlocked() {
     for status in [TaskStatus.backlog, .doing] {
         var item = task()

@@ -59,7 +59,7 @@ enum SelfTest {
         Section("projectArchive", needs: [.vault]) { await projectArchiveChecks($0) },
         Section("cli", needs: [.vault]) { await cliChecks($0) },
         Section("cliFixes") { await cliFixChecks($0) },
-        Section("doingSince", needs: [.vault]) { await doingSinceChecks($0) },
+        Section("statusSince", needs: [.vault]) { await statusSinceChecks($0) },
         Section("roles", needs: [.vault]) { await roleChecks($0) },
         Section("cliTeams", needs: [.vault]) { await cliTeamChecks($0) },
         Section("cliSessionLife") { await cliSessionLifeChecks($0) },
