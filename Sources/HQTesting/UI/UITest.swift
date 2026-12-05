@@ -22,12 +22,10 @@ enum UITest {
         let name: String
         /// With motion, as the user sees it: cards slide and rows fade only then.
         var moving = false
-        /// Runs after the others in its copy, the higher the later: it leaves what no reset clears.
-        var last = 0
         let run: @MainActor (AppModel, Driver) async -> Void
 
-        init(_ name: String, moving: Bool = false, last: Int = 0, _ run: @escaping @MainActor (AppModel, Driver) async -> Void) {
-            (self.name, self.moving, self.last, self.run) = (name, moving, last, run)
+        init(_ name: String, moving: Bool = false, _ run: @escaping @MainActor (AppModel, Driver) async -> Void) {
+            (self.name, self.moving, self.run) = (name, moving, run)
         }
     }
 
@@ -71,9 +69,8 @@ enum UITest {
         UIGroup("answerEscape", answerEscape), UIGroup("answerNext", answerNext), UIGroup("answerOwn", answerOwn),
         // With motion, as the user sees it.
         UIGroup("rowsLand", moving: true, rowsLand), UIGroup("pointerPlates", pointerPlates), UIGroup("hoverPlates", hoverPlates),
-        // Under load, the groups after it found rows outside their outline (T-807).
-        UIGroup("storyFlow", moving: true, last: 1, storyFlow),
-    ].enumerated().sorted { ($0.element.last, $0.offset) < ($1.element.last, $1.offset) }.map(\.element)
+        UIGroup("storyFlow", moving: true, storyFlow),
+    ]
     /// UITEST_VERBOSE=1: where each click lands.
     static let verbose = ProcessInfo.processInfo.environment["UITEST_VERBOSE"] == "1"
     private static var failures = 0
