@@ -61,6 +61,8 @@ my @rules = (
   [code => qr//, qr{/Probes/|$test}, sub { $c{code} =~ /\b(UITest|SelfTest|Snapshot|SeedData|PerfOpen|PerfPage|KitGallery|TestHooks)\b/ ? $1 : () }, "test code in the app: it joins through Probes/"],
   [code => qr//, $never, sub { $c{code} =~ /\b(?:NS|set|is)?[Aa]ccessibility(?!DisplayShouldIncreaseContrast|HighContrast)\w*/ }, "VoiceOver code: HQ has none (DESIGN.md §19)"],
   [code => $test, qr{/TestWindow\.swift$}, sub { /\bNS(?:Window|Panel)\(/ }, "a window a test makes: use TestWindow, which the window check leaves out"],
+  [code => qr//, qr{/(?:ItemMenus|DropMenu)\.swift$|$test}, sub { /\.popUp\(positioning:|\bpopUpContextMenu\(/ }, "a menu popped up on its own: use FaceMenu.show, which the UI test captures"],
+  [code => $test, qr{/Support/(?:UITest\+)?Driver\.swift$}, sub { /\b(?:outline|table)\.(?:rightMouseDown|mouseDown)\(with:/ }, "a press handed to an outline: use ui.press, which fails by name when it lands off its target"],
   [code => qr//, $test, sub { /"(SessionStart|UserPromptSubmit|PreToolUse|PostToolUse|PostToolUseFailure|PermissionRequest|Elicitation|Notification|Stop|StopFailure|PreCompact|PostCompact|SessionEnd)"/ ? $1 : () }, "a hook event's name as text: use HookEvent.Name"],
   [grid => qr//, $ownGrid, \&Lint::offGrid, "off grid"],
   [grid => qr//, $ownGrid, \&Lint::offScale, "off the spacing scale"],

@@ -108,6 +108,7 @@ extension UITest {
             editor.undoManager?.removeAllActions()
         }
         // A checkbox ticks on a click.
+        model.undoManager?.removeAllActions()
         if let layout = editor.layoutManager, let container = editor.textContainer {
             let glyphs = layout.glyphRange(forCharacterRange: NSRange(location: at("[ ] two"), length: 3), actualCharacterRange: nil)
             let rect = layout.boundingRect(forGlyphRange: glyphs, in: container)
@@ -122,6 +123,19 @@ extension UITest {
         await ui.key(.escape)
         await check("Escape saves what the editor wrote", model.task(task.id)?.body.contains("[Second](https://example.com/plan) line.") == true
               && model.editingDescription == nil, model.task(task.id)?.body ?? "-")
+        // An editor that leaves the window takes its Undo steps along: they target its text, freed with it (T-1082).
+        await ui.until { editor.window == nil }
+        await endUndoGroup(model)
+        let left = storage.string
+        var undone = 0
+        while undone < 4, model.undoManager?.canUndo == true {
+            model.undoManager?.undo()
+            undone += 1
+        }
+        await check("an editor gone from the window leaves no Undo step on its text", editor.window == nil && storage.string == left,
+                    "\(undone) undone, its text now \(storage.string.prefix(40))")
+        for _ in 0..<undone { model.undoManager?.redo() }
+        await ui.settle(0.3)
         // Out of the editor, ⌘I opens the task and ⌘K Quick Open again (T-513).
         await ui.until { model.focusedTask == task.id && ui.window.firstResponder is TaskOutlineView }
         let resting = "Bold [] off, Italic [] off, Add Link [] off, Quick Open… [k] on, Open [i] on"

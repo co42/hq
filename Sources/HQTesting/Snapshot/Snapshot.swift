@@ -98,6 +98,8 @@ enum Snapshot {
                 return
             }
 
+            await settleLaunch(main, model)
+
             let modes = env["APP_SNAPSHOT_MODES"].map { $0.split(separator: ",").map(String.init) } ?? ["light", "dark"]
             for size in sizes {
                 resize(main, to: size)
@@ -124,6 +126,9 @@ enum Snapshot {
                         await holdRepeating()
                         if page.capture == .sheet, main.attachedSheet == nil { fail("its sheet never opened", at: path) }
                         if goneShown != gone { fail("its sheet shows This Item Is Gone", at: path) }
+                        if main.frame.width < size.width {
+                            fail("its window is \(Int(main.frame.width)) pt wide, not \(Int(size.width)): it drew before its size held", at: path)
+                        }
                         // WebKit draws nothing while the screen is locked or hidden: snap.sh ends with one WARN naming these.
                         if screenHidden, showsWeb(main) { print("SNAPSHOT BLANK \(path): the screen is locked or hidden, its web page drew nothing") }
                         switch page.capture {
@@ -212,6 +217,12 @@ enum Snapshot {
         TestResults.check("snapshot " + (page.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "pass"), false, why)
     }
 
+    /// What a page's setup looks up: nothing found fails the page by name, never a page drawn without it.
+    static func need<Value>(_ value: Value?, _ what: String) -> Value? {
+        if value == nil { fail("its setup found no \(what)") }
+        return value
+    }
+
     /// Every PNG the run set out to make, and those that failed: the others pass at the end.
     private static var pages: [String] = []
     private static var failed: Set<String> = []
@@ -280,7 +291,29 @@ enum Snapshot {
     private static func resize(_ window: NSWindow, to size: CGSize) {
         let screen = (Store.testScreen ?? NSScreen.screens.first)?.visibleFrame ?? .zero
         let height = min(size.height, screen.height)
+        resizing = true
+        defer { resizing = false }
         window.setFrame(NSRect(x: screen.maxX - size.width, y: screen.maxY - height, width: size.width, height: height), display: true)
+    }
+
+    /// The window is being sized here: any other resize during a pass prints who made it.
+    private static var resizing = false
+
+    /// Before the first page: the launch's tasks drawn and its vault read when it has one, then a resize by anyone else printed with its caller,
+    /// as a page drawn at another width shows it (T-1101).
+    private static func settleLaunch(_ main: NSWindow, _ model: AppModel) async {
+        let steps = ["window", "tasks"] + (model.vault == nil ? [] : ["vault", "loaded"])
+        await until(10) { steps.allSatisfy { LaunchLog.times[$0] != nil } }
+        let missing = steps.filter { LaunchLog.times[$0] == nil }
+        if !missing.isEmpty { fail("the launch never settled: no \(missing.joined(separator: ", ")) in 10 s") }
+        NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: main, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                guard !resizing else { return }
+                let callers = Thread.callStackSymbols.drop { !$0.contains("setFrame") }.prefix(6).map { $0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).joined(separator: " ") }
+                print("SNAPSHOT RESIZED \(making ?? pages.last ?? "before the first page") to \(Int(main.frame.width))×\(Int(main.frame.height)) by \(callers.joined(separator: " < "))")
+            }
+        }
+        await ready()
     }
 
 }

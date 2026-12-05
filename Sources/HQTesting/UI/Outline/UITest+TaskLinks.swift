@@ -69,10 +69,7 @@ extension UITest {
         await ui.settle(0.4)
         await ui.until { taskCell(ui, task.id)?.links.tokens.contains { $0.text == "+1" } ?? false }
         let shown = await ui.capturingFaceMenu {
-            if let outline = ui.outline, let point = taskCell(ui, task.id)?.links.windowPoint(of: .github(third)),
-               let down = ui.mouseEvent(.leftMouseDown, at: point) {
-                outline.mouseDown(with: down)
-            }
+            if let outline = ui.outline { ui.press(outline, at: taskCell(ui, task.id)?.links.windowPoint(of: .github(third)), on: .links) }
         }
         let items = shown?.menu.items ?? []
         await check("a click on a card's “+1” shows a menu with that PR, not the PR itself (T-888)",
@@ -167,10 +164,7 @@ extension UITest {
               one ?? "no tooltip")
         // The menu a click on them shows: each item a line, the whole title in its tooltip.
         let shown = await ui.capturingFaceMenu {
-            if let outline = ui.outline, let point = taskCell(ui, parent.id)?.links.windowPoint(of: .slack(SeedData.longSlackLink)),
-               let down = ui.mouseEvent(.rightMouseDown, at: point) {
-                outline.rightMouseDown(with: down)
-            }
+            if let outline = ui.outline { ui.press(outline, at: taskCell(ui, parent.id)?.links.windowPoint(of: .slack(SeedData.longSlackLink)), on: .links, right: true) }
         }
         let items = shown?.menu.items ?? []
         let cut = items.first { $0.title.hasSuffix("…") }

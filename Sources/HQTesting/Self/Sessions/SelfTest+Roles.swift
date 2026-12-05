@@ -128,6 +128,13 @@ extension SelfTest {
         // Leave the vault as the other checks had it.
         for name in ["Reviewer", "Planner", "Planner 2"] { model.deleteRole(name) }
         model.sessions.removeAll { $0.id == reviewing }
+
+        // A vault made again at the same path gets Leader and Worker again, already written to it before (T-1154).
+        let remade = scratchVault(model)
+        await vaultRead(model)
+        check("a vault made again at the same path gets the shipped roles again",
+              model.vault?.root == Vault(vault: remade).root && note("Leader")?.body == leader.text + "\n" && note("Worker") != nil
+              && model.roles.prefix(2).map(\.name) == ["Leader", "Worker"], "\(model.roles.map(\.name))")
     }
 
     /// T-413: HQ's line, who started the session, and its role's text, at every SessionStart; cut to stay whole under the cap.

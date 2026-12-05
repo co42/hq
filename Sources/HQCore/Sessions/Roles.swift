@@ -117,14 +117,16 @@ extension AppModel {
         gridSessions.filter { $0.role?.caseInsensitiveCompare(name) == .orderedSame }
     }
 
-    /// Leader and Worker, each written once to the vault when its note is missing: one the user deleted stays deleted.
+    /// Leader and Worker, each written once to the vault when its note is missing: one the user deleted stays deleted. A
+    /// vault without a roles folder, new or made again at the same path, gets them whatever was written before (T-1154).
     func writeShippedRoles() {
         guard let vault else { return }
         let before = Set(Prefs.shippedRoles.value)
+        let fresh = !FileManager.default.fileExists(atPath: vault.rolesDirectory.path)
         var written = before
         for shipped in RoleItem.defaults {
             let path = vault.rolesDirectory.appending(path: "\(shipped.name).md").path
-            guard written.insert(path).inserted, role(named: shipped.name) == nil, !vault.hasRoleNote(shipped.name) else { continue }
+            guard written.insert(path).inserted || fresh, role(named: shipped.name) == nil, !vault.hasRoleNote(shipped.name) else { continue }
             do {
                 var role = try vault.create(shipped)
                 role.modified = role.path.map { Vault.modified(URL(fileURLWithPath: $0)) } ?? .now

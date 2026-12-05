@@ -12,7 +12,7 @@ The user reads your plans and reports in HQ: in Files and Artifacts (pinned firs
 Everything goes through `hq`, so you never need file permissions on the vault:
 
 ```
-hq ls files                                     # existing notes, newest first
+hq ls files [--search words]                     # existing notes, newest first; --search: every word in the title, project or #tags
 hq file show "<name>"                           # a note's text
 hq file new "Title" [--task T-12] --body -      # create it with its markdown on stdin; prints its name
 hq file write "<name>" --section "Next steps" --body -   # replace one section, or add it at the end; --clear takes it out

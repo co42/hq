@@ -214,7 +214,7 @@ private struct NewSubtaskField: NSViewRepresentable {
                 let text = control.stringValue.trimmingCharacters(in: .whitespaces)
                 guard !text.isEmpty else { return true }
                 if let added = model.addSubtask(to: id) { model.setTitle(added.id, text) }
-                control.stringValue = ""
+                (control as? NSTextField)?.replaceText("")
                 return true
             case #selector(NSResponder.moveUp(_:)):
                 OutlineCoordinator.scoped(id)?.selectLast()

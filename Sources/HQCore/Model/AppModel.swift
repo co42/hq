@@ -30,7 +30,10 @@ final class AppModel {
     var sessions: [SessionItem] = [] {
         didSet {
             applyPings()
-            if keepsStructure { keepsStructure = false } else { sessionsStructure += 1 }
+            if keepsStructure { keepsStructure = false } else {
+                sessionsStructure += 1
+                runtime.keep(only: Set(sessions.map(\.id)))
+            }
             storage.save(sessions: sessions)
             holdAwakeWhileWorking()
         }

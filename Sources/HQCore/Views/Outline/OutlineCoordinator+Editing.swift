@@ -131,13 +131,13 @@ extension OutlineCoordinator {
         let text = field.stringValue
         // Untouched, it writes nothing and shows the title as it is now.
         guard text != field.base else {
-            if text != task.title { field.stringValue = task.title }
+            if text != task.title { field.replaceText(task.title) }
             return
         }
         field.base = text
         let split = TitleTags.split(text)
         if split.title != task.title || !split.tags.allSatisfy(task.tags.contains) { model.setTitle(id, text) }
-        if !split.tags.isEmpty { field.stringValue = model.task(id)?.title ?? split.title }
+        if !split.tags.isEmpty { field.replaceText(model.task(id)?.title ?? split.title) }
     }
 
     /// Edits the description, the caret under `point` (a double-click on the rendered text, from its top-left), else at its end.
