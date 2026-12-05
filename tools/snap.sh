@@ -25,7 +25,7 @@ rm -rf $shots && mkdir -p $shots
 pass() {
   local name=$1 widths=$2 modes=$3 settings=$4 part=${5:-1/1} dir=${6:-$shots} span=${7:-1/1}
   local store=$shots-$name.store
-  rm -f $store $store-shm $store-wal $store.results.tsv
+  store_reset $store
   # Saved window state is ignored, never deleted: it belongs to your own HQ too.
   APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$dir APP_SNAPSHOT_WIDTHS=$widths APP_SNAPSHOT_MODES=$modes APP_SNAPSHOT_SETTINGS=$settings APP_SNAPSHOT_PART=$part APP_SNAPSHOT_SPAN=$span \
     $tools/watchdog.sh $shots-$name.log $store 45 $app -ApplePersistenceIgnoreState YES >| $shots-$name.log 2>&1
@@ -92,5 +92,5 @@ if (( ${#orders} )); then
     grep -h "^SNAPSHOT SHEET .*/$page.png:" $shots-*.log | sed -E "s|^SNAPSHOT SHEET $shots-order-[0-9]+/|  one pass: |; s|^SNAPSHOT SHEET $shots/|  six:      |"
   done
 fi
-results_gather $shots.results.tsv $copies
+results_gather $shots.results.tsv snap $copies
 results_verdict SNAPSHOT $shots.results.tsv

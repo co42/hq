@@ -65,18 +65,6 @@ build=(./build.sh --dev)
 [[ $mode == fast ]] && build+=(--debug)
 # The tree as built and checked: the stamp is for it, not for an edit made during the run.
 tools/stamp.sh hash >| $logs/hash
-# An incremental build leaves a file that only names a type on its old layout when one of its stored members or cases
-# comes or goes (T-1079). Such a change since the sources of the gate's last build, or no record of them, builds the app's
-# module from scratch: its objects go, and the run says why.
-scratch=${HQ_BUILD_DIR:-$HOME/Library/Developer/HQ/$( [[ $mode == fast ]] && print build || print gate-build )}
-objects=$scratch/arm64-apple-macosx/$( [[ $mode == fast ]] && print debug || print release )
-built=$scratch/gate-sources
-cp -cR Sources $logs/sources
-if [[ -d $built ]]; then changed=(${(f)"$(tools/stored-changed.pl $built $logs/sources)"}); else changed=("no record of the sources it last built"); fi
-if (( ${#changed} )); then
-  print "CLEAN build of the app's module, since its last build: ${(j:, :)changed[1,6]}$( (( ${#changed} > 6 )) && print -n ", and $(( ${#changed} - 6 )) more")"
-  rm -f $objects/HQ{Core,Testing}.build/*.o(N)
-fi
 step build $build
 step unit nice -n 10 swift test --package-path HQKit --scratch-path ~/Library/Developer/HQ/kit-build
 step lint tools/lint.pl
@@ -84,8 +72,8 @@ collect
 if ! verdict build; then
   cat $logs/build.result; tail -20 $logs/build.log; exit 1
 fi
-# The sources this build compiled, for the next run to compare.
-rm -rf $built && cp -cR $logs/sources $built
+# A stored member or case changed since the build folder's last build: build.sh built the app's module from scratch (T-1079).
+grep "^CLEAN build" $logs/build.log
 # docs-lint reads `hq help` from the test copy the build just installed.
 step docs-lint tools/docs-lint.sh
 step selftest tools/selftest.sh

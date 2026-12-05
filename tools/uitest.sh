@@ -28,7 +28,8 @@ test_lock shared "tools/uitest.sh${UITEST_RUN:+ UITEST_RUN=$UITEST_RUN}${UITEST_
 one() {
   local run=$1 only=$2 except=$3 slowdown=$4
   local store=/tmp/HQ-$run.store vault=/tmp/HQ-$run-vault log=/tmp/HQ-$run.log
-  rm -f $store $store-shm $store-wal $store.sock $store.results.tsv $log
+  store_reset $store
+  rm -f $log
   rm -rf $vault && mkdir -p $vault/hq/tasks $vault/hq/files
   # slowVault: a launch on 40 task notes, each read taking a quarter second, as notes iCloud evicted.
   local slow=()
@@ -57,7 +58,7 @@ if [[ -n ${UITEST_ONLY:-} || ${UITEST_SHARDS:-6} == 1 || ${HQ_FOREGROUND:-0} == 
   fi
   for i in {1..$repeat}; do
     one $run "${UITEST_ONLY:-}" "" $slowdown
-    results_gather /tmp/HQ-$run.results.tsv "a UI test copy ($run)" /tmp/HQ-$run.store.results.tsv
+    results_gather /tmp/HQ-$run.results.tsv uitest "a UI test copy ($run)" /tmp/HQ-$run.store.results.tsv
     if (( repeat == 1 )); then
       cat /tmp/HQ-$run.log
       results_verdict UITEST /tmp/HQ-$run.results.tsv
@@ -118,7 +119,7 @@ for run in $runs; do
   cat /tmp/HQ-$run.log
   copies+=("a UI test copy ($run)" /tmp/HQ-$run.store.results.tsv)
 done
-results_gather /tmp/HQ-$prefix.results.tsv $copies
+results_gather /tmp/HQ-$prefix.results.tsv uitest $copies
 # A shard much longer than the others makes the run as long as it: its groups' times are off (T-711).
 typeset -A ran
 for run in $runs; do

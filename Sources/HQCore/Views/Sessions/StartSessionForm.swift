@@ -55,14 +55,14 @@ struct StartSessionForm: View {
                             FormLabel("Parent")
                             HStack(spacing: Space.md) {
                                 sessionPicker("Parent", none: "None: at the top level", selection: draft.parent,
-                                              sessions: model.sessionRows.map(\.session).filter(\.isRunning), anchor: "start-parent") { model.setStartParent($0) }
+                                              rows: model.startParentRows, picks: \.isRunning, anchor: "start-parent") { model.setStartParent($0) }
                                 hint(model.windowTTY(forChildOf: draft.parent) == nil ? "It opens in a new Ghostty tab." : "It opens in that session’s Ghostty window.")
                             }
                         }
                         GridRow {
                             FormLabel("History")
                             HStack(spacing: Space.md) {
-                                sessionPicker("History", none: "None", selection: draft.history, sessions: model.sessionRows.map(\.session),
+                                sessionPicker("History", none: "None", selection: draft.history, rows: model.sessionRows,
                                               anchor: "start-history") { model.startDraft?.history = $0 }
                                 hint("Starts with that session’s conversation so far.")
                             }
@@ -117,17 +117,19 @@ struct StartSessionForm: View {
         .background(Self.shows("start-role", model.role(named: draft.role)?.name ?? "None"))
     }
 
-    /// None, then sessions with their faces, each team's under its top card.
-    private func sessionPicker(_ title: String, none: String, selection: String?, sessions: [SessionItem], anchor: String,
+    /// None, then sessions with their faces, each team's stepped in under its top card; one it `picks` not is a heading.
+    private func sessionPicker(_ title: String, none: String, selection: String?, rows: [(session: SessionItem, depth: Int)],
+                               picks: @escaping (SessionItem) -> Bool = { _ in true }, anchor: String,
                                set: @escaping (String?) -> Void) -> some View {
         let picked = model.session(selection)
-        let shown = sessions + (picked.map { picked in sessions.contains { $0.id == picked.id } ? [] : [picked] } ?? [])
+        let shown = rows + (picked.map { picked in rows.contains { $0.session.id == picked.id } ? [] : [(picked, 0)] } ?? [])
         return Picker(title, selection: Binding(get: { picked?.id ?? "" }, set: { set($0.isEmpty ? nil : $0) })) {
             Text(none).tag("")
             Divider()
-            ForEach(shown) { session in
-                Label { Text(session.name) } icon: { Image(nsImage: FaceArt.image(session.face, size: Metric.faceMenu, ended: !session.isRunning)) }
-                    .tag(session.id)
+            ForEach(shown, id: \.session.id) { row in
+                Label { Text(row.session.name) } icon: { Image(nsImage: MenuBarMenu.face(row.session, depth: row.depth)) }
+                    .tag(row.session.id)
+                    .disabled(!picks(row.session))
             }
         }
         .labelsHidden()

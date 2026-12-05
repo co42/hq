@@ -272,6 +272,15 @@ extension AppModel {
         return tree.roots.compactMap { session($0) }.flatMap { [($0, 0)] + team(of: $0.id, in: tree) }
     }
 
+    /// The form's Parent: the running sessions as sessionRows has them; one not running stays, to head its running ones.
+    var startParentRows: [(session: SessionItem, depth: Int)] {
+        let rows = sessionRows
+        return rows.indices.filter { at in
+            rows[at].session.isRunning || rows[(at + 1)...].prefix { $0.depth > rows[at].depth }.contains { $0.session.isRunning }
+        }
+        .map { rows[$0] }
+    }
+
     /// The form's Parent: its folder follows, and its role, until the user picks one.
     func setStartParent(_ parent: SessionItem.ID?) {
         guard var draft = startDraft else { return }
