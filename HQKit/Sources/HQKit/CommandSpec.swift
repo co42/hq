@@ -88,7 +88,9 @@ public struct CommandSpec: Sendable {
             if !optionsDone, let (name, inline) = Self.option(word) {
                 if name == "yes", destructive { parsed.values["yes"] = "true"; index += 1; continue }
                 guard let param = params.first(where: { $0.name == name }) else {
-                    throw AgentError.usage("\(self.name) has no option --\(name). Run `hq \(self.name) --help`")
+                    let near = Self.near(name, params.filter { !$0.positional }.map(\.name)).map { "--" + $0 }
+                    let hint = near.isEmpty ? "" : " (did you mean \(near.joined(separator: " or "))?)"
+                    throw AgentError.usage("\(self.name) has no option --\(name)\(hint). Run `hq \(self.name) --help`")
                 }
                 if let inline {
                     try Self.set(param, param.kind == .boolean && inline.isEmpty ? "true" : inline, in: &parsed.values)
@@ -132,6 +134,12 @@ public struct CommandSpec: Sendable {
         } else if old != value {
             throw AgentError.usage("--\(param.name) is given twice (\"\(old)\" and \"\(value)\"): give it once")
         }
+    }
+
+    /// The names that share a hyphenated word with one given: --add-tag for --tag, --tag for --add-tag.
+    public static func near(_ name: String, _ names: [String]) -> [String] {
+        let words = Set(name.lowercased().split(separator: "-"))
+        return names.filter { $0 != name && !words.isDisjoint(with: $0.lowercased().split(separator: "-")) }
     }
 
     /// `--project=HQ` → ("project", "HQ"); `--all` → ("all", nil); anything else isn't an option.

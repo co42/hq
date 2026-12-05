@@ -146,7 +146,7 @@ enum AgentCLI {
                 print(groupHelp(members))
                 return 0
             }
-            throw AgentError.usage("unknown command \"\(words.prefix(2).joined(separator: " "))\". Run `hq help\(members.isEmpty ? "" : " \(words[0])")`")
+            throw AgentError.usage("unknown command \"\(words.prefix(2).joined(separator: " "))\"\(nearCommands(words)). Run `hq help\(members.isEmpty ? "" : " \(words[0])")`")
         }
         var parsed = try command.spec.parse(Array(words.dropFirst(command.name.split(separator: " ").count)))
         parsed.globals.formUnion(leading)
@@ -267,6 +267,24 @@ enum AgentCLI {
     /// The commands under one word: `task` → task add, task move, …
     private static func group(_ word: String) -> [AgentCommand] {
         AgentCommands.listed.filter { $0.name.hasPrefix(word + " ") }
+    }
+
+    /// Words sessions still reach for, and the command that does it now (DESIGN.md §19).
+    private static let renamed = ["notify": "ping", "notification": "reminder", "notifications": "reminder"]
+
+    /// " (did you mean hq reminder done?)" for `hq notification done`: a renamed word, else the commands sharing one of
+    /// the first two words.
+    static func nearCommands(_ words: [String]) -> String {
+        let names = AgentCommands.listed.map(\.name)
+        var near: [String]
+        if let first = words.first, let new = renamed[first.lowercased()] {
+            let sub = words.dropFirst().first.map { "\(new) \($0)" }
+            near = [sub.flatMap { names.contains($0) ? $0 : nil } ?? new]
+        } else {
+            let given = Set(words.prefix(2).map { $0.lowercased() })
+            near = Array(names.filter { !given.isDisjoint(with: $0.split(separator: " ").map(String.init)) }.prefix(3))
+        }
+        return near.isEmpty ? "" : " (did you mean \(near.map { "hq " + $0 }.joined(separator: " or "))?)"
     }
 
     private static func groupHelp(_ commands: [AgentCommand]) -> String {

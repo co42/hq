@@ -42,7 +42,27 @@ extension SelfTest {
                 && text.components(separatedBy: "\n").last?.hasPrefix("1 of \(cut["total"] as? Int ?? 0): --limit") == true }),
             CLIRow("--tag on sessions is refused", "ls", ["kind": "sessions", "tag": "hq"], .refused(code: "usage")),
             CLIRow("so is --here on tasks", "ls", ["kind": "tasks", "here": "true"], .refused(code: "usage")),
+            CLIRow("task add --add-tag names --tag (T-1144)", parse: "task add", ["A title", "--add-tag", "x"], .refused(has: ["did you mean --tag?"])),
+            CLIRow("and task edit --tag names --add-tag and --remove-tag", parse: "task edit", ["T-1", "--tag", "x"],
+                   .refused(has: ["did you mean --add-tag or --remove-tag?"])),
         ])
+        check("an unknown command names the one that does it now (T-1144)",
+              AgentCLI.nearCommands(["notification", "done"]) == " (did you mean hq reminder done?)"
+                && AgentCLI.nearCommands(["notify", "Ready to check"]) == " (did you mean hq ping?)" && AgentCLI.nearCommands(["frobnicate"]).isEmpty,
+              AgentCLI.nearCommands(["notification", "done"]))
+        // ls files and ls artifacts take --search, as tasks do (T-1144).
+        for (kind, texts) in [("files", model.files.map { ($0.title, $0.searchText) }), ("artifacts", model.artifacts.map { ($0.title, $0.searchText) })] {
+            guard let title = require("a seed \(kind) title", texts.first?.0) else { continue }
+            let words = title.split(separator: " ").prefix(2).map(String.init)
+            let expected = texts.filter { AgentCommands.matches(words, $0.1) }.count
+            runRows([
+                CLIRow("ls \(kind) --search finds those with every word, case aside", "ls", ["kind": kind, "search": words.joined(separator: " ").uppercased()], .reply { reply in
+                    let found = (reply[kind] as? [JSONObject] ?? []).compactMap { $0["title"] as? String }
+                    return found.contains(title) && found.count == expected
+                }),
+                CLIRow("and none when a word is nowhere", "ls", ["kind": kind, "search": "\(words[0]) zqxv"], .reply { ($0[kind] as? [JSONObject])?.isEmpty == true }),
+            ])
+        }
         if let session = require("a session with a folder", model.gridSessions.first(where: { !$0.cwd.isEmpty })) {
             let root = AgentCommands.repository(of: session.cwd)
             let inRoot = { (row: JSONObject) in (row["cwd"] as? String).map { ($0 as NSString).expandingTildeInPath }.map { $0 == root || $0.hasPrefix(root + "/") } == true }
