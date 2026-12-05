@@ -77,7 +77,10 @@ extension SelfTest {
         hook("Stop", id, ",\"transcript_path\":\"\(transcript)\"")
         await settleReads(model)
         check("a /rename stays when Claude retitles later", model.session(id)?.name == "Registry retries", model.session(id)?.name ?? "-")
-        check("the last /rename is found however far back", TranscriptTitle.lastRename(transcript) == "Registry retries")
+        var whole = TranscriptReader()
+        whole.read(path: transcript)
+        check("the last /rename is found however far back, and the reader went on to the end", whole.facts.renamed == "Registry retries"
+              && model.runtime.transcripts[id]?.offset == whole.offset, "\(whole.offset), read to \(model.runtime.transcripts[id]?.offset ?? 0)")
         // The user renames it in HQ after: the old /rename doesn't come back.
         model.renameSession(id, to: "My own name")
         append("{\"type\":\"custom-title\",\"customTitle\":\"Registry retries\"}\n")

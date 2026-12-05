@@ -15,8 +15,10 @@ import Observation
     @ObservationIgnored var pidClashes: Set<SessionItem.ID> = []
     /// Background sessions (`claude --bg`) by their handle in `claude stop`, learnt when first reached.
     var backgroundHandles: [String: String] = [:]
-    /// The background tasks each running session's Claude has running, from its transcript (T-830).
-    @ObservationIgnored var backgroundTasks: [String: Int] = [:]
+    /// Each session's transcript, read on as Claude writes it (`TranscriptReader`, T-1074): its titles, last reply,
+    /// interrupt and background tasks (T-830). Kept when its Claude quits, its tasks ended, so a resume reads on; gone with
+    /// the session.
+    @ObservationIgnored var transcripts: [SessionItem.ID: TranscriptReader] = [:]
     /// Sessions whose Claude didn't quit on a close from hq: it asked about its background work and HQ pressed Esc (T-830).
     @ObservationIgnored var keptRunning: Set<String> = []
     /// Running sessions' transcripts, watched for a /rename.
@@ -50,7 +52,7 @@ import Observation
     func ended(_ id: SessionItem.ID) {
         titleWatchers.removeValue(forKey: id)?.cancel()
         backgroundHandles.removeValue(forKey: id)
-        backgroundTasks.removeValue(forKey: id)
+        transcripts[id]?.ended()
         keptRunning.remove(id)
     }
 }
