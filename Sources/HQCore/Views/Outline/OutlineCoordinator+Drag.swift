@@ -22,7 +22,7 @@ extension OutlineCoordinator {
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
         guard let id = task(atRow: row), let task = model.task(id) else { return nil }
-        // A background test copy hears which tasks AppKit's tracking drags, and no session starts: one holds every app's keys.
+        // A test copy hears which tasks AppKit's tracking drags, and no session starts: one from posted events never ends.
         if let heard = Self.dragHeard {
             heard(id)
             return nil

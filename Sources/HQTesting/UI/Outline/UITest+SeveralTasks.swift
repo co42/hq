@@ -164,21 +164,18 @@ extension UITest {
         guard let start = require("a point on B's card that the row takes, off its controls", ui.rowPoint(b, in: outline)) else { return }
         func event(_ type: NSEvent.EventType, _ dy: CGFloat) -> NSEvent? { ui.mouseEvent(type, at: NSPoint(x: start.x, y: start.y - dy)) }
         var began: [Int] = []
-        // A drag session waits for a real mouse-up, holding every app's keys: a background copy's tracking starts none.
-        if Store.background { OutlineCoordinator.dragHeard = { began.append($0) } } else { OutlineCoordinator.dragStarted = { began = $0 } }
-        defer {
-            OutlineCoordinator.dragStarted = nil
-            OutlineCoordinator.dragHeard = nil
-        }
-        // AppKit's tracking reads the moves from the queue, then starts its drag session with the selected rows.
+        // A session started by posted events waits for a real mouse-up, in front or not, holding every app's keys and the
+        // real drag after it (T-1047): the tracking only asks the rows what they'd drag.
+        OutlineCoordinator.dragHeard = { began.append($0) }
+        defer { OutlineCoordinator.dragHeard = nil }
+        // AppKit's tracking reads the moves from the queue, then asks each selected row for its drag.
         for dy in stride(from: CGFloat(4), through: 40, by: 6) { if let move = event(.leftMouseDragged, dy) { NSApp.postEvent(move, atStart: false) } }
         if let up = event(.leftMouseUp, 40) { NSApp.postEvent(up, atStart: false) }
         ui.press(outline, at: start, on: .row)
         await ui.until(3) { !began.isEmpty }
-        await check("AppKit starts a drag of two selected cards with both", began == [b, c], "began \(began)")
-        // The session runs only on the system's own mouse events, never on posted ones, in front or not: the rows let go
-        // as AppKit would tell them, and `severalRealDrag` runs one. The v10 crash came while it drew the cards; tools/lint.pl
-        // holds its cause.
+        await check("AppKit's tracking drags two selected cards with both", began == [b, c], "began \(began)")
+        // No session started: the rows let go as AppKit would tell them, and `severalRealDrag` runs a real one. The v10 crash
+        // came while it drew the cards; tools/lint.pl holds its cause.
         coordinator.dragEnded()
         await ui.settle(0.5)
         // Dropped together between cards: they land there, in their order, still selected.
