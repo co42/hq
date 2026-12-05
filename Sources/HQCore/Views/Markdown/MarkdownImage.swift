@@ -35,12 +35,19 @@ struct MarkdownImage: View {
     }
 }
 
-/// Images read once, scaled to at most 2,000 pixels, off the main thread; the last 20 stay read.
+/// Images read once, scaled to at most 2,000 pixels, off the main thread; the last 20 stay read. One that can't be read
+/// isn't looked for again for a minute: a missing `![[name]]` walks the whole vault (T-1068).
 enum MarkdownImages {
     private static var cache = CappedCache<URL, NSImage>(limit: 20)
+    private static var missing = CappedCache<URL, Date>(limit: 100)
+    static var missingLasts: TimeInterval = 60
+    /// How many times an image was read from disk or the web, for the self-test.
+    static var reads = 0
 
     static func load(_ url: URL, vault: URL?) async -> NSImage? {
         if let cached = cache[url] { return cached }
+        if let at = missing[url], Date.now.timeIntervalSince(at) < missingLasts { return nil }
+        reads += 1
         let image = await Task.detached(priority: .userInitiated) { () -> NSImage? in
             guard let data = await data(url, vault: vault), let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
             let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
@@ -49,7 +56,7 @@ enum MarkdownImages {
             // At half its pixels, a Retina screen's points.
             return NSImage(cgImage: cg, size: NSSize(width: CGFloat(cg.width) / 2, height: CGFloat(cg.height) / 2))
         }.value
-        if let image { cache[url] = image }
+        if let image { cache[url] = image; missing[url] = nil } else { missing[url] = .now }
         return image
     }
 
