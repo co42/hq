@@ -73,6 +73,13 @@ extension SelfTest {
         } else {
             check("a highlighted paragraph", false)
         }
+        if case .table(let table)? = ViewerBlock.prepare(Markdown.blocks("| Rule |\n|---|\n| ==no 4xx== retries |\n"), style: .current).first,
+           let cell = table.cells.last?.first {
+            let lit = cell.attribute(.backgroundColor, at: 0, effectiveRange: nil) != nil
+            check("`==words==` in a table cell are highlighted too, their marks gone (T-1068)", cell.string == "no 4xx retries" && lit, "\(cell.string) lit \(lit)")
+        } else {
+            check("a table with a highlight", false)
+        }
         check("a note's leading # Title is in Title 1 in the editor, its other headings at theirs",
               size("Retry") == KitType.pageTitle.nsFont.pointSize && size("Why") == KitType.heading2.nsFont.pointSize, "\(size("Retry") ?? 0) \(size("Why") ?? 0)")
     }

@@ -88,7 +88,8 @@ nonisolated enum ViewerBlock: Sendable {
                 })
             case .quote(let blocks): .quote(prepare(blocks, style: style))
             case .callout(let kind, let title, let fold, let blocks): .callout(kind: kind, title: title, fold: fold, blocks: prepare(blocks, style: style))
-            case .table(let alignments, let rows): .table(MarkdownTableLayout(alignments: alignments, rows: rows, style: style))
+            case .table(let alignments, let rows):
+                .table(MarkdownTableLayout(alignments: alignments, rows: rows.map { $0.map { highlighted($0, style.highlight) } }, style: style))
             case .paragraph(let text): .block(.paragraph(highlighted(text, style.highlight)))
             case .heading(let level, let text): .block(.heading(level: level, text: highlighted(text, style.highlight)))
             default: .block(block)
