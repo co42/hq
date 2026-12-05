@@ -98,8 +98,10 @@ struct RealMouse {
     }
 
     /// Posts at the HID tap off the main actor, each step after its pause: AppKit's tracking loops hold the main thread
-    /// while they read them.
+    /// while they read them. The cursor typing hid shows first, as a hand on the mouse shows it: posted moves don't, and
+    /// while it hides no window tracks the pointer.
     static func post(_ steps: [Step]) async {
+        NSCursor.setHiddenUntilMouseMoves(false)
         await Task.detached {
             let source = CGEventSource(stateID: .hidSystemState)
             for step in steps {
