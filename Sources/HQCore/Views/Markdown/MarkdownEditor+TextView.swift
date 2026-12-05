@@ -87,6 +87,12 @@ extension MarkdownEditor {
             if window != nil { focusSoon() }
         }
 
+        /// Leaving its window, its Undo steps go: they target its text, freed with it (T-1082).
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if window != nil, newWindow !== window { dropUndo() }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if window == nil {

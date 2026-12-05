@@ -91,7 +91,7 @@ struct MarkdownEditor: NSViewRepresentable {
             box.onHeight = onHeight
         }
         guard let editor = scroll.documentView as? NSTextView, editor.string != text, !context.coordinator.typing else { return }
-        editor.string = text
+        editor.replaceText(text)
         context.coordinator.restyle(editor)
     }
 
