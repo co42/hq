@@ -101,5 +101,24 @@ extension SelfTest {
         check("Settings: an unknown value or a missing field reads as its default, a known one as saved",
               odd?.prFilter == .active && odd?.zoom == 1.15 && odd?.sectionOrder == PageSection.allCases && odd?.defaultProjectName == "Default",
               "\(odd.map(fields) ?? [:])")
+        loginChecks(model)
+    }
+
+    /// Settings › General's Open at login reads back what macOS says (T-1067): on, waiting for the user's yes, refused.
+    static func loginChecks(_ model: AppModel) {
+        let (kept, answer) = (RecordedWorld.loginItem, RecordedWorld.loginAnswer)
+        defer { (RecordedWorld.loginItem, RecordedWorld.loginAnswer) = (kept, answer) }
+        RecordedWorld.loginAnswer = .on
+        let on = model.world.loginItem(true)
+        check("Open at login turned on reads back on, with nothing under it", on == .on && on.isOn && on.note == nil
+              && model.world.loginItem(nil) == .on, "\(on)")
+        RecordedWorld.loginAnswer = .needsApproval
+        let waits = model.world.loginItem(true)
+        check("while macOS waits for the user's yes the switch stays on and says where", waits.isOn
+              && waits.note == "macOS waits for your yes in Login Items.", "\(waits)")
+        RecordedWorld.loginAnswer = .refused("Operation not permitted")
+        let refused = model.world.loginItem(true)
+        check("a refusal turns it back off and says why", !refused.isOn && refused.note == "macOS refused: Operation not permitted", "\(refused)")
+        check("turned off it reads off", model.world.loginItem(false) == .off && model.world.loginItem(nil) == .off)
     }
 }

@@ -11,8 +11,9 @@ enum RecordedWorld {
     static var fails = false
     /// The tty a new tab gets, nil by default.
     static var newTabTTY: String?
-    /// HQ at login, as this copy's macOS would have it.
+    /// HQ at login, as this copy's macOS would have it; `loginAnswer`, what it says to a switch turned on.
     static var loginItem = LoginItem.off
+    static var loginAnswer = LoginItem.on
 
     static let world = World(
         terminal: answer,
@@ -51,7 +52,7 @@ enum RecordedWorld {
         },
         windowPlace: (restore: { Store.moveToTestScreen($0) }, save: { _ in }),
         loginItem: { on in
-            if let on { loginItem = on ? .on : .off }
+            if let on { loginItem = on ? loginAnswer : .off }
             return loginItem
         },
         installPlugin: { script in
