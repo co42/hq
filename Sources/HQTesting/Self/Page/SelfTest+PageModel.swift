@@ -324,15 +324,13 @@ extension SelfTest {
 
     /// New Task…'s title takes the keyboard as it shows, unless a click put it in another field first (T-772).
     private static func firstFieldChecks() async {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = TestWindow(NSSize(width: 320, height: 120))
         let other = NSTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 40))
         window.contentView?.addSubview(other)
         window.makeFirstResponder(other)
         window.contentView?.addSubview(FirstField(frame: NSRect(x: 0, y: 60, width: 300, height: 24)))
         let late = FirstField(frame: NSRect(x: 0, y: 90, width: 300, height: 24))
-        let empty = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 60), styleMask: [.titled], backing: .buffered, defer: false)
-        empty.isReleasedWhenClosed = false
+        let empty = TestWindow(NSSize(width: 320, height: 60))
         empty.contentView?.addSubview(late)
         defer { [window, empty].forEach { $0.close() } }
         // The field takes the keyboard a turn after it shows: that turn first.

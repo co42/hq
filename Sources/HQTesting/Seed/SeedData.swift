@@ -17,6 +17,11 @@ enum SeedData {
             print("APP_SEED ignored: APP_STORE must be a file in /tmp")
             return
         }
+        // The tool empties the store before each run (tools/lib.zsh's store_reset): an earlier run's state would leak into this one.
+        if !model.sessions.isEmpty || !model.artifacts.isEmpty || !model.seen.isEmpty {
+            TestResults.check("the seed starts on an empty store", false,
+                              "\(Store.directory.path) held \(model.sessions.count) sessions, \(model.artifacts.count) artifacts, \(model.seen.count) seen marks")
+        }
         fill(model, now: .now)
         if large { fillLarge(model, now: .now) }
         writeNotes(model)
