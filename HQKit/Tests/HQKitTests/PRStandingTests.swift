@@ -59,6 +59,17 @@ private func pr(mine: Bool = false, requested: Bool = false, state: GitHubItem.S
     #expect(own.group == .dismissed && own.words == "Changes requested" && own.tone == .quiet && !own.showsDismissed)
 }
 
+@Test func everyPillInDismissedIsQuiet() {
+    var approved = pr(review: .approved, reviewers: ["noor"])
+    approved.myReviewAt = start
+    approved.myReview = .approved
+    let at = start.addingTimeInterval(120)
+    #expect(PRStanding(approved, dismissedAt: nil).tone == .done)
+    #expect(PRStanding(approved, dismissedAt: at).tone == .quiet && PRStanding(approved, dismissedAt: nil, later: true).tone == .quiet)
+    let own = pr(mine: true, review: .approved, reviewers: ["anna"])
+    #expect(PRStanding(own, dismissedAt: at).tone == .quiet && PRStanding(own, dismissedAt: nil, later: true).tone == .quiet)
+}
+
 @Test func theUsersOwnPRsGoWhereTheirNextStepIs() {
     let changes = PRStanding(pr(mine: true, review: .changesRequested, reviewers: ["theo"]), dismissedAt: nil)
     #expect(changes.group == .fix && changes.words == "Changes requested" && changes.help == "Changes requested by theo")

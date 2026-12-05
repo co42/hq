@@ -133,11 +133,12 @@ public struct PRStanding: Sendable {
         }
     }
 
-    /// Orange while it waits for the user; on theirs, red for changes requested, green once approved.
+    /// Orange while it waits for the user; quiet in Dismissed, as the group is (T-1171); on theirs, red for changes
+    /// requested, green once approved.
     public var tone: Tone {
         if waits { return .needsYou }
-        if role == .other { return .quiet }
-        guard role == .mine, item.state != .draft, !showsDismissed, !later else {
+        if role == .other || group == .dismissed { return .quiet }
+        guard role == .mine, item.state != .draft else {
             return item.myReview == .approved || item.review == .approved ? .done : .quiet
         }
         switch item.review {
