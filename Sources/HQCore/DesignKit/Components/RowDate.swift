@@ -23,9 +23,13 @@ struct RowDate: View {
 
     /// "Review asked Mon 30 Nov at 14:02", with the year when it isn't this one.
     static func help(_ what: String, _ date: Date, now: Date) -> String {
+        "\(what) \(day(date, now: now)) at \(date.formatted(date: .omitted, time: .shortened))"
+    }
+
+    /// "Mon 30 Nov", with the year when it isn't this one.
+    static func day(_ date: Date, now: Date) -> String {
         let sameYear = Calendar.current.isDate(date, equalTo: now, toGranularity: .year)
-        let day = sameYear ? date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        return sameYear ? date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
             : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
-        return "\(what) \(day) at \(date.formatted(date: .omitted, time: .shortened))"
     }
 }

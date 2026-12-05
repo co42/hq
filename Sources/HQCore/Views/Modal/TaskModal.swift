@@ -20,7 +20,7 @@ struct TaskModal: View {
             ModalPage {
                 TaskPageTop(key: task.key, parent: model.task(task.parent).map { parent in
                     TaskPageTop.Parent(key: parent.key, title: parent.title) { model.open(.task(parent.id), push: true) }
-                }) {
+                }, since: TaskAge(task, today: model.today)?.words) {
                     StatusButton(id: id, status: task.status)
                 } title: {
                     TextField("New task", text: $title, axis: .vertical) // lint: ok a title wraps; it is not markdown
@@ -106,6 +106,8 @@ struct TaskPageTop<Glyph: View, Title: View>: View {
 
     let key: String
     let parent: Parent?
+    /// Since when it's in its status, in words (T-1120).
+    var since: String?
     @ViewBuilder let glyph: Glyph
     @ViewBuilder let title: Title
 
@@ -122,6 +124,7 @@ struct TaskPageTop<Glyph: View, Title: View>: View {
                         .help("Open \(parent.key)")
                         .uiTestAnchor("modal-parent")
                 }
+                if let since { Text("· \(since)").lineLimit(1).layoutPriority(1).uiTestAnchor("modal-since") }
             }
             .kitType(.secondary)
             .foregroundStyle(.secondary)
@@ -331,8 +334,8 @@ private struct TaskRelations: View {
     }
 }
 
-/// A task on one line in a window: glyph, key, title, Done once done; a click selects it, a double-click opens it over
-/// the window, × takes it off (a task's relations, a session's Works on).
+/// A task on one line in a window: glyph, key, title, Done once done, its age in its status; a click selects it, a
+/// double-click opens it over the window, × takes it off (a task's relations, a session's Works on).
 struct TaskLine: View {
     let id: Int
     let anchor: String
@@ -350,6 +353,9 @@ struct TaskLine: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if task.status == .done { Text("Done").kitType(.secondary).foregroundStyle(.secondary) }
+                if let since = TaskAge(task, today: model.today), !since.short.isEmpty {
+                    Text(since.short).kitType(.meta).foregroundStyle(.secondary).fixedSize().help(since.words)
+                }
             } else {
                 Text("T-\(id), deleted").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }

@@ -234,6 +234,8 @@ extension Snapshot {
                 }
             },
             Page(name: "modal-task", capture: .sheet) { $0.open(.task(13)) },
+            // A subtask's top: its parent's long title, then since when it's in its status (T-1120).
+            Page(name: "modal-subtask", capture: .sheet) { $0.open(.task(53)) },
             // At the user's zoom: no wider than a 756 pt window (T-544).
             Page(name: "modal-task-zoom", capture: .sheet, zoom: 1.15) { $0.open(.task(13)) },
             // What blocks it (T-760): a long reason, several blocking tasks, one of them done.

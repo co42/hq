@@ -37,6 +37,8 @@ nonisolated extension Vault {
         note.set("order", Self.number(task.order))
         optional(&note, "done", task.status == .done ? task.done.map(NoteDate.minute) : nil)
         optional(&note, "doing", task.status == .doing ? task.doing.map(NoteDate.minute) : nil)
+        optional(&note, "todo", task.status == .todo ? task.todo.map(NoteDate.minute) : nil)
+        optional(&note, "backlog", task.status == .backlog ? task.backlog.map(NoteDate.minute) : nil)
         if !task.links.isEmpty || note.has("links") { note.set("links", list: task.links.map(\.absoluteString)) }
         if !task.related.isEmpty || note.has("related") { note.set("related", list: task.related.map { "T-\($0)" }) }
         note.set("blocked", flag: task.blocked)

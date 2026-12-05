@@ -2,25 +2,31 @@ import AppKit
 import HQKit
 @testable import HQCore
 
-/// T-934: a doing top-level task's card shows its days in doing, quiet, at its first line's end before its controls;
-/// nothing on its first day, on a subtask or once it leaves doing; it hides first on a short line and rolls over at midnight.
+/// T-934, T-1120: every card shows its age in its status, quiet, at its first line's end before its controls; nothing on its
+/// first day or on a doing task HQ didn't see start; it hides first on a short line and rolls over at midnight.
 extension UITest {
-    static func doingDays(_ model: AppModel, _ ui: Driver) async {
+    static func statusAge(_ model: AppModel, _ ui: Driver) async {
         guard let story = model.addTask(status: .doing, title: "Doing a while"),
               let sub = model.addSubtask(to: story.id, title: "A doing subtask"),
               let line = model.addTask(status: .doing, title: "A one-line card doing a while"),
-              let fresh = model.addTask(status: .doing, title: "Doing since today") else {
-            return fail("tasks for the days in doing")
+              let fresh = model.addTask(status: .doing, title: "Doing since today"),
+              let waiting = model.addTask(status: .todo, title: "Todo for weeks"),
+              let old = model.addTask(status: .todo, title: "Todo since before HQ dated it") else {
+            return fail("tasks for the status ages")
         }
-        let threeDays = Calendar.current.date(byAdding: .day, value: -3, to: .now) ?? .now
+        let calendar = Calendar.current
+        func back(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: .now) ?? .now }
+        let threeDays = back(3)
         model.setStatus(sub.id, .doing)
         for id in [story.id, sub.id, line.id] { model.changeTask(id, "Seed") { $0.doing = threeDays } }
+        model.changeTask(waiting.id, "Seed") { $0.todo = back(40) }
+        model.changeTask(old.id, "Seed") { $0.todo = nil; $0.created = back(75) }
         for url in ["https://example.com/a-first-page", "https://example.com/a-second-page"] { model.link(.web(url), to: line.id) }
         await endUndoGroup(model)
         func age(_ id: Int) -> NSTextField? { cell(ui, id)?.age }
         func shown(_ id: Int) -> String? { age(id).flatMap { $0.isHidden || $0.window == nil ? nil : $0.stringValue } }
-        let since = "Doing since " + threeDays.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        for (id, name) in [(story.id, "a story's header"), (line.id, "a one-line card")] {
+        let since = "Doing since " + RowDate.day(threeDays, now: .now)
+        for (id, name) in [(story.id, "a story's header"), (line.id, "a one-line card"), (sub.id, "a subtask")] {
             await check("\(name) doing 3 days shows “3d”, its tooltip “Doing since” and its day", shown(id) == "3d" && age(id)?.toolTip == since,
                         "\(shown(id) ?? "hidden") / \(age(id)?.toolTip ?? "no tooltip")")
             await check("\(name): in secondary, at its first line's end, left of its controls and right of the rest", cell(ui, id).map { cell in
@@ -30,8 +36,28 @@ extension UITest {
                     && abs(cell.age.frame.midY - cell.glyph.frame.midY) <= 1
             } ?? false, cell(ui, id).map { "\($0.age.frame.integral) in \($0.bounds.integral), title \($0.title.frame.integral), links \($0.links.frame.integral)" } ?? "no card")
         }
-        await check("nothing on a subtask, nor on a task's first day", shown(sub.id) == nil && shown(fresh.id) == nil,
-                    "\(shown(sub.id) ?? "none") / \(shown(fresh.id) ?? "none")")
+        await check("nothing on a task's first day", shown(fresh.id) == nil, shown(fresh.id) ?? "none")
+        await check("todo for 40 days reads “5w”, its tooltip “Todo since”", shown(waiting.id) == "5w"
+                    && age(waiting.id)?.toolTip == "Todo since " + RowDate.day(back(40), now: .now),
+                    "\(shown(waiting.id) ?? "hidden") / \(age(waiting.id)?.toolTip ?? "no tooltip")")
+        await check("an undated todo task counts from the day it was made, “2mo”, its tooltip “Created”", shown(old.id) == "2mo"
+                    && age(old.id)?.toolTip == "Created " + RowDate.day(back(75), now: .now),
+                    "\(shown(old.id) ?? "hidden") / \(age(old.id)?.toolTip ?? "no tooltip")")
+
+        // The task window says it in words, from its first day; a doing task with no date says nothing.
+        for (id, has) in [(waiting.id, true), (fresh.id, true)] {
+            model.open(.task(id))
+            await ui.until(3) { ui.anchorFrame("modal-title") != nil }
+            await check("T-\(id)'s window shows since when it's in its status", (ui.anchorFrame("modal-since") != nil) == has)
+            await ui.closeModal()
+        }
+        model.changeTask(fresh.id, "Seed") { $0.doing = nil }
+        model.open(.task(fresh.id))
+        await ui.until(3) { ui.anchorFrame("modal-title") != nil }
+        await ui.settle(0.2)
+        await check("a doing task HQ didn't see start: no line in its window", ui.anchorFrame("modal-since") == nil)
+        await ui.closeModal()
+        model.changeTask(fresh.id, "Seed") { $0.doing = .now }
 
         // It hides first: as the line narrows, it goes while the links still show whole.
         if let card = cell(ui, line.id) {
@@ -79,8 +105,8 @@ extension UITest {
         model.tick(.now)
 
         model.setStatus(line.id, .todo)
-        await check("once it leaves doing, nothing", shown(line.id) == nil && model.task(line.id)?.doing == nil, shown(line.id) ?? "")
-        model.deleteTasks([story.id, line.id, fresh.id])
+        await check("moved to todo, it starts over: nothing on its first day", shown(line.id) == nil && model.task(line.id)?.doing == nil, shown(line.id) ?? "")
+        model.deleteTasks([story.id, line.id, fresh.id, waiting.id, old.id])
         await endUndoGroup(model)
     }
 
