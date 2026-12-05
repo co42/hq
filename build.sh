@@ -56,6 +56,8 @@ if [[ " $* " == *" --dev "* && $config == release ]]; then
   build+=(--build-system native -Xswiftc -no-whole-module-optimization -Xswiftc -incremental)
 fi
 build+=(--scratch-path "$scratch")
+# A stored member or case changed since this folder's last build: the app's module from scratch (tools/lib.zsh, T-1079).
+stored_guard "$scratch" $config
 # A cloned build folder: its module cache names the folder it was built in (Foundation's module records it), which the
 # compiler refuses. It goes.
 for cache in "$scratch"/*/{release,debug}/ModuleCache(N/); do
@@ -85,6 +87,7 @@ if [[ -n "$stale" ]]; then
   fi
   touch "$bin"
 fi
+stored_built "$scratch"
 
 # --dev installs a copy for tests (~/Library/Developer/HQ/HQ.app), leaving the user's /Applications/HQ.app and the hq link alone.
 dev=0
