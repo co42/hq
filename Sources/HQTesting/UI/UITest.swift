@@ -61,7 +61,7 @@ enum UITest {
         // Sessions: the grid, teams, drags, forms and restarts.
         UIGroup("grid", grid), UIGroup("filteredGridDrag", filteredGridDrag), UIGroup("gridHoldsUnderDrag", gridHoldsUnderDrag),
         UIGroup("cardsFollowRoots", onTeam(cardsFollowRoots)), UIGroup("teamCard", onTeam(teamCard)), UIGroup("teamKeys", onTeam(teamKeys)),
-        UIGroup("teamDrops", onTeam(teamDrops)), UIGroup("pinnedOverCards", onTeam { model, ui, collection, _, _ in await pinnedOverCards(model, ui, collection) }),
+        UIGroup("teamDrops", onTeam(teamDrops)), UIGroup("pinnedOverCards", onTeam { model, ui, collection, _, lead in await pinnedOverCards(model, ui, collection, lead) }),
         UIGroup("openAfterPin", onTeam(openAfterPin)), UIGroup("openCardFits", onTeam { model, ui, _, _, lead in await openCardFits(model, ui, lead) }),
         UIGroup("gridLines", onTeam(gridLines)), UIGroup("rowLines", onTeam(rowLines)), UIGroup("dropMenus", onTeam(dropMenus)), UIGroup("changedIDs", onTeam(changedIDs)),
         UIGroup("moveKeys", onTeam(moveKeys)), UIGroup("toggleClicks", onTeam(toggleClicks)), UIGroup("wholeRings", onTeam(wholeRings)),

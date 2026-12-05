@@ -86,29 +86,106 @@ extension UITest {
         return over
     }
 
-    /// Sessions hides once the next header pins: no card gone under the toolbar shows in its band (T-980).
-    static func pinnedOverCards(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection) async {
-        let name = "the pinned header's band hides the cards gone under the toolbar"
-        let next = PageSection.allCases[PageSection.allCases.firstIndex(of: .sessions)! + 1]
-        guard let scroll = collection.superview?.enclosingScrollView, let document = scroll.documentView,
-              let section = ui.anchorFrame("page-section:\(next.rawValue)") else { return fail("\(name): the page and its grid") }
-        // The next section's top just past the toolbar's foot: its header pins, the cards' last row under the toolbar.
-        let foot = ui.window.contentLayoutRect.maxY, by = foot + Space.sm - section.maxY
-        let origin = scroll.contentView.bounds.origin.y
-        scroll.contentView.scroll(to: NSPoint(x: 0, y: document.isFlipped ? origin + by : origin - by))
-        scroll.reflectScrolledClipView(scroll.contentView)
-        await ui.settle(0.4)
+    /// A pinned header's band covers what went under it, in the page's order whatever it is: Sessions' cards under the next
+    /// header, Tasks' outline under Pull Requests' with Tasks first, and an open team under Sessions' own header, whose
+    /// controls keep their clicks.
+    static func pinnedOverCards(_ model: AppModel, _ ui: Driver, _ collection: SessionGrid.CardCollection, _ lead: String) async {
+        guard let scroll = collection.superview?.enclosingScrollView, let document = scroll.documentView, let outline = ui.outline else {
+            return fail("the page, its grid and its outline")
+        }
+        let order = model.settings.sectionOrder, line = ui.window.contentLayoutRect.maxY, height = ui.window.frame.height
+        func move(by: CGFloat) async {
+            let origin = scroll.contentView.bounds.origin.y
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: document.isFlipped ? origin + by : origin - by))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await ui.settle(0.4)
+        }
+        func top() async {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await ui.settle(0.3)
+        }
         defer {
+            model.settings.sectionOrder = order
             scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
             scroll.reflectScrolledClipView(scroll.contentView)
         }
-        let height = ui.window.frame.height, low = cardViews(collection).map { $0.convert($0.bounds, to: nil).minY }.min() ?? 0
-        guard (ui.anchorFrame("page-section:\(next.rawValue)")?.maxY ?? 0) > foot, low > foot + 1, low < height - 1 else {
-            return fail(name, "cards' foot \(Int(low)), toolbar's foot \(Int(foot)), \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero)")
+        // The next section's top just past the line: its header pins, the views of the one before under the toolbar.
+        func covered(_ views: [NSView], under next: PageSection, _ name: String) async {
+            guard let section = ui.anchorFrame("page-section:\(next.rawValue)") else { return fail(name, "no \(next.rawValue)") }
+            // The walk finds them where nothing covers them.
+            let seen = views.first.map { showing($0, in: $0.convert($0.bounds, to: nil), ui.window) } ?? []
+            await move(by: line + Space.sm - section.maxY)
+            let shown = views.map { $0.convert($0.bounds, to: nil) }.filter { $0.maxY > line + 1 && $0.minY < height - 1 }
+            guard (ui.anchorFrame("page-section:\(next.rawValue)")?.maxY ?? 0) > line, let view = views.first(where: { shown.contains($0.convert($0.bounds, to: nil)) }) else {
+                return fail(name, "nothing under the toolbar, \(next.rawValue) \(ui.anchorFrame("page-section:\(next.rawValue)") ?? .zero), line \(Int(line))")
+            }
+            let frame = view.convert(view.bounds, to: nil), part = NSRect(x: frame.minX, y: max(frame.minY, line + 1), width: frame.width, height: frame.maxY - max(frame.minY, line + 1))
+            let shows = showing(view, in: part, ui.window)
+            await check(name, !seen.isEmpty && shows.isEmpty, "seen at rest at \(seen.count) points, \(type(of: view)) shows at \(shows.prefix(3)) of \(part.integral)")
         }
-        // Drawn at no opacity, whatever lies over them: a window capture would also judge the toolbar's live glass.
-        let drawn = sequence(first: collection.layer) { $0?.superlayer }.compactMap { $0 }.reduce(Float(1)) { $0 * $1.opacity }
-        await check(name, drawn == 0, "the cards drawn at \(drawn)")
+        await covered(cardViews(collection), under: PageSection.allCases[1], "the next header's band covers the cards gone under the toolbar")
+        await top()
+        model.settings.sectionOrder = [.tasks, .pullRequests, .sessions, .files]
+        await Driver.holdStill(1, drawn: true)
+        await covered([outline], under: .pullRequests, "with Tasks first, Pull Requests' band covers its outline gone under the toolbar")
+        model.settings.sectionOrder = order
+        await top()
+        await Driver.holdStill(1, drawn: true)
+
+        // Sessions' header pinned over its open team: the card's top goes under the band, its rest keeps its clicks.
+        let name = "Sessions' pinned header covers its open team"
+        model.toggleTeam(lead)
+        guard let open = await openCard(ui) else { return fail(name, "no open card") }
+        let foot = line - Metric.sectionBar - Space.xs
+        await move(by: foot + Space.xl - open.convert(open.bounds, to: nil).maxY)
+        let card = open.convert(open.bounds, to: nil)
+        guard model.openTeam == lead, card.maxY > foot + Space.md, card.minY < foot - Space.xl, let roles = ui.anchorFrame("roles-button"), roles.minY >= foot else {
+            return fail(name, "open \(model.openTeam ?? "none"), card \(card.integral), band's foot \(Int(foot)), Roles \(ui.anchorFrame("roles-button") ?? .zero)")
+        }
+        let shows = showing(open, in: NSRect(x: card.minX, y: foot + 1, width: card.width, height: card.maxY - foot - 1), ui.window)
+        let below = showing(open, in: NSRect(x: card.minX, y: card.minY, width: card.width, height: foot - card.minY), ui.window)
+        await check(name, !below.isEmpty && shows.isEmpty, "shown under the band at \(below.count) points, the card shows at \(shows.prefix(3)) over the band's foot at \(Int(foot))")
+        let hit = ui.hitView(NSPoint(x: roles.midX, y: roles.midY))
+        await check("\(name): its Roles button takes the click there", hit.map { !sequence(first: $0, next: \.superview).contains { $0 is TeamCardView } } ?? false,
+                    "hit \(hit.map { "\(type(of: $0))" } ?? "nothing")")
+        let inside = NSPoint(x: card.midX, y: (foot + card.minY) / 2)
+        await check("\(name): under the band, the card takes its clicks", ui.hitView(inside) === open, "hit \(ui.hitView(inside).map { "\(type(of: $0))" } ?? "nothing")")
+        model.toggleTeam(lead)
+    }
+
+    /// Where a view shows on top in a rect of its window (window coordinates), on a grid of points 8 pt apart: the layer the
+    /// window draws last there is one of its own. Clips, hidden and transparent layers are left out, as compositing does.
+    static func showing(_ view: NSView, in rect: NSRect, _ window: NSWindow) -> [NSPoint] {
+        guard let mine = view.layer else { return [] }
+        var points: [NSPoint] = []
+        for y in stride(from: rect.minY + 1, to: rect.maxY, by: 8) {
+            for x in stride(from: rect.minX + 4, to: rect.maxX, by: 8) {
+                let point = NSPoint(x: x, y: y)
+                if let top = topDrawn(at: point, in: window), sequence(first: top, next: \.superlayer).contains(where: { $0 === mine }) { points.append(point) }
+            }
+        }
+        return points
+    }
+
+    /// The layer a window draws last at a point (window coordinates).
+    static func topDrawn(at point: NSPoint, in window: NSWindow) -> CALayer? {
+        guard let content = window.contentView, let root = content.layer else { return nil }
+        let spot = content.convert(point, from: nil)
+        func visit(_ layer: CALayer, _ clip: CGRect) -> CALayer? {
+            guard !layer.isHidden, layer.opacity > 0 else { return nil }
+            let frame = layer.convert(layer.bounds, to: root)
+            var clip = clip
+            if layer.masksToBounds { clip = clip.intersection(frame) }
+            if let mask = layer.mask { clip = clip.intersection(layer.convert(mask.frame, to: root)) }
+            guard clip.contains(spot) else { return nil }
+            var top: CALayer? = frame.contains(spot) && (layer.contents != nil || layer.backgroundColor.map { $0.alpha > 0 } == true) ? layer : nil
+            for sub in (layer.sublayers ?? []).enumerated().sorted(by: { ($0.element.zPosition, $0.offset) < ($1.element.zPosition, $1.offset) }) {
+                if let hit = visit(sub.element, clip) { top = hit }
+            }
+            return top
+        }
+        return visit(root, .infinite)
     }
 
     /// A card's view on the grid, scrolled into view.

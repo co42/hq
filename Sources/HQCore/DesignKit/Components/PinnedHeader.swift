@@ -51,7 +51,7 @@ private struct PinnedHeader: ViewModifier {
                 // Per frame on the render side: the header follows the line, then leaves with its section's end, fading as
                 // it goes above the line: never seen under the toolbar (T-980).
                 .visualEffect { [span] content, proxy in
-                    let follow = Follow(proxy, span: span, gap: line.gap)
+                    let follow = PinFollow(proxy, span: span, gap: line.gap)
                     return content
                         .offset(y: follow.shift) // grid: ok follows the scroll
                         .opacity(Self.shown(above: follow.above, height: proxy.size.height))
@@ -61,7 +61,7 @@ private struct PinnedHeader: ViewModifier {
                         GeometryReader { header in PinBand(line: line, height: header.size.height) }
                             // Its band leaves with it, whole, its foot on the arriving header's top: what went under it never shows (T-980).
                             .visualEffect { [span] content, proxy in
-                                let follow = Follow(proxy, span: span, gap: line.gap)
+                                let follow = PinFollow(proxy, span: span, gap: line.gap)
                                 return content.offset(y: follow.shift - max(0, Space.xs - follow.room)) // grid: ok follows the header
                             }
                             .transition(.opacity.animation(Motion.hover))
@@ -74,26 +74,36 @@ private struct PinnedHeader: ViewModifier {
         }
     }
 
-    /// Where a header is drawn, from its place in its section's top: `shift` down to follow the line, `above` it once the
-    /// next header pushes it, `room` left to that header's top.
-    struct Follow {
-        var shift: CGFloat
-        var above: CGFloat
-        var room: CGFloat
-
-        nonisolated init(_ proxy: GeometryProxy, span: CGFloat, gap: CGFloat) {
-            let top = proxy.frame(in: .scrollView).minY
-            let reach = max(0, span + gap - proxy.size.height)
-            shift = min(max(0, -top), reach)
-            above = max(0, -(top + shift))
-            room = reach - shift
-        }
-    }
-
     /// A header pushed `above` the line: gone by half its height.
     nonisolated static func shown(above: CGFloat, height: CGFloat) -> Double {
         guard above > 0, height > 0 else { return 1 }
         return Double(max(0, 1 - above / (height / 2)))
+    }
+}
+
+/// Where a header is drawn, from its place at its section's top: `shift` down to follow the line, `above` it once the
+/// next header pushes it, `room` left to that header's top.
+struct PinFollow {
+    var shift: CGFloat
+    var above: CGFloat
+    var room: CGFloat
+
+    nonisolated init(_ proxy: GeometryProxy, span: CGFloat, gap: CGFloat) {
+        self.init(top: proxy.frame(in: .scrollView).minY, height: proxy.size.height, span: span, gap: gap)
+    }
+
+    nonisolated init(top: CGFloat, height: CGFloat, span: CGFloat, gap: CGFloat) {
+        let reach = max(0, span + gap - height)
+        shift = min(max(0, -top), reach)
+        above = max(0, -(top + shift))
+        room = reach - shift
+    }
+
+    /// The foot of a pinned header's band in the scroll view, for a header `height` tall at `top`: under the header, or on
+    /// the arriving header's top.
+    nonisolated static func bandFoot(top: CGFloat, height: CGFloat, span: CGFloat, gap: CGFloat) -> CGFloat {
+        let follow = PinFollow(top: top, height: height, span: span, gap: gap)
+        return top + follow.shift + height + min(Space.xs, follow.room)
     }
 }
 
