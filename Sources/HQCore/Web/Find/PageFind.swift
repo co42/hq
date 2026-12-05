@@ -4,9 +4,8 @@ import AppKit
 /// behind them, a web page's or a note's.
 @MainActor @Observable
 final class PageFind {
-    var shown = false { didSet { if shown != oldValue { onShown() } } }
     /// The menus follow: ⌘G and ⇧⌘G go to its matches while it shows.
-    @ObservationIgnored var onShown: () -> Void = {}
+    var shown = false
     var query = ""
     /// The match shown, from 1; 0 with none.
     private(set) var index = 0

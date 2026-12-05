@@ -108,7 +108,7 @@ extension SelfTest {
         check("the section bar counts who waits on Sessions, Review, Fix and Merge on Pull Requests, nothing on Tasks and Files (T-963)",
               counted.waits(in: .sessions) == model.waitingItems.count && counted.waits(in: .pullRequests) == toDo
               && counted.waits(in: .tasks) == 0 && counted.waits(in: .files) == 0, "\(counted.waits(in: .sessions)) sessions, \(counted.prs) of \(toDo) PRs")
-        model.syncMenuSoon()
+        model.flushMenu()
         model.flushMenu()
         check("the menu bar mark counts who waits and the reminders due, the Dock who waits alone",
               MenuBarIcon.shared.count == counted.needs + counted.due && NSApp.dockTile.badgeLabel == (counted.needs > 0 ? "\(counted.needs)" : nil),
@@ -124,7 +124,7 @@ extension SelfTest {
             item.status = SessionStatus(state: .waiting(.question), since: .now)
             model.put(item)
             check("a session that asks blinks the menu bar mark (T-925)", model.menuBarBlinks)
-            model.syncMenuSoon()
+            model.flushMenu()
             model.flushMenu()
             check("never in a test copy", Motion.still && !MenuBarIcon.shared.blinking)
             model.lookedAt(tty: asker.tty ?? "")

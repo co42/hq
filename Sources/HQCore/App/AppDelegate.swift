@@ -15,7 +15,7 @@ import ServiceManagement
 
 struct HQApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @ObservedObject private var menu = MenuState.shared
+    private let menu = MenuState.shared
 
     var body: some Scene {
         Window("HQ", id: "main") {
@@ -112,9 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(Store.background ? .accessory : .regular)
         LaunchHooks.launched(model)
         if !Store.background { NSApp.activate() }
-        model.syncMenu()
         editorObserver = NotificationCenter.default.addObserver(forName: .editorKeyboard, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.model.syncMenu() }
+            MainActor.assumeIsolated { self?.model.keyboardMoved() }
         }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let event = self?.handleKey(event) else { return nil }

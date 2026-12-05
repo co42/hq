@@ -32,7 +32,6 @@ final class AppModel {
             applyPings()
             lookupCache = nil
             if keepsStructure { keepsStructure = false } else { sessionsStructure += 1 }
-            syncMenuSoon()
             storage.save(sessions: sessions)
             holdAwakeWhileWorking()
         }
@@ -45,20 +44,19 @@ final class AppModel {
             lookupCache = nil
             taskIndex = Dictionary(tasks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
             persistTasks(from: oldValue)
-            syncMenuSoon()
         }
     }
     var files: [FileItem] = [] { didSet { outputsCache = nil; lookupCache = nil; persistFiles(from: oldValue) } }
     /// The roles a session can start with: notes in <vault>/hq/roles/, Leader and Worker first.
-    var roles: [RoleItem] = [] { didSet { if roles.map(\.name) != oldValue.map(\.name) { syncMenu() } } }
+    var roles: [RoleItem] = []
     /// Pages Claude published, captured from its hooks. Saved a second after a change.
     var artifacts: [ArtifactItem] = [] { didSet { outputsCache = nil; lookupCache = nil; artifactIndex = nil; if artifacts != oldValue { storage.save(artifacts: artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
-    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; githubIndex = nil; syncMenuSoon() } }
+    var github: GitHubSnapshot? { didSet { outputsCache = nil; lookupCache = nil; githubIndex = nil } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
     var githubFailing: [String: FailingChecks] = [:]
     /// The web page shown, for Find (⌘F, ⌘G; T-876).
-    @ObservationIgnored var pageFind: PageFind? { didSet { syncMenu() } }
+    var pageFind: PageFind?
     /// The Slack messages links show, read once each (`slack.json`), by permalink.
     var slackMessages: [String: SlackMessage] = [:]
     /// Who the Slack token in Settings › Slack is for; nil without one, or when Slack refused it.
@@ -67,9 +65,9 @@ final class AppModel {
     var slackError: String?
 
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
-    var seen: [SeenKey: Date] = [:] { didSet { storage.save(seen: seen); syncMenuSoon() } }
+    var seen: [SeenKey: Date] = [:] { didSet { storage.save(seen: seen) } }
     /// The pings and reminders, and what HQ remembers of them (`reminders.json`).
-    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; applyPings(); storage.reminders.save(noticeStore); syncMenuSoon() } }
+    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; shownNoticesCache = nil; applyPings(); storage.reminders.save(noticeStore) } }
     var notices: [Notice] {
         get { noticeStore.notices }
         set { noticeStore.notices = newValue }
@@ -148,25 +146,20 @@ final class AppModel {
     /// The tasks the project filter keeps in the outline, with their parents, per tasks' version.
     @ObservationIgnored var projectKeptCache: (key: String, kept: Set<Int>)?
     /// The task row or the session card the Task and Session menus act on.
-    var focusedTask: Int? { didSet { syncMenu() } }
+    var focusedTask: Int?
     /// Every selected outline row, in order: the Task menu's targets when there are several.
-    var selectedTasks: [Int] = [] { didSet { syncMenu() } }
-    var selectedSession: String? { didSet { syncMenu() } }
+    var selectedTasks: [Int] = []
+    var selectedSession: String?
     /// The one team shown open on the grid, its top card's id; nil folds it.
-    var openTeam: SessionItem.ID? { didSet { if openTeam != oldValue { syncMenu() } } }
+    var openTeam: SessionItem.ID?
     /// The session cards have the keyboard: the Session menu's ⌘↓ ⌘↑ follow.
-    var cardsKeyboard = false { didSet { if cardsKeyboard != oldValue { syncMenu() } } }
+    var cardsKeyboard = false
     /// The session grid's columns: on two, a card's ⇧ arrows move it on screen, and the Session menu says so.
-    var gridColumns = 1 { didSet { if gridColumns != oldValue { syncMenu() } } }
+    var gridColumns = 1
     /// A PR, a chip or a modal row a click selected; a double-click opens it.
-    var selectedItem: String? {
-        didSet {
-            guard selectedItem != oldValue else { return }
-            syncMenu()
-        }
-    }
+    var selectedItem: String?
     /// The outline's rows or a title have the keyboard: the Task menu's keys follow.
-    var outlineKeyboard = OutlineKeyboard.none { didSet { syncMenu() } }
+    var outlineKeyboard = OutlineKeyboard.none
     /// ↓ on a task window's last subtask: that task's new subtask card takes the keyboard.
     var newSubtaskFocus: Int?
     /// Edit Reason… in a task's window: its Blocked row's reason takes the keyboard.
@@ -209,14 +202,13 @@ final class AppModel {
         // Every way out of an item saves what its editor holds: Back, Close, a chip, ⌘J, a banner.
         willSet { if newValue != modal { saveModalEdits() } }
         didSet {
-            syncMenu()
             archiveFollowsModal()
             // Back from a PR's page, where the user may have reviewed it: Reviews catch up in seconds (T-366).
             if case .github? = oldValue, modal != oldValue { pollGitHubSoon() }
         }
     }
     /// What Back returns to, newest last.
-    var modalStack: [ModalRoute] = [] { didSet { syncMenu(); archiveFollowsModal() } }
+    var modalStack: [ModalRoute] = [] { didSet { archiveFollowsModal() } }
     /// An expanded diagram's zoom (T-490).
     let diagramZoom = DiagramZoom()
     /// Snapshots and UI checks: the blocks' Expand shows as under the pointer, which they can't move.
@@ -229,14 +221,14 @@ final class AppModel {
     /// Closed Sessions' search (T-744).
     var closedQuery = ""
     /// The story selected in the Archive: kept while an archived task's window is over it.
-    var archiveSelection: Int? { didSet { syncMenu() } }
+    var archiveSelection: Int?
     var archiveShown: ArchiveShown?
     var archiveLoading = false
     @ObservationIgnored var archiveHeld = false
     var startDraft: StartDraft?
     /// The role picked in the Roles modal, and its name, line or text while edited in place.
     var selectedRole: String?
-    var roleEdit: RoleEdit? { didSet { syncMenu() } }
+    var roleEdit: RoleEdit?
     /// A file's markdown in the modal's editor, the text it started from, and the text so far.
     var editingFile: FileItem.ID?
     var fileDraftBase = ""
@@ -254,7 +246,7 @@ final class AppModel {
     // MARK: Window and health
 
     /// The clock, every 30 s: the counts follow it (a reminder comes due).
-    var now = Date.now { didSet { syncMenuSoon() } }
+    var now = Date.now
     /// The day the clock is on: the task rows' days in doing read it, so a tick within the day refreshes no row (T-1016).
     private(set) var today = Calendar.current.startOfDay(for: .now)
 
@@ -365,10 +357,8 @@ final class AppModel {
     @ObservationIgnored var labelsCache: LabelNames?
     /// The notifications the project filter shows: emptied with the lookup, the notifications and the filter.
     @ObservationIgnored var shownNoticesCache: [Notice]?
-    /// The menus' and the counts' update waits for the end of the main loop's turn (`syncMenu`).
-    @ObservationIgnored var menuPending = false
-    /// The data changed since the menus last followed it.
-    @ObservationIgnored var menuStale = false
+    /// The menus' snapshot and the counts, made again once a turn after what they read changed (`follow`).
+    @ObservationIgnored private var follows: [Tracked] = []
     /// The sessions on each PR by its URL, and on each repository's branch (`owner/name#branch`, lowercased), by the
     /// sessions' structure (`sessions(onPullRequest:)`).
     @ObservationIgnored var prSessionsCache: (version: Int, byLink: [String: [String]], byBranch: [String: [String]])?
@@ -434,6 +424,7 @@ final class AppModel {
             bannerDelegate.model = self
             UNUserNotificationCenter.current().delegate = bannerDelegate
         }
+        follow()
     }
 
     /// A section's header shows it or folds it.
@@ -443,7 +434,7 @@ final class AppModel {
         })
     }
 
-    /// What follows a setting the user changed: the menus that show it, the sizes for the zoom, the caches that read it.
+    /// What follows a setting the user changed: the sizes for the zoom, the caches that read projects.
     private func settingChanged(_ field: PartialKeyPath<Settings>) {
         switch field {
         case \Settings.zoom:
@@ -455,13 +446,9 @@ final class AppModel {
         case \Settings.projectFilter:
             projectKeptCache = nil
             shownNoticesCache = nil
-        case \Settings.reviewDrafts:
-            syncMenuSoon()
         default:
             break
         }
-        let menus: [PartialKeyPath<Settings>] = [\.showBacklog, \.showDone, \.folded, \.sectionOrder, \.zoom, \.projectFilter, \.defaultProjectName]
-        if menus.contains(field) { syncMenu() }
     }
 
     /// Zoom In and Zoom Out: the next step of View › Zoom, if there is one.
@@ -605,36 +592,26 @@ final class AppModel {
         }
     }
 
-    // MARK: Menus
+    // MARK: Menus and counts
 
-    /// The menus follow at once what the user does: a selection, the keyboard, a modal. The counts wait for the end of the turn.
-    func syncMenu() {
-        MenuState.shared.update(model: self)
-        menuStale = false
-        flushSoon()
+    /// The menus' snapshot and the counts (the toolbar, the sky, the day's line, the menu bar and the Dock) follow what they read
+    /// once a turn of the main loop, however many changes came in it (T-867, T-891).
+    private func follow() {
+        follows = [Tracked { [unowned self] in MenuState.shared.update(model: self) }, Tracked { [unowned self] in updateCounts() }]
     }
 
-    /// The menus and the counts follow the data (sessions, tasks, GitHub, notifications) once a turn of the main loop, however
-    /// many changes came in it (T-867, T-891).
-    func syncMenuSoon() {
-        menuStale = true
-        flushSoon()
-    }
-
-    private func flushSoon() {
-        guard !menuPending else { return }
-        menuPending = true
-        DispatchQueue.main.async { [weak self] in self?.flushMenu() }
-    }
-
-    /// What syncMenuSoon waits to do, now: for a key that reads the menus in the same turn as a change.
+    /// What waits for the end of the turn, now: for a key that reads the menus in the same turn as a change.
     func flushMenu() {
-        guard menuPending else { return }
-        menuPending = false
-        if menuStale {
-            menuStale = false
-            MenuState.shared.update(model: self)
-        }
+        for follow in follows { follow.flush() }
+    }
+
+    /// The keyboard's place changed (an editor took it or let it go): the menus read the window that has it, which isn't
+    /// observed.
+    func keyboardMoved() {
+        follows.first?.rerun()
+    }
+
+    private func updateCounts() {
         let fresh = PageCounts(self)
         if fresh != counts { counts = fresh }
         if fresh.mood != mood { mood = fresh.mood }
