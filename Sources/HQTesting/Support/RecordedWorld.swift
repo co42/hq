@@ -11,6 +11,8 @@ enum RecordedWorld {
     static var fails = false
     /// The tty a new tab gets, nil by default.
     static var newTabTTY: String?
+    /// HQ at login, as this copy's macOS would have it.
+    static var loginItem = LoginItem.off
 
     static let world = World(
         terminal: answer,
@@ -48,7 +50,10 @@ enum RecordedWorld {
             return try World.live.trash(url)
         },
         windowPlace: (restore: { Store.moveToTestScreen($0) }, save: { _ in }),
-        loginItem: { _ in },
+        loginItem: { on in
+            if let on { loginItem = on ? .on : .off }
+            return loginItem
+        },
         installPlugin: { script in
             log.append("install plugin \((script as NSString).lastPathComponent)")
             return Shell.Result(status: 0, output: Data(), errors: Data())

@@ -181,6 +181,11 @@ extension AppModel {
     /// The page's search, the section's or Pinned Only narrows Files and Artifacts.
     var filesFiltered: Bool { !search.isEmpty || !filesSearch.isEmpty || settings.pinnedOnly }
 
+    /// What a filter counts the Files card's rows against: every file and artifact in the projects shown (T-1067).
+    var filesTotals: (files: Int, artifacts: Int) {
+        (inShownProjects(files) { $0.output($1) }.count, inShownProjects(artifacts) { $0.output($1) }.count)
+    }
+
     /// New File… (⌃⌘N): its own small sheet, over what's open, as New Task….
     func beginNewFile() {
         guard modal != .newFile else { return }
