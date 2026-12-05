@@ -14,10 +14,8 @@ extension AppModel {
         return true
     }
 
+    /// Out of the model: what HQ held for it goes with it (`SessionRuntime.keep`).
     func forget(_ id: SessionItem.ID) {
-        runtime.titleWatchers.removeValue(forKey: id)?.cancel()
-        runtime.backgroundHandles.removeValue(forKey: id)
-        runtime.transcripts.removeValue(forKey: id)
         sessions.removeAll { $0.id == id }
     }
 
