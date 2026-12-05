@@ -32,6 +32,13 @@ enum TurnEndFixture {
         ("a prompt after the interrupt", [prompt, answer, interrupted("[Request interrupted by user for tool use]"), system, followUp], nil),
     ]
 
+    /// When the transcript at `path` says the user stopped the last turn.
+    static func interrupt(_ path: String) -> Date? {
+        var reader = TranscriptReader()
+        reader.read(path: path)
+        return reader.facts.interrupt
+    }
+
     static func record(_ status: String, at time: Date, session: String = session, in scratch: Scratch) throws -> String {
         let millis = Int(time.timeIntervalSince1970 * 1000)
         return try scratch.file(#"{"pid":4242,"sessionId":"\#(session)","status":"\#(status)","statusUpdatedAt":\#(millis),"updatedAt":\#(millis)}"#, ext: "json")
@@ -44,7 +51,7 @@ func turnEndingWithoutStopGoesIdle(_ index: Int) throws {
     let base = Date(timeIntervalSince1970: 1_800_000_000)
     let idle = base.addingTimeInterval(2.5)
     let (stopped, read) = try Scratch.with { scratch in
-        (TranscriptInterrupt.read(try scratch.file(ending.lines.joined(separator: "\n"), ext: "jsonl")),
+        (TurnEndFixture.interrupt(try scratch.file(ending.lines.joined(separator: "\n") + "\n", ext: "jsonl")),
          ClaudeSessionFile.status(try TurnEndFixture.record("idle", at: idle, in: scratch), sessionID: TurnEndFixture.session))
     }
     #expect(stopped?.timeIntervalSince1970 == ending.stopped.map { 1_800_000_000 + $0 }, "\(ending.name): the transcript says \(String(describing: stopped))")
@@ -128,12 +135,3 @@ func turnEndingWithoutStopGoesIdle(_ index: Int) throws {
     }
 }
 
-/// T-1087: an interrupt the transcript gives no time says nothing about when: a turn begun after it goes on.
-@Test func anInterruptWithoutATimeLeavesANewTurnWorking() {
-    let untimed = #"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#
-    let text = [TurnEndFixture.prompt, TurnEndFixture.answer, untimed].joined(separator: "\n")
-    #expect(TranscriptInterrupt.read(in: text) == nil)
-    var live = SessionLive(status: SessionStatus(state: .working, since: .now))
-    if let at = TranscriptInterrupt.read(in: text) { live.interrupt(at: at, now: .now) }
-    #expect(live.status.state == .working)
-}

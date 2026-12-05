@@ -73,7 +73,7 @@ extension AppModel {
 
     /// The background tasks a session's Claude runs, as its transcript says; nil for none.
     func runningBackgroundTasks(_ id: String) -> Int? {
-        runtime.backgroundTasks[id].flatMap { $0 > 0 ? $0 : nil }
+        runtime.transcripts[id].flatMap { $0.facts.tasks.running > 0 ? $0.facts.tasks.running : nil }
     }
 
     /// For an alert over several sessions: the ones with background tasks running, which `doing` ("closing") stops.

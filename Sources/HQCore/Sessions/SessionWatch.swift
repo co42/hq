@@ -26,7 +26,6 @@ extension AppModel {
         let now = Date.now
         for var item in sessions where item.pid == pid {
             runtime.ended(item.id)
-            if let path = item.transcriptPath { SessionFiles.endBackgroundTasks(path) }
             item.live.end(now)
             item.pid = nil
             if item.closedAt == nil, restart?.id != item.id {
@@ -45,7 +44,7 @@ extension AppModel {
         for item in sessions where item.closedAt != nil { _ = forgetIfEmpty(item.id) }
     }
 
-    /// A /rename writes only the transcript: while the session runs, HQ reads its title a moment after the file changes.
+    /// A /rename writes only the transcript: while the session runs, HQ reads on in it a moment after the file changes.
     func watchTitle(of item: SessionItem) {
         guard item.isRunning, let path = item.transcriptPath else {
             runtime.titleWatchers.removeValue(forKey: item.id)?.cancel()
@@ -62,57 +61,6 @@ extension AppModel {
         source.setCancelHandler { Darwin.close(descriptor) }
         source.resume()
         runtime.titleWatchers[id] = source
-    }
-
-    /// Claude's title, and a /rename: a new /rename names the session, over a name HQ gave it or the user's earlier one.
-    @discardableResult
-    static func applyTitles(_ titles: TranscriptTitle.Titles, to item: inout SessionItem) -> Bool {
-        var changed = false
-        if let claude = titles.claude, claude != item.title {
-            item.title = claude
-            changed = true
-        }
-        if let renamed = titles.renamed, renamed != item.renamed {
-            item.renamed = renamed
-            item.customName = renamed
-            changed = true
-        }
-        return changed
-    }
-
-    /// At launch: a /rename too far back for the end of a running session's transcript still names it; its last reply says
-    /// its model, effort and context; the whole of it, its background tasks.
-    func adoptRenames() {
-        let paths = sessions.filter(\.isRunning).compactMap { item in item.transcriptPath.map { (item.id, $0) } }
-        guard !paths.isEmpty else { return }
-        Task.detached(priority: .utility) {
-            let found = paths.map { id, path in (id, TranscriptTitle.lastRename(path), ClaudeModel.usage(path), SessionFiles.backgroundTasks(path)) }
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                for (id, renamed, usage, running) in found {
-                    runtime.backgroundTasks[id] = running
-                    guard var item = self.session(id) else { continue }
-                    let named = renamed.map { Self.applyTitles(.init(renamed: $0), to: &item) } ?? false
-                    if Self.applyUsage(usage, to: &item) || named { self.put(item) }
-                }
-            }
-        }
-    }
-
-    /// The model, effort and context its last reply shows (T-446, T-475).
-    @discardableResult
-    static func applyUsage(_ usage: ClaudeModel.Usage?, to item: inout SessionItem) -> Bool {
-        guard let usage else { return false }
-        let before = (item.model, item.effort, item.contextTokens)
-        item.contextTokens = usage.contextTokens ?? item.contextTokens
-        // HQ's own Model ▸ or Effort ▸ holds until a reply written after it.
-        if let changed = item.runChangedAt {
-            guard let at = usage.at, at > changed else { return before != (item.model, item.effort, item.contextTokens) }
-            item.runChangedAt = nil
-        }
-        item.model = usage.model ?? item.model
-        item.effort = usage.effort ?? item.effort
-        return before != (item.model, item.effort, item.contextTokens)
     }
 
     /// The time between two reads of a transcript while Claude writes: shorter in the self-test.

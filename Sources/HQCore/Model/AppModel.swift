@@ -411,7 +411,7 @@ final class AppModel {
             }
         }
         reviveSessions()
-        adoptRenames()
+        readRunningTranscripts()
         checkClaudeVersions()
         startVault()
         gitHubService = GitHubService(model: self)

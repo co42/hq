@@ -416,7 +416,7 @@ extension SelfTest {
               model.ghosttyLog.count == log + 1 && model.ghosttyLog.last == "clear the input, then type /rename CLI lead renamed in /dev/ttys077"
               && model.session(lead)?.name == "CLI lead renamed" && (renamed["note"] as? String)?.hasPrefix("Renamed: /rename typed") == true,
               "\(renamed) \(model.ghosttyLog.last ?? "-")")
-        model.edit(session: lead) { _ = AppModel.applyTitles(.init(renamed: "CLI lead renamed"), to: &$0) }
+        model.edit(session: lead) { _ = AppModel.applyRename("CLI lead renamed", to: &$0) }
         check("its transcript's /rename keeps the name", model.session(lead)?.name == "CLI lead renamed", model.session(lead)?.name ?? "-")
         model.edit(session: lead) { $0.status = SessionStatus(state: .waiting(.question), since: .now) }
         log = model.ghosttyLog.count
@@ -428,7 +428,7 @@ extension SelfTest {
         check("and /rename is typed when it reaches its prompt", model.ghosttyLog.count == log + 1
               && model.ghosttyLog.last == "clear the input, then type /rename CLI lead asks in /dev/ttys077" && model.runtime.queuedRenames[lead] == nil,
               model.ghosttyLog.last ?? "-")
-        model.edit(session: lead) { _ = AppModel.applyTitles(.init(renamed: "CLI lead asks"), to: &$0) }
+        model.edit(session: lead) { _ = AppModel.applyRename("CLI lead asks", to: &$0) }
         log = model.ghosttyLog.count
         model.edit(session: lead) { $0.status = SessionStatus(state: .idle, since: .now) }
         model.edit(session: other) { $0.status = SessionStatus(state: .ended, since: .now) }
@@ -438,7 +438,7 @@ extension SelfTest {
         _ = agent("session edit", ["session": other, "name": "CLI other lead"])
         model.edit(session: other) { $0.status = SessionStatus(state: .idle, since: .now) }
         _ = agent("session edit", ["session": lead, "name": "CLI lead"])
-        model.edit(session: lead) { _ = AppModel.applyTitles(.init(renamed: "CLI lead"), to: &$0) }
+        model.edit(session: lead) { _ = AppModel.applyRename("CLI lead", to: &$0) }
 
         await cliSessionPRChecks(model, lead: lead, worker: workerID, other: other)
 

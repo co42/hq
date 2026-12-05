@@ -7,15 +7,6 @@ import HQKit
 
 /// What the readers share.
 enum ClaudeFile {
-    /// The last `bytes` of a file as text; nil when it can't be opened.
-    static func tail(_ path: String, bytes: Int) -> String? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
-        defer { try? handle.close() }
-        let size = (try? handle.seekToEnd()) ?? 0
-        try? handle.seek(toOffset: size > UInt64(bytes) ? size - UInt64(bytes) : 0)
-        return String(decoding: handle.readDataToEndOfFile(), as: UTF8.self)
-    }
-
     /// A JSON file's top object; nil when it is missing or isn't one.
     static func object(_ path: String) -> [String: Any]? {
         FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
@@ -127,10 +118,6 @@ extension ClaudeModel {
         defaults(in: ClaudeFile.object(path))
     }
 
-    /// What the last reply in the end of a transcript ran on, and the tokens its context holds.
-    public static func usage(_ path: String, tail: Int = 262_144) -> Usage? {
-        ClaudeFile.tail(path, bytes: tail).flatMap(usage(in:))
-    }
 }
 
 extension ClaudeSessionFile {
@@ -145,35 +132,18 @@ extension ClaudeSessionFile {
     }
 }
 
-extension BackgroundTasks {
-    /// Reads what the transcript gained since the last read; a file that shrank is read again from its start.
+extension TranscriptReader {
+    /// Reads on in the transcript: what it gained since the last read; a file that shrank, or another file, is read from
+    /// its start.
     public mutating func read(path: String) {
         guard let handle = FileHandle(forReadingAtPath: path) else { return }
+        if path != self.path { self = TranscriptReader(path: path) }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
         guard let from = next(size: size) else { return }
         try? handle.seek(toOffset: from)
         guard let data = try? handle.read(upToCount: Int(size - from)) else { return }
         take(data)
-    }
-}
-
-extension TranscriptInterrupt {
-    /// When the user stopped the last turn, from the end of the transcript.
-    public static func read(_ path: String, tail: Int = 32_768) -> Date? {
-        ClaudeFile.tail(path, bytes: tail).flatMap(read(in:))
-    }
-}
-
-extension TranscriptTitle {
-    /// The titles in the end of the transcript.
-    public static func read(_ path: String, tail: Int = 65_536) -> Titles {
-        ClaudeFile.tail(path, bytes: tail).map(read(in:)) ?? Titles()
-    }
-
-    /// The last /rename anywhere in the transcript, however long ago.
-    public static func lastRename(_ path: String) -> String? {
-        (try? Data(contentsOf: URL(fileURLWithPath: path), options: .alwaysMapped)).flatMap(lastRename(in:))
     }
 }
 

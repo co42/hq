@@ -94,24 +94,6 @@ public enum ClaudeModel {
         }
     }
 
-    /// The last reply of the main thread in the end of a transcript: its model, its effort, and its input, cache and output
-    /// tokens, which the next turn starts from. Nil when the tail has none.
-    public static func usage(in text: String) -> Usage? {
-        for line in text.split(separator: "\n").reversed() where line.contains("\"type\":\"assistant\"") {
-            guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-                  object["type"] as? String == "assistant", object["isSidechain"] as? Bool != true,
-                  let message = object["message"] as? [String: Any] else { continue }
-            let tokens = (message["usage"] as? [String: Any]).map { usage in
-                ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"]
-                    .compactMap { usage[$0] as? Int }.reduce(0, +)
-            }
-            // A reply Claude Code made up (an error, an interrupt) says "<synthetic>": the last real one says more.
-            guard let model = message["model"] as? String, model != "<synthetic>" else { continue }
-            let at = (object["timestamp"] as? String).flatMap { Date(iso: $0) }
-            return Usage(model: model, effort: object["effort"] as? String, contextTokens: tokens, at: at)
-        }
-        return nil
-    }
 }
 
 /// Claude Code's own record of a running Claude, `~/.claude/sessions/<pid>.json`.
@@ -169,37 +151,20 @@ public enum BackgroundSession {
     }
 }
 
-/// The background tasks a session's Claude started and that haven't ended (T-830), from its transcript:
+/// The background tasks a session's Claude started and that haven't ended (T-830), from its transcript (`TranscriptFacts`):
 /// Claude's /exit asks before it stops them. A launch leaves an id in its tool result (Bash `backgroundTaskId`, Monitor
 /// `taskId`, a background Agent's `agentId`); an end leaves a `<task-notification>` with that id, or TaskStop's `task_id`.
 public struct BackgroundTasks: Equatable, Sendable {
     /// Launched ids, oldest first.
     public private(set) var launched: [String] = []
     public private(set) var ended: Set<String> = []
-    /// Bytes read so far: up to the last whole line.
-    public private(set) var offset: UInt64 = 0
 
     public init() {}
 
     public var running: Int { launched.count { !ended.contains($0) } }
 
-    /// Where to read on in a transcript now `size` bytes long: from its start when it shrank (rewritten), nil when it
-    /// gained nothing since the last read.
-    public mutating func next(size: UInt64) -> UInt64? {
-        if size < offset { self = BackgroundTasks() }
-        return size > offset ? offset : nil
-    }
-
-    /// What the transcript holds from `offset` on: its whole lines are read, and the next read starts after them.
-    public mutating func take(_ data: Data) {
-        offset += UInt64(read(data))
-    }
-
-    /// Reads the whole lines in `data` and returns how many bytes they take.
-    @discardableResult
-    public mutating func read(_ data: Data) -> Int {
-        guard let last = data.lastIndex(of: 0x0A) else { return 0 }
-        let whole = data[data.startIndex...last]
+    /// Reads whole lines (`TranscriptReader`).
+    public mutating func fold(_ whole: Data) {
         var starts = Set<Int>()
         for marker in Self.markers {
             var from = whole.startIndex
@@ -213,7 +178,6 @@ public struct BackgroundTasks: Equatable, Sendable {
             let end = whole[start...].firstIndex(of: 0x0A) ?? whole.endIndex
             line(whole[start..<end])
         }
-        return whole.count
     }
 
     private static let markers = [#""backgroundTaskId":""#, #""isAsync":true"#, #""taskId":""#, #""task_id":""#, "<task-id>"].map { Data($0.utf8) }
@@ -248,63 +212,3 @@ public struct BackgroundTasks: Equatable, Sendable {
     }
 }
 
-/// When the user stopped the last turn (Esc, Ctrl+C), from the end of a transcript: its last message is Claude Code's
-/// "[Request interrupted by user…]". Nil when that line has no time: it can't tell an old interrupt from a new one.
-public enum TranscriptInterrupt {
-    public static func read(in text: String) -> Date? {
-        for line in text.split(separator: "\n").reversed() where line.contains(#""type":"user""#) || line.contains(#""type":"assistant""#) {
-            guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-                  let type = object["type"] as? String, type == "user" || type == "assistant" else { continue }
-            if object["isSidechain"] as? Bool == true || object["isMeta"] as? Bool == true { continue }
-            guard type == "user", let message = object["message"] as? [String: Any] else { return nil }
-            let content = message["content"]
-            let first = (content as? String) ?? ((content as? [[String: Any]])?.first?["text"] as? String) ?? ""
-            guard first.hasPrefix("[Request interrupted by user") else { return nil }
-            return (object["timestamp"] as? String).flatMap { Date(iso: $0) }
-        }
-        return nil
-    }
-}
-
-/// A session's titles, from its transcript: the user's /rename (`custom-title`) and Claude's own (`ai-title`).
-public enum TranscriptTitle {
-    public struct Titles: Equatable, Sendable {
-        public var renamed: String?
-        public var claude: String?
-
-        public init(renamed: String? = nil, claude: String? = nil) {
-            self.renamed = renamed
-            self.claude = claude
-        }
-    }
-
-    /// The titles in the end of the transcript.
-    public static func read(in text: String) -> Titles {
-        var titles = Titles()
-        for line in text.split(separator: "\n") where line.contains("-title\"") {
-            guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
-            switch object["type"] as? String {
-            case "custom-title": titles.renamed = object["customTitle"] as? String ?? titles.renamed
-            case "ai-title": titles.claude = object["aiTitle"] as? String ?? titles.claude
-            default: break
-            }
-        }
-        return titles
-    }
-
-    /// The last /rename anywhere in the transcript, however long ago.
-    public static func lastRename(in data: Data) -> String? {
-        let marker = Data("\"custom-title\"".utf8)
-        var end = data.endIndex
-        while let found = data.range(of: marker, options: .backwards, in: data.startIndex..<end) {
-            let start = data[..<found.lowerBound].lastIndex(of: 10).map { $0 + 1 } ?? data.startIndex
-            let stop = data[found.upperBound...].firstIndex(of: 10) ?? data.endIndex
-            if let object = try? JSONSerialization.jsonObject(with: data[start..<stop]) as? [String: Any],
-               object["type"] as? String == "custom-title", let title = object["customTitle"] as? String {
-                return title
-            }
-            end = found.lowerBound
-        }
-        return nil
-    }
-}

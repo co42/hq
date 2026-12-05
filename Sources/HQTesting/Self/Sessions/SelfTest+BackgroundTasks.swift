@@ -34,7 +34,7 @@ extension SelfTest {
 
         model.readSessionFiles(worker, transcript: transcript)
         await expect("a session's background tasks are counted from its transcript: launched, not ended", model.runningBackgroundTasks(worker) == 2,
-                     "\(String(describing: model.runtime.backgroundTasks[worker]))")
+                     "\(String(describing: model.runningBackgroundTasks(worker)))")
 
         // Close Session asks first, with the count, and types nothing.
         var log = model.ghosttyLog.count
@@ -49,7 +49,9 @@ extension SelfTest {
                      model.ghosttyLog.last ?? "-")
         model.processExited(999_702)
         check("once it quits, its terminal closes and its count goes", model.ghosttyLog.last == "close /dev/ttys072"
-              && model.runtime.backgroundTasks[worker] == nil, model.ghosttyLog.last ?? "-")
+              && model.runningBackgroundTasks(worker) == nil, model.ghosttyLog.last ?? "-")
+        check("its transcript's reader stays, its tasks ended, for a resume to read on",
+              model.runtime.transcripts[worker].map { $0.offset > 0 && $0.facts.tasks.launched.count == 2 } == true)
 
         // The net: no count, and Claude still runs after /exit: it asks about work the transcript didn't show.
         model.closeSession(quiet)
@@ -85,7 +87,7 @@ extension SelfTest {
             item.closedAt = nil
         }
         model.readSessionFiles(worker, transcript: transcript)
-        await expect("a resumed session reads on from where its Claude quit: what it stopped isn't running", model.runtime.backgroundTasks[worker] == 0)
+        await expect("a resumed session reads on from where its Claude quit: what it stopped isn't running", model.runningBackgroundTasks(worker) == nil)
         try? (launches[0] + "\n").write(toFile: transcript + ".2", atomically: true, encoding: .utf8)
         model.edit(session: worker) { $0.transcriptPath = transcript + ".2" }
         model.readSessionFiles(worker, transcript: transcript + ".2")
@@ -122,8 +124,9 @@ extension SelfTest {
         model.runtime.keptRunning.removeAll()
         for (id, _, _, pid, _) in people {
             model.runtime.closingTerminals[pid] = nil
-            model.sessions.removeAll { $0.id == id }
+            model.forget(id)
         }
+        check("a session forgotten takes its transcript's reader with it", people.allSatisfy { model.runtime.transcripts[$0.0] == nil })
         try? FileManager.default.removeItem(atPath: transcript)
         try? FileManager.default.removeItem(atPath: transcript + ".2")
         try? FileManager.default.removeItem(atPath: transcript + ".lead")
