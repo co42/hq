@@ -124,7 +124,7 @@ struct TaskPageTop<Glyph: View, Title: View>: View {
                         .help("Open \(parent.key)")
                         .uiTestAnchor("modal-parent")
                 }
-                if let since { Text("· \(since)").lineLimit(1).uiTestAnchor("modal-since") }
+                if let since { Text("· \(since)").lineLimit(1).layoutPriority(1).uiTestAnchor("modal-since") }
             }
             .kitType(.secondary)
             .foregroundStyle(.secondary)
