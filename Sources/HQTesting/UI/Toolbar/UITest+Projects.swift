@@ -52,7 +52,7 @@ extension UITest {
         model.settings.projectFilter = .only([AppModel.projectKey("HQ")])
         model.open(.newTask(.todo))
         await ui.until(2) { ui.anchor("new-task-title") != nil }
-        (ui.window.attachedSheet?.firstResponder as? NSTextView)?.insertText("In the shown project", replacementRange: NSRange(location: NSNotFound, length: 0))
+        require("the keyboard in New Task…'s title", await ui.keyboardText { ui.window.attachedSheet })?.insertText("In the shown project", replacementRange: NSRange(location: NSNotFound, length: 0))
         await ui.settle(0.3)
         await ui.click(ui.anchor("new-task-add"), inSheet: true)
         await ui.until(2) { model.modal == nil }

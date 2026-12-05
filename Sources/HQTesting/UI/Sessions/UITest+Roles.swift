@@ -45,7 +45,7 @@ extension UITest {
 
     /// Text typed into what has the sheet's keyboard, all of it replaced when `replacing`.
     static func typeInSheet(_ ui: Driver, _ text: String, replacing: Bool = false) async {
-        guard let editor = ui.window.attachedSheet?.firstResponder as? NSTextView else { return }
+        guard let editor = require("the keyboard in the sheet", await ui.keyboardText { ui.window.attachedSheet }) else { return }
         if replacing { editor.selectAll(nil) }
         editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         await ui.settle(0.2)

@@ -200,6 +200,11 @@ struct Driver {
         await Driver.poll(within: seconds, find)
     }
 
+    /// The text view with a window's keyboard, once it has it: a field takes it a moment after its window opens.
+    func keyboardText(in window: () -> NSWindow?) async -> NSTextView? {
+        await found { window()?.firstResponder as? NSTextView }
+    }
+
     /// An anchor once it shows and stops moving: a sheet that just opened still slides in.
     func steadyAnchor(_ name: String, within seconds: Double = 2) async -> NSPoint? {
         await Driver.poll(within: seconds, stable: ==) { anchor(name) }
