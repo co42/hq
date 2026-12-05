@@ -10,7 +10,8 @@ extension UITest {
     /// behind draws no tooltip over the user's apps.
     static func tipsWhileBehind(_ model: AppModel, _ ui: Driver) async {
         // A front run's copy is the active app: only a background run is behind another.
-        if Store.background { await check("HQ is behind another app", !NSApp.isActive) } else { skip("HQ is behind another app", because: "a front run's copy is the active app") }
+        await check("HQ is behind another app in a background run, the active app in a front run", NSApp.isActive != Store.background,
+                    "active \(NSApp.isActive), background \(Store.background)")
         // The rule the user's HQ applies shows them; this copy's windows follow its own world.
         let users = TestWindow(style: [])
         HQWindow.apply(users, in: .live)
