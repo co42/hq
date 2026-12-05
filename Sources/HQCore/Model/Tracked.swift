@@ -5,7 +5,7 @@ import Observation
 /// on its own (the menus' snapshot, the counts, the outline's rows), with no list of what it reads.
 final class Tracked {
     private let build: () -> Void
-    private var pending = false
+    private(set) var pending = false
     private var running = false
     /// The last run's: a change seen by an older run's observation is dropped.
     private var generation = 0

@@ -606,7 +606,7 @@ extension AppModel {
     }
 }
 
-/// A session's menu, from a click on its face anywhere (DESIGN.md §10).
+/// Every menu HQ pops up on a click of its own: a face's (DESIGN.md §10), a card's status, project, blockers and links.
 enum FaceMenu {
     /// Shows it at a point in a view, or at the pointer with no view; the UI test records it instead.
     static var show: (NSMenu, String, NSPoint, NSView?) -> Void = { menu, _, point, view in

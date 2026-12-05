@@ -29,7 +29,7 @@ final class ProjectButton: LabelStripView {
     func showMenu() {
         let menu = NSHostingMenu(rootView: ProjectChoices(current: [project], names: projects(), set: { [weak self] in self?.onPick($0) },
                                                           newProject: { [weak self] in self?.newProject() }))
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.maxY + Space.xs), in: self)
+        FaceMenu.show(menu, "project", NSPoint(x: 0, y: bounds.maxY + Space.xs), self)
     }
 
     private func newProject() {

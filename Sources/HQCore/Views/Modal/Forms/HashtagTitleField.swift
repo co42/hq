@@ -28,6 +28,7 @@ struct HashtagTitleField: NSViewRepresentable {
         guard field.stringValue != text else { return }
         // Named after a link while it has the keyboard: its editor takes the words.
         if let editor = field.currentEditor() {
+            (editor as? NSTextView)?.dropUndo()
             editor.string = text
             editor.selectedRange = NSRange(location: (text as NSString).length, length: 0)
         } else {

@@ -32,7 +32,7 @@ struct QuickOpenField: NSViewRepresentable {
 
     func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.parent = self
-        if field.stringValue != text { field.stringValue = text }
+        if field.stringValue != text { field.replaceText(text) }
     }
 
     /// Takes the keyboard as it arrives in its window: a focus asked for before then finds no field (T-684).

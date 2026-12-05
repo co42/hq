@@ -161,9 +161,7 @@ extension UITest {
     private static func severalDrag(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator, _ b: Int, _ c: Int, _ a: Int) async {
         coordinator.select([b, c])
         await ui.settle(0.3)
-        let row = ui.row(b, in: outline)
-        guard row >= 0, let card = outline.cardFrame(ofRow: row) else { return fail("B's card for the drag") }
-        let start = outline.convert(NSPoint(x: card.minX + card.width * 0.75, y: card.midY), to: nil)
+        guard let start = require("a point on B's card that the row takes, off its controls", ui.rowPoint(b, in: outline)) else { return }
         func event(_ type: NSEvent.EventType, _ dy: CGFloat) -> NSEvent? { ui.mouseEvent(type, at: NSPoint(x: start.x, y: start.y - dy)) }
         var began: [Int] = []
         // A drag session waits for a real mouse-up, holding every app's keys: a background copy's tracking starts none.
@@ -175,7 +173,7 @@ extension UITest {
         // AppKit's tracking reads the moves from the queue, then starts its drag session with the selected rows.
         for dy in stride(from: CGFloat(4), through: 40, by: 6) { if let move = event(.leftMouseDragged, dy) { NSApp.postEvent(move, atStart: false) } }
         if let up = event(.leftMouseUp, 40) { NSApp.postEvent(up, atStart: false) }
-        if let down = event(.leftMouseDown, 0) { outline.mouseDown(with: down) }
+        ui.press(outline, at: start, on: .row)
         await ui.until(3) { !began.isEmpty }
         await check("AppKit starts a drag of two selected cards with both", began == [b, c], "began \(began)")
         // The session runs only on the system's own mouse events, never on posted ones, in front or not: the rows let go
@@ -206,12 +204,10 @@ extension UITest {
                                         _ b: Int, _ c: Int, _ a: Int, _ mouse: RealMouse) async {
         coordinator.select([b, c])
         await ui.settle(0.3)
-        let rowB = ui.row(b, in: outline)
         let rowA = ui.row(a, in: outline)
-        guard rowB >= 0, rowA >= 0, let from = outline.cardFrame(ofRow: rowB), let onto = outline.cardFrame(ofRow: rowA) else {
-            return fail("A's and B's cards for the real drag")
+        guard rowA >= 0, let onto = outline.cardFrame(ofRow: rowA), let start = ui.rowPoint(b, in: outline) else {
+            return fail("A's card and a point on B's that the row takes, for the real drag")
         }
-        let start = outline.convert(NSPoint(x: from.minX + from.width * 0.75, y: from.midY), to: nil)
         let end = outline.convert(NSPoint(x: onto.minX + onto.width * 0.75, y: onto.minY + min(Metric.dropEdge, onto.height / 4) / 2), to: nil)
         var began: [Int] = []
         OutlineCoordinator.dragStarted = { began = $0 }
