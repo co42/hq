@@ -116,8 +116,16 @@ extension UITest {
             let expected = Set(subtasks.prefix(7) + [subtasks[12], subtasks[13], inner.id])
             await check("the story's filter keeps its doing and Blocked tasks with the tasks above them, opened; none only blocked by another or todo",
                   shown() == expected && model.settings.storyFilter == [parent.id], "shown \(shown().sorted()) expected \(expected.sorted())")
-            await check("its button turns on, in gray on its gray tile (T-1005), its tooltip says so", ui.taskCell(parent.id)?.filter.contentTintColor == Ink.primaryText.ns && ui.taskCell(parent.id)?.filter.layer?.backgroundColor == Ink.onFill.ns.cgColor
-                  && ui.taskCell(parent.id)?.filter.toolTip?.hasPrefix("Showing only") == true, ui.taskCell(parent.id)?.filter.toolTip ?? "-")
+            func filterLook() -> (on: Bool, says: String) {
+                guard let button = ui.taskCell(parent.id)?.filter else { return (false, "no filter button") }
+                var wanted: CGColor?
+                button.effectiveAppearance.performAsCurrentDrawingAppearance { wanted = Ink.onFill.ns.cgColor }
+                let look = button.effectiveAppearance.name.rawValue, window = ui.window.effectiveAppearance.name.rawValue
+                let on = button.contentTintColor == Ink.primaryText.ns && button.layer?.backgroundColor == wanted && look == window
+                return (on, "tint \(String(describing: button.contentTintColor)), fill \(String(describing: button.layer?.backgroundColor)) for \(String(describing: wanted)), in \(look), the window in \(window), tooltip \(button.toolTip ?? "-")")
+            }
+            await check("its button turns on, in gray on its gray tile (T-1005), its tooltip says so", filterLook().on
+                  && ui.taskCell(parent.id)?.filter.toolTip?.hasPrefix("Showing only") == true, filterLook().says)
             await check("a selected task the filter hides gives the selection to its story", model.selectedTasks == [parent.id], "\(model.selectedTasks)")
             await fits("filtered")
             await press(ui.taskCell(parent.id)?.filter)
