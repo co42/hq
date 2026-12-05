@@ -2,7 +2,7 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// Closed Sessions (DESIGN.md §4, T-744, T-770): the Archive's search field, then the sessions closed in the last 14 days,
+/// Closed Sessions (DESIGN.md §5, T-744, T-770): the Archive's search field, then the sessions closed in the last 14 days,
 /// a team's under its top session, open or closed, folded until opened.
 struct ClosedSessionsModal: View {
     @Environment(AppModel.self) private var model

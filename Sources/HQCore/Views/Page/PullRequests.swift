@@ -120,7 +120,7 @@ struct PRInbox: View {
     }
 }
 
-/// One group: its label, then its rows, five before "Show N More" (every one while the search narrows them); a folded
+/// One group: its label, then its rows, five before "Show N More", a search's matches too; a folded
 /// stack is one row (T-961).
 private struct PRGroupRows: View {
     let kind: PRGroupKind

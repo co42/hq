@@ -8,7 +8,7 @@ struct ModalHost: View {
     /// The route and Back stack last shown: the sheet keeps them while it animates out, so it never
     /// flashes empty or jumps to another size.
     @State private var shown: (route: ModalRoute, stack: [ModalRoute])?
-    /// The content takes Escape itself: a form's Cancel, the center's reminder editor.
+    /// The content takes Escape itself: a form's Cancel, a field being edited, the Archive's search.
     @State private var contentEscapes = false
     /// The PR or issue last shown: a poll that no longer brings it leaves its page as it was.
     @State private var kept: GitHubItem?
