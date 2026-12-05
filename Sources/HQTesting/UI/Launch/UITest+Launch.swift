@@ -5,8 +5,10 @@ import AppKit
 /// and Files say they're loading, and the tasks come in once read (T-431).
 extension UITest {
     static func slowVault(_ model: AppModel, _ ui: Driver) async {
-        let shown = LaunchLog.times["window"] ?? .infinity
-        await check("on a slow vault the window opens at once", shown < 3, String(format: "%.1f s after launch", shown))
+        // The order, which no load beside changes: the window shows while the notes are still being read.
+        let shown = LaunchLog.times["window"] ?? .infinity, read = LaunchLog.times["vault"] ?? .infinity
+        await check("on a slow vault the window opens before its notes are read", shown < read,
+                    String(format: "window %.1f s, notes read %.1f s after launch", shown, read))
         await check("Tasks say they're loading, never an empty list", ui.anchorFrame("tasks-loading") != nil && model.tasks.isEmpty, "\(model.tasks.count) tasks")
         await check("Files say they're loading", ui.anchorFrame("files-loading") != nil)
         let notes = Vault.notes(in: model.vault?.tasksDirectory ?? URL(fileURLWithPath: "/"), recursive: false).count

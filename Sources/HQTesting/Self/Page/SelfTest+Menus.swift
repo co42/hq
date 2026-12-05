@@ -19,7 +19,7 @@ extension SelfTest {
             check("the seed has an open story with subtasks", false)
         }
         // A project made in Settings › Projects, on no item yet, is a choice too (T-1067).
-        if let task = open.first {
+        if let task = require("an open task in the seed", open.first) {
             model.setLinks("Settings Only", folders: [])
             let titles = submenuTitles(TaskMenu(ids: [task.id]), model, "Project")
             check("a task's Project menu lists a project made in Settings", titles.contains("Settings Only"), titles.joined(separator: " | "))
@@ -34,12 +34,13 @@ extension SelfTest {
         } else {
             check("the seed has an open task", false)
         }
-        if let subtask = open.first(where: { tree.parent(of: $0.id) != nil }) {
+        // The seed's subtask, or the step of the story made above.
+        if let subtask = require("an open subtask", model.tasks.first { $0.status != .done && !$0.blocked && model.taskTree.parent(of: $0.id) != nil }) {
             menu("a subtask's menu: no Archive", TaskMenu(ids: [subtask.id]), model, ["Open", "Open in Obsidian", "Start Session…", "Add Subtask", "—", "Status ▸",
                  "Project ▸", "Links ▸", "—", "Show ▸", "Remind Me…", "Copy", "—", "Delete"])
         }
         let tops = open.filter { tree.parent(of: $0.id) == nil }.prefix(2).map(\.id)
-        if tops.count == 2 {
+        if let tops = require("two open tasks at the top", tops.count == 2 ? tops : nil) {
             menu("several tasks' menu", TaskMenu(ids: tops), model, ["Status ▸", "Project ▸", "—", "Show ▸", "Copy", "—", "Archive 2", "Delete 2 Tasks"])
         }
         if let session = model.gridRoots.first(where: { $0.isRunning && $0.tty != nil && $0.startTrouble == nil && model.team(of: $0.id).isEmpty }) {
@@ -49,10 +50,10 @@ extension SelfTest {
         } else {
             check("the seed has a running session alone on its card", false)
         }
-        if let closed = model.sessions.first(where: { !$0.isRunning && $0.startTrouble == nil && model.sessionTree.parent(of: $0.id) == nil }) {
+        if let closed = require("a closed session at the top of its tree", model.sessions.first(where: { !$0.isRunning && $0.startTrouble == nil && model.sessionTree.parent(of: $0.id) == nil })) {
             menu("a closed session's menu", SessionMenu(session: closed), model, ["Resume", "Start ▸", "—", "Rename…", "Team ▸", "Project ▸", "—", "Copy ▸"])
         }
-        if let item = model.github?.items.first(where: { $0.kind == .pullRequest && !$0.mine && !model.inNeedsYou($0) }) {
+        if let item = require("another person's pull request outside Needs You", model.github?.items.first(where: { $0.kind == .pullRequest && !$0.mine && !model.inNeedsYou($0) })) {
             menu("a PR's menu", PullRequestMenu(item: item), model, ["Open", "Open on GitHub", "Start Review Session…", "—", "Link to Task…", "Link to Session ▸",
                  "—", "Remind Me…", "Copy ▸"])
         }
@@ -79,15 +80,15 @@ extension SelfTest {
         } else {
             check("a task and a file on it for their menus", false)
         }
-        if let artifact = model.artifacts.first {
+        if let artifact = require("an artifact in the seed", model.artifacts.first) {
             let pin = model.output(.artifact(artifact.id))?.pinned == true ? "Unpin" : "Pin"
             menu("an artifact's menu", OutputMenu(route: .artifact(artifact.id)), model, ["Open", "Open in Browser", "—", "Link to Task…", pin,
                  "—", "Remind Me…", "Copy ▸", "—", "Remove from HQ"])
         }
-        if let role = model.roles.first(where: { !model.isChangedDefault($0) }) {
+        if let role = require("a role as it ships", model.roles.first(where: { !model.isChangedDefault($0) })) {
             menu("a role's menu", RoleMenu(role: role), model, ["Edit", "Open in Obsidian", "—", "Rename", "Color ▸", "—", "Copy", "—", "Delete"])
         }
-        if let task = model.tasks.first {
+        if let task = require("a task in the seed", model.tasks.first) {
             let linked = model.remind("Menu reminder", at: model.now, links: [ModalRoute.task(task.id).selectionKey])
             let bare = model.remind("Bare reminder", at: model.now)
             menu("a reminder's menu", ReminderMenu(notice: linked), model, ["Open", "Edit…", "—", "Done", "Later ▸", "—", "Copy", "—", "Delete"])

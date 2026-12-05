@@ -52,7 +52,7 @@ final class TeamCardView: NSView, NSDraggingSource {
         addSubview(host)
         lineView.autoresizingMask = [.width, .height]
         addSubview(lineView)
-        registerForDraggedTypes([DragItem.sessionType, DragItem.taskType, DragItem.itemType])
+        registerForDraggedTypes([DragItem.sessionType] + DragItem.taskTypes)
     }
 
     required init?(coder: NSCoder) { fatalError() }

@@ -9,11 +9,11 @@ struct CodeBlock: View {
     /// The text with find's matches marked (T-922).
     var marked: AttributedString?
     var copies = false
+    /// Off in markdown that isn't selectable, as a task's description in the list (T-1068).
+    @Environment(\.markdownSelectable) private var selectable
 
     var body: some View {
-        Text(marked ?? AttributedString(text))
-            .kitType(.code)
-            .textSelection(.enabled)
+        Text(marked ?? AttributedString(text)).kitType(.code).textSelectable(selectable)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Space.sm)
             .padding(.trailing, copies ? Space.xxl : 0)
@@ -28,6 +28,14 @@ struct CodeBlock: View {
                         .ownsItsClicks()
                 }
             }
+    }
+}
+
+extension View {
+    /// Its text selectable, or not: a parent's on never reaches into text set off.
+    @ViewBuilder
+    func textSelectable(_ on: Bool) -> some View {
+        if on { textSelection(.enabled) } else { textSelection(.disabled) }
     }
 }
 

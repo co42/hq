@@ -31,7 +31,7 @@ final class OutlineContainer: FillingView {
         outline.selectionHighlightStyle = .regular
         outline.focusRingType = .none
         outline.usesAutomaticRowHeights = false
-        outline.registerForDraggedTypes([DragItem.taskType, DragItem.itemType])
+        outline.registerForDraggedTypes(DragItem.taskTypes)
         outline.setDraggingSourceOperationMask([.move, .link], forLocal: true)
         outline.setDraggingSourceOperationMask(.copy, forLocal: false)
         // The cards hold still under a drag: a line shows where it lands, a ring the card it drops onto (2026-11-10).

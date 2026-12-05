@@ -84,8 +84,25 @@ extension UITest {
             await check("`T-` starting a word opens the list", editor.justOpenedCompletion && editor.completionContext()?.0 == .task)
             // A list open here would hold the main thread until a key no background copy gets.
             await ui.settle(0.3)
-            await check("a window that isn't key opens no list, which nothing could answer (T-1107)",
-                        !NSApp.windows.contains { $0.isVisible && String(describing: type(of: $0)).contains("Completion") })
+            func listShows() -> Bool { NSApp.windows.contains { $0.isVisible && String(describing: type(of: $0)).contains("Completion") } }
+            if ui.window.isKeyWindow {
+                // In front, the list shows as the user sees it, and Escape closes it, the text kept.
+                await check("in a key window, `T-` shows the list", listShows())
+                await ui.key(.escape)
+                await check("Escape closes the list and keeps what was typed", !listShows() && editor.string.contains(" T-"), editor.string)
+            } else {
+                await check("a window that isn't key opens no list, which nothing could answer (T-1107)", !listShows())
+                // The list opened as T-1107 found it, from a main-queue block: the watch names it and closes it.
+                final class Seen { var what: String? }
+                let seen = Seen()
+                CompletionWatch.found = { seen.what = $0 }
+                DispatchQueue.main.async { editor.complete(nil) }
+                await ui.until(15 * Driver.slowdown) { seen.what != nil && !listShows() }
+                CompletionWatch.found = CompletionWatch.failing
+                await check("a list left open with nothing answering it fails by name and closes", seen.what?.contains("markdownEditing") == true && !listShows(),
+                            seen.what ?? "never seen")
+                await check("Escape to the list keeps what was typed", editor.string.contains(" T-"), editor.string)
+            }
             editor.insertText("write", replacementRange: editor.selectedRange())
             let tasks = rows()
             await check("the tasks narrow by a word of their title", tasks.first == "T-\(task.id) Write it down", "\(tasks.prefix(3))")

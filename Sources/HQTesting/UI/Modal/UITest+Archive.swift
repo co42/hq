@@ -110,10 +110,10 @@ extension UITest {
         let typing = await Stall.measure(["s", "st", "sto", "stor", "story 1", "story 19", "story 199", ""].map { text in { model.archiveQuery = text } })
         print("  perf: archive open \(open); typing \(typing)")
         // Judged in the main thread's instructions, which the gate's other runs don't stretch; the clock only bounds them (T-989, T-993).
-        await check("the Archive opens with 10,000 archived tasks in under 2,000 million instructions, and 300 ms of the clock, the median of five",
+        measured("the Archive opens with 10,000 archived tasks in under 2,000 million instructions, and 300 ms of the clock, the median of five",
                     open.workMedian < Stall.work(2_000) && open.median < Stall.budget(300), "\(open)")
         // As the list's search: a search that changes every card on screen lays them all out anew, SwiftUI's part (2026-11-16).
-        await check("a keystroke in its search with 10,000 runs under 1,350 million instructions, and 300 ms of the clock",
+        measured("a keystroke in its search with 10,000 runs under 1,350 million instructions, and 300 ms of the clock",
                     typing.workWorst < Stall.work(1_350) && typing.worst < Stall.budget(300), "\(typing)")
         await ui.closeModal()
         model.archiveShown = nil

@@ -111,20 +111,18 @@ extension UITest {
         model.shownDescriptions = []
         // Its checks step a card through Done and keep reading it: done tasks show.
         model.settings.showDone = true
-        // Run alone, the overview has none of the earlier groups' tasks.
-        if !tops(model).contains(where: { !model.taskTree.children(of: $0).isEmpty }),
-           model.addTask(status: .todo, title: "Looks after") != nil, let parent = model.addTask(status: .todo, title: "Looks parent") {
-            _ = model.addSubtask(to: parent.id, title: "Looks child")
-            await ui.settle(0.5)
-        }
+        // The seed has no tasks: a story with a step, and a task beside it.
+        _ = model.addTask(status: .todo, title: "Looks after")
+        if let parent = require("a story", model.addTask(status: .todo, title: "Looks parent")) { _ = model.addSubtask(to: parent.id, title: "Looks child") }
+        await ui.settle(0.5)
         let top = tops(model)
         guard top.count >= 2, let parent = top.first(where: { !model.taskTree.children(of: $0).isEmpty }),
               let child = model.taskTree.children(of: parent).first else { return fail("tasks with subtasks on the overview") }
         await ui.settle(0.4)
         func height(_ id: Int) -> CGFloat { outline.rect(ofRow: ui.row(id, in: outline)).height }
-        // A task with a link: one of the seed's, else the last top-level task gets a PR for these checks.
+        // A task with a link: the last top-level task gets one of the seed's PRs.
         var lent: (task: Int, route: ModalRoute)?
-        if !top.contains(where: { model.tasksWithOutputs.contains($0) }), let last = top.last, let pr = model.github?.items.first {
+        if let last = top.last, let pr = require("a seed pull request", model.github?.items.first) {
             lent = (last, .github(pr.url))
             model.link(.github(pr.url), to: last)
             await ui.settle(0.5)
@@ -293,5 +291,28 @@ extension UITest {
         }
         await ui.closeModal()
         model.shownDescriptions = []
+    }
+}
+
+extension UITest {
+    /// A story's filter button and a card's description button keep their fill in the window's look: a light and dark
+    /// switch with nothing else changing draws them in the new one (T-1069).
+    static func plateFills(_ model: AppModel, _ ui: Driver) async {
+        guard let story = require("a story with subtasks", tops(model).first { !model.taskTree.children(of: $0).isEmpty }) else { return }
+        let (filter, shown) = (model.settings.storyFilter, model.shownDescriptions)
+        defer { ui.window.appearance = nil; model.settings.storyFilter = filter; model.shownDescriptions = shown }
+        if model.task(story)?.body.isEmpty != false { model.setDescription(story, "Why it matters.") }
+        model.settings.storyFilter.insert(story)
+        model.shownDescriptions.insert(story)
+        await ui.settle(0.4)
+        let dark = ui.window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        guard let other = NSAppearance(named: dark ? .aqua : .darkAqua) else { return fail("the other look") }
+        var wanted: CGColor?
+        other.performAsCurrentDrawingAppearance { wanted = Ink.onFill.ns.cgColor }
+        ui.window.appearance = other
+        await ui.settle(0.3)
+        func fills() -> [CGColor?] { ui.taskCell(story).map { [$0.filter.layer?.backgroundColor, $0.note.layer?.backgroundColor] } ?? [] }
+        await check("a story's filter and description buttons, on, take the new look's fill after a light and dark switch",
+                    fills().count == 2 && fills().allSatisfy { $0 == wanted }, "\(fills()) for \(String(describing: wanted)), \(dark ? "dark" : "light") to the other")
     }
 }

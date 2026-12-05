@@ -17,7 +17,7 @@ extension SelfTest {
         let lookup = model.projectLookup
         let registry = AppModel.projectKey("Registry")
         // A task takes its parent's project; a session its tasks'.
-        if let sub = model.tasks.first(where: { $0.project == nil && $0.parent.flatMap(model.task)?.project == "Registry" }) {
+        if let sub = require("a subtask with no project under a Registry task", model.tasks.first(where: { $0.project == nil && $0.parent.flatMap(model.task)?.project == "Registry" })) {
             check("a subtask is in its parent's project", lookup.task(sub.id) == registry)
         }
         let all = model.shownSessions.count
@@ -49,7 +49,7 @@ extension SelfTest {
             }
         })
         // What waits in a hidden project says so in its row, and only there (Co, 2026-12-01).
-        if let waiting = model.gridSessions.first(where: { $0.isRunning && $0.status.needsYou }) {
+        if let waiting = require("a running session that needs you", model.gridSessions.first(where: { $0.isRunning && $0.status.needsYou })) {
             let key = lookup.session(waiting)
             model.settings.projectFilter = .all
             let needs = model.waitingCount
@@ -95,7 +95,7 @@ extension SelfTest {
         model.beginStart()
         check("a session started on nothing is in HQ", model.startDraft?.project == "HQ", model.startDraft?.project ?? "no project")
         model.closeModal()
-        if let task = model.tasks.first(where: { $0.project == "Registry" }) {
+        if let task = require("a Registry task", model.tasks.first(where: { $0.project == "Registry" })) {
             model.beginStart(task: task.id)
             check("a session started on a task keeps the task's project", model.startDraft?.project == nil)
             model.closeModal()
@@ -217,7 +217,7 @@ extension SelfTest {
         check("Default takes a new name, nothing written", model.settings.defaultProjectName == "Loose Ends" && model.projectRows.last?.name == "Loose Ends")
         model.settings.defaultProjectName = fallback
         // A session's own project comes before its tasks and folder.
-        if let session = model.gridSessions.first(where: { $0.parent == nil }) {
+        if let session = require("a session at the top of its tree", model.gridSessions.first(where: { $0.parent == nil })) {
             await undoStep(model)
             model.setSessionProject(session.id, "Home")
             check("a session's own project wins", model.projectLookup.session(session) == AppModel.projectKey("Home"))

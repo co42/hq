@@ -68,7 +68,7 @@ enum SelfTest {
         Section("editors") { await editorChecks($0) },
         Section("slack") { await slackChecks($0) },
         Section("labels", needs: [.vault]) { labelChecks($0) },
-        Section("markdownStyle") { markdownStyleChecks($0) },
+        Section("markdownStyle") { markdownStyleChecks($0); await missingImageChecks() },
         Section("cliRows", needs: [.vault]) { cliRowChecks($0) },
         Section("vaultReads") { vaultReadChecks($0) },
         Section("links") { linkChecks($0) },
@@ -114,6 +114,7 @@ enum SelfTest {
             // A transcript read again a tenth of a second after Claude writes, not a second (T-1037).
             AppModel.transcriptReadGap = 0.1
             SeedData.fill(model, now: .now)
+            seedFiles = model.files
             for section in sections where only?.contains(section.name) ?? true { await run(section, model, reset: true) }
             TestResults.end("selftest")
             finish(code: failures == 0 ? 0 : 1)
@@ -129,12 +130,28 @@ enum SelfTest {
         }
         await section.run(model)
         shapeChecks(section.name)
+        if reset { await seedFilesKept(section.name, model) }
         if reset {
             let left = TestReset.leaks(model, model.window)
             if !left.isEmpty { print("LEFT \(section.name): \(left.joined(separator: ", "))") }
             TestReset.page(model, model.window)
         }
         print(String(format: "SECTION %@ %.2fs", section.name, Date.now.timeIntervalSince(start)))
+    }
+
+    /// The seed's files, as the seed made them: every section leaves them, on the seed or in the scratch vault (T-1166).
+    static var seedFiles: [FileItem] = []
+
+    /// The seed's files already gone, named once by the section that lost them.
+    private static var seedFilesGone: Set<String> = []
+
+    /// A section that leaves one of the seed's files gone fails by name: the sections after it read them.
+    private static func seedFilesKept(_ section: String, _ model: AppModel) async {
+        for _ in 0..<150 where model.vaultLoading || model.vaultSync.scanning { try? await Task.sleep(for: .milliseconds(20)) }
+        let gone = Set(seedFiles.map(\.title)).subtracting(model.files.map(\.title))
+        let lost = gone.subtracting(seedFilesGone).sorted()
+        seedFilesGone = gone
+        if !lost.isEmpty { check("\(section) leaves the seed's files", false, "gone: \(lost.joined(separator: ", "))") }
     }
 
     private static func iconChecks() {

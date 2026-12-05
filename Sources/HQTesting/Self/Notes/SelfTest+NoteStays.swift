@@ -31,7 +31,7 @@ extension SelfTest {
         model.deleteTasks([parent.id])
         check("unlocked, they go", model.task(parent.id) == nil && !onDisk(child.path))
 
-        if let file = model.addFile(title: "Locked file") {
+        if let file = require("a note titled Locked file", model.addFile(title: "Locked file")) {
             lock(file.path, true)
             AppLog.expected.append("trash: \(file.path ?? "-") stayed")
             let failed = agent("file delete", ["file": file.id, "yes": "true"])
@@ -52,18 +52,18 @@ extension SelfTest {
         model.deleteRole(role.name)
 
         // A note macOS won't let HQ move until HQ has written it: HQ writes it again and it goes.
-        if let task = model.addTask(status: .todo, title: "Refused once"), let path = task.path {
+        if let task = require("a task titled Refused once", model.addTask(status: .todo, title: "Refused once")), let path = require("its note", task.path) {
             AppModel.refuseTrashOnce.insert(path)
             let deleted = agent("task delete", ["task": task.key, "yes": "true"])
             check("a task whose note the Trash refuses for permission is written again and deleted",
                   deleted["deleted"] as? [String] == [task.key] && model.task(task.id) == nil && !onDisk(path), "\(deleted)")
         }
-        if let file = model.addFile(title: "Refused file"), let path = file.path {
+        if let file = require("a note titled Refused file", model.addFile(title: "Refused file")), let path = require("its path", file.path) {
             AppModel.refuseTrashOnce.insert(path)
             check("a file the same", model.deleteFile(file.id) == nil && model.file(file.id) == nil && !onDisk(path))
         }
         let refusedRole = model.newRole(named: "Refused Role")
-        if let path = refusedRole.path {
+        if let path = require("the role's note", refusedRole.path) {
             AppModel.refuseTrashOnce.insert(path)
             check("a role the same", model.deleteRole(refusedRole.name) == nil && model.role(named: refusedRole.name) == nil && !onDisk(path))
         }

@@ -129,8 +129,8 @@ final class AppModel {
     var descriptionEditorHeight: CGFloat = 0
     /// Where a double-click landed on rendered markdown, from its top-left: the next editor puts the caret there.
     @ObservationIgnored var editorCaret: CGPoint?
-    /// Notes parsed and measured for the viewer, each with the text it was made from (T-460).
-    @ObservationIgnored var preparedNotes: [FileItem.ID: (text: String, blocks: [ViewerBlock])] = [:]
+    /// Notes parsed and measured for the viewer, each with the text and zoom it was made at (T-460, T-1068).
+    @ObservationIgnored var preparedNotes: [FileItem.ID: (key: String, blocks: [ViewerBlock])] = [:]
     @ObservationIgnored var preparingNotes: Set<FileItem.ID> = []
     /// Counts the notes prepared off the main thread: a view showing one is drawn again when it lands.
     var notesPrepared = 0

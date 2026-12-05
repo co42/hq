@@ -42,10 +42,18 @@ extension UITest {
         let row = "reminder:\(reminder.id.uuidString)"
         let done = "reminder-done:\(reminder.id.uuidString)"
         guard let at = ui.popoverPoint(row) else { return fail("the reminder's row in the popover") }
+        /// What hover depends on: which window is key, the app active, the pointer over the row (T-535).
+        func hoverState() -> String {
+            let pointer = at.window.convertPoint(fromScreen: NSEvent.mouseLocation)
+            let inRow = UITest.anchors[row, default: []].compactMap(\.view).last { $0.window === at.window }
+                .map { $0.convert($0.bounds, to: nil).contains(pointer) } ?? false
+            return "popover key \(at.window.isKeyWindow), key window \(NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "none"), "
+                + "active \(NSApp.isActive), pointer \(Int(pointer.x)),\(Int(pointer.y)) in the row \(inRow) (aimed \(Int(at.point.x)),\(Int(at.point.y)))"
+        }
         guard await mouse.click(at: at.point, in: at.window) else { return }
         await check("a click on a reminder edits nothing, the popover stays, its actions show under the pointer",
                     model.reminderEditing == nil && ui.popoverWindow("reminders-popover") != nil && ui.popoverWindow(done) != nil,
-                    "editing \(String(describing: model.reminderEditing))")
+                    "editing \(String(describing: model.reminderEditing)), actions \(ui.popoverWindow(done) != nil); \(hoverState())")
         guard await mouse.click(at: at.point, in: at.window, count: 2) else { return }
         await check("a double-click edits it, the keys in its words", model.reminderEditing == reminder.id
                     && (ui.popoverWindow("reminder-edit-text")?.firstResponder as? NSTextView) != nil, "editing \(String(describing: model.reminderEditing))")
@@ -54,7 +62,17 @@ extension UITest {
         // The row came back under a still pointer: a move shows its actions again.
         guard let again = ui.popoverPoint(row), await mouse.move(to: NSPoint(x: again.point.x + 2, y: again.point.y), in: again.window) else { return }
         await ui.until(1) { ui.popoverWindow(done) != nil }
-        guard let button = ui.popoverPoint(done) else { return fail("Done shows under the pointer") }
+        guard let button = ui.popoverPoint(done) else {
+            fail("Done shows under the pointer", hoverState())
+            // Whether a key popover would show them: its answer in the log, the verdict unchanged.
+            if !again.window.isKeyWindow {
+                again.window.makeKey()
+                _ = await mouse.move(to: again.point, in: again.window)
+                await ui.until(1) { ui.popoverWindow(done) != nil }
+                print("  reminders hover: made the popover key, the actions show \(ui.popoverWindow(done) != nil); \(hoverState())")
+            }
+            return
+        }
         guard await mouse.click(at: button.point, in: button.window) else { return }
         await check("Done completes it", model.notices.first { $0.id == reminder.id }?.readAt != nil && !model.dueReminders.contains { $0.id == reminder.id })
     }

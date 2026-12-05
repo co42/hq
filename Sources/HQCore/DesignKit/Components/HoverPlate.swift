@@ -145,8 +145,24 @@ final class HoverPlateView: NSView {
 
 /// An AppKit button whose plate deepens while it's held.
 final class PlateButton: NSButton {
+    /// Its fill while on, drawn in the window's look and again when it changes (T-1069).
+    var fill: NSColor? {
+        didSet { if fill != oldValue { showFill() } }
+    }
+
     override func mouseDown(with event: NSEvent) {
         HoverPlateView.pressing(self) { super.mouseDown(with: event) }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        showFill()
+    }
+
+    private func showFill() {
+        guard fill != nil || layer?.backgroundColor != nil else { return }
+        wantsLayer = true
+        effectiveAppearance.performAsCurrentDrawingAppearance { layer?.backgroundColor = fill?.cgColor }
     }
 }
 

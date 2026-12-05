@@ -30,7 +30,8 @@ struct MarkdownView: View {
     }
 
     var body: some View {
-        selection(MarkdownBlocks(blocks: blocks, title: title))
+        MarkdownBlocks(blocks: blocks, title: title)
+            .textSelectable(selectable)
             .environment(\.markdownSelectable, selectable)
             .environment(\.checkboxToggle, toggle.map(CheckboxToggle.init))
             .environment(\.markdownFind, find)
@@ -55,13 +56,6 @@ extension AppModel {
     }
 }
 
-extension MarkdownView {
-    @ViewBuilder
-    private func selection(_ content: some View) -> some View {
-        if selectable { content.textSelection(.enabled) } else { content.textSelection(.disabled) }
-    }
-}
-
 /// Parsed markdown ready to draw: each table measured (T-460).
 nonisolated enum ViewerBlock: Sendable {
     /// A heading, paragraph, code block, rule, image or embedded note.
@@ -73,7 +67,7 @@ nonisolated enum ViewerBlock: Sendable {
 
     /// A text's blocks at the current zoom, prepared once and kept: a view that shows it is made again on every update.
     @MainActor static func prepared(_ text: String) -> [ViewerBlock] {
-        let key = "\(KitType.body.nsFont.pointSize)\n\(text)"
+        let key = key(text)
         if let kept = kept[key] { return kept }
         let blocks = prepare(Markdown.blocks(text), style: .current)
         kept[key] = blocks
@@ -81,6 +75,9 @@ nonisolated enum ViewerBlock: Sendable {
     }
 
     @MainActor private static var kept = CappedCache<String, [ViewerBlock]>(limit: 200)
+
+    /// A text at the current zoom: what its prepared blocks are kept under.
+    @MainActor static func key(_ text: String) -> String { "\(KitType.body.nsFont.pointSize)\n\(text)" }
 
     static func prepare(_ blocks: [MarkdownBlock], style: MarkdownTableLayout.Style) -> [ViewerBlock] {
         blocks.map { block in
@@ -91,7 +88,8 @@ nonisolated enum ViewerBlock: Sendable {
                 })
             case .quote(let blocks): .quote(prepare(blocks, style: style))
             case .callout(let kind, let title, let fold, let blocks): .callout(kind: kind, title: title, fold: fold, blocks: prepare(blocks, style: style))
-            case .table(let alignments, let rows): .table(MarkdownTableLayout(alignments: alignments, rows: rows, style: style))
+            case .table(let alignments, let rows):
+                .table(MarkdownTableLayout(alignments: alignments, rows: rows.map { $0.map { highlighted($0, style.highlight) } }, style: style))
             case .paragraph(let text): .block(.paragraph(highlighted(text, style.highlight)))
             case .heading(let level, let text): .block(.heading(level: level, text: highlighted(text, style.highlight)))
             default: .block(block)

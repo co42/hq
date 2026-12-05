@@ -58,7 +58,7 @@ extension UITest {
         model.githubPolling = false
         Motion.still = wasStill
         print(String(format: "  perf: at rest %.1fM instructions in 2 s", rested))
-        await check("the main thread rests while faces sway, cards breathe and rings turn: under 150 million instructions in 2 s (T-993)",
+        measured("the main thread rests while faces sway, cards breathe and rings turn: under 150 million instructions in 2 s (T-993)",
                     ThreadWork.counted && rested < Stall.work(150), String(format: "%.0fM instructions in 2 s", rested))
     }
 }

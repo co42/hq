@@ -73,7 +73,29 @@ extension SelfTest {
         } else {
             check("a highlighted paragraph", false)
         }
+        if case .table(let table)? = ViewerBlock.prepare(Markdown.blocks("| Rule |\n|---|\n| ==no 4xx== retries |\n"), style: .current).first,
+           let cell = table.cells.last?.first {
+            let lit = cell.attribute(.backgroundColor, at: 0, effectiveRange: nil) != nil
+            check("`==words==` in a table cell are highlighted too, their marks gone (T-1068)", cell.string == "no 4xx retries" && lit, "\(cell.string) lit \(lit)")
+        } else {
+            check("a table with a highlight", false)
+        }
         check("a note's leading # Title is in Title 1 in the editor, its other headings at theirs",
               size("Retry") == KitType.pageTitle.nsFont.pointSize && size("Why") == KitType.heading2.nsFont.pointSize, "\(size("Retry") ?? 0) \(size("Why") ?? 0)")
+    }
+
+    /// A missing `![[picture]]` is looked for across the vault once a minute, not at every appearance (T-1068).
+    static func missingImageChecks() async {
+        let vault = URL(filePath: NSTemporaryDirectory()).appending(path: "missing-images-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: vault, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: vault); MarkdownImages.missingLasts = 60 }
+        guard let url = require("an embed's address", URL(string: "\(Markdown.noteScheme):not-there-\(UUID().uuidString).png")) else { return }
+        let reads = MarkdownImages.reads
+        let first = await MarkdownImages.load(url, vault: vault), second = await MarkdownImages.load(url, vault: vault)
+        check("a missing image embed is looked for once, then remembered", first == nil && second == nil && MarkdownImages.reads == reads + 1,
+              "\(MarkdownImages.reads - reads) reads")
+        MarkdownImages.missingLasts = 0
+        _ = await MarkdownImages.load(url, vault: vault)
+        check("and looked for again once that time is up", MarkdownImages.reads == reads + 2, "\(MarkdownImages.reads - reads) reads")
     }
 }
