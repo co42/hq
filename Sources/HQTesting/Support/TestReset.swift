@@ -125,6 +125,18 @@ enum TestReset {
         if !model.selectedTasks.isEmpty || model.selectedItem != nil { left.append("a selection") }
         if let session = model.selectedSession { left.append("session \(session.prefix(8)) selected") }
         if let team = model.openTeam { left.append("team \(team.prefix(8)) open") }
+        if let window, let view = otherLook(in: window) { left.append("\(String(describing: type(of: view)).prefix(40)) drawn in another look than its window") }
         return left
+    }
+
+    /// A view SwiftUI or a check gave a look of its own that its window no longer has.
+    static func otherLook(in window: NSWindow) -> NSView? {
+        let looks: [NSAppearance.Name] = [.aqua, .darkAqua]
+        let look = window.effectiveAppearance.bestMatch(from: looks)
+        func find(_ view: NSView) -> NSView? {
+            if let own = view.appearance, own.bestMatch(from: looks) != look { return view }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        return window.contentView.flatMap(find)
     }
 }

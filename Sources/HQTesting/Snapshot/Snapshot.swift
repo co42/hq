@@ -87,7 +87,7 @@ enum Snapshot {
                 resize(main, to: CGSize(width: 1504, height: 1662)) // grid: ok real half-screen size
                 let name = ["faces", "people", "animals", "props"].contains(KitGallery.mode ?? "") ? KitGallery.mode ?? "gallery" : "gallery"
                 for mode in ["light", "dark"] {
-                    appearance(mode)
+                    await appearance(mode, in: main)
                     await ready()
                     await holdRepeating()
                     let path = "\(dir)/\(name)-\(mode).png"
@@ -104,7 +104,7 @@ enum Snapshot {
             for size in sizes {
                 resize(main, to: size)
                 for mode in modes {
-                    appearance(mode)
+                    await appearance(mode, in: main)
                     let chosen = pages(model).enumerated().filter { $0.offset % every == first && only?.contains($0.element.name) ?? true }.map(\.element)
                     let (run, leadIn) = span(chosen, env["APP_SNAPSHOT_SPAN"])
                     for (offset, page) in run.enumerated() {
@@ -157,7 +157,7 @@ enum Snapshot {
                 openSettings()
                 await until { settingsWindow(besides: main) != nil }
                 for mode in modes {
-                    appearance(mode)
+                    await appearance(mode, in: main)
                     for tab in SettingsTab.allCases {
                         model.settings.settingsTab = tab
                         await ready()
@@ -283,8 +283,10 @@ enum Snapshot {
         NSApp.terminate(nil)
     }
 
-    private static func appearance(_ mode: String) {
+    /// The app in that look, once SwiftUI has followed it into the window.
+    private static func appearance(_ mode: String, in window: NSWindow) async {
         NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+        await until { TestReset.otherLook(in: window) == nil }
     }
 
     /// Puts the window at the given size on the top right of the second screen when there is one, no taller than it.
