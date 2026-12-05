@@ -203,6 +203,11 @@ enum UITest {
         record(name, false, detail)
     }
 
+    /// A perf check: its measure goes in the results on a pass too, so the runs of a repeat can be compared.
+    static func measured(_ name: String, _ ok: Bool, _ measure: String) {
+        record(name, ok, measure)
+    }
+
     /// What a check needs, found within `seconds`: a lookup that finds nothing records one FAIL naming it.
     static func require<T>(_ what: String, within seconds: Double, _ find: () -> T?) async -> T? {
         require(what, await Driver.poll(within: seconds, find))

@@ -104,7 +104,7 @@ extension UITest {
             await check("30 tool calls redraw no page, toolbar, PR row, file row nor row layout", redrawn.isEmpty,
                         redrawn.map { "\($0) \(added($0))" }.joined(separator: ", "))
             // About 110M on release (2026-12-04): the budget fails when the work doubles.
-            await check("a tool call with 500 tasks runs under 220 million instructions at the median, and 100 ms of the clock",
+            measured("a tool call with 500 tasks runs under 220 million instructions at the median, and 100 ms of the clock",
                         calls.workMedian < Stall.work(220) && calls.median < Stall.budget(100), "\(calls)")
         }
 
@@ -173,17 +173,17 @@ extension UITest {
         print("  perf: baseline scroll of the small page \(baseline?.description ?? "-")")
         print("  perf: show every description \(descriptions); search \(search); fold \(fold); move \(move); scroll \(scrolls); \(built) row views")
         // Judged in the main thread's instructions, which the gate's other runs don't stretch; the clock only bounds them (T-993).
-        await check("showing every description of 500 tasks runs under 900 million instructions, and 400 ms of the clock",
+        measured("showing every description of 500 tasks runs under 900 million instructions, and 400 ms of the clock",
                     descriptions.workWorst < Stall.work(900) && descriptions.worst < Stall.budget(400), "\(descriptions)")
         // In view, about 720M at the median and 1,780M at worst; fold 410M, move 145M and 305M (2026-12-04): each fails when the work doubles.
-        await check("a search keystroke with 500 tasks, its rows in view, runs under 1,440 million instructions at the median, none over 3,560, nor 400 ms of the clock",
+        measured("a search keystroke with 500 tasks, its rows in view, runs under 1,440 million instructions at the median, none over 3,560, nor 400 ms of the clock",
                     search.workMedian < Stall.work(1_440) && search.workWorst < Stall.work(3_560) && search.worst < Stall.budget(400), "\(search)")
-        await check("folding a task with 500 tasks, its rows in view, runs under 830 million instructions, and 150 ms of the clock",
+        measured("folding a task with 500 tasks, its rows in view, runs under 830 million instructions, and 150 ms of the clock",
                     fold.workWorst < Stall.work(830) && fold.worst < Stall.budget(150), "\(fold)")
-        await check("a move with 500 tasks, its rows in view, runs under 290 million instructions at the median, none over 610, nor 250 ms of the clock",
+        measured("a move with 500 tasks, its rows in view, runs under 290 million instructions at the median, none over 610, nor 250 ms of the clock",
                     move.workMedian < Stall.work(290) && move.workWorst < Stall.work(610) && move.worst < Stall.budget(250), "\(move)")
         // A scroll judges its steps together: a step slowed beside the gate lands its frame in the next one, the sum unchanged.
-        await check("a scroll step with 500 tasks runs under 120 million instructions at the median and on average, none over 500 ms of the clock",
+        measured("a scroll step with 500 tasks runs under 120 million instructions at the median and on average, none over 500 ms of the clock",
                     scrolls.workMedian < Stall.work(120) && scrolls.workMean < Stall.work(120) && scrolls.worst < Stall.budget(500), "\(scrolls)")
         await typingKeepsRows(model, ui, since: repairs)
         await bigTable(model, ui)

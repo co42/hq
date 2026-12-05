@@ -27,9 +27,9 @@ extension UITest {
         } }, gap: 0.017)
         print("  perf: big table open \(open); scroll \(glide)")
         // Judged in the main thread's instructions, which the gate's other runs don't stretch; the clock only bounds them (T-989, T-993).
-        await check("a note with a 1,100-row table opens in under 5,200 million instructions, and 700 ms of the clock",
+        measured("a note with a 1,100-row table opens in under 5,200 million instructions, and 700 ms of the clock",
                     open.workWorst < Stall.work(5_200) && open.worst < Stall.budget(700), "\(open)")
-        await check("and a 40 pt scroll step runs under 52 million instructions at the median and on average, none over 500 ms of the clock",
+        measured("and a 40 pt scroll step runs under 52 million instructions at the median and on average, none over 500 ms of the clock",
                     glide.workMedian < Stall.work(52) && glide.workMean < Stall.work(52) && glide.worst < Stall.budget(500), "\(glide)")
         await ui.closeModal()
     }
