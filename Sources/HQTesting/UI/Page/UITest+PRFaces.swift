@@ -9,7 +9,7 @@ extension UITest {
         guard let ended = model.sessions.first(where: { !$0.isRunning }) else { return fail("an ended session") }
         let show = FaceMenu.show
         defer { FaceMenu.show = show }
-        for (group, pr) in [("Reviews", model.reviewRequests.first), ("Yours", model.ownPullRequests.first)] {
+        for (group, pr) in [("Reviews", model.reviewRequests.first { model.prGroup($0) != .dismissed }), ("Yours", model.ownPullRequests.first)] {
             guard let pr else { fail("a PR in \(group)"); continue }
             let before = model.sessions(onPullRequest: pr, includeEnded: true).map(\.id)
             for id in before where id != ended.id { if var item = model.session(id) { item.links.removeAll { $0 == pr.url }; model.put(item) } }
@@ -32,7 +32,7 @@ extension UITest {
             if var item = model.session(ended.id) { item.links.removeAll { $0 == pr.url }; model.put(item) }
         }
         // No session on it: the task list's avatar, its click a menu with Start Review Session…, as a task's (T-1148).
-        if let bare = (model.reviewRequests + model.ownPullRequests).first(where: { model.sessions(onPullRequest: $0, includeEnded: true).isEmpty }) {
+        if let bare = (model.reviewRequests + model.ownPullRequests).first(where: { model.prGroup($0) != .dismissed && model.sessions(onPullRequest: $0, includeEnded: true).isEmpty }) {
             var shown: (id: String, menu: NSMenu)?
             FaceMenu.show = { menu, id, _, _ in shown = (id, menu) }
             await ui.click(ui.anchor("pr-face:\(bare.number)"))

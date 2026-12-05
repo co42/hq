@@ -2,19 +2,21 @@ import Foundation
 import HQKit
 
 extension AppModel {
-    /// Reviews, without those the user set a reminder on for later; the filter picks their groups (`prGroup`, T-941).
+    /// Reviews in the shown projects; the filter picks their groups (`prGroup`, T-941).
     var reviewRequests: [GitHubItem] {
-        let reminded = inLater
-        return inShownProjects(allReviewRequests) { $0.pullRequest($1) }.filter { !reminded.contains($0.url) }
+        inShownProjects(allReviewRequests) { $0.pullRequest($1) }
     }
 
-    /// The PRs something in Later is about, a reminder, a notification or the review itself: out of the Reviews list
-    /// until it comes back (T-392, T-462).
+    /// The PRs something still to come is about, a reminder or a notification: in Dismissed until it comes due (T-392,
+    /// T-1119), read once per change of the notices or tick of the clock.
     var inLater: Set<String> {
+        let (notices, now) = (noticeStore.notices, now)
+        if let cached = laterCache, cached.now == now { return cached.urls }
         var urls = Set<String>()
         for notice in notices where notice.readAt == nil && (notice.dueAt ?? .distantPast) > now {
             for case .github(let url) in notice.links.compactMap(ModalRoute.init(key:)) { urls.insert(url) }
         }
+        laterCache = (now, urls)
         return urls
     }
 
@@ -32,11 +34,11 @@ extension AppModel {
             .sorted { ($0.updatedAt, $0.number) > ($1.updatedAt, $1.number) }
     }
 
-    /// Yours, as the filter shows them: dismissed ones only under All (T-818).
+    /// Yours, as the filter shows them: dismissed and later ones only under All (T-818, T-1119).
     var ownPullRequests: [GitHubItem] { ownPullRequests(under: settings.prFilter) }
 
     func ownPullRequests(under filter: PRFilter) -> [GitHubItem] {
-        inShownProjects(filter == .all ? allOwnPullRequests : allOwnPullRequests.filter { !dismissed($0) }) { $0.pullRequest($1) }
+        inShownProjects(filter == .all ? allOwnPullRequests : allOwnPullRequests.filter { prGroup($0) != .dismissed }) { $0.pullRequest($1) }
     }
 
     /// PRs a session opened, or whose branch and repository are the session's.
