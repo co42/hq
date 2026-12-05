@@ -46,13 +46,15 @@ extension UITest {
         await check("at 756 pt a card's and a story's title keep their width: tags hide, then the project, named in the title's tooltip",
                     ids.allSatisfy { cell($0) != nil } && cell(card.id)?.labels.isHidden == true && ids.flatMap(faults).isEmpty, ids.flatMap(faults).joined(separator: "; "))
         coordinator.select([card.id], keyboard: false)
+        let took = "took \(Array(outline.selectedRowIndexes)) in section \(model.selectedSection.map(\.rawValue) ?? "none")"
         func shown(_ id: Int) -> String {
             let row = coordinator.row(of: id)
             let visible = outline.rows(in: outline.visibleRect)
             let cell = cell(id)
             let rowView = cell?.superview as? NSTableRowView
             return "row \(row), visible \(visible.location)..<\(visible.location + visible.length), selected \(Array(outline.selectedRowIndexes)), "
-                + "in a row view \(rowView != nil), it selected \(rowView?.isSelected ?? false), title \(cell.map { "\($0.title.frame)" } ?? "none")"
+                + "in a row view \(rowView != nil), it selected \(rowView?.isSelected ?? false), title \(cell.map { "\($0.title.frame)" } ?? "none"); "
+                + "\(took), now in \(model.selectedSection.map(\.rawValue) ?? "none"), parked \(model.parkedTasks.ids), the page's outline \(ui.outline === outline ? "the same" : "another")"
         }
         await check("selected, its project shows again beside its cut title", cell(card.id).map { !$0.project.isHidden } == true, shown(card.id))
         outline.deselectAll(nil)

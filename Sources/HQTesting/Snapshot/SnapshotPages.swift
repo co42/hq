@@ -16,7 +16,7 @@ extension Snapshot {
         func hold(_ model: AppModel, _ session: String, _ tool: String, _ input: [String: Any], suggestions: [[String: Any]]? = nil) {
             var event: [String: Any] = ["hook_event_name": "PermissionRequest", "session_id": session, "cwd": "/tmp", "tool_name": tool, "tool_input": input]
             if let suggestions { event["permission_suggestions"] = suggestions }
-            guard let data = try? JSONSerialization.data(withJSONObject: event), let prompt = PendingPrompt(event: data) else { return }
+            guard let data = try? JSONSerialization.data(withJSONObject: event), let prompt = need(PendingPrompt(event: data), "prompt from its hook event") else { return }
             model.prompts = [prompt]
             model.open(.session(session))
         }
@@ -219,15 +219,15 @@ extension Snapshot {
             // over the top of the open team's third row (the line among its rows).
             Page(name: "cockpit-drop") { model in
                 await dragScene(model) { grid, team, rows, loose in
-                    if let row = team.rowFrame(rows[2]) { hover(team, loose, from: grid, at: NSPoint(x: row.midX, y: row.minY + 2)) }
-                    if let card = grid.item(at: IndexPath(item: 1, section: 0))?.view.frame { hover(grid, loose, from: grid, at: NSPoint(x: card.midX, y: card.midY)) }
+                    if let row = need(team.rowFrame(rows[2]), "third row in the team") { hover(team, loose, from: grid, at: NSPoint(x: row.midX, y: row.minY + 2)) }
+                    if let card = need(grid.item(at: IndexPath(item: 1, section: 0))?.view.frame, "second card") { hover(grid, loose, from: grid, at: NSPoint(x: card.midX, y: card.midY)) }
                 }
             },
             // At the user's zoom: its first row's ring, and the line where it lands before the first card, past the grid's edge.
             Page(name: "cockpit-drop-team", zoom: 1.15) { model in
                 await dragScene(model) { grid, team, rows, loose in
-                    if let row = team.rowFrame(rows[0]) { hover(team, loose, from: grid, at: NSPoint(x: row.midX, y: row.midY)) }
-                    if let card = grid.item(at: IndexPath(item: 0, section: 0))?.view.frame {
+                    if let row = need(team.rowFrame(rows[0]), "first row in the team") { hover(team, loose, from: grid, at: NSPoint(x: row.midX, y: row.midY)) }
+                    if let card = need(grid.item(at: IndexPath(item: 0, section: 0))?.view.frame, "first card") {
                         let twoColumns = SessionGrid.columns(for: grid.frame.width) > 1
                         hover(grid, loose, from: grid, at: twoColumns ? NSPoint(x: card.minX + 4, y: card.midY) : NSPoint(x: card.midX, y: card.minY + 3))
                     }
@@ -241,7 +241,7 @@ extension Snapshot {
                 model.block(13, reason: "Waiting on the storage team's answer about the multipart complete retries, and on the canary in eu-west "
                             + "staying green for a full day before the budget goes to every region")
                 for other in [16, 22, 7, 33] { model.addLink(13, .blockedBy, other) }
-                if let done = model.tasks.first(where: { $0.status == .done && $0.parent == nil }) { model.addLink(13, .blockedBy, done.id) }
+                if let done = need(model.tasks.first(where: { $0.status == .done && $0.parent == nil }), "done task at the top") { model.addLink(13, .blockedBy, done.id) }
                 model.open(.task(13))
             },
             // Its relations, then its subtasks as the list's cards (2026-11-10).
@@ -311,7 +311,7 @@ extension Snapshot {
                 model.beginReminder()
             },
             // A pinged session's window: its ping on top, in full, with what it links (T-893).
-            Page(name: "modal-session-ping", capture: .sheet) { model in if let pinged = model.sessions.first(where: { $0.ping != nil }) { model.open(.session(pinged.id)) } },
+            Page(name: "modal-session-ping", capture: .sheet) { model in if let pinged = need(model.sessions.first(where: { $0.ping != nil }), "session with a ping") { model.open(.session(pinged.id)) } },
             Page(name: "modal-session-question", capture: .sheet) { $0.open(.session("250a8563-5c74-4592-a463-b41398dc5b55")) },
             Page(name: "modal-session-plan", capture: .sheet) { $0.open(.session("83b6ab7a-8155-40ac-b149-16e2b8313b81")) },
             // The answer forms (T-976): a question with tabs, a diagram and previews; a multi-select one; a plan; a permission.
@@ -363,23 +363,23 @@ extension Snapshot {
                      ["command": "kubectl rollout restart deploy/registry-api -n registry-staging", "description": "Restart the staging API to pick up the new retry budget"],
                      suggestions: [["type": "addRules", "rules": [["toolName": "Bash", "ruleContent": "kubectl rollout restart:*"]], "behavior": "allow", "destination": "localSettings"]])
             },
-            Page(name: "modal-file", capture: .sheet) { model in if let file = model.files.first { model.open(.file(file.id)) } },
+            Page(name: "modal-file", capture: .sheet) { model in if let file = need(model.files.first, "file") { model.open(.file(file.id)) } },
             Page(name: "modal-file-edit", capture: .sheet) { model in
-                if let file = model.files.first { model.open(.file(file.id)); model.beginFileEdit(file.id) }
+                if let file = need(model.files.first, "file") { model.open(.file(file.id)); model.beginFileEdit(file.id) }
             },
             // Find in a note (T-922): every match marked in its text, a table cell and code, the one shown apart.
             Page(name: "modal-file-find", capture: .sheet) { model in
                 let body = "Each upload part gets at most 3 attempts, then the retry budget says no.\n\n"
                     + "| Error | Retry |\n|---|---|\n| 503 | retry with jitter |\n| 404 | never |\n\n```\nlet retry = Budget(attempts: 3)\n```\n\n- Retry only idempotent calls\n"
-                guard let file = model.addFile(title: "Retry budget", body: body) else { return }
+                guard let file = need(model.addFile(title: "Retry budget", body: body), "file it adds") else { return }
                 model.open(.file(file.id))
                 await ready()
                 await find(model, "retry")
             },
-            Page(name: "modal-file-full", capture: .sheet) { model in model.settings.wideNotes = true; model.showBlockControls = true; if let file = model.files.first { model.open(.file(file.id)) } },
+            Page(name: "modal-file-full", capture: .sheet) { model in model.settings.wideNotes = true; model.showBlockControls = true; if let file = need(model.files.first, "file") { model.open(.file(file.id)) } },
             // T-490: a wide table in place, cut and fading, Expand in its corner as under the pointer.
             Page(name: "modal-file-wide", capture: .sheet) { model in
-                if let file = model.addFile(title: "Errors by region, last 14 days", body: "One row per region, bucket and day.\n\n" + wideTable) {
+                if let file = need(model.addFile(title: "Errors by region, last 14 days", body: "One row per region, bucket and day.\n\n" + wideTable), "file it adds") {
                     model.showBlockControls = true
                     model.open(.file(file.id))
                 }
@@ -389,29 +389,29 @@ extension Snapshot {
                 let body = "Split into T-47 and T-48, ==never retry a 4xx==.\n\n#### Rules\n\nAt most 3 attempts.\n\n##### Fine print\n\nBase 100 ms.\n\n"
                     + "> [!warning] Before the release\n> Ship only after T-49 is green for 30 minutes.\n\n> [!tip]- Folded at first\n> Hidden.\n\n"
                     + "> [!question] Why per upload?\n> A push of 40 layers must not retry 120 times.\n\n![[Retry budget plan]]"
-                if let file = model.addFile(title: "Markdown parts", body: body) { model.open(.file(file.id)) }
+                if let file = need(model.addFile(title: "Markdown parts", body: body), "file it adds") { model.open(.file(file.id)) }
             },
             // T-490: a table and a diagram expanded over the note.
             Page(name: "modal-expanded-table", capture: .sheet) { model in
-                if let file = model.files.first { model.open(.file(file.id)) }
+                if let file = need(model.files.first, "file") { model.open(.file(file.id)) }
                 if case .table(let layout)? = ViewerBlock.prepare(Markdown.blocks(wideTable), style: .current).first {
                     model.expand(ExpandedBlock(heading: "Errors by region, last 14 days", content: .table(layout)))
                 }
             },
             Page(name: "modal-expanded-diagram", capture: .sheet) { model in
-                if let file = model.files.first { model.open(.file(file.id)) }
+                if let file = need(model.files.first, "file") { model.open(.file(file.id)) }
                 model.expand(ExpandedBlock(heading: "The retry path", content: .diagram(
                     "graph LR\n  push[Upload part] -->|503| retry{Budget left?}\n  retry -->|yes| push\n  retry -->|no| fail[Return the error]")))
             },
-            Page(name: "modal-artifact", capture: .sheet) { model in if let artifact = model.artifacts.first { model.open(.artifact(artifact.id)) } },
+            Page(name: "modal-artifact", capture: .sheet) { model in if let artifact = need(model.artifacts.first, "artifact") { model.open(.artifact(artifact.id)) } },
             Page(name: "modal-pr", capture: .sheet) { $0.open(.github(pr)) },
             // A PR HQ hasn't read from GitHub yet (T-888): its window, its page, HQ asking.
             Page(name: "modal-pr-unfetched", capture: .sheet) { $0.open(.github("https://github.com/acme/registry/pull/9999")) },
             // Rename… (T-905): the name edited in place in the session's window.
-            Page(name: "modal-session-rename", capture: .sheet) { model in if let idle = model.gridSessions.first(where: { $0.status.state == .idle }) { model.beginRename(idle.id) } },
+            Page(name: "modal-session-rename", capture: .sheet) { model in if let idle = need(model.gridSessions.first(where: { $0.status.state == .idle }), "idle session") { model.beginRename(idle.id) } },
             // Find in the page (T-876): the bar under the header, every match marked, the one shown apart.
             Page(name: "modal-artifact-find", capture: .sheet) { model in
-                guard let artifact = model.artifacts.first else { return }
+                guard let artifact = need(model.artifacts.first, "artifact") else { return }
                 model.open(.artifact(artifact.id))
                 await ready()
                 await until(2.5) { model.pageFind?.web?.web.map { !$0.isLoading && $0.url != nil } == true }
@@ -430,10 +430,10 @@ extension Snapshot {
             // Teams and roles (T-408, T-415, T-411): the form from a team's lead, Roles, a role's text edited, a lead's window,
             // a team closed together.
             Page(name: "modal-start-child", capture: .sheet) { model in
-                if let lead = seedTeam(model) { model.beginStart(parent: lead) }
+                if let lead = need(seedTeam(model), "team") { model.beginStart(parent: lead) }
             },
             Page(name: "modal-start-history", capture: .sheet) { model in
-                if let lead = seedTeam(model), let worker = model.team(of: lead).last?.session.id { model.beginStart(history: worker) }
+                if let lead = need(seedTeam(model), "team"), let worker = need(model.team(of: lead).last?.session.id, "worker in the team") { model.beginStart(history: worker) }
             },
             Page(name: "modal-roles", capture: .sheet) { $0.openRoles("Leader") },
             // At the user's zoom, used by every seed session: its Used by wraps onto three lines (T-451).
@@ -452,10 +452,10 @@ extension Snapshot {
                 model.beginRoleEdit(.text)
             },
             Page(name: "modal-session-team", capture: .sheet) { model in
-                if let lead = seedTeam(model) { model.open(.session(lead)) }
+                if let lead = need(seedTeam(model), "team") { model.open(.session(lead)) }
             },
             Page(name: "modal-closed-team", capture: .sheet) { model in
-                if let lead = seedTeam(model) {
+                if let lead = need(seedTeam(model), "team") {
                     for id in [lead] + model.team(of: lead).map(\.session.id) { close(model, id, at: .now) }
                 }
                 model.open(.closedSessions)
@@ -466,7 +466,7 @@ extension Snapshot {
                 model.open(.closedSessions)
             },
             Page(name: "modal-closed-search", capture: .sheet) { model in
-                if let found = closeTeamUnder(model) { model.closedQuery = found }
+                if let found = need(closeTeamUnder(model), "team to close") { model.closedQuery = found }
                 model.open(.closedSessions)
             },
             Page(name: "modal-closed-none", capture: .sheet) { model in
@@ -518,7 +518,7 @@ extension Snapshot {
 
     /// The page scrolled to a share of its height.
     private static func scroll(to share: CGFloat) {
-        guard let scroll = TestReset.pageScroll(mainWindow), let document = scroll.documentView else { return }
+        guard let scroll = need(TestReset.pageScroll(mainWindow), "page scroll view"), let document = need(scroll.documentView, "page in its scroll view") else { return }
         let top = -scroll.contentView.contentInsets.top
         let y = top + max(0, (document.frame.height - scroll.contentView.bounds.height - top) * share)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
@@ -527,7 +527,7 @@ extension Snapshot {
 
     /// The page scrolled so a view's top sits `below` points under the window's content top.
     private static func scroll(toTopOf view: NSView, below: CGFloat) {
-        guard let scroll = TestReset.pageScroll(mainWindow), let document = scroll.documentView else { return }
+        guard let scroll = need(TestReset.pageScroll(mainWindow), "page scroll view"), let document = need(scroll.documentView, "page in its scroll view") else { return }
         let frame = view.convert(view.bounds, to: document)
         let top = -scroll.contentView.contentInsets.top
         let y = (document.isFlipped ? frame.minY : document.frame.height - frame.maxY) + top - below
@@ -543,7 +543,7 @@ extension Snapshot {
         guard let root = mainWindow?.contentView, let outline = views(TaskOutlineView.self, in: root).first, let coordinator = outline.coordinator,
               let scroll = TestReset.pageScroll(mainWindow), let document = scroll.documentView else { return }
         let row = coordinator.row(of: id)
-        guard row >= 0 else { return }
+        guard need(row >= 0 ? row : nil, "row for T-\(id)") != nil else { return }
         let frame = outline.convert(outline.rect(ofRow: row), to: document)
         let bottom = document.isFlipped ? frame.maxY : document.frame.height - frame.minY
         let top = -scroll.contentView.contentInsets.top
@@ -553,13 +553,13 @@ extension Snapshot {
     }
 
     private static func scroll<T: NSView>(toTopOf type: T.Type, below: (T) -> CGFloat) {
-        guard let view = mainWindow?.contentView.flatMap({ views(type, in: $0).first }) else { return }
+        guard let view = need(mainWindow?.contentView.flatMap({ views(type, in: $0).first }), "\(type) to scroll to") else { return }
         scroll(toTopOf: view, below: below(view))
     }
 
     /// The open sheet's page scrolled to its end.
     private static func scrollSheetToEnd() {
-        guard let scroll = TestReset.pageScroll(mainWindow?.attachedSheet), let document = scroll.documentView else { return }
+        guard let scroll = need(TestReset.pageScroll(mainWindow?.attachedSheet), "sheet scroll view"), let document = need(scroll.documentView, "sheet page in its scroll view") else { return }
         scroll.contentView.scroll(to: NSPoint(x: 0, y: max(document.frame.height - scroll.contentView.bounds.height, 0)))
         scroll.reflectScrolledClipView(scroll.contentView)
     }
@@ -581,7 +581,7 @@ extension Snapshot {
 
     /// A session ended and closed at `time`.
     private static func close(_ model: AppModel, _ id: String, at time: Date) {
-        guard var item = model.session(id) else { return }
+        guard var item = need(model.session(id), "session \(id.prefix(8))") else { return }
         item.live.end(.now)
         item.pid = nil
         item.closedAt = time
@@ -596,7 +596,7 @@ extension Snapshot {
     /// The seed's biggest team's sessions closed under its leader, still open, a minute apart: the name of the last one.
     @discardableResult
     private static func closeTeamUnder(_ model: AppModel) -> String? {
-        guard let lead = seedTeam(model) else { return nil }
+        guard let lead = need(seedTeam(model), "team") else { return nil }
         let team = model.team(of: lead).map(\.session.id)
         for (offset, id) in team.enumerated() { close(model, id, at: Date.now.addingTimeInterval(-60 * Double(offset + 1))) }
         return team.last.flatMap { model.session($0)?.name }

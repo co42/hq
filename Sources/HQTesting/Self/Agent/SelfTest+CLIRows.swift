@@ -35,7 +35,7 @@ extension SelfTest {
             check("#doing in a new task's title makes it doing; a task has no list", doing["list"] == nil && doing["status"] as? String == "doing", "\(doing)")
             // A subtask turning doing takes its backlog story to todo (T-471).
             let later = agent("task add", ["title": "A story for later", "status": "backlog"])
-            if let story = (later["id"] as? String).flatMap(TaskItem.key) {
+            if let story = require("the later story's key", (later["id"] as? String).flatMap(TaskItem.key)) {
                 let step = agent("task add", ["title": "Its first step", "parent": "T-\(story)"])
                 agent("task move", ["task": step["id"] as? String ?? "", "status": "doing"])
                 check("a subtask turning doing takes its backlog story to todo", model.task(story)?.status == .todo, "\(String(describing: model.task(story)?.status))")

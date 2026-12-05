@@ -55,7 +55,7 @@ extension SelfTest {
                      && MenuState.shared.sessionCanStartAgain && MenuState.shared.sessionClosable, barMenu().joined(separator: ", "))
         model.selectedSession = nil
         let before = Set(model.sessions.map(\.id))
-        if let session = model.session(id) {
+        if let session = require("the session to start again", model.session(id)) {
             UITest.perform(UITest.menu(SessionMenu(session: session), model), "Start Again")
         }
         func again() -> String? { Set(model.sessions.map(\.id)).subtracting(before).first }

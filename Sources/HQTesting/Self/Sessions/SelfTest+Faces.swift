@@ -35,7 +35,7 @@ extension SelfTest {
         Look.shared.faces = .animals
         model.refreshFaces()
         // Randomize Face (T-334): another face at once, the open sessions not looked at; Undo gives the old one back.
-        if let first = open.first {
+        if let first = require("an open task in the seed", open.first) {
             let menu = NSHostingMenu(rootView: SessionMenu(session: first).environment(model))
             menu.update()
             check("Randomize Face is out of a session's menu: a button in its window", !menu.items.contains { $0.title == "Randomize Face" })

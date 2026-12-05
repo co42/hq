@@ -22,12 +22,10 @@ enum UITest {
         let name: String
         /// With motion, as the user sees it: cards slide and rows fade only then.
         var moving = false
-        /// Runs after the others in its copy, the higher the later: it leaves what no reset clears.
-        var last = 0
         let run: @MainActor (AppModel, Driver) async -> Void
 
-        init(_ name: String, moving: Bool = false, last: Int = 0, _ run: @escaping @MainActor (AppModel, Driver) async -> Void) {
-            (self.name, self.moving, self.last, self.run) = (name, moving, last, run)
+        init(_ name: String, moving: Bool = false, _ run: @escaping @MainActor (AppModel, Driver) async -> Void) {
+            (self.name, self.moving, self.run) = (name, moving, run)
         }
     }
 
@@ -71,9 +69,8 @@ enum UITest {
         UIGroup("answerEscape", answerEscape), UIGroup("answerNext", answerNext), UIGroup("answerOwn", answerOwn),
         // With motion, as the user sees it.
         UIGroup("rowsLand", moving: true, rowsLand), UIGroup("pointerPlates", pointerPlates), UIGroup("hoverPlates", hoverPlates),
-        // Under load, the groups after it found rows outside their outline (T-807).
-        UIGroup("storyFlow", moving: true, last: 1, storyFlow),
-    ].enumerated().sorted { ($0.element.last, $0.offset) < ($1.element.last, $1.offset) }.map(\.element)
+        UIGroup("storyFlow", moving: true, storyFlow),
+    ]
     /// UITEST_VERBOSE=1: where each click lands.
     static let verbose = ProcessInfo.processInfo.environment["UITEST_VERBOSE"] == "1"
     private static var failures = 0
@@ -121,6 +118,7 @@ enum UITest {
             }
             // A menu shown for real runs a tracking loop a test copy never leaves: one no check captures fails by name instead.
             FaceMenu.show = { menu, id, _, _ in fail("a menu shows only where a check captures it", "\(group ?? "-"): \(id), \(menu.items.map(\.title))") }
+            CompletionWatch.start()
             let only = ProcessInfo.processInfo.environment["UITEST_ONLY"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
             // UITEST_EXCEPT=a,b runs every other group: the shard that takes what no other names.
             let except = Set((ProcessInfo.processInfo.environment["UITEST_EXCEPT"] ?? "").split(separator: ",").map(String.init))
@@ -203,6 +201,11 @@ enum UITest {
     /// A check whose fixture failed: no condition to wait for, it records at once.
     static func fail(_ name: String, _ detail: String = "") {
         record(name, false, detail)
+    }
+
+    /// A perf check: its measure goes in the results on a pass too, so the runs of a repeat can be compared.
+    static func measured(_ name: String, _ ok: Bool, _ measure: String) {
+        record(name, ok, measure)
     }
 
     /// What a check needs, found within `seconds`: a lookup that finds nothing records one FAIL naming it.

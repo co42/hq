@@ -65,7 +65,7 @@ extension SelfTest {
             model.undoManager?.undo()
             check("and Undo brings it back", model.ownPullRequests.contains { $0.url == own.url })
             // T-1039: a dismissed draft goes to Dismissed, not Drafts.
-            if let draft = model.allOwnPullRequests.first(where: { $0.state == .draft }) {
+            if let draft = require("a draft pull request of yours", model.allOwnPullRequests.first(where: { $0.state == .draft })) {
                 await undoStep(model)
                 model.dismissReview(draft.url)
                 let inDrafts = model.prInbox[.drafts]?.joined().contains { $0.url == draft.url } == true
