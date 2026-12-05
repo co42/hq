@@ -15,13 +15,13 @@ extension AgentCommands {
                               .init(name: "here", kind: .boolean, onlyWith: ["sessions"], help: "sessions: only the ones in this repository (or this folder)"),
                               .init(name: "tree", kind: .boolean, onlyWith: ["sessions"], help: "sessions: the top-level ones, each with the sessions it started under it, indented; with --all, closed ones in their teams"),
                               .init(name: "backlog", kind: .boolean, onlyWith: ["tasks"], help: "tasks: backlog ones too, as the page's Backlog toggle shows them"),
-                              .init(name: "search", onlyWith: ["tasks"], help: "tasks: only those whose title, key, project or #tags have every word, whatever their status"),
+                              .init(name: "search", onlyWith: ["tasks", "files", "artifacts"], help: "tasks: only those whose title, key, project or #tags have every word, whatever their status; files and artifacts: those whose title, project or #tags have every word"),
                               .init(name: "archived", kind: .boolean, onlyWith: ["tasks"], help: "tasks: the Archive's stories, the newest archived first; with --search, those with every word in them or in a task under them"),
                               .init(name: "parent", onlyWith: ["tasks"], help: "tasks: T-12's subtasks, the whole tree under it"),
                               .init(name: "project", onlyWith: ["tasks"], help: "tasks: only this project"),
                               .init(name: "tag", onlyWith: ["tasks"], help: "tasks: only with this tag"),
                               .init(name: "all", kind: .boolean, onlyWith: ["sessions", "tasks", "prs", "reminders"], help: "sessions: closed ones too; tasks: every status, backlog and done too; prs: as under All, and merged and closed ones; reminders: done ones too"),
-                              .init(name: "limit", kind: .integer, help: "at most this many (default 50; tasks with --project, --parent or --search: all)"),
+                              .init(name: "limit", kind: .integer, help: "at most this many (default 50; tasks with --project, --parent or --search, files and artifacts with --search: all)"),
                               .init(name: "offset", kind: .integer, help: "skip this many, for the next page")],
                      example: "hq ls tasks --parent T-12",
                      output: "{<kind>: [item], total, nextOffset (when cut)}; an item: a task, an archived story {id, title, status, project, tags, flow, archived, tasks, found}, a session and its depth (--tree), a pr, a file, an artifact, a project, a reminder or a role",
@@ -123,6 +123,7 @@ extension AgentCommands {
         }
         let all = try args.bool("all") ?? false
         var narrowed = false
+        let words = (args.string("search") ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
         let items: [JSONObject]
         switch kind {
         case "sessions":
@@ -153,7 +154,6 @@ extension AgentCommands {
             }
             let tree = model.taskTree
             let backlog = try args.bool("backlog") ?? false
-            let words = (args.string("search") ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
             var ids: [Int] = tree.outline()
             if let ref = args.string("parent") {
                 let parent = try task(ref, model)
@@ -162,7 +162,7 @@ extension AgentCommands {
             narrowed = !words.isEmpty || args.string("parent") != nil || args.string("project") != nil
             items = ids.compactMap { model.task($0) }.filter { task in
                 (all || !words.isEmpty || task.status.isOpen || (backlog && task.status == .backlog))
-                    && words.allSatisfy { task.searchText.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+                    && Self.matches(words, task.searchText)
                     && (args.string("project").map { $0.caseInsensitiveCompare(model.project(ofTask: task.id) ?? "") == .orderedSame } ?? true)
                     && (args.string("tag").map { tag in task.tags.contains(tag.replacingOccurrences(of: "#", with: "")) } ?? true)
             }.map { $0.agentJSON(model) }
@@ -183,9 +183,11 @@ extension AgentCommands {
             }
             items = grouped.map { json($0.item, group: $0.group) } + others.map { json($0, group: nil) }
         case "files":
-            items = model.files.sorted { $0.modified > $1.modified }.map(\.agentJSON)
+            narrowed = !words.isEmpty
+            items = model.files.filter { Self.matches(words, $0.searchText) }.sorted { $0.modified > $1.modified }.map(\.agentJSON)
         case "artifacts":
-            items = model.artifacts.sorted { $0.published > $1.published }.map(\.agentJSON)
+            narrowed = !words.isEmpty
+            items = model.artifacts.filter { Self.matches(words, $0.searchText) }.sorted { $0.published > $1.published }.map(\.agentJSON)
         case "projects":
             items = model.projectsListJSON
         case "reminders":
@@ -210,5 +212,10 @@ extension AgentCommands {
         default: AgentText.fields
         }
         return .list(kind, Array(items.dropFirst(offset).prefix(limit)), total: items.count, offset: offset, line: line)
+    }
+
+    /// `--search`: every word somewhere in the text, case and accents aside.
+    static func matches(_ words: [String], _ text: String) -> Bool {
+        words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
 }
