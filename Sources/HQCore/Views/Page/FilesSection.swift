@@ -14,8 +14,9 @@ struct FilesSection: View {
         let files = fileLists.kept
         let artifacts = artifactLists.kept
         // At rest the cards count what they list, the put away left out for their foot (T-776, T-1040); a filter counts
-        // against them all.
-        let total = model.inShownProjects(model.files) { $0.output($1) }.count + model.inShownProjects(model.artifacts) { $0.output($1) }.count
+        // against them all, in the projects shown (T-1067).
+        let (allFiles, allArtifacts) = model.filesTotals
+        let total = allFiles + allArtifacts
         let filtered = model.filesFiltered
         // Both cards with nothing in them, put away or not: the header's line alone (T-902).
         let empty = files.isEmpty && artifacts.isEmpty && fileLists.away.isEmpty && artifactLists.away.isEmpty && !model.vaultLoading
@@ -39,11 +40,11 @@ struct FilesSection: View {
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: Metric.cardGap))
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Metric.cardGap))
                 layout {
-                    ItemGroup(title: "Files", card: .files, routes: files.map(\.route), total: filtered ? model.files.count : files.count,
+                    ItemGroup(title: "Files", card: .files, routes: files.map(\.route), total: filtered ? allFiles : files.count,
                               filtered: filtered, empty: emptyText(kind: "files"),
                               archivedCard: .archivedFiles, archived: fileLists.away.map(\.route))
                     ItemGroup(title: "Artifacts", card: .artifacts, routes: artifacts.map(\.route),
-                              total: filtered ? model.artifacts.count : artifacts.count,
+                              total: filtered ? allArtifacts : artifacts.count,
                               filtered: filtered, empty: emptyText(kind: "artifacts"),
                               archivedCard: .archivedArtifacts, archived: artifactLists.away.map(\.route))
                 }

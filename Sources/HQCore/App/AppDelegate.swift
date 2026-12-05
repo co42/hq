@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // HQ opens at login, once set; Settings › General turns it off for good.
             if !Prefs.loginRegistered.value {
                 Prefs.loginRegistered.value = true
-                model.world.loginItem(true)
+                _ = model.world.loginItem(true)
             }
         }
         // Started from a terminal, the process is not a foreground app yet.
