@@ -100,6 +100,9 @@ private struct ProjectDetail: View {
     let select: (String) -> Void
     @Environment(AppModel.self) private var model
     @State private var name = ""
+    /// The name the field started from: what a rename renames, the selection having moved on by the time it leaves.
+    @State private var base = ""
+    @FocusState private var typing: Bool
     @State private var repo = ""
     @State private var merging: String?
 
@@ -110,7 +113,9 @@ private struct ProjectDetail: View {
         let links = model.links(of: project)
         Section {
             TextField("Name", text: $name)
+                .focused($typing)
                 .onSubmit { rename() }
+                .onChange(of: typing) { if !typing { rename() } }
             if !isDefault {
                 Picker("Color", selection: Binding(get: { model.ownLabelColor(.project, project) }, set: { model.setLabelColor($0, .project, project) })) {
                     Text("Automatic").tag(LabelColor?.none)
@@ -121,13 +126,15 @@ private struct ProjectDetail: View {
         } footer: {
             if isDefault { Text("Everything that matches no other project.").foregroundStyle(.secondary) }
         }
-        .onAppear { name = project }
+        .onAppear { (name, base) = (project, project) }
+        // Leaving for another project or closing Settings keeps the name typed, as leaving the field does (T-1067).
+        .onDisappear { rename(selecting: false) }
         .confirmationDialog("Merge \(project) into \(merging ?? "")?", isPresented: Binding(get: { merging != nil }, set: { if !$0 { merging = nil } })) {
             Button("Merge") {
-                if let merging { model.renameProject(project, to: merging); select(AppModel.projectKey(merging)) }
+                if let merging { model.renameProject(base, to: merging); select(AppModel.projectKey(merging)) }
                 merging = nil
             }
-            Button("Cancel", role: .cancel) { name = project; merging = nil }
+            Button("Cancel", role: .cancel) { name = base; merging = nil }
         } message: {
             Text("Its tasks, files, artifacts, sessions, folders and repositories join \(merging ?? ""). Undo puts them back.")
         }
@@ -182,14 +189,17 @@ private struct ProjectDetail: View {
         }
     }
 
-    private func rename() {
+    /// Return or leaving the field: a new name renames, one in use asks to merge; gone from view, a merge is dropped.
+    private func rename(selecting: Bool = true) {
         let next = name.trimmingCharacters(in: .whitespaces)
-        guard !next.isEmpty, next != project else { return name = project }
-        if !isDefault, let taken = model.allProjects.first(where: { AppModel.projectKey($0) == AppModel.projectKey(next) && $0 != project }) {
-            return merging = taken
+        guard !next.isEmpty, next != base else { return name = base }
+        if !isDefault, let taken = model.allProjects.first(where: { AppModel.projectKey($0) == AppModel.projectKey(next) && $0 != base }) {
+            if selecting { merging = taken }
+            return
         }
-        model.renameProject(project, to: next)
-        select(isDefault ? ProjectFilter.defaultKey : AppModel.projectKey(next))
+        model.renameProject(base, to: next)
+        base = next
+        if selecting { select(isDefault ? ProjectFilter.defaultKey : AppModel.projectKey(next)) }
     }
 
     private func addRepo(_ repos: [String]) {
