@@ -218,12 +218,17 @@ extension UITest {
             cell.layoutSubtreeIfNeeded()
             let point = cell.key.convert(NSPoint(x: cell.key.bounds.midX, y: cell.key.bounds.midY), to: nil)
             Pasteboard.copied = nil
-            if let click = ui.mouseDown(point, clicks: 1) { outline.mouseDown(with: click) }
+            ui.press(outline, at: point, on: .control)
             await ui.settle(0.2)
             let copied = Pasteboard.copied
             await check("a click on a task's key copies its line, as Copy does (T-358)", copied == "Task \(task.key): \(task.title)",
                   "\(copied ?? "nothing"), hits \(cell.button(at: point).map { String(describing: type(of: $0)) } ?? "none"), row \(outline.row(at: outline.convert(point, from: nil))) of \(keyRow), in outline \(cell.superview != nil), key \(cell.key.frame) hidden \(cell.key.isHidden), copies \(cell.key.copied)")
             await check("and the key turns the accent color", cell.key.textColor == Ink.accent.ns)
+            // Its project's chip shows the project menu as every card menu does, which a check captures: a menu opened for real
+            // never returns in a test copy (T-1152).
+            let chip = cell.project.convert(NSPoint(x: cell.project.bounds.midX, y: cell.project.bounds.midY), to: nil)
+            let menu = await ui.capturingFaceMenu { ui.press(outline, at: chip, on: .control) }
+            await check("a click on a card's project shows its project menu", menu?.id == "project", menu?.id ?? "no menu")
         } else {
             fail("the subtask's row")
         }
@@ -237,7 +242,7 @@ extension UITest {
             if nobody {
                 let avatar = faces.noSession.convert(NSPoint(x: faces.noSession.bounds.midX, y: faces.noSession.bounds.midY), to: nil)
                 let shown = await ui.capturingFaceMenu {
-                    if let click = ui.mouseDown(avatar, clicks: 1) { outline.mouseDown(with: click) }
+                    ui.press(outline, at: avatar, on: .face)
                 }
                 let offered = shown.map { $0.id + ": " + $0.menu.items.map(\.title).joined(separator: ", ") }
                 await check("a click on it offers Start Session…", offered == "no-session: Start Session…", offered ?? "nothing")
@@ -263,7 +268,7 @@ extension UITest {
                       String(describing: ui.hitView(facePoint()).map { type(of: $0) }))
                 let point = facePoint()
                 let shown = await ui.capturingFaceMenu {
-                    if let click = ui.mouseDown(point, clicks: 1) { outline.mouseDown(with: click) }
+                    ui.press(outline, at: point, on: .face)
                 }
                 await ui.settle(0.3)
                 await check("a click on a task's face shows its session's menu at once, not Start Session", shown?.id == session.id && model.modal == nil,

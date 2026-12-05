@@ -11,20 +11,54 @@ extension TaskOutlineView {
         return super.validateProposedFirstResponder(responder, for: event)
     }
 
+    /// What takes a press at a point in the window: a card's control (its status, project, key, fold, note or filter), its
+    /// face, a blocking task's chip, a link, or the row itself, which selects and drags.
+    enum Press {
+        case control(NSView), face(FacesCell), blockers([Int]), links([ModalRoute], task: Int, picks: Bool), row(Int), outside
+
+        enum Kind: String { case control, face, blockers, links, row, outside }
+
+        var kind: Kind {
+            switch self {
+            case .control: .control
+            case .face: .face
+            case .blockers: .blockers
+            case .links: .links
+            case .row: .row
+            case .outside: .outside
+            }
+        }
+    }
+
+    /// What a press at a point in the window lands on: what `mouseDown` gives it to.
+    func press(at point: NSPoint) -> Press {
+        let row = self.row(at: convert(point, from: nil))
+        guard row >= 0 else { return .outside }
+        let cell = view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell
+        if let button = cell?.button(at: point) { return .control(button) }
+        if let faces = view(atColumn: 0, row: row, makeIfNecessary: false) as? FacesCell, let superview = faces.superview,
+           faces.hitTest(superview.convert(point, from: nil)) != nil {
+            return .face(faces)
+        }
+        if let ids = cell?.blockers(at: point) { return .blockers(ids) }
+        if let (routes, task, picks) = cell?.links(at: point) { return .links(routes, task: task, picks: picks) }
+        return .row(row)
+    }
+
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let row = self.row(at: point)
         // The status glyph, the type icon and the faces take their clicks: the table would only select the row.
         // ⌥ goes through too: ⌥-click on the status picks one.
-        if row >= 0, event.modifierFlags.intersection([.shift, .control, .command]).isEmpty {
-            if event.clickCount == 1, let button = (view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell)?.button(at: event.locationInWindow) {
-                button.mouseDown(with: event)
-                return
-            }
-            if let faces = view(atColumn: 0, row: row, makeIfNecessary: false) as? FacesCell, faces.showMenu(for: event) { return takeRelease() }
+        if event.modifierFlags.intersection([.shift, .control, .command]).isEmpty {
+            switch press(at: event.locationInWindow) {
+            case .control(let button) where event.clickCount == 1:
+                return button.mouseDown(with: event)
+            case .face(let faces):
+                if faces.showMenu(for: event) { return takeRelease() }
             // A task it's blocked by: a click shows it, selected; behind "+2", a menu to pick one.
-            if event.clickCount == 1, let ids = (view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell)?.blockers(at: event.locationInWindow),
-               let coordinator {
+            case .blockers(let ids) where event.clickCount == 1:
+                guard let coordinator else { break }
                 if ids.count == 1, let id = ids.first {
                     coordinator.reveal(id)
                 } else {
@@ -32,15 +66,17 @@ extension TaskOutlineView {
                     FaceMenu.show(menu, "blockers:\(ids.map(String.init).joined(separator: ","))", NSPoint(x: point.x, y: point.y + Space.md), self)
                 }
                 return takeRelease()
-            }
             // A link on the card opens on the press; several of a kind, a menu to pick one.
-            if event.clickCount == 1, let (routes, task, picks) = links(at: event), let model = coordinator?.model {
+            case .links(let routes, let task, let picks) where event.clickCount == 1:
+                guard let model = coordinator?.model else { break }
                 if !picks, let route = routes.first {
                     model.open(route)
                 } else {
                     FaceMenu.show(pickMenu(routes), Self.linksKey(routes, task: task), NSPoint(x: point.x, y: point.y + Space.md), self)
                 }
                 return takeRelease()
+            default:
+                break
             }
         }
         let title = row >= 0 ? (view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell)?.title : nil

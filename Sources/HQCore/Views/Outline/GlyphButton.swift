@@ -20,6 +20,6 @@ final class GlyphButton: TaskGlyphView {
     /// The statuses with their glyphs, the current one checked, under the glyph.
     func showMenu() {
         let menu = NSHostingMenu(rootView: StatusChoices(current: [status]) { [weak self] in self?.onPick($0) })
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.maxY + Space.xs), in: self)
+        FaceMenu.show(menu, "status", NSPoint(x: 0, y: bounds.maxY + Space.xs), self)
     }
 }
