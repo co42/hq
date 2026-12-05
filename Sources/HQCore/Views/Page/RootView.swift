@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
+        let _ = LaunchLog.mark("root")
         Group {
             if let root = LaunchHooks.root {
                 root()

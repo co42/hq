@@ -7,6 +7,7 @@ public enum HQLaunch {
         signal(SIGPIPE, SIG_IGN)
         if let code = AgentCLI.runIfRequested() { exit(code) }
         if refusesTestCopy() { exit(0) }
+        LaunchLog.mark("main")
         // Tooltips come almost at once, everywhere (2026-11-10): set before AppKit reads it.
         UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": Motion.tooltipMilliseconds])
         // A test copy crashes at an exception AppKit would catch: caught after unwinding a Swift task, it crashes a later

@@ -399,6 +399,7 @@ final class AppModel {
         }
         TaskEditLog.shared.load()
         loadNotices()
+        LaunchLog.mark("store")
         // A test run starts on its own empty preferences (Prefs): zoom 1, nothing folded.
         Zoom.factor = settings.zoom
         KitType.resetFonts()
