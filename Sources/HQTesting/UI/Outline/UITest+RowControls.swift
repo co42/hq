@@ -129,19 +129,19 @@ extension UITest {
         let many = (1...12).compactMap { model.addTask(status: .todo, title: "Hold scroll \($0)")?.id }
         await endUndoGroup(model)
         model.showHoldPicker(plain.id, .blockedBy)
-        if let picker = await ui.found({ ui.popoverWindow("hold-picker") }), let search = picker.firstResponder as? NSTextView {
-            search.insertText("Hold scroll", replacementRange: NSRange(location: 0, length: 0))
-            await ui.settle(0.3)
-            let matches = HoldPicker.matches(model, task: plain.id, kind: .blockedBy, query: "Hold scroll")
-            for _ in 1..<matches.count { await ui.key(.down, inPopover: "hold-picker") }
-            await check("Blocked By…'s highlighted row stays in view as ↓ moves it (T-1069)", {
-                guard let last = matches.last, let row = UITest.anchors["hold-match:T-\(last)", default: []].compactMap(\.view).first(where: { $0.window === picker }),
-                      let scroll = row.enclosingScrollView else { return false }
-                return scroll.convert(scroll.bounds, to: nil).insetBy(dx: -1, dy: -1).contains(row.convert(row.bounds, to: nil))
-            }(), "\(matches.count) matches")
+        if let picker = require("Blocked By…'s picker", await ui.found { ui.popoverWindow("hold-picker") }) {
+            if let search = require("the keyboard in Blocked By…'s search", await ui.keyboardText { picker }) {
+                search.insertText("Hold scroll", replacementRange: NSRange(location: 0, length: 0))
+                await ui.settle(0.3)
+                let matches = HoldPicker.matches(model, task: plain.id, kind: .blockedBy, query: "Hold scroll")
+                for _ in 1..<matches.count { await ui.key(.down, inPopover: "hold-picker") }
+                await check("Blocked By…'s highlighted row stays in view as ↓ moves it (T-1069)", {
+                    guard let last = matches.last, let row = UITest.anchors["hold-match:T-\(last)", default: []].compactMap(\.view).first(where: { $0.window === picker }),
+                          let scroll = row.enclosingScrollView else { return false }
+                    return scroll.convert(scroll.bounds, to: nil).insetBy(dx: -1, dy: -1).contains(row.convert(row.bounds, to: nil))
+                }(), "\(matches.count) matches")
+            }
             picker.close()
-        } else {
-            fail("Blocked By…'s highlighted row stays in view as ↓ moves it (T-1069)", "no picker")
         }
         model.deleteTasks(many)
         await ui.settle(0.3)
