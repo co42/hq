@@ -39,7 +39,11 @@ enum TurnWatch {
     /// Runs while a running session works or waits, stops when none does.
     static func update(_ model: AppModel) {
         let all = model.sessions
-        let watching = all.indices.contains { all[$0].pid != nil && watched(all[$0]) }
+        var watching = false
+        for index in all.indices where all[index].pid != nil && watched(all[index]) {
+            watching = true
+            break
+        }
         if watching, timer == nil {
             let next = Timer(timeInterval: interval, repeats: true) { [weak model] _ in
                 MainActor.assumeIsolated { if let model { Task { await check(model) } } }

@@ -72,9 +72,10 @@ extension AppModel {
     /// A hook event whose pid another open session runs: it takes neither the pid nor the terminal (T-979).
     func pidHolder(_ pid: Int32, besides id: SessionItem.ID, continuing replaced: SessionItem?) -> SessionItem? {
         let all = sessions
-        // By index: a scan of every session, ended ones included, copies none of them.
-        return all.indices.first { all[$0].pid == pid && all[$0].closedAt == nil && all[$0].isRunning && all[$0].id != id && all[$0].id != replaced?.id }
-            .map { all[$0] }
+        // By index, in a loop: a scan of every session, ended ones included, copies none of them (`sessionIndex`).
+        for index in all.indices where all[index].pid == pid && all[index].closedAt == nil && all[index].isRunning
+            && all[index].id != id && all[index].id != replaced?.id { return all[index] }
+        return nil
     }
 }
 

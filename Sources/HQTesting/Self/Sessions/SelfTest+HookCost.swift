@@ -39,8 +39,8 @@ extension SelfTest {
                 hook("PostToolUse", busy, ",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo \(round)\"}", pid: pid)
             }
         }
-        check("100 tool calls of a busy session beside 400 ended ones run under 110 million instructions",
-              model.session(busy)?.isWorking == true && ThreadWork.counted && Double(work) < Stall.work(110),
+        check("100 tool calls of a busy session beside 400 ended ones run under 80 million instructions",
+              model.session(busy)?.isWorking == true && ThreadWork.counted && Double(work) < Stall.work(80),
               "\(work)M instructions, working \(model.session(busy)?.isWorking == true)")
         // Questions and answers: each event changes the session, which is stored and its pings applied again.
         let asked = ThreadWork.millions {
@@ -49,8 +49,8 @@ extension SelfTest {
                 hook("PostToolUse", busy, ",\"tool_name\":\"AskUserQuestion\",\"tool_input\":{\"question\":\"\(round)?\"}", pid: pid)
             }
         }
-        check("50 questions and answers of a session beside 400 ended ones with unread pings run under 500 million instructions",
-              model.session(busy)?.isWorking == true && ThreadWork.counted && Double(asked) < Stall.work(500),
+        check("50 questions and answers of a session beside 400 ended ones with unread pings run under 450 million instructions",
+              model.session(busy)?.isWorking == true && ThreadWork.counted && Double(asked) < Stall.work(450),
               "\(asked)M instructions, working \(model.session(busy)?.isWorking == true)")
         hook("SessionEnd", busy, pid: pid)
         model.forget(busy)

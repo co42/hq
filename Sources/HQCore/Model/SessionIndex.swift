@@ -11,27 +11,28 @@ extension AppModel {
         sessions[index] = item
     }
 
-    /// A session's place in `sessions`. Fields are read on a local copy of the array: `sessions[i].id` read through the
-    /// model copies the whole session, and a scan of every session would copy them all.
+    /// A session's place in `sessions`. Fields are read on a local copy of the array, in a loop: `sessions[i].id` read
+    /// through the model copies the whole session, and a main-actor closure checks the executor on each call.
     func sessionIndex(_ id: String) -> Int? {
         let all = sessions
         if let index = sessionPlaces[id], all.indices.contains(index), all[index].id == id { return index }
-        return all.indices.first { all[$0].id == id }
+        for index in all.indices where all[index].id == id { return index }
+        return nil
     }
 
     func session(_ id: String?) -> SessionItem? {
         // The index follows every change of the sessions: an id it lacks has no session.
-        guard let id, let index = sessionPlaces[id] else { return nil }
-        let all = sessions
-        if all.indices.contains(index), all[index].id == id { return all[index] }
-        return all.indices.first { all[$0].id == id }.map { all[$0] }
+        guard let id, sessionPlaces[id] != nil, let index = sessionIndex(id) else { return nil }
+        return sessions[index]
     }
 
     /// Each session's place in `sessions`, by id, until their structure changes.
     var sessionPlaces: [String: Int] {
         if sessionIndexCache?.version != sessionsStructure {
             let all = sessions
-            sessionIndexCache = (sessionsStructure, Dictionary(all.indices.map { (all[$0].id, $0) }, uniquingKeysWith: { first, _ in first }))
+            var places: [String: Int] = [:]
+            for index in all.indices where places[all[index].id] == nil { places[all[index].id] = index }
+            sessionIndexCache = (sessionsStructure, places)
         }
         return sessionIndexCache?.index ?? [:]
     }
