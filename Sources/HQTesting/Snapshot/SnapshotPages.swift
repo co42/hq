@@ -30,7 +30,7 @@ extension Snapshot {
                 model.settings.prFilter = .all
                 model.openStacks = ["https://github.com/acme/image-sync/pull/80"]
                 model.expandedCards = [.drafts, .dismissed]
-                if let review = model.reviewRequests.first(where: model.waitsForReview) { model.dismissReview(review.url) }
+                if let review = need(model.reviewRequests.first(where: model.waitsForReview), "review that waits") { model.dismissReview(review.url) }
             },
             // The Projects filter on (T-863): Registry and CDN hidden, the count shown beside the glyph, on its own glass (T-927).
             Page(name: "cockpit-projects") { $0.settings.projectFilter = .hiding([AppModel.projectKey("Registry"), AppModel.projectKey("CDN")]) },
@@ -115,7 +115,7 @@ extension Snapshot {
             Page(name: "cockpit-folded") { $0.settings.folded = [.pullRequests, .files] },
             Page(name: "cockpit-nested") { model in
                 // A block inside a story, with a block of its own: every tray's edges (T-445).
-                if let inner = model.addSubtask(to: 51, title: "Token exchange in the init container") {
+                if let inner = need(model.addSubtask(to: 51, title: "Token exchange in the init container"), "story T-51 to add to") {
                     _ = model.addSubtask(to: inner.id, title: "Read the token from the projected volume")
                     _ = model.addSubtask(to: inner.id, title: "Refresh it before it expires")
                 }
@@ -149,7 +149,7 @@ extension Snapshot {
             },
             // A PR row selected, its section with the keyboard: RowHighlight, as the task list's selection (T-1148).
             Page(name: "cockpit-pr-selected") { model in
-                guard let item = model.github?.items.first(where: { $0.kind == .pullRequest }) else { return }
+                guard let item = need(model.github?.items.first(where: { $0.kind == .pullRequest }), "pull request") else { return }
                 model.select(ModalRoute.github(item.url).selectionKey, in: .pullRequests, inModal: false)
                 await ready()
                 scroll(toTopOf: SessionGrid.GridView.self) { grid in -(cardsEnd(grid) + Space.xxl + Space.xs + Space.sm) }
@@ -200,7 +200,7 @@ extension Snapshot {
             // The seed's biggest team open over the cards under it and Files, one of its rows selected.
             Page(name: "cockpit-team") { model in
                 model.openTeam = seedTeam(model)
-                if let lead = model.openTeam, let row = model.team(of: lead).first {
+                if let lead = need(model.openTeam, "team"), let row = need(model.team(of: lead).first, "row in its team") {
                     model.selectSection(.sessions)
                     model.selectedSession = row.session.id
                 }
