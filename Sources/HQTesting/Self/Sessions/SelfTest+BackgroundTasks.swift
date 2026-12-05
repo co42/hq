@@ -122,7 +122,13 @@ extension SelfTest {
         await expect("and closes them all, answering 1 for each Claude still running",
                      model.ghosttyLog.suffix(from: log).filter { $0.hasPrefix("press 1") }.count == 2, "\(model.ghosttyLog.suffix(from: log))")
         model.runtime.keptRunning.removeAll()
-        for (id, _, _, pid, _) in people {
+        // Dropped without forget, as a start that failed drops it: what HQ held for it goes too (T-1155).
+        model.runtime.closingTerminals[999_702] = nil
+        model.sessions.removeAll { $0.id == worker }
+        check("a session dropped from the model any way takes its transcript's reader and watches with it",
+              model.runtime.transcripts[worker] == nil && model.runtime.titleWatchers[worker] == nil && model.runtime.backgroundHandles[worker] == nil,
+              "reader \(model.runtime.transcripts[worker] != nil), watch \(model.runtime.titleWatchers[worker] != nil)")
+        for (id, _, _, pid, _) in people where id != worker {
             model.runtime.closingTerminals[pid] = nil
             model.forget(id)
         }

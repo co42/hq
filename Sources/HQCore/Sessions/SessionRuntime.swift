@@ -55,4 +55,15 @@ import Observation
         transcripts[id]?.ended()
         keptRunning.remove(id)
     }
+
+    /// Sessions gone from the model, however they went: what HQ held for each goes, its transcript's reader too (T-1155).
+    func keep(only ids: Set<SessionItem.ID>) {
+        for id in titleWatchers.keys where !ids.contains(id) { titleWatchers.removeValue(forKey: id)?.cancel() }
+        for id in backgroundHandles.keys where !ids.contains(id) { backgroundHandles.removeValue(forKey: id) }
+        for id in transcripts.keys where !ids.contains(id) { transcripts.removeValue(forKey: id) }
+        for id in startWatches.keys where !ids.contains(id) { startWatches.removeValue(forKey: id) }
+        for id in queuedRenames.keys where !ids.contains(id) { queuedRenames.removeValue(forKey: id) }
+        keptRunning.formIntersection(ids)
+        pidClashes.formIntersection(ids)
+    }
 }
