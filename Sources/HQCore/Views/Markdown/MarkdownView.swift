@@ -73,7 +73,7 @@ nonisolated enum ViewerBlock: Sendable {
 
     /// A text's blocks at the current zoom, prepared once and kept: a view that shows it is made again on every update.
     @MainActor static func prepared(_ text: String) -> [ViewerBlock] {
-        let key = "\(KitType.body.nsFont.pointSize)\n\(text)"
+        let key = key(text)
         if let kept = kept[key] { return kept }
         let blocks = prepare(Markdown.blocks(text), style: .current)
         kept[key] = blocks
@@ -81,6 +81,9 @@ nonisolated enum ViewerBlock: Sendable {
     }
 
     @MainActor private static var kept = CappedCache<String, [ViewerBlock]>(limit: 200)
+
+    /// A text at the current zoom: what its prepared blocks are kept under.
+    @MainActor static func key(_ text: String) -> String { "\(KitType.body.nsFont.pointSize)\n\(text)" }
 
     static func prepare(_ blocks: [MarkdownBlock], style: MarkdownTableLayout.Style) -> [ViewerBlock] {
         blocks.map { block in
