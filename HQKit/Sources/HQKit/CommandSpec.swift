@@ -41,6 +41,8 @@ public struct CommandSpec: Sendable {
     /// The Claude session running the command and its folder: the CLI adds them to every request.
     public static let sessionArg = "_session"
     public static let cwdArg = "_cwd"
+    /// Flags a release retired, accepted and dropped on every command for one more: sessions on the last plugin still pass them.
+    public static let retired: Set<String> = ["not-mine"]
 
     public var name: String
     public var summary: String
@@ -86,6 +88,7 @@ public struct CommandSpec: Sendable {
                 continue
             }
             if !optionsDone, let (name, inline) = Self.option(word) {
+                if Self.retired.contains(name) { index += 1; continue }
                 if name == "yes", destructive { parsed.values["yes"] = "true"; index += 1; continue }
                 guard let param = params.first(where: { $0.name == name }) else {
                     let near = Self.near(name, params.filter { !$0.positional }.map(\.name)).map { "--" + $0 }

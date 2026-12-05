@@ -55,40 +55,35 @@ extension AgentCommands {
         throw AgentError.notFound("\(option): \(which). Open sessions: " + (some.isEmpty ? "none" : some.joined(separator: "; ") + more) + " (hq ls sessions --tree)")
     }
 
-    static let notMine = AgentCommand.Param(name: "not-mine", kind: .boolean, help: "a task this session isn't on, that the user named: changed this once")
-
-    /// Whether the caller may change what it names: it's its own (`mine`), or the user named it (--not-mine). From a
-    /// terminal, or a session HQ doesn't know, anything goes. A needless --not-mine is told; true when it let a change through.
-    @discardableResult
-    static func owns(_ mine: (String) -> Bool, _ what: String, refusal: String, _ args: Args, _ model: AppModel) throws -> Bool {
-        guard let session = args.caller(model)?.id else { return false }
-        let isMine = mine(session)
-        if try args.bool("not-mine") == true {
-            if isMine { AgentRouter.warn("done: \(what) already, so --not-mine wasn't needed") }
-            return !isMine
-        }
-        guard isMine else { throw AgentError.notMine(refusal) }
-        return false
-    }
-
-    /// The task, when this session may change it: it's on it or on a task above it, or the user named it (--not-mine).
-    static func ownTask(_ args: Args, _ model: AppModel, _ name: String = "task") throws -> TaskItem {
+    /// The task a command changes. Any session may change any task; one it isn't on gets a note (T-1169).
+    static func changedTask(_ args: Args, _ model: AppModel, _ name: String = "task", undo: Bool = true) throws -> TaskItem {
         let task = try args.task(model, name)
-        try own(task, args, model)
+        noteNotOn(task, args, model, undo: undo)
         return task
     }
 
-    /// The check every command that changes a task goes through, a parent for a new subtask included.
-    /// --not-mine changes the task once: only starting it (`move doing`) puts the session on it, and the note says so (T-992).
-    static func own(_ task: TaskItem, _ args: Args, _ model: AppModel) throws {
-        let take = "`hq task move \(task.key) doing --not-mine` takes it"
-        let named = try owns({ on(task.id, $0, model) }, "\(task.key) is yours", refusal: "\(task.key) is “\(task.title)”, a task this session isn't on. "
-                             + "Check the key (`hq ls tasks`); if it's the one the user means, run again with --not-mine. To work on it, \(take)", args, model)
-        guard named, let session = args.caller(model)?.id else { return }
+    /// Once the command ran, a note when the session still isn't on the task or a task above it: a first `move doing` puts it
+    /// there, so it gets none. From a terminal, or a session HQ doesn't know, none.
+    static func noteNotOn(_ task: TaskItem, _ args: Args, _ model: AppModel, undo: Bool = true) {
+        guard let session = args.caller(model)?.id, !on(task.id, session, model) else { return }
         AgentRouter.afterward {
-            guard let now = model.task(task.id), now.status != .done, !on(task.id, session, model) else { return }
-            AgentRouter.warn("done, and this session still isn't on \(task.key): its next change needs --not-mine again. To work on it, \(take)")
+            guard !on(task.id, session, model) else { return }
+            AgentRouter.warn(notOn(task.key, task.sessions, besides: session, model, undo: undo && model.task(task.id) != nil))
         }
+    }
+
+    /// What a session reads after changing a task it isn't on: who works on it, and what to do.
+    static func notOn(_ key: String, _ sessions: [String], besides caller: String, _ model: AppModel, undo: Bool) -> String {
+        let who = sessions.compactMap { model.session($0) }.filter { $0.closedAt == nil && $0.id != caller }
+        let back = undo ? "; else hq task undo \(key) --yes puts it back" : ""
+        guard !who.isEmpty else { return "\(key) isn't this session's task, and no session works on it. Meant it: hq task move \(key) doing takes it\(back)" }
+        return "\(key) isn't this session's task: \(named(who)) work\(who.count == 1 ? "s" : "") on it. "
+            + "Meant it: tell \(who.count == 1 ? "that session" : "them") or your leader\(back)"
+    }
+
+    /// `“Registry retry” (ab12cd34)`, each session so, joined.
+    static func named(_ sessions: [SessionItem]) -> String {
+        sessions.map { "“\($0.name)” (\($0.id.prefix(8)))" }.joined(separator: ", ")
     }
 
     /// The session is on the task or on a task above it.

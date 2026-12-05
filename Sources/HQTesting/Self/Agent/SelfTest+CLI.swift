@@ -268,7 +268,7 @@ extension SelfTest {
         model.notices.removeAll { $0.source == speaker }
         model.sessions.removeAll { $0.id == speaker }
 
-        // A session's view: its project first, a stale write refused, a needless --not-mine said.
+        // A session's view: its project first, a stale write refused, its own task changed with no note.
         let session = "5e550000-0000-4000-8000-00000000c71a"
         agent("hook", ["event": "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\(session)\",\"cwd\":\"/tmp\",\"source\":\"startup\"}", "ghostty": "true"])
         let mine = agent("task add", ["title": "CLI ctx mine", "project": "CtxHome", "status": "doing", "body": "Mine.", "_session": session])
@@ -299,9 +299,8 @@ extension SelfTest {
         model.changeTask(id(mine), "Edit Task") { $0.body = "Another edit." }
         agent("task edit", ["task": key(mine), "body": "Forced.", "force": "true", "_session": session])
         check("--force writes over it", body(key(mine)) == "Forced.")
-        let needless = agentReply("task edit", ["task": key(mine), "add-tag": "cli", "not-mine": "true", "_session": session])
-        check("a needless --not-mine is said as done, not as a failure (T-510), and the command runs", (needless["warnings"] as? [String])?.first == "done: \(key(mine)) is yours already, so --not-mine wasn't needed"
-              && model.task(id(mine))?.tags.contains("cli") == true, "\(needless["warnings"] ?? "none")")
+        let own = agentReply("task edit", ["task": key(mine), "add-tag": "cli", "_session": session])
+        check("a change to the session's own task has no note", own["warnings"] == nil && model.task(id(mine))?.tags.contains("cli") == true, "\(own["warnings"] ?? "none")")
         runRows([
             CLIRow("an argument HQ doesn't take is refused, naming a restart: a newer hq on an older HQ (T-1076)", "task show", ["task": key(mine), "fresh": "true"],
                    .refused(code: "app_outdated", has: ["--fresh", "restart HQ"])),
@@ -343,7 +342,7 @@ extension SelfTest {
         ], as: lead)
         let theirs = failure(agent("session link", ["url": pr, "session": other, "_session": lead]))
         let alien = failure(agent("session unlink", ["url": pr, "session": other, "_session": lead]))
-        check("a session that isn't under this one is refused, naming where it is", theirs?.code == "not_mine" && alien?.code == "not_mine"
+        check("a session that isn't under this one is refused, naming where it is", theirs?.code == "not_under" && alien?.code == "not_under"
               && theirs?.message.contains("isn't under this session") == true && model.session(other)?.links.isEmpty == true, "\(String(describing: theirs))")
         runRows([
             CLIRow("outside a session, without --session, it says to run it from one", "session link", ["url": pr], .refused(code: "usage")),

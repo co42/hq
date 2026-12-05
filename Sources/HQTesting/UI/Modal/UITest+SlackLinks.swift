@@ -67,7 +67,7 @@ extension UITest {
                                                   ("https://github.com/acme/registry/pull/431", .github("https://github.com/acme/registry/pull/431")),
                                                   (other.key, .task(other.id))]
             func link(_ id: Int, _ key: String, _ item: String) -> String {
-                String(decoding: AgentRouter.handle(AgentRequest(command: "task link", args: ["task": key, "item": item, "not-mine": "true"])), as: UTF8.self)
+                String(decoding: AgentRouter.handle(AgentRequest(command: "task link", args: ["task": key, "item": item])), as: UTF8.self)
             }
             /// The link on the task's card, once the card shows it; `expected` false: still not there once the page holds still.
             func onCard(_ id: Int, _ route: ModalRoute, expected: Bool = true) async -> Bool {

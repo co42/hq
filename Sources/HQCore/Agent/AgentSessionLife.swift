@@ -85,7 +85,7 @@ extension AgentCommands {
         guard (allowingSelf && session.id == caller.id) || model.sessionTree.descendants(of: caller.id).contains(session.id) else {
             let place = session.id == caller.id ? "it's this session"
                 : model.parentSession(of: session.id).map { "it's under “\($0.name)”" } ?? "it's at the top level"
-            throw AgentError.notMine("“\(session.name)” (\(session.id.prefix(8))) isn't under this session: \(place). "
+            throw AgentError.notUnder("“\(session.name)” (\(session.id.prefix(8))) isn't under this session: \(place). "
                                      + "hq session \(verb) acts only on the sessions you started and theirs (hq ctx lists them)")
         }
         return session
