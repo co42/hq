@@ -133,14 +133,14 @@ enum QuickOpen {
         return result
     }
 
-    /// ⌘Return: the item's outside action.
-    static func actionTitle(_ result: QuickOpenResult, model: AppModel) -> String {
+    /// ⌘Return: the item's outside action; nil when it has none and ⌘Return opens it as Return does (T-1069).
+    static func actionTitle(_ result: QuickOpenResult, model: AppModel) -> String? {
         switch result.route {
         case .session(let id): model.session(id)?.isRunning == false ? "Resume" : "Focus"
-        case .task, .file: "Open in Obsidian"
+        case .task, .file, .archivedTask: "Open in Obsidian"
         case .artifact: "Open in Browser"
         case .github: "Open on GitHub"
-        default: "Open"
+        default: nil
         }
     }
 
@@ -150,8 +150,9 @@ enum QuickOpen {
         model.open(result.route)
     }
 
-    /// ⌘Return: Ghostty, Obsidian, the browser or GitHub.
+    /// ⌘Return: Ghostty, Obsidian, the browser or GitHub; Return's own for an item with none.
     static func openOutside(_ result: QuickOpenResult, model: AppModel) {
+        guard actionTitle(result, model: model) != nil else { return open(result, model: model) }
         model.openOutside(result.route)
     }
 }
@@ -316,8 +317,10 @@ struct QuickOpenView: View {
                         Text("·").foregroundStyle(.tertiary)
                     }
                     actionHint("Open", key: "↩")
-                    Text("·").foregroundStyle(.tertiary)
-                    actionHint(QuickOpen.actionTitle(results[index], model: model), key: "⌘↩")
+                    if let outside = QuickOpen.actionTitle(results[index], model: model) {
+                        Text("·").foregroundStyle(.tertiary)
+                        actionHint(outside, key: "⌘↩")
+                    }
                 }
             }
             .kitType(.secondary)

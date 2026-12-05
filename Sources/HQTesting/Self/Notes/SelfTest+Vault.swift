@@ -6,7 +6,8 @@ import SwiftUI
 extension SelfTest {
     // MARK: Vault
 
-    /// The scratch vault beside the store, with four old task notes: the model reads it from now on, its first scan started.
+    /// The scratch vault beside the store, with four old task notes and the seed's files: the model reads it from now on, its first
+    /// scan started.
     @discardableResult
     static func scratchVault(_ model: AppModel) -> URL {
         let root = URL(fileURLWithPath: Store.url.path + "-vault")
@@ -21,6 +22,8 @@ extension SelfTest {
             (4, "---\ntitle: Finished\nstatus: done\norder: 4\ndone: \(NoteDate.minute(.now))\n---\n"),
         ]
         for (id, text) in old { try? text.write(to: tasks.appending(path: "T-\(id).md"), atomically: true, encoding: .utf8) }
+        // The seed's files stay for the sections after: a scan keeps only what the vault holds.
+        if (try? SeedData.write(seedFiles, to: Vault(vault: root))) == nil { check("the seed's files are written to the scratch vault", false) }
         model.tasks = []
         model.files = []
         model.vault = Vault(vault: root)

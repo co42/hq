@@ -39,18 +39,24 @@ enum SeedData {
                 try vault.save(task)
                 return task
             }
-            let files = try model.files.map { file in
-                var file = file
-                file.path = vault.filesDirectory.appending(path: file.id).path
-                try "# \(file.title)\n".write(toFile: file.path!, atomically: true, encoding: .utf8)
-                try vault.save(file)
-                return file
-            }
+            let files = try write(model.files, to: vault)
             for path in tasks.map(\.path) + files.map(\.path) { model.wrote(path) }
             model.tasks = tasks
             model.files = files
         } catch {
             AppLog.write("seed: couldn't write its notes: \(error.localizedDescription)", to: "vault.log")
+        }
+    }
+
+    /// The seed's files as notes in a vault's files folder, each with its title as its text: the items as written.
+    static func write(_ files: [FileItem], to vault: Vault) throws -> [FileItem] {
+        try FileManager.default.createDirectory(at: vault.filesDirectory, withIntermediateDirectories: true)
+        return try files.map { file in
+            var file = file
+            file.path = vault.filesDirectory.appending(path: file.id).path
+            try "# \(file.title)\n".write(toFile: file.path!, atomically: true, encoding: .utf8)
+            try vault.save(file)
+            return file
         }
     }
 

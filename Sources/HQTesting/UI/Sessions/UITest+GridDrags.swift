@@ -32,6 +32,11 @@ extension UITest {
     /// said; an index past the cards puts the card last.
     static func gridHoldsUnderDrag(_ model: AppModel, _ ui: Driver) async {
         guard let (collection, coordinator) = ui.grid, let task = model.addTask(status: .todo, title: "Drop me on a card") else { return fail("the grid and a task") }
+        // AppKit brings a drag only to a view registered for one of its types: a task chip drags as an item (T-1069).
+        let takers: [(String, NSView?)] = [("the grid", collection), ("the task list", ui.outline)]
+        await check("every view a task drops on takes it by its grip and from a row or chip", takers.allSatisfy { _, view in
+            view.map { Set(DragItem.taskTypes).isSubset(of: $0.registeredDraggedTypes) } ?? false
+        }, takers.map { "\($0.0): \($0.1?.registeredDraggedTypes.map(\.rawValue) ?? [])" }.joined(separator: "; "))
         await endUndoGroup(model)
         await ui.settle(0.4)
         let before = coordinator.ids
