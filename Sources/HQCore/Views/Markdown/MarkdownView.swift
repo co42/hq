@@ -30,7 +30,8 @@ struct MarkdownView: View {
     }
 
     var body: some View {
-        selection(MarkdownBlocks(blocks: blocks, title: title))
+        MarkdownBlocks(blocks: blocks, title: title)
+            .textSelectable(selectable)
             .environment(\.markdownSelectable, selectable)
             .environment(\.checkboxToggle, toggle.map(CheckboxToggle.init))
             .environment(\.markdownFind, find)
@@ -52,13 +53,6 @@ extension AppModel {
             openNoteInObsidian(named: name)
         }
         return true
-    }
-}
-
-extension MarkdownView {
-    @ViewBuilder
-    private func selection(_ content: some View) -> some View {
-        if selectable { content.textSelection(.enabled) } else { content.textSelection(.disabled) }
     }
 }
 
