@@ -2,7 +2,8 @@
 # Usage, at a tool's top: source "${0:A:h}/lib.zsh"
 #   HQ_RUN=name: its build folder (build-<name>), test copy (HQ-<name>.app), self-test, UI test, perf and launch files
 #   (/tmp/HQ-<name>*) and snapshots (/tmp/HQ-shots-<name>). A variable set on its own still wins.
-source "${${(%):-%x}:A:h}/lock.zsh"
+hq_tools=${${(%):-%x}:A:h}
+source $hq_tools/lock.zsh
 if [[ -n ${HQ_RUN:-} ]]; then
   : ${HQ_BUILD_DIR:=$HOME/Library/Developer/HQ/build-$HQ_RUN}
   : ${HQ_APP:=${HQ_DEV_APP:-$HOME/Library/Developer/HQ/HQ-$HQ_RUN.app}}
@@ -59,4 +60,25 @@ copy_store() {
     [[ -f $support/$file ]] && cp $support/$file $1.d/
   done
   [[ -f $support/sessions.json ]] || sqlite3 $support/HQ.store ".backup $1"
+}
+
+# stored_guard <build folder> <config>: an incremental build leaves a file that only names a type on its old layout when
+# one of its stored members or enum cases comes or goes (T-1079). Such a change since the sources this build folder last
+# built, or no record of them, builds the app's module from scratch: its objects go, and it says why first. stored_built
+# <build folder> records the sources once the build passed. build.sh runs both on every build.
+stored_guard() {
+  local scratch=$1 config=$2 changed
+  rm -rf $scratch/building-sources && mkdir -p $scratch && cp -cR $hq_tools/../Sources $scratch/building-sources
+  if [[ -d $scratch/gate-sources ]]; then
+    changed=(${(f)"$($hq_tools/stored-changed.pl $scratch/gate-sources $scratch/building-sources || true)"})
+  else
+    changed=("no record of the sources it last built")
+  fi
+  (( ${#changed} )) || return 0
+  print "CLEAN build of the app's module, since its last build: ${(j:, :)changed[1,6]}$( (( ${#changed} > 6 )) && print -n ", and $(( ${#changed} - 6 )) more")"
+  rm -f $scratch/arm64-apple-macosx/$config/HQ{Core,Testing}.build/*.o(N)
+}
+stored_built() {
+  [[ -d $1/building-sources ]] || return 0
+  rm -rf $1/gate-sources && mv $1/building-sources $1/gate-sources
 }
