@@ -59,8 +59,6 @@ struct SessionGrid: NSViewRepresentable {
         context.coordinator.model = model
         context.coordinator.link = link
         link.coordinator = context.coordinator
-        // Blinking follows what the user acknowledged.
-        _ = model.seen
         context.coordinator.apply(sessions, width: width, now: model.now, selected: model.selectedSession, open: model.openTeam)
         if model.sectionFocus == .sessions {
             model.sectionFocus = nil

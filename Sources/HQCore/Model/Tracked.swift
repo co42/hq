@@ -1,39 +1,40 @@
 import Foundation
 import Observation
 
-/// Runs `build` now, and again once a turn of the main loop after anything it read changes: what follows the model on its
-/// own (the menus' snapshot, the counts), with no list of what it reads.
+/// Runs `build` on `run()`, and again once a turn of the main loop after anything it read changes: what follows the model
+/// on its own (the menus' snapshot, the counts, the outline's rows), with no list of what it reads.
 final class Tracked {
     private let build: () -> Void
     private var pending = false
+    private var running = false
+    /// The last run's: a change seen by an older run's observation is dropped.
+    private var generation = 0
 
     init(_ build: @escaping () -> Void) {
         self.build = build
-        run()
+    }
+
+    /// Now. A call while it runs is dropped: that run reads what it shows.
+    func run() {
+        guard !running else { return }
+        pending = false
+        generation &+= 1
+        let mine = generation
+        running = true
+        defer { running = false }
+        withObservationTracking(build) { [weak self] in
+            // As the change begins, on the main thread that makes it: the model is the main actor's.
+            MainActor.assumeIsolated { self?.changed(in: mine) }
+        }
     }
 
     /// What's due, now: for a key or a check that reads the result in the same turn as a change.
     func flush() {
-        guard pending else { return }
-        pending = false
-        run()
+        if pending { run() }
     }
 
-    /// Again now, for what it reads that isn't observed (the window that has the keyboard).
-    func rerun() {
-        pending = false
-        run()
-    }
-
-    private func run() {
-        withObservationTracking(build) { [weak self] in
-            // As the change begins, on the main thread that makes it: the model is the main actor's.
-            MainActor.assumeIsolated { self?.schedule() }
-        }
-    }
-
-    private func schedule() {
-        guard !pending else { return }
+    private func changed(in run: Int) {
+        guard run == generation, !pending else { return }
         pending = true
         DispatchQueue.main.async { [weak self] in self?.flush() }
     }

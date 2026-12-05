@@ -255,14 +255,7 @@ extension AppModel {
     var projectFilterKeys: [String] { allProjects.map(Self.projectKey) + [ProjectFilter.defaultKey] }
 
     /// Each item's project, until the sessions, tasks, files, artifacts, PRs or projects' links change (T-867).
-    var projectLookup: ProjectLookup {
-        // What it reads, read here too: a view that asks for it redraws when one changes, the lookup cached or not.
-        _ = (sessions.count, tasks.count, files.count, artifacts.count, github?.items.count, settings.projectLinks.count)
-        if let lookupCache { return lookupCache }
-        let lookup = ProjectLookup(self)
-        lookupCache = lookup
-        return lookup
-    }
+    var projectLookup: ProjectLookup { lookupMemo.current }
 
     /// The items of a list whose project the filter shows; all of them while nothing is filtered.
     func inShownProjects<Item>(_ items: [Item], _ key: (ProjectLookup, Item) -> String) -> [Item] {
@@ -276,13 +269,7 @@ extension AppModel {
 
     /// The notifications and reminders the filter shows.
     var shownNotices: [Notice] {
-        guard settings.projectFilter.isFiltering else { return notices }
-        // Read before the cache: a view that shows these redraws when a notification comes, the lookup's inputs too.
-        _ = (noticeStore.notices.count, projectLookup)
-        if let shownNoticesCache { return shownNoticesCache }
-        let shown = inShownProjects(notices) { $0.notice($1) }
-        shownNoticesCache = shown
-        return shown
+        settings.projectFilter.isFiltering ? shownNoticesMemo.current : notices
     }
 
     func shows(_ session: SessionItem) -> Bool {

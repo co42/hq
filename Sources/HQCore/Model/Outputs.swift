@@ -16,10 +16,9 @@ extension AppModel {
 
     /// Files and artifacts the task made (newest first), its PRs and issues, its linked tasks. A PR shows on the task it's
     /// linked to, by the session that works on it (`hq task link`): never on every task its session is on (T-393).
-    private var outputsIndex: [Int: [ModalRoute]] {
-        // Read what it depends on, so views that show it follow changes.
-        _ = (tasks.count, files.count, artifacts.count, github?.fetchedAt)
-        if let outputsCache { return outputsCache }
+    private var outputsIndex: [Int: [ModalRoute]] { outputsMemo.current }
+
+    func makeOutputsIndex() -> [Int: [ModalRoute]] {
         var index: [Int: [ModalRoute]] = [:]
         for file in files.sorted(by: { $0.modified > $1.modified }) {
             for task in file.tasks { index[task, default: []].append(.file(file.id)) }
@@ -42,7 +41,6 @@ extension AppModel {
                 + linked.map { ModalRoute.task($0) }
             if !routes.isEmpty { index[task.id, default: []].append(contentsOf: routes) }
         }
-        outputsCache = index
         return index
     }
 

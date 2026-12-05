@@ -49,7 +49,6 @@ extension AppModel {
 
     /// Tasks that link a PR or an issue.
     func tasks(linking url: String) -> [TaskItem] {
-        _ = tasks.count
         if linkingCache?.version != tasksVersion {
             var byURL: [String: [Int]] = [:]
             for task in tasks { for link in Set(task.links.map(\.absoluteString)) { byURL[link, default: []].append(task.id) } }
@@ -69,7 +68,6 @@ extension AppModel {
     /// The sessions that link a PR or work on its branch, in the sessions' order: from an index built once per change of
     /// where the sessions are (T-891).
     private func directSessions(onPullRequest item: GitHubItem) -> [SessionItem] {
-        _ = sessions.count
         if prSessionsCache?.version != sessionsStructure {
             var byLink: [String: [String]] = [:], byBranch: [String: [String]] = [:]
             for session in sessions {

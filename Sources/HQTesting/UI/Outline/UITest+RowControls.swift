@@ -40,6 +40,14 @@ extension UITest {
                 face = await row(plain.id)?.faces.shownSession
                 return ui.row(sub.id) >= 0 && face == low.id
             }
+            // The session alone changes, no task: the row's face follows, as the outline follows what its rows read.
+            if var renamed = model.session(low.id) {
+                renamed.customName = "Renamed under its face"
+                model.put(renamed)
+                func label() -> String { ui.facesCell(plain.id, make: false)?.subviews.compactMap(\.toolTip).joined(separator: " ") ?? "-" }
+                await check("a row's face follows a change to its session alone", label()) { label().contains("Renamed under its face") }
+                model.put(low)
+            }
             model.setFold(plain.id, .hidden)
             await check("and folded", face ?? "-") {
                 face = await row(plain.id)?.faces.shownSession

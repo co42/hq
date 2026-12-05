@@ -169,6 +169,8 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     var rowsMove = false
     /// Where the last move between cards was proposed: its parent and index.
     var proposedBetween: OutlineDrop?
+    /// The refresh, made again when what it read changes: the rows, the cells on screen and their heights.
+    lazy var follow = Tracked { [unowned self] in PerfCount.time("outline refresh") { refreshNow() } }
     /// A drag from the rows holds them still until it ends.
     lazy var dragHold = DragHold(log: "outline.log", what: { [weak self] in "outline: a drag of \(self?.dragged ?? [])" }) { [weak self] in
         self?.dragged = []
