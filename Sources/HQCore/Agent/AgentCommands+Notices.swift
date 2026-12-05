@@ -24,39 +24,38 @@ extension AgentCommands {
             let row = model.remind(text, at: due, source: args.caller(model)?.id, links: links)
             return .notice(model.noticeJSON(row))
         },
-        AgentCommand(name: "reminder done", summary: "Mark a reminder this session set done: it no longer needs the user. A ping that no longer holds ends with hq ping --clear.",
-                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq remind or hq ls reminders; its first 8 characters do"),
-                              .init(name: "not-mine", kind: .boolean, help: "one this session didn't set, that the user named")],
+        AgentCommand(name: "reminder done", summary: "Mark a reminder done: it no longer needs the user. A ping that no longer holds ends with hq ping --clear.",
+                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq remind or hq ls reminders; its first 8 characters do")],
                      example: "hq reminder done 3F2A9C1B", output: noticeOutput) { args, model in try reminderDone(args, model) },
-        AgentCommand(name: "reminder delete", summary: "Delete a reminder this session set: a follow-up done early, or one that no longer holds.",
-                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq remind or hq ls reminders; its first 8 characters do"),
-                              .init(name: "not-mine", kind: .boolean, help: "one this session didn't set, that the user named")],
+        AgentCommand(name: "reminder delete", summary: "Delete a reminder: a follow-up done early, or one that no longer holds.",
+                     params: [.init(name: "id", required: true, positional: true, help: "its id from hq remind or hq ls reminders; its first 8 characters do")],
                      example: "hq reminder delete 3F2A9C1B", output: "{deleted: id, text}") { args, model in try reminderDelete(args, model) },
     ]
 
-    /// A notification by its id or the id's first characters, when this session sent or set it, or the user named it
-    /// (--not-mine). From a terminal, or a session HQ doesn't know, anything goes.
     private static func reminderDone(_ args: Args, _ model: AppModel) throws -> AgentResult {
-        let row = try ownNotice(args, model)
+        let row = try changedNotice(args, model)
         model.setDone(row.id, true, by: "hq reminder done")
         return .notice(model.noticeJSON(model.notices.first { $0.id == row.id } ?? row))
     }
 
     private static func reminderDelete(_ args: Args, _ model: AppModel) throws -> AgentResult {
-        let row = try ownNotice(args, model)
+        let row = try changedNotice(args, model)
         model.removeNotice(row.id)
         return AgentResult(said: ["deleted": row.id.uuidString, "text": row.text])
     }
 
-    private static func ownNotice(_ args: Args, _ model: AppModel) throws -> Notice {
+    private static func changedNotice(_ args: Args, _ model: AppModel) throws -> Notice {
         let ref = try args.required("id").trimmingCharacters(in: .whitespaces).uppercased()
         let found = model.notices.filter { $0.id.uuidString.hasPrefix(ref) }
         guard ref.count >= 4, found.count == 1, let row = found.first else {
             throw AgentError.notFound(found.count > 1 ? "\(ref) starts several: give more of its id"
                                                       : "no ping or reminder \(ref). Run `hq ls reminders --all`")
         }
-        try owns({ row.source == $0 }, "“\(row.text)” is from this session", refusal: "“\(row.text)” isn't from this session. "
-                 + "Check the id (`hq ls reminders --all`); if it's the one the user means, run again with --not-mine", args, model)
+        // Any session may change any reminder; one it didn't set gets a note (T-1169).
+        if let caller = args.caller(model)?.id, row.source != caller {
+            let from = row.source.map { model.session($0).map { named([$0]) } ?? "an older session" }.map { "\($0) set it. Meant it: tell that session or your leader" }
+            AgentRouter.warn("“\(row.text)” isn't this session's reminder: " + (from ?? "the user set it. Check the id (hq ls reminders --all)"))
+        }
         return row
     }
 

@@ -220,17 +220,23 @@ enum SeedData {
                 links: [gh + "registry/pull/405"]),
         ]
         let doingDays = [13: 3, 16: 12, 22: 0, 14: 1, 44: 5, 5: 21]
+        // Days in todo, the backlog or done (T-1120): each step of the age, "4d", "5w", "2mo", "1y"; T-24 has no date and counts
+        // from the day it was made, T-7 moved today.
+        let sinceDays = [45: 9, 8: 40, 51: 4, 7: 0, 25: 1, 55: 2, 56: 2, 29: 75, 27: 400, 26: 20, 47: 6, 48: 4, 52: 2, 54: 10, 23: 1, 3: 30]
+        func since(_ id: Int) -> Date? { sinceDays[id].flatMap { Calendar.current.date(byAdding: .day, value: -$0, to: now) } }
         model.tasks = rows.map { row in
-            TaskItem(id: row.id, title: row.title, status: row.later && row.status == .todo ? .backlog : row.status,
-                     project: row.project, tags: row.tags, parent: row.parent, order: row.later ? 100 + row.order : row.order,
-                     done: row.status == .done ? ago(90) : nil,
-                     // Days in doing (T-934): a few on the stories and one-line cards, none yet on T-22, never shown on a subtask.
-                     doing: row.status == .doing ? Calendar.current.date(byAdding: .day, value: -(doingDays[row.id] ?? 2), to: now) : nil,
-                     links: row.links.compactMap(URL.init(string:)), related: row.id == 14 ? [33] : [],
-                     // Each kind of hold: a reason, a task blocked by another, one after another.
-                     blocked: row.id == 53, blockedReason: row.id == 53 ? "Waiting on the chunk API's next release" : nil,
-                     blockedBy: row.id == 7 ? [51] : [], after: row.id == 51 ? [50] : [], sessions: row.sessions,
-                     created: ago(Double(3_000 - row.id * 20)), modified: ago(Double(row.id)), body: row.body)
+            let status: TaskStatus = row.later && row.status == .todo ? .backlog : row.status
+            return TaskItem(id: row.id, title: row.title, status: status,
+                            project: row.project, tags: row.tags, parent: row.parent, order: row.later ? 100 + row.order : row.order,
+                            done: status == .done ? since(row.id) ?? ago(90) : nil,
+                            // Days in doing (T-934): a few on the stories and one-line cards, none yet on T-22.
+                            doing: status == .doing ? Calendar.current.date(byAdding: .day, value: -(doingDays[row.id] ?? 2), to: now) : nil,
+                            todo: status == .todo ? since(row.id) : nil, backlog: status == .backlog ? since(row.id) : nil,
+                            links: row.links.compactMap(URL.init(string:)), related: row.id == 14 ? [33] : [],
+                            // Each kind of hold: a reason, a task blocked by another, one after another.
+                            blocked: row.id == 53, blockedReason: row.id == 53 ? "Waiting on the chunk API's next release" : nil,
+                            blockedBy: row.id == 7 ? [51] : [], after: row.id == 51 ? [50] : [], sessions: row.sessions,
+                            created: ago(Double(3_000 - row.id * 20)), modified: ago(Double(row.id)), body: row.body)
         }
 
         model.files = [

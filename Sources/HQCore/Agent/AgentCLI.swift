@@ -9,7 +9,7 @@ import HQKit
 ///   hq status --json                one JSON object on stdout
 ///   hq task add "Title" -q          the new item's key alone
 ///   hq hook                         a hook event on stdin; always exits 0, never opens the app
-/// Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 HQ not running or older than hq, 5 a task this session isn't on.
+/// Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 HQ not running or older than hq.
 enum AgentCLI {
     /// nil when the app should open normally.
     static func runIfRequested() -> Int32? {
@@ -198,7 +198,11 @@ enum AgentCLI {
     /// nothing, and a note saying why (T-1146).
     static func output(_ result: AgentResult, reply: JSONObject, json: Bool, quiet: Bool,
                        running: @autoclosure () -> String?) -> (out: String, note: String?) {
-        if json { return (JSON.string(result.json), nil) }
+        if json {
+            // Its notes too: a task the session isn't on (T-1169).
+            let notes = reply["warnings"] as? [String] ?? []
+            return (JSON.string(notes.isEmpty ? result.json : result.json.merging(["notes": notes]) { $1 }), nil)
+        }
         guard reply["text"] != nil else {
             let app = running().map { "HQ \($0)" } ?? "HQ"
             return (JSON.string(result.json), "\(app) is older than this hq and sent no text, so this is its JSON. Ask the user to restart HQ")
@@ -279,7 +283,7 @@ enum AgentCLI {
             lines.append("  " + command.name.padding(toLength: width, withPad: " ", startingAt: 0) + command.summary)
         }
         lines += ["", "More: hq help <command> (its options, an example, its JSON), hq help --all (every command's), hq help --json (every command as a schema).",
-                  "Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 HQ not running or older than hq (restart it), 5 a task this session isn't on (--not-mine)."]
+                  "Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 HQ not running or older than hq (restart it)."]
         print(lines.joined(separator: "\n"))
         return 0
     }
@@ -316,8 +320,8 @@ enum AgentCLI {
 
     /// What holds for every command of a group, said once under its list.
     private static let groupNotes = [
-        "task": "A task this session isn't on is refused; --not-mine changes one the user named, once. Only "
-            + "`hq task move T-12 doing --not-mine` puts the session on it, and on everything under it.",
+        "task": "Any session may change any task: one it isn't on changes all the same, with a note naming who works on it. "
+            + "`hq task move T-12 doing` puts the session on it, and on everything under it.",
     ]
 
     static func usage(_ command: AgentCommand) -> String {

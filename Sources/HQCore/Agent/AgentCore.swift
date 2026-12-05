@@ -94,7 +94,7 @@ nonisolated enum AgentPrepare {
 /// Runs requests from the socket inside the app.
 enum AgentRouter {
     static var model: AppModel?
-    /// Lines the CLI prints on stderr while the command still runs: a needless flag.
+    /// Notes the CLI prints on stderr after the result, and --json carries as `notes`: a task the session isn't on.
     private static var warnings: [String] = []
 
     static func warn(_ line: String) {

@@ -22,43 +22,39 @@ extension SelfTest {
             model.setStatus(mine, .done)
             model.setStatus(mine, .todo)
             if let other = require("another session", model.sessions.first(where: { $0.id != session })?.id) {
-                let refused = (agent("task edit", ["task": "T-\(mine)", "project": "Registry", "_session": other])["error"] as? JSONObject) ?? [:]
-                check("a session's edit of a task it isn't on is refused, naming the task", refused["code"] as? String == "not_mine"
-                      && (refused["message"] as? String ?? "").contains("Pair on this") && model.task(mine)?.project == nil, "\(refused)")
-                let moveRefused = (agent("task move", ["task": "T-\(mine)", "status": "doing", "_session": other])["error"] as? JSONObject)?["code"] as? String
-                check("and so is a move", moveRefused == "not_mine" && model.task(mine)?.status == .todo)
-                // Every command that changes a task asks the same (T-323).
-                func code(_ result: JSONObject) -> String? { failure(result)?.code }
-                let subtasks = model.taskTree.children(of: mine).count
-                let refusals = [
-                    code(agent("task link", ["task": "T-\(mine)", "item": "https://github.com/acme/registry/pull/418", "_session": other])),
-                    code(agent("task unlink", ["task": "T-\(mine)", "item": "https://github.com/acme/registry/pull/418", "_session": other])),
-                    code(agent("task add", ["title": "Not mine to add", "parent": "T-\(mine)", "_session": other])),
+                // Any session changes any task; one it isn't on gets a note naming who works on it (T-1169).
+                func note(_ reply: JSONObject) -> String { (reply["warnings"] as? [String])?.first ?? "" }
+                let none = agentReply("task edit", ["task": "T-\(mine)", "project": "Registry", "_session": other])
+                check("a session's edit of a task it isn't on goes through, with a note that no session works on it (T-1169)",
+                      model.task(mine)?.project == "Registry" && note(none).hasPrefix("T-\(mine) isn't this session's task, and no session works on it")
+                        && note(none).contains("hq task move T-\(mine) doing takes it") && note(none).contains("hq task undo T-\(mine) --yes")
+                        && model.task(mine)?.sessions.contains(other) == false, note(none))
+                model.link(task: mine, session: session)
+                let worker = model.session(session).map { "“\($0.name)” (\(session.prefix(8))) works on it" } ?? "?"
+                let changes = [
+                    agentReply("task link", ["task": "T-\(mine)", "item": "https://github.com/acme/registry/pull/418", "_session": other]),
+                    agentReply("task unlink", ["task": "T-\(mine)", "item": "https://github.com/acme/registry/pull/418", "_session": other]),
+                    agentReply("task move", ["task": "T-\(mine)", "status": "todo", "_session": other]),
                 ]
-                check("task link, unlink and add --parent refuse a task the session isn't on", refusals.allSatisfy { $0 == "not_mine" }
-                      && model.task(mine)?.links.isEmpty == true && model.taskTree.children(of: mine).count == subtasks, "\(refusals)")
-                let linked = agent("task link", ["task": "T-\(mine)", "item": "https://github.com/acme/registry/pull/418", "not-mine": "true", "_session": other])
-                let added = agent("task add", ["title": "Named by the user", "parent": "T-\(mine)", "not-mine": "true", "_session": other])
-                check("and take --not-mine", code(linked) == nil && model.task(mine)?.links.count == 1 && added["parent"] as? String == "T-\(mine)",
-                      "\(linked) \(added)")
-                if let child = TaskItem.key(added["id"] as? String ?? "") { model.deleteTasks([child]) }
-                agent("task unlink", ["task": "T-\(mine)", "item": "https://github.com/acme/registry/pull/418", "not-mine": "true", "_session": other])
-                agent("task edit", ["task": "T-\(mine)", "project": "Registry", "not-mine": "true", "_session": other])
-                check("--not-mine lets it through, without linking the session", model.task(mine)?.project == "Registry"
-                      && model.task(mine)?.sessions.contains(other) == false)
-                // Changed once, not taken: the note says so and how to take it, as the refusal does (T-992).
-                let take = "`hq task move T-\(mine) doing --not-mine` takes it"
-                let once = agentReply("task edit", ["task": "T-\(mine)", "add-tag": "named", "not-mine": "true", "_session": other])
-                let note = (once["warnings"] as? [String])?.first ?? ""
-                check("a --not-mine change says the session still isn't on the task, and how to take it (T-992)",
-                      note.contains("still isn't on T-\(mine)") && note.contains(take) && (refused["message"] as? String ?? "").contains(take), note)
+                check("task link, unlink and move go through too, each note naming the session on it", changes.allSatisfy { failure($0["result"] as? JSONObject ?? $0) == nil
+                      && note($0).contains(worker) && note($0).contains("tell that session or your leader") } && model.task(mine)?.links.isEmpty == true,
+                      changes.map(note).joined(separator: " · "))
+                let added = agentReply("task add", ["title": "Under theirs", "parent": "T-\(mine)", "_session": other])
+                let child = (added["result"] as? JSONObject)?["id"] as? String ?? ""
+                check("task add --parent under it too, its note with no undo: undo leaves a new task", (added["result"] as? JSONObject)?["parent"] as? String == "T-\(mine)"
+                      && note(added).contains(worker) && !note(added).contains("task undo"), note(added))
+                if let id = TaskItem.key(child) { model.deleteTasks([id]) }
+                let printed = AgentCLI.output(AgentResult(reply: none), reply: none, json: true, quiet: false, running: nil).out
+                check("--json carries the note as notes", (((try? JSONSerialization.jsonObject(with: Data(printed.utf8))) as? JSONObject)?["notes"] as? [String]) == [note(none)], printed)
                 runRows([
-                    CLIRow("starting the task links the session", "task move", ["task": "T-\(mine)", "status": "doing", "not-mine": "true"], as: other,
-                           .done, holds: { model.task(mine)?.sessions.contains(other) == true }),
-                    CLIRow("then it's the session's: no flag needed", "task edit", ["task": "T-\(mine)", "add-tag": "owned"], as: other,
-                           .done, holds: { model.task(mine)?.tags.contains("owned") == true }),
-                    CLIRow("a terminal needs no flag", "task edit", ["task": "T-\(mine)", "add-tag": "terminal"], .done, holds: { model.task(mine)?.tags.contains("terminal") == true }),
+                    CLIRow("--not-mine, retired, is accepted and dropped", parse: "task move", ["T-\(mine)", "doing", "--not-mine"],
+                           .parsed(["task": "T-\(mine)", "status": "doing"])),
+                    CLIRow("starting the task links the session", "task move", ["task": "T-\(mine)", "status": "doing"], as: other,
+                           .reply { _ in true }, holds: { model.task(mine)?.sessions.contains(other) == true }),
+                    CLIRow("a terminal changes any task", "task edit", ["task": "T-\(mine)", "add-tag": "terminal"], .done, holds: { model.task(mine)?.tags.contains("terminal") == true }),
                 ])
+                check("then it's the session's: no note", note(agentReply("task edit", ["task": "T-\(mine)", "add-tag": "owned", "_session": other])).isEmpty
+                      && note(agentReply("task move", ["task": "T-\(mine)", "status": "doing", "_session": other])).isEmpty)
             }
         }
         let sub = agent("task add", ["title": "Part of it", "parent": key])
@@ -100,10 +96,13 @@ extension SelfTest {
         }
         let mine = agent("remind", ["text": "Look at the canary again", "at": "in 3h", "_session": session])
         let mineID = String((mine["id"] as? String ?? "").prefix(8))
+        let users = agent("remind", ["text": "The user's own", "at": "in 4h"])
+        let deleted = agentReply("reminder delete", ["id": String((users["id"] as? String ?? "").prefix(8)), "_session": session])
+        check("a session deletes a reminder it didn't set, with a note that the user set it (T-1169)",
+              !model.notices.contains { $0.text == "The user's own" } && (deleted["warnings"] as? [String])?.first?.hasPrefix("“The user's own” isn't this session's reminder: the user set it") == true,
+              "\(deleted)")
         runRows([
             CLIRow("hq remind refuses a time it can't read", "remind", ["text": "Check", "at": "someday"], .refused(code: "usage")),
-            CLIRow("a session can't delete a reminder it didn't set", "reminder delete", ["id": String((reminded["id"] as? String ?? "").prefix(8))], as: session,
-                   .refused(code: "not_mine")),
             CLIRow("hq reminder done completes a reminder this session set", "reminder done", ["id": mineID], as: session, .reply { $0["read"] != nil }),
             CLIRow("hq reminder delete removes one this session set", "reminder delete", ["id": mineID], as: session, .done,
                    holds: { !model.notices.contains { $0.text == "Look at the canary again" } }),
