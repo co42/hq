@@ -15,7 +15,7 @@ extension SelfTest {
             check("a task added below one with a project takes its project", below?.project == "Registry", "\(String(describing: below?.project))")
             let child = model.addSubtask(to: above.id)
             check("a subtask takes its parent's project", child?.project == "Registry")
-            if let child, let first = model.addTask(after: above.id) {
+            if let child, let first = require("a task added after Above", model.addTask(after: above.id)) {
                 // N on a task open with subtasks: its new first child, with the project too.
                 check("a new first child takes the project in effect", first.project == "Registry" && model.taskTree.parent(of: first.id) == above.id,
                       "\(String(describing: first.project)) under \(String(describing: model.taskTree.parent(of: first.id)))")

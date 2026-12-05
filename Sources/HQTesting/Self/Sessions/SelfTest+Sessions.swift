@@ -160,7 +160,7 @@ extension SelfTest {
               "\(model.remindersShown), \(String(describing: model.reminderShown))")
         model.remindersShown = false
         model.notices.removeAll { $0.id == reminder.id }
-        if let review = model.waitingReviews.first {
+        if let review = require("a review waiting in the seed", model.waitingReviews.first) {
             let events = model.noticeStore.githubEvents
             model.noticeStore.githubEvents = events.filter { !$0.key.hasPrefix("\(review.url)|review|") }.merging(["|review|seeded": .now]) { a, _ in a }
             model.bannerNewReviews()

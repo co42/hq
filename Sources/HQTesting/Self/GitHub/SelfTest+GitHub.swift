@@ -25,7 +25,7 @@ extension SelfTest {
               help == "Checks failed: 3 of 12\nCI · test (ubuntu-latest)\nBenchmarks · bench / chunk-bridge\nVercel · deploy/preview", help)
         // T-945: the chip's, the pill's and the checks glyph's tooltip: the checks, then the review.
         check("a PR's details give its checks, each failing job, then its review", model.prDetails(item) == help + "\nReview required", model.prDetails(item))
-        if let issue = GitHubService.fixture()?.items.first(where: { $0.kind == .issue }) {
+        if let issue = require("an issue in the fixture", GitHubService.fixture()?.items.first(where: { $0.kind == .issue })) {
             check("an issue's details, its state alone", model.prDetails(issue) == model.reviewText(issue), model.prDetails(issue))
         }
         item.headOid = "a-newer-commit"

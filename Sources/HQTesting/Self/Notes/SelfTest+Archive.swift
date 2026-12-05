@@ -64,7 +64,7 @@ extension SelfTest {
         store.release()
         await vaultRead(model)
         check("a vault read leaves archived notes out", model.task(story.id) == nil && model.task(step.id) == nil)
-        if let fresh = model.addTask(status: .todo, title: "After the Archive") {
+        if let fresh = require("a task titled After the Archive", model.addTask(status: .todo, title: "After the Archive")) {
             check("a new task never takes an archived key", fresh.id > step.id, "T-\(fresh.id)")
             model.deleteTasks([fresh.id])
         }

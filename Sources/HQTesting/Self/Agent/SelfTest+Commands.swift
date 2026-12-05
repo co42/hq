@@ -21,7 +21,7 @@ extension SelfTest {
         if let mine = TaskItem.key(now["id"] as? String ?? "") {
             model.setStatus(mine, .done)
             model.setStatus(mine, .todo)
-            if let other = model.sessions.first(where: { $0.id != session })?.id {
+            if let other = require("another session", model.sessions.first(where: { $0.id != session })?.id) {
                 let refused = (agent("task edit", ["task": "T-\(mine)", "project": "Registry", "_session": other])["error"] as? JSONObject) ?? [:]
                 check("a session's edit of a task it isn't on is refused, naming the task", refused["code"] as? String == "not_mine"
                       && (refused["message"] as? String ?? "").contains("Pair on this") && model.task(mine)?.project == nil, "\(refused)")
@@ -86,7 +86,7 @@ extension SelfTest {
         let reminded = agent("remind", ["text": "Check the canary", "at": "in 2h"])
         check("hq remind sets a reminder for later", reminded["state"] as? String == "later" && reminded["due"] != nil, "\(reminded)")
         // T-311: a reminder that links a task marks the task's row until it's done; the one due first wins.
-        if let id = TaskItem.key(key) {
+        if let id = require("the reminder's task", TaskItem.key(key)) {
             let later = model.remind("Look at T-12 later", at: .now.addingTimeInterval(7200), links: [ModalRoute.task(id).selectionKey])
             let due = model.remind("Look at T-12 now", at: .now.addingTimeInterval(-60), links: [ModalRoute.task(id).selectionKey])
             let shown = model.reminder(for: .task(id))
@@ -112,7 +112,7 @@ extension SelfTest {
             CLIRow("hq ls notifications is gone", "ls", ["kind": "notifications"], .refused()),
         ])
         model.flushNoteWrites()
-        if let path = model.task(id)?.path {
+        if let path = require("the task's note", model.task(id)?.path) {
             try? (try? String(contentsOfFile: path, encoding: .utf8))?.replacingOccurrences(of: "status:", with: "type: bug\naliases: [dedup]\nstatus:")
                 .write(toFile: path, atomically: true, encoding: .utf8)
             await vaultRead(model)
@@ -143,7 +143,7 @@ extension SelfTest {
         let commas = agent("ping", ["text": "Second pass ready", "link": "\(key),\(Vault.dayString(.now)) - Push path, second pass"])
         check("hq ping --link takes a file name with a comma in it", (commas["links"] as? [JSONObject])?.count == 2, "\(commas)")
         if let second = model.files.first(where: { $0.title == "Push path, second pass" }) { model.deleteFile(second.id) }
-        if let made = model.files.first(where: { $0.title == "Push path plan" }), let path = made.path {
+        if let made = require("a note titled Push path plan", model.files.first(where: { $0.title == "Push path plan" })), let path = require("its path", made.path) {
             model.setProject(of: .file(made.id), "Registry")
             check("a file's row sets its project", model.file(made.id)?.project == "Registry")
             await undoStep(model)

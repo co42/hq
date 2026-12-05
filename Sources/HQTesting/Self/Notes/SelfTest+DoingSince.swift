@@ -45,7 +45,7 @@ extension SelfTest {
         check("hq task move doing takes the time too", recent(model.task(task.id)?.doing))
 
         // A note set to doing by hand in Obsidian: read as doing, with no date and so no days.
-        if let folder = model.task(task.id)?.path.map({ URL(fileURLWithPath: $0).deletingLastPathComponent() }) {
+        if let folder = require("the task's folder", model.task(task.id)?.path.map({ URL(fileURLWithPath: $0).deletingLastPathComponent() })) {
             let id = model.nextTaskID
             let url = folder.appending(path: "T-\(id).md")
             try? "---\ntitle: Typed by hand\nstatus: doing\norder: 99\n---\n".write(to: url, atomically: true, encoding: .utf8)

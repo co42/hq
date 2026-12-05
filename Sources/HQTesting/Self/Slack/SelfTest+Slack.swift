@@ -63,7 +63,7 @@ extension SelfTest {
         check("New Backlog Task… opens its sheet for a backlog task", model.modal == .newTask(.backlog) && model.title(of: .newTask(.backlog)) == "New Task"
               && ModalRoute.newTask(.backlog).selectionKey == "newTask:backlog")
         model.closeModal()
-        if let made = model.addTask(status: .todo, title: "From the sheet", body: "Why", project: "Registry", links: [URL(string: url)!]) {
+        if let made = require("a task titled From the sheet", model.addTask(status: .todo, title: "From the sheet", body: "Why", project: "Registry", links: [URL(string: url)!])) {
             check("a task added with a project, a description and links keeps them", made.project == "Registry" && made.body == "Why"
                   && made.links == [URL(string: url)!] && model.outputs(ofTask: made.id).contains(route))
             model.deleteTasks([made.id], action: "Delete")

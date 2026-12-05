@@ -70,7 +70,7 @@ extension SelfTest {
               && links.contains { Markdown.noteName($0) == "Retry budget plan" } && String(line.characters) == "Check T-13 and the plan",
               "\(links)")
         let shown = model.modal
-        if let task = model.tasks.first(where: { $0.status.isOpen }), let url = URL(string: "\(Markdown.taskScheme):\(task.id)") {
+        if let task = require("an open task", model.tasks.first(where: { $0.status.isOpen })), let url = URL(string: "\(Markdown.taskScheme):\(task.id)") {
             World.links(url)
             check("a task key's link opens the task in HQ, from any view", model.modal == .task(task.id), String(describing: model.modal))
             model.closeModal()
