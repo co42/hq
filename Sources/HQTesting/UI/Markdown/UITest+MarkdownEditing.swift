@@ -119,8 +119,10 @@ extension UITest {
                         && editor.string.contains("[[\(notes.first ?? "-")]]"), "\(notes.prefix(3))")
             editor.insertText(" T-", replacementRange: editor.selectedRange())
             _ = rows()
+            let asked = editor.completionsAsked
             editor.insertCompletion("T-", forPartialWordRange: editor.rangeForUserCompletion, movement: NSTextMovement.cancel.rawValue, isFinal: true)
             await check("Escape keeps what was typed", editor.string.contains("]] T-"), editor.string)
+            await check("the `T-` Escape puts back opens no list again", editor.completionsAsked == asked, "asked \(editor.completionsAsked - asked)")
             if let target { model.deleteFile(target.id) }
             editor.undoManager?.removeAllActions()
         }
@@ -131,8 +133,11 @@ extension UITest {
             let rect = layout.boundingRect(forGlyphRange: glyphs, in: container)
             let point = editor.convert(NSPoint(x: rect.midX + editor.textContainerOrigin.x, y: rect.midY + editor.textContainerOrigin.y), to: nil)
             if let click = require("a click event on the checkbox", ui.mouseDown(point, clicks: 1)) {
+                let asked = editor.completionsAsked
                 editor.mouseDown(with: click)
                 await check("a click on a checkbox in the editor ticks it", editor.string.contains("- [x] two"), editor.string)
+                await check("a checkbox ticked while the caret ends a `T-` opens no list", editor.completionsAsked == asked,
+                            "asked \(editor.completionsAsked - asked)")
             }
         } else {
             fail("the editor's text layout")
