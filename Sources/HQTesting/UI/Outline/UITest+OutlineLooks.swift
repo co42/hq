@@ -111,20 +111,18 @@ extension UITest {
         model.shownDescriptions = []
         // Its checks step a card through Done and keep reading it: done tasks show.
         model.settings.showDone = true
-        // Run alone, the overview has none of the earlier groups' tasks.
-        if !tops(model).contains(where: { !model.taskTree.children(of: $0).isEmpty }),
-           model.addTask(status: .todo, title: "Looks after") != nil, let parent = model.addTask(status: .todo, title: "Looks parent") {
-            _ = model.addSubtask(to: parent.id, title: "Looks child")
-            await ui.settle(0.5)
-        }
+        // The seed has no tasks: a story with a step, and a task beside it.
+        _ = model.addTask(status: .todo, title: "Looks after")
+        if let parent = require("a story", model.addTask(status: .todo, title: "Looks parent")) { _ = model.addSubtask(to: parent.id, title: "Looks child") }
+        await ui.settle(0.5)
         let top = tops(model)
         guard top.count >= 2, let parent = top.first(where: { !model.taskTree.children(of: $0).isEmpty }),
               let child = model.taskTree.children(of: parent).first else { return fail("tasks with subtasks on the overview") }
         await ui.settle(0.4)
         func height(_ id: Int) -> CGFloat { outline.rect(ofRow: ui.row(id, in: outline)).height }
-        // A task with a link: one of the seed's, else the last top-level task gets a PR for these checks.
+        // A task with a link: the last top-level task gets one of the seed's PRs.
         var lent: (task: Int, route: ModalRoute)?
-        if !top.contains(where: { model.tasksWithOutputs.contains($0) }), let last = top.last, let pr = model.github?.items.first {
+        if let last = top.last, let pr = require("a seed pull request", model.github?.items.first) {
             lent = (last, .github(pr.url))
             model.link(.github(pr.url), to: last)
             await ui.settle(0.5)
