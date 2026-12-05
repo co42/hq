@@ -54,12 +54,12 @@ extension SelfTest {
 
         // Unlinking the artifact takes a web link to the same page too, whichever is left.
         model.changeTask(live.id, "Link") { $0.links = [shared] }
-        agent("task unlink", ["task": live.key, "item": page.absoluteString, "not-mine": "true"])
+        agent("task unlink", ["task": live.key, "item": page.absoluteString])
         check("task unlink of an artifact takes a web link to it too", model.task(live.id)?.links.isEmpty == true
               && model.outputs(ofTask: live.id).isEmpty, "\(model.task(live.id)?.links ?? []) \(model.outputs(ofTask: live.id))")
         model.changeTask(live.id, "Link") { $0.links = [shared] }
         if let index = model.artifacts.firstIndex(where: { $0.id == page }) { model.artifacts[index].tasks.removeAll { $0 == live.id } }
-        agent("task unlink", ["task": live.key, "item": page.absoluteString, "not-mine": "true"])
+        agent("task unlink", ["task": live.key, "item": page.absoluteString])
         check("task unlink of an artifact takes a web link to it when that's all the task has", model.task(live.id)?.links.isEmpty == true,
               "\(model.task(live.id)?.links ?? [])")
         model.artifacts.removeAll { $0.id == page }

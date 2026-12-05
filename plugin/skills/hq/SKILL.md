@@ -22,7 +22,7 @@ Everything goes through `hq`. `hq help <command>` gives its options, an example 
 When the user hands you one ("do T-12 and its subtasks"):
 
 1. Read it: `hq task show T-12 --deep`. The open subtasks are your queue.
-2. Take it: `hq task move T-12 doing --not-mine`. This session is then on it and everything under it. `--not-mine` goes on this first move of a task the user named, and nowhere after; on a tick, an edit or a link it doesn't put the session on the task.
+2. Take it: `hq task move T-12 doing`. This session is then on it and everything under it; a tick, an edit or a link doesn't put it there.
 3. Move each subtask to doing as you start it.
 4. The user edits the task and adds subtasks while you work: `hq task show T-12 --brief` between pieces and before you finish, and take the new ones in.
 
@@ -102,7 +102,7 @@ A cut list ends with a line like `50 of 112: --limit 200`; `--json` has every fi
 ## Rules
 
 - Change tasks only through `hq`; never edit HQ's store or its vault folder.
-- A task this session isn't on is refused (exit code 5): check the key. `--not-mine` only for the task the user named, never a key you guessed (a new task's key is the first word of `task add`'s line).
+- Any task can be changed. One this session isn't on changes all the same, and `hq` adds a note naming who works on it: check the key, then tell that session or your leader, take it (`task move T-12 doing`), or put it back (`hq task undo T-12 --yes`).
 
 ## Sessions you start
 

@@ -59,13 +59,13 @@ extension SelfTest {
               && waits?.message.contains("“Life asking”") == true && waits?.message.contains("waits on the user") == true
               && model.ghosttyLog.count == log && model.session(asking)?.closedAt == nil, waits?.message ?? "-")
         let foreign = failure(close(stranger))
-        check("a session not under the caller is refused, naming it and where it is", foreign?.code == "not_mine"
+        check("a session not under the caller is refused, naming it and where it is", foreign?.code == "not_under"
               && foreign?.message.hasPrefix("“Life stranger” (\(stranger.prefix(8))) isn't under this session: it's at the top level") == true, foreign?.message ?? "-")
         let mine = failure(close(lead))
-        check("so is the caller itself", mine?.code == "not_mine" && mine?.message.contains("it's this session") == true, mine?.message ?? "-")
+        check("so is the caller itself", mine?.code == "not_under" && mine?.message.contains("it's this session") == true, mine?.message ?? "-")
         let upward = failure(close(lead, from: helper))
         let sideways = failure(close(asking, from: worker))
-        check("and the session above the caller, or beside it", upward?.code == "not_mine" && sideways?.code == "not_mine"
+        check("and the session above the caller, or beside it", upward?.code == "not_under" && sideways?.code == "not_under"
               && sideways?.message.contains("it's under “Life lead”") == true, "\(String(describing: upward)) \(String(describing: sideways))")
         check("without a calling session it's refused: it acts on that session's team", failure(close(asking, from: nil))?.code == "usage")
         let twice = failure(close(worker))
@@ -109,7 +109,7 @@ extension SelfTest {
             item.closedAt = .now
             item.status = SessionStatus(state: .ended, since: .now)
         }
-        check("resuming one not under the caller is refused, naming it", failure(resume(stranger))?.code == "not_mine")
+        check("resuming one not under the caller is refused, naming it", failure(resume(stranger))?.code == "not_under")
         check("and without a calling session", failure(resume(helper, from: nil))?.code == "usage")
         check("and nothing opened for any of them", model.ghosttyLog.count == log && model.session(stranger)?.closedAt != nil)
 
@@ -138,7 +138,7 @@ extension SelfTest {
         let asks = failure(agent("session clear", ["session": String(asking.prefix(8)), "_session": lead]))
         check("one that waits on the user is refused, saying why", asks?.code == "invalid" && asks?.message.contains("At its prompt only") == true, asks?.message ?? "-")
         check("as is one not under the caller, and nothing was typed",
-              failure(agent("session clear", ["session": String(stranger.prefix(8)), "_session": lead]))?.code == "not_mine" && model.ghosttyLog.count == log)
+              failure(agent("session clear", ["session": String(stranger.prefix(8)), "_session": lead]))?.code == "not_under" && model.ghosttyLog.count == log)
 
         model.sessions.removeAll { [lead, worker, helper, asking, stranger, ghost, idle].contains($0.id) }
     }
