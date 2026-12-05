@@ -17,6 +17,15 @@ extension SelfTest {
         let sizes = groups.map { start in results[start...].prefix { $0.kind == results[start].kind }.count }
         check("then each kind's three at most, the Archive's row last", sizes.allSatisfy { $0 <= QuickOpen.perKind }
               && results.last?.route == .archive, "\(sizes)")
+        // ⌘Return on Search the Archive opens it with the query, as Return does, and the hint names no other action (T-1069).
+        if let archive = require("the Archive's row", results.last) {
+            QuickOpen.openOutside(archive, model: model)
+            check("⌘Return on Search the Archive opens the Archive with the query, the hint saying only Return",
+                  model.modal == .archive && model.archiveQuery == "retry" && QuickOpen.actionTitle(archive, model: model) == nil,
+                  "\(String(describing: model.modal)) “\(model.archiveQuery)”")
+            model.closeModal()
+            model.archiveQuery = ""
+        }
 
         // Closed sessions: found, in their own group, Resume on ⌘Return.
         let cdn = QuickOpen.results(model, query: "cdn")
