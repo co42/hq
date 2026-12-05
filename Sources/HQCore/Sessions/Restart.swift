@@ -8,14 +8,14 @@ extension AppModel {
     /// Off the main thread: the installed Claude Code, the one each running session runs, and its own model and effort.
     /// Says once per version when sessions run an older one.
     func checkClaudeVersions() {
-        claudeCheckedAt = .now
+        runtime.claudeCheckedAt = .now
         readClaudeDefaults()
         let pids = sessions.filter(\.isRunning).compactMap { item in item.pid.map { (item.id, $0) } }
         world.claude.versions(pids) { [weak self] installed, running in self?.applyClaudeVersions(installed: installed, running: running) }
     }
 
     func applyClaudeVersions(installed: String?, running: [String: String]) {
-        if installedClaude != installed { installedClaude = installed }
+        if runtime.installedClaude != installed { runtime.installedClaude = installed }
         for (id, version) in running {
             guard var item = session(id), item.claudeVersion != version else { continue }
             item.claudeVersion = version
@@ -31,7 +31,7 @@ extension AppModel {
 
     /// Running sessions on an older Claude Code than the installed one.
     var outdatedSessions: [SessionItem] {
-        guard let installedClaude else { return [] }
+        guard let installedClaude = runtime.installedClaude else { return [] }
         return gridSessions.filter { $0.isRunning && !$0.restarting && $0.claudeVersion.map { ClaudeVersion.isOlder($0, than: installedClaude) } == true }
     }
 
@@ -42,7 +42,7 @@ extension AppModel {
     func promptBlocked(_ item: SessionItem) -> String? {
         if canChangeRun(item) { return nil }
         if !item.isRunning { return "It isn't running: Resume starts it again" }
-        if item.tty == nil || !item.inGhostty || backgroundHandles[item.id] != nil { return "It doesn't run in a Ghostty terminal HQ can type into" }
+        if item.tty == nil || !item.inGhostty || runtime.backgroundHandles[item.id] != nil { return "It doesn't run in a Ghostty terminal HQ can type into" }
         return "At its prompt only: it's \(item.stateWords.lowercased()) now"
     }
 
@@ -55,15 +55,15 @@ extension AppModel {
 
     private func typeRestart(_ id: String, force: Bool) {
         guard var item = session(id), canChangeRun(item), let pid = item.pid, let tty = item.tty else { return }
-        sessionRestarts[pid] = (id, tty)
+        runtime.sessionRestarts[pid] = (id, tty)
         item.restarting = true
         put(item)
-        AppLog.write("\(id.prefix(8)) \(item.name): restarting on \(tty), Claude Code \(item.claudeVersion ?? "?") to \(installedClaude ?? "?")", to: "sessions.log")
+        AppLog.write("\(id.prefix(8)) \(item.name): restarting on \(tty), Claude Code \(item.claudeVersion ?? "?") to \(runtime.installedClaude ?? "?")", to: "sessions.log")
         // A /exit that didn't take: the session runs on as it was.
         Task { [weak self] in
             try? await Task.sleep(for: Self.exitWait)
-            guard let self, self.sessionRestarts[pid]?.id == id else { return }
-            self.sessionRestarts[pid] = nil
+            guard let self, self.runtime.sessionRestarts[pid]?.id == id else { return }
+            self.runtime.sessionRestarts[pid] = nil
             if var back = self.session(id) { back.restarting = false; self.put(back) }
         }
         perform(.restart(tty: tty), of: item) { [weak self] outcome in
@@ -97,15 +97,15 @@ extension AppModel {
             return nil
         }
         if let blocked = promptBlocked(item) {
-            guard item.inGhostty, item.tty != nil, backgroundHandles[id] == nil else { return blocked }
-            queuedRenames[id] = name
+            guard item.inGhostty, item.tty != nil, runtime.backgroundHandles[id] == nil else { return blocked }
+            runtime.queuedRenames[id] = name
             var named = item
             named.customName = name
             put(named)
             AppLog.write("\(id.prefix(8)) \(item.name): renaming to \(name) at its next prompt", to: "sessions.log")
             return nil
         }
-        queuedRenames[id] = nil
+        runtime.queuedRenames[id] = nil
         guard item.tty != nil, name != item.name else { return nil }
         whenTheirs(item) { [weak self] in self?.typeRename(id, to: name) }
         return nil
@@ -113,10 +113,10 @@ extension AppModel {
 
     /// A queued name typed once its session is at its prompt; dropped once it ends.
     func typeQueuedRename(_ item: SessionItem) {
-        guard let name = queuedRenames[item.id] else { return }
-        if !item.isRunning { queuedRenames[item.id] = nil }
+        guard let name = runtime.queuedRenames[item.id] else { return }
+        if !item.isRunning { runtime.queuedRenames[item.id] = nil }
         guard canChangeRun(item) else { return }
-        queuedRenames[item.id] = nil
+        runtime.queuedRenames[item.id] = nil
         whenTheirs(item) { [weak self] in self?.typeRename(item.id, to: name) }
     }
 
@@ -150,7 +150,7 @@ extension AppModel {
     /// session at its prompt, their background tasks stopped.
     func restartIdleSessions() {
         let idle = restartableIdle
-        guard !idle.isEmpty, let installedClaude else { return }
+        guard !idle.isEmpty, let installedClaude = runtime.installedClaude else { return }
         let busy = outdatedSessions.count - idle.count
         let tasks = backgroundSentence(idle, "restarting")
         let question = Question(

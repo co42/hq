@@ -7,28 +7,25 @@ extension AppModel {
 
     /// Ends a session when its Claude exits, even without a SessionEnd.
     func watch(_ pid: Int32) {
-        guard exitWatchers[pid] == nil else { return }
+        guard runtime.exitWatchers[pid] == nil else { return }
         let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
         source.setEventHandler { @Sendable [weak self] in
             MainActor.assumeIsolated { self?.processExited(pid) }
         }
         source.resume()
-        exitWatchers[pid] = source
+        runtime.exitWatchers[pid] = source
         if !ClaudeProcess.isRunningClaude(pid) { processExited(pid) }
     }
 
     func processExited(_ pid: Int32) {
-        exitWatchers.removeValue(forKey: pid)?.cancel()
-        let closing = closingTerminals.removeValue(forKey: pid)
+        runtime.exitWatchers.removeValue(forKey: pid)?.cancel()
+        let closing = runtime.closingTerminals.removeValue(forKey: pid)
         if let closing { closeTerminal(closing) }
         // Restart Session: the card keeps its place, its terminal gets `claude --resume` (T-454).
-        let restart = sessionRestarts.removeValue(forKey: pid)
+        let restart = runtime.sessionRestarts.removeValue(forKey: pid)
         let now = Date.now
         for var item in sessions where item.pid == pid {
-            titleWatchers.removeValue(forKey: item.id)?.cancel()
-            backgroundHandles.removeValue(forKey: item.id)
-            backgroundTasks.removeValue(forKey: item.id)
-            keptRunning.remove(item.id)
+            runtime.ended(item.id)
             if let path = item.transcriptPath { SessionFiles.endBackgroundTasks(path) }
             item.live.end(now)
             item.pid = nil
@@ -51,10 +48,10 @@ extension AppModel {
     /// A /rename writes only the transcript: while the session runs, HQ reads its title a moment after the file changes.
     func watchTitle(of item: SessionItem) {
         guard item.isRunning, let path = item.transcriptPath else {
-            titleWatchers.removeValue(forKey: item.id)?.cancel()
+            runtime.titleWatchers.removeValue(forKey: item.id)?.cancel()
             return
         }
-        guard titleWatchers[item.id] == nil else { return }
+        guard runtime.titleWatchers[item.id] == nil else { return }
         let descriptor = Darwin.open(path, O_EVTONLY)
         guard descriptor >= 0 else { return }
         let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .extend], queue: .main)
@@ -64,7 +61,7 @@ extension AppModel {
         }
         source.setCancelHandler { Darwin.close(descriptor) }
         source.resume()
-        titleWatchers[id] = source
+        runtime.titleWatchers[id] = source
     }
 
     /// Claude's title, and a /rename: a new /rename names the session, over a name HQ gave it or the user's earlier one.
@@ -93,7 +90,7 @@ extension AppModel {
             await MainActor.run { [weak self] in
                 guard let self else { return }
                 for (id, renamed, usage, running) in found {
-                    backgroundTasks[id] = running
+                    runtime.backgroundTasks[id] = running
                     guard var item = self.session(id) else { continue }
                     let named = renamed.map { Self.applyTitles(.init(renamed: $0), to: &item) } ?? false
                     if Self.applyUsage(usage, to: &item) || named { self.put(item) }
@@ -123,12 +120,12 @@ extension AppModel {
 
     /// At most one read every `transcriptReadGap` while Claude writes.
     private func transcriptChanged(_ id: String) {
-        guard titleReads.insert(id).inserted else { return }
+        guard runtime.titleReads.insert(id).inserted else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.transcriptReadGap) { [weak self] in
             guard let self else { return }
-            titleReads.remove(id)
+            runtime.titleReads.remove(id)
             guard let item = session(id), item.isRunning, let path = item.transcriptPath else {
-                titleWatchers.removeValue(forKey: id)?.cancel()
+                runtime.titleWatchers.removeValue(forKey: id)?.cancel()
                 return
             }
             // Esc or Ctrl+C in the terminal: no Stop comes, the transcript says so.
@@ -148,7 +145,7 @@ extension AppModel {
         }
         // Open on the grid when HQ quit, its Claude gone now: Closed Sessions offers to reopen them (T-505).
         var gone: [SessionItem.ID] = []
-        openAtLaunch = (Set(sessions.filter { $0.isRunning && $0.closedAt == nil }.map(\.id)), .now.addingTimeInterval(Self.launchSettle))
+        runtime.openAtLaunch = (Set(sessions.filter { $0.isRunning && $0.closedAt == nil }.map(\.id)), .now.addingTimeInterval(Self.launchSettle))
         for var item in sessions where item.isRunning {
             if let pid = item.pid, ClaudeProcess.isRunningClaude(pid) {
                 watch(pid)

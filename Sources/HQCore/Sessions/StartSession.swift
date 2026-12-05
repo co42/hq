@@ -148,7 +148,7 @@ extension AppModel {
     /// `typing`: what started it, typed once more at the deadline when no Claude runs there (a loaded machine can lose it).
     func awaitStart(_ id: SessionItem.ID, tty: String?, typing: String? = nil, prompt: String = "") {
         guard var item = session(id) else { return }
-        startWatches[id] = StartWatch(tty: tty, typing: typing)
+        runtime.startWatches[id] = StartWatch(tty: tty, typing: typing)
         let since = Date.now
         item.awaitingStart = since
         item.tty = tty
@@ -161,7 +161,7 @@ extension AppModel {
     }
 
     private func judgeStart(_ id: SessionItem.ID, since: Date) async {
-        guard session(id)?.awaitingStart == since, let watch = startWatches[id] else { return }
+        guard session(id)?.awaitingStart == since, let watch = runtime.startWatches[id] else { return }
         let tty = watch.tty ?? ""
         let runs = await world.claude.runsOn(tty)
         guard var item = session(id), item.awaitingStart == since else { return }
@@ -175,7 +175,7 @@ extension AppModel {
                 return awaitStart(id, tty: tty)
             }
         }
-        startWatches[id] = nil
+        runtime.startWatches[id] = nil
         let trouble: StartTrouble = runs ? .notReporting : .didntStart
         item.awaitingStart = nil
         item.startTrouble = trouble
@@ -202,7 +202,7 @@ extension AppModel {
         AppLog.write("\(item.id.prefix(8)) \(item.name): Claude reported\(after)", to: "sessions.log")
         item.awaitingStart = nil
         item.startTrouble = nil
-        startWatches[item.id] = nil
+        runtime.startWatches[item.id] = nil
     }
 
     /// Start Again on a session that didn't start: a fresh tab as it was asked for, its card replaced; a resume, resumed again.

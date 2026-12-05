@@ -426,7 +426,7 @@ extension SelfTest {
                 && (asking["note"] as? String)?.hasPrefix("Renamed in HQ: /rename waits for its next prompt") == true, "\(asking)")
         hook("Stop", lead)
         check("and /rename is typed when it reaches its prompt", model.ghosttyLog.count == log + 1
-              && model.ghosttyLog.last == "clear the input, then type /rename CLI lead asks in /dev/ttys077" && model.queuedRenames[lead] == nil,
+              && model.ghosttyLog.last == "clear the input, then type /rename CLI lead asks in /dev/ttys077" && model.runtime.queuedRenames[lead] == nil,
               model.ghosttyLog.last ?? "-")
         model.edit(session: lead) { _ = AppModel.applyTitles(.init(renamed: "CLI lead asks"), to: &$0) }
         log = model.ghosttyLog.count

@@ -28,7 +28,7 @@ extension AppModel {
         if let known, event.isStale(for: known.status) { return receiveStale(event, into: known) }
         let replaced = known == nil ? continued(by: event) : nil
         var item = known ?? newItem(for: event, replacing: replaced, now: now)
-        if let held = heldTools[item.id] { item.heldTool = held }
+        if let held = runtime.heldTools[item.id] { item.heldTool = held }
         let waited = item.status.needsYou
         item.live.apply(event, now: now)
         if let cwd = event.cwd, !cwd.isEmpty, cwd != item.cwd { item.cwd = cwd }
@@ -43,7 +43,7 @@ extension AppModel {
         readSessionFiles(item.id, git: git, transcript: [.userPromptSubmit, .stop].contains(event.name) ? item.transcriptPath : nil)
         startReported(&item)
         if let pid = event.pid, let holder = pidHolder(pid, besides: item.id, continuing: replaced) {
-            if pidClashes.insert(item.id).inserted {
+            if runtime.pidClashes.insert(item.id).inserted {
                 AppLog.write("\(item.id.prefix(8)) \(item.name): its event names pid \(pid), which \(holder.id.prefix(8)) \(holder.name) runs: it takes neither that pid nor its terminal", to: "sessions.log")
             }
         } else {
@@ -73,11 +73,11 @@ extension AppModel {
             same.status.lastActivity = stored.status.lastActivity
             if stored.status.state == .working, item.status.state == .working { same.heldTool = stored.heldTool }
             if same == stored {
-                activity[item.id] = now
-                heldTools[item.id] = item.heldTool == stored.heldTool ? nil : item.heldTool
+                runtime.activity[item.id] = now
+                runtime.heldTools[item.id] = item.heldTool == stored.heldTool ? nil : item.heldTool
             } else {
-                activity[item.id] = nil
-                heldTools[item.id] = nil
+                runtime.activity[item.id] = nil
+                runtime.heldTools[item.id] = nil
                 put(item)
             }
         } else {
@@ -87,7 +87,7 @@ extension AppModel {
         if !prompts.isEmpty { endPrompts(after: event, of: item) }
         if !answerNotes.isEmpty { clearAnswerNote(after: event) }
         if unheld[item.id] != nil, !item.status.needsYou { unheld[item.id] = nil }
-        if queuedRenames[item.id] != nil, let stored = session(item.id) { typeQueuedRename(stored) }
+        if runtime.queuedRenames[item.id] != nil, let stored = session(item.id) { typeQueuedRename(stored) }
         if item.status.state == .ended, forgetIfEmpty(item.id) { return }
         watchTitle(of: item)
         TurnWatch.update(self)

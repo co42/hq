@@ -7,7 +7,7 @@ extension AppModel {
     /// Model › and Effort › reach a session that runs in a Ghostty terminal and waits for its next message: never one at
     /// work or asking something, where the keys would land in its queue or answer it (T-446).
     func canChangeRun(_ item: SessionItem) -> Bool {
-        guard item.isRunning, item.inGhostty, item.tty != nil, backgroundHandles[item.id] == nil else { return false }
+        guard item.isRunning, item.inGhostty, item.tty != nil, runtime.backgroundHandles[item.id] == nil else { return false }
         return item.status.state == .idle || item.status.state == .done || item.status.state == .failed
     }
 

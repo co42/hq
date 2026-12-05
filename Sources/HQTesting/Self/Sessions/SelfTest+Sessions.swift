@@ -38,7 +38,7 @@ extension SelfTest {
     private static func hold(_ pid: Int32, _ model: AppModel) {
         let source = DispatchSource.makeProcessSource(identifier: getpid(), eventMask: .exit, queue: .main)
         source.resume()
-        model.exitWatchers[pid] = source
+        model.runtime.exitWatchers[pid] = source
     }
 
     private static func watchedStopChecks(_ model: AppModel) async {
@@ -250,19 +250,19 @@ extension SelfTest {
         model.put(item)
         model.closeSession(id)
         check("Close Session types nothing into a permission prompt: it asks the user to answer first",
-              model.ghosttyLog.last == "ask answer first \(id)" && model.closingTerminals[pid] == nil, model.ghosttyLog.last ?? "-")
+              model.ghosttyLog.last == "ask answer first \(id)" && model.runtime.closingTerminals[pid] == nil, model.ghosttyLog.last ?? "-")
         event("PostToolUse", id, #","tool_name":"Bash","tool_input":{"command":"kubectl rollout restart deploy/api"}"#)
         let wait = AppModel.exitWait
         AppModel.exitWait = .milliseconds(200)
         model.closeSession(id)
         check("Close Session on a working session stops its turn with Escape before /exit",
-              model.ghosttyLog.last == "escape, then clear the input, then type /exit in \(tty)" && model.closingTerminals[pid] == tty, model.ghosttyLog.last ?? "-")
+              model.ghosttyLog.last == "escape, then clear the input, then type /exit in \(tty)" && model.runtime.closingTerminals[pid] == tty, model.ghosttyLog.last ?? "-")
         // Text the user left in Claude's input would turn /exit into a message: Control-C empties it first (T-443).
         let script = Ghostty.typeScript("/exit", tty: tty, interrupting: true, clearing: true)
         let keys = ["send key \"escape\"", "send key \"c\" modifiers \"control\"", "input text \"/exit\"", "send key \"enter\""].map { script.range(of: $0)?.lowerBound }
         check("Close Session's keys: Escape while it works, then Control-C to empty Claude's input, then /exit and Return, in that order",
               keys.allSatisfy { $0 != nil } && keys.compactMap(\.self) == keys.compactMap(\.self).sorted(), script)
-        await expect("a /exit that didn't take stops waiting for Claude to quit", model.closingTerminals[pid] == nil)
+        await expect("a /exit that didn't take stops waiting for Claude to quit", model.runtime.closingTerminals[pid] == nil)
         model.processExited(pid)
         check("a /exit that didn't take never closes the terminal later", !model.ghosttyLog.contains("close \(tty)"), "\(model.ghosttyLog.suffix(2))")
         AppModel.exitWait = wait
@@ -295,7 +295,7 @@ extension SelfTest {
         model.rename(session: fake, to: "Not mine")
         check("Close, Restart, Model and Rename on a card whose terminal runs another session type nothing there",
               Array(model.ghosttyLog.dropFirst(log)) == Array(repeating: "not its terminal \(fake) on \(tty)", count: 4)
-              && model.closingTerminals[pid] == nil && model.sessionRestarts[pid] == nil && model.session(fake)?.model == nil,
+              && model.runtime.closingTerminals[pid] == nil && model.runtime.sessionRestarts[pid] == nil && model.session(fake)?.model == nil,
               "\(model.ghosttyLog.dropFirst(log))")
         RecordedWorld.claudeSessions = [:]
         log = model.ghosttyLog.count
@@ -327,8 +327,8 @@ extension SelfTest {
         check("Close on the card whose session its Claude runs types /exit", model.ghosttyLog.last == "clear the input, then type /exit in \(tty)",
               model.ghosttyLog.last ?? "-")
         RecordedWorld.claudeSessions = [:]
-        model.closingTerminals[pid] = nil
-        model.exitWatchers.removeValue(forKey: pid)?.cancel()
+        model.runtime.closingTerminals[pid] = nil
+        model.runtime.exitWatchers.removeValue(forKey: pid)?.cancel()
         model.sessions.removeAll { $0.id == real || $0.id == fake }
     }
 
@@ -486,7 +486,7 @@ extension SelfTest {
         model.unlink(task: 45, session: new)
         if let done { model.unlink(task: done.id, session: old) }
         model.changeTask(45, "Unlink") { $0.links.removeAll { $0.absoluteString == "https://example.com/clear-check" } }
-        model.exitWatchers.removeValue(forKey: pid)?.cancel()
+        model.runtime.exitWatchers.removeValue(forKey: pid)?.cancel()
         model.sessions.removeAll { $0.id == old || $0.id == new }
     }
 }

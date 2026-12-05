@@ -67,7 +67,7 @@ struct ModelChip: View {
 
     var body: some View {
         if session.isRunning, let line = session.modelLine {
-            let help = [session.modelHelp ?? line, session.claudeVersionLine(installed: model?.installedClaude)].compactMap(\.self).joined(separator: "\n")
+            let help = [session.modelHelp ?? line, session.claudeVersionLine(installed: model?.runtime.installedClaude)].compactMap(\.self).joined(separator: "\n")
             Group {
                 if tall {
                     Text(line)

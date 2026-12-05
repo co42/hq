@@ -34,14 +34,14 @@ extension SelfTest {
 
         model.readSessionFiles(worker, transcript: transcript)
         await expect("a session's background tasks are counted from its transcript: launched, not ended", model.runningBackgroundTasks(worker) == 2,
-                     "\(String(describing: model.backgroundTasks[worker]))")
+                     "\(String(describing: model.runtime.backgroundTasks[worker]))")
 
         // Close Session asks first, with the count, and types nothing.
         var log = model.ghosttyLog.count
         model.closeSession(worker)
         check("Close Session on one with background tasks asks first, with their count, and types nothing",
               model.ghosttyLog.count == log + 1 && model.ghosttyLog.last == "ask close anyway \(worker): 2 background tasks"
-              && model.closingTerminals[999_702] == nil, "\(model.ghosttyLog.suffix(2))")
+              && model.runtime.closingTerminals[999_702] == nil, "\(model.ghosttyLog.suffix(2))")
         // Close Anyway: /exit, then "1" answers Claude's question (Exit and stop tasks) while it still runs.
         model.closeSession(worker, force: true)
         check("Close Anyway types /exit", model.ghosttyLog.last == "clear the input, then type /exit in /dev/ttys072", model.ghosttyLog.last ?? "-")
@@ -49,7 +49,7 @@ extension SelfTest {
                      model.ghosttyLog.last ?? "-")
         model.processExited(999_702)
         check("once it quits, its terminal closes and its count goes", model.ghosttyLog.last == "close /dev/ttys072"
-              && model.backgroundTasks[worker] == nil, model.ghosttyLog.last ?? "-")
+              && model.runtime.backgroundTasks[worker] == nil, model.ghosttyLog.last ?? "-")
 
         // The net: no count, and Claude still runs after /exit: it asks about work the transcript didn't show.
         model.closeSession(quiet)
@@ -57,11 +57,11 @@ extension SelfTest {
                      model.ghosttyLog.last == "ask close anyway \(quiet): still running", model.ghosttyLog.last ?? "-")
         model.answerBackgroundQuestion(quiet, stop: false, restart: false)
         check("Cancel presses Esc in its terminal: Stay, and its terminal no longer closes", model.ghosttyLog.last == "press escape in /dev/ttys073"
-              && model.closingTerminals[999_703] == nil, model.ghosttyLog.last ?? "-")
+              && model.runtime.closingTerminals[999_703] == nil, model.ghosttyLog.last ?? "-")
         model.answerBackgroundQuestion(quiet, stop: true, restart: false)
         check("Close Anyway presses 1, and its terminal closes once it quits", model.ghosttyLog.last == "press 1 in /dev/ttys073"
-              && model.closingTerminals[999_703] == "/dev/ttys073", model.ghosttyLog.last ?? "-")
-        model.closingTerminals[999_703] = nil
+              && model.runtime.closingTerminals[999_703] == "/dev/ttys073", model.ghosttyLog.last ?? "-")
+        model.runtime.closingTerminals[999_703] = nil
 
         // Restart Session asks the same.
         let leads = transcript + ".lead"
@@ -71,11 +71,11 @@ extension SelfTest {
         await expect("its lead counts the same transcript's tasks", model.runningBackgroundTasks(lead) == 2)
         model.restartSession(lead)
         check("Restart Session on one with background tasks asks first, and types nothing",
-              model.ghosttyLog.last == "ask restart anyway \(lead): 2 background tasks" && model.sessionRestarts[999_701] == nil, model.ghosttyLog.last ?? "-")
+              model.ghosttyLog.last == "ask restart anyway \(lead): 2 background tasks" && model.runtime.sessionRestarts[999_701] == nil, model.ghosttyLog.last ?? "-")
         model.restartSession(lead, force: true)
         await expect("Restart Anyway types /exit, then 1", model.ghosttyLog.suffix(2) == ["restart: clear the input, then type /exit in /dev/ttys071",
                                                                                        "press 1 in /dev/ttys071"], "\(model.ghosttyLog.suffix(2))")
-        model.sessionRestarts[999_701] = nil
+        model.runtime.sessionRestarts[999_701] = nil
         model.edit(session: lead) { $0.restarting = false }
 
         // hq session close: refused with the count, --force closes it; the net from hq presses Esc and says so.
@@ -85,7 +85,7 @@ extension SelfTest {
             item.closedAt = nil
         }
         model.readSessionFiles(worker, transcript: transcript)
-        await expect("a resumed session reads on from where its Claude quit: what it stopped isn't running", model.backgroundTasks[worker] == 0)
+        await expect("a resumed session reads on from where its Claude quit: what it stopped isn't running", model.runtime.backgroundTasks[worker] == 0)
         try? (launches[0] + "\n").write(toFile: transcript + ".2", atomically: true, encoding: .utf8)
         model.edit(session: worker) { $0.transcriptPath = transcript + ".2" }
         model.readSessionFiles(worker, transcript: transcript + ".2")
@@ -105,8 +105,8 @@ extension SelfTest {
         let waits = agent("session close", ["session": String(quiet.prefix(8)), "_session": lead])
         check("without a count, hq session close types /exit and tells the command to wait for it to quit", waits["quitting"] as? Bool == true)
         await expect("a Claude still running after /exit gets Esc from hq, and the session says it kept running",
-                     model.ghosttyLog.last == "press escape in /dev/ttys073" && model.keptRunning.contains(quiet)
-                     && model.closingTerminals[999_703] == nil, model.ghosttyLog.last ?? "-")
+                     model.ghosttyLog.last == "press escape in /dev/ttys073" && model.runtime.keptRunning.contains(quiet)
+                     && model.runtime.closingTerminals[999_703] == nil, model.ghosttyLog.last ?? "-")
         let shown = agent("session show", ["session": String(quiet.prefix(8))])
         check("session show says so: what the waiting command reads", shown["keptRunning"] as? Bool == true, "\(shown)")
 
@@ -119,9 +119,9 @@ extension SelfTest {
               "\(model.ghosttyLog.suffix(from: log))")
         await expect("and closes them all, answering 1 for each Claude still running",
                      model.ghosttyLog.suffix(from: log).filter { $0.hasPrefix("press 1") }.count == 2, "\(model.ghosttyLog.suffix(from: log))")
-        model.keptRunning.removeAll()
+        model.runtime.keptRunning.removeAll()
         for (id, _, _, pid, _) in people {
-            model.closingTerminals[pid] = nil
+            model.runtime.closingTerminals[pid] = nil
             model.sessions.removeAll { $0.id == id }
         }
         try? FileManager.default.removeItem(atPath: transcript)

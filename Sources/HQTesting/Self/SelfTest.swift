@@ -269,7 +269,7 @@ enum SelfTest {
 
     /// Waits for the reads of sessions' files a hook started off the main thread (T-683).
     static func settleReads(_ model: AppModel) async {
-        for _ in 0..<200 where model.sessionReads > 0 { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<200 where model.runtime.sessionReads > 0 { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
     /// What a check needs: a lookup that found nothing records one FAIL naming it.

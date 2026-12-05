@@ -359,7 +359,7 @@ extension UITest {
                     ui.anchorFrame("closed:\(team.lead.id)") != nil && ui.anchorFrame("resume:\(team.lead.id)") != nil)
         model.closedQuery = "nothing like this"
         await check("a search that finds nothing says so, as the Archive's", ui.anchor("closed-none") != nil)
-        model.exitWatchers.removeValue(forKey: pid)?.cancel()
+        model.runtime.exitWatchers.removeValue(forKey: pid)?.cancel()
         await ui.closeModal()
         await ui.settle(1)
     }

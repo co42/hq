@@ -14,7 +14,7 @@ extension AgentCommands {
                                      + "its prompt: the user answers it or presses Esc in its terminal, then close it")
         }
         let force = try args.bool("force") == true
-        let typesExit = session.isRunning && !model.neverReported(session) && session.tty != nil && model.backgroundHandles[session.id] == nil
+        let typesExit = session.isRunning && !model.neverReported(session) && session.tty != nil && model.runtime.backgroundHandles[session.id] == nil
         if typesExit, let refused = model.terminalRefusal(session, action: "close it") { throw AgentError.invalid(refused) }
         if typesExit, !force, let running = model.runningBackgroundTasks(session.id) {
             throw AgentError.invalid("“\(session.name)” (\(short)) has \(BackgroundTasks.phrase(running)) running: closing it stops "
@@ -25,7 +25,7 @@ extension AgentCommands {
             note = "“\(session.name)” had ended: it's in Closed Sessions now. hq session resume \(short) brings it back"
         } else if model.neverReported(session) {
             note = "“\(session.name)” never started: it's gone, with nothing to resume"
-        } else if model.backgroundHandles[session.id] != nil {
+        } else if model.runtime.backgroundHandles[session.id] != nil {
             note = "Stopping “\(session.name)” with claude stop. Its conversation stays: hq session resume \(short) brings it back"
         } else {
             let working = session.status.state == .working || session.status.state == .compacting

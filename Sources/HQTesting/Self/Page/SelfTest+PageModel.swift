@@ -112,7 +112,7 @@ extension SelfTest {
         // What did not happen holds at once: a moment for it first.
         try? await Task.sleep(for: .milliseconds(200))
         check("a newer Claude Code installed adds no row (T-893)", model.notices.isEmpty || !model.notices.contains { $0.text.hasPrefix("Claude Code 2.1.325") })
-        await expect("the model chip's tooltip says it", model.session(idle)?.claudeVersionLine(installed: model.installedClaude)
+        await expect("the model chip's tooltip says it", model.session(idle)?.claudeVersionLine(installed: model.runtime.installedClaude)
                      == "Claude Code 2.1.300; 2.1.325 is installed: Restart Session picks it up")
         let idleItem = menu(idle)?.items.first { $0.title == "Restart Session" }, busyItem = menu(busy)?.items.first { $0.title == "Restart Session" }
         check("Restart Session is on at its prompt, off while it works, saying why", idleItem?.isEnabled == true && busyItem?.isEnabled == false
@@ -310,7 +310,7 @@ extension SelfTest {
         }
         defer {
             DropMenu.pick = picked
-            model.exitWatchers.removeValue(forKey: pid)?.cancel()
+            model.runtime.exitWatchers.removeValue(forKey: pid)?.cancel()
             model.sessions = sessions
             model.selectedSession = nil
             model.selectSection(nil)

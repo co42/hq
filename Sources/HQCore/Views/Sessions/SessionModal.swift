@@ -70,7 +70,7 @@ struct SessionModal: View {
                 // A prompt HQ holds always shows: the line of the one answered before never hides it.
                 if model.prompt(of: id) == nil, let note = model.answerNotes[id] { answerNoteBox(note) } else if session.status.needsYou { needsYouBox(session) }
                 if let ping = session.ping { pingBox(session, ping) }
-                if session.isRunning, model.backgroundHandles[id] != nil {
+                if session.isRunning, model.runtime.backgroundHandles[id] != nil {
                     Text("Running in the background (claude --bg), in no terminal of its own: Focus brings forward a Ghostty tab that shows it, when one does. Close Session stops it.")
                         .kitType(.callout).foregroundStyle(.secondary)
                 } else if session.isRunning, let tty = session.tty, !session.inGhostty {

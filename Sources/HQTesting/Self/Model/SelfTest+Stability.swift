@@ -67,15 +67,15 @@ extension SelfTest {
             model.sessions = sessions
         }
         states(.idle, .done)
-        let idle = model.workActivity == nil
+        let idle = model.runtime.workActivity == nil
         states(.working)
-        let working = model.workActivity
+        let working = model.runtime.workActivity
         states(.working, .compacting)
-        let both = model.workActivity
+        let both = model.runtime.workActivity
         states(.compacting)
-        let compacting = model.workActivity != nil
+        let compacting = model.runtime.workActivity != nil
         states(.waiting(.question), .ended)
-        let waiting = model.workActivity == nil
+        let waiting = model.runtime.workActivity == nil
         model.sessions = before
         check("a working or compacting session holds off App Nap, one activity however many work; idle, done, waiting or ended lets go",
               idle && working != nil && both === working && compacting && waiting,
@@ -347,11 +347,11 @@ extension SelfTest {
         let id = "57ab0000-0000-4000-8000-0000000000c2", pid: Int32 = 999_972
         let source = DispatchSource.makeProcessSource(identifier: getpid(), eventMask: .exit, queue: .main)
         source.resume()
-        model.exitWatchers[pid] = source
+        model.runtime.exitWatchers[pid] = source
         defer {
             model.sessions.removeAll { $0.id == id }
             source.cancel()
-            model.exitWatchers[pid] = nil
+            model.runtime.exitWatchers[pid] = nil
             try? FileManager.default.removeItem(at: TurnWatch.directory.appending(path: "\(pid).json"))
         }
         func state() -> SessionState? { model.session(id)?.status.state }
@@ -379,11 +379,11 @@ extension SelfTest {
         let id = "57ab0000-0000-4000-8000-0000000000c1", pid: Int32 = 999_971
         let source = DispatchSource.makeProcessSource(identifier: getpid(), eventMask: .exit, queue: .main)
         source.resume()
-        model.exitWatchers[pid] = source
+        model.runtime.exitWatchers[pid] = source
         defer {
             model.sessions.removeAll { $0.id == id }
             source.cancel()
-            model.exitWatchers[pid] = nil
+            model.runtime.exitWatchers[pid] = nil
             try? FileManager.default.removeItem(at: TurnWatch.directory.appending(path: "\(pid).json"))
         }
         turnEvent("SessionStart", id, pid: pid, #","source":"startup""#)

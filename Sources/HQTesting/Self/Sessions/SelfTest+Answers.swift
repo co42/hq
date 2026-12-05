@@ -210,8 +210,8 @@ extension SelfTest {
 
         hook("PreToolUse", #","tool_name":"Bash","tool_input":{"command":"echo 2"}"#)
         check("a tool call in a working session is kept aside with its tool: nothing stored, nothing redrawn (T-986)",
-              model.activity[id] != nil && model.heldTools[id]?.input == "echo 2" && model.session(id)?.toolInput != "echo 2",
-              "\(String(describing: model.heldTools[id]))")
+              model.runtime.activity[id] != nil && model.runtime.heldTools[id]?.input == "echo 2" && model.session(id)?.toolInput != "echo 2",
+              "\(String(describing: model.runtime.heldTools[id]))")
         // Only a Notification: the tool and its description come from its PreToolUse.
         hook("PreToolUse", "," + bash)
         hook("Notification", #","notification_type":"permission_prompt","message":"Claude needs your permission to use Bash""#)

@@ -494,7 +494,7 @@ extension Snapshot {
         SeedData.fill(model, now: seeded)
         // Its times read against the seed's clock, however long the pass has run.
         model.tick(seeded)
-        model.installedClaude = nil
+        model.runtime.installedClaude = nil
         if SeedData.large { SeedData.fillLarge(model, now: seeded) }
         for leak in TestReset.leaks(model, mainWindow) { fail("the page before left \(leak)") }
         model.shownDescriptions = [44]
