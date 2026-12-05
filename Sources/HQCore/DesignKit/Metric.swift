@@ -74,6 +74,8 @@ nonisolated enum Metric {
     static var glowRadius: CGFloat { 14 * Zoom.factor }
     /// How far below its card the glow falls while state light is on.
     static var glowFall: CGFloat { 4 * Zoom.factor }
+    /// How far past its edges a card's widest shadow or glow can reach.
+    static var shadowReach: CGFloat { shadowLitRadius * 3 + shadowLitY }
     /// The room over the page's first section, and the sky behind the top of the page.
     static var pageTop: CGFloat { 8 * Zoom.factor }
     static var skyHeight: CGFloat { 420 * Zoom.factor }

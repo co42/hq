@@ -207,6 +207,14 @@ extension Snapshot {
                 await ready()
                 scroll(toTopOf: SessionGrid.GridView.self, below: Metric.skyHeight / 4)
             },
+            // Sessions' header pinned over the seed's biggest team, open: its top goes under the band, as the cards do.
+            Page(name: "cockpit-team-pinned") { model in
+                model.openTeam = seedTeam(model)
+                await ready()
+                scroll(toTopOf: SessionGrid.GridView.self, below: -Metric.card / 2)
+                await ready()
+                if model.openTeam == nil { fail("an open team folds under Sessions' own pinned header") }
+            },
             // Two drags at once, through AppKit's own drop path, to see both: a session over the second card (its ring) and
             // over the top of the open team's third row (the line among its rows).
             Page(name: "cockpit-drop") { model in

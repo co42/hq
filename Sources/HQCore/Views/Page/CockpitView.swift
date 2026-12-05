@@ -77,23 +77,24 @@ private struct PageScroll: View {
         ScrollView {
             PageStack(spacing: PageStack.gap) {
                 let order = model.sectionOrder
-                ForEach(PageStack.drawn, id: \.self) { section in
+                ForEach(PageSection.allCases, id: \.self) { section in
                     let place = (order.firstIndex(of: section) ?? 0) + 1
                     let afterSessions = order.firstIndex(of: section) == order.firstIndex(of: .sessions).map { $0 + 1 }
-                    let followed = section == .sessions && order.last != .sessions
                     pageSection(section, width: column.width)
                         .uiTestAnchor("page-section:\(section.rawValue)")
                         .pinsItsHeader()
                         .modifier(SectionTop(section: section, tops: tops))
                         // The next one's header pinned, the team cards are gone under the toolbar: an open one folds, never over the header.
                         .onGeometryChange(for: Bool.self) { afterSessions && $0.frame(in: .scrollView).minY < -0.5 } action: { if $0 { model.foldTeam() } }
-                        // Drawn last, Sessions hides once the next header pins: its cards never show over that header's band (T-980).
-                        .visualEffect { content, proxy in
-                            content.opacity(followed && proxy.frame(in: .scrollView).maxY + PageStack.gap < -0.5 ? 0 : 1)
-                        }
+                        // Drawn in the page's order: a pinned header's band covers the sections above it.
+                        .zIndex(Double(place))
                         // Last: a modifier after it hides it from the stack.
                         .layoutValue(key: PageStack.Place.self, value: place)
                 }
+            }
+            // Over every section, Sessions' pinned header aside.
+            .overlayPreferenceValue(OpenTeamPlace.self, alignment: .topLeading) { place in
+                if let place { OpenTeamLayer(place: place, end: end) }
             }
             .environment(\.pinLine, PinLine(bar: pinTop, inset: column.inset, width: visible, gap: PageStack.gap, mood: model.skyMood))
             .frame(width: column.width, alignment: .leading)
@@ -101,7 +102,6 @@ private struct PageScroll: View {
             .uiTestAnchors()
             .coordinateSpace(.named(PageEnd.space))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { end.content = $0 }
-            .onPreferenceChange(OpenTeamBottom.self) { end.openBottom = $0 }
             .padding(.leading, column.inset)
             .padding(.top, Metric.pageTop)
             .padding(.bottom, Space.section + end.overflow)
@@ -161,9 +161,8 @@ private struct PageScroll: View {
     }
 }
 
-/// The page's column: its parts top to bottom by their place, at its leading edge, drawn in the order they come, which is
-/// also the AppKit order that takes the clicks (T-929).
-private struct PageStack: Layout {
+/// The page's column: its parts top to bottom by their place, at its leading edge.
+struct PageStack: Layout {
     let spacing: CGFloat
 
     /// The room between two sections.
@@ -173,10 +172,6 @@ private struct PageStack: Layout {
     struct Place: LayoutValueKey {
         static let defaultValue = 0
     }
-
-    /// The sections in the order they're drawn, whatever the user's: Sessions last, so an open team's card floats over the
-    /// sections after it. It never changes: a section moved in a ForEach goes over the others in AppKit.
-    static let drawn = PageSection.allCases.filter { $0 != .sessions } + [.sessions]
 
     /// Each part's size at the width it was measured for, list order: placing reuses what sizing measured.
     struct Cache {
@@ -396,9 +391,12 @@ struct SessionsSection: View {
     let width: CGFloat
     @Environment(AppModel.self) private var model
 
+    /// From its header to its cards.
+    static let headerGap = Space.md
+
     var body: some View {
         let shown = model.filteredGrid
-        VStack(alignment: .leading, spacing: Space.md) {
+        VStack(alignment: .leading, spacing: Self.headerGap) {
             SectionHeader(title: PageSection.sessions.title, count: model.search.isEmpty ? "\(shown.count)" : "\(shown.count) of \(model.shownSessions.count)",
                           open: model.sectionOpen(.sessions), tile: PageSection.sessions.icon, note: shown.isEmpty ? emptyNote : nil) {
                 // Roles first: it's opened the least.
@@ -419,6 +417,7 @@ struct SessionsSection: View {
                 SessionCards(width: width)
             }
         }
+        .transformAnchorPreference(key: OpenTeamPlace.self, value: .bounds) { $0?.section = $1 }
     }
 
     /// No card with nothing in it (T-902): the header's line says why, with a link that helps.
