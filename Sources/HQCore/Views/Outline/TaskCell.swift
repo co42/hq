@@ -186,11 +186,11 @@ final class TaskCell: NSTableCellView {
             filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark)
         }
         filter.contentTintColor = filtered ? Ink.primaryText.ns : Ink.secondaryText.ns
-        filter.layer?.backgroundColor = filtered ? Ink.onFill.ns.cgColor : nil
+        filter.fill = filtered ? Ink.onFill.ns : nil
         filter.toolTip = filtered ? "Showing only its Blocked and doing tasks: click to show all" : "Show only its Blocked and doing tasks"
         note.isHidden = task.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         note.contentTintColor = shownDescription ? Ink.primaryText.ns : Ink.secondaryText.ns
-        note.layer?.backgroundColor = shownDescription ? Ink.onFill.ns.cgColor : nil
+        note.fill = shownDescription ? Ink.onFill.ns : nil
         note.toolTip = shownDescription ? "Hide the description (⇧Return)" : "Show the description (⇧Return)"
         return open
     }
