@@ -357,19 +357,21 @@ extension UITest {
         await ui.settle(0.3)
     }
 
-    /// How many tasks under a task are blocked themselves (2026-12-07, Co): "● 2 blocked" on a header's second line, "⊖ 1" in a
-    /// subtask's column; a click lists them, a pick selects one and opens its parents.
+    /// How many tasks under a task are blocked themselves (2026-12-07, Co): "⊖ 2" on a header's second line or in a subtask's
+    /// column; a click lists them, a pick selects one and opens its parents.
     static func blockedCount(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator,
                              goal: Int, second: Int, part: Int, third: Int) async {
         model.block(part, reason: "Waiting on the vendor")
         await endUndoGroup(model)
         await ui.settle(0.3)
-        func count(_ id: Int) -> (Int, BlockedCountView.Style)? {
+        /// Its count, and whether it sits under the title, on a header's second line.
+        func count(_ id: Int) -> (count: Int, under: Bool)? {
             guard let cell = taskCell(ui, id), !cell.blockedCount.isHidden else { return nil }
-            return (cell.blockedCount.count, cell.blockedCount.style)
+            cell.layoutSubtreeIfNeeded()
+            return (cell.blockedCount.count, cell.blockedCount.frame.minY >= cell.title.frame.maxY - 1)
         }
         await check("the story counts its two blocked tasks on its second line, a subtask its one in its column",
-                    count(goal).map { $0 == (2, .line) } == true && count(second).map { $0 == (1, .column) } == true,
+                    count(goal).map { $0 == (2, true) } == true && count(second).map { $0 == (1, false) } == true,
                     "story \(String(describing: count(goal))), subtask \(String(describing: count(second)))")
         coordinator.toggleFold(second)
         await ui.settle(0.4)

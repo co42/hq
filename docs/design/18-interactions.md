@@ -66,7 +66,7 @@ What each gesture does on each element. Change this table before the code; a new
 | Start a Session's Role, Parent and History | a pop-up: None first, then the roles or the sessions (faces), Role's Edit Roles… last | | | |
 | Link on a task's card | opens it in HQ (several of a kind, or "+N" even for one: a menu to pick one, a pick opens it in HQ) | nothing more | its menu (several, or "+N": the same pick menu) | the tooltip names them |
 | A blocking task's chip on a card | selects that task and brings it into view, its parents unfolded ("+2": a menu of the others) | nothing more | the card's menu | its title in the tooltip |
-| A task's blocked count, "⊖ 2" or "● 2 blocked" (2026-12-07, Co) | a menu, "2 Blocked Under T-16": each task with its reason; a pick selects it and brings it into view, its parents unfolded | nothing more | the card's menu | each one and its reason in the tooltip |
+| A task's blocked count, "⊖ 2" (2026-12-07, Co) | a menu, "2 Blocked Under T-16": each task with its reason; a pick selects it and brings it into view, its parents unfolded | nothing more | the card's menu | each one and its reason in the tooltip |
 | A reminder in the Reminders popover | nothing: no reminder is ever selected; ends another row's edit, saved | edits it in its place | its menu | while editing: Return saves, Escape cancels |
 | Tasks' Backlog and Done toggles | show or hide those tasks, where they sit, at every level | each click toggles at once | | ⌃⌘B for Backlog; View › Show Backlog, Show Done; remembered |
 | Tasks' Archive button | a menu: Show Archive, Archive All Done… | nothing more | | ⇧⌘A, Go › Archive; Quick Open's last row opens it with what was typed |

@@ -28,19 +28,19 @@ extension UITest {
         for url in ["https://example.com/a-first-page", "https://example.com/a-second-page"] { model.link(.web(url), to: line.id) }
         await endUndoGroup(model)
         model.tick(.now)
-        func age(_ id: Int) -> NSTextField? { cell(ui, id)?.age }
-        func shown(_ id: Int) -> String? { age(id).flatMap { $0.isHidden || $0.window == nil ? nil : $0.stringValue } }
+        func age(_ id: Int) -> TimePill? { cell(ui, id)?.age }
+        func shown(_ id: Int) -> String? { age(id).flatMap { $0.isHidden || $0.window == nil ? nil : $0.text } }
         func tip(_ id: Int) -> String { age(id)?.toolTip ?? "no tooltip" }
         let since = "Doing for 3 days, since " + RowDate.day(threeDays, now: .now) + " at "
         for (id, name) in [(story.id, "a story's header"), (line.id, "a one-line card"), (sub.id, "a subtask")] {
             await check("\(name) doing 3 days shows “3d”, its tooltip “Doing for 3 days, since” and when it was made",
                         shown(id) == "3d" && tip(id).hasPrefix(since) && tip(id).hasSuffix("\nCreated today, " + RowDate.day(.now, now: .now)),
                         "\(shown(id) ?? "hidden") / \(tip(id))")
-            await check("\(name): in secondary, in its column at its line's end, left of the chevron and right of the rest", cell(ui, id).map { cell in
+            await check("\(name): on its pill, as wide as every time, left of the chevron, right of the rest, centered on its header or its line", cell(ui, id).map { cell in
                 let end = cell.bounds.width - Metric.cardEndControl - Space.sm
                 let rest = [cell.title, cell.labels, cell.project, cell.prs, cell.links, cell.blockers, cell.blockedCount, cell.progress].filter { !$0.isHidden }
-                let mid = cell.gap + TaskCell.lineTop(cell.stack.size) + Metric.cardLine / 2
-                return cell.age.textColor == Ink.secondaryText.ns && cell.age.frame.maxX <= end + 0.5 && rest.allSatisfy { $0.frame.maxX <= cell.age.frame.minX }
+                let mid = cell.gap + (cell.stack.size == .root ? Metric.rootHeader / 2 : TaskCell.lineTop(.line) + Metric.cardLine / 2)
+                return abs(cell.age.frame.width - TimePill.width) < 0.5 && cell.age.frame.maxX <= end + 0.5 && rest.allSatisfy { $0.frame.maxX <= cell.age.frame.minX }
                     && abs(cell.age.frame.midY - mid) <= 1
             } ?? false, cell(ui, id).map { "\($0.age.frame.integral) in \($0.bounds.integral), title \($0.title.frame.integral), links \($0.links.frame.integral)" } ?? "no card")
         }

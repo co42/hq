@@ -100,14 +100,10 @@ struct StoryProgress: NSViewRepresentable {
 }
 
 extension TaskFlow.Tally {
-    /// "2 of 3 done · 1 doing · 1 blocked": what a story's progress line says.
-    var summary: String {
-        (["\(done) of \(total) done"] + (doing > 0 ? ["\(doing) doing"] : []) + (blocked > 0 ? ["\(blocked) blocked"] : [])).joined(separator: " · ")
-    }
-
-    /// "2 done, 1 doing, 1 blocked, 2 to do · 1 in the backlog": a progress bar's tooltip.
+    /// "86 done, 1 doing, 2 to do · 1 in the backlog": a progress bar's tooltip, the states it has.
     var help: String {
-        "\(done) done, \(doing) doing, \(blocked) blocked, \(ready + waiting) to do" + (later > 0 ? " · \(later) in the backlog" : "")
+        [(done, "done"), (doing, "doing"), (blocked, "blocked"), (rest, "to do")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }
+            .joined(separator: ", ") + (later > 0 ? " · \(later) in the backlog" : "")
     }
 }
 
