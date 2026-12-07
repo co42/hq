@@ -29,22 +29,23 @@ extension OutlineCoordinator {
         return view
     }
 
+    /// A cell the table makes as rows come into view: what it reads, the refresh follows (`Tracked.track`).
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard let kind = snapshot.row(at: row) else { return nil }
         if kind.spans {
             let cell = hostCells[kind] ?? HostCell()
             hostCells[kind] = cell
-            show(kind, in: cell)
+            follow.track { show(kind, in: cell) }
             return cell
         }
         switch (tableColumn?.identifier, kind) {
         case (Self.facesColumn, .task(let id)):
             let cell = tableView.makeView(withIdentifier: FacesCell.id, owner: nil) as? FacesCell ?? FacesCell()
-            dress(cell, id)
+            follow.track { dress(cell, id) }
             return cell
         case (Self.mainColumn, .task(let id)):
             let cell = tableView.makeView(withIdentifier: TaskCell.id, owner: nil) as? TaskCell ?? TaskCell()
-            dress(cell, id)
+            follow.track { dress(cell, id) }
             return cell
         default:
             return nil
