@@ -5,8 +5,9 @@ import SwiftUI
 /// A task's card (2026-11-10). A subtask is one line: the face's slot, the status glyph, key, reminder, title, project and
 /// tags, then at its end, right to left, its chevron, its time in its status, its progress, what's blocked, its PRs, and
 /// the links and buttons that show under the pointer or selected; a Blocked reason under it. A top-level task is a two-line
-/// header (2026-12-07, Co): its title and its end on the first line; on the second, its whole width, its progress, what's
-/// blocked under it, its Blocked reason, project and tags. Its description under it when shown.
+/// header (2026-12-07, Co): its title, PRs and the zone on the first line, its time and chevron centered on both; on the
+/// second, up to its time, its progress, what's blocked under it, its Blocked reason, project and tags. Its description
+/// under it when shown.
 final class TaskCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("task-cell")
 
@@ -30,8 +31,8 @@ final class TaskCell: NSTableCellView {
     let filter = PlateButton()
     private var reminderNotice: Notice?
     let key = KeyField(labelWithString: "")
-    /// Its time in its status, in its column (T-1188).
-    let age = NSTextField(labelWithString: "")
+    /// Its time in its status, on its pill in its column.
+    let age = TimePill()
     /// The tasks it's blocked by, still open, in its blocked column.
     let blockers = BlockersView()
     /// A Blocked task's reason: under a subtask's title, on a header's second line.
@@ -106,9 +107,6 @@ final class TaskCell: NSTableCellView {
         filter.layer?.cornerRadius = Radius.chip
         key.font = KitType.key.nsFont
         key.textColor = Ink.secondaryText.ns
-        age.font = KitType.meta.nsFont
-        age.textColor = Ink.secondaryText.ns
-        age.alignment = .right
         reason.font = KitType.secondary.nsFont
         reason.textColor = Ink.secondaryText.ns
         reason.lineBreakMode = .byTruncatingTail
@@ -141,7 +139,7 @@ final class TaskCell: NSTableCellView {
         reveal()
         // Laid out again only when what the line places changed: most updates change nothing a row shows.
         let placed = Placed(title: task.title, stack: stack, columns: columns, reminder: reminderNotice == nil, expandable: expandable,
-                            filterable: filterable, note: note.isHidden, age: age.stringValue, tally: progress.tally, blocked: blockedCount.count,
+                            filterable: filterable, note: note.isHidden, age: age.text, tally: progress.tally, blocked: blockedCount.count,
                             reason: reason.stringValue, prs: prs.tokens, links: links.tokens, blockers: open, project: project.labels,
                             tags: labels.labels, key: task.key, keyWidth: keyWidth)
         if placed != self.placed {
@@ -179,7 +177,6 @@ final class TaskCell: NSTableCellView {
         let open = flow.openBlockers(id)
         blockers.show(open.compactMap { other in model.task(other).map { (id: other, title: $0.title) } })
         let blocked = flow.blocked(under: id)
-        blockedCount.style = size == .root ? .line : .column
         blockedCount.show(blocked.count, help: blocked.isEmpty ? nil : Self.blockedHelp(blocked, model: model))
         let routes = model.outputs(ofTask: id).filter { $0.taskID == nil }
         prs.show(LinkTokensView.tokens(routes.filter(\.isGitHub), model: model))
@@ -187,7 +184,7 @@ final class TaskCell: NSTableCellView {
         progress.style = size == .root ? .root : .meter
         progress.show(model.taskTree.children(of: id).isEmpty ? TaskFlow.Tally() : flow.tally(of: id))
         let since = TaskAge(task, now: model.ageNow)
-        age.stringValue = since?.short ?? ""
+        age.text = since?.short ?? ""
         age.toolTip = since?.help
         // An image set again measures the button again: only when it changes.
         if foldShown != self.open {
@@ -333,10 +330,10 @@ final class TaskCell: NSTableCellView {
         let size = stack.size
         let top = gap + Self.lineTop(size)
         let start = layoutStart(top, size: size)
-        let right = layoutEnd(top + Metric.cardLine / 2, from: start)
+        let right = layoutEnd(line: top + Metric.cardLine / 2, end: size == .root ? gap + Metric.rootHeader / 2 : top + Metric.cardLine / 2, from: start)
         layoutTitle(top, from: start, to: right, chips: size == .line)
         if size == .root {
-            layoutSecondLine(gap + Self.secondLineTop, from: key.frame.maxX + Space.sm, to: bounds.width)
+            layoutSecondLine(gap + Self.secondLineTop, from: key.frame.maxX + Space.sm, to: age.frame.minX - Space.sm)
         } else {
             progress.isHidden = !columns.meter || !progress.started
             layoutReason(below: top + Metric.cardLine)
@@ -367,24 +364,23 @@ final class TaskCell: NSTableCellView {
         return x
     }
 
-    /// The first line's end, centered on `mid`, right to left, each in its column so siblings line up: the chevron, the time in its
-    /// status, a subtask's progress, what's blocked, then its PRs and the zone's links and buttons, which hide when the
-    /// title would go under its minimum from `x`. Where the end starts.
-    private func layoutEnd(_ mid: CGFloat, from x: CGFloat) -> CGFloat {
+    /// The end, right to left, each in its column so siblings line up: the chevron and the time in its status, centered on
+    /// `end` (a header's middle); a subtask's progress, what's blocked, then its PRs and the zone's links and buttons,
+    /// centered on its first `line`, which hide when the title would go under its minimum from `x`. Where the end starts.
+    private func layoutEnd(line: CGFloat, end: CGFloat, from x: CGFloat) -> CGFloat {
         let side = Metric.cardEndControl
-        func frame(_ width: CGFloat, _ height: CGFloat, right: CGFloat) -> NSRect {
+        func frame(_ width: CGFloat, _ height: CGFloat, right: CGFloat, mid: CGFloat = line) -> NSRect {
             NSRect(x: right - width, y: (mid - height / 2).rounded(), width: width, height: height)
         }
         var right = bounds.width
         fold.isHidden = !expandable
-        fold.frame = frame(side, side, right: right)
+        fold.frame = frame(side, side, right: right, mid: end)
         right -= side + Space.sm
-        let ageHeight = ceil(age.intrinsicContentSize.height)
-        age.frame = frame(Metric.rowDate, ageHeight, right: right)
-        right -= Metric.rowDate + Space.sm
+        age.frame = frame(TimePill.width, ChipStyle.height, right: right, mid: end)
+        right -= TimePill.width + Space.sm
         if stack.size == .line, columns.meter {
-            progress.frame = frame(Metric.meterColumn, Metric.cardLine, right: right)
-            right -= Metric.meterColumn + Space.sm
+            progress.frame = frame(Metric.meterBar, Metric.cardLine, right: right)
+            right -= Metric.meterBar + Space.sm
         }
         // The blocked column: a subtask's count at its right, then the chips of the tasks blocking it.
         let count = stack.size == .line && blockedCount.count > 0 ? blockedCount.naturalWidth : 0

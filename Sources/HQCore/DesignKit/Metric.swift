@@ -183,9 +183,10 @@ nonisolated enum Metric {
     /// A top-level task's progress bar on its second line, and its height.
     static var rootBar: CGFloat { 150 * Zoom.factor }
     static var rootBarHeight: CGFloat { 6 * Zoom.factor }
-    /// A subtask's progress column: its bar, then "3/7".
-    static var meterColumn: CGFloat { 84 * Zoom.factor }
+    /// A subtask's progress column: its bar alone.
     static var meterBar: CGFloat { 52 * Zoom.factor }
+    /// Between two states' parts in a progress bar, the same on every bar.
+    static var progressGap: CGFloat { 3 * Zoom.factor }
     /// A subtask's blocked column: "⊖ 2", or the chip of the task blocking it.
     static var blockedColumn: CGFloat { 44 * Zoom.factor }
     /// A Blocked task's reason, under its title.

@@ -175,6 +175,10 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - How many tasks under a task are blocked themselves, a click lists them (2026-12-07, T-1187, Co)
 - A line's end in columns per level: chevron, time, progress, blocked, then PRs (2026-12-07, Co): ends didn't line up
 - PRs at rest; other links, the description button, a story's filter and an open chevron under the pointer or selected, in kept room (2026-12-07, T-1183, Co): ends were crowded
+- Progress as a part per state, each as wide as its count, one 3 pt gap between two, on every bar (2026-12-07, Co): "a space only between different statuses, always there and the same size"
+- No "1 of 7 done" on a header, no "3/7" after a subtask's bar: the words in the tooltip (2026-12-07, Co): "bar is enough"
+- Doing and blocked counts as a mark and a number, "◐ 7", "⊖ 2", no words (2026-12-07, Co): "● 1 doing" and "● 1 blocked" were noisy
+- A task's time on a quiet pill as its key's, every pill as wide; on a header the time and chevron centered on its 58 pt, its second line up to the time (2026-12-07, Co): the time sat high on a header's first line
 - The chevron shows or hides subtasks; a story's filter button keeps its Blocked and doing tasks, between the description button and the chevron (2026-11-12, T-442, Co): the chevron's three modes didn't work as expected
 - No "N ready" on a story's progress line (2026-11-11): ready is the rest, its accent mark the loudest on every story
 - A block's header on its tray, a tray's padding on both sides, one column per level (2026-11-11, T-422, T-445): sharing the story tray's right edge left no right margin
@@ -526,6 +530,7 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | A task this session isn't on refused (exit code 5) unless `--not-mine`, and a reminder it didn't set the same; the flag is accepted and dropped for one release (v22), then refused as unknown | T-1169 (2026-12-05, Co: 22 refusals in 11 sessions came from Leaders changing their Workers' tasks) | any session changes any task or reminder: one it isn't on runs, with a note naming who works on it and what to do |
 | A task card the same at rest and under the pointer, every link and button shown at rest | T-1183 (2026-12-07, Co) | PRs at rest; files, pages, Slack, the description button, a story's filter and an open chevron under the pointer or selected (§7) |
 | A one-line top-level card (44 pt), a story's one-line header (46 pt open, 74 folded, its progress line under it folded) | T-1184 (2026-12-07, Co) | every top-level task a two-line 58 pt header, its progress on its second line (§7) |
+| Progress in words beside its bar: "1 of 7 done" and "● 3 doing" on a header, "3/7" after a subtask's bar; a segment per task | 2026-12-07, Co ("bar is enough") | a part per state, the doing and blocked counts as a mark and a number, the words in the tooltip (§7) |
 
 **Retired names**: words the docs, the skills and `hq help` no longer use, each with what took its place. `tools/docs-lint.sh` reads this table and fails on any of them outside this file.
 
