@@ -60,7 +60,7 @@ extension OutlineCoordinator {
                 AnyView(LoadingLine(title: title)
                     .uiTestAnchor("tasks-loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .padding(.leading, Metric.cardPadding + TaskCell.titleX))
+                    .padding(.leading, Metric.cardPadding + TaskCell.titleX(.root)))
             }
         case .task: break
         }

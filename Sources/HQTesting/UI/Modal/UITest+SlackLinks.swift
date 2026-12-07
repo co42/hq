@@ -48,7 +48,11 @@ extension UITest {
         await ui.settle(0.5)
         if let added, let cell = ui.taskCell(added.id, make: false), let token = cell.links.windowPoint(of: route) {
             let opened = RecordedWorld.opened.count
+            // Its links show under the pointer.
+            let row = ui.rowView(added.id)
+            if let row { enter(row, true, ui) }
             await ui.click(token)
+            if let row { enter(row, false, ui) }
             await ui.settle(0.4)
             await check("a click on the Slack link opens it in Slack", RecordedWorld.opened.count == opened + 1 && RecordedWorld.opened.last == url
                        && model.modal == nil, "\(RecordedWorld.opened)")
@@ -75,7 +79,7 @@ extension UITest {
                 func shown() -> Bool {
                     guard let outline = ui.outline else { return false }
                     ui.show(row: ui.row(id), in: outline)
-                    return ui.taskCell(id)?.links.tokens.contains { $0.routes.contains(route) } == true
+                    return ui.taskCell(id).map { ($0.prs.tokens + $0.links.tokens).contains { $0.routes.contains(route) } } == true
                 }
                 if expected { await ui.until(2) { shown() } } else { await ui.settle(0.3) }
                 return shown()

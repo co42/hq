@@ -22,11 +22,19 @@ extension UITest {
             return (row, cell, faces)
         }
         guard let quiet = await row(plain.id), let full = await row(noted.id) else { return fail("the rows are on the page") }
-        // A card with a description has its button in the corner (after the fourth preview); the pointer adds nothing: hoverPlates.
-        func buttons(_ cell: TaskCell) -> [NSButton] { cell.subviews.compactMap { $0 as? NSButton }.filter { !$0.isHidden } }
-        await check("a card's only button at rest is its description button, when it has a description",
-              buttons(full.cell).map { $0 === full.cell.note } == [true] && buttons(quiet.cell).isEmpty,
-              (buttons(full.cell) + buttons(quiet.cell)).compactMap(\.toolTip).joined(separator: ", "))
+        // At rest a card shows no button; under the pointer, its description button when it has a description (2026-12-07, Co).
+        func buttons(_ cell: TaskCell) -> [NSButton] {
+            let shown = cell.subviews.compactMap { $0 as? NSButton }.filter { !$0.isHidden && ($0.layer?.opacity ?? 1) > 0 }
+            return shown + (cell.zone.shown ? cell.zone.subviews.compactMap { $0 as? NSButton }.filter { !$0.isHidden } : [])
+        }
+        let atRest = buttons(full.cell) + buttons(quiet.cell)
+        enter(full.row, true, ui)
+        enter(quiet.row, true, ui)
+        let hovered = (buttons(full.cell).map { $0 === full.cell.note }, buttons(quiet.cell).isEmpty)
+        enter(full.row, false, ui)
+        enter(quiet.row, false, ui)
+        await check("at rest a card shows no button; under the pointer, its description button when it has a description",
+              atRest.isEmpty && hovered.0 == [true] && hovered.1, atRest.compactMap(\.toolTip).joined(separator: ", "))
         // One face per row, the same open or folded: the task's own session, never a subtask's (T-346).
         let ranked = model.byImportance(model.gridSessions)
         if let top = ranked.first, let low = ranked.last, top.id != low.id, let sub = model.addSubtask(to: plain.id, title: "Under it") {
@@ -105,7 +113,7 @@ extension UITest {
             ui.window.makeFirstResponder(target.cell.title)
             await ui.settle(0.3)
             if let edited = require("the plain task's row, its title edited", await row(plain.id)) {
-                let room = edited.cell.bounds.width - TaskCell.titleX
+                let room = edited.cell.bounds.width - TaskCell.titleX(edited.cell.stack.size)
                 await check("a title edited straight after another takes the row's width", edited.cell.title.currentEditor() != nil
                       && edited.cell.title.frame.width > room / 2, "\(edited.cell.title.frame.width) of \(room)")
             }
@@ -150,10 +158,9 @@ extension UITest {
         await ui.until(3) { ui.taskCell(plain.id, make: false)?.reminderMark.isHidden == false }
         if let listed = await row(plain.id) {
             let mark = listed.cell.reminderMark
-            // After the key, on the first line: before the title on a card, before the project on a story's header.
+            // After the key, on the first line, before the title.
             let cell = listed.cell
-            let placed = cell.stack.big ? abs(mark.frame.midY - cell.glyph.frame.midY) < 1 && (cell.project.isHidden || cell.project.frame.minX >= mark.frame.maxX)
-                : cell.title.frame.minX >= mark.frame.maxX
+            let placed = abs(mark.frame.midY - cell.glyph.frame.midY) < 1 && cell.title.frame.minX >= mark.frame.maxX
             await check("a reminder that links a task shows after its key, on its first line", !mark.isHidden && mark.frame.minX >= cell.key.frame.maxX && placed
                   && (mark.toolTip ?? "").contains("Look at it again"), "\(mark.isHidden) \(mark.frame) key \(cell.key.frame) title \(cell.title.frame)")
         } else {

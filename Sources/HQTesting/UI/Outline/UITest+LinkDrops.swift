@@ -30,10 +30,14 @@ extension UITest {
         let chip = ModalRoute.file(file.id).chipKey(task: target.id)
         // A right-click on the file's link on the card shows the link's menu.
         func linkPoint() -> NSPoint? { ui.taskCell(target.id, make: false)?.links.windowPoint(of: .file(file.id)) }
-        if let outline = ui.outline {
+        // Under the pointer, where the card's links show.
+        let hovered = ui.outline.flatMap { outline -> OutlineRowView? in
             ui.show(row: ui.row(target.id), in: outline)
-            await ui.settle(0.3)
+            return ui.rowView(target.id, in: outline)
         }
+        if let hovered { enter(hovered, true, ui) }
+        defer { if let hovered { enter(hovered, false, ui) } }
+        await ui.settle(0.3)
         var pressed = "no point"
         let shown = await ui.capturingFaceMenu {
             if let outline = ui.outline, let point = linkPoint() {

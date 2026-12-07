@@ -32,7 +32,7 @@ final class LinkTokensView: TokenStripView {
     /// A PR or an issue each, two of them, then "+3"; then a token per kind.
     static func tokens(_ routes: [ModalRoute], model: AppModel) -> [Token] {
         var tokens: [Token] = []
-        let github = routes.filter { if case .github = $0 { true } else { false } }
+        let github = routes.filter(\.isGitHub)
         for route in github.prefix(2) {
             guard case .github(let url) = route else { continue }
             let item = model.githubItem(url)

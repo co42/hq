@@ -17,9 +17,10 @@ final class FacesCell: NSTableCellView {
     private var task: Int?
     /// The session whose face shows.
     private(set) var shownSession: String?
-    /// Space above the task's card, and from its top to its first line.
+    /// Space above the task's card.
     var gap: CGFloat = 0 { didSet { if gap != oldValue { needsLayout = true } } }
-    var lineTop: CGFloat = 0 { didSet { if lineTop != oldValue { needsLayout = true } } }
+    /// A header's face is larger, beside both its lines; a subtask's on its line.
+    var size = TaskCell.Size.line { didSet { if size != oldValue { needsLayout = true } } }
 
     nonisolated override var isFlipped: Bool { true }
 
@@ -57,8 +58,9 @@ final class FacesCell: NSTableCellView {
 
     override func layout() {
         super.layout()
-        let side = Metric.faceRow
-        face.frame = NSRect(x: 0, y: gap + lineTop + (Metric.cardLine - side) / 2, width: side, height: side)
+        let side = TaskCell.face(size)
+        let top = size == .root ? (Metric.rootHeader - side) / 2 : TaskCell.lineTop(size) + (Metric.cardLine - side) / 2
+        face.frame = NSRect(x: 0, y: gap + top, width: side, height: side)
         noSession.frame = NSRect(x: 0, y: face.frame.minY, width: side, height: side)
         let outset = Metric.plateOutset
         plate.frame = bounds.insetBy(dx: -outset, dy: -outset)

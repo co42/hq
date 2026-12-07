@@ -176,13 +176,18 @@ nonisolated enum Metric {
     static var storyGap: CGFloat { 16 * Zoom.factor }
     /// A story's progress line in its window, under its title.
     static var storyLine: CGFloat { 28 * Zoom.factor }
-    /// A folded story's progress row on its header, as tall as its text (T-962).
-    static var storyProgress: CGFloat { 16 * Zoom.factor }
-    /// A top-level task's progress bar, and its height.
-    static var storyBar: CGFloat { 200 * Zoom.factor }
-    static var storyBarHeight: CGFloat { 6 * Zoom.factor }
-    /// A block's progress bar, on its header's line.
-    static var blockBar: CGFloat { 64 * Zoom.factor }
+    /// A top-level task's header: two lines beside its face, open, folded or blocked alike (2026-12-07, Co).
+    static var rootHeader: CGFloat { 58 * Zoom.factor }
+    /// A top-level task's face, beside both its lines.
+    static var faceRoot: CGFloat { 32 * Zoom.factor }
+    /// A top-level task's progress bar on its second line, and its height.
+    static var rootBar: CGFloat { 150 * Zoom.factor }
+    static var rootBarHeight: CGFloat { 6 * Zoom.factor }
+    /// A subtask's progress column: its bar, then "3/7".
+    static var meterColumn: CGFloat { 84 * Zoom.factor }
+    static var meterBar: CGFloat { 52 * Zoom.factor }
+    /// A subtask's blocked column: "⊖ 2", or the chip of the task blocking it.
+    static var blockedColumn: CGFloat { 44 * Zoom.factor }
     /// A Blocked task's reason, under its title.
     static var reasonLine: CGFloat { 18 * Zoom.factor }
     /// Hover actions in a row: a 22 pt hit area each.

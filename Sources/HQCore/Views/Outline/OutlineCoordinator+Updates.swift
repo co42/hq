@@ -209,10 +209,10 @@ extension OutlineCoordinator {
         cell.show(model: model, id: id, coordinator: self)
     }
 
-    /// A task's face, on its card's first line.
+    /// A task's face: beside a header's two lines, on a subtask's line.
     func dress(_ faces: FacesCell, _ id: Int) {
         faces.gap = gap(of: id)
-        faces.lineTop = TaskCell.lineTop(size(of: id))
+        faces.size = size(of: id)
         faces.show(model: model, id: id)
     }
 

@@ -3,7 +3,7 @@ import HQKit
 import SwiftUI
 
 extension TaskOutlineView {
-    /// The stories' cards and their content, for the layout probe: `story-T-16`, `-folded` while its progress shows (T-962).
+    /// The top-level tasks' headers and their content, for the layout probe: `story-T-16`.
     func probeStories() {
         guard GridProbes.enabled, !probing else { return }
         probing = true
@@ -21,9 +21,9 @@ extension TaskOutlineView {
         }
         var names: Set<String> = []
         for row in 0..<numberOfRows {
-            guard let id = coordinator.task(atRow: row), coordinator.isBig(id),
+            guard let id = coordinator.task(atRow: row), coordinator.size(of: id) == .root,
                   let card = cardFrame(ofRow: row), let content = contentFrame(ofRow: row, layout: false) else { continue }
-            let name = "story-T-\(id)" + (coordinator.showsProgress(id) ? "-folded" : "")
+            let name = "story-T-\(id)"
             let (area, inner) = (top(card), top(content))
             GridProbes.shared.update(.init(kind: .area, name: name, area: name, inset: Metric.cardPadding, x: area.minX, y: area.minY,
                                            width: area.width, height: area.height), owner: probeOwner)

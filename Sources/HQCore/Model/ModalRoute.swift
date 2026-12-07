@@ -33,6 +33,8 @@ enum ModalRoute: Hashable {
 extension ModalRoute {
     /// A web page, named by its address: cut in the middle.
     var isWeb: Bool { if case .web = self { true } else { false } }
+    /// A PR or an issue.
+    var isGitHub: Bool { if case .github = self { true } else { false } }
 }
 
 extension AppModel {

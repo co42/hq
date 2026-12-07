@@ -29,7 +29,10 @@ extension UITest {
               placed(), "\(String(describing: storyCard(goal.id))) \(String(describing: storyCard(first.id))) \(String(describing: storyCard(part.id)))")
         await check("two trays and a raised card per task show behind the rows", outline.cardsView.shapes.filter { $0.kind == .tray }.count >= 2
               && outline.cardsView.shapes.contains { $0.kind == .card && abs($0.rect.minY - (storyCard(first.id)?.minY ?? -1)) < 0.5 })
-        await check("open, the goal's header is one line: its subtasks show its progress (T-962)", ui.taskCell(goal.id)?.story.isHidden == true && ui.taskCell(first.id)?.story.isHidden == true)
+        await check("open, the goal's header shows its progress on its second line, a subtask with subtasks in its column, one without none",
+              taskCell(ui, goal.id).map { !$0.progress.isHidden && $0.progress.style == .root } == true
+              && taskCell(ui, second.id).map { !$0.progress.isHidden && $0.progress.style == .meter } == true
+              && taskCell(ui, first.id)?.progress.isHidden == true)
         // A block in a block: each card and tray sits its tray's padding inside it, on the right as on the left (T-445).
         if let piece = model.addSubtask(to: part.id, title: "A piece of the part") {
             await endUndoGroup(model)
@@ -84,6 +87,7 @@ extension UITest {
         if ui.press(outline, at: ui.taskCell(third.id)?.blockers.windowPoint(of: first.id), on: .blockers) {
             await check("a click on a blocking task's chip selects it", model.selectedTasks == [first.id], "\(model.selectedTasks)")
         }
+        await blockedCount(model, ui, outline, coordinator, goal: goal.id, second: second.id, part: part.id, third: third.id)
         // Keys: B asks for a reason, Return blocks; B again unblocks.
         coordinator.select([first.id])
         await ui.settle(0.2)
@@ -351,5 +355,39 @@ extension UITest {
         model.deleteTasks([goal.id])
         await endUndoGroup(model)
         await ui.settle(0.3)
+    }
+
+    /// How many tasks under a task are blocked themselves (2026-12-07, Co): "● 2 blocked" on a header's second line, "⊖ 1" in a
+    /// subtask's column; a click lists them, a pick selects one and opens its parents.
+    static func blockedCount(_ model: AppModel, _ ui: Driver, _ outline: TaskOutlineView, _ coordinator: OutlineCoordinator,
+                             goal: Int, second: Int, part: Int, third: Int) async {
+        model.block(part, reason: "Waiting on the vendor")
+        await endUndoGroup(model)
+        await ui.settle(0.3)
+        func count(_ id: Int) -> (Int, BlockedCountView.Style)? {
+            guard let cell = taskCell(ui, id), !cell.blockedCount.isHidden else { return nil }
+            return (cell.blockedCount.count, cell.blockedCount.style)
+        }
+        await check("the story counts its two blocked tasks on its second line, a subtask its one in its column",
+                    count(goal).map { $0 == (2, .line) } == true && count(second).map { $0 == (1, .column) } == true,
+                    "story \(String(describing: count(goal))), subtask \(String(describing: count(second)))")
+        coordinator.toggleFold(second)
+        await ui.settle(0.4)
+        let shown = await ui.capturingFaceMenu {
+            guard let view = taskCell(ui, goal)?.blockedCount else { return }
+            ui.press(outline, at: view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil), on: .blocked)
+        }
+        let titles = shown?.menu.items.map(\.title) ?? []
+        await check("a click on it lists them under “2 Blocked Under T-n”, each with its reason", shown?.id == "blocked:\(goal)"
+                    && titles.contains("2 Blocked Under T-\(goal)") && titles.contains { $0.hasPrefix("T-\(part) ") } && titles.contains { $0.hasPrefix("T-\(third) ") },
+                    titles.joined(separator: " | "))
+        if let menu = shown?.menu, let index = menu.items.firstIndex(where: { $0.title.hasPrefix("T-\(part) ") }) {
+            menu.performActionForItem(at: index)
+            await ui.settle(0.4)
+        }
+        await check("a pick selects it and opens its folded parent", model.selectedTasks == [part] && ui.row(part) >= 0,
+                    "selected \(model.selectedTasks), row \(ui.row(part))")
+        model.unblock(part)
+        await endUndoGroup(model)
     }
 }

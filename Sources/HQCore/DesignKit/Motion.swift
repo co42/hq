@@ -9,6 +9,8 @@ enum Motion {
     /// Hover fills and buttons that show on hover: a fade.
     static var hover: Animation? { still ? nil : .easeOut(duration: hoverSeconds) }
     static var hoverSeconds: TimeInterval { still ? 0 : 0.08 }
+    /// A task row's links and buttons fading in under the pointer or selected, in room kept for them (2026-12-07, Co).
+    static var revealSeconds: TimeInterval { still ? 0 : 0.12 }
     /// One sway of a working session's face, left and back, in seconds.
     static let faceSway: TimeInterval = 2
     /// Frames a second of the sway.

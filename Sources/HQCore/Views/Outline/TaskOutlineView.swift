@@ -34,8 +34,10 @@ final class TaskOutlineView: NSTableView {
     func contentFrame(ofRow row: Int, layout: Bool = true) -> NSRect? {
         guard let cell = view(atColumn: 1, row: row, makeIfNecessary: false) as? TaskCell else { return nil }
         if layout { cell.layoutSubtreeIfNeeded() }
-        var frame = cell.subviews.filter { !$0.isHidden && $0 !== cell.plate && $0.frame.width > 0 }
-            .reduce(NSRect.null) { $0.union(convert($1.frame, from: cell)) }
+        // The zone spans the cell: its links and buttons count, their room kept at rest too.
+        let parts = cell.subviews.filter { $0 !== cell.plate && $0 !== cell.zone } + cell.zone.subviews
+        var frame = parts.filter { !$0.isHidden && $0.frame.width > 0 }
+            .reduce(NSRect.null) { $0.union(convert($1.frame, from: $1.superview)) }
         if let faces = view(atColumn: 0, row: row, makeIfNecessary: false) as? FacesCell {
             if layout { faces.layoutSubtreeIfNeeded() }
             frame = frame.union(convert(faces.faceFrame, from: faces))
@@ -48,8 +50,9 @@ final class TaskOutlineView: NSTableView {
     var probed: Set<String> = []
     /// The face, in its slot at the card's left, before the status glyph (2026-11-10).
     func faceFrame(ofRow row: Int) -> NSRect? {
-        guard let card = cardFrame(ofRow: row) else { return nil }
-        return NSRect(x: card.minX + Metric.cardPadding, y: card.minY, width: Metric.faceRow, height: card.height)
+        guard let card = cardFrame(ofRow: row), let coordinator, let id = coordinator.task(atRow: row) else { return nil }
+        let size = coordinator.size(of: id)
+        return NSRect(x: card.minX + Metric.cardPadding, y: card.minY, width: TaskCell.face(size), height: card.height)
     }
 
     /// A task's cells sit in its card: the title's cell over all of it, the face's in its slot at the left.
@@ -145,6 +148,8 @@ final class TaskOutlineView: NSTableView {
             let task = coordinator?.task(atRow: row)
             let card = cardFrame(ofRow: row).map { rowView.convert($0, from: self) }
             if rowView.card != card { rowView.card = card }
+            let radius = task.map { coordinator?.size(of: $0) == .root ? Radius.card : Radius.row } ?? Radius.row
+            if rowView.radius != radius { rowView.radius = radius }
             // The task the keys act on, unselected: the hover fill, no ring (2026-11-20, T-708).
             let focused = task != nil && task == coordinator?.focus && hasKeyboard
             if rowView.focused != focused { rowView.focused = focused }
@@ -217,7 +222,7 @@ final class TaskOutlineView: NSTableView {
                 let head = NSRect(x: tray.minX, y: tray.minY, width: tray.width, height: (last == row ? tray.maxY : card.maxY) - tray.minY)
                 cards.append(CardShape(rect: head.insetBy(dx: 2, dy: 2), radius: (top ? Radius.card : Radius.tray) - 2, kind: .ring, ring: ring, key: "card:\(id)"))
             } else {
-                cards.append(CardShape(rect: card, radius: coordinator.isBig(id) ? Radius.storyCard : Radius.row, kind: flat ? .flat : .card, ring: ring,
+                cards.append(CardShape(rect: card, radius: top ? Radius.card : Radius.row, kind: flat ? .flat : .card, ring: ring,
                                        key: "card:\(id)"))
             }
         }

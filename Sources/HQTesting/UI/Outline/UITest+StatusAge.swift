@@ -36,11 +36,12 @@ extension UITest {
             await check("\(name) doing 3 days shows “3d”, its tooltip “Doing for 3 days, since” and when it was made",
                         shown(id) == "3d" && tip(id).hasPrefix(since) && tip(id).hasSuffix("\nCreated today, " + RowDate.day(.now, now: .now)),
                         "\(shown(id) ?? "hidden") / \(tip(id))")
-            await check("\(name): in secondary, at its first line's end, left of its controls and right of the rest", cell(ui, id).map { cell in
-                let end = cell.bounds.width - 2 * Metric.cardEndControl
-                let rest = [cell.title, cell.labels, cell.project, cell.links, cell.blockers, cell.progress].filter { !$0.isHidden && $0.frame.minY < cell.glyph.frame.maxY }
-                return cell.age.textColor == Ink.secondaryText.ns && cell.age.frame.maxX <= end && rest.allSatisfy { $0.frame.maxX <= cell.age.frame.minX }
-                    && abs(cell.age.frame.midY - cell.glyph.frame.midY) <= 1
+            await check("\(name): in secondary, in its column at its line's end, left of the chevron and right of the rest", cell(ui, id).map { cell in
+                let end = cell.bounds.width - Metric.cardEndControl - Space.sm
+                let rest = [cell.title, cell.labels, cell.project, cell.prs, cell.links, cell.blockers, cell.blockedCount, cell.progress].filter { !$0.isHidden }
+                let mid = cell.gap + (cell.stack.size == .root ? Metric.rootHeader / 2 : TaskCell.lineTop(.line) + Metric.cardLine / 2)
+                return cell.age.textColor == Ink.secondaryText.ns && cell.age.frame.maxX <= end + 0.5 && rest.allSatisfy { $0.frame.maxX <= cell.age.frame.minX }
+                    && abs(cell.age.frame.midY - mid) <= 1
             } ?? false, cell(ui, id).map { "\($0.age.frame.integral) in \($0.bounds.integral), title \($0.title.frame.integral), links \($0.links.frame.integral)" } ?? "no card")
         }
         await check("on its first day, minutes: “59m”, “Doing for 59 minutes, since today at …”", shown(fresh.id) == "59m"
@@ -58,24 +59,21 @@ extension UITest {
         await check("its window shows since when it's in its status", ui.anchorFrame("modal-since") != nil)
         await ui.closeModal()
 
-        // It hides first: as the line narrows, it goes while the links still show whole.
+        // Its own column: as the line narrows, the links hide and it stays.
         if let card = cell(ui, line.id) {
             let full = card.frame.size
-            var hidFirst = false, never = true
-            AppLog.expected.append("T-\(line.id): its links hide")
+            var kept = true, linksHid = false
             var width = full.width
             while width > 200 {
                 card.setFrameSize(NSSize(width: width, height: full.height))
                 card.layoutSubtreeIfNeeded()
-                let linksWhole = !card.links.isHidden && !card.links.compact
-                if !card.age.isHidden, !linksWhole { never = false }
-                if card.age.isHidden, linksWhole { hidFirst = true }
+                if card.age.isHidden { kept = false }
+                if card.links.isHidden { linksHid = true }
                 width -= 10
             }
-            AppLog.expected.removeAll { $0 == "T-\(line.id): its links hide" }
             card.setFrameSize(full)
             card.layoutSubtreeIfNeeded()
-            await check("on a short line it hides before the links shorten or hide", hidFirst && never, "hid first \(hidFirst), never with links cut \(never)")
+            await check("on a short line it keeps its column while the links hide", kept && linksHid, "kept \(kept), links hid \(linksHid)")
         }
 
         // A tick before any task's text changes dresses no row; the one at the change shows it.

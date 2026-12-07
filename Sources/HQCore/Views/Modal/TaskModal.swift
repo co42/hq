@@ -149,7 +149,7 @@ private struct NewSubtaskCard: View {
             KitIcon.addTask.image.foregroundStyle(Ink.accent).frame(width: Metric.glyphSlot)
             NewSubtaskField(id: id, model: model, focus: model.newSubtaskFocus == id, typing: $typing)
         }
-        .padding(.leading, Metric.cardPadding + TaskCell.faceSlot)
+        .padding(.leading, Metric.cardPadding + TaskCell.faceSlot(.line))
         .padding(.trailing, Metric.cardPadding)
         .frame(maxWidth: .infinity, minHeight: Metric.outlineQuick, maxHeight: Metric.outlineQuick, alignment: .leading)
         .background { if typing { shape.fill(Ink.card) } }

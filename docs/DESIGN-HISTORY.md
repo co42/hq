@@ -169,6 +169,11 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Time in status in minutes and hours on its first day, its tooltip since when and when it was made; a row refreshes only when its text changes (2026-12-07, T-1188, Co): nothing showed on a first day
 - Every task has a date for its status: the scan dates an undated one from the edit log, else `created`, the one time ever, then from its note's date alone (2026-12-07, T-1188, Co): "just set a date", 13 of 32 doing tasks had none
 - Progress counts every task under it, never itself, the backlog apart under an active task (2026-12-07, T-1185, Co): it counted leaves
+- Every top-level task a two-line 58 pt header, its face 32 pt beside both lines, story or not, open, folded or blocked (2026-12-07, T-1184, Co): one-line cards, open and folded stories had three heights
+- Progress as segments on every task with subtasks, in a column on a subtask, on a header's second line (2026-12-07, T-1185, Co): a bar and "1/3" showed only on blocks and folded stories
+- How many tasks under a task are blocked themselves, a click lists them (2026-12-07, T-1187, Co)
+- A line's end in columns per level: chevron, time, progress, blocked, then PRs (2026-12-07, Co): ends didn't line up
+- PRs at rest; other links, the description button, a story's filter and an open chevron under the pointer or selected, in kept room (2026-12-07, T-1183, Co): ends were crowded
 - The chevron shows or hides subtasks; a story's filter button keeps its Blocked and doing tasks, between the description button and the chevron (2026-11-12, T-442, Co): the chevron's three modes didn't work as expected
 - No "N ready" on a story's progress line (2026-11-11): ready is the rest, its accent mark the loudest on every story
 - A block's header on its tray, a tray's padding on both sides, one column per level (2026-11-11, T-422, T-445): sharing the story tray's right edge left no right margin
@@ -490,7 +495,7 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | The list's New Task card under its last task (Quick add, the quick-add line: Return kept it for the next, ⌥Return made a backlog task, a Slack link pasted in it became the link) | T-772 (2026-11-24, Co) | a new task goes first: the + in the Tasks header and N open New Task…, which takes `#tags`, a backlog status and a Slack link |
 | A PR or an issue HQ hadn't read from GitHub yet opening in the browser, and a card's "+1" opening its PR straight away | T-888 (2026-12-01, Co) | its window opens in HQ all the same; "+N" always shows its menu (§7) |
 | Related tasks' Blocked by section and its Block… and Blocked By… on the label line, in a task's window; the Blocked line under its labels with Unblock | T-760 (2026-11-24, Co) | what blocks a task is one row under its labels: the reason edited in place, ×, a chip per blocking task, Block… and Blocked By… |
-| A task card's quiet fill under the pointer | T-637 (2026-11-20, Co) | only the control under the pointer lights up, with its plate; a card stays the same (§7) |
+| A task card's quiet fill under the pointer | T-637 (2026-11-20, Co) | only the control under the pointer lights up, with its plate; the card shows its links and buttons, no fill (§7) |
 | The kind tile on the Files and Artifacts cards' rows (teal for a file, indigo for an artifact) | T-907 (2026-12-01, Co) | each card holds one kind: the maker's face, then the title; mixed lists keep the tile (§6) |
 | Glass background: the page and sheets on Liquid Glass over what's behind the window, a switch and a strength in Settings › Appearance (and before it, v16's glass canvas, T-522) | T-642 (2026-11-24, Co) | removed after trying it: the page stays on its gray canvas with the sky |
 | Settings › Projects' section per project with one Folder (Choose…) and a comma-separated GitHub field; "Folder and GitHub…" on a project chip | T-863 (2026-12-01) | a list of projects beside the selected one: several folders and repositories, rename, delete; Edit Project… on the chip |
@@ -518,6 +523,8 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | A selection fading the cards it isn't linked to: the content of every card but the selected task's tree, what blocks it and what it comes after, to 62% | T-1147 (2026-12-04, Co) | nothing fades: the blocked-by chips and the task's window say what a task waits on |
 | The PR window's Link menu: Link to Task ▸, every open task in one unsearchable menu, and Link to Session ▸ | T-1150 (2026-12-04, plan answer 8) | Link… opens the searchable task finder, as in every item window; Link to Session ▸ is in the PR's ⋯ and right-click menu |
 | A task this session isn't on refused (exit code 5) unless `--not-mine`, and a reminder it didn't set the same; the flag is accepted and dropped for one release (v22), then refused as unknown | T-1169 (2026-12-05, Co: 22 refusals in 11 sessions came from Leaders changing their Workers' tasks) | any session changes any task or reminder: one it isn't on runs, with a note naming who works on it and what to do |
+| A task card the same at rest and under the pointer, every link and button shown at rest | T-1183 (2026-12-07, Co) | PRs at rest; files, pages, Slack, the description button, a story's filter and an open chevron under the pointer or selected (§7) |
+| A one-line top-level card (44 pt), a story's one-line header (46 pt open, 74 folded, its progress line under it folded) | T-1184 (2026-12-07, Co) | every top-level task a two-line 58 pt header, its progress on its second line (§7) |
 
 **Retired names**: words the docs, the skills and `hq help` no longer use, each with what took its place. `tools/docs-lint.sh` reads this table and fails on any of them outside this file.
 

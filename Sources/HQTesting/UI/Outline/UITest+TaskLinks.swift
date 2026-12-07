@@ -41,7 +41,7 @@ extension UITest {
         await endUndoGroup(model)
         await ui.settle(0.4)
         func token(_ url: String) -> LinkTokensView.Token? {
-            taskCell(ui, tasks[url] ?? 0)?.links.tokens.first { $0.routes == [.github(url)] }
+            taskCell(ui, tasks[url] ?? 0)?.prs.tokens.first { $0.routes == [.github(url)] }
         }
         await ui.until(3) { urls.allSatisfy { token($0) != nil } }
         func wrong() -> [String] {
@@ -68,9 +68,9 @@ extension UITest {
         for url in [gh + "registry/pull/418", gh + "registry/pull/405", third] { model.link(.github(url), to: task.id) }
         await endUndoGroup(model)
         await ui.settle(0.4)
-        await ui.until { taskCell(ui, task.id)?.links.tokens.contains { $0.text == "+1" } ?? false }
+        await ui.until { taskCell(ui, task.id)?.prs.tokens.contains { $0.text == "+1" } ?? false }
         let shown = await ui.capturingFaceMenu {
-            if let outline = ui.outline { ui.press(outline, at: taskCell(ui, task.id)?.links.windowPoint(of: .github(third)), on: .links) }
+            if let outline = ui.outline { ui.press(outline, at: taskCell(ui, task.id)?.prs.windowPoint(of: .github(third)), on: .links) }
         }
         let items = shown?.menu.items ?? []
         await check("a click on a card's “+1” shows a menu with that PR, not the PR itself (T-888)",
@@ -91,14 +91,17 @@ extension UITest {
         return ui.taskCell(id, in: outline)
     }
 
-    /// The kinds of link a card draws whole, where they can be seen: its tray shown, inside the card, over nothing else.
+    /// The kinds of link a card draws whole, where they can be seen: its PRs, and its other links while its zone shows;
+    /// each strip inside the card, over nothing else.
     static func drawnKinds(_ cell: TaskCell) -> Set<String> {
-        let tray = cell.links
-        guard !tray.isHidden, tray.window != nil, cell.bounds.contains(tray.frame),
-              tray.width(compact: tray.compact) <= tray.bounds.width + 0.5 else { return [] }
-        let others = [cell.title, cell.fold, cell.note, cell.filter, cell.project, cell.labels, cell.blockers, cell.progress] as [NSView]
-        guard !others.contains(where: { !$0.isHidden && $0.frame.intersects(tray.frame) }) else { return [] }
-        return Set(tray.tokens.flatMap(\.routes).map(kind))
+        let others = [cell.title, cell.fold, cell.note, cell.filter, cell.project, cell.labels, cell.blockers, cell.blockedCount, cell.progress, cell.age] as [NSView]
+        func drawn(_ tray: LinkTokensView) -> Set<String> {
+            guard !tray.isHidden, tray.window != nil, cell.bounds.contains(tray.frame),
+                  tray.width(compact: tray.compact) <= tray.bounds.width + 0.5 else { return [] }
+            guard !others.contains(where: { !$0.isHidden && $0.frame.intersects(tray.frame) }) else { return [] }
+            return Set(tray.tokens.flatMap(\.routes).map(kind))
+        }
+        return drawn(cell.prs).union(cell.zone.shown ? drawn(cell.links) : [])
     }
 
     static func kind(_ route: ModalRoute) -> String {
@@ -135,17 +138,18 @@ extension UITest {
         await ui.settle(0.5)
         let every: Set<String> = ["PR", "file", "artifact", "Slack", "web page"]
         for (id, name) in [(parent.id, "a top-level task's card"), (child.id, "a subtask's card")] {
-            await check("at rest, \(name) draws every kind of link", taskCell(ui, id).map { drawnKinds($0) == every } ?? false,
-                  taskCell(ui, id).map { "drew \(drawnKinds($0).sorted()) of \(every.sorted())" } ?? "no card")
-            let rest = taskCell(ui, id)?.links.tokens ?? []
+            // At rest its PRs; its other links under the pointer or selected (2026-12-07, Co).
+            await check("at rest, \(name) draws its PR alone", taskCell(ui, id).map { drawnKinds($0) == ["PR"] } ?? false,
+                  taskCell(ui, id).map { "drew \(drawnKinds($0).sorted())" } ?? "no card")
+            let rest = taskCell(ui, id)?.prs.tokens ?? []
             // Selected, with the rows' keyboard, as a click leaves it.
             if let outline = ui.outline {
                 outline.selectRowIndexes([ui.row(id, in: outline)], byExtendingSelection: false)
                 ui.window.makeFirstResponder(outline)
             }
             await ui.settle(0.4)
-            await check("selected, \(name) still draws every kind of link, the same as at rest (T-377)",
-                  taskCell(ui, id).map { drawnKinds($0) == every && $0.links.tokens == rest } ?? false,
+            await check("selected, \(name) draws every kind of link, its PR as at rest (T-377)",
+                  taskCell(ui, id).map { drawnKinds($0) == every && $0.prs.tokens == rest } ?? false,
                   taskCell(ui, id).map { "drew \(drawnKinds($0).sorted()), tray hidden \($0.links.isHidden), \($0.links.frame) in \($0.bounds)" } ?? "no card")
         }
 
@@ -164,6 +168,9 @@ extension UITest {
               short(one) && one.map { $0.split(whereSeparator: \.isNewline).dropLast().joined(separator: " ").hasPrefix("Slack: " + String(long.prefix(200))) } == true,
               one ?? "no tooltip")
         // The menu a click on them shows: each item a line, the whole title in its tooltip.
+        // Its links take a click while they show: its card selected.
+        if let outline = ui.outline { outline.selectRowIndexes([ui.row(parent.id, in: outline)], byExtendingSelection: false) }
+        await ui.settle(0.2)
         let shown = await ui.capturingFaceMenu {
             if let outline = ui.outline { ui.press(outline, at: taskCell(ui, parent.id)?.links.windowPoint(of: .slack(SeedData.longSlackLink)), on: .links, right: true) }
         }

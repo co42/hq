@@ -29,8 +29,8 @@ extension UITest {
     }
 
     /// Every small control a click acts on shows a plate under the pointer, in its own shape and `Ink.plate`, deeper while
-    /// pressed, gone when the pointer leaves, and nothing moves; a task card stays the same under the pointer (T-637,
-    /// DESIGN.md §7, §12 Hover). The pointer reaches each plate through its own tracker: posted events don't move the
+    /// pressed, gone when the pointer leaves, and nothing moves; under the pointer a task card shows its links and buttons
+    /// and nothing else changes (T-637, 2026-12-07 Co, DESIGN.md §7, §12 Hover). The pointer reaches each plate through its own tracker: posted events don't move the
     /// window server's pointer; `pointerPlates` moves the real one.
     static func hoverPlates(_ model: AppModel, _ ui: Driver) async {
         // The section bar shows only in a window that has room for it.
@@ -40,6 +40,8 @@ extension UITest {
 
     private static func hoverPlatesShown(_ model: AppModel, _ ui: Driver) async {
         guard let page = await platePage(model, ui) else { return }
+        // The pointer on the story's card: its links and buttons show, for their plates.
+        if let row = page.views()?.row { enter(row, true, ui) }
         var missing: [String] = []
         var wrong: [String] = []
         for kind in page.kinds {
@@ -71,26 +73,30 @@ extension UITest {
             plate.pointer(at: nil)
             await ui.until(1) { plate.shown == nil }
         }
-        if let bare = page.bare(), let row = page.views()?.row {
+        // Under the pointer the card shows its links and buttons and its open chevron, on their layers: the row is neither
+        // dressed nor laid out again; leaving hides them, and the card is as it was (2026-12-07, Co).
+        if let views = page.views() {
+            let (row, cell) = (views.row, views.cell)
+            enter(row, false, ui)
+            ui.outline?.deselectAll(nil)
             await ui.settle(0.3)
+            func shows() -> (zone: Float, chevron: Float) { (cell.zone.layer?.opacity ?? -1, cell.fold.layer?.opacity ?? -1) }
+            let rest = shows()
             let before = image(of: row)
-            await ui.settle(0.1)
-            let steady = image(of: row) == before
-            if let event = NSEvent.enterExitEvent(with: .mouseEntered, location: bare, modifierFlags: [], timestamp: 0, windowNumber: ui.window.windowNumber,
-                                                  context: nil, eventNumber: 0, trackingNumber: 0, userData: nil) {
-                row.mouseEntered(with: event)
-            }
-            await ui.settle(0.1)
-            let hovered = image(of: row)
-            let wasHovered = row.hovered
-            if let event = NSEvent.enterExitEvent(with: .mouseExited, location: bare, modifierFlags: [], timestamp: 0, windowNumber: ui.window.windowNumber,
-                                                  context: nil, eventNumber: 0, trackingNumber: 0, userData: nil) {
-                row.mouseExited(with: event)
-            }
-            await check("a task card looks the same with the pointer on it, outside its controls", wasHovered && before != nil && before == hovered,
-                        "hovered \(wasHovered), steady at rest \(steady), \(before == nil ? "no image" : "the card changed")")
+            let work = { (PerfCount.counts["row dress"] ?? 0) + (PerfCount.counts["row layout"] ?? 0) }
+            let done = work()
+            enter(row, true, ui)
+            await ui.settle(0.2)
+            let hovered = shows()
+            let busy = work() - done
+            enter(row, false, ui)
+            await ui.settle(0.2)
+            await check("at rest a card hides its links, buttons and open chevron; under the pointer they show, the row neither dressed nor laid out; leaving hides them",
+                        rest == (0, 0) && hovered == (1, 1) && busy == 0 && shows() == (0, 0),
+                        "at rest \(rest), hovered \(hovered), work \(busy), after \(shows())")
+            await check("the card looks the same once the pointer left", before != nil && image(of: row) == before)
         } else {
-            fail("a point on the card that no control takes")
+            fail("the story's card")
         }
 
         model.notices.removeAll { $0.id == page.reminder.id }
@@ -125,13 +131,15 @@ extension UITest {
         }
         await check("the real pointer lights each control's plate and leaves it (\(page.kinds.count) kinds)", faults.isEmpty,
                     faults.joined(separator: "; "))
-        if let bare = page.bare(), let row = page.views()?.row {
-            let before = image(of: row)
+        if let bare = page.bare(), let views = page.views() {
             guard await mouse.move(to: bare, in: ui.window) else { return }
-            await ui.until(1) { row.hovered }
+            await ui.until(1) { views.row.hovered }
             await ui.settle(0.2)
-            await check("with the real pointer on a task card outside its controls, the card looks the same",
-                        row.hovered && before != nil && image(of: row) == before, "hovered \(row.hovered)")
+            let shown = views.cell.zone.shown
+            guard await mouse.move(to: NSPoint(x: ui.window.frame.width / 2, y: ui.window.frame.height - Space.sm), in: ui.window) else { return }
+            await ui.until(1) { !views.row.hovered }
+            await check("the real pointer on a task card shows its links and buttons, and leaving hides them", shown && !views.cell.zone.shown,
+                        "shown \(shown), after \(views.cell.zone.shown)")
         }
     }
 
@@ -143,12 +151,14 @@ extension UITest {
         }
         model.settings.folded = []
         guard let story = model.addTask(status: .doing, title: "Plates story", body: "Its description.", project: "Registry"),
-              model.addSubtask(to: story.id, title: "Plates subtask") != nil,
+              let step = model.addSubtask(to: story.id, title: "Plates subtask"),
               let blocker = model.addTask(status: .todo, title: "Plates blocker") else {
             fail("tasks for the plates")
             return nil
         }
         model.addLink(story.id, .blockedBy, blocker.id)
+        // Its blocked count, on its second line.
+        model.block(step.id, reason: "Plates reason")
         let pr = require("a pull request of the user's", model.ownPullRequests.first)
         if let pr, let url = URL(string: pr.url) { model.link(task: story.id, url: url) }
         let reminder = model.remind("Plates reminder", at: .now.addingTimeInterval(3600), links: [ModalRoute.task(story.id).selectionKey])
@@ -179,7 +189,7 @@ extension UITest {
             return point(cell)
         }
         var kinds: [PlateKind] = [
-            PlateKind(name: "a task's face", point: { center { $0.faces.subviews.first { $0 is FaceView && !$0.isHidden } ?? $0.faces.noSession } }, shape: .face(Metric.faceRow)),
+            PlateKind(name: "a task's face", point: { center { $0.faces.subviews.first { $0 is FaceView && !$0.isHidden } ?? $0.faces.noSession } }, shape: .face(Metric.faceRoot)),
             PlateKind(name: "a task's status glyph", point: { center { $0.cell.glyph } }, shape: .circle),
             PlateKind(name: "a task's key", point: {
                 guard let key = views()?.cell.key else { return nil }
@@ -187,6 +197,7 @@ extension UITest {
             }, shape: .capsule),
             PlateKind(name: "a task's project chip", point: { center { $0.cell.project } }, shape: .capsule),
             PlateKind(name: "a blocking task's chip", point: { chip { $0.blockers.windowPoint(of: blocker.id) } }, shape: .capsule),
+            PlateKind(name: "a task's blocked count", point: { center { $0.cell.blockedCount } }, shape: .chip),
             PlateKind(name: "a task's reminder mark", point: { center { $0.cell.reminderMark } }, shape: .chip),
             PlateKind(name: "a task's chevron", point: { center { $0.cell.fold } }, shape: .chip),
             PlateKind(name: "a task's description button", point: { center { $0.cell.note } }, shape: .chip),
@@ -194,7 +205,7 @@ extension UITest {
             PlateKind(name: "the Backlog toggle", point: { ui.anchor("toggle:backlog") }, shape: .capsule),
         ]
         if let pr {
-            kinds.append(PlateKind(name: "a task's PR link", point: { chip { $0.links.windowPoint(of: .github(pr.url)) } }, shape: .chip))
+            kinds.append(PlateKind(name: "a task's PR link", point: { chip { $0.prs.windowPoint(of: .github(pr.url)) } }, shape: .chip))
             kinds.append(PlateKind(name: "a PR row's face", point: { ui.anchor("pr-face:\(pr.number)") }, shape: .face(Metric.faceRow)))
         }
         if let card = require("a session card with a team", model.gridSessions.first { !model.team(of: $0.id).isEmpty }),
@@ -208,13 +219,21 @@ extension UITest {
             kinds.append(PlateKind(name: "a face in who waits", point: { ui.anchor("waiting:\(waiting.id)") }, shape: .rounded(Radius.control)))
         }
         kinds.append(PlateKind(name: "the section bar", point: { ui.anchorFrame("section-bar").map { NSPoint(x: $0.minX + Space.xl, y: $0.midY) } }, shape: .capsule))
-        // The story's first line between its chips and its end, where no control is.
+        // The story's second line after its project chip, where no control is.
         let bare: () -> NSPoint? = {
-            guard let start = center({ $0.cell.project }), let end = center({ $0.cell.blockers }), let cell = views()?.cell else { return nil }
-            let point = NSPoint(x: (start.x + cell.project.frame.width / 2 + end.x - cell.blockers.frame.width / 2) / 2, y: start.y)
+            guard let start = center({ $0.cell.project }), let cell = views()?.cell else { return nil }
+            let point = NSPoint(x: start.x + cell.project.frame.width / 2 + Space.lg, y: start.y)
             return plateView(at: point, in: ui.window) == nil ? point : nil
         }
         return PlatePage(views: views, kinds: kinds, reminder: reminder, bare: bare, center: center)
+    }
+
+    /// The pointer onto a task's row or off it, as its tracking area tells it.
+    static func enter(_ row: OutlineRowView, _ inside: Bool, _ ui: Driver) {
+        guard let event = NSEvent.enterExitEvent(with: inside ? .mouseEntered : .mouseExited, location: .zero, modifierFlags: [], timestamp: 0,
+                                                 windowNumber: ui.window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)
+        else { return }
+        if inside { row.mouseEntered(with: event) } else { row.mouseExited(with: event) }
     }
 
     /// A view as it draws, to compare.

@@ -39,6 +39,7 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     var snapshot = OutlineSnapshot() {
         didSet {
             replan()
+            columnsCache.columns.removeAll()
             // The header row keeps room above a first task only when one follows (T-902).
             if headerAlone != (oldValue.children[.header] ?? []).isEmpty, let outline, outline.numberOfRows > 0 {
                 outline.noteHeightOfRows(withIndexesChanged: [0])
@@ -50,14 +51,11 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     /// Where each task's card sits: made again when the rows or what's open change.
     var plan = OutlinePlan()
 
-    /// A story: its header big, on its tray.
+    /// A story: a top-level task with subtasks, on its tray.
     func isBig(_ id: Int) -> Bool { plan.big.contains(id) }
 
-    /// A card's size: a story's header, a top-level task's taller line (2026-12-01, T-864), a subtask's line.
-    func size(of id: Int) -> TaskCell.Size { isBig(id) ? .big : plan.depth[id] == 0 ? .root : .line }
-
-    /// A story folded, or its filter on: its progress shows under its line (T-962).
-    func showsProgress(_ id: Int) -> Bool { isBig(id) && (!snapshot.expandable.contains(id) || model.settings.storyFilter.contains(id)) }
+    /// A card's size: a top-level task's two-line header (2026-12-07, Co), a subtask's line.
+    func size(of id: Int) -> TaskCell.Size { plan.depth[id] == 0 ? .root : .line }
 
     /// The longest key among the tasks: the width of every card's key column.
     var longestKey: String { "T-\(model.tasks.lazy.map(\.id).max() ?? 0)" }
@@ -66,6 +64,9 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     var hostCells: [OutlineRow: HostCell] = [:]
     /// Description heights by task, for the current width and text.
     var heights: [Int: (key: Int, height: CGFloat)] = [:]
+    /// The end columns each sibling group shares, by parent (-1 for the top), for the tasks they were worked out from; the
+    /// rows changing clears them.
+    var columnsCache: (version: Int, columns: [Int: TaskCell.Columns]) = (-1, [:])
     var remeasure = false
     var refreshing = false
     /// The row whose title takes the keyboard after the next update, and where its caret goes.
