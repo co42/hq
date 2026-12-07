@@ -3,11 +3,11 @@ import HQKit
 import SwiftUI
 
 /// A task's card (2026-11-10). A subtask is one line: the face's slot, the status glyph, key, reminder, title, project and
-/// tags, then at its end, right to left, its chevron, its time in its status, its progress, what's blocked, its PRs, and
-/// the links and buttons that show under the pointer or selected; a Blocked reason under it. A top-level task is a two-line
-/// header (2026-12-07, Co): its title, PRs and the zone on the first line, its time and chevron centered on both; on the
-/// second, up to its time, its progress, what's blocked under it, its Blocked reason, project and tags. Its description
-/// under it when shown.
+/// tags, then at its end, right to left, its chevron, its time in its status, its progress, what's blocked, its PRs; its
+/// time, links and buttons show under the pointer or selected, the links and buttons over the line's end; a Blocked reason
+/// under it. A top-level task is a two-line header (2026-12-07, Co): its glyph and its end centered on it; its key, reminder
+/// and title on the first line; on the second, from its key up to its PRs, its progress, what's blocked under it, its
+/// Blocked reason, project and tags. Its description under it when shown.
 final class TaskCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("task-cell")
 
@@ -43,7 +43,8 @@ final class TaskCell: NSTableCellView {
     let prs = LinkTokensView()
     /// Its files, artifacts, Slack messages and web pages, in the zone that shows under the pointer or selected.
     let links = LinkTokensView()
-    /// The links and buttons that show under the pointer or selected, in room kept for them so nothing moves (2026-12-07, Co).
+    /// Its time, links and buttons, under the pointer or selected: the time in its column, the rest over the line's end
+    /// (2026-12-07, Co).
     let zone = RevealZone()
     /// Under its controls: the plate under the pointer (DESIGN.md §12, Hover).
     let plate = HoverPlateView()
@@ -93,7 +94,6 @@ final class TaskCell: NSTableCellView {
         fold.target = self
         fold.action = #selector(toggleFold)
         fold.contentTintColor = Ink.secondaryText.ns
-        fold.wantsLayer = true
         note.isBordered = false
         note.target = self
         note.action = #selector(toggleNote)
@@ -114,10 +114,11 @@ final class TaskCell: NSTableCellView {
         reasonMark.contentTintColor = Ink.danger.mark.ns
         reasonMark.imageScaling = .scaleProportionallyDown
         addSubview(plate)
-        for view in [glyph, key, reminderMark, fold, title, project, labels, blockers, blockedCount, prs, progress, age, reasonMark, reason] as [NSView] {
+        for view in [glyph, key, reminderMark, fold, title, project, labels, blockers, blockedCount, prs, progress, reasonMark, reason] as [NSView] {
             addSubview(view)
         }
-        for view in [links, note, filter] as [NSView] { zone.addSubview(view) }
+        for view in covered { view.wantsLayer = true }
+        for view in [age, links, note, filter] as [NSView] { zone.addSubview(view) }
         addSubview(zone)
     }
 
@@ -139,7 +140,7 @@ final class TaskCell: NSTableCellView {
         reveal()
         // Laid out again only when what the line places changed: most updates change nothing a row shows.
         let placed = Placed(title: task.title, stack: stack, columns: columns, reminder: reminderNotice == nil, expandable: expandable,
-                            filterable: filterable, note: note.isHidden, age: age.text, tally: progress.tally, blocked: blockedCount.count,
+                            filterable: filterable, note: hasNote, age: age.text, tally: progress.tally, blocked: blockedCount.count,
                             reason: reason.stringValue, prs: prs.tokens, links: links.tokens, blockers: open, project: project.labels,
                             tags: labels.labels, key: task.key, keyWidth: keyWidth)
         if placed != self.placed {
@@ -193,7 +194,6 @@ final class TaskCell: NSTableCellView {
         }
         fold.toolTip = self.open ? "Hide its subtasks (←)" : "Show its subtasks (→)"
         let filtered = model.settings.storyFilter.contains(id)
-        filter.isHidden = !filterable
         if filterShown != filtered {
             filterShown = filtered
             filter.image = (filtered ? KitIcon.storyFilterOn : KitIcon.storyFilter).nsImage(.mark)
@@ -201,7 +201,7 @@ final class TaskCell: NSTableCellView {
         filter.contentTintColor = filtered ? Ink.primaryText.ns : Ink.secondaryText.ns
         filter.fill = filtered ? Ink.onFill.ns : nil
         filter.toolTip = filtered ? "Showing only its Blocked and doing tasks: click to show all" : "Show only its Blocked and doing tasks"
-        note.isHidden = task.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        hasNote = !task.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         note.contentTintColor = shownDescription ? Ink.primaryText.ns : Ink.secondaryText.ns
         note.fill = shownDescription ? Ink.onFill.ns : nil
         note.toolTip = shownDescription ? "Hide the description (⇧Return)" : "Show the description (⇧Return)"
@@ -273,6 +273,8 @@ final class TaskCell: NSTableCellView {
     private var placed: Placed?
     private var foldShown: Bool?
     private var filterShown: Bool?
+    /// It has a description: its button goes in the zone.
+    private var hasNote = false
 
     /// A column as wide as the list's longest key, so sibling titles share their left edge (2026-11-11).
     var keyWidth: CGFloat {
@@ -283,15 +285,88 @@ final class TaskCell: NSTableCellView {
 
     // MARK: Under the pointer
 
-    /// Its links and buttons show: under the pointer, or selected (one of several too).
-    var revealed: Bool { row.map { $0.hovered || $0.isSelected } ?? false }
+    /// Its links, buttons and time show: under the pointer, or selected (one of several too); not over a title being edited.
+    var revealed: Bool { (row.map { $0.hovered || $0.isSelected } ?? false) && title.currentEditor() == nil }
 
-    /// The zone and an open chevron fade in or out on their layers: nothing redraws (2026-12-07, Co).
+    /// The zone fades in or out on its layer, what it covers fades out under it: nothing redraws (2026-12-07, Co).
     func reveal() {
         zone.shown = revealed
-        let chevron = expandable && (!open || (row?.hovered ?? false))
-        fold.isEnabled = chevron
-        RevealZone.fade(fold, to: chevron)
+        cover(animated: true)
+        plate.spots = plateSpots()
+    }
+
+    /// What the zone's links and buttons sit over: the title, chips and second line under them.
+    private var covered: [NSView] { [title, project, labels, reasonMark, reason, progress, blockedCount] }
+
+    /// Where the zone covers the line while it shows: from its fade's start to its last button, in its own coordinates.
+    private var coveredRect: NSRect? {
+        guard zone.shown, let left = [links, note, filter].filter({ !$0.isHidden }).map(\.frame.minX).min() else { return nil }
+        let start = left - Space.sm - Metric.zoneFade
+        let right = [links, note, filter].filter { !$0.isHidden }.map(\.frame.maxX).max() ?? left
+        return NSRect(x: start, y: 0, width: right - start, height: bounds.height)
+    }
+
+    /// While the zone shows, what it covers fades out over `Metric.zoneFade` before its buttons: the row's own fill shows
+    /// through, frosted, lit or flat as it is (2026-12-07, Leader).
+    private func cover(animated: Bool) {
+        let rect = coveredRect
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        for view in covered {
+            guard let layer = view.layer else { continue }
+            guard let rect, !view.isHidden, view.frame.maxX > rect.minX else {
+                Self.unmask(layer, animated: animated)
+                continue
+            }
+            let width = max(view.frame.width, 1)
+            let fade = (rect.minX - view.frame.minX) / width, gone = (rect.minX + Metric.zoneFade - view.frame.minX) / width
+            let mask = (layer.mask as? CAGradientLayer) ?? Self.mask()
+            let from = mask.presentation()?.colors ?? mask.colors
+            mask.frame = layer.bounds
+            mask.locations = [0, fade, gone, 1].map { NSNumber(value: Double(min(max($0, 0), 1))) }
+            mask.colors = Self.maskColors(covered: true)
+            layer.mask = mask
+            if animated { Self.animate(mask, from: from) }
+        }
+    }
+
+    private static func mask() -> CAGradientLayer {
+        let mask = CAGradientLayer()
+        mask.startPoint = CGPoint(x: 0, y: 0.5)
+        mask.endPoint = CGPoint(x: 1, y: 0.5)
+        mask.colors = maskColors(covered: false)
+        return mask
+    }
+
+    private static func maskColors(covered: Bool) -> [CGColor] {
+        let shown = NSColor.black.cgColor, gone = NSColor.clear.cgColor
+        return covered ? [shown, shown, gone, gone] : [shown, shown, shown, shown]
+    }
+
+    /// Fades a mask back to showing everything, then drops it.
+    private static func unmask(_ layer: CALayer, animated: Bool) {
+        guard let mask = layer.mask as? CAGradientLayer else { return }
+        guard animated, Motion.revealSeconds > 0 else { layer.mask = nil; return }
+        let from = mask.presentation()?.colors ?? mask.colors
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak layer, weak mask] in
+            if let layer, let mask, layer.mask === mask, (mask.colors as? [CGColor]) == maskColors(covered: false) { layer.mask = nil }
+        }
+        mask.colors = maskColors(covered: false)
+        animate(mask, from: from)
+        CATransaction.commit()
+    }
+
+    private static func animate(_ mask: CAGradientLayer, from: [Any]?) {
+        guard Motion.revealSeconds > 0, let from else { return }
+        let fade = CABasicAnimation(keyPath: "colors")
+        fade.fromValue = from
+        fade.toValue = mask.colors
+        fade.duration = Motion.revealSeconds
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        mask.add(fade, forKey: "colors")
     }
 
     /// The links under a point in window coordinates, with their task, and whether a click picks among them ("+N", or several).
@@ -329,11 +404,13 @@ final class TaskCell: NSTableCellView {
         PerfCount.count("row layout")
         let size = stack.size
         let top = gap + Self.lineTop(size)
-        let start = layoutStart(top, size: size)
-        let right = layoutEnd(line: top + Metric.cardLine / 2, end: size == .root ? gap + Metric.rootHeader / 2 : top + Metric.cardLine / 2, from: start)
+        // A header's glyph and end sit on its middle, a subtask's on its line (2026-12-07, Co).
+        let mid = size == .root ? gap + Metric.rootHeader / 2 : top + Metric.cardLine / 2
+        let start = layoutStart(top, mid: mid, size: size)
+        let right = layoutEnd(mid, from: start)
         layoutTitle(top, from: start, to: right, chips: size == .line)
         if size == .root {
-            layoutSecondLine(gap + Self.secondLineTop, from: key.frame.maxX + Space.sm, to: age.frame.minX - Space.sm)
+            layoutSecondLine(gap + Self.secondLineTop, from: key.frame.minX, to: right)
         } else {
             progress.isHidden = !columns.meter || !progress.started
             layoutReason(below: top + Metric.cardLine)
@@ -344,6 +421,7 @@ final class TaskCell: NSTableCellView {
             descriptionHost.frame = NSRect(x: x, y: start, width: max(bounds.width - x, 0), height: max(bounds.height - start - stack.bottom, 0))
         }
         zone.frame = bounds
+        cover(animated: false)
         plate.frame = bounds
         plate.spots = plateSpots()
     }
@@ -351,10 +429,10 @@ final class TaskCell: NSTableCellView {
     /// A height centered on a line whose top is `top`.
     private func centered(_ height: CGFloat, _ top: CGFloat) -> CGFloat { top + (Metric.cardLine - height) / 2 }
 
-    /// The status glyph, the key and a reminder; where the title starts.
-    private func layoutStart(_ top: CGFloat, size: Size) -> CGFloat {
+    /// The status glyph on `mid`, then the key and a reminder on the first line; where the title starts.
+    private func layoutStart(_ top: CGFloat, mid: CGFloat, size: Size) -> CGFloat {
         let slot = Metric.glyphSlot
-        glyph.frame = NSRect(x: Self.faceSlot(size), y: centered(slot, top), width: slot, height: slot)
+        glyph.frame = NSRect(x: Self.faceSlot(size), y: (mid - slot / 2).rounded(), width: slot, height: slot)
         key.frame = NSRect(x: Self.titleX(size), y: centered(Metric.chipHeight, top), width: keyWidth, height: Metric.chipHeight)
         var x = key.frame.maxX + Space.sm
         if !reminderMark.isHidden {
@@ -364,19 +442,20 @@ final class TaskCell: NSTableCellView {
         return x
     }
 
-    /// The end, right to left, each in its column so siblings line up: the chevron and the time in its status, centered on
-    /// `end` (a header's middle); a subtask's progress, what's blocked, then its PRs and the zone's links and buttons,
-    /// centered on its first `line`, which hide when the title would go under its minimum from `x`. Where the end starts.
-    private func layoutEnd(line: CGFloat, end: CGFloat, from x: CGFloat) -> CGFloat {
+    /// The end, centered on `mid`, right to left, each in its column so siblings line up: the chevron, the time in its
+    /// status, a subtask's progress, what's blocked, then its PRs, which shorten and hide when the title would go under its
+    /// minimum from `x`. Where the end starts. The zone's links and buttons go before it, over the line's end, keeping no
+    /// room (2026-12-07, Co); one that would reach the title's start hides.
+    private func layoutEnd(_ mid: CGFloat, from x: CGFloat) -> CGFloat {
         let side = Metric.cardEndControl
-        func frame(_ width: CGFloat, _ height: CGFloat, right: CGFloat, mid: CGFloat = line) -> NSRect {
+        func frame(_ width: CGFloat, _ height: CGFloat, right: CGFloat) -> NSRect {
             NSRect(x: right - width, y: (mid - height / 2).rounded(), width: width, height: height)
         }
         var right = bounds.width
         fold.isHidden = !expandable
-        fold.frame = frame(side, side, right: right, mid: end)
+        fold.frame = frame(side, side, right: right)
         right -= side + Space.sm
-        age.frame = frame(TimePill.width, ChipStyle.height, right: right, mid: end)
+        age.frame = frame(TimePill.width, ChipStyle.height, right: right)
         right -= TimePill.width + Space.sm
         if stack.size == .line, columns.meter {
             progress.frame = frame(Metric.meterBar, Metric.cardLine, right: right)
@@ -394,22 +473,28 @@ final class TaskCell: NSTableCellView {
             right -= max(used, stack.size == .line ? Metric.blockedColumn : 0) + Space.sm
         }
         let minimumTitle = Metric.titleMinimum
-        func place(_ view: NSView, width: CGFloat, height: CGFloat) {
-            let fits = width > 0 && right - width - x >= minimumTitle
-            view.isHidden = !fits
-            guard fits else { return }
-            view.frame = frame(width, height, right: right)
-            right -= width + Space.md
-        }
         prs.compact = right - prs.width(compact: false) - x < minimumTitle
-        place(prs, width: prs.tokens.isEmpty ? 0 : prs.width(compact: prs.compact), height: Metric.cardLine)
+        let prsWidth = prs.tokens.isEmpty ? 0 : prs.width(compact: prs.compact)
+        prs.isHidden = prsWidth == 0 || right - prsWidth - x < minimumTitle
+        if !prs.isHidden {
+            prs.frame = frame(prsWidth, Metric.cardLine, right: right)
+            right -= prsWidth + Space.md
+        }
         let dropped = prs.isHidden && !prs.tokens.isEmpty
         if dropped != linksDropped, let id {
             linksDropped = dropped
             if dropped { AppLog.write("T-\(id): its PRs hide, \(Int(right - x)) pt left on its line\(isSelectedRow ? ", selected" : "")", to: "outline.log") }
         }
-        // The zone, right to left: a story's filter, the description button, the links.
-        for button in [filter, note] where !button.isHidden { place(button, width: side, height: side) }
+        // The zone, right to left from there: a story's filter, the description button, the links.
+        var zoneRight = right
+        func place(_ view: NSView, width: CGFloat, height: CGFloat) {
+            view.isHidden = width == 0 || zoneRight - width < x
+            guard !view.isHidden else { return }
+            view.frame = frame(width, height, right: zoneRight)
+            zoneRight -= width + Space.md
+        }
+        place(filter, width: filterable ? side : 0, height: side)
+        place(note, width: hasNote ? side : 0, height: side)
         place(links, width: links.tokens.isEmpty ? 0 : links.width(compact: false), height: Metric.cardLine)
         return right
     }
@@ -519,11 +604,14 @@ final class TaskCell: NSTableCellView {
             spots.append(HoverPlateView.Spot(rect: plate.convert(key.pill, from: key), shape: .capsule))
         }
         spots.append(HoverPlateView.Spot.around(reminderMark, in: plate, .chip))
-        if !project.labels.isEmpty, !project.isHidden { spots.append(HoverPlateView.Spot.around(project, in: plate, project.project == nil ? .chip : .capsule)) }
+        // A chip under the zone shows no plate: the zone's button over it does.
+        let under = coveredRect
+        func open(_ view: NSView) -> Bool { under.map { view.frame.maxX <= $0.minX } ?? true }
+        if !project.labels.isEmpty, !project.isHidden, open(project) { spots.append(HoverPlateView.Spot.around(project, in: plate, project.project == nil ? .chip : .capsule)) }
         if !blockers.isHidden {
             for frame in blockers.hitFrames { spots.append(HoverPlateView.Spot(rect: plate.convert(frame, from: blockers), shape: .capsule)) }
         }
-        if !blockedCount.isHidden, blockedCount.count > 0 {
+        if !blockedCount.isHidden, blockedCount.count > 0, open(blockedCount) {
             let frame = blockedCount.frame
             let rect = NSRect(x: frame.minX - Space.xs / 2, y: frame.midY - Metric.chipHeight / 2, width: frame.width + Space.xs, height: Metric.chipHeight)
             spots.append(HoverPlateView.Spot(rect: plate.convert(rect, from: self), shape: .chip))
@@ -550,7 +638,8 @@ final class TaskCell: NSTableCellView {
         if area.contains(local) { return glyph }
         // The empty part of the card drags it; the title selects on a click and edits on a double-click.
         let hit = super.hitTest(point)
-        if hit === fold, !fold.isEnabled { return nil }
+        // Under the zone, what it covers takes no click: the card does, or the zone's button.
+        if let rect = coveredRect, rect.contains(local), let hit, covered.contains(where: { hit.isDescendant(of: $0) }) { return nil }
         return hit === self || hit === zone || hit === links || hit === prs || hit === blockers ? nil : hit
     }
 
@@ -570,7 +659,7 @@ final class TaskCell: NSTableCellView {
     @objc private func showReminder() { if let reminderNotice { model?.showReminder(reminderNotice) } }
 }
 
-/// A row's links and buttons that show under the pointer or selected, over the whole cell: its opacity fades on its layer,
+/// A row's time, links and buttons that show under the pointer or selected, over the whole cell: its opacity fades on its layer,
 /// so a hover redraws nothing, and while hidden it takes no click.
 final class RevealZone: NSView {
     nonisolated override var isFlipped: Bool { true }

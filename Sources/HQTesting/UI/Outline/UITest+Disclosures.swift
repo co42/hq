@@ -38,19 +38,17 @@ extension UITest {
         await endUndoGroup(model)
         await ui.settle(0.6)
         await caretCheck("a task's first subtask brings its chevron, on its line", parent.id)
-        // Open, it shows only under the pointer; folded, at rest.
-        func chevron() -> Float? { ui.taskCell(parent.id, make: false)?.fold.layer?.opacity }
+        // Open or folded, it shows at rest (2026-12-07, Co).
+        func chevron() -> Bool {
+            ui.taskCell(parent.id, make: false).map { !$0.fold.isHidden && $0.fold.superview === $0 && ($0.fold.layer?.opacity ?? 1) == 1 } ?? false
+        }
         let rest = chevron()
-        if let row = ui.rowView(parent.id, in: outline) { enter(row, true, ui) }
-        let hovered = chevron()
-        if let row = ui.rowView(parent.id, in: outline) { enter(row, false, ui) }
         coordinator.toggleFold(parent.id)
         await ui.settle(0.4)
         let folded = chevron()
         coordinator.toggleFold(parent.id)
         await ui.settle(0.4)
-        await check("open, its chevron hides at rest and shows under the pointer; folded, it shows at rest", rest == 0 && hovered == 1 && folded == 1,
-                    "at rest \(String(describing: rest)), hovered \(String(describing: hovered)), folded \(String(describing: folded))")
+        await check("its chevron shows at rest, open and folded", rest && folded, "open \(rest), folded \(folded)")
         model.indentTasks([parent.id])
         await endUndoGroup(model)
         await ui.settle(0.6)

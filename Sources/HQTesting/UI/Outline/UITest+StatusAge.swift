@@ -44,6 +44,22 @@ extension UITest {
                     && abs(cell.age.frame.midY - mid) <= 1
             } ?? false, cell(ui, id).map { "\($0.age.frame.integral) in \($0.bounds.integral), title \($0.title.frame.integral), links \($0.links.frame.integral)" } ?? "no card")
         }
+        // Hidden at rest; under the pointer it shows in its column, with the card's links (2026-12-07, Co).
+        ui.outline?.deselectAll(nil)
+        if let card = cell(ui, line.id), let row = ui.rowView(line.id) {
+            func opacity() -> Float { card.age.superview === card.zone ? card.zone.layer?.opacity ?? -1 : -1 }
+            await ui.settle(0.2)
+            let rest = opacity()
+            enter(row, true, ui)
+            await ui.settle(0.2)
+            let hovered = opacity()
+            enter(row, false, ui)
+            await ui.settle(0.2)
+            await check("its time is hidden at rest, shows under the pointer, and hides again", rest == 0 && hovered == 1 && opacity() == 0,
+                        "at rest \(rest), hovered \(hovered), after \(opacity())")
+        } else {
+            fail("a one-line card's row on the page")
+        }
         await check("on its first day, minutes: “59m”, “Doing for 59 minutes, since today at …”", shown(fresh.id) == "59m"
                     && tip(fresh.id).hasPrefix("Doing for 59 minutes, since today at "), "\(shown(fresh.id) ?? "hidden") / \(tip(fresh.id))")
         await check("todo for 40 days reads “5w”, its tooltip “Todo for 5 weeks, since”", shown(waiting.id) == "5w"
