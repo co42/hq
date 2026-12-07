@@ -83,7 +83,7 @@ extension SelfTest {
         await datingChecks(model)
     }
 
-    /// An undated task takes its last move in HQ's edit log, else `created` the one time ever, then its note's date.
+    /// An undated task takes its last move in HQ's edit log, else `created`, the one time ever; then its note's date alone.
     private static func datingChecks(_ model: AppModel) async {
         check("after the launch scan, every task has a date for its status", model.tasks.allSatisfy { $0.since != nil },
               model.tasks.filter { $0.since == nil }.map(\.key).joined(separator: ", "))
@@ -113,18 +113,21 @@ extension SelfTest {
         } == true)
         check("a complete scan ends the one-time dating, for good", Prefs.statusesDated.value)
 
-        // From then on: the edit log, else the note's modification date, kept between created and now.
+        // From then on: the note's modification date alone, kept between created and now; hq dates its own moves, so the log's
+        // last move is an older one into the same status.
         var edited = never
         edited.modified = made.addingTimeInterval(3 * 86_400)
+        var again = moved
+        again.modified = made.addingTimeInterval(5 * 86_400)
         var early = never
         early.modified = made.addingTimeInterval(-86_400)
         var late = never
         late.modified = .now.addingTimeInterval(3600)
         let now = Date.now
-        let after = model.datingStatuses([moved, edited], complete: true, now: now)
-        check("after it, a task hq moved still from the log, another from its note's date",
-              after?.tasks.first { $0.id == moved.id }?.doing.map { abs($0.timeIntervalSinceNow) < 60 } == true
-              && after?.tasks.first { $0.id == never.id }?.backlog == edited.modified)
+        let after = model.datingStatuses([again, edited], complete: true, now: now)
+        check("after it, a task hq moved to doing, then set doing again in its note on day 5, takes day 5; another its note's date",
+              after?.tasks.first { $0.id == moved.id }?.doing == again.modified && after?.tasks.first { $0.id == never.id }?.backlog == edited.modified,
+              "\(String(describing: after?.tasks.first { $0.id == moved.id }?.doing))")
         check("a note's date before it was made reads created, one ahead of now reads now",
               model.datingStatuses([early], complete: true, now: now)?.tasks.first?.backlog == made
               && model.datingStatuses([late], complete: true, now: now)?.tasks.first?.backlog == now)
