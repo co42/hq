@@ -22,9 +22,7 @@ import Observation
     @ObservationIgnored var writes: [String: Date] = [:]
     /// Writes queued or running on the background writer, by path.
     @ObservationIgnored var pendingWrites: [String: Int] = [:]
-    /// Launch dated every task's status: from now on a scan dates an undated one with the time it saw it.
-    @ObservationIgnored var statusesDated = false
-    /// A scan left launch's dating for when the edit log is read.
+    /// A scan left the tasks' dating for when the edit log is read.
     @ObservationIgnored var datingWaits = false
 
     /// A write to `path` goes on the background writer.

@@ -167,7 +167,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - The title before the chips: tags, then the project, hide first (2026-12-02, T-968): at 756 pt titles cut while their chips stayed whole
 - A task's age in its status on every card and header, every status (2026-12-05, T-1120, Co): a top-level doing task's alone before (T-934)
 - Time in status in minutes and hours on its first day, its tooltip since when and when it was made; a row refreshes only when its text changes (2026-12-07, T-1188, Co): nothing showed on a first day
-- Every task has a date for its status: launch dates the undated ones from the edit log, else `created`, then the vault scan any it finds (2026-12-07, T-1188, Co): "just set a date", 13 of 32 doing tasks had none
+- Every task has a date for its status: the scan dates an undated one from the edit log, else `created` the one time ever, then its note's date (2026-12-07, T-1188, Co): "just set a date", 13 of 32 doing tasks had none
 - Progress counts every task under it, never itself, the backlog apart under an active task (2026-12-07, T-1185, Co): it counted leaves
 - The chevron shows or hides subtasks; a story's filter button keeps its Blocked and doing tasks, between the description button and the chevron (2026-11-12, T-442, Co): the chevron's three modes didn't work as expected
 - No "N ready" on a story's progress line (2026-11-11): ready is the rest, its accent mark the loudest on every story

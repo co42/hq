@@ -62,8 +62,8 @@ extension SelfTest {
         _ = agent("task move", ["task": task.key, "status": "doing"])
         check("hq task move doing takes the time too", recent(model.task(task.id)?.doing))
 
-        // Notes typed by hand in Obsidian: no date of their own, even with a key left from another status. The scan that first
-        // sees one dates it then, in its note.
+        // Notes typed by hand in Obsidian: no date of their own, even with a key left from another status. The scan that reads one
+        // dates it from its note's date, in its note.
         if let folder = require("the task's folder", model.task(task.id)?.path.map({ URL(fileURLWithPath: $0).deletingLastPathComponent() })) {
             let id = model.nextTaskID
             let typed = folder.appending(path: "T-\(id).md")
@@ -72,7 +72,7 @@ extension SelfTest {
             try? "---\ntitle: Old todo\nstatus: todo\ndoing: 2026-11-01T10:00\norder: 100\ncreated: 2026-11-20\n---\n"
                 .write(to: old, atomically: true, encoding: .utf8)
             model.rescanVault()
-            await expect("a note set to doing by hand is dated when the scan first sees it, in its note", model.task(id)?.status == .doing
+            await expect("a note set to doing by hand is dated from its note's date by the scan, in its note", model.task(id)?.status == .doing
                          && recent(model.task(id)?.doing) && keys(id) == ["doing"], "\(String(describing: model.task(id))) \(note(id).text)")
             await expect("an undated todo note too, its old doing key ignored", recent(model.task(id + 1)?.todo)
                          && model.task(id + 1).flatMap { TaskAge($0, now: .now) }?.words.hasPrefix("Todo for less than a minute, since today") == true,
@@ -80,12 +80,12 @@ extension SelfTest {
             model.deleteTasks([id, id + 1])
         }
         model.deleteTasks([task.id, doing.id, later.id])
-        await launchDatingChecks(model)
+        await datingChecks(model)
     }
 
-    /// At launch, every undated task takes its last move in HQ's edit log, else `created`.
-    private static func launchDatingChecks(_ model: AppModel) async {
-        check("after launch, every task has a date for its status", model.tasks.allSatisfy { $0.since != nil },
+    /// An undated task takes its last move in HQ's edit log, else `created` the one time ever, then its note's date.
+    private static func datingChecks(_ model: AppModel) async {
+        check("after the launch scan, every task has a date for its status", model.tasks.allSatisfy { $0.since != nil },
               model.tasks.filter { $0.since == nil }.map(\.key).joined(separator: ", "))
         let made = Calendar.current.startOfDay(for: .now.addingTimeInterval(-17 * 86_400))
         let moved = TaskItem(id: 90_001, title: "Moved by hq", status: .doing, created: made, modified: .now)
@@ -102,17 +102,31 @@ extension SelfTest {
         check("made in its status by hq: the time it was made", AppModel.lastMove(of: before, in: Array(edits.prefix(1))) == at.addingTimeInterval(-600))
         check("never moved by hq: none", AppModel.lastMove(of: never, in: edits) == nil)
 
-        model.vaultSync.statusesDated = false
+        Prefs.statusesDated.value = false
         TaskEditLog.shared.record(command: "task move", session: nil, before: [before], after: [moved])
         let dated = model.datingStatuses([moved, never], complete: true)
-        model.vaultSync.statusesDated = true
         let doing = dated?.tasks.first { $0.id == moved.id }?.doing, backlog = dated?.tasks.first { $0.id == never.id }?.backlog
-        check("launch dates a task hq moved from the log, one it never moved from created", doing.map { abs($0.timeIntervalSinceNow) < 60 } == true
+        check("the one-time dating: a task hq moved from the log, one it never moved from created", doing.map { abs($0.timeIntervalSinceNow) < 60 } == true
               && backlog == made && dated?.dated.count == 2, "\(String(describing: doing)) \(String(describing: backlog))")
         check("a task dated from created says so", dated?.tasks.first { $0.id == never.id }.flatMap { TaskAge($0, now: .now) }.map {
             $0.words == "Backlog for 2 weeks, since it was created, " + RowDate.day(made, now: .now) && $0.created == nil
         } == true)
-        let again = model.datingStatuses([never], complete: true)
-        check("after launch, an undated task takes the time the scan saw it", again?.tasks.first?.backlog.map { abs($0.timeIntervalSinceNow) < 60 } == true)
+        check("a complete scan ends the one-time dating, for good", Prefs.statusesDated.value)
+
+        // From then on: the edit log, else the note's modification date, kept between created and now.
+        var edited = never
+        edited.modified = made.addingTimeInterval(3 * 86_400)
+        var early = never
+        early.modified = made.addingTimeInterval(-86_400)
+        var late = never
+        late.modified = .now.addingTimeInterval(3600)
+        let now = Date.now
+        let after = model.datingStatuses([moved, edited], complete: true, now: now)
+        check("after it, a task hq moved still from the log, another from its note's date",
+              after?.tasks.first { $0.id == moved.id }?.doing.map { abs($0.timeIntervalSinceNow) < 60 } == true
+              && after?.tasks.first { $0.id == never.id }?.backlog == edited.modified)
+        check("a note's date before it was made reads created, one ahead of now reads now",
+              model.datingStatuses([early], complete: true, now: now)?.tasks.first?.backlog == made
+              && model.datingStatuses([late], complete: true, now: now)?.tasks.first?.backlog == now)
     }
 }

@@ -83,6 +83,8 @@ extension Prefs {
     // Tasks
     static let givenHighestKey = Key("tasks.highestKey", default: 0)
     static let archivedHighestKey = Key("archive.highestKey", default: 0)
+    /// The one-time dating of every task's status is done (2026-12-07).
+    static let statusesDated = Key("tasks.statusesDated", default: false)
 
     // Files and artifacts
     static let archivedArtifactLinksAdopted = Key("artifacts.archivedLinksAdopted", default: false)

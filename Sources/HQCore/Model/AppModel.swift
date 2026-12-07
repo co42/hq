@@ -418,7 +418,7 @@ final class AppModel {
             problem = .movedAside
         }
         TaskEditLog.shared.load { [weak self] in
-            // A scan that read undated notes before the log was in: launch's dating runs now.
+            // A scan that read undated notes before the log was in: their dating runs now.
             guard let self, vaultSync.datingWaits else { return }
             vaultSync.datingWaits = false
             rescanVault()
