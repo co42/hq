@@ -275,9 +275,9 @@ extension UITest {
         await ui.click(ui.anchor("show-more:fix"))
         await check("Show N More shows the rest of the stack and the rows after it", drawn(yours).count == yours.count,
                     "\(drawn(yours)) of \(yours)")
-        await check("the whole stack's rail ends at its last tile's middle", {
+        await check("the whole stack's rail ends short of its last tile", {
             guard let rail = rail(), let last = ui.anchorFrame("pr:85") else { return false }
-            return abs(rail.minY - last.midY) < 1
+            return abs(rail.minY - (last.midY + Metric.kindTile / 2 + Metric.stackRailGap)) < 1
         }(), "rail \(String(describing: rail())), #85 \(String(describing: ui.anchorFrame("pr:85")))")
         await ui.click(ui.anchor("show-more:fix"))
         await check("Show Fewer cuts it at the fifth row again", drawn(yours).count == PRCards.shown, "\(drawn(yours))")

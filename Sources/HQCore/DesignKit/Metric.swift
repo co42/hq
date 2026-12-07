@@ -90,8 +90,9 @@ nonisolated enum Metric {
     static var allClear: CGFloat { 96 * Zoom.factor }
     /// A PR's, a file's or an artifact's kind tile at the start of its row.
     static var kindTile: CGFloat { 20 * Zoom.factor }
-    /// The rail joining a stack's kind tiles.
+    /// The rail joining a stack's kind tiles, and the room it leaves each tile.
     static var stackRail: CGFloat { 2 * Zoom.factor }
+    static var stackRailGap: CGFloat { 3 * Zoom.factor }
     /// The floating section bar under the toolbar.
     static var sectionBar: CGFloat { 32 * Zoom.factor }
     /// A window at least this wide has room for the section bar in the toolbar, between New and the search.

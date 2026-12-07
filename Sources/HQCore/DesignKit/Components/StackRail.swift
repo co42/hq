@@ -1,19 +1,25 @@
 import SwiftUI
 
-/// The line that joins a stack's kind tiles (DESIGN.md §6), from the first row's middle to the last's, centered on
-/// its leading edge: it runs behind the rows, so the tiles sit on it. A stack cut short runs on to its bottom edge (T-767).
+/// The line that joins a stack's kind tiles (DESIGN.md §6): a link in each gap between two tiles, clear of both, centered
+/// on its leading edge. A stack cut short runs on to its last row's bottom edge.
 struct StackRail: View {
     let rows: Int
     let rowHeight: CGFloat
     var continues = false
 
     var body: some View {
-        Ink.stackRail.color
-            .frame(width: Metric.stackRail, height: (CGFloat(rows) - (continues ? 0.5 : 1)) * rowHeight)
-            .clipShape(Capsule())
-            .padding(.top, rowHeight / 2)
-            .padding(.leading, -Metric.stackRail / 2)
-            .allowsHitTesting(false)
+        let gap = Metric.stackRailGap, clear = Metric.kindTile + 2 * gap
+        VStack(spacing: clear) {
+            ForEach(1..<max(rows, 1), id: \.self) { _ in link(rowHeight - clear) }
+            if continues { link((rowHeight - clear) / 2) }
+        }
+        .padding(.top, (rowHeight + clear) / 2)
+        .padding(.leading, -Metric.stackRail / 2)
+        .allowsHitTesting(false)
+    }
+
+    private func link(_ height: CGFloat) -> some View {
+        Capsule().fill(Ink.stackRail.color).frame(width: Metric.stackRail, height: height)
     }
 }
 

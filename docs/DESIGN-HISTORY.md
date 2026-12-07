@@ -136,6 +136,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Stacks: PRs on another's head branch stay together under their base (2026-11-20, T-570): option A of the mockups
 - Dismiss a review until it changes; Bring Back clears it (2026-11-20, T-693, T-710)
 - A stack cut at the fifth row runs on behind Show N More (2026-11-24, T-767)
+- A stack's line runs between its tiles, never across one (2026-12-07, Co): it showed through the quiet tiles' glyphs
 - Dismiss on the user's own PRs, until a commit or someone's review or comment (2026-11-25, T-818, Co): as on a review
 - Under All, the reviews the user gave wait on others (2026-12-01, Co): nothing for them to do until a re-review is asked
 - Next Review goes to the next PR of Review, around (2026-12-01)
