@@ -1,5 +1,13 @@
 # Release notes
 
+## v23 · 2026-12-07 · The task list: one height, progress everywhere, time in status (plugin 23)
+
+- Task list: every top-level task is one 58 pt header, story or not, open, folded or blocked. Its title has the first line to itself, with its PRs, time and chevron at the end; the second line holds its progress, how many are blocked, its own blocked reason, then its project and tags, across the whole width.
+- Progress: every task with subtasks, at any level, shows a segmented meter (one segment per task under it, then in proportion: done, doing, blocked, the rest) and "3/7"; a top-level task shows a longer bar and "1 of 7 done · 3 doing". A task never counts itself. Under an active task the backlog stays apart, in the tooltip; in a backlog story everything counts.
+- Blocked: a parent shows how many tasks under it are blocked themselves ("⊖ 2", "2 blocked" on a header). A click lists them with their reason; a pick selects it and opens its parents.
+- Time in status: every task shows how long it has been in its status, "12m", "5h", "3d", "2w", a day being 24 hours. Its tooltip says since when, and when the task was made. Every task now has a date for its status: at the first launch, older tasks take their last move from HQ's log, else the day they were made; a status changed in Obsidian takes the time its note was saved.
+- Less at rest: PRs always show. Files, pages, Slack, the description button, a story's filter and an open task's chevron fade in under the pointer or on the selected task, in room kept for them, so nothing moves.
+
 ## v22 · 2026-12-05 · v22 rework, the end: parts as one, the model by lifetime (plugin 22)
 
 - Task list: every row says how long its task has been in its status ("4d", then "5w", "2mo", "1y"), its tooltip saying since when ("Backlog since Mon 30 Nov"; a todo or backlog task from before reads from the day it was made, "Created …"), and a task window says it in words. A story's open tray is painted as a card, and selecting a task tints or fades no other card.
