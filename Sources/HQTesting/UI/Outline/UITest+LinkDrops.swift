@@ -27,6 +27,33 @@ extension UITest {
         model.link(.file(file.id), to: target.id)
         await endUndoGroup(model)
         await ui.settle(0.4)
+        // Each change to its links and PRs shows on its card a main-loop turn after it, nothing left due, also on a card the
+        // table made between refreshes: hidden by a search, it comes back as it comes into view (T-1198).
+        let pr = (model.github?.items ?? []).first { $0.kind == .pullRequest }.map { ModalRoute.github($0.url) }
+        let routes: [ModalRoute] = [.file(file.id)] + (pr.map { [$0] } ?? [])
+        model.search = "no task has these words"
+        await ui.settle(0.3)
+        model.search = ""
+        await ui.settle(0.3)
+        ui.show(row: ui.row(target.id), in: outline)
+        var misses: [String] = []
+        for round in 0..<24 {
+            for route in routes { if round % 2 == 0 { model.unlink(route, from: target.id) } else { model.link(route, to: target.id) } }
+            await Self.nextTurn()
+            let cell = ui.taskCell(target.id, make: false)
+            let shown = Set(((cell?.prs.tokens ?? []) + (cell?.links.tokens ?? [])).flatMap(\.routes))
+            let wanted = Set(model.outputs(ofTask: target.id).filter { $0.taskID == nil })
+            if cell?.id != target.id || shown != wanted || coordinator.follow.pending {
+                misses.append("round \(round): cell \(cell.map { "T-\($0.id ?? 0)" } ?? "none") shows \(shown), model's \(wanted), due \(coordinator.follow.pending)")
+                coordinator.refresh()
+                misses.append("after a refresh it shows \(((cell?.prs.tokens ?? []) + (cell?.links.tokens ?? [])).flatMap(\.routes))")
+            }
+        }
+        await endUndoGroup(model)
+        await check("each change to a task's links and PRs shows on its card a turn after it", pr != nil && misses.isEmpty,
+                    pr == nil ? "no PR in the seed" : misses.prefix(4).joined(separator: "; "))
+        if let pr { model.unlink(pr, from: target.id) }
+        await endUndoGroup(model)
         let chip = ModalRoute.file(file.id).chipKey(task: target.id)
         // A right-click on the file's link on the card shows the link's menu.
         func linkPoint() -> NSPoint? { ui.taskCell(target.id, make: false)?.links.windowPoint(of: .file(file.id)) }
@@ -45,7 +72,7 @@ extension UITest {
                 ui.press(outline, at: point, on: .links, right: true)
             } else {
                 let cell = ui.taskCell(target.id, make: false)
-                pressed = "no point: outline \(ui.outline != nil), row \(ui.row(target.id)), cell \(cell != nil), card's links \(cell?.links.tokens.map(\.routes) ?? []), "
+                pressed = "no point: outline \(ui.outline != nil), row \(ui.row(target.id)), cell \(cell.map { "T-\($0.id ?? 0)" } ?? "none"), card's links \(cell?.links.tokens.map(\.routes) ?? []), "
                     + "hidden \(cell?.links.isHidden ?? true), model's \(model.outputs(ofTask: target.id)), refresh due \(ui.outline?.coordinator?.follow.pending ?? false)"
             }
         }
@@ -93,6 +120,11 @@ extension UITest {
         model.deleteTasks([target.id])
         await endUndoGroup(model)
         await ui.settle(0.3)
+    }
+
+    /// Once what this main-loop turn queued has run: a refresh a change made due comes before it.
+    static func nextTurn() async {
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
     }
 
     /// Where a press on a task's link lands, as the table sees it: the row it hits against the task's, and its card's cell.

@@ -110,7 +110,7 @@ No list of what a view, menu or cache reads is kept by hand:
 - **`Tracked`**: the menus and the counts (the toolbar, the sky, the menu bar's mark, the Dock's badge) are made under `withObservationTracking`, run again once a turn of the main loop after anything they read changed.
 - **`MenuSnapshot`**: one `Equatable` value the menus read, set on `MenuState` only when it differs. When the keyboard moves between views, every menu is rebuilt at once; `keyboardMoved()` brings the one thing not observed (which window has the keyboard), and `flushMenu()` makes them now.
 - **`Memo`**: a cache made from the model (the project lookup, label names, the notices the filter shows, the tasks' outputs), made under observation and dropped when something it read changes. Caches kept by a version (task tree and flow, session tree and grid, links) read `tasksVersion` and `sessionsStructure`, which are observed.
-- **The outline** follows the same way (`OutlineCoordinator.follow`): what it read making its rows, the cells on screen and their heights. SwiftUI gives it its width alone.
+- **The outline** follows the same way (`OutlineCoordinator.follow`): what it read making its rows, the cells on screen and their heights, and what each cell the table made since read as it came into view (`Tracked.track`). SwiftUI gives it its width alone.
 
 ## Edits and Undo
 
