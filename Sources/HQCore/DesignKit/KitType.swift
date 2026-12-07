@@ -40,8 +40,8 @@ enum KitType {
     case tableHeader
     /// Inline code in a markdown table's header row: Callout 12 semibold monospaced.
     case tableHeaderCode
-    /// A top-level task, heading its story: Title 3 15 bold.
-    case storyTitle
+    /// A top-level task's title, on its header's first line: Title 3 15 semibold.
+    case rootTitle
 
     /// The role's text style, weight and design; its size is the style's times View › Zoom.
     private var parts: (style: NSFont.TextStyle, weight: Font.Weight, design: Font.Design) {
@@ -65,7 +65,7 @@ enum KitType {
         case .heading1: (.title2, .semibold, .default)
         case .tableHeader: (.callout, .semibold, .default)
         case .tableHeaderCode: (.callout, .semibold, .monospaced)
-        case .storyTitle: (.title3, .bold, .default)
+        case .rootTitle: (.title3, .semibold, .default)
         }
     }
 

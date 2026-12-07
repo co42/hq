@@ -2,17 +2,18 @@ import AppKit
 import HQKit
 import SwiftUI
 
-/// A block's progress, on its header's line or a folded task's: how many are blocked, a small bar of its subtasks by
-/// state, and how many are done (2026-11-10). A folded story's, under its title: a long bar, then how many are done, doing
-/// and blocked; ready, the rest, needs no mark (2026-11-11).
+/// A task's progress, every level under it (2026-12-07, Co): a segment per task, done, doing, blocked, then the rest, up to
+/// 10 in a subtask's column (24 on a top-level task's bar), then in proportion. In a subtask's column, then "3/7", green
+/// once all are done; on a top-level task's second line, "1 of 7 done" and how many are doing; in the task's window, how
+/// many are blocked too.
 final class BlockProgressView: NSView {
-    enum Style { case block, story }
+    enum Style { case meter, root, window }
 
-    let style: Style
+    var style: Style { didSet { if style != oldValue { needsDisplay = true } } }
     private(set) var tally = TaskFlow.Tally()
     var started: Bool { tally.total > 0 }
 
-    init(_ style: Style = .block) {
+    init(_ style: Style = .meter) {
         self.style = style
         super.init(frame: .zero)
         NotificationCenter.default.addObserver(self, selector: #selector(lookChanged), name: Look.changed, object: nil)
@@ -27,23 +28,20 @@ final class BlockProgressView: NSView {
     func show(_ tally: TaskFlow.Tally) {
         guard tally != self.tally else { return }
         self.tally = tally
-        toolTip = tally.help
+        toolTip = started ? tally.help : nil
         needsDisplay = true
     }
 
-    private var blockedText: NSAttributedString? {
-        tally.blocked > 0 ? NSAttributedString(string: "\(tally.blocked) blocked", attributes: [.font: KitType.groupLabel.nsFont, .foregroundColor: Ink.secondaryText.ns]) : nil
-    }
-
+    /// "3/7", green once all are done.
     private var countText: NSAttributedString {
-        NSAttributedString(string: "\(tally.done)/\(tally.total)", attributes: [.font: KitType.meta.nsFont, .foregroundColor: Ink.secondaryText.ns])
+        let color = tally.done == tally.total ? Ink.success.text.ns : Ink.secondaryText.ns
+        return NSAttributedString(string: "\(tally.done)/\(tally.total)", attributes: [.font: Self.digits(KitType.meta, .regular), .foregroundColor: color])
     }
 
-    /// "2 of 5 done", its numbers bold.
-    private var storyText: NSAttributedString {
-        let size = KitType.callout.nsFont.pointSize
-        let plain: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .regular), .foregroundColor: Ink.secondaryText.ns]
-        let strong: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .bold), .foregroundColor: Ink.primaryText.ns]
+    /// "2 of 5 done", its numbers strong.
+    private var doneText: NSAttributedString {
+        let plain: [NSAttributedString.Key: Any] = [.font: Self.digits(KitType.secondary, .regular), .foregroundColor: Ink.secondaryText.ns]
+        let strong: [NSAttributedString.Key: Any] = [.font: Self.digits(KitType.secondary, .semibold), .foregroundColor: Ink.primaryText.ns]
         let text = NSMutableAttributedString(string: "\(tally.done)", attributes: strong)
         text.append(NSAttributedString(string: " of ", attributes: plain))
         text.append(NSAttributedString(string: "\(tally.total)", attributes: strong))
@@ -51,41 +49,50 @@ final class BlockProgressView: NSView {
         return text
     }
 
-    /// Its parts' width, whole.
+    private static func digits(_ type: KitType, _ weight: NSFont.Weight) -> NSFont {
+        NSFont.monospacedDigitSystemFont(ofSize: type.nsFont.pointSize, weight: weight)
+    }
+
+    /// "● 3 doing", and in the window "● 2 blocked".
+    private var states: [(text: NSAttributedString, color: NSColor)] {
+        let meta: [NSAttributedString.Key: Any] = [.font: KitType.secondary.nsFont, .foregroundColor: Ink.secondaryText.ns]
+        var states = [(count: tally.doing, word: "doing", color: Ink.motion.mark.ns)]
+        if style == .window { states.append((tally.blocked, "blocked", Ink.danger.mark.ns)) }
+        return states.filter { $0.count > 0 }.map { (NSAttributedString(string: "\($0.count) \($0.word)", attributes: meta), $0.color) }
+    }
+
+    /// The dot before a state's count, and the room it takes with its gap.
+    private static var dot: CGFloat { Space.sm - 2 }
+
+    /// Its parts' width, whole: a subtask's column is the column's.
     var naturalWidth: CGFloat {
-        let blocked = blockedText.map { ceil($0.size().width) + Space.sm } ?? 0
-        return blocked + Metric.blockBar + Space.sm + ceil(countText.size().width)
+        switch style {
+        case .meter: return Metric.meterColumn
+        case .root, .window:
+            return Metric.rootBar + Space.md + ceil(doneText.size().width)
+                + states.reduce(0) { $0 + Space.md + Self.dot + Space.xs + ceil($1.text.size().width) }
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        guard started else { return }
         switch style {
-        case .block: drawBlock()
-        case .story: drawStory()
-        }
-    }
-
-    private func drawBlock() {
-        var x: CGFloat = 0
-        if let blocked = blockedText {
-            x += draw(blocked, at: x) + Space.sm
-        }
-        drawBar(NSRect(x: x, y: (bounds.height - Space.xs) / 2, width: Metric.blockBar, height: Space.xs))
-        x += Metric.blockBar + Space.sm
-        draw(countText, at: x)
-    }
-
-    private func drawStory() {
-        let height = Metric.storyBarHeight
-        drawBar(NSRect(x: 0, y: (bounds.height - height) / 2, width: Metric.storyBar, height: height))
-        var x = Metric.storyBar + Space.md
-        x += draw(storyText, at: x)
-        let meta: [NSAttributedString.Key: Any] = [.font: KitType.meta.nsFont, .foregroundColor: Ink.secondaryText.ns]
-        for (count, word, color) in [(tally.doing, "doing", Ink.motion.mark.ns), (tally.blocked, "blocked", Ink.danger.mark.ns)] where count > 0 {
-            x += Space.md
-            color.setFill()
-            NSBezierPath(ovalIn: NSRect(x: x, y: (bounds.height - Space.sm) / 2, width: Space.sm, height: Space.sm)).fill()
-            x += Space.sm + Space.xs
-            x += draw(NSAttributedString(string: "\(count) \(word)", attributes: meta), at: x)
+        case .meter:
+            let bar = Space.xs
+            drawBar(NSRect(x: 0, y: (bounds.height - bar) / 2, width: Metric.meterBar, height: bar), segments: 10)
+            draw(countText, at: Metric.meterBar + Space.sm - 2)
+        case .root, .window:
+            let bar = Metric.rootBarHeight
+            drawBar(NSRect(x: 0, y: (bounds.height - bar) / 2, width: Metric.rootBar, height: bar), segments: 24)
+            var x = Metric.rootBar + Space.md
+            x += draw(doneText, at: x)
+            for (text, color) in states {
+                x += Space.md
+                color.setFill()
+                NSBezierPath(ovalIn: NSRect(x: x, y: (bounds.height - Self.dot) / 2, width: Self.dot, height: Self.dot)).fill()
+                x += Self.dot + Space.xs
+                x += draw(text, at: x)
+            }
         }
     }
 
@@ -97,28 +104,42 @@ final class BlockProgressView: NSView {
         return ceil(size.width)
     }
 
-    /// The subtasks by state in one capsule: done, doing, blocked, then the rest.
-    private func drawBar(_ bar: NSRect) {
+    /// The tasks by state: a segment each up to `segments`, else one capsule in proportion.
+    private func drawBar(_ bar: NSRect, segments: Int) {
+        let parts = [(tally.done, Ink.success.mark.ns), (tally.doing, Ink.motion.mark.ns), (tally.blocked, Ink.danger.mark.ns),
+                     (tally.total - tally.done - tally.doing - tally.blocked, Ink.track.ns)]
+        let radius = min(bar.height / 2, 2)
+        if tally.total <= segments {
+            let gap: CGFloat = 2
+            let width = (bar.width - gap * CGFloat(tally.total - 1)) / CGFloat(tally.total)
+            var x = bar.minX
+            for (count, color) in parts {
+                for _ in 0..<max(count, 0) {
+                    fill(NSBezierPath(roundedRect: NSRect(x: x, y: bar.minY, width: width, height: bar.height), xRadius: radius, yRadius: radius), color)
+                    x += width + gap
+                }
+            }
+            return
+        }
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(roundedRect: bar, xRadius: bar.height / 2, yRadius: bar.height / 2).addClip()
-        Ink.neutralFill.ns.setFill()
-        bar.fill()
-        let total = CGFloat(max(tally.total, 1))
-        var segment = bar.minX
-        let rich = Look.shared.richMarks
-        for (count, color) in [(tally.done, Ink.success.mark.ns), (tally.doing, Ink.motion.mark.ns), (tally.blocked, Ink.danger.mark.ns)] where count > 0 {
-            let width = bar.width * CGFloat(count) / total
-            let part = NSRect(x: segment, y: bar.minY, width: width, height: bar.height)
-            // Richer marks (Settings › Appearance): lit from above.
-            if rich, let gradient = NSGradient(starting: color.markTop, ending: color) {
-                gradient.draw(in: part, angle: 90)
-            } else {
-                color.setFill()
-                part.fill()
-            }
-            segment += width
+        var x = bar.minX
+        for (count, color) in parts where count > 0 {
+            let width = bar.width * CGFloat(count) / CGFloat(tally.total)
+            fill(NSBezierPath(rect: NSRect(x: x, y: bar.minY, width: width, height: bar.height)), color)
+            x += width
         }
         NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// Richer marks (Settings › Appearance): lit from above; the track stays flat.
+    private func fill(_ path: NSBezierPath, _ color: NSColor) {
+        if Look.shared.richMarks, color != Ink.track.ns, let gradient = NSGradient(starting: color.markTop, ending: color) {
+            gradient.draw(in: path, angle: 90)
+        } else {
+            color.setFill()
+            path.fill()
+        }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

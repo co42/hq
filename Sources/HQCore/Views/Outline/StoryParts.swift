@@ -90,11 +90,11 @@ struct HoldPicker: View {
     }
 }
 
-/// A story's progress in the task window, drawn as its folded header draws it.
+/// A task's progress in its window, drawn as its header draws it, with how many are blocked.
 struct StoryProgress: NSViewRepresentable {
     let tally: TaskFlow.Tally
 
-    func makeNSView(context: Context) -> BlockProgressView { BlockProgressView(.story) }
+    func makeNSView(context: Context) -> BlockProgressView { BlockProgressView(.window) }
 
     func updateNSView(_ view: BlockProgressView, context: Context) { view.show(tally) }
 }
@@ -105,9 +105,18 @@ extension TaskFlow.Tally {
         (["\(done) of \(total) done"] + (doing > 0 ? ["\(doing) doing"] : []) + (blocked > 0 ? ["\(blocked) blocked"] : [])).joined(separator: " · ")
     }
 
-    /// "2 done, 1 doing, 1 blocked, 2 to do, 1 in the backlog": a progress bar's tooltip.
+    /// "2 done, 1 doing, 1 blocked, 2 to do · 1 in the backlog": a progress bar's tooltip.
     var help: String {
-        "\(done) done, \(doing) doing, \(blocked) blocked, \(ready + waiting) to do" + (later > 0 ? ", \(later) in the backlog" : "")
+        "\(done) done, \(doing) doing, \(blocked) blocked, \(ready + waiting) to do" + (later > 0 ? " · \(later) in the backlog" : "")
+    }
+}
+
+extension AppModel {
+    /// Why a task is blocked: its Blocked reason, or the open tasks it's blocked by.
+    func whyBlocked(_ id: Int) -> String? {
+        if let reason = TaskCell.reason(self, id) { return reason }
+        let open = taskFlow.openBlockers(id)
+        return open.isEmpty ? nil : "Blocked by " + open.map { "T-\($0)" }.joined(separator: ", ")
     }
 }
 

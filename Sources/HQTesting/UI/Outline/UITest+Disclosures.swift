@@ -4,7 +4,8 @@ import HQKit
 @testable import HQCore
 
 extension UITest {
-    /// A task's fold chevron sits on its first line as it gets subtasks, moves in and out of a parent and between lists.
+    /// A task's fold chevron sits in its end column as it gets subtasks, moves in and out of a parent and between lists:
+    /// folded it shows at rest, open only under the pointer (2026-12-07, Co).
     static func disclosures(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let coordinator = outline.coordinator else { return fail("the outline is on the page") }
         model.settings.folded = []
@@ -14,7 +15,7 @@ extension UITest {
         }
         await endUndoGroup(model)
         await ui.settle(0.5)
-        /// The task's fold chevron shows, on its first line, at its card's top right (2026-11-10).
+        /// The task's fold chevron, at its line's end, centered as its time is.
         func caret(_ id: Int) async -> (ok: Bool, detail: String) {
             let row = ui.row(id)
             if row >= 0 { ui.show(row: row, in: outline) }
@@ -22,11 +23,11 @@ extension UITest {
             guard row >= 0, let cell = ui.taskCell(id, make: false) else { return (false, "no row") }
             let button = cell.fold
             let chevron = button.convert(button.bounds, to: nil)
-            let glyph = cell.glyph.convert(cell.glyph.bounds, to: nil)
+            let glyph = cell.age.convert(cell.age.bounds, to: nil)
             let card = cell.convert(cell.bounds, to: nil)
-            let ok = !button.isHidden && button.alphaValue > 0 && abs(chevron.midY - glyph.midY) < 1.5
+            let ok = !button.isHidden && abs(chevron.midY - glyph.midY) < 1.5
                 && chevron.minX > card.maxX - Metric.cardEndControl - Space.sm && chevron.maxX <= card.maxX + 0.5
-            return (ok, "chevron \(chevron.integral) glyph \(glyph.integral) hidden \(button.isHidden)")
+            return (ok, "chevron \(chevron.integral) time \(glyph.integral) hidden \(button.isHidden)")
         }
         /// Judged again until it holds: the row lays out after the change.
         func caretCheck(_ name: String, _ id: Int) async {
@@ -37,6 +38,19 @@ extension UITest {
         await endUndoGroup(model)
         await ui.settle(0.6)
         await caretCheck("a task's first subtask brings its chevron, on its line", parent.id)
+        // Open, it shows only under the pointer; folded, at rest.
+        func chevron() -> Float? { ui.taskCell(parent.id, make: false)?.fold.layer?.opacity }
+        let rest = chevron()
+        if let row = ui.rowView(parent.id, in: outline) { enter(row, true, ui) }
+        let hovered = chevron()
+        if let row = ui.rowView(parent.id, in: outline) { enter(row, false, ui) }
+        coordinator.toggleFold(parent.id)
+        await ui.settle(0.4)
+        let folded = chevron()
+        coordinator.toggleFold(parent.id)
+        await ui.settle(0.4)
+        await check("open, its chevron hides at rest and shows under the pointer; folded, it shows at rest", rest == 0 && hovered == 1 && folded == 1,
+                    "at rest \(String(describing: rest)), hovered \(String(describing: hovered)), folded \(String(describing: folded))")
         model.indentTasks([parent.id])
         await endUndoGroup(model)
         await ui.settle(0.6)

@@ -219,24 +219,28 @@ enum SeedData {
             Row(id: 3, title: "Registry GC dry run on staging", status: .done, project: "Registry", later: true, order: 9,
                 links: [gh + "registry/pull/405"]),
         ]
-        let doingDays = [13: 3, 16: 12, 22: 0, 14: 1, 44: 5, 5: 21]
-        // Days in todo, the backlog or done (T-1120): each step of the age, "4d", "5w", "2mo", "1y"; T-24 has no date and counts
-        // from the day it was made, T-7 moved today.
-        let sinceDays = [45: 9, 8: 40, 51: 4, 7: 0, 25: 1, 55: 2, 56: 2, 29: 75, 27: 400, 26: 20, 47: 6, 48: 4, 52: 2, 54: 10, 23: 1, 3: 30]
-        func since(_ id: Int) -> Date? { sinceDays[id].flatMap { Calendar.current.date(byAdding: .day, value: -$0, to: now) } }
+        let doingDays = [13: 3, 16: 12, 14: 1, 44: 5, 5: 21]
+        // Time in todo, the backlog or done: each step of the age, "4d", "5w", "2mo", "1y"; T-22 doing for 5 hours, T-7 moved
+        // 12 minutes ago, T-24 dated from the day it was made, as launch dates a note that has no date.
+        let sinceDays = [45: 9, 8: 40, 51: 4, 25: 1, 55: 2, 56: 2, 29: 75, 27: 400, 26: 20, 47: 6, 48: 4, 52: 2, 54: 10, 23: 1, 3: 30]
+        let sinceMinutes = [22: 300.0, 7: 12]
+        func since(_ id: Int) -> Date? {
+            sinceMinutes[id].map(ago) ?? sinceDays[id].flatMap { Calendar.current.date(byAdding: .day, value: -$0, to: now) }
+        }
         model.tasks = rows.map { row in
             let status: TaskStatus = row.later && row.status == .todo ? .backlog : row.status
-            return TaskItem(id: row.id, title: row.title, status: status,
-                            project: row.project, tags: row.tags, parent: row.parent, order: row.later ? 100 + row.order : row.order,
-                            done: status == .done ? since(row.id) ?? ago(90) : nil,
-                            // Days in doing (T-934): a few on the stories and one-line cards, none yet on T-22.
-                            doing: status == .doing ? Calendar.current.date(byAdding: .day, value: -(doingDays[row.id] ?? 2), to: now) : nil,
-                            todo: status == .todo ? since(row.id) : nil, backlog: status == .backlog ? since(row.id) : nil,
-                            links: row.links.compactMap(URL.init(string:)), related: row.id == 14 ? [33] : [],
-                            // Each kind of hold: a reason, a task blocked by another, one after another.
-                            blocked: row.id == 53, blockedReason: row.id == 53 ? "Waiting on the chunk API's next release" : nil,
-                            blockedBy: row.id == 7 ? [51] : [], after: row.id == 51 ? [50] : [], sessions: row.sessions,
-                            created: ago(Double(3_000 - row.id * 20)), modified: ago(Double(row.id)), body: row.body)
+            var task = TaskItem(id: row.id, title: row.title, status: status,
+                                project: row.project, tags: row.tags, parent: row.parent, order: row.later ? 100 + row.order : row.order,
+                                done: status == .done ? since(row.id) ?? ago(90) : nil,
+                                doing: status == .doing ? since(row.id) ?? Calendar.current.date(byAdding: .day, value: -(doingDays[row.id] ?? 2), to: now) : nil,
+                                todo: status == .todo ? since(row.id) : nil, backlog: status == .backlog ? since(row.id) : nil,
+                                links: row.links.compactMap(URL.init(string:)), related: row.id == 14 ? [33] : [],
+                                // Each kind of hold: a reason, a task blocked by another, one after another.
+                                blocked: row.id == 53, blockedReason: row.id == 53 ? "Waiting on the chunk API's next release" : nil,
+                                blockedBy: row.id == 7 ? [51] : [], after: row.id == 51 ? [50] : [], sessions: row.sessions,
+                                created: ago(Double(3_000 - row.id * 20)), modified: ago(Double(row.id)), body: row.body)
+            if task.since == nil { task.date(status: task.created) }
+            return task
         }
 
         model.files = [
@@ -324,10 +328,12 @@ enum SeedData {
             let id = start + index
             let parent: Int? = index % 5 == 0 ? nil : start + index - index % 5
             let title = (0..<4).map { words[(index * 7 + $0 * 3) % words.count] }.joined(separator: " ").capitalized
-            tasks.append(TaskItem(id: id, title: title, status: TaskStatus.allCases[index % TaskStatus.allCases.count],
-                                  project: ["Registry", "CDN", "HQ", nil][index % 4], tags: index % 3 == 0 ? ["perf"] : [],
-                                  parent: parent, order: Double(index),
-                                  created: now, modified: now, body: index % 25 == 0 ? "A description with a list:\n\n- [ ] one\n- [x] two" : ""))
+            var task = TaskItem(id: id, title: title, status: TaskStatus.allCases[index % TaskStatus.allCases.count],
+                                project: ["Registry", "CDN", "HQ", nil][index % 4], tags: index % 3 == 0 ? ["perf"] : [],
+                                parent: parent, order: Double(index),
+                                created: now, modified: now, body: index % 25 == 0 ? "A description with a list:\n\n- [ ] one\n- [x] two" : "")
+            task.date(status: now)
+            tasks.append(task)
         }
         model.tasks = tasks
         var sessions = model.sessions

@@ -9,8 +9,6 @@ nonisolated enum Radius {
     static var row: CGFloat { 8 * Zoom.factor }
     /// A team's tray around its rows, a step rounder than a row.
     static var tray: CGFloat { row + 2 }
-    /// A story's card in the outline, two steps rounder than a row.
-    static var storyCard: CGFloat { row + 4 }
     /// Raised cards; rows inside them sit `Space.sm` in, so their 8 is concentric.
     static var card: CGFloat { 16 * Zoom.factor }
     /// A section's symbol tile; a row's kind tile takes `chip`.

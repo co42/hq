@@ -146,6 +146,8 @@ enum Ink {
     /// A neutral capsule or box: a project's or a tag's chip (the label's color is in its mark), the problem banner, a
     /// box in the modal (subtasks, outputs, details).
     static let neutralFill = Paint(.quaternarySystemFill)
+    /// A progress bar's rest: the tasks not done, doing or blocked.
+    static let track = Paint(.tertiarySystemFill)
     /// Hover on custom rows and cards (a control takes `.hoverPlate`).
     static let hover = Paint(.quaternarySystemFill)
     /// The plate under the pointer on a small control (`HoverPlate`): a step over a row's hover, deeper while pressed.

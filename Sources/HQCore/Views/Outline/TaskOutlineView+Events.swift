@@ -12,17 +12,18 @@ extension TaskOutlineView {
     }
 
     /// What takes a press at a point in the window: a card's control (its status, project, key, fold, note or filter), its
-    /// face, a blocking task's chip, a link, or the row itself, which selects and drags.
+    /// face, a blocking task's chip, its blocked count, a link, or the row itself, which selects and drags.
     enum Press {
-        case control(NSView), face(FacesCell), blockers([Int]), links([ModalRoute], task: Int, picks: Bool), row(Int), outside
+        case control(NSView), face(FacesCell), blockers([Int]), blocked(Int), links([ModalRoute], task: Int, picks: Bool), row(Int), outside
 
-        enum Kind: String { case control, face, blockers, links, row, outside }
+        enum Kind: String { case control, face, blockers, blocked, links, row, outside }
 
         var kind: Kind {
             switch self {
             case .control: .control
             case .face: .face
             case .blockers: .blockers
+            case .blocked: .blocked
             case .links: .links
             case .row: .row
             case .outside: .outside
@@ -41,6 +42,7 @@ extension TaskOutlineView {
             return .face(faces)
         }
         if let ids = cell?.blockers(at: point) { return .blockers(ids) }
+        if let id = cell?.blockedTask(at: point) { return .blocked(id) }
         if let (routes, task, picks) = cell?.links(at: point) { return .links(routes, task: task, picks: picks) }
         return .row(row)
     }
@@ -65,6 +67,10 @@ extension TaskOutlineView {
                     let menu = coordinator.model.pickMenu(ids.map(ModalRoute.task)) { [weak coordinator] route in route.taskID.map { coordinator?.reveal($0) } }
                     FaceMenu.show(menu, "blockers:\(ids.map(String.init).joined(separator: ","))", NSPoint(x: point.x, y: point.y + Space.md), self)
                 }
+                return takeRelease()
+            // Its blocked count: a menu of the tasks blocked under it.
+            case .blocked(let id) where event.clickCount == 1:
+                coordinator?.showBlocked(under: id, at: NSPoint(x: point.x, y: point.y + Space.md), in: self)
                 return takeRelease()
             // A link on the card opens on the press; several of a kind, a menu to pick one.
             case .links(let routes, let task, let picks) where event.clickCount == 1:
@@ -174,7 +180,7 @@ extension TaskOutlineView {
             return (convert(cell.bounds, from: cell), rep)
         }
         let id = coordinator?.task(atRow: row)
-        let radius = id.flatMap { coordinator?.isBig($0) } == true ? Radius.storyCard : Radius.row
+        let radius = id.flatMap { coordinator?.size(of: $0) } == .root ? Radius.card : Radius.row
         let appearance = effectiveAppearance
         return NSImage(size: card.size, flipped: true) { bounds in
             appearance.performAsCurrentDrawingAppearance {

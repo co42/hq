@@ -247,14 +247,27 @@ final class AppModel {
 
     /// The clock, every 30 s: the counts follow it (a reminder comes due).
     var now = Date.now
-    /// The day the clock is on: the task rows' days in doing read it, so a tick within the day refreshes no row (T-1016).
-    private(set) var today = Calendar.current.startOfDay(for: .now)
+    /// The time the tasks' ages read: it moves only when one of their texts changes, so a tick that changes none refreshes
+    /// no row.
+    private(set) var ageNow = Date.now
+    /// When a task's age next reads otherwise, for the tasks' version and `ageNow` it was worked out for.
+    @ObservationIgnored private var nextAge: (version: Int, from: Date, at: Date)?
 
-    /// The clock moves on: `now`, and `today` once the day changes (at midnight, or the first tick after a wake).
+    /// The clock moves on: `now`, and `ageNow` once a task's age changes (or the clock went back).
     func tick(_ date: Date) {
         now = date
-        let day = Calendar.current.startOfDay(for: date)
-        if day != today { today = day }
+        if date < ageNow || date >= nextAgeChange() { ageNow = date }
+    }
+
+    /// The soonest moment a task's age text changes after `ageNow`.
+    func nextAgeChange() -> Date {
+        if let next = nextAge, next.version == tasksVersion, next.from == ageNow { return next.at }
+        var soonest = Date.distantFuture
+        for task in tasks {
+            if let at = TaskAge.nextChange(task, after: ageNow), at < soonest { soonest = at }
+        }
+        nextAge = (tasksVersion, ageNow, soonest)
+        return soonest
     }
 
     /// "4 minutes ago", against the model's clock, which snapshots hold on the seed's.
@@ -404,7 +417,12 @@ final class AppModel {
             movedAside += stored.aside
             problem = .movedAside
         }
-        TaskEditLog.shared.load()
+        TaskEditLog.shared.load { [weak self] in
+            // A scan that read undated notes before the log was in: their dating runs now.
+            guard let self, vaultSync.datingWaits else { return }
+            vaultSync.datingWaits = false
+            rescanVault()
+        }
         loadNotices()
         LaunchLog.mark("store")
         // A test run starts on its own empty preferences (Prefs): zoom 1, nothing folded.

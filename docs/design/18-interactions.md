@@ -16,7 +16,7 @@ What each gesture does on each element. Change this table before the code; a new
 
 | Element | Click | Double-click | Right-click | Keys and more |
 |---|---|---|---|---|
-| Task card | selects it alone; ⌘-click adds or removes it, ⇧-click selects the range to it | opens the task (outside its title and description) | its menu: everything the card does | Space or ⌘I opens; Return edits the title; ⇧Return shows or hides its description; ⌘C copies its line; B, ⇧B and A block it, ask what blocks it and what it comes after; X adds it to the selection or takes it out; on several, the keys of §7 Keys; a drag from anywhere moves it (from a selected card, every selected task) (onto a task: the drop menu; onto a session card: linked; its line in another app); nothing appears under the pointer |
+| Task card | selects it alone; ⌘-click adds or removes it, ⇧-click selects the range to it | opens the task (outside its title and description) | its menu: everything the card does | Space or ⌘I opens; Return edits the title; ⇧Return shows or hides its description; ⌘C copies its line; B, ⇧B and A block it, ask what blocks it and what it comes after; X adds it to the selection or takes it out; on several, the keys of §7 Keys; a drag from anywhere moves it (from a selected card, every selected task) (onto a task: the drop menu; onto a session card: linked; its line in another app); under the pointer or selected, its files, pages, Slack, description button, a story's filter and an open chevron fade in, in room kept for them (2026-12-07, Co) |
 | Task dropped on a task card | — | — | — | a menu: Add as Subtask, Above, Below, Link, Blocked by, After (§7) |
 | A Quick Open row (§13) | opens it in HQ; the pointer over it selects it | nothing more | — | ↑ ↓ select, Return opens, ⌘Return its outside action (Focus, Resume, Open on GitHub, Open in Obsidian), Tab shows all of its kind or three again, Escape closes |
 | A kind's header in Quick Open | — | — | — | under the pointer, Show All 9 (or Show Fewer) on its right: a click does it |
@@ -35,8 +35,8 @@ What each gesture does on each element. Change this table before the code; a new
 | Checkbox in the markdown editor | ticks or unticks it, one Undo step | the first click ticks it | the editor's menu | — |
 | Status glyph | the next status (Todo, Doing, Done, Todo…) | nothing more | the row's menu | ⌥-click: the status menu |
 | Task key | copies its line, "Task T-12: Title" | nothing more | the card's menu | |
-| Fold chevron, at a card's top right | shows or hides its subtasks | nothing more | the card's menu (Hide Subtasks, Show Subtasks) | ← hides, → shows; ⌥← ⌥→ on every task under it |
-| A story's filter button, beside its chevron | on, only its tree's Blocked and doing tasks show, with the tasks above them; off, all; selects the story | nothing more | the card's menu (Only Blocked and Doing) | |
+| Fold chevron, at a line's end: folded at rest, open under the pointer | shows or hides its subtasks | nothing more | the card's menu (Hide Subtasks, Show Subtasks) | ← hides, → shows; ⌥← ⌥→ on every task under it |
+| A story's filter button, under the pointer or selected | on, only its tree's Blocked and doing tasks show, with the tasks above them; off, all; selects the story | nothing more | the card's menu (Only Blocked and Doing) | |
 | Project chip | its menu: None, the projects, New Project… | nothing more | its color (in the modal) | |
 | Projects button, in the toolbar | its popover: Show All, the projects, Projects…; again, closes it | nothing more | — | a line hides or shows its project and the popover stays; Only shows one alone; ↑ ↓, Space, Return or Escape closes |
 | Face on a session card, in its team's tray, or on an open team's row | focuses its terminal (an ended one asks to resume), even when HQ holds its question, plan or permission: its state capsule answers (2026-12-03, Co); a tray's face selects nothing | nothing more | the card's or the row's menu | |
@@ -66,6 +66,7 @@ What each gesture does on each element. Change this table before the code; a new
 | Start a Session's Role, Parent and History | a pop-up: None first, then the roles or the sessions (faces), Role's Edit Roles… last | | | |
 | Link on a task's card | opens it in HQ (several of a kind, or "+N" even for one: a menu to pick one, a pick opens it in HQ) | nothing more | its menu (several, or "+N": the same pick menu) | the tooltip names them |
 | A blocking task's chip on a card | selects that task and brings it into view, its parents unfolded ("+2": a menu of the others) | nothing more | the card's menu | its title in the tooltip |
+| A task's blocked count, "⊖ 2" or "● 2 blocked" (2026-12-07, Co) | a menu, "2 Blocked Under T-16": each task with its reason; a pick selects it and brings it into view, its parents unfolded | nothing more | the card's menu | each one and its reason in the tooltip |
 | A reminder in the Reminders popover | nothing: no reminder is ever selected; ends another row's edit, saved | edits it in its place | its menu | while editing: Return saves, Escape cancels |
 | Tasks' Backlog and Done toggles | show or hide those tasks, where they sit, at every level | each click toggles at once | | ⌃⌘B for Backlog; View › Show Backlog, Show Done; remembered |
 | Tasks' Archive button | a menu: Show Archive, Archive All Done… | nothing more | | ⇧⌘A, Go › Archive; Quick Open's last row opens it with what was typed |

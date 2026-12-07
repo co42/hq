@@ -22,6 +22,8 @@ import Observation
     @ObservationIgnored var writes: [String: Date] = [:]
     /// Writes queued or running on the background writer, by path.
     @ObservationIgnored var pendingWrites: [String: Int] = [:]
+    /// A scan left the tasks' dating for when the edit log is read.
+    @ObservationIgnored var datingWaits = false
 
     /// A write to `path` goes on the background writer.
     func queued(_ path: String) {

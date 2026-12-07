@@ -2,84 +2,81 @@ import AppKit
 import HQKit
 @testable import HQCore
 
-/// T-934, T-1120: every card shows its age in its status, quiet, at its first line's end before its controls; nothing on its
-/// first day or on a doing task HQ didn't see start; it hides first on a short line and rolls over at midnight.
+/// Every card shows its time in its status, quiet, at its first line's end: minutes and hours on its first day, then days and
+/// weeks; its tooltip says since when and when it was made; HQ's clock refreshes a row only when its text changes.
 extension UITest {
     static func statusAge(_ model: AppModel, _ ui: Driver) async {
         guard let story = model.addTask(status: .doing, title: "Doing a while"),
               let sub = model.addSubtask(to: story.id, title: "A doing subtask"),
               let line = model.addTask(status: .doing, title: "A one-line card doing a while"),
-              let fresh = model.addTask(status: .doing, title: "Doing since today"),
+              let fresh = model.addTask(status: .doing, title: "Doing since this morning"),
               let waiting = model.addTask(status: .todo, title: "Todo for weeks"),
-              let old = model.addTask(status: .todo, title: "Todo since before HQ dated it") else {
+              let old = model.addTask(status: .todo, title: "Todo since it was made") else {
             return fail("tasks for the status ages")
         }
         let calendar = Calendar.current
         func back(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: .now) ?? .now }
         let threeDays = back(3)
+        // 59 and a half minutes: “59m”, then “1h” half a minute later.
+        let hourAgo = Date.now.addingTimeInterval(-3570)
         model.setStatus(sub.id, .doing)
         for id in [story.id, sub.id, line.id] { model.changeTask(id, "Seed") { $0.doing = threeDays } }
+        model.changeTask(fresh.id, "Seed") { $0.doing = hourAgo }
         model.changeTask(waiting.id, "Seed") { $0.todo = back(40) }
-        model.changeTask(old.id, "Seed") { $0.todo = nil; $0.created = back(75) }
+        let made = back(75)
+        model.changeTask(old.id, "Seed") { $0.created = made; $0.todo = made }
         for url in ["https://example.com/a-first-page", "https://example.com/a-second-page"] { model.link(.web(url), to: line.id) }
         await endUndoGroup(model)
+        model.tick(.now)
         func age(_ id: Int) -> NSTextField? { cell(ui, id)?.age }
         func shown(_ id: Int) -> String? { age(id).flatMap { $0.isHidden || $0.window == nil ? nil : $0.stringValue } }
-        let since = "Doing since " + RowDate.day(threeDays, now: .now)
+        func tip(_ id: Int) -> String { age(id)?.toolTip ?? "no tooltip" }
+        let since = "Doing for 3 days, since " + RowDate.day(threeDays, now: .now) + " at "
         for (id, name) in [(story.id, "a story's header"), (line.id, "a one-line card"), (sub.id, "a subtask")] {
-            await check("\(name) doing 3 days shows “3d”, its tooltip “Doing since” and its day", shown(id) == "3d" && age(id)?.toolTip == since,
-                        "\(shown(id) ?? "hidden") / \(age(id)?.toolTip ?? "no tooltip")")
-            await check("\(name): in secondary, at its first line's end, left of its controls and right of the rest", cell(ui, id).map { cell in
-                let end = cell.bounds.width - 2 * Metric.cardEndControl
-                let rest = [cell.title, cell.labels, cell.project, cell.links, cell.blockers, cell.progress].filter { !$0.isHidden && $0.frame.minY < cell.glyph.frame.maxY }
-                return cell.age.textColor == Ink.secondaryText.ns && cell.age.frame.maxX <= end && rest.allSatisfy { $0.frame.maxX <= cell.age.frame.minX }
-                    && abs(cell.age.frame.midY - cell.glyph.frame.midY) <= 1
+            await check("\(name) doing 3 days shows “3d”, its tooltip “Doing for 3 days, since” and when it was made",
+                        shown(id) == "3d" && tip(id).hasPrefix(since) && tip(id).hasSuffix("\nCreated today, " + RowDate.day(.now, now: .now)),
+                        "\(shown(id) ?? "hidden") / \(tip(id))")
+            await check("\(name): in secondary, in its column at its line's end, left of the chevron and right of the rest", cell(ui, id).map { cell in
+                let end = cell.bounds.width - Metric.cardEndControl - Space.sm
+                let rest = [cell.title, cell.labels, cell.project, cell.prs, cell.links, cell.blockers, cell.blockedCount, cell.progress].filter { !$0.isHidden }
+                let mid = cell.gap + TaskCell.lineTop(cell.stack.size) + Metric.cardLine / 2
+                return cell.age.textColor == Ink.secondaryText.ns && cell.age.frame.maxX <= end + 0.5 && rest.allSatisfy { $0.frame.maxX <= cell.age.frame.minX }
+                    && abs(cell.age.frame.midY - mid) <= 1
             } ?? false, cell(ui, id).map { "\($0.age.frame.integral) in \($0.bounds.integral), title \($0.title.frame.integral), links \($0.links.frame.integral)" } ?? "no card")
         }
-        await check("nothing on a task's first day", shown(fresh.id) == nil, shown(fresh.id) ?? "none")
-        await check("todo for 40 days reads “5w”, its tooltip “Todo since”", shown(waiting.id) == "5w"
-                    && age(waiting.id)?.toolTip == "Todo since " + RowDate.day(back(40), now: .now),
-                    "\(shown(waiting.id) ?? "hidden") / \(age(waiting.id)?.toolTip ?? "no tooltip")")
-        await check("an undated todo task counts from the day it was made, “2mo”, its tooltip “Created”", shown(old.id) == "2mo"
-                    && age(old.id)?.toolTip == "Created " + RowDate.day(back(75), now: .now),
-                    "\(shown(old.id) ?? "hidden") / \(age(old.id)?.toolTip ?? "no tooltip")")
+        await check("on its first day, minutes: “59m”, “Doing for 59 minutes, since today at …”", shown(fresh.id) == "59m"
+                    && tip(fresh.id).hasPrefix("Doing for 59 minutes, since today at "), "\(shown(fresh.id) ?? "hidden") / \(tip(fresh.id))")
+        await check("todo for 40 days reads “5w”, its tooltip “Todo for 5 weeks, since”", shown(waiting.id) == "5w"
+                    && tip(waiting.id).hasPrefix("Todo for 5 weeks, since " + RowDate.day(back(40), now: .now)),
+                    "\(shown(waiting.id) ?? "hidden") / \(tip(waiting.id))")
+        await check("in its status since it was made: “2mo”, its tooltip says so in one line", shown(old.id) == "2mo"
+                    && tip(old.id).hasPrefix("Todo for 2 months, since it was created, " + RowDate.day(made, now: .now)) && !tip(old.id).contains("\n"),
+                    "\(shown(old.id) ?? "hidden") / \(tip(old.id))")
 
-        // The task window says it in words, from its first day; a doing task with no date says nothing.
-        for (id, has) in [(waiting.id, true), (fresh.id, true)] {
-            model.open(.task(id))
-            await ui.until(3) { ui.anchorFrame("modal-title") != nil }
-            await check("T-\(id)'s window shows since when it's in its status", (ui.anchorFrame("modal-since") != nil) == has)
-            await ui.closeModal()
-        }
-        model.changeTask(fresh.id, "Seed") { $0.doing = nil }
-        model.open(.task(fresh.id))
+        // The task window says it in words.
+        model.open(.task(waiting.id))
         await ui.until(3) { ui.anchorFrame("modal-title") != nil }
-        await ui.settle(0.2)
-        await check("a doing task HQ didn't see start: no line in its window", ui.anchorFrame("modal-since") == nil)
+        await check("its window shows since when it's in its status", ui.anchorFrame("modal-since") != nil)
         await ui.closeModal()
-        model.changeTask(fresh.id, "Seed") { $0.doing = .now }
 
-        // It hides first: as the line narrows, it goes while the links still show whole.
+        // Its own column: as the line narrows, the links hide and it stays.
         if let card = cell(ui, line.id) {
             let full = card.frame.size
-            var hidFirst = false, never = true
-            AppLog.expected.append("T-\(line.id): its links hide")
+            var kept = true, linksHid = false
             var width = full.width
             while width > 200 {
                 card.setFrameSize(NSSize(width: width, height: full.height))
                 card.layoutSubtreeIfNeeded()
-                let linksWhole = !card.links.isHidden && !card.links.compact
-                if !card.age.isHidden, !linksWhole { never = false }
-                if card.age.isHidden, linksWhole { hidFirst = true }
+                if card.age.isHidden { kept = false }
+                if card.links.isHidden { linksHid = true }
                 width -= 10
             }
-            AppLog.expected.removeAll { $0 == "T-\(line.id): its links hide" }
             card.setFrameSize(full)
             card.layoutSubtreeIfNeeded()
-            await check("on a short line it hides before the links shorten or hide", hidFirst && never, "hid first \(hidFirst), never with links cut \(never)")
+            await check("on a short line it keeps its column while the links hide", kept && linksHid, "kept \(kept), links hid \(linksHid)")
         }
 
-        // A tick within the day: the count reads the day and a reminder's mark the wall clock, so no row is dressed again (T-1016).
+        // A tick before any task's text changes dresses no row; the one at the change shows it.
         let reminder = model.remind("Look at it later", at: .now.addingTimeInterval(7200), links: [ModalRoute.task(line.id).selectionKey])
         await ui.until { cell(ui, line.id)?.reminderMark.isHidden == false }
         // The rows dressed once none was for 0.3 s, which a settle can return before.
@@ -93,19 +90,18 @@ extension UITest {
             return dresses
         }
         let dresses = await dressedWhenQuiet()
-        model.tick(.now.addingTimeInterval(30))
+        let next = model.nextAgeChange()
+        model.tick(model.ageNow.addingTimeInterval(min(30, next.timeIntervalSince(model.ageNow) / 2)))
         let after = await dressedWhenQuiet()
-        await check("a clock tick within the day dresses no row", after == dresses, "\(after - dresses) dressed")
+        await check("a clock tick that changes no task's text dresses no row", after == dresses, "\(after - dresses) dressed")
         model.removeNotice(reminder.id)
-
-        // Midnight: the count rolls over with HQ's clock.
-        model.tick(Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
-        await check("at midnight it counts one more, and a task started today shows “1d”", shown(line.id) == "4d" && shown(fresh.id) == "1d",
-                    "\(shown(line.id) ?? "hidden") / \(shown(fresh.id) ?? "hidden")")
+        model.tick(hourAgo.addingTimeInterval(3600))
+        await check("at its change the clock moves: “59m” turns “1h”, “3d” stays", shown(fresh.id) == "1h" && shown(line.id) == "3d",
+                    "\(shown(fresh.id) ?? "hidden") / \(shown(line.id) ?? "hidden")")
         model.tick(.now)
 
         model.setStatus(line.id, .todo)
-        await check("moved to todo, it starts over: nothing on its first day", shown(line.id) == nil && model.task(line.id)?.doing == nil, shown(line.id) ?? "")
+        await check("moved to todo, it starts over: “<1m”", shown(line.id) == "<1m" && model.task(line.id)?.doing == nil, shown(line.id) ?? "")
         model.deleteTasks([story.id, line.id, fresh.id, waiting.id, old.id])
         await endUndoGroup(model)
     }

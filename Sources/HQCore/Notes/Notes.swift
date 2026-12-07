@@ -72,7 +72,9 @@ extension AppModel {
             vaultSync.cache = result.cache
             // A note HQ wrote after the scan began: the scan read it too early, HQ's copy is newer.
             let recent = Set(vaultSync.writes.filter { $0.value >= started }.keys).union(vaultSync.pendingWrites.keys)
-            let tasks = Self.merged(result.tasks, self.tasks, recent: recent, path: \.path, key: \.id).sorted { $0.id < $1.id }
+            let merged = Self.merged(result.tasks, self.tasks, recent: recent, path: \.path, key: \.id).sorted { $0.id < $1.id }
+            let dating = datingStatuses(merged, complete: result.evicted.isEmpty && result.unreadable.isEmpty)
+            let tasks = dating?.tasks ?? merged
             let files = Self.merged(result.files, self.files, recent: recent, path: \.path, key: \.id).sorted { $0.id < $1.id }
             let roles = Self.merged(result.roles, self.roles, recent: recent, path: \.path) { $0.name.lowercased() }
             LaunchLog.mark("vault")
@@ -85,6 +87,7 @@ extension AppModel {
                 sortRoles()
             }
             vaultSync.applyingScan = false
+            for task in dating?.dated ?? [] { writeNote(task.path) { try vault.save(task) } }
             if vaultSync.downloading == 0, !result.evicted.isEmpty {
                 AppLog.write("vault: \(result.evicted.count) notes were in iCloud only; asked for them", to: "vault.log")
             }

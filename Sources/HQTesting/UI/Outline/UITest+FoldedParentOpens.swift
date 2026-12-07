@@ -84,6 +84,10 @@ extension UITest {
             func press(_ find: @autoclosure () -> NSButton?) async {
                 ui.show(row: ui.row(parent.id), in: outline)
                 await ui.settle(0.2)
+                // Under the pointer, where its buttons and open chevron show.
+                let row = ui.rowView(parent.id, in: outline)
+                if let row { enter(row, true, ui) }
+                defer { if let row { enter(row, false, ui) } }
                 guard let button = find() else { return problems.append("no button after the scroll") }
                 await ui.click(on: button)
                 await ui.settle(0.6)
