@@ -54,10 +54,8 @@ extension TaskCell {
         return reason.isEmpty ? "Blocked" : reason
     }
 
-    /// The columns at a line's end its siblings share, so they line up: a progress column when one has subtasks, a blocked
-    /// column when one has a blocked task under it or is blocked by another.
+    /// The columns at a line's end its siblings share, so they line up: a progress column when one has subtasks.
     struct Columns: Equatable {
         var meter = false
-        var blocked = false
     }
 }

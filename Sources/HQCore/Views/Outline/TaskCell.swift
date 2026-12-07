@@ -442,9 +442,9 @@ final class TaskCell: NSTableCellView {
         return x
     }
 
-    /// The end, centered on `mid`, right to left, each in its column so siblings line up: the chevron, the time in its
-    /// status, a subtask's progress, what's blocked, then its PRs, which shorten and hide when the title would go under its
-    /// minimum from `x`. Where the end starts. The zone's links and buttons go before it, over the line's end, keeping no
+    /// The end, centered on `mid`, right to left: the chevron, the time in its status and a subtask's progress, each in its
+    /// column so siblings line up, then what's blocked where there is some, then its PRs, which shorten and hide when the
+    /// title would go under its minimum from `x`. Where the end starts. The zone's links and buttons go before it, over the line's end, keeping no
     /// room (2026-12-07, Co); one that would reach the title's start hides.
     private func layoutEnd(_ mid: CGFloat, from x: CGFloat) -> CGFloat {
         let side = Metric.cardEndControl
@@ -461,16 +461,16 @@ final class TaskCell: NSTableCellView {
             progress.frame = frame(Metric.meterBar, Metric.cardLine, right: right)
             right -= Metric.meterBar + Space.sm
         }
-        // The blocked column: a subtask's count at its right, then the chips of the tasks blocking it.
+        // What's blocked, only where there is some: a subtask's count at its right, then the chips of the tasks blocking it.
         let count = stack.size == .line && blockedCount.count > 0 ? blockedCount.naturalWidth : 0
         let chips = blockers.naturalWidth
         let used = count + chips + (count > 0 && chips > 0 ? Space.xs : 0)
         blockedCount.isHidden = stack.size == .line && count == 0
         blockers.isHidden = chips == 0
-        if columns.blocked || used > 0 {
+        if used > 0 {
             if count > 0 { blockedCount.frame = frame(count, Metric.cardLine, right: right) }
             if chips > 0 { blockers.frame = frame(chips, Metric.chipHeight + 1, right: right - count - (count > 0 ? Space.xs : 0)) }
-            right -= max(used, stack.size == .line ? Metric.blockedColumn : 0) + Space.sm
+            right -= used + Space.sm
         }
         let minimumTitle = Metric.titleMinimum
         prs.compact = right - prs.width(compact: false) - x < minimumTitle

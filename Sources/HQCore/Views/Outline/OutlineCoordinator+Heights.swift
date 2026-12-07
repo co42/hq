@@ -45,23 +45,17 @@ extension OutlineCoordinator {
         return line + height
     }
 
-    /// The end columns a task shares with its siblings shown, so theirs line up: a progress column when one has subtasks
-    /// (a header's progress is on its second line), a blocked column when one has a blocked task under it or is blocked.
+    /// The end columns a subtask shares with its siblings shown, so theirs line up: a progress column when one has
+    /// subtasks (a header's progress is on its second line).
     func columns(of id: Int) -> TaskCell.Columns {
         if columnsCache.version != model.tasksVersion { columnsCache = (model.tasksVersion, [:]) }
         let tree = model.taskTree
-        let parent = tree.parent(of: id)
-        let key = size(of: id) == .root ? -1 : parent ?? -1
-        if let cached = columnsCache.columns[key] { return cached }
+        guard size(of: id) != .root, let parent = tree.parent(of: id) else { return TaskCell.Columns() }
+        if let cached = columnsCache.columns[parent] { return cached }
         let flow = model.taskFlow
-        let siblings = (key == -1 ? snapshot.rows.compactMap(\.task).filter { size(of: $0) == .root } : tree.children(of: key)).filter { row(of: $0) >= 0 }
-        var columns = TaskCell.Columns()
-        for sibling in siblings {
-            if key != -1, !columns.meter, !tree.children(of: sibling).isEmpty, flow.tally(of: sibling).total > 0 { columns.meter = true }
-            if !columns.blocked, !flow.openBlockers(sibling).isEmpty || (key != -1 && !flow.blocked(under: sibling).isEmpty) { columns.blocked = true }
-            if columns.blocked, columns.meter || key == -1 { break }
-        }
-        columnsCache.columns[key] = columns
+        let meter = tree.children(of: parent).contains { row(of: $0) >= 0 && !tree.children(of: $0).isEmpty && flow.tally(of: $0).total > 0 }
+        let columns = TaskCell.Columns(meter: meter)
+        columnsCache.columns[parent] = columns
         return columns
     }
 

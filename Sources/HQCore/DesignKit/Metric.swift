@@ -189,8 +189,6 @@ nonisolated enum Metric {
     static var progressGap: CGFloat { 3 * Zoom.factor }
     /// The fade from a row's line to the zone's links and buttons over it.
     static var zoneFade: CGFloat { 16 * Zoom.factor }
-    /// A subtask's blocked column: "⊖ 2", or the chip of the task blocking it.
-    static var blockedColumn: CGFloat { 44 * Zoom.factor }
     /// A Blocked task's reason, under its title.
     static var reasonLine: CGFloat { 18 * Zoom.factor }
     /// Hover actions in a row: a 22 pt hit area each.
