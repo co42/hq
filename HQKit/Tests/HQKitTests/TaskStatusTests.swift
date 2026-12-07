@@ -98,19 +98,14 @@ private func task(_ status: TaskStatus = .todo) -> TaskItem {
     #expect(new.todo == start && new.since == start)
 }
 
-@Test func daysInStatusCountAtMidnightAndFallBackToCreated() throws {
-    let calendar = Calendar.current
-    let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 9)))
-    let lateLastNight = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 23)))
-    var item = task(.doing)
-    item.doing = lateLastNight
-    #expect(item.daysInStatus(at: now)?.days == 1 && item.daysInStatus(at: now)?.fromCreated == false)
-    item.doing = nil
-    #expect(item.daysInStatus(at: now) == nil, "a doing task HQ didn't see start")
-    var old = TaskItem(id: 2, title: "Old", status: .backlog, created: now.addingTimeInterval(-10 * 86_400), modified: now)
-    #expect(old.daysInStatus(at: now)?.days == 10 && old.daysInStatus(at: now)?.fromCreated == true)
-    old.set(status: .todo, now: now)
-    #expect(old.daysInStatus(at: now)?.days == 0 && old.daysInStatus(at: now)?.fromCreated == false)
+@Test func aNoteWithoutADateIsDatedInItsStatusOnly() {
+    let at = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    for status in TaskStatus.allCases {
+        var item = task(status)
+        item.doing = status == .doing ? nil : at.addingTimeInterval(-60)
+        item.date(status: at)
+        #expect(item.since == at)
+    }
 }
 
 @Test func onlyDoneEndsBlocked() {

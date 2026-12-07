@@ -71,14 +71,18 @@ final class TaskEditLog {
     private let url = Store.directory.appending(path: "task-edits.jsonl")
     /// The last 7 days' edits: those recorded this run until `load` has read the file.
     private(set) var edits: [TaskEdit] = []
+    /// `load` has read the file.
+    private(set) var loaded = false
 
-    /// Reads the file in the background at launch, dropping what's older than 7 days.
-    func load() {
+    /// Reads the file in the background at launch, dropping what's older than 7 days, then calls `then`.
+    func load(then: @escaping @MainActor () -> Void = {}) {
         let url = url
         Self.queue.async {
             let recent = Self.read(url)
             Task { @MainActor in
                 self.edits = recent + self.edits
+                self.loaded = true
+                then()
             }
         }
     }

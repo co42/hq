@@ -169,9 +169,9 @@ final class TaskCell: NSTableCellView {
         links.show(LinkTokensView.tokens(model.outputs(ofTask: id).filter { $0.taskID == nil }, model: model))
         // A block's progress, or a folded task's: every level under it.
         progress.show(size != .big && !model.taskTree.children(of: id).isEmpty ? flow.tally(of: id) : TaskFlow.Tally())
-        let since = TaskAge(task, today: model.today)
+        let since = TaskAge(task, now: model.ageNow)
         age.stringValue = since?.short ?? ""
-        age.toolTip = since?.short.isEmpty == false ? since?.words : nil
+        age.toolTip = since?.help
         fold.isHidden = !expandable
         // An image set again measures the button again: only when it changes.
         if foldShown != self.open {

@@ -20,7 +20,7 @@ struct TaskModal: View {
             ModalPage {
                 TaskPageTop(key: task.key, parent: model.task(task.parent).map { parent in
                     TaskPageTop.Parent(key: parent.key, title: parent.title) { model.open(.task(parent.id), push: true) }
-                }, since: TaskAge(task, today: model.today)?.words) {
+                }, since: TaskAge(task, now: model.ageNow)?.words) {
                     StatusButton(id: id, status: task.status)
                 } title: {
                     TextField("New task", text: $title, axis: .vertical) // lint: ok a title wraps; it is not markdown
@@ -353,8 +353,8 @@ struct TaskLine: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if task.status == .done { Text("Done").kitType(.secondary).foregroundStyle(.secondary) }
-                if let since = TaskAge(task, today: model.today), !since.short.isEmpty {
-                    Text(since.short).kitType(.meta).foregroundStyle(.secondary).fixedSize().help(since.words)
+                if let since = TaskAge(task, now: model.ageNow) {
+                    Text(since.short).kitType(.meta).foregroundStyle(.secondary).fixedSize().help(since.help)
                 }
             } else {
                 Text("T-\(id), deleted").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)

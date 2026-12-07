@@ -13,7 +13,7 @@ extension AppModel {
                             sessions: session.map { [$0] } ?? [], created: .now, modified: .now, body: body)
         item.links = links
         item.status = status
-        item.stamp()
+        item.stamp(now: item.created)
         apply(split.tags, to: &item)
         if let vault {
             do {

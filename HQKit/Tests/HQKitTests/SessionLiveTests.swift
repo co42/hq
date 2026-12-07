@@ -22,15 +22,6 @@ import Testing
     #expect(!SessionStatus(state: .working, since: now).needsYou)
 }
 
-@Test("Elapsed times stay short", arguments: [
-    (20, "<1m"), (240, "4m"), (7_200, "2h"), (3 * 86_400, "3d"), (13 * 86_400, "13d"), (21 * 86_400, "3w"),
-    (59 * 86_400, "8w"), (60 * 86_400, "2mo"), (364 * 86_400, "12mo"), (365 * 86_400, "1y"), (800 * 86_400, "2y"),
-] as [(TimeInterval, String)])
-func elapsed(_ seconds: TimeInterval, expected: String) {
-    let now = Date.now
-    #expect(Elapsed.short(from: now.addingTimeInterval(-seconds), to: now) == expected)
-}
-
 // MARK: Hook events
 
 @Test func hookEventParsing() throws {

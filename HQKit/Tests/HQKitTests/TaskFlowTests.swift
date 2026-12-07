@@ -43,21 +43,28 @@ private func story() -> TaskFlow {
     #expect(flow.state(1) == .ready)
 }
 
-@Test func flowTallyCountsLeaves() {
-    let tally = story().tally(of: 1)
-    #expect(tally.done == 1)
-    #expect(tally.doing == 1)
-    #expect(tally.blocked == 3)
-    #expect(tally.waiting == 1)
-    #expect(tally.ready == 2)
-    #expect(tally.total == 8)
-    #expect(story().leaves(of: 1) == [2, 3, 4, 5, 6, 7, 9, 10])
+@Test func flowTallyCountsEverythingUnderIt() {
+    let flow = story()
+    let tally = flow.tally(of: 1)
+    // 8 counts as ready beside its subtasks; 1 never counts itself.
+    #expect(tally == TaskFlow.Tally(done: 1, doing: 1, blocked: 3, ready: 3, waiting: 1))
+    #expect(tally.total == 9 && tally.rest == 4)
+    #expect(flow.tally(of: 8) == TaskFlow.Tally(blocked: 1, ready: 1))
+    #expect(flow.tally(of: 10) == TaskFlow.Tally())
+}
+
+@Test func flowListsTheTasksBlockedUnderIt() {
+    let flow = story()
+    // 4 blocked by 3, 6 Blocked, 9 blocked by 6, in outline order; 7's blocker is done.
+    #expect(flow.blocked(under: 1) == [4, 6, 9])
+    #expect(flow.blocked(under: 8) == [9])
+    #expect(flow.blocked(under: 6).isEmpty)
 }
 
 @Test func flowFollowsTheOutlineWhenParentsGoInACircle() {
     // Notes edited by hand: 1 under 2, 2 under 1, 3 under 1. The outline puts 1 and 2 at the top, 3 under 1.
     let flow = TaskFlow([.init(id: 1, parent: 2), .init(id: 2, parent: 1), .init(id: 3, parent: 1)])
-    #expect(flow.leaves(of: 1) == [3])
+    #expect(flow.tally(of: 1).total == 1)
     #expect(flow.tally(of: 2).total == 0)
     #expect(flow.holder(3) == nil && flow.state(3) == .ready)
 }
@@ -135,10 +142,13 @@ private func held() -> TaskFlow {
     #expect(flow.state(2).isBlocked)
 }
 
-@Test func flowHeldLeavesAreNotReadyInTheTally() {
-    let tally = held().tally(of: 1)
+@Test func flowHeldTasksCountAsBlockedButAreNotListed() {
+    let flow = held()
+    let tally = flow.tally(of: 1)
     #expect(tally.ready == 0)
-    #expect(tally.blocked == 2 && tally.doing == 1 && tally.done == 1 && tally.total == 4)
+    #expect(tally.blocked == 3 && tally.doing == 1 && tally.done == 1 && tally.total == 5)
+    // Held, not blocked themselves: the Blocked task's own reason says it.
+    #expect(flow.blocked(under: 1).isEmpty && flow.blocked(under: 8).isEmpty)
 }
 
 // MARK: Later
@@ -155,6 +165,42 @@ private func held() -> TaskFlow {
     #expect(flow.state(1) == .later && flow.state(2) == .later)
     #expect(flow.state(3) == .done && flow.state(4) == .blocked)
     #expect(flow.state(5) == .ready && flow.state(6) == .later)
-    let tally = flow.tally(of: 1)
-    #expect(tally.later == 1 && tally.done == 1 && tally.blocked == 1 && tally.ready == 0 && tally.total == 3)
+    #expect(flow.blocked(under: 1) == [4])
+}
+
+@Test func backlogStaysApartUnderAnActiveTask() {
+    // 1 is active: its backlog subtask 3, and 4 under it, stay out of the total.
+    let flow = TaskFlow([
+        .init(id: 1, doing: true),
+        .init(id: 2, parent: 1, done: true),
+        .init(id: 3, parent: 1, later: true),
+        .init(id: 4, parent: 3),
+        .init(id: 5, parent: 1),
+    ])
+    #expect(flow.tally(of: 1) == TaskFlow.Tally(done: 1, ready: 1, later: 2))
+    #expect(flow.tally(of: 1).total == 2)
+}
+
+@Test func backlogCountsAsToDoUnderABacklogTask() {
+    // 1 is in the backlog, 6 under it: nothing is apart there, its backlog tasks count as to do.
+    let flow = TaskFlow([
+        .init(id: 1, later: true),
+        .init(id: 2, parent: 1),
+        .init(id: 3, parent: 1, done: true),
+        .init(id: 4, parent: 1, blocked: true),
+        .init(id: 5, parent: 1, later: true),
+        .init(id: 6, parent: 1),
+        .init(id: 7, parent: 6),
+    ])
+    #expect(flow.tally(of: 1) == TaskFlow.Tally(done: 1, blocked: 1, ready: 4))
+    #expect(flow.tally(of: 6) == TaskFlow.Tally(ready: 1))
+}
+
+@Test func flowHoldsAndTalliesDownADeepChain() {
+    // 0 Blocked holds the chain under it; only the last is done.
+    let deep = TaskFlow([.init(id: 0, blocked: true)] + (1..<200).map { .init(id: $0, parent: $0 - 1, done: $0 == 199) })
+    #expect(deep.state(198) == .held && deep.holder(198) == 0)
+    #expect(deep.tally(of: 0) == TaskFlow.Tally(done: 1, blocked: 198))
+    #expect(deep.tally(of: 197) == TaskFlow.Tally(done: 1, blocked: 1))
+    #expect(deep.blocked(under: 0).isEmpty)
 }

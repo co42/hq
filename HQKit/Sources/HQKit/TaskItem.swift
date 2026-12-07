@@ -86,7 +86,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable, Codable {
         backlog = status == .backlog ? now : nil
     }
 
-    /// When it moved into its status: nil when HQ didn't see it move.
+    /// When it moved into its status: nil only until HQ dates a note that has none.
     public var since: Date? {
         switch status {
         case .backlog: backlog
@@ -96,13 +96,14 @@ public struct TaskItem: Identifiable, Hashable, Sendable, Codable {
         }
     }
 
-    /// Whole days in its status, counted at midnight, 0 on its first day, and whether they count from the day it was made: a
-    /// todo or backlog task HQ never saw move (T-1120). Nil for a doing or done task with no date.
-    public func daysInStatus(at now: Date, calendar: Calendar = .current) -> (days: Int, fromCreated: Bool)? {
-        let fromCreated = since == nil && (status == .todo || status == .backlog)
-        guard let start = since ?? (fromCreated ? created : nil) else { return nil }
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: now)).day ?? 0
-        return (max(0, days), fromCreated)
+    /// Dates the status it's in, for a note that has no date for it.
+    public mutating func date(status at: Date) {
+        switch status {
+        case .backlog: backlog = at
+        case .todo: todo = at
+        case .doing: doing = at
+        case .done: done = at
+        }
     }
 
     public var searchText: String { "\(key) \(title) \(tags.map { "#\($0)" }.joined(separator: " ")) \(project ?? "")" }
