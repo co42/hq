@@ -84,7 +84,7 @@ extension UITest {
             func press(_ find: @autoclosure () -> NSButton?) async {
                 ui.show(row: ui.row(parent.id), in: outline)
                 await ui.settle(0.2)
-                // Under the pointer, where its buttons and open chevron show.
+                // Under the pointer, where its buttons show.
                 let row = ui.rowView(parent.id, in: outline)
                 if let row { enter(row, true, ui) }
                 defer { if let row { enter(row, false, ui) } }

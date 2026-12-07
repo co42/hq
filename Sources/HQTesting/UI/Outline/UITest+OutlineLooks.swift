@@ -22,15 +22,15 @@ extension UITest {
         func titleOnFirstLine() -> Bool {
             guard let cell = cell() else { return false }
             cell.layoutSubtreeIfNeeded()
-            return abs(cell.title.frame.midY - cell.glyph.frame.midY) < 1 && cell.title.frame.minX > cell.key.frame.maxX
+            return abs(cell.title.frame.midY - cell.key.frame.midY) < 1 && cell.title.frame.minX > cell.key.frame.maxX
         }
-        /// On the second line, under the title, from the title's left.
+        /// On the second line, under the title, from the key's left (2026-12-07, Co).
         func onSecondLine(_ view: (TaskCell) -> NSView) -> Bool {
             guard let cell = cell() else { return false }
             cell.layoutSubtreeIfNeeded()
             let part = view(cell)
             return !part.isHidden && abs(part.frame.midY - (cell.gap + TaskCell.secondLineTop + Metric.chipHeight / 2)) < 1
-                && part.frame.minY >= cell.title.frame.maxY - 1 && part.frame.minX >= cell.key.frame.maxX
+                && part.frame.minY >= cell.title.frame.maxY - 1 && part.frame.minX >= cell.key.frame.minX - 0.5
         }
         // Its face beside both lines, its card as round as a tray, its content a card's padding in on each side (T-991).
         func face() -> NSRect? {
@@ -42,6 +42,7 @@ extension UITest {
             guard row() >= 0, let card = outline.cardFrame(ofRow: row()), let face = face() else { return false }
             let top = card.minY
             return abs(face.height - Metric.faceRoot) < 0.5 && abs(face.midY - top - Metric.rootHeader / 2) < 1 && titleOnFirstLine()
+                && cell().map { abs($0.glyph.frame.midY - $0.gap - Metric.rootHeader / 2) < 1 } == true
                 && cell()?.title.font == KitType.rootTitle.nsFont
         }
         func padded() -> Bool {
@@ -51,7 +52,7 @@ extension UITest {
         func looks() -> String {
             "height \(cardHeight()) face \(String(describing: face())) card \(String(describing: row() < 0 ? nil : outline.cardFrame(ofRow: row()))) content \(String(describing: row() < 0 ? nil : outline.contentFrame(ofRow: row()))) first line \(titleOnFirstLine()) radius \(String(describing: shape()?.radius)) font \(String(describing: cell()?.title.font))"
         }
-        await check("a top-level task with no subtasks: a header's height, its face beside both lines, its title on the glyph's line, a tray's radius, a card's padding",
+        await check("a top-level task with no subtasks: a header's height, its face and glyph centered on it, its title on the key's line, a tray's radius, a card's padding",
                     abs(cardHeight() - Metric.rootHeader) < 0.5 && header() && shape()?.radius == Radius.card && padded(), looks())
         model.block(id, reason: "Waiting on the storage team")
         await check("blocked: the same height, its reason on its second line",
@@ -73,8 +74,10 @@ extension UITest {
         guard let step = model.addSubtask(to: id, title: "Its first step") else { return fail("a first subtask") }
         // One card, its tray: its header bare on it, no card of its own but a selection's or Blocked ring (T-991).
         func bare() -> Bool { outline.cardsView.shapes.contains { $0.key == "tray:\(id)" } && shape().map { $0.kind == .flat && $0.ring != nil } ?? true }
-        func progress() -> Bool { onSecondLine { $0.progress } && cell()?.progress.style == .root && cell()?.progress.tally.total == 1 }
-        await check("its first subtask makes it a story, bare on its tray: the same height, its progress on its second line",
+        func progress() -> Bool {
+            onSecondLine { $0.progress } && cell().map { $0.progress.style == .root && $0.progress.tally.total == 1 && abs($0.progress.frame.minX - $0.key.frame.minX) < 0.5 } == true
+        }
+        await check("its first subtask makes it a story, bare on its tray: the same height, its progress on its second line, from under its key",
                     coordinator.isBig(id) && abs(cardHeight() - Metric.rootHeader) < 0.5 && header() && progress() && padded() && bare(),
                     "\(looks()) progress \(String(describing: cell()?.progress.frame)) shape \(String(describing: shape()))")
         await check("its header on its tray's edges, its glyph where the loose task's was",
@@ -131,12 +134,12 @@ extension UITest {
             model.link(.github(pr.url), to: last)
             await ui.settle(0.5)
         }
-        // Its PRs at its header's end, at rest, on its title's line (2026-12-07, Co).
+        // Its PRs at its header's end, at rest, centered on it (2026-12-07, Co).
         if let linkedTask = require("a task with a link on the overview", top.first { model.tasksWithOutputs.contains($0) }),
            !model.descriptionShownInOutline(linkedTask), let linkedCell = require("the linked task's cell", ui.taskCell(linkedTask, in: outline)) {
             linkedCell.layoutSubtreeIfNeeded()
             await check("its PRs show at rest at its header's end", !linkedCell.prs.isHidden && !linkedCell.prs.tokens.isEmpty
-                  && abs(linkedCell.prs.frame.midY - linkedCell.title.frame.midY) < 1 && linkedCell.prs.frame.minX > linkedCell.title.frame.minX,
+                  && abs(linkedCell.prs.frame.midY - linkedCell.gap - Metric.rootHeader / 2) < 1 && linkedCell.prs.frame.minX > linkedCell.title.frame.minX,
                   "\(linkedCell.prs.frame) glyph \(linkedCell.glyph.frame)")
         }
         if let lent { model.unlink(lent.route, from: lent.task); await ui.settle(0.4) }

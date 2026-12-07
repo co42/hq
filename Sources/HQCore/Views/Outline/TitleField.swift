@@ -19,8 +19,9 @@ final class TitleField: NSTextField {
         if accepted { base = stringValue }
         if accepted, let task { (delegate as? OutlineCoordinator)?.titleFocused(task) }
         if !accepted { cell?.isScrollable = false }
-        // Edited, the field takes the row's width; at rest, its text's (T-351).
+        // Edited, the field takes the row's width; at rest, its text's (T-351); the zone leaves it uncovered.
         superview?.needsLayout = true
+        (superview as? TaskCell)?.reveal()
         return accepted
     }
 
@@ -28,6 +29,7 @@ final class TitleField: NSTextField {
         super.textDidEndEditing(notification)
         cell?.isScrollable = false
         superview?.needsLayout = true
+        (superview as? TaskCell)?.reveal()
     }
 
     /// ⇧⌘B, ⌘I and the other chords come as key equivalents while the title is edited.

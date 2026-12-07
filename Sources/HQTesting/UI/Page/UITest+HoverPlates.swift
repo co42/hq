@@ -73,14 +73,14 @@ extension UITest {
             plate.pointer(at: nil)
             await ui.until(1) { plate.shown == nil }
         }
-        // Under the pointer the card shows its links and buttons and its open chevron, on their layers: the row is neither
-        // dressed nor laid out again; leaving hides them, and the card is as it was (2026-12-07, Co).
+        // Under the pointer the card shows its time, links and buttons, on their layers: the row is neither dressed nor laid out
+        // again; leaving hides them, and the card is as it was. Its chevron shows at rest (2026-12-07, Co).
         if let views = page.views() {
             let (row, cell) = (views.row, views.cell)
             enter(row, false, ui)
             ui.outline?.deselectAll(nil)
             await ui.settle(0.3)
-            func shows() -> (zone: Float, chevron: Float) { (cell.zone.layer?.opacity ?? -1, cell.fold.layer?.opacity ?? -1) }
+            func shows() -> (zone: Float, chevron: Float) { (cell.zone.layer?.opacity ?? -1, cell.fold.isHidden ? 0 : cell.fold.layer?.opacity ?? 1) }
             let rest = shows()
             let before = image(of: row)
             let work = { (PerfCount.counts["row dress"] ?? 0) + (PerfCount.counts["row layout"] ?? 0) }
@@ -91,14 +91,14 @@ extension UITest {
             let busy = work() - done
             enter(row, false, ui)
             await ui.settle(0.2)
-            await check("at rest a card hides its links, buttons and open chevron; under the pointer they show, the row neither dressed nor laid out; leaving hides them",
-                        rest == (0, 0) && hovered == (1, 1) && busy == 0 && shows() == (0, 0),
+            await check("at rest a card hides its time, links and buttons and shows its chevron; under the pointer they show, the row neither dressed nor laid out; leaving hides them",
+                        rest == (0, 1) && hovered == (1, 1) && busy == 0 && shows() == (0, 1),
                         "at rest \(rest), hovered \(hovered), work \(busy), after \(shows())")
             await check("the card looks the same once the pointer left", before != nil && image(of: row) == before)
             // Its image, dragged or sliding, draws what shows: not the parts faded out on their layers.
             if let outline = ui.outline {
                 let index = outline.row(for: cell)
-                let faded = ([cell.fold] + cell.zone.subviews).filter { !$0.isHidden }
+                let faded = cell.zone.subviews.filter { !$0.isHidden }
                 let drawn = outline.cardImage(ofRow: index)?.tiffRepresentation
                 faded.forEach { $0.isHidden = true }
                 let bare = outline.cardImage(ofRow: index)?.tiffRepresentation
@@ -108,7 +108,7 @@ extension UITest {
                 let hovered = outline.cardImage(ofRow: index)?.tiffRepresentation
                 enter(row, false, ui)
                 await ui.settle(0.2)
-                await check("at rest a card's drag image draws neither its hidden links and buttons nor its open chevron; under the pointer it does",
+                await check("at rest a card's drag image draws none of its hidden time, links and buttons; under the pointer it does",
                             faded.count > 1 && drawn != nil && drawn == bare && hovered != bare, "\(faded.count) faded parts, at rest \(drawn == bare ? "bare" : "drawn"), hovered \(hovered == bare ? "bare" : "drawn")")
             }
         } else {

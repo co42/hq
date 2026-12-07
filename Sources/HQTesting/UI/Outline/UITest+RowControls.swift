@@ -10,7 +10,7 @@ extension UITest {
         model.settings.folded = []
         model.search = ""
         guard let plain = model.addTask(status: .todo, title: "No description"),
-              let noted = model.addTask(status: .todo, title: "With a description", body: "Some words.") else { return fail("tasks for the toggle") }
+              let noted = model.addTask(status: .todo, title: "With a description, and a title long enough to run under its buttons at the end of its card, whatever the width of the window, on and on until it is cut", body: "Some words.") else { return fail("tasks for the toggle") }
         await endUndoGroup(model)
         await ui.settle(0.5)
         func row(_ id: Int) async -> (row: OutlineRowView, cell: TaskCell, faces: FacesCell)? {
@@ -35,6 +35,24 @@ extension UITest {
         enter(quiet.row, false, ui)
         await check("at rest a card shows no button; under the pointer, its description button when it has a description",
               atRest.isEmpty && hovered.0 == [true] && hovered.1, atRest.compactMap(\.toolTip).joined(separator: ", "))
+        // Its buttons keep no room: under the pointer they sit over the title's end, which fades out under them; a click there
+        // goes to the button, or in the fade to the card, never to the covered title (2026-12-07, Co).
+        enter(full.row, true, ui)
+        await ui.settle(0.3)
+        let cell = full.cell
+        func press(_ x: CGFloat) -> TaskOutlineView.Press { outline.press(at: cell.convert(NSPoint(x: x, y: cell.note.frame.midY), to: nil)) }
+        let over = cell.title.frame.maxX > cell.note.frame.minX
+        let onButton = press(cell.note.frame.midX)
+        let inFade = press(cell.note.frame.minX - Space.sm - Metric.zoneFade / 2)
+        let masked = cell.title.layer?.mask != nil
+        enter(full.row, false, ui)
+        await ui.settle(0.3)
+        let unmasked = cell.title.layer?.mask == nil
+        var buttonHit = false
+        if case .control(let view) = onButton { buttonHit = view === cell.note }
+        await check("its description button sits over its title's end, which fades under it; a click there takes the button, in the fade the card",
+                    over && masked && buttonHit && inFade.kind == .row && unmasked,
+                    "over \(over), masked \(masked), button \(onButton.kind), fade \(inFade.kind), unmasked after \(unmasked)")
         // One face per row, the same open or folded: the task's own session, never a subtask's (T-346).
         let ranked = model.byImportance(model.gridSessions)
         if let top = ranked.first, let low = ranked.last, top.id != low.id, let sub = model.addSubtask(to: plain.id, title: "Under it") {
@@ -160,7 +178,7 @@ extension UITest {
             let mark = listed.cell.reminderMark
             // After the key, on the first line, before the title.
             let cell = listed.cell
-            let placed = abs(mark.frame.midY - cell.glyph.frame.midY) < 1 && cell.title.frame.minX >= mark.frame.maxX
+            let placed = abs(mark.frame.midY - cell.key.frame.midY) < 1 && cell.title.frame.minX >= mark.frame.maxX
             await check("a reminder that links a task shows after its key, on its first line", !mark.isHidden && mark.frame.minX >= cell.key.frame.maxX && placed
                   && (mark.toolTip ?? "").contains("Look at it again"), "\(mark.isHidden) \(mark.frame) key \(cell.key.frame) title \(cell.title.frame)")
         } else {
