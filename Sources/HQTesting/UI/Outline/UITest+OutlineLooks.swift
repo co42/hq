@@ -131,12 +131,12 @@ extension UITest {
             model.link(.github(pr.url), to: last)
             await ui.settle(0.5)
         }
-        // Its PRs at its header's end, at rest, centered on its two lines (2026-12-07, Co).
+        // Its PRs at its header's end, at rest, on its title's line (2026-12-07, Co).
         if let linkedTask = require("a task with a link on the overview", top.first { model.tasksWithOutputs.contains($0) }),
            !model.descriptionShownInOutline(linkedTask), let linkedCell = require("the linked task's cell", ui.taskCell(linkedTask, in: outline)) {
             linkedCell.layoutSubtreeIfNeeded()
             await check("its PRs show at rest at its header's end", !linkedCell.prs.isHidden && !linkedCell.prs.tokens.isEmpty
-                  && abs(linkedCell.prs.frame.midY - linkedCell.gap - Metric.rootHeader / 2) < 1 && linkedCell.prs.frame.minX > linkedCell.title.frame.minX,
+                  && abs(linkedCell.prs.frame.midY - linkedCell.title.frame.midY) < 1 && linkedCell.prs.frame.minX > linkedCell.title.frame.minX,
                   "\(linkedCell.prs.frame) glyph \(linkedCell.glyph.frame)")
         }
         if let lent { model.unlink(lent.route, from: lent.task); await ui.settle(0.4) }

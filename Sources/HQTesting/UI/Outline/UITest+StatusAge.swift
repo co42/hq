@@ -39,7 +39,7 @@ extension UITest {
             await check("\(name): in secondary, in its column at its line's end, left of the chevron and right of the rest", cell(ui, id).map { cell in
                 let end = cell.bounds.width - Metric.cardEndControl - Space.sm
                 let rest = [cell.title, cell.labels, cell.project, cell.prs, cell.links, cell.blockers, cell.blockedCount, cell.progress].filter { !$0.isHidden }
-                let mid = cell.gap + (cell.stack.size == .root ? Metric.rootHeader / 2 : TaskCell.lineTop(.line) + Metric.cardLine / 2)
+                let mid = cell.gap + TaskCell.lineTop(cell.stack.size) + Metric.cardLine / 2
                 return cell.age.textColor == Ink.secondaryText.ns && cell.age.frame.maxX <= end + 0.5 && rest.allSatisfy { $0.frame.maxX <= cell.age.frame.minX }
                     && abs(cell.age.frame.midY - mid) <= 1
             } ?? false, cell(ui, id).map { "\($0.age.frame.integral) in \($0.bounds.integral), title \($0.title.frame.integral), links \($0.links.frame.integral)" } ?? "no card")

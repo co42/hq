@@ -170,6 +170,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Every task has a date for its status: the scan dates an undated one from the edit log, else `created`, the one time ever, then from its note's date alone (2026-12-07, T-1188, Co): "just set a date", 13 of 32 doing tasks had none
 - Progress counts every task under it, never itself, the backlog apart under an active task (2026-12-07, T-1185, Co): it counted leaves
 - Every top-level task a two-line 58 pt header, its face 32 pt beside both lines, story or not, open, folded or blocked (2026-12-07, T-1184, Co): one-line cards, open and folded stories had three heights
+- A header's end on its title's line, its second line the header's whole width under it (2026-12-07, T-1184): centered on both lines, the end's kept room hid a header's project and tags at 756 pt
 - Progress as segments on every task with subtasks, in a column on a subtask, on a header's second line (2026-12-07, T-1185, Co): a bar and "1/3" showed only on blocks and folded stories
 - How many tasks under a task are blocked themselves, a click lists them (2026-12-07, T-1187, Co)
 - A line's end in columns per level: chevron, time, progress, blocked, then PRs (2026-12-07, Co): ends didn't line up

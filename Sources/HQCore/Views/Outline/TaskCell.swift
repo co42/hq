@@ -5,8 +5,8 @@ import SwiftUI
 /// A task's card (2026-11-10). A subtask is one line: the face's slot, the status glyph, key, reminder, title, project and
 /// tags, then at its end, right to left, its chevron, its time in its status, its progress, what's blocked, its PRs, and
 /// the links and buttons that show under the pointer or selected; a Blocked reason under it. A top-level task is a two-line
-/// header (2026-12-07, Co): its title on the first line; on the second its progress, what's blocked under it, its Blocked
-/// reason, project and tags. Its description under it when shown.
+/// header (2026-12-07, Co): its title and its end on the first line; on the second, its whole width, its progress, what's
+/// blocked under it, its Blocked reason, project and tags. Its description under it when shown.
 final class TaskCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("task-cell")
 
@@ -333,10 +333,10 @@ final class TaskCell: NSTableCellView {
         let size = stack.size
         let top = gap + Self.lineTop(size)
         let start = layoutStart(top, size: size)
-        let right = layoutEnd(gap + (size == .root ? Metric.rootHeader / 2 : Self.lineTop(size) + Metric.cardLine / 2), from: start)
+        let right = layoutEnd(top + Metric.cardLine / 2, from: start)
         layoutTitle(top, from: start, to: right, chips: size == .line)
         if size == .root {
-            layoutSecondLine(gap + Self.secondLineTop, from: key.frame.maxX + Space.sm, to: right)
+            layoutSecondLine(gap + Self.secondLineTop, from: key.frame.maxX + Space.sm, to: bounds.width)
         } else {
             progress.isHidden = !columns.meter || !progress.started
             layoutReason(below: top + Metric.cardLine)
@@ -367,7 +367,7 @@ final class TaskCell: NSTableCellView {
         return x
     }
 
-    /// The line's end, centered on `mid`, right to left, each in its column so siblings line up: the chevron, the time in its
+    /// The first line's end, centered on `mid`, right to left, each in its column so siblings line up: the chevron, the time in its
     /// status, a subtask's progress, what's blocked, then its PRs and the zone's links and buttons, which hide when the
     /// title would go under its minimum from `x`. Where the end starts.
     private func layoutEnd(_ mid: CGFloat, from x: CGFloat) -> CGFloat {
