@@ -95,6 +95,22 @@ extension UITest {
                         rest == (0, 0) && hovered == (1, 1) && busy == 0 && shows() == (0, 0),
                         "at rest \(rest), hovered \(hovered), work \(busy), after \(shows())")
             await check("the card looks the same once the pointer left", before != nil && image(of: row) == before)
+            // Its image, dragged or sliding, draws what shows: not the parts faded out on their layers.
+            if let outline = ui.outline {
+                let index = outline.row(for: cell)
+                let faded = ([cell.fold] + cell.zone.subviews).filter { !$0.isHidden }
+                let drawn = outline.cardImage(ofRow: index)?.tiffRepresentation
+                faded.forEach { $0.isHidden = true }
+                let bare = outline.cardImage(ofRow: index)?.tiffRepresentation
+                faded.forEach { $0.isHidden = false }
+                enter(row, true, ui)
+                await ui.settle(0.2)
+                let hovered = outline.cardImage(ofRow: index)?.tiffRepresentation
+                enter(row, false, ui)
+                await ui.settle(0.2)
+                await check("at rest a card's drag image draws neither its hidden links and buttons nor its open chevron; under the pointer it does",
+                            faded.count > 1 && drawn != nil && drawn == bare && hovered != bare, "\(faded.count) faded parts, at rest \(drawn == bare ? "bare" : "drawn"), hovered \(hovered == bare ? "bare" : "drawn")")
+            }
         } else {
             fail("the story's card")
         }

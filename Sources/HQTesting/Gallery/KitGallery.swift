@@ -117,6 +117,19 @@ struct KitGallery: View {
                     if let first = sessions.first { SessionFace(first, size: Metric.faceRow) }
                 }
             }
+            section("Progress: a subtask's column, a header's bar, the task window's; started, all done, past the segments") {
+                ForEach(Array([BlockProgressView.Style.meter, .root, .window].enumerated()), id: \.offset) { _, style in
+                    HStack(spacing: Space.xl) {
+                        ForEach(Array(Self.tallies.enumerated()), id: \.offset) { _, tally in ProgressSample(style: style, tally: tally) }
+                    }
+                }
+            }
+            section("What's blocked: a subtask's column, a header's line") {
+                HStack(spacing: Space.xl) {
+                    ForEach([1, 12], id: \.self) { BlockedSample(style: .column, count: $0) }
+                    ForEach([1, 12], id: \.self) { BlockedSample(style: .line, count: $0) }
+                }
+            }
             section("Pull request rows") {
                 if model.github != nil {
                     PRInbox(inbox: model.prInbox)
@@ -176,6 +189,10 @@ struct KitGallery: View {
     private func caption(_ text: String) -> some View {
         Text(text).kitType(.secondary).foregroundStyle(.secondary)
     }
+
+    /// Started with every state, all done, and 30 tasks, past a header's 24 segments.
+    static let tallies = [TaskFlow.Tally(done: 1, doing: 2, blocked: 1, ready: 3, later: 1), TaskFlow.Tally(done: 5),
+                          TaskFlow.Tally(done: 12, doing: 4, blocked: 2, ready: 12)]
 
     static func sampleSessions(_ now: Date) -> [SessionItem] {
         let states: [SessionState] = [.waiting(.question), .waiting(.plan), .waiting(.permission), .failed, .working, .done, .idle, .compacting, .ended]
@@ -280,5 +297,36 @@ private struct PropGallery: View {
         }
         .padding(Space.xxl)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A progress part at its natural size.
+private struct ProgressSample: NSViewRepresentable {
+    let style: BlockProgressView.Style
+    let tally: TaskFlow.Tally
+
+    func makeNSView(context: Context) -> BlockProgressView { BlockProgressView(style) }
+
+    func updateNSView(_ view: BlockProgressView, context: Context) { view.show(tally) }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: BlockProgressView, context: Context) -> CGSize? {
+        CGSize(width: nsView.naturalWidth, height: Metric.cardLine)
+    }
+}
+
+/// A blocked count at its natural size.
+private struct BlockedSample: NSViewRepresentable {
+    let style: BlockedCountView.Style
+    let count: Int
+
+    func makeNSView(context: Context) -> BlockedCountView { BlockedCountView() }
+
+    func updateNSView(_ view: BlockedCountView, context: Context) {
+        view.style = style
+        view.show(count, help: nil)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: BlockedCountView, context: Context) -> CGSize? {
+        CGSize(width: nsView.naturalWidth, height: Metric.cardLine)
     }
 }
