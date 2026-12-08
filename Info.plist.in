@@ -15,6 +15,7 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
+<key>ATSApplicationFontsPath</key><string>Fonts</string>
 <key>UTExportedTypeDeclarations</key>
 <array>
   <dict><key>UTTypeIdentifier</key><string>io.github.co42.hq.session</string><key>UTTypeDescription</key><string>HQ session</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict>

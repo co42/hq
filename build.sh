@@ -138,6 +138,9 @@ if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   fi
   [[ -f "$car" ]] && cp -X "$car" "$here/Resources/AppIcon.icns" "$app/Contents/Resources/"
 fi
+# The themes' faces (Vendor/fonts, OFL 1.1, each with its license), registered by Info.plist's ATSApplicationFontsPath.
+mkdir -p "$app/Contents/Resources/Fonts"
+cp -R "$here/Vendor/fonts/." "$app/Contents/Resources/Fonts/"
 # mermaid.js (Vendor/mermaid, MIT) draws diagrams in markdown.
 cp -R "$here/Vendor/mermaid" "$app/Contents/Resources/Mermaid"
 # Find in web pages (WebFind.swift).

@@ -1,4 +1,5 @@
 import HQKit
+import SwiftUI
 
 extension ThemeSpec {
     /// Outrun's night (2026-12-08, Co): a night violet page, a lilac paper in light mode, an 80s sky with film grain or
@@ -40,6 +41,8 @@ extension ThemeSpec {
                 light: 0.3, dark: 0.42, blooms: true, textures: Textures(grain: 1, scanlines: 0.6)),
             lights: Lights(needsYou: .tone(attention), failed: .tone(danger), working: .colorfulAccent),
             litShadow: SRGB(red: 0.16, green: 0.08, blue: 0.32),
-            faces: TypeFaces())
+            // Geist (Vercel's, OFL), a calm neo-grotesk; JetBrains Mono (OFL), whose semibold is its medium, takes its bold.
+            faces: TypeFaces(text: TypeFaces.Face(family: "Geist", scale: 0.97),
+                             mono: TypeFaces.Face(family: "JetBrains Mono", scale: 0.96, semibold: .bold)))
     }()
 }
