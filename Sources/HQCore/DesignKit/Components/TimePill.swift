@@ -18,6 +18,6 @@ final class TimePill: NSView {
         NSRect(x: 0, y: (bounds.height - ChipStyle.height) / 2, width: bounds.width, height: ChipStyle.height).fillCapsule()
         let attributes: [NSAttributedString.Key: Any] = [.font: KitType.meta.nsFont, .foregroundColor: ChipStyle.text.ns]
         let size = (text as NSString).size(withAttributes: attributes)
-        (text as NSString).draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2), withAttributes: attributes)
+        TextLine.draw(NSAttributedString(string: text, attributes: attributes), x: (bounds.width - size.width) / 2, mid: bounds.midY)
     }
 }

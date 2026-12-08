@@ -107,12 +107,17 @@ extension UITest {
             }
         }
         let grain = Snapshot.screenHidden ? nil : await luma()
+        // Nothing changed: a second capture reads the same, beside lit cards too.
+        let again = Snapshot.screenHidden ? nil : await luma()
         look.texture = .none
         let plain = Snapshot.screenHidden ? nil : await luma()
         if UITest.skipHidden(name) { return }
-        guard let grain, let plain, grain.count == plain.count, !grain.isEmpty else {
+        guard let grain, let plain, let again, grain.count == plain.count, grain.count == again.count, !grain.isEmpty else {
             return fail(name, "no capture: \(Snapshot.whyNoCapture(ui.window))")
         }
+        let drift = zip(again, grain).map { $0 - $1 }.reduce(0, +) / Double(grain.count)
+        measured("two captures of the sky's margin, nothing changed between them, read the same: mean within 0.5 in 255",
+                 abs(drift) < 0.5, String(format: "mean %+.2f in 255", drift))
         let strays = zip(grain, plain).map { $0 - $1 }
         let mean = strays.reduce(0, +) / Double(strays.count)
         let sigma = (strays.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(strays.count)).squareRoot()

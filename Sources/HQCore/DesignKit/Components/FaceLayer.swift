@@ -91,9 +91,10 @@ import SwiftUI
         if shown?.working == true { sway() }
     }
 
-    /// The head's parts sway from the chin; each face starts at its own point of the sway, as `FaceArt.sway` says.
+    /// The head's parts sway from the chin; each face starts at its own point of the sway, as `FaceArt.sway` says. Upright under `Motion.still`.
     private func sway() {
         guard let shown else { return }
+        guard !Motion.still else { return parts.values.forEach { $0.removeAnimation(forKey: "sway") } }
         let unit = shown.size / FaceArt.grid
         let center = CGPoint(x: FaceArt.grid / 2, y: FaceArt.grid / 2)
         let values = (0...Self.steps).map { step in
@@ -170,9 +171,12 @@ class FaceView: NSView {
         }
         // The badge's ring is the page's color, which the theme sets.
         NotificationCenter.default.addObserver(self, selector: #selector(lookChanged), name: Look.changed, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(motionChanged), name: Motion.changed, object: nil)
     }
 
     @objc private func lookChanged() { update() }
+
+    @objc private func motionChanged() { face.resume() }
 
     required init?(coder: NSCoder) { fatalError() }
 

@@ -77,6 +77,7 @@ enum SelfTest {
         Section("outlineLabels") { outlineLabelChecks($0) },
         Section("zoom") { zoomChecks($0) },
         Section("type faces") { typeFaceChecks($0) },
+        Section("theme contrast") { _ in themeContrastChecks() },
         Section("numbers") { numberChecks($0) },
         Section("spool") { spoolChecks($0) },
         Section("menus", needs: [.vault]) { menuChecks($0) },

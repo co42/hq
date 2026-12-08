@@ -5,7 +5,10 @@ import SwiftUI
 /// Every animation's duration, in one place; `still` stops them for test runs. HQ ignores Reduce Motion (DESIGN.md §12).
 enum Motion {
     /// No motion: test and snapshot runs wait on what shows, not on how it moves (HQ_MOTION=1, or a UI group, turns it back on).
-    static var still = false
+    /// The glows' breath and the faces' sway hold still too, at rest, so two captures of the same page match.
+    static var still = false { didSet { if still != oldValue { NotificationCenter.default.post(name: changed, object: nil) } } }
+    /// Posted when `still` changes: what moves on the render server starts or stops.
+    static let changed = Notification.Name("Motion.changed")
     /// Hover fills and buttons that show on hover: a fade.
     static var hover: Animation? { still ? nil : .easeOut(duration: hoverSeconds) }
     static var hoverSeconds: TimeInterval { still ? 0 : 0.08 }

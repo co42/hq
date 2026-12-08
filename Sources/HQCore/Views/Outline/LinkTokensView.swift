@@ -114,7 +114,7 @@ final class LinkTokensView: TokenStripView {
         if !token.text.isEmpty {
             let string = NSAttributedString(string: token.text, attributes: [.font: font, .foregroundColor: Ink.secondaryText.ns])
             let size = string.size()
-            string.draw(at: NSPoint(x: x, y: (bounds.height - size.height) / 2))
+            TextLine.draw(string, x: x, mid: bounds.midY)
             x += ceil(size.width) + Space.xs
         }
         if !compact, let mark = token.mark, let image = mark.nsImage(.row) {

@@ -66,7 +66,7 @@ hq/
 | `Web/` | web views (`SignedInWebView`), Mermaid, find in page (its frames' script `find.js`, copied into the bundle) |
 | `Agent/` | the CLI and the socket: `AgentCLI` (the binary's side), `AgentSocket`, `AgentCommands+<Area>` (what each command does), `AgentResult` and `AgentText` (what it prints) |
 | `Views/<Area>/` | `Page` (`CockpitView`, the sections, toolbar parts), `Outline` (`TaskOutline`: a flat `NSTableView`, `OutlineCoordinator`, cells), `Sessions` (`SessionGrid`, an `NSCollectionView`, cards, the session window, the answer form, Roles, Closed Sessions), `Modal` (`ModalHost`, item windows, `Forms/`), `Markdown` (`MarkdownSurface`, viewer, editor, tables), `Settings`, `QuickOpen`, `Archive`, `Shared` (menus, rows, chips, drop zones) |
-| `DesignKit/` | tokens (`Ink`, `Recipe`, `Metric`, `Motion`, `KitIcon`, `KitType`, `TypeFaces`, `LabelColor`), `Theme/`, one file per theme (`ThemeSpec`: `Slate.swift`, `Synthwave.swift`) naming every color and face, and `Components/`, the parts: cards, rows, chips, faces, glyphs, header controls, pickers, `HostedRoot`, `HoverPlate`, `CardsView` |
+| `DesignKit/` | tokens (`Ink`, `Recipe`, `Metric`, `Motion`, `KitIcon`, `KitType`, `TypeFaces`, `LabelColor`), `Theme/`, one file per theme (`ThemeSpec`: `Slate.swift`, `Synthwave.swift`) naming every color and face, and `Components/`, the parts: cards, rows, chips, faces, glyphs, header controls, pickers, `HostedRoot`, `HoverPlate`, `CardsView`, `TextLine` |
 | `Probes/` | where test runs meet the app: `TestRun`'s flags, `LaunchHooks` (filled by `TestHooks.install()`), the UI test's anchors, `PerfCount`, the grid probes, `TestResults` |
 
 ### Sources/HQTesting
