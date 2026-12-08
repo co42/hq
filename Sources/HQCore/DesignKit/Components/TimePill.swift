@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A time on a quiet pill, as a task's key is (2026-12-07, Co): Meta in secondary, its digits monospaced, on the labels'
+/// A time on a quiet pill, as a task's key is (2026-12-07, Co): Meta in secondary, mono, on the labels'
 /// fill; every one as wide as the longest, "12mo", so a column of them lines up.
 final class TimePill: NSView {
     var text = "" { didSet { if text != oldValue { needsDisplay = true } } }

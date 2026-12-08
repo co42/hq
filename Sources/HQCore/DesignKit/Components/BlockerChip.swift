@@ -14,7 +14,7 @@ struct BlockerChip: View {
             Button(action: open) {
                 HStack(spacing: ChipStyle.gap) {
                     ChipStyle.mark(.blocked).foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.danger.mark.color))
-                    Text(key).monospacedDigit()
+                    Text(key).kitType(.key)
                     Text(title).lineLimit(1)
                 }
             }

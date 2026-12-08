@@ -372,9 +372,9 @@ struct ImportArtifactForm: View {
                             .focused($focus, equals: .link)
                             .uiTestAnchor("import-link")
                         if !link.isEmpty, url == nil {
-                            Text("Not a claude.ai artifact link.").kitType(.meta).foregroundStyle(Ink.danger.text)
+                            Text("Not a claude.ai artifact link.").kitType(.secondary).foregroundStyle(Ink.danger.text)
                         } else if let url, model.artifactItem(url) != nil {
-                            Text("Already in HQ: importing renames it.").kitType(.meta).foregroundStyle(.secondary)
+                            Text("Already in HQ: importing renames it.").kitType(.secondary).foregroundStyle(.secondary)
                         }
                     }
                 }

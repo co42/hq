@@ -441,7 +441,7 @@ struct ExpandedActions: View {
         switch block.content {
         case .table(let layout):
             let rows = layout.cells.count - 1
-            Text(rows == 1 ? "1 row" : "\(rows.formatted()) rows").kitType(.secondary).foregroundStyle(.secondary)
+            Text(numbers: rows == 1 ? "1 row" : "\(rows) rows", in: .secondary).foregroundStyle(.secondary)
                 .uiTestAnchor("expanded-rows")
             CopyButton(text: { layout.markdown }, title: "Copy", icon: .copy, done: "Copied", help: "Copy the table as markdown", anchor: "copy-table")
         case .diagram(let source):
@@ -462,10 +462,10 @@ struct ExpandedActions: View {
         Button { zoom.fit() } label: {
             // As wide at every zoom: the glass doesn't move.
             ZStack {
-                Text("400%").hidden()
-                Text("\(Int((zoom.scale * 100).rounded()))%")
+                Text(verbatim: "400%").hidden()
+                Text(verbatim: "\(Int((zoom.scale * 100).rounded()))%")
             }
-            .monospacedDigit()
+            .font(KitType.title.monoFont)
         }
         .help("Zoom to Fit (⌘9)")
         .uiTestAnchor("diagram-zoom")

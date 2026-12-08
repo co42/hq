@@ -6,7 +6,7 @@ struct WaitCount: View {
     let count: Int
 
     var body: some View {
-        Text("\(count)")
+        Text(verbatim: "\(count)")
             .kitType(.count)
             .foregroundStyle(Ink.onTile)
             .contentTransition(.numericText())

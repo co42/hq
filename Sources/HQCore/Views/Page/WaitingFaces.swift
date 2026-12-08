@@ -35,8 +35,7 @@ struct WaitingFaces: View {
                         }
                     }
                 } label: {
-                    Text("+\(rest.count)")
-                        .kitType(.titleStrong)
+                    Text(numbers: "+\(rest.count)", in: .titleStrong)
                         .foregroundStyle(Ink.attention.text)
                         .padding(.horizontal, Space.sm)
                         .frame(minWidth: Metric.waitingButton, minHeight: Metric.sectionBarItem)

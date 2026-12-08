@@ -57,10 +57,10 @@ struct LinkPicker: View {
                         }
                     }
                     .frame(width: Metric.glyphSlot)
-                    Text(Self.name(route, model)).kitType(.title).lineLimit(1)
+                    Text(numbers: Self.name(route, model), in: .title).lineLimit(1)
                     if case .github(let url) = route, let item = model.githubItem(url) { PRMark(item: item) }
                     Spacer(minLength: 0)
-                    Text(Self.kind(route, model)).kitType(.meta).foregroundStyle(.secondary)
+                    Text(numbers: Self.kind(route, model), in: .secondary).foregroundStyle(.secondary)
                 }
             }
         }

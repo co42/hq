@@ -147,7 +147,7 @@ struct TagList: View {
                     .contextMenu {
                         LabelColorMenu(kind: .tag, name: tag)
                         Divider()
-                        Button("Remove #\(tag)") { set(tags.filter { $0 != tag }) }
+                        Button("Remove #\(tag)") { set(tags.filter { $0 != tag }) } // lint: ok a tag is a string
                     }
                     .help("Right-click to change the color or remove the tag")
             }
@@ -176,7 +176,7 @@ struct TagAdder: View {
                 .focused($focused)
                 .textInputSuggestions {
                     ForEach(suggestions, id: \.self) { tag in
-                        Text("#\(tag)").textInputCompletion(tag)
+                        Text("#\(tag)").textInputCompletion(tag) // lint: ok a tag is a string
                     }
                 }
                 .onSubmit { commit(again: true) }

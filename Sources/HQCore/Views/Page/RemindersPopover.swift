@@ -60,7 +60,7 @@ struct RemindersPopover: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.sm) {
                 Text(title.uppercased()).kitType(.groupLabel).foregroundStyle(urgent ? AnyShapeStyle(Ink.attention.text.color) : AnyShapeStyle(.secondary))
-                Text("\(rows.count)").kitType(.meta).foregroundStyle(.secondary)
+                Text(verbatim: "\(rows.count)").kitType(.meta).foregroundStyle(.secondary)
             }
             .padding(.horizontal, Space.xs)
             ForEach(rows) { notice in
@@ -130,8 +130,7 @@ private struct ReminderRow: View {
                         .kitType(.title)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(time)
-                        .kitType(.meta)
+                    Text(numbers: time, in: .secondary)
                         .foregroundStyle(due ? AnyShapeStyle(Ink.attention.text.color) : AnyShapeStyle(.secondary))
                         .fixedSize()
                 }
@@ -194,7 +193,7 @@ private struct ReminderChips: View {
                         .help("Open \(model.title(of: route))")
                 }
                 if routes.count > 2 {
-                    Menu("+\(routes.count - 2)") { PickMenu(routes: Array(routes.dropFirst(2)), open: open) }
+                    Menu { PickMenu(routes: Array(routes.dropFirst(2)), open: open) } label: { Text(verbatim: "+\(routes.count - 2)") }
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .kitType(.meta)

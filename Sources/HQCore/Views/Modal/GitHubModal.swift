@@ -24,8 +24,7 @@ struct GitHubModal: View {
                 }
                 if model.waitsForReview(item) {
                     HStack(spacing: Space.md) {
-                        Text("\(item.author) asked for your review \(model.ago(item.reviewAskedAt))")
-                            .kitType(.titleStrong).foregroundStyle(Ink.attention.text).lineLimit(1)
+                        Text(numbers: "\(item.author) asked for your review \(model.ago(item.reviewAskedAt))", in: .titleStrong).foregroundStyle(Ink.attention.text).lineLimit(1)
                         Spacer(minLength: Space.sm)
                         Button("Start Review Session…") { model.beginStart(pullRequest: item, push: true) }
                             .help("Start a Claude session that reviews this PR")
@@ -53,8 +52,7 @@ struct GitHubModal: View {
         .padding(.vertical, Metric.lineGap)
         .background(Ink.neutralFill, in: Capsule())
         .fixedSize()
-        Text(model.prSummary(item))
-            .kitType(.secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+        Text(numbers: model.prSummary(item), in: .secondary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         if item.kind == .pullRequest {
             PRPill(standing: model.standing(item)).fixedSize().uiTestAnchor("window-pill")
             if item.checks != .none { ChecksGlyph(item: item, failing: model.failingChecks(item)) }

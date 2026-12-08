@@ -48,7 +48,7 @@ struct ArchiveView: View {
                                         .simultaneousGesture(TapGesture().onEnded { selected = match.story.id })
                                 }
                             } header: {
-                                Text("\(group.title) · \(group.matches.count)").kitType(.groupLabel).foregroundStyle(.secondary)
+                                Text(numbers: "\(group.title) · \(group.matches.count)", in: .groupLabel).foregroundStyle(.secondary)
                                     .padding(.top, place == 0 ? 0 : Space.xl - Space.sm)
                             }
                         }
@@ -188,13 +188,11 @@ private struct ArchiveCard: View {
                 ForEach(story.tags.prefix(2), id: \.self) { tag in TagChip(name: tag) }
                 Spacer(minLength: Space.sm)
                 HStack(spacing: Space.md) {
-                    if match.count > 0 { Text("\(match.count) \(match.count == 1 ? "task" : "tasks")") }
-                    Text(story.done.map { "Done \($0.formatted(.dateTime.day().month(.abbreviated)))" }
-                         ?? "Archived \(story.archived.formatted(.dateTime.day().month(.abbreviated)))")
+                    if match.count > 0 { Text(numbers: "\(match.count) \(match.count == 1 ? "task" : "tasks")", in: .secondary) }
+                    Text(numbers: story.done.map { "Done \($0.formatted(.dateTime.day().month(.abbreviated)))" }
+                         ?? "Archived \(story.archived.formatted(.dateTime.day().month(.abbreviated)))", in: .secondary)
                 }
-                .kitType(.meta)
                 .foregroundStyle(.secondary)
-                .monospacedDigit()
                 .opacity(hovering || selected ? 0 : 1)
             }
             ForEach(match.under.prefix(3), id: \.id) { task in
@@ -206,7 +204,7 @@ private struct ArchiveCard: View {
                 .padding(.leading, Metric.glyphSlot + Space.sm)
             }
             if match.under.count > 3 {
-                Text("+\(match.under.count - 3) more").kitType(.meta).foregroundStyle(.tertiary)
+                Text(numbers: "+\(match.under.count - 3) more", in: .secondary).foregroundStyle(.tertiary)
                     .padding(.leading, Metric.glyphSlot + Space.sm)
             }
         }
@@ -236,7 +234,7 @@ private struct ArchiveCard: View {
                 .rowAction()
                 .help("More")
         }
-        .kitType(.meta)
+        .kitType(.secondary)
     }
 
 }
@@ -266,9 +264,11 @@ struct ArchivedTaskView: View {
                             ForEach(entry.tags, id: \.self) { tag in TagChip(name: tag) }
                         }
                     }
-                    Label("Archived \(entry.archived.formatted(.dateTime.day().month(.wide)))"
-                          + (entry.done.map { " · done \($0.formatted(.dateTime.day().month(.wide)))" } ?? ""), icon: .archive)
-                        .kitType(.meta)
+                    Label {
+                        Text(numbers: "Archived \(entry.archived.formatted(.dateTime.day().month(.wide)))"
+                             + (entry.done.map { " · done \($0.formatted(.dateTime.day().month(.wide)))" } ?? ""), in: .secondary)
+                    } icon: { KitIcon.archive.image }
+                        .kitType(.secondary)
                         .foregroundStyle(.secondary)
                 }
                 ModalGroup(title: "Description") {
@@ -319,7 +319,7 @@ private struct ArchivedSubtaskCard: View {
                 KeyLabel(key: entry.key)
                 Text(entry.title).kitType(.title).foregroundStyle(entry.status == .done ? .secondary : .primary).multilineTextAlignment(.leading)
                 Spacer(minLength: Space.sm)
-                if count > 0 { Text("\(count) \(count == 1 ? "task" : "tasks")").kitType(.meta).foregroundStyle(.secondary).monospacedDigit() }
+                if count > 0 { Text(numbers: "\(count) \(count == 1 ? "task" : "tasks")", in: .secondary).foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .listCard(selected: false, active: false)
@@ -338,7 +338,7 @@ struct ArchivedTaskActions: View {
     var body: some View {
         let story = model.archiveShown?.index.entry(id)?.root ?? id
         CopyItemButton(route: .archivedTask(id))
-        Button(story == id ? "Unarchive" : "Unarchive T-\(story)", icon: .unarchive) { model.unarchiveFromWindow(story) }
+        Button(story == id ? "Unarchive" : "Unarchive T-\(String(story))", icon: .unarchive) { model.unarchiveFromWindow(story) }
             .labelStyle(.titleAndIcon)
             .mainButton()
             .help("Bring it back to Tasks, first in the list (⌃⌘A)")

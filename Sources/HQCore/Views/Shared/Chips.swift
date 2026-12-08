@@ -15,7 +15,7 @@ struct OutputChip: View {
         HStack(spacing: Metric.chipGap) {
                 icon
                 if let maker = model.maker(of: route) { SessionFace(maker, size: Metric.faceChip) }
-                Text(short ? model.shortTitle(of: route) : model.title(of: route))
+                Text(numbers: short ? model.shortTitle(of: route) : model.title(of: route), in: .callout)
                     .lineLimit(1)
                     .foregroundStyle(.primary)
                 if case .github(let url) = route, let item = model.githubItem(url) { PRMark(item: item) }

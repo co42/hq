@@ -3,7 +3,7 @@ import HQKit
 import SwiftUI
 
 /// A count after its state's mark (2026-12-07, Co): doing's glyph or Blocked's red ⊖, then the number in Meta, secondary,
-/// its digits monospaced, as a task's time; no word, its tooltip says it.
+/// mono, as a task's time; no word, its tooltip says it.
 enum StateCount {
     case doing, blocked
 

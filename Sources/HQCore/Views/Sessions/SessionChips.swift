@@ -39,10 +39,8 @@ struct SessionStatePill: View {
     var body: some View {
         HStack(spacing: Space.xs) {
             SessionGlyph(kind: session.startTrouble != nil ? .failed : session.showsPinged ? .ping : session.isRunning ? SessionGlyphKind(session.status) : .ended)
-            Text(Self.words(session, now: now, timed: timed))
-                .kitType(tall ? .callout : .secondary)
+            Text(numbers: Self.words(session, now: now, timed: timed), in: tall ? .callout : .secondary)
                 .fontWeight(needsYou ? .semibold : .medium)
-                .monospacedDigit()
                 .foregroundStyle(tone.text)
                 .contentTransition(.numericText())
                 .lineLimit(1)
@@ -70,11 +68,9 @@ struct ModelChip: View {
             let help = [session.modelHelp ?? line, session.claudeVersionLine(installed: model?.runtime.installedClaude)].compactMap(\.self).joined(separator: "\n")
             Group {
                 if tall {
-                    Text(line)
-                        .kitType(.callout)
+                    Text(numbers: line, in: .callout)
                         .fontWeight(.medium)
                         .foregroundStyle(.secondary)
-                        .monospacedDigit()
                         .lineLimit(1)
                         .padding(.horizontal, Space.sm)
                         .frame(height: Metric.statePill + Space.xs)

@@ -248,7 +248,7 @@ private struct MarkdownBlockView: View {
                 mark
             }
         } else if ordered {
-            Text("\(number).").kitType(.body).monospacedDigit().foregroundStyle(.secondary)
+            Text("\(number).").kitType(.body).monospacedDigit().foregroundStyle(.secondary) // lint: ok a note's own list, in its body text
         } else {
             Text("•").kitType(.body).foregroundStyle(.secondary)
         }

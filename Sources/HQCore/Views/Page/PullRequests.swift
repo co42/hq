@@ -269,7 +269,7 @@ struct ShowMoreButton: View {
 
 /// "registry #418 · noor", and "on #80" for a stacked PR; its date is in the row's date column (T-939). Narrow, the
 /// date and the task key end it, "· 9m · T-14" (T-961).
-private struct PRByline: View {
+struct PRByline: View {
     let item: GitHubItem
     /// The PR of its stack it's stacked on: "on #80".
     var on: Int?
@@ -277,11 +277,15 @@ private struct PRByline: View {
     let task: String?
     @Environment(AppModel.self) private var model
 
+    /// Its words, numbers in the mono face and never localized: "registry #5849 · noor · on #5848".
+    static func text(_ item: GitHubItem, on: Int?) -> Text {
+        let stacked = on.map { Text(" · \(Text(numbers: "on #\($0)", in: .secondary).foregroundStyle(.primary))") } ?? Text(verbatim: "")
+        return Text("\(Text(numbers: "\(item.reference) · \(item.author)", in: .secondary))\(stacked)").kitType(.secondary)
+    }
+
     var body: some View {
         HStack(spacing: Space.xs) {
-            let stacked = on.map { Text(" · \(Text("on #\($0)").foregroundStyle(.primary))") } ?? Text(verbatim: "")
-            Text("\(item.reference) · \(item.author)\(stacked)")
-                .kitType(.secondary)
+            Self.text(item, on: on)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             if narrow {

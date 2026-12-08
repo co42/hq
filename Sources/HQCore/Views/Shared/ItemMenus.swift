@@ -540,11 +540,11 @@ struct ArchivedMenu: View {
             let story = (model.archiveShown?.index ?? ArchiveStore.shared.current)?.entry(id)?.root ?? id
             OpenItems(route: .archivedTask(id), own: context.inOwnWindow(.archivedTask(id)), push: true)
             // A subtask goes back, and goes, with its story: the item names the story.
-            Button(story == id ? "Unarchive" : "Unarchive T-\(story)") { model.unarchiveFromWindow(story) }
+            Button(story == id ? "Unarchive" : "Unarchive T-\(String(story))") { model.unarchiveFromWindow(story) }
             Divider()
             Button("Copy") { model.copy([.archivedTask(id)]) }
             Divider()
-            Button(story == id ? "Delete" : "Delete T-\(story)") { model.deleteArchived(story) }
+            Button(story == id ? "Delete" : "Delete T-\(String(story))") { model.deleteArchived(story) }
         }
     }
 }

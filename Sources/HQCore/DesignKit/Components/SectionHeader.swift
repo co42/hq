@@ -142,7 +142,7 @@ struct HeaderIcon: View {
                 if spinning { SpinningIcon(icon: icon, box: Metric.icon, color: Ink.secondaryText.ns) } else { icon.image }
             }
             .frame(width: Metric.glyphSlot)
-            if let count, count > 0 { Text("\(count)").monospacedDigit() }
+            if let count, count > 0 { Text(verbatim: "\(count)").font(KitType.callout.monoFont) }
         }
     }
 }

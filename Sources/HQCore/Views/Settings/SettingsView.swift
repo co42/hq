@@ -207,8 +207,8 @@ struct AppearanceSettings: View {
             } maximumValueLabel: {
                 Text("Strong")
             }
-            Text(value.wrappedValue, format: .percent.precision(.fractionLength(0)))
-                .monospacedDigit()
+            Text(verbatim: "\(Int((value.wrappedValue * 100).rounded()))%")
+                .kitType(.meta)
                 .foregroundStyle(.secondary)
                 .frame(width: Metric.settingsValue, alignment: .trailing)
         }

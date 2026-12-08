@@ -24,8 +24,7 @@ struct QuickOpenRow<Icon: View>: View {
             if let detail, detailIsKey {
                 KeyLabel(key: detail)
             } else if let detail {
-                Text(detail)
-                    .kitType(.secondary)
+                Text(numbers: detail, in: .secondary)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .fixedSize()

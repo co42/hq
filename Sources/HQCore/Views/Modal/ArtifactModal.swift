@@ -14,8 +14,7 @@ struct ArtifactReader: View {
                     failure: "Can’t Load This Artifact", outside: "Open in Browser", anchor: "artifact-page",
                     onTitle: { model.setArtifactTitle(artifact.id, $0) }, load: $load) {
             HStack {
-                Text(load == .signIn ? "Sign in to claude.ai once to see artifacts in HQ." : model.artifactDetail(artifact))
-                    .kitType(.secondary)
+                Text(numbers: load == .signIn ? "Sign in to claude.ai once to see artifacts in HQ." : model.artifactDetail(artifact), in: .secondary)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: Space.md)

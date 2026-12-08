@@ -22,9 +22,7 @@ struct ProjectsButton: View {
                     .uiTestAnchor("projects-glyph")
                 switch label {
                 case .count(let shown):
-                    Text("\(shown)")
-                        .kitType(.titleStrong)
-                        .monospacedDigit()
+                    Text(numbers: "\(shown)", in: .titleStrong)
                         .foregroundStyle(.primary)
                         .padding(.horizontal, Space.sm)
                         .frame(minWidth: Metric.chipHeight, minHeight: Metric.chipHeight)
@@ -158,7 +156,7 @@ struct ProjectsPicker: View {
                     Text(row.name).kitType(.title).lineLimit(1).truncationMode(.tail)
                     // A hidden project says what waits there, and only there (T-863, Co).
                     if row.waiting > 0 {
-                        Text(row.waitingWords).kitType(.meta).foregroundStyle(Ink.attention.text).fixedSize()
+                        Text(numbers: row.waitingWords, in: .secondary).foregroundStyle(Ink.attention.text).fixedSize()
                     }
                 case .settings:
                     Text("Projects…").kitType(.title)
@@ -172,7 +170,7 @@ struct ProjectsPicker: View {
         .overlay(alignment: .trailing) {
             if highlighted, case .project(let row) = line {
                 Button { model.showOnlyProject(row.key) } label: {
-                    Text("Only").kitType(.meta).padding(.horizontal, Space.xs).frame(height: Metric.rowAction)
+                    Text("Only").kitType(.secondary).padding(.horizontal, Space.xs).frame(height: Metric.rowAction)
                 }
                 .buttonStyle(PlateButtonStyle(shape: .chip))
                 .padding(.trailing, Space.xs)

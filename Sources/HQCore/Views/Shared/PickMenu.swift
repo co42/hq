@@ -41,7 +41,7 @@ struct BlockedMenu: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Section("\(ids.count) Blocked Under T-\(parent)") {
+        Section("\(ids.count) Blocked Under T-\(String(parent))") {
             ForEach(ids, id: \.self) { id in
                 let title = PickMenu.title(.task(id), model)
                 Button {

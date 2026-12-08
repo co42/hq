@@ -105,7 +105,7 @@ struct WhenPicker: View {
             if let icon { icon.image.foregroundStyle(.secondary) }
             Text(title).kitType(.title).lineLimit(1).foregroundStyle(dim ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             Spacer(minLength: Space.sm)
-            Text(detail).kitType(.meta).foregroundStyle(.secondary)
+            Text(numbers: detail, in: .secondary).foregroundStyle(.secondary)
         }
         .pickerLine(highlighted: highlighted)
     }
@@ -147,14 +147,15 @@ struct WhenButton: View {
     private var button: some View {
         switch style {
         case .form:
-            Button { picking = true } label: { Label(ReminderTime.describe(date ?? now, now: now), icon: .later) }
+            Button { picking = true } label: { Label { Text(numbers: ReminderTime.describe(date ?? now, now: now), in: .title) } icon: { KitIcon.later.image } }
                 .fixedSize()
         case .brief, .briefIcon:
             Button { picking = true } label: {
-                if style == .briefIcon { Label(ReminderTime.brief(date ?? now, now: now), icon: .later).labelStyle(.titleAndIcon) } else { Text(ReminderTime.brief(date ?? now, now: now)) }
+                let brief = Text(numbers: ReminderTime.brief(date ?? now, now: now), in: .secondary)
+                if style == .briefIcon { Label { brief } icon: { KitIcon.later.image }.labelStyle(.titleAndIcon) } else { brief }
             }
             .buttonStyle(.borderless)
-            .kitType(.meta)
+            .kitType(.secondary)
             .foregroundStyle(.secondary)
             .fixedSize()
             .hoverPlate(.chip)

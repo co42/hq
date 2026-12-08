@@ -9,7 +9,7 @@ enum KitType {
     case titleStrong
     /// Second lines, chips, tags: Subheadline 11.
     case secondary
-    /// Durations, counts, dates: Subheadline 11 with monospaced digits.
+    /// A number alone: a duration, a count, a date ("3d", "12", "+2"): Subheadline 11 monospaced.
     case meta
     /// Keys (T-12), branches, paths: Subheadline 11 monospaced.
     case key
@@ -22,9 +22,9 @@ enum KitType {
     case section
     /// A section's title beside its tile: Title 2 17 bold.
     case sectionTitle
-    /// A count of what waits on the user, on the section bar: Subheadline 11 bold with monospaced digits.
+    /// A count of what waits on the user, on the section bar: Subheadline 11 bold monospaced.
     case count
-    /// A count on a tile's corner, how many PRs are stacked on one: Caption 2 10 bold with monospaced digits.
+    /// A count on a tile's corner, how many PRs are stacked on one: Caption 2 10 bold monospaced.
     case badge
     /// The modal's header title: Headline 13.
     case header
@@ -53,15 +53,15 @@ enum KitType {
         case .header, .heading3: (.body, .bold, .default)
         case .heading4: (.body, .semibold, .default)
         case .heading5: (.callout, .semibold, .default)
-        case .secondary, .meta: (.subheadline, .regular, .default)
-        case .key: (.subheadline, .regular, .monospaced)
+        case .secondary: (.subheadline, .regular, .default)
+        case .key, .meta: (.subheadline, .regular, .monospaced)
         case .code: (.callout, .regular, .monospaced)
         case .editor: (.body, .regular, .monospaced)
         case .callout: (.callout, .regular, .default)
         case .section, .heading2: (.title3, .semibold, .default)
         case .sectionTitle: (.title2, .bold, .default)
-        case .count: (.subheadline, .bold, .default)
-        case .badge: (.caption2, .bold, .default)
+        case .count: (.subheadline, .bold, .monospaced)
+        case .badge: (.caption2, .bold, .monospaced)
         case .groupLabel: (.subheadline, .semibold, .default)
         case .field: (.title2, .regular, .default)
         case .pageTitle: (.title1, .semibold, .default)
@@ -84,8 +84,7 @@ enum KitType {
     var font: Font {
         if let font = Self.swiftFonts[self] { return font }
         let parts = parts
-        let plain = Font.system(size: Self.size(parts.style), weight: parts.weight, design: parts.design)
-        let font = self == .meta || self == .count || self == .badge ? plain.monospacedDigit() : plain
+        let font = Font.system(size: Self.size(parts.style), weight: parts.weight, design: parts.design)
         Self.swiftFonts[self] = font
         return font
     }
@@ -106,8 +105,21 @@ enum KitType {
     static func resetFonts() {
         fonts = [:]
         swiftFonts = [:]
+        monoFonts = [:]
+        numberedTexts = [:]
         sizes = [:]
     }
+
+    /// The role in the mono face, for the numbers in its lines: its size and weight, so they sit on its baseline.
+    var monoFont: Font {
+        if let font = Self.monoFonts[self] { return font }
+        let parts = parts
+        let font = Font.system(size: Self.size(parts.style), weight: parts.weight, design: .monospaced)
+        Self.monoFonts[self] = font
+        return font
+    }
+
+    private static var monoFonts: [KitType: Font] = [:]
 
     /// The same style, weight and design as the role's SwiftUI font, so AppKit text draws as SwiftUI's.
     private func makeFont() -> NSFont {
@@ -118,9 +130,42 @@ enum KitType {
         case .bold: .bold
         default: .regular
         }
-        if self == .meta || self == .count || self == .badge { return .monospacedDigitSystemFont(ofSize: size, weight: weight) }
-        return parts.design == .monospaced ? .monospacedSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
+        return parts.design == .monospaced ? Self.mono(size, weight) : .systemFont(ofSize: size, weight: weight)
     }
+
+    /// The mono face (DESIGN.md §12): numbers, keys and code.
+    static func mono(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont { .monospacedSystemFont(ofSize: size, weight: weight) }
+
+    /// The menu bar's count beside HQ's mark: the menu bar's size, which doesn't zoom.
+    static var menuBarCount: NSFont { mono(NSFont.systemFontSize, .semibold) }
+
+    /// A number in a line: a key or a PR's number (T-12, #418), a count (+3, 12), a time (44m, <1m, 12mo, 9:00), a size
+    /// (442k, 60%). One that's part of a word (co42, v23-mono, 2fa) isn't.
+    static let number = try! NSRegularExpression(pattern: #"(?:(?<![\p{L}\p{N}_])(?:T-|[+<])|#|(?<![\p{L}\p{N}_.\-]))\d+(?:[.,:]\d+)*(?:mo|[mhdwyk%])?(?![\p{L}\p{N}_\-])"#)
+
+    /// The numbers in `string`, as `number` finds them.
+    static func numbers(in string: String) -> [Range<String.Index>] {
+        number.matches(in: string, range: NSRange(string.startIndex..., in: string)).compactMap { Range($0.range, in: string) }
+    }
+
+    /// `string` in this role, its numbers in the mono face; made once per text, since rows ask on every update.
+    func numbered(_ string: String) -> AttributedString {
+        let key = "\(self) \(string)"
+        if let text = Self.numberedTexts[key] { return text }
+        var text = AttributedString(string)
+        if parts.design != .monospaced {
+            for range in Self.numbers(in: string) {
+                guard let lower = AttributedString.Index(range.lowerBound, within: text),
+                      let upper = AttributedString.Index(range.upperBound, within: text) else { continue }
+                text[lower..<upper].font = monoFont
+            }
+        }
+        if Self.numberedTexts.count >= 2000 { Self.numberedTexts.removeAll() }
+        Self.numberedTexts[key] = text
+        return text
+    }
+
+    private static var numberedTexts: [String: AttributedString] = [:]
 }
 
 extension View {
@@ -129,4 +174,10 @@ extension View {
 
 extension Text {
     func kitType(_ type: KitType) -> Text { font(type.font) }
+
+    /// Text HQ writes, in `type`, its numbers in the mono face (DESIGN.md §12): "registry #418", "Working · 44m",
+    /// "3 of 12". Never localized: a PR's number or a key keeps its digits whole in every locale.
+    init(numbers string: String, in type: KitType) {
+        self = Text(type.numbered(string)).font(type.font)
+    }
 }

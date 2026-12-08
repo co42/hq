@@ -53,7 +53,7 @@ struct StackTile: View {
     }
 
     private var count: some View {
-        Text("\(stacked)")
+        Text(verbatim: "\(stacked)")
             .kitType(.badge)
             .foregroundStyle(open ? AnyShapeStyle(Ink.onText) : AnyShapeStyle(.primary))
             .padding(.horizontal, Space.xs / 2)

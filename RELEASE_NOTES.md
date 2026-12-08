@@ -9,6 +9,8 @@
 - Less at rest: PRs and the chevron of a task with subtasks always show. Files, pages, Slack, the description button, a story's filter and the time fade in under the pointer or on the selected task, over the end of the line, which fades out under them, so nothing moves.
 - Pull requests: an open stack's line joins its PRs' icons in the gaps between them, never across one. A folded stack's base no longer says "+3 stacked": its icon counts the PRs stacked on it on its corner, and a click on the icon opens the stack or folds it (→ and ← still do); open, the icon and its count turn dark gray.
 - Synthwave: a theme in Settings › Appearance. The page turns a night violet (a lilac paper in light mode) under Outrun's sky: violet, magenta and cyan while calm, a sunset while something needs you, with film grain or a CRT's scanlines through its light (Settings › Appearance › Texture). Slate stays the default.
+- Numbers are in the mono face wherever they show: a PR's number in its byline and on a task's chips, keys, times and dates, counts on headers, buttons, badges and pills, a session's time and context. Inside a line of words only the number is mono, on the same baseline.
+- Fixed: a PR numbered over 999 showed a thousands gap in a stacked PR's byline ("on #5 849") and in a few menus, under a locale that groups digits.
 - Fixed: a task's card that came back into view, after a scroll or a search, could miss a link, PR or face just changed until something else changed.
 
 ## v22 · 2026-12-05 · v22 rework, the end: parts as one, the model by lifetime (plugin 22)

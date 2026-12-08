@@ -350,6 +350,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - View › Zoom lays out at once (2026-11-11, T-432)
 - The column centers in the width the scroll view leaves (2026-11-13, T-436)
 - Every icon Phosphor's, bold; status glyphs at a box that makes a 14 pt ring (2026-12-01, T-869, Co)
+- Numbers in the mono face everywhere, a mono run inside a line of words; identifiers never localized (2026-12-08, T-1209, T-1211, Co): monospaced digits in SF weren't mono, and "on #5 849" grouped a PR's number
 - A glyph button takes a click anywhere in its slot (2026-11-16, T-487)
 - The working glyph turns, as GitHub Actions (2026-12-02, T-978, Co)
 - A ring turns while something runs, `SpinningIcon` (2026-12-01, T-870)
