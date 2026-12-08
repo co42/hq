@@ -14,11 +14,15 @@ extension UITest {
               let old = model.addTask(status: .todo, title: "Todo since it was made") else {
             return fail("tasks for the status ages")
         }
+        // One time for the seeds, the rows and the checks, on a whole minute as the notes keep it; HQ's own clock held.
+        TestRun.clockHeld = true
+        defer { TestRun.clockHeld = false }
+        let now = NoteDate.kept(.now)
         let calendar = Calendar.current
-        func back(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: .now) ?? .now }
+        func back(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: now) ?? now }
         let threeDays = back(3)
-        // 59 and a half minutes: “59m”, then “1h” half a minute later.
-        let hourAgo = Date.now.addingTimeInterval(-3570)
+        // 59 minutes: “59m”, then “1h” a minute later.
+        let hourAgo = now.addingTimeInterval(-3540)
         model.setStatus(sub.id, .doing)
         for id in [story.id, sub.id, line.id] { model.changeTask(id, "Seed") { $0.doing = threeDays } }
         model.changeTask(fresh.id, "Seed") { $0.doing = hourAgo }
@@ -27,14 +31,18 @@ extension UITest {
         model.changeTask(old.id, "Seed") { $0.created = made; $0.todo = made }
         for url in ["https://example.com/a-first-page", "https://example.com/a-second-page"] { model.link(.web(url), to: line.id) }
         await endUndoGroup(model)
-        model.tick(.now)
+        // What a rescan or a relaunch would read: each note from disk tells the same age as HQ's copy.
+        await readBack(model, [story.id, sub.id, line.id, fresh.id, waiting.id, old.id], at: now)
+        // From a day back, so the age clock lands on `now` whatever it last read.
+        model.tick(now.addingTimeInterval(-86_400))
+        model.tick(now)
         func age(_ id: Int) -> TimePill? { cell(ui, id)?.age }
         func shown(_ id: Int) -> String? { age(id).flatMap { $0.isHidden || $0.window == nil ? nil : $0.text } }
         func tip(_ id: Int) -> String { age(id)?.toolTip ?? "no tooltip" }
-        let since = "Doing for 3 days, since " + RowDate.day(threeDays, now: .now) + " at "
+        let since = "Doing for 3 days, since " + RowDate.day(threeDays, now: now) + " at "
         for (id, name) in [(story.id, "a story's header"), (line.id, "a one-line card"), (sub.id, "a subtask")] {
             await check("\(name) doing 3 days shows “3d”, its tooltip “Doing for 3 days, since” and when it was made",
-                        shown(id) == "3d" && tip(id).hasPrefix(since) && tip(id).hasSuffix("\nCreated today, " + RowDate.day(.now, now: .now)),
+                        shown(id) == "3d" && tip(id).hasPrefix(since) && tip(id).hasSuffix("\nCreated today, " + RowDate.day(now, now: now)),
                         "\(shown(id) ?? "hidden") / \(tip(id))")
             await check("\(name): on its pill, as wide as every time, left of the chevron, right of the rest, centered on its header or its line", cell(ui, id).map { cell in
                 let end = cell.bounds.width - Metric.cardEndControl - Space.sm
@@ -63,10 +71,10 @@ extension UITest {
         await check("on its first day, minutes: “59m”, “Doing for 59 minutes, since today at …”", shown(fresh.id) == "59m"
                     && tip(fresh.id).hasPrefix("Doing for 59 minutes, since today at "), "\(shown(fresh.id) ?? "hidden") / \(tip(fresh.id))")
         await check("todo for 40 days reads “5w”, its tooltip “Todo for 5 weeks, since”", shown(waiting.id) == "5w"
-                    && tip(waiting.id).hasPrefix("Todo for 5 weeks, since " + RowDate.day(back(40), now: .now)),
+                    && tip(waiting.id).hasPrefix("Todo for 5 weeks, since " + RowDate.day(back(40), now: now)),
                     "\(shown(waiting.id) ?? "hidden") / \(tip(waiting.id))")
         await check("in its status since it was made: “2mo”, its tooltip says so in one line", shown(old.id) == "2mo"
-                    && tip(old.id).hasPrefix("Todo for 2 months, since it was created, " + RowDate.day(made, now: .now)) && !tip(old.id).contains("\n"),
+                    && tip(old.id).hasPrefix("Todo for 2 months, since it was created, " + RowDate.day(made, now: now)) && !tip(old.id).contains("\n"),
                     "\(shown(old.id) ?? "hidden") / \(tip(old.id))")
 
         // The task window says it in words.
@@ -114,12 +122,23 @@ extension UITest {
         model.tick(hourAgo.addingTimeInterval(3600))
         await check("at its change the clock moves: “59m” turns “1h”, “3d” stays", shown(fresh.id) == "1h" && shown(line.id) == "3d",
                     "\(shown(fresh.id) ?? "hidden") / \(shown(line.id) ?? "hidden")")
-        model.tick(.now)
+        model.tick(now)
 
         model.setStatus(line.id, .todo)
         await check("moved to todo, it starts over: “<1m”", shown(line.id) == "<1m" && model.task(line.id)?.doing == nil, shown(line.id) ?? "")
         model.deleteTasks([story.id, line.id, fresh.id, waiting.id, old.id])
         await endUndoGroup(model)
+    }
+
+    /// Each task's note, read from disk, gives the same age and words as HQ's copy at `now`.
+    private static func readBack(_ model: AppModel, _ ids: [Int], at now: Date) async {
+        model.flushNoteWrites()
+        let off = ids.compactMap { id -> String? in
+            let task = model.task(id), read = task?.path.flatMap { Vault.task(at: URL(fileURLWithPath: $0), modified: .now) }
+            let mine = task.flatMap { TaskAge($0, now: now) }, disk = read.flatMap { TaskAge($0, now: now) }
+            return mine != nil && mine == disk ? nil : "T-\(id): \(mine?.help ?? "none") / read back \(disk?.help ?? "none")"
+        }
+        await check("read back from their notes, the tasks tell the same ages", off.isEmpty, off.joined(separator: "; "))
     }
 
     /// The task's card, scrolled into view.

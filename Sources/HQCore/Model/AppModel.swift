@@ -433,8 +433,8 @@ final class AppModel {
         settings.changed = { [weak self] field in self?.settingChanged(field) }
         clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect().sink { [weak self] date in
             MainActor.assumeIsolated {
-                // A test copy's timing check measures its own steps only; snapshots keep the seed's clock.
-                guard !TestRun.measuring, !TestRun.snapshotting else { return }
+                // A test copy's timing check measures its own steps only; snapshots and age checks keep their own clock.
+                guard !TestRun.measuring, !TestRun.snapshotting, !TestRun.clockHeld else { return }
                 self?.settleActivity()
                 self?.tick(date)
                 // Every 10 minutes, a newer Claude Code (T-454).
