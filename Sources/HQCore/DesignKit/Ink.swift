@@ -2,7 +2,7 @@ import AppKit
 import HQKit
 import SwiftUI
 
-// Two layers: Ink gives HQ's palette (`Palette`) a meaning; Metric, Radius and Motion are the scales.
+// Two layers: Ink gives the theme's colors (`ThemeSpec`, one file per theme in Theme/) a meaning; Metric, Radius and Motion are the scales.
 // One hue, one meaning (T-1005): the Mac's accent for selection, links and work in motion; a role each for what waits
 // on the user, what finished, what broke, marked text and merged; label hues that mean nothing; neutrals for the rest.
 // Each role's wash, fill, edge and text come from its mark by one `Recipe`, in Light, Dark and Increase Contrast.
@@ -51,35 +51,33 @@ enum Ink {
     static let accentRole = Role(.controlAccentColor)
     /// A control that is on, in gray as macOS draws the accent in a background window (T-1005, Co): a section's toggle
     /// on `on` with `onText`; a small toggle (a story's, a card's, a team's, the Projects count) on `onFill`, in primary.
-    static let on = Paint(Palette.on.ns)
-    static let onText = Paint(Recipe.contrasting(Palette.on.ns))
-    static let onFill = Paint(Recipe.fill(Palette.gray.ns))
+    static let on = Paint(ThemeSpec.ns { $0.on })
+    static let onText = Paint(Recipe.contrasting(on.ns))
+    static let onFill = Paint(Recipe.fill(ThemeSpec.ns { $0.labels.gray }))
     /// Text and symbols on an accent fill.
     static let onAccent = Paint(.alternateSelectedControlTextColor)
 
     /// Work in motion: a working session, a doing task, running checks. The accent, blue when it is graphite.
-    static let motion = Role(NSColor(name: "motion") { appearance in
-        var color = NSColor.systemBlue
-        appearance.performAsCurrentDrawingAppearance {
-            let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB)
-            color = accent.map { $0.saturationComponent < 0.2 ? NSColor.systemBlue.usingColorSpace(.sRGB) ?? $0 : $0 } ?? color
-        }
-        return color
-    })
+    static let motion = Role(ThemeSpec.ns { $0.motion })
 
     /// Waiting on the user, and only that: a session that asks, a PR waiting for their review, a due reminder.
-    static let attention = Role(Palette.attention.ns)
+    static let attention = Role(ThemeSpec.ns { $0.attention })
     /// Under the toolbar's who waits (T-655), solid so its "+2" reads at 4.5:1 (T-1032).
-    static let attentionSolid = Paint(Recipe.solidFill(Palette.attention.ns))
+    static let attentionSolid = Paint(Recipe.solidFill(attention.mark.ns))
     /// Broke: a failed session, checks failed, changes requested; the Blocked glyph alone (its reason and the tasks it
     /// waits on stay quiet).
-    static let danger = Role(Palette.danger.ns)
+    static let danger = Role(ThemeSpec.ns { $0.danger })
     /// Finished well: done, approved, checks passed; a state pill that says it's ready (T-868).
-    static let success = Role(Palette.success.ns)
+    static let success = Role(ThemeSpec.ns { $0.success })
     /// A merged pull request.
-    static let merged = Role(Palette.merged.ns)
+    static let merged = Role(ThemeSpec.ns { $0.merged })
     /// Found or marked text, and the warning callout.
-    static let marker = Paint(Palette.marker.ns)
+    static let marker = Paint(ThemeSpec.ns { $0.marker })
+
+    /// A card's light and glow (Settings › Appearance): it needs the user, it failed, it works.
+    static let needsYouLight = Paint(ThemeSpec.ns { $0.lights.needsYou })
+    static let failedLight = Paint(ThemeSpec.ns { $0.lights.failed })
+    static let workingLight = Paint(ThemeSpec.ns { $0.lights.working })
 
     /// Quiet states: idle, todo.
     static let quiet = HierarchicalShapeStyle.secondary
@@ -89,20 +87,24 @@ enum Ink {
     private static func gray(_ white: CGFloat, _ alpha: CGFloat = 1) -> NSColor { NSColor(white: white, alpha: alpha) }
 
     /// The page under the cards: the theme's neutral, a step below the cards in both modes.
-    static var content: Paint { contents[Look.shared.theme] }
+    static var content: Paint { contents[Look.shared.theme]! }
     /// Raised cards: session cards, the PR, file and artifact cards, the lists: white, or an elevated gray in dark mode.
-    static var card: Paint { cards[Look.shared.theme] }
+    static var card: Paint { cards[Look.shared.theme]! }
     /// Nothing: a block's ring with no tint.
     static let clear = Paint(.clear, color: .clear)
     /// A done task's card: flat, behind the open ones.
-    static var doneCard: Paint { doneCards[Look.shared.theme] }
+    static var doneCard: Paint { doneCards[Look.shared.theme]! }
 
     // One paint per theme: a SwiftUI view that reads one observes the theme, and draws again when it changes.
-    private static let contents = Palette.canvas.map { Paint($0.ns) }
-    private static let cards = Palette.card.map { Paint($0.ns) }
-    private static let doneCards = Palette.card.map { card in
-        Paint(.appearances("doneCard", light: gray(1, 0.55), dark: NSColor(SRGB(hex: card.dark)).withAlphaComponent(0.5),
-                           darkHigh: NSColor(SRGB(hex: card.darkHigh)).withAlphaComponent(0.5)))
+    private static let contents = themed { Paint($0.canvas.ns) }
+    private static let cards = themed { Paint($0.card.ns) }
+    private static let doneCards = themed { spec in
+        Paint(.appearances("doneCard", light: gray(1, 0.55), dark: NSColor(SRGB(hex: spec.card.dark)).withAlphaComponent(0.5),
+                           darkHigh: NSColor(SRGB(hex: spec.card.darkHigh)).withAlphaComponent(0.5)))
+    }
+
+    private static func themed(_ paint: (ThemeSpec) -> Paint) -> [Look.Theme: Paint] {
+        Dictionary(uniqueKeysWithValues: Look.Theme.allCases.map { ($0, paint(.of($0))) })
     }
     /// A quiet fill on a card: a diagram's boxes, every other row of an expanded table.
     static let quietFill = Paint(.appearances("quietFill", light: gray(0, 0.035), dark: gray(1, 0.035), lightHigh: gray(0, 0.08), darkHigh: gray(1, 0.09)))
@@ -123,7 +125,9 @@ enum Ink {
     static let rim = Paint(.appearances("rim", light: gray(1, 0.95), dark: gray(1, 0.14)))
     static let fallTop = Paint(.appearances("fallTop", light: gray(1, 0), dark: gray(1, 0.05)))
     static let fallBottom = Paint(.appearances("fallBottom", light: gray(0, 0.035), dark: gray(1, 0)))
-    static let shadowLit = Paint(.appearances("shadowLit", light: NSColor(srgbRed: 0.16, green: 0.08, blue: 0.32, alpha: 0.14), dark: gray(0, 0.55)))
+    static let shadowLit = Paint(.appearances("shadowLit", light: litShadow, dark: gray(0, 0.55)))
+
+    private static let litShadow = NSColor(name: nil) { _ in NSColor(ThemeSpec.current.litShadow).withAlphaComponent(0.14) }
 
     /// The tile behind a section's symbol: one quiet gray for every section, color staying for state (T-906).
     static let sectionTile = Paint(.tertiarySystemFill)
@@ -134,27 +138,17 @@ enum Ink {
     static let onTile = Paint(.white, color: .white)
 
     /// The sky over the top of the page: three soft colors that follow the day, in the theme's.
-    static func sky(_ mood: SkyMood, _ theme: Look.Theme) -> [NSColor] {
-        switch (theme, mood) {
-        case (.slate, .calm): [.controlAccentColor, Palette.indigo.ns, Palette.teal.ns]
-        case (.slate, .news): [Palette.blue.ns, Palette.cyan.ns, Palette.indigo.ns]
-        case (.slate, .needsYou): [attention.mark.ns, Palette.pink.ns, Palette.coral.ns]
-        case (.synthwave, .calm), (.synthwave, .news): [Palette.neonViolet.ns, Palette.neonMagenta.ns, Palette.neonCyan.ns]
-        case (.synthwave, .needsYou): [attention.mark.ns, Palette.sunPink.ns, Palette.sunGold.ns]
-        }
-    }
+    static func sky(_ mood: SkyMood, _ theme: Look.Theme) -> [NSColor] { ThemeSpec.of(theme).sky.colors(mood).map(\.ns) }
 
-    /// How strong the sky is at its top: faint enough for text, enough for glass to catch. Synthwave's night sky is brighter.
+    /// How strong the sky is at its top: faint enough for text, enough for glass to catch.
     static func skyOpacity(_ scheme: ColorScheme, _ theme: Look.Theme) -> Double {
-        switch theme {
-        case .slate: scheme == .dark ? 0.3 : 0.24
-        case .synthwave: scheme == .dark ? 0.42 : 0.3
-        }
+        let sky = ThemeSpec.of(theme).sky
+        return scheme == .dark ? sky.dark : sky.light
     }
 
-    /// How far Synthwave's grain strays from the light either way, and how much of it its scanlines take between beams.
-    static let grain = 1.0
-    static let scanlines = 0.6
+    /// How far the theme's grain strays from the light either way, and how much of it its scanlines take between beams.
+    static var grain: Double { ThemeSpec.current.sky.textures?.grain ?? 0 }
+    static var scanlines: Double { ThemeSpec.current.sky.textures?.scanlines ?? 0 }
 
     /// Text and marks: primary, secondary, tertiary (decoration only); links.
     static let primaryText = Paint(.labelColor)
@@ -196,7 +190,7 @@ enum Ink {
     static let dropCard = Paint(NSColor(name: "dropCard") { appearance in
         var color = NSColor.clear
         appearance.performAsCurrentDrawingAppearance {
-            let surface = Palette.card.ns.usingColorSpace(.sRGB)
+            let surface = ThemeSpec.ns { $0.card }.usingColorSpace(.sRGB)
             color = surface?.blended(withFraction: 0.14, of: NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue) ?? .clear
         }
         return color
@@ -205,20 +199,20 @@ enum Ink {
     static let rowDrop = Paint(NSColor.controlAccentColor.withAlphaComponent(0.25))
 
     /// `==highlighted==` words in markdown: a soft marker behind them (T-368).
-    static let highlight = Paint(Recipe.alpha(Palette.marker.ns) { _ in 0.2 })
+    static let highlight = Paint(Recipe.alpha(marker.ns) { _ in 0.2 })
     /// Find in a note's text (T-922): every match on the marker, stronger than a highlight and underlined a deeper
     /// yellow so it reads above one, and the one shown on the marker itself.
-    static let findMatch = Paint(Recipe.alpha(Palette.marker.ns) { _ in 0.4 })
+    static let findMatch = Paint(Recipe.alpha(marker.ns) { _ in 0.4 })
     static let findEdge = Paint(NSColor(name: "findEdge") { appearance in
-        let marker = Palette.marker.ns.srgb(in: appearance)
-        return NSColor(SRGB(hex: 0).under(marker, 0.7))
+        let marker = marker.ns.srgb(in: appearance)
+        return NSColor(SRGB.black.under(marker, 0.7))
     })
     static let findCurrent = marker
     static let findCurrentText = Paint(.black)
     /// The same marks in a web page (T-876), in light mode's colors.
-    static let findMatchCSS = "background-color: \(css(Palette.marker.light, 0.4)); color: inherit; text-decoration-line: underline; "
-        + "text-decoration-color: \(css(SRGB(hex: 0).under(SRGB(hex: Palette.marker.light), 0.7).hex)); text-decoration-thickness: 1px"
-    static let findCurrentCSS = "background-color: \(css(Palette.marker.light)); color: black"
+    static var findMatchCSS: String { "background-color: \(css(ThemeSpec.current.marker.light, 0.4)); color: inherit; text-decoration-line: underline; "
+        + "text-decoration-color: \(css(SRGB.black.under(SRGB(hex: ThemeSpec.current.marker.light), 0.7).hex)); text-decoration-thickness: 1px" }
+    static var findCurrentCSS: String { "background-color: \(css(ThemeSpec.current.marker.light)); color: black" }
 
     private static func css(_ hex: UInt32, _ alpha: Double = 1) -> String {
         "rgba(\(hex >> 16 & 0xFF), \(hex >> 8 & 0xFF), \(hex & 0xFF), \(alpha))"

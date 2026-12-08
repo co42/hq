@@ -21,3 +21,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## Phosphor Icons
 
 `Vendor/phosphor` holds icons from [Phosphor Icons](https://phosphoricons.com) (bold and fill weights), under the MIT License, Copyright (c) 2023 Phosphor Icons. `tools/vendor-phosphor.sh` compiles them into `Sources/HQ/DesignKit/PhosphorIcons.swift`. Its notice is in [Vendor/phosphor/LICENSE](Vendor/phosphor/LICENSE).
+
+## Geist
+
+`Vendor/fonts/geist` holds [Geist](https://github.com/vercel/geist-font), Synthwave's text face, under the SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors. Its license is in [Vendor/fonts/geist/OFL.txt](Vendor/fonts/geist/OFL.txt).
+
+## JetBrains Mono
+
+`Vendor/fonts/jetbrainsmono` holds [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), Synthwave's mono face, under the SIL Open Font License 1.1, Copyright 2020 The JetBrains Mono Project Authors. Its license is in [Vendor/fonts/jetbrainsmono/OFL.txt](Vendor/fonts/jetbrainsmono/OFL.txt).

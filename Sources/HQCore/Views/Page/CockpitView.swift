@@ -22,13 +22,13 @@ struct CockpitView: View {
     var body: some View {
         let _ = PerfCount.count("window body")
         @Bindable var model = model
-        // Sizes read `Zoom.factor`, which SwiftUI doesn't observe: read here, each step makes the page again at once.
-        let zoom = model.settings.zoom
+        // Sizes and fonts read the zoom and the theme, which SwiftUI doesn't observe: read here, each change makes the page again at once.
+        let type = model.typeKey
         ScrollViewReader { scroller in
-            PageScroll(tops: tops, keyboard: $keyboard, scroller: scroller, zoom: zoom)
+            PageScroll(tops: tops, keyboard: $keyboard, scroller: scroller, type: type)
                 // One row (T-326): the section bar sits in the toolbar, while the window has room for it.
                 .toolbar {
-                    CockpitToolbar(tops: tops, sections: model.wideWindow, zoom: zoom) { section in
+                    CockpitToolbar(tops: tops, sections: model.wideWindow, type: type) { section in
                         tops.hold(section)
                         withAnimation(Motion.glide) { scroller.scrollTo(PageSection.id(section), anchor: .top) }
                     }
@@ -37,7 +37,7 @@ struct CockpitView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { model.windowSize = $0 }
         .background(alignment: .top) {
             PageSky()
-            .id(zoom)
+            .id(type)
             .ignoresSafeArea()
         }
         .navigationTitle("HQ")
@@ -46,7 +46,7 @@ struct CockpitView: View {
         .sheet(isPresented: Binding(get: { model.modal != nil }, set: { if !$0 { model.closeModal() } })) {
             ModalHost()
         }
-        .sheet(isPresented: $model.showSetup) { SetupSheet().id(zoom) }
+        .sheet(isPresented: $model.showSetup) { SetupSheet().id(type) }
     }
 }
 
@@ -62,7 +62,7 @@ private struct PageScroll: View {
     let tops: SectionTops
     var keyboard: FocusState<PageSection?>.Binding
     let scroller: ScrollViewProxy
-    let zoom: CGFloat
+    let type: TypeKey
     @Environment(AppModel.self) private var model
     /// The width the scroll view gives the page: a scroll bar shown always takes some of the window's (T-436).
     @State private var visible: CGFloat = 0
@@ -111,8 +111,8 @@ private struct PageScroll: View {
             .contentShape(Rectangle())
             .onTapGesture { model.selectSection(nil) }
             .gridArea("page", inset: 0)
-            .controlSize(Zoom.controlSize(zoom))
-            .id(zoom)
+            .controlSize(Zoom.controlSize(type.zoom))
+            .id(type)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         // No scroll bar at the page's edge, whatever the user's setting (T-974): the section bar says where the page is.
@@ -140,7 +140,7 @@ private struct PageScroll: View {
                     .padding(.leading, column.inset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, Space.sm)
-                    .id(zoom)
+                    .id(type)
             }
         }
         .onChange(of: model.settings.sectionOrder, initial: true) { _, order in
@@ -326,8 +326,8 @@ private struct SectionBar: View {
 struct CockpitToolbar: ToolbarContent {
     let tops: SectionTops
     let sections: Bool
-    /// The zoom its items were made at: the section bar and the bell are made again at each step.
-    let zoom: CGFloat
+    /// The zoom and faces its items were made at: the section bar and the bell are made again at each change.
+    let type: TypeKey
     let go: (PageSection) -> Void
     @Environment(AppModel.self) private var model
 
@@ -336,7 +336,7 @@ struct CockpitToolbar: ToolbarContent {
         if sections {
             ToolbarItem(id: "sections", placement: .principal) {
                 SectionBar(tops: tops, go: go)
-                    .id(zoom)
+                    .id(type)
                     .uiTestAnchor("section-bar")
             }
             // Its own glass, with the section in view highlighted inside it.
@@ -359,13 +359,13 @@ struct CockpitToolbar: ToolbarContent {
         // The Projects filter (T-863): a glass of its own, so New and Reminders each take theirs (T-927).
         ToolbarItem(id: "projects", placement: .navigation) {
             ProjectsButton()
-                .id(zoom)
+                .id(type)
         }
         .sharedBackgroundVisibility(.hidden)
         // The reminders, due ones counted, in a popover (T-893), last in the group (T-920).
         ToolbarItem(id: "reminders", placement: .navigation) {
             RemindersButton(due: model.counts.due) { model.remindersShown.toggle() }
-                .id(zoom)
+                .id(type)
                 .help("\(model.counts.summary). Show your reminders (⌘J)")
                 .popover(isPresented: Binding(get: { model.remindersShown }, set: { model.remindersShown = $0 }), arrowEdge: .bottom) {
                     RemindersPopover().environment(model)
@@ -377,7 +377,7 @@ struct CockpitToolbar: ToolbarContent {
         if !waiting.isEmpty {
             ToolbarItem(id: "waiting", placement: .navigation) {
                 WaitingFaces(items: waiting, breathing: model.counts.breathes) { model.focusWaiting($0) }
-                    .id(zoom)
+                    .id(type)
                     .uiTestAnchor("waiting")
             }
             .sharedBackgroundVisibility(.hidden)

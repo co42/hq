@@ -25,7 +25,7 @@ enum MarkdownStyle {
 
     /// The viewer's line height for a type: SwiftUI's own, measured once per size (TextKit's differs at some sizes).
     static func lineHeight(_ type: KitType) -> CGFloat {
-        let key = "\(type) \(type.nsFont.pointSize)"
+        let key = "\(type) \(type.nsFont.fontName) \(type.nsFont.pointSize)"
         if let height = lineHeights[key] { return height }
         let lines = 10
         let probe = NSHostingView(rootView: Text(Array(repeating: "Ag", count: lines).joined(separator: "\n")).kitType(type).fixedSize()) // lint: ok measured once, never shown

@@ -235,8 +235,8 @@ struct QuickOpenView: View {
 
     var body: some View {
         @Bindable var model = model
-        // Made again at each zoom step, as the page is.
-        let zoom = model.settings.zoom
+        // Made again at each zoom step or theme, as the page is.
+        let type = model.typeKey
         let list = QuickOpen.list(model, query: model.quickOpenQuery, expanded: model.quickOpenExpanded)
         let results = list.results
         let index = min(model.quickOpenIndex, max(results.count - 1, 0))
@@ -333,7 +333,7 @@ struct QuickOpenView: View {
             model.quickOpenExpanded = nil
         }
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.quickOpen))
-        .id(zoom)
+        .id(type)
     }
 
     /// A kind's header; under the pointer, its Show All or Show Fewer on the right, as Spotlight's.

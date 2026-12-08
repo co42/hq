@@ -144,4 +144,4 @@ The docs: [PLAN.md](PLAN.md) for what HQ does (model, decisions, CLI), [DESIGN.m
 
 ## License
 
-[MIT](LICENSE). HQ started from [bama](https://github.com/daveebbelaar/bama)'s macOS app and agent-cli templates (MIT), and bundles [Mermaid](https://github.com/mermaid-js/mermaid) (MIT) to draw diagrams in notes and [Phosphor Icons](https://phosphoricons.com) (MIT) for its icons: their notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). HQ started from [bama](https://github.com/daveebbelaar/bama)'s macOS app and agent-cli templates (MIT), and bundles [Mermaid](https://github.com/mermaid-js/mermaid) (MIT) to draw diagrams in notes and [Phosphor Icons](https://phosphoricons.com) (MIT) for its icons, and Synthwave's faces, [Geist](https://github.com/vercel/geist-font) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License 1.1): their notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

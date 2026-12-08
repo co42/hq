@@ -42,8 +42,8 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var settings = model.settings
-        // Sizes read `Zoom.factor`, which SwiftUI doesn't observe: each zoom step makes Settings again (T-448).
-        let zoom = model.settings.zoom
+        // Sizes and fonts read the zoom and the theme, which SwiftUI doesn't observe: each change makes Settings again.
+        let type = model.typeKey
         TabView(selection: $settings.settingsTab) {
             ForEach(SettingsTab.allCases) { tab in
                 page(tab)
@@ -52,8 +52,8 @@ struct SettingsView: View {
             }
         }
         .hqWindow()
-        .controlSize(Zoom.controlSize(zoom))
-        .id(zoom)
+        .controlSize(Zoom.controlSize(type.zoom))
+        .id(type)
     }
 
     @ViewBuilder
@@ -132,7 +132,7 @@ struct AppearanceSettings: View {
             Picker("Theme", selection: $look.theme) {
                 ForEach(Look.Theme.allCases) { Text($0.title).tag($0) }
             }
-            if look.theme == .synthwave {
+            if ThemeSpec.of(look.theme).sky.textures != nil {
                 Picker("Texture", selection: $look.texture) {
                     ForEach(Look.Texture.allCases) { Text($0.title).tag($0) }
                 }

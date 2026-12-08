@@ -32,8 +32,8 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     var onHeight: (CGFloat) -> Void = { _ in }
     /// The heights reported so far: a container check judges only the last one.
     var reports = 0
-    /// The zoom it was made at: the page and a task's window are made again at another (`.id(model.settings.zoom)`).
-    let zoom = Zoom.factor
+    /// The zoom and faces it was made at: the page and a task's window are made again at others (`.id(model.typeKey)`).
+    let typeKey = TypeKey.current
     var width: CGFloat = 0 { didSet { if width != oldValue { heights.removeAll(); remeasure = true } } }
     var outline: TaskOutlineView? { container?.outline }
     var snapshot = OutlineSnapshot() {

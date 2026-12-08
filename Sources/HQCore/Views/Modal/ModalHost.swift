@@ -69,7 +69,7 @@ struct ModalHost: View {
         .onPreferenceChange(OwnsEscape.self) { contentEscapes = $0 }
         .hqWindow()
         .controlSize(Zoom.controlSize(model.settings.zoom))
-        .id(model.settings.zoom)
+        .id(model.typeKey)
         .gridArea("modal", inset: 0)
         .onChange(of: page, initial: true) { _, page in if let page { kept = page } }
         .onChange(of: model.modal, initial: true) { _, next in

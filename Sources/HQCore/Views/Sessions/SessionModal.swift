@@ -206,7 +206,7 @@ struct SessionModal: View {
         }
         .padding(Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(glow: failed ? Ink.danger.mark.color : Ink.attention.mark.color)
+        .surface(glow: failed ? Ink.failedLight.color : Ink.needsYouLight.color)
     }
 
     /// After an answer from HQ, until its turn ends (T-976).
@@ -261,7 +261,7 @@ struct SessionModal: View {
         }
         .padding(Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(glow: Ink.attention.mark.color)
+        .surface(glow: Ink.needsYouLight.color)
         .uiTestAnchor("session-ping")
     }
 }

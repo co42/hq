@@ -24,21 +24,8 @@ nonisolated enum LabelColor: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
 
-    var tone: Tone {
-        switch self {
-        case .mint: Palette.mint
-        case .teal: Palette.teal
-        case .cyan: Palette.cyan
-        case .blue: Palette.blue
-        case .indigo: Palette.indigo
-        case .purple: Palette.purple
-        case .pink: Palette.pink
-        case .brown: Palette.brown
-        case .gray: Palette.gray
-        }
-    }
-
-    var baseNS: NSColor { tone.ns }
+    /// Its tone in the theme shown.
+    var baseNS: NSColor { ThemeSpec.ns { [self] in $0.labels[self] } }
     /// The label's text, in its hue, readable on its fill.
     var textNS: NSColor { Recipe.text(baseNS) }
     var base: Color { Color(nsColor: baseNS) }
@@ -72,5 +59,21 @@ struct LabelDot: View {
 
     var body: some View {
         Circle().fill(color.base).frame(width: Metric.labelDot, height: Metric.labelDot)
+    }
+}
+
+extension ThemeSpec.Labels {
+    nonisolated subscript(color: LabelColor) -> Tone {
+        switch color {
+        case .mint: mint
+        case .teal: teal
+        case .cyan: cyan
+        case .blue: blue
+        case .indigo: indigo
+        case .purple: purple
+        case .pink: pink
+        case .brown: brown
+        case .gray: gray
+        }
     }
 }

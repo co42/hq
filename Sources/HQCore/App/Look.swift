@@ -27,7 +27,13 @@ import Synchronization
     }
 
     /// HQ's colors and sky: Slate, or Synthwave's night violet and 80s sky.
-    var theme: Theme { didSet { ThemeChoice.theme = theme; save(theme, Prefs.theme) } }
+    var theme: Theme {
+        didSet {
+            ThemeChoice.theme = theme
+            KitType.resetFonts()
+            save(theme, Prefs.theme)
+        }
+    }
     /// Synthwave's texture over the sky's lights.
     var texture: Texture { didSet { save(texture, Prefs.texture) } }
     var sky: Sky { didSet { save(sky, Prefs.sky) } }
@@ -118,7 +124,7 @@ extension Look {
     }
 }
 
-/// The theme for colors resolved off the main actor (`Palette`): `Look.theme` sets it.
+/// The theme for colors and faces resolved off the main actor (`ThemeSpec.current`): `Look.theme` sets it.
 nonisolated enum ThemeChoice {
     private static let current = Mutex(Look.Theme.slate)
 
