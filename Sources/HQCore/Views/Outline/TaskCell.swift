@@ -105,7 +105,7 @@ final class TaskCell: NSTableCellView {
         filter.action = #selector(toggleFilter)
         filter.wantsLayer = true
         filter.layer?.cornerRadius = Radius.chip
-        key.font = KitType.key.nsFont // lint: ok a KeyField, which draws its digits in DesignKit
+        key.kitType = .key
         key.textColor = Ink.secondaryText.ns
         reason.kitType = .secondary
         reason.textColor = Ink.secondaryText.ns

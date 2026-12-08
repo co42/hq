@@ -4,7 +4,7 @@ import SwiftUI
 
 /// A task's key on its quiet pill, as `KeyLabel` draws it (T-874): a click copies its line ("Task T-12: Title"), as Copy
 /// does, and it turns the accent color a moment. Its frame may be wider than its pill: the list's key column.
-final class KeyField: NSTextField {
+final class KeyField: KitField {
     var copied = "" { didSet { if copied != oldValue, flashes == shownFlash { toolTip = help } } }
     private var flashes = 0
     private var shownFlash = 0
