@@ -72,6 +72,7 @@ extension UITest {
         func textures() -> [Look.Texture?] { ui.findAll(SkyLayerView.self).map { $0.textureShown?.kind } }
         let tells = { textures().map { $0.map(\.rawValue) ?? "nothing" }.joined(separator: ", ") }
         await check("Synthwave's film grain runs through both lights", textures().count == 2 && textures().allSatisfy { $0 == .grain }, tells())
+        await grainShows(ui)
         look.texture = .scanlines
         await check("Scanlines redraw both lights", textures().count == 2 && textures().allSatisfy { $0 == .scanlines }, tells())
         look.texture = .none
@@ -82,6 +83,40 @@ extension UITest {
                     shown().allSatisfy { $0?.theme == .slate } && cardsView.fills == slate && textures().allSatisfy { $0 == Look.Texture.none }, says())
         await storyTrays(model, ui)
         await cardNamesWhole(model, ui)
+    }
+
+    /// As the window server draws it, in the sky's margin left of the cards, film grain reads as grain: the luminance of
+    /// its pixels strays from the bare light, at a Sky of 80%, by a σ of at least 4 levels in 255, and their mean stays within 1 (T-1213).
+    private static func grainShows(_ ui: Driver) async {
+        let name = "Synthwave's film grain shows as grain over the sky, the light as bright"
+        let look = Look.shared
+        let strength = look.skyStrength
+        defer { look.texture = .grain; look.skyStrength = strength }
+        // The user's strength.
+        look.skyStrength = 0.8
+        let top = ui.window.frame.height - ui.window.contentLayoutRect.maxY
+        let strip = CGRect(x: 2, y: top + 8, width: max(1, Metric.pageMargin - 4), height: 120)
+        func luma() async -> [Double]? {
+            await Driver.holdStill(0.5, drawn: true)
+            guard let image = await Snapshot.grab(ui.window) else { return nil }
+            let scale = CGFloat(image.width) / ui.window.frame.width
+            let rect = CGRect(x: strip.minX * scale, y: strip.minY * scale, width: strip.width * scale, height: strip.height * scale).integral
+            guard let pixels = image.cropping(to: rect).flatMap({ Snapshot.Pixels($0, except: nil) }) else { return nil }
+            return stride(from: 0, to: pixels.bytes.count, by: 4).map {
+                0.2126 * Double(pixels.bytes[$0]) + 0.7152 * Double(pixels.bytes[$0 + 1]) + 0.0722 * Double(pixels.bytes[$0 + 2])
+            }
+        }
+        let grain = Snapshot.screenHidden ? nil : await luma()
+        look.texture = .none
+        let plain = Snapshot.screenHidden ? nil : await luma()
+        if UITest.skipHidden(name) { return }
+        guard let grain, let plain, grain.count == plain.count, !grain.isEmpty else {
+            return fail(name, "no capture: \(Snapshot.whyNoCapture(ui.window))")
+        }
+        let strays = zip(grain, plain).map { $0 - $1 }
+        let mean = strays.reduce(0, +) / Double(strays.count)
+        let sigma = (strays.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(strays.count)).squareRoot()
+        measured(name, sigma >= 4 && abs(mean) <= 1, String(format: "σ %.2f, mean %+.2f in 255, over %d pixels", sigma, mean, strays.count))
     }
 
     /// A story open with a block inside it, and one folded: every tray, inside a story too, has the page's color under

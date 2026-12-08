@@ -152,8 +152,8 @@ enum Ink {
         }
     }
 
-    /// How much of a light Synthwave's textures take away at most: grain at its darkest grains, scanlines between beams.
-    static let grain = 0.45
+    /// How far Synthwave's grain strays from the light either way, and how much of it its scanlines take between beams.
+    static let grain = 1.0
     static let scanlines = 0.6
 
     /// Text and marks: primary, secondary, tertiary (decoration only); links.

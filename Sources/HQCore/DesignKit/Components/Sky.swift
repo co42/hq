@@ -104,6 +104,10 @@ final class SkyLayerView: NSView {
 
         /// The texture over this light: Synthwave's, unless Increase Contrast is on.
         var shownTexture: Look.Texture { theme == .synthwave && contrast == .standard ? texture : .none }
+        /// How strong its light is, before its texture: the glow at the foot fainter.
+        var lightAlpha: Double { Ink.skyOpacity(scheme, theme) * strength * (part == .ground ? 0.6 : 1) }
+        /// How strong its texture is over that light.
+        var textureAmount: Double { SkyTexture.amount(shownTexture, alpha: lightAlpha) }
     }
 
     private var sky: Sky?
@@ -125,6 +129,7 @@ final class SkyLayerView: NSView {
         let height: Int
         let scale: CGFloat
         let fromFoot: Bool
+        let amount: Double
     }
 
     override init(frame: NSRect) {
@@ -180,7 +185,8 @@ final class SkyLayerView: NSView {
         texture.frame = bounds
         let scale = window?.backingScaleFactor ?? 2
         let kind = shown?.shownTexture ?? .none
-        let next = Texture(kind: kind, height: Int((bounds.height * scale).rounded()), scale: scale, fromFoot: shown?.part == .ground)
+        let next = Texture(kind: kind, height: Int((bounds.height * scale).rounded()), scale: scale, fromFoot: shown?.part == .ground,
+                           amount: shown?.textureAmount ?? 0)
         guard next != textureShown, next.height > 0 else { return }
         textureShown = next
         texture.contentsScale = scale
@@ -189,14 +195,14 @@ final class SkyLayerView: NSView {
             light.mask = nil
         case .grain:
             texture.contents = nil
-            texture.backgroundColor = SkyTexture.grain(scale: scale, amount: Ink.grain).map { tile in
+            texture.backgroundColor = SkyTexture.grain(scale: scale, amount: next.amount).map { tile in
                 NSColor(patternImage: NSImage(cgImage: tile, size: NSSize(width: Metric.grainTile, height: Metric.grainTile))).cgColor
             }
             light.mask = texture
         case .scanlines:
             texture.backgroundColor = nil
             texture.contentsGravity = .resize
-            texture.contents = SkyTexture.scanlines(height: next.height, scale: scale, amount: Ink.scanlines, fromFoot: next.fromFoot)
+            texture.contents = SkyTexture.scanlines(height: next.height, scale: scale, amount: next.amount, fromFoot: next.fromFoot)
             light.mask = texture
         }
     }
@@ -248,9 +254,7 @@ final class SkyLayerView: NSView {
         // The context's origin is its foot: the top's blooms sit at its top edge.
         let edge = ground ? 0 : height
         // Stronger under a texture, by what it takes away on average: the light stays as bright.
-        let amount = sky.shownTexture == .grain ? Ink.grain : Ink.scanlines
-        let keeps = SkyTexture.keeps(sky.shownTexture, amount: amount)
-        ctx.setAlpha(min(1, Ink.skyOpacity(sky.scheme, sky.theme) * sky.strength * (ground ? 0.6 : 1) / keeps))
+        ctx.setAlpha(min(1, sky.lightAlpha / SkyTexture.keeps(sky.shownTexture, amount: sky.textureAmount)))
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         // The left bloom lies over the middle one, the middle over the right.
         for (shape, color) in zip(shapes, colors).reversed() {
