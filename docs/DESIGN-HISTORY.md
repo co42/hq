@@ -350,6 +350,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - One file per theme names every color and face, `ThemeSpec` (2026-12-08, T-1214, Co): "a central place to change all colors per theme, super simple"
 - Synthwave in Geist, its numbers and keys in JetBrains Mono, each on SF's line (2026-12-08, T-1212, Co): picked over Figtree, Outfit and Manrope on the proof page; Space Grotesk, Space Mono and Exo 2 read too weird
 - AppKit row text centered by its capitals (`TextLine`), not its font's box (2026-12-08, T-1221, Co): Geist's box sat its title 2 pt above the key
+- AppKit text only through DesignKit's text parts, `KitField` and `TextLine`, held by a lint (2026-12-08, T-1226, Co): "I do not want to complexify the whole code base just to change a font"
 - Synthwave's roles, label hues and lights in Night drive's neons, motion its cyan, faces' backgrounds kept (2026-12-08, T-1214, Co): each through Slate's recipe, 4.5:1 and 7:1 checked in both themes
 - One `Ink.Paint` per color meaning; cards take the recipe's wash and 35% edge; Frosted drops SwiftUI cards' contact shadow (2026-12-04, T-1077): the `…NS` twins and the role aliases went
 - Chips are neutral capsules, color only in their mark (2026-12-04, T-1077, Co)

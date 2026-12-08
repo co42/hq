@@ -112,7 +112,7 @@ final class LinkTokensView: TokenStripView {
             x += iconSide + Space.xs
         }
         if !token.text.isEmpty {
-            let string = NSAttributedString(string: token.text, attributes: [.font: font, .foregroundColor: Ink.secondaryText.ns])
+            let string = NSAttributedString(string: token.text, attributes: TextLine.attributes(font, color: Ink.secondaryText.ns))
             let size = string.size()
             TextLine.draw(string, x: x, mid: bounds.midY)
             x += ceil(size.width) + Space.xs

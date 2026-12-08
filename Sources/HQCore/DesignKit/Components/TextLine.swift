@@ -18,41 +18,20 @@ enum TextLine {
     /// A line's height in `font`, as AppKit draws it.
     static func height(_ font: NSFont) -> CGFloat { NSAttributedString(string: "H", attributes: [.font: font]).size().height }
 
-    /// Draws one line of `text` from `x` on the line whose middle is `mid`, in a flipped view.
-    static func draw(_ text: NSAttributedString, x: CGFloat, mid: CGFloat) {
+    /// Draws one line of `text` from `x` on the line whose middle is `mid`, in a flipped view; cut with an ellipsis at `width`.
+    static func draw(_ text: NSAttributedString, x: CGFloat, mid: CGFloat, width: CGFloat? = nil) {
         guard text.length > 0, let font = text.attribute(.font, at: 0, effectiveRange: nil) as? NSFont else { return }
-        text.draw(at: NSPoint(x: x, y: top(font, mid: mid)))
+        guard let width else { return text.draw(at: NSPoint(x: x, y: top(font, mid: mid))) } // lint: ok the one draw of a line
+        let cut = NSMutableAttributedString(attributedString: text), paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        cut.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: cut.length))
+        cut.draw(with: NSRect(x: x, y: top(font, mid: mid), width: width, height: height(font)), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine]) // lint: ok the one draw of a line
+    }
+
+    /// `font` in `color`, for AppKit's attributed text: every AppKit font outside DesignKit goes through here (`tools/lint.pl`).
+    nonisolated static func attributes(_ font: NSFont, color: NSColor? = nil) -> [NSAttributedString.Key: Any] {
+        color.map { [.font: font, .foregroundColor: $0] } ?? [.font: font]
     }
 
     private static let baselines = NSLayoutManager()
-}
-
-
-/// A text field's cell that draws a theme's face on its line (`TextLine`), SF as AppKit does.
-final class LineTextCell: NSTextFieldCell {
-    override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
-        // While edited, the field editor draws the text.
-        guard let font, TextLine.themed(font), (controlView as? NSTextField)?.currentEditor() == nil else {
-            return super.drawInterior(withFrame: cellFrame, in: controlView)
-        }
-        let shown = stringValue.isEmpty
-            ? NSAttributedString(string: placeholderString ?? "", attributes: [.font: font, .foregroundColor: NSColor.placeholderTextColor])
-            : attributedStringValue
-        guard shown.length > 0 else { return }
-        let text = NSMutableAttributedString(attributedString: shown)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakMode = .byTruncatingTail
-        text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
-        let rect = titleRect(forBounds: cellFrame).insetBy(dx: Self.padding, dy: 0)
-        text.draw(with: NSRect(x: rect.minX, y: TextLine.top(font, mid: cellFrame.midY), width: rect.width, height: TextLine.height(font)),
-                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-    }
-
-    /// The space AppKit's own cell leaves before its text.
-    private static let padding: CGFloat = 2
-}
-
-/// A label that draws its text with `LineTextCell`.
-class LineField: NSTextField {
-    override class var cellClass: AnyClass? { get { LineTextCell.self } set {} }
 }

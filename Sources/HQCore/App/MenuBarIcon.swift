@@ -59,7 +59,7 @@ final class MenuBarIcon: NSObject {
     /// The count beside the mark, in its orange: the menu bar's own text color reads black on a dark bar (T-309).
     static func countTitle(_ count: Int) -> NSAttributedString {
         NSAttributedString(string: count > 0 ? "\(count)" : "", attributes: [
-            .font: KitType.menuBarCount,
+            .font: KitType.menuBarCount, // lint: ok the menu bar's count, drawn by the system at its own size
             .foregroundColor: Ink.attention.mark.ns,
         ])
     }

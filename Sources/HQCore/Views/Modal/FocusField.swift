@@ -5,7 +5,7 @@ import SwiftUI
 // MARK: Fields
 
 /// A field that says when it takes the keyboard: its delegate hears of an edit only from the first key typed.
-class FocusField: NSTextField {
+class FocusField: KitField {
     var onFocus: () -> Void = {}
 
     override func becomeFirstResponder() -> Bool {

@@ -180,12 +180,10 @@ private struct NewSubtaskField: NSViewRepresentable {
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = KitType.title.nsFont
+        field.kitType = .title
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
-        field.placeholderAttributedString = NSAttributedString(string: "New Subtask", attributes: [
-            .font: KitType.title.nsFont, .foregroundColor: Ink.secondaryText.ns,
-        ])
+        field.placeholder("New Subtask", ink: Ink.secondaryText.ns)
         field.identifier = NSUserInterfaceItemIdentifier("new-subtask-field")
         field.delegate = context.coordinator
         return field

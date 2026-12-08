@@ -92,7 +92,7 @@ nonisolated final class MarkdownTableLayout: @unchecked Sendable {
             if intent.contains(.stronglyEmphasized) { traits.insert(.bold) }
             if intent.contains(.emphasized) { traits.insert(.italic) }
             if traits != font.fontDescriptor.symbolicTraits { font = NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: font.pointSize) ?? font }
-            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: style.color]
+            var attributes = TextLine.attributes(font, color: style.color)
             if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
             if run.backgroundColor != nil { attributes[.backgroundColor] = style.highlight }
             if let link = run.link {
