@@ -325,11 +325,19 @@ extension UITest {
         await ui.click(ui.anchor("resume:\(team.worker.id)"), inSheet: true)
         await check("Resume on a team's session resumes that one", model.ghosttyLog.count > log
                     && model.ghosttyLog.last?.contains("--resume \(team.worker.id)") == true, model.ghosttyLog.last ?? "-")
+        // Its team opens, its parent closed too: a resumed session never comes back hidden, folded under its card (T-1231).
+        await check("resuming it opens its team on the grid, its closed lead's card", model.openTeam == team.lead.id, String(describing: model.openTeam))
+        if let open = await openCard(ui) {
+            await check("the resumed session's row shows in it", open.rowFrame(team.worker.id) != nil)
+        } else {
+            fail("the open team's card, its parent closed")
+        }
         // Its rows act as the session window's team rows (T-1148).
         await ui.click(ui.anchor("closed:\(team.helper.id)"), count: 2, inSheet: true)
         await check("a double-click on a closed session's row opens its window over Closed Sessions",
                     model.modal == .session(team.helper.id) && model.modalStack.last == .closedSessions, "\(String(describing: model.modal))")
         await ui.closeModal()
+        model.foldTeam()
     }
 
     /// T-932: the conversation before /clear stays out of Closed Sessions at rest, its team under the one continuing it; a

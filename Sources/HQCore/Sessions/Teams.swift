@@ -27,6 +27,14 @@ extension AppModel {
         openTeam = nil
     }
 
+    /// A session brought back shows where it sits: a parent's team opens on it, so a resume never comes back hidden,
+    /// folded under its card (T-1231).
+    func showTeam(of id: SessionItem.ID) {
+        let root = sessionTree.root(of: id)
+        guard root != id, openTeam != root else { return }
+        openTeam = root
+    }
+
     /// Selects a session: a selection that leaves the open team folds it, and one inside a folded team opens it.
     func selectSession(_ id: SessionItem.ID) {
         let root = sessionTree.root(of: id)

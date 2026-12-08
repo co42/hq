@@ -3,7 +3,7 @@ import HQKit
 
 extension AppModel {
     /// A new Ghostty tab running `claude --resume`, in the session's directory and its parent's Ghostty window when that one
-    /// runs there; a top-level card joins the end of the grid, a team's session keeps its place in the team.
+    /// runs there; a top-level card joins the end of the grid, a team's session keeps its place in the team, its card open.
     func resume(_ id: SessionItem.ID, behind: Bool = false) {
         guard var item = session(id), !item.isRunning else { return }
         let before = (closedAt: item.closedAt, order: item.order)
@@ -13,6 +13,7 @@ extension AppModel {
         item.startedBySession = behind
         if parent == nil { item.order = nextGridOrder }
         put(item)
+        showTeam(of: id)
         // No tab: the card goes back where it was.
         newTab(in: item.cwd, command: item.resumeCommand, beside: windowTTY(forChildOf: parent), behind: behind) { [weak self] started, opened in
             if started { self?.awaitStart(id, opened: opened, typing: Self.typing(item.resumeCommand, in: item.cwd)) }
