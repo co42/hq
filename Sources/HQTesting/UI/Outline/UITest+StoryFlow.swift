@@ -81,6 +81,11 @@ extension UITest {
         await check("selected, a block's header takes a ring, no fill of its own, over its tray painted as a card",
                     shape("card:\(second.id)")?.kind == .ring && shape("card:\(second.id)")?.ring == .selected && shape("tray:\(second.id)")?.kind == .tray,
                     "\(String(describing: shape("card:\(second.id)")))")
+        await check("an open block's ring goes round its whole tray, its subtasks too",
+                    { () -> Bool in
+                        guard let ring = shape("card:\(second.id)")?.rect, let tray = shape("tray:\(second.id)")?.rect else { return false }
+                        return abs(ring.insetBy(dx: -2, dy: -2).height - tray.height) < 0.5
+                    }(), "ring \(String(describing: shape("card:\(second.id)")?.rect)), tray \(String(describing: shape("tray:\(second.id)")?.rect))")
         TestRun.keyWindow = false
         coordinator.keyboardChanged()
         // A click on a blocking task's chip selects that task.

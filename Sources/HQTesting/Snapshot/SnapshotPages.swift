@@ -150,6 +150,19 @@ extension Snapshot {
                 await ready()
                 scroll(toTopOf: TaskOutlineView.self, below: Metric.skyHeight / 4)
             },
+            // An open story selected, the rows with the keyboard: its ring goes round its whole tray, its subtasks too.
+            Page(name: "cockpit-story-selected") { model in
+                model.setFold(22, .hidden)
+                await ready()
+                guard let root = mainWindow?.contentView, let outline = need(views(TaskOutlineView.self, in: root).first, "task outline"),
+                      let coordinator = need(outline.coordinator, "outline coordinator") else { return }
+                TestRun.keyWindow = true
+                coordinator.select([13])
+                mainWindow?.makeFirstResponder(outline)
+                coordinator.keyboardChanged()
+                scroll(toTopOf: TaskOutlineView.self, below: Metric.skyHeight / 4)
+                await ready()
+            },
             // A folded story and open ones at the window's foot, under the bottom light: the page's color under their trays,
             // as under cards, never the sky (T-1125).
             Page(name: "cockpit-stories-foot") { model in
@@ -533,7 +546,8 @@ extension Snapshot {
         for leak in TestReset.leaks(model, mainWindow) { fail("the page before left \(leak)") }
         model.shownDescriptions = [44]
         GridProbes.shared.remove(prefix: "story-")
-        // A page's selected task would dim the next pages' cards.
+        // A page's selected task would dim the next pages' cards, and its keyboard would ring the next page's selection.
+        TestRun.keyWindow = false
         if let root = mainWindow?.contentView { views(TaskOutlineView.self, in: root).first?.deselectAll(nil) }
         // A page's drag over the sessions ends.
         if let root = mainWindow?.contentView {
