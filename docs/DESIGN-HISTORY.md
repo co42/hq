@@ -103,6 +103,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Closed Sessions: the Archive's search field over names, tasks, roles, folders (2026-11-24, T-744).
 - Closed Sessions as teams closed in the last 14 days, nothing archived (2026-11-24, T-770, Co): a Leader's Workers made the list long.
 - Resume opens in the parent's Ghostty window and keeps the session's place (2026-11-12, T-450).
+- Resume opens its team's card, so a resumed session never comes back hidden, folded (2026-12-08, T-1231, Co).
 - Open when HQ quit: Reopen All in Closed Sessions, nothing else says it (2026-11-16, T-505, Co).
 
 ## 6. Pull requests

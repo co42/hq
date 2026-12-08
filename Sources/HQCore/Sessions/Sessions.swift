@@ -26,6 +26,10 @@ extension AppModel {
         defer { if event.name == .sessionStart { checkClaudeVersions() } }
         let known = session(event.sessionID)
         if let known, event.isStale(for: known.status) { return receiveStale(event, into: known) }
+        // claude --resume keeps the id it's given; a resume naming one HQ has never seen would lose its place (T-1231).
+        if known == nil, event.name == .sessionStart, event.source == "resume" {
+            AppLog.write("\(event.sessionID.prefix(8)): resumed under an id HQ has never seen", to: "sessions.log")
+        }
         let replaced = known == nil ? continued(by: event) : nil
         var item = known ?? newItem(for: event, replacing: replaced, now: now)
         if let held = runtime.heldTools[item.id] { item.heldTool = held }
@@ -58,9 +62,10 @@ extension AppModel {
                 endedAtLaunch(item.id)
             }
         } else if item.closedAt != nil {
-            // Resumed, from HQ or from a terminal: back at the end of the grid.
+            // Resumed, from HQ or from a terminal: back at the end of the grid, its team's card open (T-1231).
             item.closedAt = nil
             item.order = nextGridOrder
+            showTeam(of: item.id)
         }
         // Done while its modal shows: nothing left unread.
         if event.name == .stop, item.status.unread, modal == .session(item.id), NSApp.isActive {

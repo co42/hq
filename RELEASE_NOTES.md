@@ -17,6 +17,7 @@
 - Fixed: Synthwave's film grain only faded the sky. Its grains now go lighter and darker than the light, about as strong as the scanlines, and the sky stays as bright.
 - Fixed: a task's card that came back into view, after a scroll or a search, could miss a link, PR or face just changed until something else changed.
 - Fixed: after a relaunch a task could read another age: "59m" turned "1h", and a task in its status since it was made lost "since it was created" for a second line. New notes keep the minute they were made.
+- Fixed: resuming a session whose parent had closed came back hidden, its team card folded; Resume now opens the team it sits in.
 
 ## v22 · 2026-12-05 · v22 rework, the end: parts as one, the model by lifetime (plugin 22)
 
