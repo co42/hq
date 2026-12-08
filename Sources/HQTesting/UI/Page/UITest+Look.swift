@@ -68,6 +68,7 @@ extension UITest {
         look.theme = .synthwave
         await check("Synthwave redraws the sky and the AppKit cards in its colors",
                     shown().allSatisfy { $0?.theme == .synthwave } && !slate.isEmpty && cardsView.fills != slate, says())
+        await accentFollows(ui, theme: .synthwave)
         // Its texture runs through both lights, and a switch redraws them at once.
         func textures() -> [Look.Texture?] { ui.findAll(SkyLayerView.self).map { $0.textureShown?.kind } }
         let tells = { textures().map { $0.map(\.rawValue) ?? "nothing" }.joined(separator: ", ") }
@@ -81,8 +82,33 @@ extension UITest {
         look.theme = .slate
         await check("Slate back draws them as before, with no texture",
                     shown().allSatisfy { $0?.theme == .slate } && cardsView.fills == slate && textures().allSatisfy { $0 == Look.Texture.none }, says())
+        await accentFollows(ui, theme: .slate)
         await storyTrays(model, ui)
         await cardNamesWhole(model, ui)
+    }
+
+    /// A theme’s accent rings a selected card, links, tints a selection and SwiftUI’s own controls; Slate’s is the Mac’s (T-1227).
+    private static func accentFollows(_ ui: Driver, theme: Look.Theme) async {
+        let cardsView = CardsView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        ui.window.contentView?.addSubview(cardsView, positioned: .below, relativeTo: nil)
+        defer { cardsView.removeFromSuperview() }
+        cardsView.show([CardShape(rect: CGRect(x: 20, y: 20, width: 300, height: 80), radius: Radius.card, ring: .selected, key: "ringed")])
+        let appearance = cardsView.effectiveAppearance
+        func rgb(_ color: NSColor) -> SRGB { color.srgb(in: appearance) }
+        func rgb(_ color: CGColor?) -> SRGB? { color.flatMap(NSColor.init(cgColor:)).map(rgb) }
+        let ring = rgb(cardsView.edge(of: "ringed"))
+        let mac = rgb(.controlAccentColor), link = rgb(Ink.link.ns), tint = rgb(Ink.rowSelection.ns)
+        switch ThemeSpec.of(theme).accent {
+        case .tone(let tone):
+            let own = SRGB(hex: tone.hex(Look.Mode(appearance)))
+            await check("\(theme.title) rings a selected card, links and tints a selection in its own accent, not the Mac’s",
+                        ring == own && link == own && tint == own && own != mac && Ink.tint != nil,
+                        "ring \(ring.map { String($0.hex, radix: 16) } ?? "none"), link \(String(link.hex, radix: 16)), own \(String(own.hex, radix: 16)), Mac \(String(mac.hex, radix: 16))")
+        default:
+            await check("\(theme.title) keeps the Mac’s accent and link color, SwiftUI’s controls untinted",
+                        ring == mac && tint == mac && link == rgb(.linkColor) && Ink.tint == nil,
+                        "ring \(ring.map { String($0.hex, radix: 16) } ?? "none"), Mac \(String(mac.hex, radix: 16))")
+        }
     }
 
     /// As the window server draws it, in the sky's margin left of the cards, film grain reads as grain: the luminance of

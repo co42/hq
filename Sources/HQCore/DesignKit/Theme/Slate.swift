@@ -28,6 +28,7 @@ extension ThemeSpec {
             marker: Tone(0xF9D544, 0xF6D653, 0xEAC503, 0xFFE272),
             // A slate gray, as macOS draws the accent in a background window.
             on: Tone(0x6E7480, 0x5E636E, 0x4E535D, 0x4E535D),
+            accent: .accent,
             motion: .colorfulAccent,
             labels: labels,
             sky: Sky(

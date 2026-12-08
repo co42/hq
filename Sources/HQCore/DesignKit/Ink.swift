@@ -3,8 +3,9 @@ import HQKit
 import SwiftUI
 
 // Two layers: Ink gives the theme's colors (`ThemeSpec`, one file per theme in Theme/) a meaning; Metric, Radius and Motion are the scales.
-// One hue, one meaning (T-1005): the Mac's accent for selection, links and work in motion; a role each for what waits
-// on the user, what finished, what broke, marked text and merged; label hues that mean nothing; neutrals for the rest.
+// One hue, one meaning (T-1005): the theme's accent (the Mac's in Slate) for selection and links, motion for work in
+// motion; a role each for what waits on the user, what finished, what broke, marked text and merged; label hues that
+// mean nothing; neutrals for the rest.
 // Each role's wash, fill, edge and text come from its mark by one `Recipe`, in Light, Dark and Increase Contrast.
 
 /// Meaning tokens. Parts and views read only these.
@@ -45,10 +46,12 @@ enum Ink {
         }
     }
 
-    /// The accent the person chose for their Mac: selection, links, a window's main button.
-    static let accent = Paint(.controlAccentColor, color: .accentColor)
+    /// The theme's accent (Slate: the one the person chose for their Mac): selection, links, the unread dot, a drop target.
+    static var accent: Paint { accents.mark }
     /// The accent by the recipe: its text.
-    static let accentRole = Role(.controlAccentColor)
+    static var accentRole: Role { accents.role }
+    /// SwiftUI's own controls (a switch, a calendar, a window's main button) in a theme's own accent; nil keeps the Mac's.
+    static var tint: Color? { accents.tint }
     /// A control that is on, in gray as macOS draws the accent in a background window (T-1005, Co): a section's toggle
     /// on `on` with `onText`; a small toggle (a story's, a card's, a team's, the Projects count) on `onFill`, in primary.
     static let on = Paint(ThemeSpec.ns { $0.on })
@@ -154,7 +157,7 @@ enum Ink {
     static let primaryText = Paint(.labelColor)
     static let secondaryText = Paint(.secondaryLabelColor)
     static let quietMark = Paint(.tertiaryLabelColor)
-    static let link = Paint(.linkColor)
+    static var link: Paint { accents.link }
     /// A hairline: between a markdown table's rows (SwiftUI's Divider color), beside a quote, around a modal's box.
     static let separator = Paint(.separatorColor)
     /// A neutral capsule or box: a project's or a tag's chip (the label's color is in its mark), the problem banner, a
@@ -173,30 +176,52 @@ enum Ink {
     static let editor = Paint(.textBackgroundColor)
 
     /// A selected outline row: a tint that keeps text colors.
-    static let rowSelection = Paint(NSColor.controlAccentColor.withAlphaComponent(0.2))
+    static var rowSelection: Paint { accents.row }
     /// Selection while the list isn't focused or the window is inactive.
     static let selectionInactive = Paint(.unemphasizedSelectedContentBackgroundColor)
     /// A selected task card's tint, under its accent ring.
-    static let taskSelection = Paint(NSColor.controlAccentColor.withAlphaComponent(0.06))
+    static var taskSelection: Paint { accents.task }
     /// A selected session card's tint.
-    static let sessionSelection = Paint(NSColor.controlAccentColor.withAlphaComponent(0.14))
+    static var sessionSelection: Paint { accents.session }
     /// The section in view, in the section bar: a quiet capsule inside the glass.
     static let barSelection = Paint(.appearances("barSelection", light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.12)))
     /// A selected card the focus isn't on, among several: its ring, lighter (2026-11-20, T-708).
-    static let keptRing = Paint(NSColor.controlAccentColor.withAlphaComponent(0.6))
+    static var keptRing: Paint { accents.kept }
     /// A card or a row under a dragged item.
-    static let dropFill = Paint(NSColor.controlAccentColor.withAlphaComponent(0.14), color: Color.accentColor.opacity(0.14))
+    static var dropFill: Paint { accents.drop }
     /// The card a dragged task would drop onto: its surface with a touch of the accent, opaque over the tray.
-    static let dropCard = Paint(NSColor(name: "dropCard") { appearance in
-        var color = NSColor.clear
-        appearance.performAsCurrentDrawingAppearance {
-            let surface = ThemeSpec.ns { $0.card }.usingColorSpace(.sRGB)
-            color = surface?.blended(withFraction: 0.14, of: NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue) ?? .clear
-        }
-        return color
-    })
+    static var dropCard: Paint { accents.dropCard }
     /// A row a dragged task would drop onto.
-    static let rowDrop = Paint(NSColor.controlAccentColor.withAlphaComponent(0.25))
+    static var rowDrop: Paint { accents.rowDrop }
+
+    /// The accent's paints in a theme: the Mac's own accent in Slate, the theme's tone in Synthwave.
+    private struct Accents {
+        let mark, link, row, task, session, kept, drop, dropCard, rowDrop: Paint
+        let role: Role
+        let tint: Color?
+
+        init(_ shade: Shade) {
+            let ns = shade.ns, chosen = if case .accent = shade { true } else { false }
+            mark = chosen ? Paint(ns, color: .accentColor) : Paint(ns)
+            link = chosen ? Paint(.linkColor) : mark
+            tint = chosen ? nil : mark.color
+            role = Role(ns)
+            func alpha(_ amount: Double) -> Paint { Paint(chosen ? ns.withAlphaComponent(amount) : Recipe.alpha(ns) { _ in amount }) }
+            (row, task, session, kept, drop, rowDrop) = (alpha(0.2), alpha(0.06), alpha(0.14), alpha(0.6), alpha(0.14), alpha(0.25))
+            // Its surface with a touch of the accent, opaque over the tray.
+            dropCard = Paint(NSColor(name: nil) { appearance in
+                var color = NSColor.clear
+                appearance.performAsCurrentDrawingAppearance {
+                    let surface = ThemeSpec.ns { $0.card }.usingColorSpace(.sRGB)
+                    color = surface?.blended(withFraction: 0.14, of: ns.usingColorSpace(.sRGB) ?? .systemBlue) ?? .clear
+                }
+                return color
+            })
+        }
+    }
+
+    private static let accentSets = Dictionary(uniqueKeysWithValues: Look.Theme.allCases.map { ($0, Accents(ThemeSpec.of($0).accent)) })
+    private static var accents: Accents { accentSets[Look.shared.theme]! }
 
     /// `==highlighted==` words in markdown: a soft marker behind them (T-368).
     static let highlight = Paint(Recipe.alpha(marker.ns) { _ in 0.2 })

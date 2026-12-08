@@ -20,6 +20,8 @@ nonisolated struct ThemeSpec: Sendable {
     var marker: Tone
     /// A control that is on; white text reads on it.
     var on: Tone
+    /// Selection, links, the unread dot, a drop target: the theme's own tone, or the accent the person chose for their Mac.
+    var accent: Shade
     /// Work in motion: a working session, a doing task, running checks.
     var motion: Shade
     var labels: Labels

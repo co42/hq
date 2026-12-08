@@ -88,6 +88,8 @@ final class CardsView: NSView {
 
     /// A shape's fill as drawn: the UI test reads a block's selection.
     func fill(of key: String) -> CGColor? { cards[key]?.body.backgroundColor }
+    /// A shape’s edge as drawn: the UI test reads a selection’s ring.
+    func edge(of key: String) -> CGColor? { cards[key]?.body.borderColor }
 
     /// Each raised card's fill alpha and whether its rim shows: the UI test reads them.
     var raised: [(alpha: CGFloat, rim: Bool)] {

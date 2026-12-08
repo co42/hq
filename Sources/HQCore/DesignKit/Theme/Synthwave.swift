@@ -34,6 +34,8 @@ extension ThemeSpec {
             merged: Tone(0x8457E2, 0xB39CFF, 0x6835C0, 0xC7B9FE),
             marker: Tone(0xF8D23F, 0xFEDE5D, 0xE8C226, 0xFEEBA2),
             on: Tone(0x6E7480, 0x5E636E, 0x4E535D, 0x4E535D),
+            // Hot magenta (2026-12-08, Co): no role's hue; deeper on the paper, so links and white on it read at 4.5:1.
+            accent: .tone(Tone(0xD42A8A, 0xF92AAD, 0xB8106F, 0xFF5EC4)),
             motion: .tone(motion),
             labels: labels,
             sky: Sky(

@@ -16,6 +16,7 @@ extension SelfTest {
             var tones: [(String, Tone)] = [("attention", spec.attention), ("success", spec.success), ("danger", spec.danger), ("merged", spec.merged)]
                 + LabelColor.allCases.map { ($0.rawValue, labels[$0]) }
             if case .tone(let motion) = spec.motion { tones.append(("motion", motion)) }
+            if case .tone(let accent) = spec.accent { tones.append(("accent", accent)) }
             var low: [String] = []
             // Named Increase Contrast appearances resolve as plain ones, so each mode is read from the tones.
             for mode in [Look.Mode.light, .dark, .lightHigh, .darkHigh] {

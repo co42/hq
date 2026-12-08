@@ -402,6 +402,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Open at login on from the first launch, the switch reading back what macOS has; leaving a project's name field renames it (2026-12-05, T-1067)
 - Appearance › Faces: Animals or People (2026-12-01, T-862)
 - Appearance › Theme: Slate or Synthwave (2026-12-08, T-1036, Co)
+- Synthwave’s own accent, a hot magenta, for selection, links, the unread dot, drop targets and SwiftUI’s controls; Slate keeps the Mac’s (2026-12-08, T-1227, Co): the Mac’s blue jarred on the night
 - Appearance › Texture, under the Theme while it's Synthwave: Film Grain, Scanlines or None (2026-12-08, T-1036, Co)
 - Appearance › Sections orders the page (2026-12-02, T-924)
 - Appearance › Sky, the lights and the cards' looks, each with its strength (2026-11-24, T-642)

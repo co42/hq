@@ -21,10 +21,10 @@ enum HQWindow {
 }
 
 extension View {
-    /// On every SwiftUI window and sheet: HQ's window settings (`HQWindow`), and nothing focused as it opens, no focus
-    /// ring and no text cursor until a click or Tab.
+    /// On every SwiftUI window and sheet: HQ's window settings (`HQWindow`), the theme's accent on its controls, and
+    /// nothing focused as it opens, no focus ring and no text cursor until a click or Tab.
     func hqWindow() -> some View {
-        background(WindowHook())
+        background(WindowHook()).tint(Ink.tint)
     }
 
     /// `action` once the view is in its window, after the update that put it there: a field that takes the keyboard as it
