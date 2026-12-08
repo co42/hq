@@ -319,6 +319,8 @@ final class AppModel {
     var quickOpenExpanded: QuickOpenResult.Kind?
     /// The window's content size: the modal is sized from it. The page reads `wideWindow`, which changes far less often (T-891).
     var windowSize = CGSize.zero { didSet { updateWideWindow() } }
+    /// What sizes and fonts are made from: a root keyed on it is made again at a zoom step or a theme.
+    var typeKey: TypeKey { TypeKey(zoom: settings.zoom, theme: Look.shared.theme) }
     /// The window has room for the section bar in its toolbar.
     private(set) var wideWindow = false
     /// Under 900 pt: a PR row's date and task key fold into its byline (T-961).

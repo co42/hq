@@ -66,7 +66,7 @@ hq/
 | `Web/` | web views (`SignedInWebView`), Mermaid, find in page (its frames' script `find.js`, copied into the bundle) |
 | `Agent/` | the CLI and the socket: `AgentCLI` (the binary's side), `AgentSocket`, `AgentCommands+<Area>` (what each command does), `AgentResult` and `AgentText` (what it prints) |
 | `Views/<Area>/` | `Page` (`CockpitView`, the sections, toolbar parts), `Outline` (`TaskOutline`: a flat `NSTableView`, `OutlineCoordinator`, cells), `Sessions` (`SessionGrid`, an `NSCollectionView`, cards, the session window, the answer form, Roles, Closed Sessions), `Modal` (`ModalHost`, item windows, `Forms/`), `Markdown` (`MarkdownSurface`, viewer, editor, tables), `Settings`, `QuickOpen`, `Archive`, `Shared` (menus, rows, chips, drop zones) |
-| `DesignKit/` | tokens (`Ink`, `Palette`, `Metric`, `Motion`, `KitIcon`, `KitType`, `LabelColor`) and `Components/`, the parts: cards, rows, chips, faces, glyphs, header controls, pickers, `HostedRoot`, `HoverPlate`, `CardsView` |
+| `DesignKit/` | tokens (`Ink`, `Recipe`, `Metric`, `Motion`, `KitIcon`, `KitType`, `TypeFaces`, `LabelColor`), `Theme/`, one file per theme (`ThemeSpec`: `Slate.swift`, `Synthwave.swift`) naming every color and face, and `Components/`, the parts: cards, rows, chips, faces, glyphs, header controls, pickers, `HostedRoot`, `HoverPlate`, `CardsView` |
 | `Probes/` | where test runs meet the app: `TestRun`'s flags, `LaunchHooks` (filled by `TestHooks.install()`), the UI test's anchors, `PerfCount`, the grid probes, `TestResults` |
 
 ### Sources/HQTesting
@@ -83,6 +83,7 @@ hq/
 | A DesignKit part takes values: it names no `AppModel`, session, role, waiting item, `Store` or `Prefs` | "the model in DesignKit" |
 | App code names no test code outside `Probes/`; test code joins through `LaunchHooks` | "test code in the app" |
 | Views use DesignKit's tokens and parts only: no raw color, font size, animation or symbol name outside `DesignKit/` | "a raw color" and its three siblings |
+| A color's value or a face's family is named only in its theme's file, `DesignKit/Theme/` (the faces' own art aside); Ink, Recipe, the sky and AppKit read `ThemeSpec.current` | "a color or a face named outside its theme" |
 | A SwiftUI root in AppKit goes through `HostedRoot` | "a hosted SwiftUI root outside DesignKit" |
 | Ghostty is called only from `World` and `TerminalAction`'s run; links, apps and files open through `world.open` and `world.reveal` | "a Ghostty call outside the world", "an app opened outside the world" |
 | The pasteboard through `Pasteboard.board`; a permission prompt only from `Setup` | their lines |

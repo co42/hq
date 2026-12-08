@@ -102,8 +102,8 @@ final class SkyLayerView: NSView {
         var theme = Look.Theme.slate
         var texture = Look.Texture.none
 
-        /// The texture over this light: Synthwave's, unless Increase Contrast is on.
-        var shownTexture: Look.Texture { theme == .synthwave && contrast == .standard ? texture : .none }
+        /// The texture over this light, in a theme that has them, unless Increase Contrast is on.
+        var shownTexture: Look.Texture { ThemeSpec.of(theme).sky.textures != nil && contrast == .standard ? texture : .none }
         /// How strong its light is, before its texture: the glow at the foot fainter.
         var lightAlpha: Double { Ink.skyOpacity(scheme, theme) * strength * (part == .ground ? 0.6 : 1) }
         /// How strong its texture is over that light.
@@ -216,7 +216,7 @@ final class SkyLayerView: NSView {
         if let image = drawings[sky] { return image }
         var image: CGImage?
         appearance.performAsCurrentDrawingAppearance {
-            if sky.theme == .synthwave {
+            if ThemeSpec.of(sky.theme).sky.blooms {
                 image = blooms(sky)
                 return
             }

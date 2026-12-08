@@ -30,8 +30,8 @@ extension OutlineCoordinator {
         guard !dragHold.held else { return }
         // No rows before the outline has its width: they'd be laid out and measured at another.
         guard let outline, !refreshing, width > 0 else { return }
-        // Made at another zoom, it's on its way out: its rows hold still in the frame SwiftUI gave them until it goes.
-        guard zoom == Zoom.factor else { return }
+        // Made at another zoom or theme, it's on its way out: its rows hold still in the frame SwiftUI gave them until it goes.
+        guard typeKey == TypeKey.current else { return }
         refreshing = true
         defer {
             refreshing = false

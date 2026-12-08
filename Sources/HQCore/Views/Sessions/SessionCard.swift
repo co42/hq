@@ -275,14 +275,14 @@ struct SessionCard: View {
     private var glow: Color? {
         guard !dropTarget, !alone else { return nil }
         let running = content.everyone.filter(\.isRunning)
-        if running.contains(where: { $0.status.state == .failed }) { return Ink.danger.mark.color }
-        return running.contains(where: \.waitsOnUser) ? Ink.attention.mark.color : nil
+        if running.contains(where: { $0.status.state == .failed }) { return Ink.failedLight.color }
+        return running.contains(where: \.waitsOnUser) ? Ink.needsYouLight.color : nil
     }
 
     /// One of its sessions works: a faint light of work in motion while state light is on.
     private var wash: Color? {
         guard !dropTarget, !alone else { return nil }
-        return content.everyone.contains { $0.isRunning && [.working, .compacting].contains($0.status.state) } ? Ink.motion.mark.color : nil
+        return content.everyone.contains { $0.isRunning && [.working, .compacting].contains($0.status.state) } ? Ink.workingLight.color : nil
     }
 
     private var tint: Color? {

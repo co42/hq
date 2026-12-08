@@ -280,7 +280,7 @@ struct PRByline: View {
     /// Its words, numbers in the mono face and never localized: "registry #5849 · noor · on #5848".
     static func text(_ item: GitHubItem, on: Int?) -> Text {
         let stacked = on.map { Text(" · \(Text(numbers: "on #\($0)", in: .secondary).foregroundStyle(.primary))") } ?? Text(verbatim: "")
-        return Text("\(Text(numbers: "\(item.reference) · \(item.author)", in: .secondary))\(stacked)").kitType(.secondary)
+        return Text("\(Text(numbers: "\(item.reference) · \(item.author)", in: .secondary))\(stacked)").font(KitType.secondary.font)
     }
 
     var body: some View {

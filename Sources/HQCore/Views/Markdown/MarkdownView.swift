@@ -76,8 +76,8 @@ nonisolated enum ViewerBlock: Sendable {
 
     @MainActor private static var kept = CappedCache<String, [ViewerBlock]>(limit: 200)
 
-    /// A text at the current zoom: what its prepared blocks are kept under.
-    @MainActor static func key(_ text: String) -> String { "\(KitType.body.nsFont.pointSize)\n\(text)" }
+    /// A text at the current zoom and theme: what its prepared blocks are kept under.
+    @MainActor static func key(_ text: String) -> String { "\(KitType.body.nsFont.fontName) \(KitType.body.nsFont.pointSize)\n\(text)" }
 
     static func prepare(_ blocks: [MarkdownBlock], style: MarkdownTableLayout.Style) -> [ViewerBlock] {
         blocks.map { block in

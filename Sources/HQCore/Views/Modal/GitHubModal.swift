@@ -31,7 +31,7 @@ struct GitHubModal: View {
                     }
                     .padding(.horizontal, Space.md)
                     .padding(.vertical, Space.sm)
-                    .surface(glow: Ink.attention.mark.color)
+                    .surface(glow: Ink.needsYouLight.color)
                 }
                 if load == .signIn {
                     Text("Sign in to GitHub once to see pull requests here; HQ keeps it apart from your browser.")
