@@ -111,6 +111,8 @@ extension Prefs {
     static let frostStrength = Key("look.frostStrength", default: 1.0)
     static let richMarks = Key("look.richMarks", default: false)
     static let faces = Key("look.faces", default: "").map({ FaceStyle(rawValue: $0) ?? .animals }, \.rawValue)
+    static let theme = Key("look.theme", default: "").map({ Look.Theme(rawValue: $0) ?? .slate }, \.rawValue)
+    static let texture = Key("look.texture", default: "").map({ Look.Texture(rawValue: $0) ?? .grain }, \.rawValue)
 }
 
 /// The keys each setting had before v22, read once into `Settings`; they go in v23.

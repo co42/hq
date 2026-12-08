@@ -88,15 +88,22 @@ enum Ink {
 
     private static func gray(_ white: CGFloat, _ alpha: CGFloat = 1) -> NSColor { NSColor(white: white, alpha: alpha) }
 
-    /// The page under the cards: Slate's cool neutral, a step below the cards in both modes.
-    static let content = Paint(Palette.canvas.ns)
+    /// The page under the cards: the theme's neutral, a step below the cards in both modes.
+    static var content: Paint { contents[Look.shared.theme] }
     /// Raised cards: session cards, the PR, file and artifact cards, the lists: white, or an elevated gray in dark mode.
-    static let card = Paint(Palette.card.ns)
+    static var card: Paint { cards[Look.shared.theme] }
     /// Nothing: a selected block header's ring is its edge alone.
     static let clear = Paint(.clear, color: .clear)
     /// A done task's card: flat, behind the open ones.
-    static let doneCard = Paint(.appearances("doneCard", light: gray(1, 0.55), dark: NSColor(SRGB(hex: Palette.card.dark)).withAlphaComponent(0.5),
-                                             darkHigh: NSColor(SRGB(hex: Palette.card.darkHigh)).withAlphaComponent(0.5)))
+    static var doneCard: Paint { doneCards[Look.shared.theme] }
+
+    // One paint per theme: a SwiftUI view that reads one observes the theme, and draws again when it changes.
+    private static let contents = Palette.canvas.map { Paint($0.ns) }
+    private static let cards = Palette.card.map { Paint($0.ns) }
+    private static let doneCards = Palette.card.map { card in
+        Paint(.appearances("doneCard", light: gray(1, 0.55), dark: NSColor(SRGB(hex: card.dark)).withAlphaComponent(0.5),
+                           darkHigh: NSColor(SRGB(hex: card.darkHigh)).withAlphaComponent(0.5)))
+    }
     /// A quiet fill on a card: a diagram's boxes, every other row of an expanded table.
     static let quietFill = Paint(.appearances("quietFill", light: gray(0, 0.035), dark: gray(1, 0.035), lightHigh: gray(0, 0.08), darkHigh: gray(1, 0.09)))
     /// A card's edge: a hairline that is a highlight in dark mode.
@@ -126,17 +133,28 @@ enum Ink {
     /// A symbol on a tinted tile: a role's, a merged PR's, a due reminder's.
     static let onTile = Paint(.white, color: .white)
 
-    /// The sky over the top of the page: three soft colors that follow the day.
-    static func sky(_ mood: SkyMood) -> [Color] {
-        switch mood {
-        case .calm: [Color.accentColor, Color(nsColor: Palette.indigo.ns), Color(nsColor: Palette.teal.ns)]
-        case .news: [Color(nsColor: Palette.blue.ns), Color(nsColor: Palette.cyan.ns), Color(nsColor: Palette.indigo.ns)]
-        case .needsYou: [attention.mark.color, Color(nsColor: Palette.pink.ns), Color(nsColor: Palette.coral.ns)]
+    /// The sky over the top of the page: three soft colors that follow the day, in the theme's.
+    static func sky(_ mood: SkyMood, _ theme: Look.Theme) -> [NSColor] {
+        switch (theme, mood) {
+        case (.slate, .calm): [.controlAccentColor, Palette.indigo.ns, Palette.teal.ns]
+        case (.slate, .news): [Palette.blue.ns, Palette.cyan.ns, Palette.indigo.ns]
+        case (.slate, .needsYou): [attention.mark.ns, Palette.pink.ns, Palette.coral.ns]
+        case (.synthwave, .calm), (.synthwave, .news): [Palette.neonViolet.ns, Palette.neonMagenta.ns, Palette.neonCyan.ns]
+        case (.synthwave, .needsYou): [attention.mark.ns, Palette.sunPink.ns, Palette.sunGold.ns]
         }
     }
 
-    /// How strong the sky is at its top: faint enough for text, enough for glass to catch.
-    static func skyOpacity(_ scheme: ColorScheme) -> Double { scheme == .dark ? 0.3 : 0.24 }
+    /// How strong the sky is at its top: faint enough for text, enough for glass to catch. Synthwave's night sky is brighter.
+    static func skyOpacity(_ scheme: ColorScheme, _ theme: Look.Theme) -> Double {
+        switch theme {
+        case .slate: scheme == .dark ? 0.3 : 0.24
+        case .synthwave: scheme == .dark ? 0.42 : 0.3
+        }
+    }
+
+    /// How much of a light Synthwave's textures take away at most: grain at its darkest grains, scanlines between beams.
+    static let grain = 0.45
+    static let scanlines = 0.6
 
     /// Text and marks: primary, secondary, tertiary (decoration only); links.
     static let primaryText = Paint(.labelColor)
@@ -176,9 +194,11 @@ enum Ink {
     static let dropFill = Paint(NSColor.controlAccentColor.withAlphaComponent(0.14), color: Color.accentColor.opacity(0.14))
     /// The card a dragged task would drop onto: its surface with a touch of the accent, opaque over the tray.
     static let dropCard = Paint(NSColor(name: "dropCard") { appearance in
-        let surface = Palette.card.ns
-        var color = surface
-        appearance.performAsCurrentDrawingAppearance { color = surface.usingColorSpace(.sRGB)?.blended(withFraction: 0.14, of: NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue) ?? surface }
+        var color = NSColor.clear
+        appearance.performAsCurrentDrawingAppearance {
+            let surface = Palette.card.ns.usingColorSpace(.sRGB)
+            color = surface?.blended(withFraction: 0.14, of: NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue) ?? .clear
+        }
         return color
     })
     /// A row a dragged task would drop onto.

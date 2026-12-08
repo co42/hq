@@ -24,6 +24,18 @@ extension Snapshot {
         let pr = "https://github.com/acme/registry/pull/418"
         return [
             Page(name: "cockpit"),
+            // The Synthwave theme (T-1036): the night violet page under its sunset sky, something waiting, in its film grain; at
+            // the user's zoom, the grain and the scanlines on the screen's pixels.
+            Page(name: "cockpit-synthwave", theme: .synthwave),
+            Page(name: "cockpit-synthwave-zoom", zoom: 1.15, theme: .synthwave),
+            Page(name: "cockpit-synthwave-scanlines", theme: .synthwave) { _ in Look.shared.texture = .scanlines },
+            Page(name: "cockpit-synthwave-scanlines-zoom", zoom: 1.15, theme: .synthwave) { _ in Look.shared.texture = .scanlines },
+            Page(name: "cockpit-synthwave-plain", theme: .synthwave) { _ in Look.shared.texture = .none },
+            // Nothing waits: its calm night sky.
+            Page(name: "cockpit-synthwave-calm", theme: .synthwave) { model in
+                model.sessions = model.sessions.filter { !$0.status.needsYou }
+                model.notices = model.notices.filter { $0.dueAt != nil }
+            },
             // A review dismissed, under All: "Dismissed" in its own group, no orange (T-693, T-1039), with #430, whose reminder is
             // still to come, its mark and its words kept (T-1119); each fold saying Hide; the image-sync stack open and the drafts shown (T-961);
             // static-cdn #512, a folded stack's base, selected: its tile's count on the selection.
@@ -243,6 +255,8 @@ extension Snapshot {
                 }
             },
             Page(name: "modal-task", capture: .sheet) { $0.open(.task(13)) },
+            // A task's window in Synthwave: its calm night sky.
+            Page(name: "modal-task-synthwave", capture: .sheet, theme: .synthwave) { $0.open(.task(13)) },
             // A subtask's top: its parent's long title, then since when it's in its status (T-1120).
             Page(name: "modal-subtask", capture: .sheet) { $0.open(.task(53)) },
             // At the user's zoom: no wider than a 756 pt window (T-544).
@@ -323,6 +337,7 @@ extension Snapshot {
             },
             // A pinged session's window: its ping on top, in full, with what it links (T-893).
             Page(name: "modal-session-ping", capture: .sheet) { model in if let pinged = need(model.sessions.first(where: { $0.ping != nil }), "session with a ping") { model.open(.session(pinged.id)) } },
+            Page(name: "modal-session-ping-synthwave", capture: .sheet, theme: .synthwave) { model in if let pinged = need(model.sessions.first(where: { $0.ping != nil }), "session with a ping") { model.open(.session(pinged.id)) } },
             Page(name: "modal-session-question", capture: .sheet) { $0.open(.session("250a8563-5c74-4592-a463-b41398dc5b55")) },
             Page(name: "modal-session-plan", capture: .sheet) { $0.open(.session("83b6ab7a-8155-40ac-b149-16e2b8313b81")) },
             // The answer forms (T-976): a question with tabs, a diagram and previews; a multi-select one; a plan; a permission.

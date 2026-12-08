@@ -168,7 +168,11 @@ class FaceView: NSView {
             part.isHidden = true
             layer?.addSublayer(part)
         }
+        // The badge's ring is the page's color, which the theme sets.
+        NotificationCenter.default.addObserver(self, selector: #selector(lookChanged), name: Look.changed, object: nil)
     }
+
+    @objc private func lookChanged() { update() }
 
     required init?(coder: NSCoder) { fatalError() }
 

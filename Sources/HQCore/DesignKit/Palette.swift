@@ -20,13 +20,23 @@ nonisolated struct Tone: Sendable {
         .appearances(nil, light: NSColor(SRGB(hex: light)), dark: NSColor(SRGB(hex: dark)), lightHigh: NSColor(SRGB(hex: lightHigh)),
                      darkHigh: NSColor(SRGB(hex: darkHigh)))
     }
+
+    func hex(_ mode: Look.Mode) -> UInt32 {
+        switch mode {
+        case .light: light
+        case .dark: dark
+        case .lightHigh: lightHigh
+        case .darkHigh: darkHigh
+        }
+    }
 }
 
 /// HQ's own palette, Slate (2026-12-03, T-1005): cool blue-gray neutrals, even roles, a violet for merged. Worked in OKLCH,
 /// so the roles weigh the same; Increase Contrast deepens them in light mode and lightens them in dark mode.
 nonisolated enum Palette {
-    static let canvas = Tone(0xEFF4FC, 0x0A0C11, 0xE6EAF2, 0x040509)
-    static let card = Tone(0xFFFFFF, 0x16181E, 0xFFFFFF, 0x1C1F25)
+    /// The neutrals the sky fades into, per theme: Synthwave's are a night violet, and a lilac paper in light mode.
+    static let canvas = Themed(slate: Tone(0xEFF4FC, 0x0A0C11, 0xE6EAF2, 0x040509), synthwave: Tone(0xF5EEFA, 0x120822, 0xEDE3F4, 0x0A0414))
+    static let card = Themed(slate: Tone(0xFFFFFF, 0x16181E, 0xFFFFFF, 0x1C1F25), synthwave: Tone(0xFFFFFF, 0x1E1433, 0xFFFFFF, 0x251A3D))
 
     /// Waits on the user, and only that.
     static let attention = Tone(0xF68600, 0xFF9C3F, 0xCA6D00, 0xFFBE8A)
@@ -53,6 +63,40 @@ nonisolated enum Palette {
     static let brown = Tone(0xA88467, 0xC5A388, 0x89674B, 0xDCB99E)
     static let gray = Tone(0x888C96, 0xA6ABB5, 0x6A6F78, 0xBCC1CB)
     static let purple = Tone(0xAA74BB, 0xC894D8, 0x8D539F, 0xE1A8F3)
+
+    /// Synthwave's sky: violet, magenta and cyan while calm; a sunset of attention, hot pink and gold while something needs you.
+    static let neonViolet = Tone(0x7B4DFF, 0x7B3CFF, 0x7B4DFF, 0x7B3CFF)
+    static let neonMagenta = Tone(0xF0479A, 0xF92AAD, 0xF0479A, 0xF92AAD)
+    static let neonCyan = Tone(0x14B4D6, 0x22D3EE, 0x14B4D6, 0x22D3EE)
+    static let sunPink = Tone(0xF0479A, 0xFF2E88, 0xF0479A, 0xFF2E88)
+    static let sunGold = Tone(0xF5B53A, 0xFFD24D, 0xF5B53A, 0xFFD24D)
+}
+
+/// A value per theme (`Look.Theme`).
+nonisolated struct Themed<Value> {
+    let slate: Value
+    let synthwave: Value
+
+    subscript(theme: Look.Theme) -> Value {
+        switch theme {
+        case .slate: slate
+        case .synthwave: synthwave
+        }
+    }
+
+    func map<Other>(_ transform: (Value) -> Other) -> Themed<Other> {
+        Themed<Other>(slate: transform(slate), synthwave: transform(synthwave))
+    }
+}
+
+extension Themed: Sendable where Value: Sendable {}
+
+extension Themed where Value == Tone {
+    /// The color in the theme shown when it resolves.
+    nonisolated var ns: NSColor {
+        let tones = self
+        return NSColor(name: nil) { NSColor(SRGB(hex: tones[ThemeChoice.theme].hex(Look.Mode($0)))) }
+    }
 }
 
 extension Look {
