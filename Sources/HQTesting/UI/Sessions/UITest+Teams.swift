@@ -377,6 +377,60 @@ extension UITest {
         model.settings.sectionOrder = PageSection.allCases
     }
 
+    /// A team row's ladder (T-1228): its name never cuts, a step smaller than a card's; its chips narrow before the
+    /// card's own do, the role chip to its initial before the model chip goes; its capsule never shows a word, only its
+    /// glyph and, while there's room, its time, the whole state kept in its tooltip. Hosted directly at an exact
+    /// width (as a drag's row image is, `SessionCard.draggedRow`): the real window can't go narrower than a card's
+    /// own minimum, far wider than the ladder's tighter rungs.
+    static func teamRowLadder(_ model: AppModel, _ ui: Driver, _ lead: String) async {
+        guard let found = model.team(of: lead).first(where: { model.session($0.session.id)?.modelLine != nil }),
+              let role = model.role(named: found.session.role) else {
+            return fail("a team row with a role and a model chip")
+        }
+        let member = TeamMember(session: found.session, depth: found.depth, role: role)
+        let now = model.now
+
+        func anchors(width: CGFloat) async -> (name: NSRect?, role: NSRect?, place: NSRect?, model: NSRect?, state: NSRect?) {
+            let host = NSHostingView(rootView: TeamRow(member: member, now: now, selected: false, dropTarget: false).frame(width: width))
+            host.frame = NSRect(x: 0, y: 0, width: width, height: Metric.teamRow)
+            let window = TestWindow(host.frame.size, style: .borderless)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            try? await Task.sleep(for: .milliseconds(20))
+            func frame(_ name: String) -> NSRect? {
+                guard let view = UITest.anchors["team-row-\(name):\(member.id)", default: []].compactMap(\.view).last(where: { $0.window != nil }) else { return nil }
+                return view.convert(view.bounds, to: nil)
+            }
+            let found = (frame("name"), frame("role"), frame("place"), frame("model"), frame("state"))
+            window.contentView = nil
+            return found
+        }
+
+        // Wide: name, role (whole), place and model chip all show; the capsule already holds no word, only the
+        // glyph and time (T-1228).
+        let wide = await anchors(width: 648)
+        let roleWidth = wide.role.map(\.width) ?? 0
+        let timed = SessionStatePill.words(member.session, now: now, wordless: true)
+        await check("wide, a team row shows its name, role, place and model chip, its capsule only its time, no word",
+                    wide.name != nil && wide.role != nil && wide.place != nil && wide.model != nil && roleWidth > 0
+                    && timed == Elapsed.short(from: member.session.stateSince, to: now), "\(wide), capsule “\(timed ?? "nil")”")
+
+        // Narrow: the role chip shrinks to its initial before the model chip goes, never the name.
+        let narrow = await anchors(width: 440)
+        await check("narrow, the name stays whole and the role chip shrinks to its initial before the model chip goes",
+                    narrow.name?.width == wide.name?.width && narrow.role.map(\.width).map { $0 < roleWidth } == true && narrow.model != nil,
+                    "name \(String(describing: narrow.name?.width)) of \(String(describing: wide.name?.width)), role \(String(describing: narrow.role?.width)) of \(roleWidth), model \(narrow.model != nil)")
+
+        // Narrowest: past every chip, the name still whole; even the time goes, the glyph alone, its tooltip still
+        // saying the whole state.
+        let narrowest = await anchors(width: 220)
+        let help = SessionStatePill.help(member.session, now: now)
+        await check("narrowest, a team row's capsule is the glyph alone, and its tooltip still says the whole state",
+                    narrowest.name?.width == wide.name?.width && narrowest.role == nil && narrowest.place == nil && narrowest.model == nil
+                    && narrowest.state != nil && help.contains(member.session.stateWords),
+                    "role \(String(describing: narrowest.role)), place \(String(describing: narrowest.place)), model \(String(describing: narrowest.model)), tooltip “\(help.prefix(40))”")
+    }
+
     /// With the sections below folded, the page makes room past its end for the open card: its last row scrolls into view.
     static func openCardFits(_ model: AppModel, _ ui: Driver, _ lead: String) async {
         model.settings.folded = Set(PageSection.allCases.drop { $0 != .sessions }.dropFirst())

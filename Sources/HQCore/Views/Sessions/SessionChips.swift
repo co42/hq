@@ -13,6 +13,8 @@ struct SessionStatePill: View {
     var timed = true
     /// On a card or a team's row: a click opens its session's window, so it shows a plate under the pointer.
     var opens = false
+    /// A narrow team row (T-1228): the glyph alone, its word (and, timed, the time) left for the tooltip only.
+    var wordless = false
 
     private var needsYou: Bool { (session.isRunning && session.waitsOnUser) || session.startTrouble != nil }
     private var failed: Bool { session.status.state == .failed || session.startTrouble != nil }
@@ -26,9 +28,11 @@ struct SessionStatePill: View {
     /// In the window's header, a neutral capsule takes the label fill.
     private var fill: AnyShapeStyle { tall && tone.isNeutral ? AnyShapeStyle(Ink.neutralFill.color) : tone.fill }
 
-    /// "Asks · 11m", or "Asks" untimed.
-    static func words(_ session: SessionItem, now: Date, timed: Bool = true) -> String {
-        timed ? "\(session.stateShort) · \(Elapsed.short(from: session.stateSince, to: now))" : session.stateShort
+    /// "Asks · 11m", or "Asks" untimed; just "11m" wordless, or nil wordless and untimed (the glyph alone).
+    static func words(_ session: SessionItem, now: Date, timed: Bool = true, wordless: Bool = false) -> String? {
+        let elapsed = Elapsed.short(from: session.stateSince, to: now)
+        if wordless { return timed ? elapsed : nil }
+        return timed ? "\(session.stateShort) · \(elapsed)" : session.stateShort
     }
 
     /// "Wants to run Bash", then "Since Wed 2 Dec at 18:20".
@@ -39,14 +43,16 @@ struct SessionStatePill: View {
     var body: some View {
         HStack(spacing: Space.xs) {
             SessionGlyph(kind: session.startTrouble != nil ? .failed : session.showsPinged ? .ping : session.isRunning ? SessionGlyphKind(session.status) : .ended)
-            Text(numbers: Self.words(session, now: now, timed: timed), in: tall ? .callout : .secondary)
-                .fontWeight(needsYou ? .semibold : .medium)
-                .foregroundStyle(tone.text)
-                .contentTransition(.numericText())
-                .lineLimit(1)
+            if let words = Self.words(session, now: now, timed: timed, wordless: wordless) {
+                Text(numbers: words, in: tall ? .callout : .secondary)
+                    .fontWeight(needsYou ? .semibold : .medium)
+                    .foregroundStyle(tone.text)
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+            }
         }
         .padding(.leading, Space.xs)
-        .padding(.trailing, Space.sm)
+        .padding(.trailing, wordless && !timed ? Space.xs : Space.sm)
         .frame(height: tall ? Metric.statePill + Space.xs : Metric.statePill)
         .background(fill, in: Capsule())
         .hoverPlate(.capsule, over: true, shown: opens)

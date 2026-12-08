@@ -72,6 +72,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Model pill: family, short effort and the tokens its context holds (2026-11-13, T-446, T-475).
 - Model pill before the first reply shows what it started on, never the effort alone (2026-12-02, T-930).
 - State and its time in one capsule, `SessionStatePill` (2026-12-02, T-964, Co): one way to show a state, so the name gets the width.
+- A team row's capsule drops its word at every width, keeping only its glyph and, while there's room, its time; its name a step smaller, its role chip down to its initial before the model chip goes (2026-12-08, T-1228, Co): room for Model + tokens.
 - One row part, `SessionRowLine`, for the window's Its sessions and Closed Sessions, with the state capsule (2026-12-04, T-1148).
 - A click on the capsule opens the window, on the answer form when HQ holds the prompt (2026-12-03, T-996, Co): the face focuses, the capsule answers.
 - "Pinged" in the capsule while a ping waits on the user (2026-12-01, T-893).
