@@ -151,7 +151,32 @@ extension UITest {
                     "hit \(hit.map { "\(type(of: $0))" } ?? "nothing")")
         let inside = NSPoint(x: card.midX, y: (foot + card.minY) / 2)
         await check("\(name): under the band, the card takes its clicks", ui.hitView(inside) === open, "hit \(ui.hitView(inside).map { "\(type(of: $0))" } ?? "nothing")")
+        await bandFootPlain(ui, foot: foot)
         model.toggleTeam(lead)
+    }
+
+    /// As the window server draws it, in the page's margin left of the cards, a pinned band's foot draws no line: just above
+    /// and just below it, the same sky (T-1233).
+    private static func bandFootPlain(_ ui: Driver, foot: CGFloat) async {
+        let name = "a pinned header's band ends with no line at its foot"
+        await Driver.holdStill(0.5, drawn: true)
+        let image = Snapshot.screenHidden ? nil : await Snapshot.grab(ui.window)
+        if UITest.skipHidden(name) { return }
+        guard let image else { return fail(name, "no capture: \(Snapshot.whyNoCapture(ui.window))") }
+        let scale = CGFloat(image.width) / ui.window.frame.width
+        // The foot from the window's top, as the capture reads it.
+        let top = ui.window.frame.height - foot
+        let strip = CGRect(x: 2 * scale, y: (top - 3) * scale, width: (Metric.pageMargin - 4) * scale, height: 6 * scale).integral // grid: ok a strip of pixels around the foot
+        guard let pixels = image.cropping(to: strip).flatMap({ Snapshot.Pixels($0, except: nil) }) else { return fail(name, "no pixels at the foot") }
+        let rows = pixels.bytes.count / (pixels.width * 4)
+        let luma = (0..<rows).map { row in
+            stride(from: row * pixels.width * 4, to: (row + 1) * pixels.width * 4, by: 4)
+                .map { 0.2126 * Double(pixels.bytes[$0]) + 0.7152 * Double(pixels.bytes[$0 + 1]) + 0.0722 * Double(pixels.bytes[$0 + 2]) }
+                .reduce(0, +) / Double(pixels.width)
+        }
+        // A line is a row that strays from its neighbors; the sky's own gradient moves less than a level per row.
+        let strays = luma.indices.dropFirst().dropLast().map { abs(luma[$0] - (luma[$0 - 1] + luma[$0 + 1]) / 2) }
+        await check(name, (strays.max() ?? 0) < 2, "rows' luminance \(luma.map { String(format: "%.1f", $0) }.joined(separator: ", ")) at the foot \(Int(foot))")
     }
 
     /// Where a view shows on top in a rect of its window (window coordinates), on a grid of points 8 pt apart: the layer the

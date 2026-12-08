@@ -108,7 +108,7 @@ struct PinFollow {
 }
 
 /// The window's background behind a pinned header, from the window's top to just under the header: the toolbar and the
-/// header read as one band, with one hairline at its foot (T-644). What scrolls under it goes, the sky stays where it is.
+/// header read as one band, with no line at its foot (2026-12-08, Co). What scrolls under it goes, the sky stays where it is.
 private struct PinBand: View {
     let line: PinLine
     let height: CGFloat
@@ -117,7 +117,6 @@ private struct PinBand: View {
         CanvasView(mood: line.mood, band: true)
         .frame(width: line.width, height: line.bar + height + Space.xs, alignment: .top)
         .clipped()
-        .overlay(alignment: .bottom) { Ink.cardHairline.color.frame(height: Metric.tableRule) }
         .offset(x: -line.inset, y: -line.bar) // grid: ok back to the window's top left
         .allowsHitTesting(false)
     }

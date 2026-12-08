@@ -52,6 +52,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Every section folds; header controls one family (2026-11-05)
 - A section's header pins under the toolbar (2026-11-17, T-542)
 - A pinned header slims and joins the toolbar as one band (2026-11-20, T-644): option A of the v18 mockups
+- No line at a pinned band's foot (2026-12-08, T-1233, Co)
 - The toolbar's glass floats over the page's sky at rest (2026-11-24, T-800): the toolbar's own background showed at rest
 - Pinned headers hand over as a table's group headers under Finder's toolbar (2026-12-03, T-980)
 - Sections draw in the page's order, so a pinned band covers those above (2026-12-05, T-1149)
@@ -557,6 +558,7 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | A one-line top-level card (44 pt), a story's one-line header (46 pt open, 74 folded, its progress line under it folded) | T-1184 (2026-12-07, Co) | every top-level task a two-line 58 pt header, its progress on its second line (§7) |
 | Progress in words beside its bar: "1 of 7 done" and "● 3 doing" on a header, "3/7" after a subtask's bar; a segment per task | 2026-12-07, Co ("bar is enough") | a part per state, the doing and blocked counts as a mark and a number, the words in the tooltip (§7) |
 | A folded stack's "+3 stacked" and its chevron after its base's byline | T-1207 (2026-12-08, Co) | the base's kind tile counts the stack on its corner and toggles it, on in gray while open (§6) |
+| The hairline at a pinned header's foot | T-1233 (2026-12-08, Co) | a line across the sky under the header: the band ends where what scrolls under it goes (§4) |
 
 **Retired names**: words the docs, the skills and `hq help` no longer use, each with what took its place. `tools/docs-lint.sh` reads this table and fails on any of them outside this file.
 
