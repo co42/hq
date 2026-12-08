@@ -26,6 +26,8 @@ import Synchronization
         }
     }
 
+    /// HQ's colors and sky: Slate, or Synthwave's night violet and 80s sky.
+    var theme: Theme { didSet { ThemeChoice.theme = theme; save(theme, Prefs.theme) } }
     var sky: Sky { didSet { save(sky, Prefs.sky) } }
     /// Both parts of the sky.
     var skyStrength: Double { didSet { save(skyStrength, Prefs.skyStrength) } }
@@ -60,6 +62,7 @@ import Synchronization
     private(set) var revision = 0
 
     private init() {
+        theme = Prefs.theme.value
         sky = Prefs.sky.value
         skyStrength = Self.clamped(Prefs.skyStrength.value)
         stateLight = Prefs.stateLight.value
@@ -73,6 +76,7 @@ import Synchronization
         richMarks = Prefs.richMarks.value
         faces = Prefs.faces.value
         FaceChoice.style = faces
+        ThemeChoice.theme = theme
     }
 
     private func save<Value>(_ value: Value, _ key: Prefs.Key<Value>) {
@@ -82,6 +86,30 @@ import Synchronization
     }
 
     private static func clamped(_ value: Double) -> Double { min(max(value, strengths.lowerBound), strengths.upperBound) }
+}
+
+extension Look {
+    /// HQ's colors and sky (DESIGN.md §12, Theme): its neutrals and the sky's colors and shape.
+    nonisolated enum Theme: String, CaseIterable, Identifiable, Sendable {
+        case slate, synthwave
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .slate: "Slate"
+            case .synthwave: "Synthwave"
+            }
+        }
+    }
+}
+
+/// The theme for colors resolved off the main actor (`Palette`): `Look.theme` sets it.
+nonisolated enum ThemeChoice {
+    private static let current = Mutex(Look.Theme.slate)
+
+    static var theme: Look.Theme {
+        get { current.withLock { $0 } }
+        set { current.withLock { $0 = newValue } }
+    }
 }
 
 /// The faces' style for code off the main actor (`SessionItem.face`): `Look.faces` sets it.

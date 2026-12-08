@@ -43,6 +43,7 @@ enum TestReset {
         model.reopenOffer = nil
         model.problem = nil
         model.settings.zoom = 1
+        if Look.shared.theme != .slate { Look.shared.theme = .slate }
         model.settings.showBacklog = false
         model.settings.showDone = false
         model.settings.wideNotes = false

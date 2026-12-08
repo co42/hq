@@ -129,6 +129,14 @@ struct AppearanceSettings: View {
 
     var body: some View {
         Section {
+            Picker("Theme", selection: $look.theme) {
+                ForEach(Look.Theme.allCases) { Text($0.title).tag($0) }
+            }
+        } footer: {
+            Text("Synthwave turns the page a night violet under an 80s sky: violet, pink and cyan while calm, a sunset while something needs you.")
+                .foregroundStyle(.secondary)
+        }
+        Section {
             Picker("Faces", selection: $look.faces) {
                 Text("Animals").tag(FaceStyle.animals)
                 Text("People").tag(FaceStyle.people)

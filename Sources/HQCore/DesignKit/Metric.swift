@@ -81,6 +81,9 @@ nonisolated enum Metric {
     static var skyHeight: CGFloat { 420 * Zoom.factor }
     /// The sky's glow at the window's foot (Settings › Appearance).
     static var groundHeight: CGFloat { 360 * Zoom.factor }
+    /// Synthwave's scanlines over the sky: a line every few points, in window points at any zoom, so they stay on the pixel grid.
+    static let scanLine: CGFloat = 1
+    static let scanPitch: CGFloat = 3
     /// A section's symbol tile beside its title.
     static var sectionTile: CGFloat { 24 * Zoom.factor }
     /// A pinned header, slimmer under the toolbar (T-644): its tile and its controls.

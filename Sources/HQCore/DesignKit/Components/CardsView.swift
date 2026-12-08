@@ -75,6 +75,13 @@ final class CardsView: NSView {
 
     @objc private func lookChanged() { paint() }
 
+    /// Each card's fill and the ground under it, in order: the UI test reads them.
+    var fills: [CGColor?] {
+        shapes.enumerated().flatMap { index, shape in
+            cards[shape.key.isEmpty ? "#\(index)" : shape.key].map { [$0.body.backgroundColor, $0.far.backgroundColor] } ?? []
+        }
+    }
+
     /// Each raised card's fill alpha and whether its rim shows: the UI test reads them.
     var raised: [(alpha: CGFloat, rim: Bool)] {
         shapes.enumerated().filter { $0.element.kind == .card || $0.element.kind == .tray }.compactMap { index, shape in

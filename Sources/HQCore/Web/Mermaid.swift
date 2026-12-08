@@ -124,7 +124,7 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
     private static var hasScript: Bool { Bundle.main.url(forResource: "mermaid.min", withExtension: "js", subdirectory: "Mermaid") != nil }
 
     private static func key(_ source: String, _ dark: Bool) -> String {
-        (dark ? "dark\n" : "light\n") + source
+        (dark ? "dark\n" : "light\n") + ThemeChoice.theme.rawValue + "\n" + source
     }
 
     /// A color in light or dark as CSS, laid over the cards' color when it's see-through: mermaid takes solid colors.

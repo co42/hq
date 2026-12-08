@@ -338,6 +338,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 ## 12. Look
 
 - Slate palette, one hue one meaning; the needs-you sky warm, no violet (2026-12-03, T-1005, Co): picked among Stock, three tuned families and three of its own, in the mockup HQ Colors
+- A Synthwave theme: night-violet neutrals and Outrun's sky, its top part only, scanlines in dark mode (2026-12-08, T-1036, Co): the first piece of the synthwave look, the rest waits for Co's picks
 - One `Ink.Paint` per color meaning; cards take the recipe's wash and 35% edge; Frosted drops SwiftUI cards' contact shadow (2026-12-04, T-1077): the `…NS` twins and the role aliases went
 - Chips are neutral capsules, color only in their mark (2026-12-04, T-1077, Co)
 - Look's lights each behind a switch with a strength in Settings › Appearance, Co's defaults (2026-11-24, T-642, Co)
@@ -386,6 +387,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - One rule judges the plugin, Ghostty, the vault and GitHub in the setup sheet and Settings alike (2026-12-04, T-1150)
 - Open at login on from the first launch, the switch reading back what macOS has; leaving a project's name field renames it (2026-12-05, T-1067)
 - Appearance › Faces: Animals or People (2026-12-01, T-862)
+- Appearance › Theme: Slate or Synthwave (2026-12-08, T-1036, Co)
 - Appearance › Sections orders the page (2026-12-02, T-924)
 - Appearance › Sky, the lights and the cards' looks, each with its strength (2026-11-24, T-642)
 - Settings › Projects, as Internet Accounts (2026-12-01, T-863)

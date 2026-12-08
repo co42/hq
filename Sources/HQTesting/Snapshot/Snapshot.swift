@@ -30,6 +30,8 @@ enum Snapshot {
         var capture = Capture.window
         /// Set after the reset, before `configure`.
         var zoom: CGFloat?
+        /// Set after the reset, before `configure`: the theme it draws in.
+        var theme: Look.Theme?
         /// What the page adds to the seed after `reset`.
         var configure: (AppModel) async -> Void = { _ in }
     }
@@ -119,6 +121,7 @@ enum Snapshot {
                         making = path
                         reset(model)
                         if let zoom = page.zoom { model.settings.zoom = zoom }
+                        if let theme = page.theme { Look.shared.theme = theme }
                         await page.configure(model)
                         making = nil
                         if page.capture == .sheet { await until { main.attachedSheet != nil } }

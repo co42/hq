@@ -29,7 +29,7 @@ This doc is what HQ does: its model, its sessions, its integrations and its CLI.
 | Artifacts | claude.ai links captured from hooks, shown live in a web view with HQ's own claude.ai sign-in |
 | Signing | Apple Development certificate, installed to `/Applications/HQ.app` |
 | Waits and reminders | No list of events (2026-12-01, T-893): what waits on the user shows on what it's about, a session's wait and ping on its card and face, what people wrote on a PR on its row, reminders in the toolbar's Reminders; the page shows state. macOS banners, the Dock badge and HQ's mark in the menu bar for who waits (2026-11-06); the mark adds the reminders due to its count (2026-12-02, T-919) |
-| Look | Native chrome (toolbar, sheets, menus); raised cards on a canvas under a sky that follows the day; Liquid Glass for everything that floats; the Mac's accent and HQ's palette for meaning. All of it in DESIGN.md |
+| Look | Native chrome (toolbar, sheets, menus); raised cards on a canvas under a sky that follows the day; Liquid Glass for everything that floats; the Mac's accent and HQ's palette for meaning. A theme, Slate or Synthwave, picked in Settings › Appearance (`Look.theme`, its own Prefs key) sets the neutrals and the sky. All of it in DESIGN.md |
 
 ## 3. Verified facts
 

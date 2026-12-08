@@ -8,8 +8,8 @@ Every color token is one `Ink.Paint` per meaning: SwiftUI takes it as a style (`
 
 | Token | Is | Light / dark |
 |---|---|---|
-| `content` (canvas) | the page and the modal under the cards | #EFF4FC / #0A0C11 |
-| `card` (surface) | every raised card, and the task list's trays | white / #16181E |
+| `content` (canvas) | the page and the modal under the cards | #EFF4FC / #0A0C11; Synthwave #F5EEFA / #120822 |
+| `card` (surface) | every raised card, and the task list's trays | white / #16181E; Synthwave white / #1E1433 |
 | `cardHairline` | a card's edge | 7% black / an 8% white highlight (stronger with Increase Contrast) |
 | `rowRule` | the line between rows in a card | 6% |
 | `shadowNear`, `shadowFar`, `shadowLifted` | a card's contact shadow (1 pt), its soft far shadow (12 pt, 4 down), and the far one under the pointer (20 pt, 8 down) | black, deeper in dark mode |
@@ -34,6 +34,13 @@ Every color token is one `Ink.Paint` per meaning: SwiftUI takes it as a style (`
 **Label hues** (`LabelColor`): blue, indigo, purple, pink, brown, mint, teal, cyan and gray, at one lightness and chroma, for tags, projects and roles, the question callout (indigo) and the sky. They mean nothing: a name's color, the one it gives or the one the user picks with a right-click in the modal. A name stored with red, orange, yellow or green reads and is stored as the nearest (red as pink, orange and yellow as brown, green as mint; once at launch, `migrateLabelColors`), and a role note's `color:` the same at read. Chips are **neutral capsules** (2026-12-04, Co): `neutralFill`, secondary text, regular weight, a symbol in a 12 pt slot, SwiftUI's chips as the task list's, the color only in their mark: a 6 pt dot for a tag, the tinted `package` for a project. Color never carries meaning alone: every glyph has a shape.
 
 **The sky**: a 3 × 3 mesh gradient behind the top 420 pt of the page, fading into the canvas, under the toolbar and the section bar so their glass refracts it. Its three colors follow the day: **calm** (the accent, indigo, teal) when nothing needs the user, **needs you** (attention, pink, coral: warm, no violet) while anything does. At its top it's 24% strong in light mode, 30% in dark; it crossfades over 1.4 s when the mood changes and never moves otherwise. The modal has its own sky at 70%: warm for a session that waits, calm otherwise.
+
+**Theme** (2026-12-08, Co: Outrun's sky, its top part only): Settings › Appearance › Theme, **Slate** (the default, as above) or **Synthwave**. A theme sets the neutrals and the sky; the roles, label hues, type, faces and every other part stay Slate's. `Look.theme` holds it, and `ThemeChoice` for colors resolved off the main actor; `Palette.canvas` and `Palette.card` are `Themed` (one `Tone` per theme), and `Ink.content`, `Ink.card` and `Ink.doneCard` one Paint per theme, so a SwiftUI view that reads one observes the theme; AppKit views follow `Look.changed`.
+
+- **Neutrals**: a night violet in dark mode (canvas #120822, cards #1E1433) and a lilac paper with white cards in light mode (#F5EEFA), so the sky fades into the page and not into gray. Text keeps the system's labels, whose see-through white and black take the violet.
+- **Sky**: three blooms along the top (left, middle and right, drawn in Core Graphics), the band full for a quarter of its height and fading out at its foot. Calm is violet, magenta and cyan (#7B3CFF, #F92AAD, #22D3EE dark; #7B4DFF, #F0479A, #14B4D6 light); needs you is a sunset of attention, hot pink and gold (#FF2E88, #FFD24D dark; #F0479A, #F5B53A light). 42% strong at its top in dark mode, 30% in light, times the Sky strength. Top and Bottom mirrors it at the window's foot, its colors the other way round, at 60%.
+- **Scanlines** in dark mode: a 1 pt black line every 3 pt at 26% (times the strength) down the top nine tenths of the band, fading from a fifth of the way. They stay in window points at every zoom and are drawn at the screen's pixels (`SkyLayerView`'s own layer, one pixel column stretched across), so they never resample into moiré; the sky stays still behind the scrolling page, so they never strobe. None in light mode or with Increase Contrast.
+- Still drawings, as Slate's: made once per mood, appearance, strength and theme, redrawn only when one changes.
 
 **Look** (2026-11-24, Co): each light has a switch in Settings › Appearance and a strength, 25% to 200% of the look as designed, in steps of 5%, its value beside it; the defaults are Co's picks. `Look` holds them and posts `Look.changed` for the AppKit views. Increase Contrast keeps cards solid and unlit.
 
