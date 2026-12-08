@@ -69,6 +69,7 @@ Each runs beside the user's HQ and in the background. Every tool that starts a t
 - A lookup a check needs goes through `require`, which fails by name when it finds nothing: never a silent `if let`.
 - `check` waits until its condition holds (one that awaits too); `fail` records a failed fixture at once; `settle()` waits until the windows hold still (before a check that something did *not* happen); a click waits until its anchor shows (a missing one fails). `wait` only for what is measured in time.
 - Anchors cost no view of their own under `.uiTestAnchors()`, so every SwiftUI root AppKit hosts (a row, a card, the modal) and every `ScrollView`'s content gets one: an anchor outside any makes a view of its own and the perf checks measure a heavier copy, and one in a scroll view its group spans neither scrolls into view nor clips.
+- **A part at a width the window can't take** (the window stops at `Metric.windowMin`, 720 pt): host the part alone in its own `TestWindow` at that width, as `teamRowLadder` does, and read its anchors there.
 - Look a row's cell up again after every action. A check's condition looks up what it judges: a value read before the check never changes while it polls.
 - A flaky check is fixed at its cause, never retried around. A new or changed check passes five runs in a row under load before it merges (ITERATION.md, Each task).
 - **A check on a time** reads one time: it seeds its dates and judges them from one `now`, on a whole minute as the notes keep it, with HQ's own clock held (`TestRun.clockHeld`).
