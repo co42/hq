@@ -120,6 +120,8 @@ enum Ink {
 
     /// The tile behind a section's symbol: one quiet gray for every section, color staying for state (T-906).
     static let sectionTile = Paint(.tertiarySystemFill)
+    /// A folded stack's count on its base's quiet tile: a step stronger than the tile.
+    static let stackCount = Paint(.secondarySystemFill)
 
     /// A symbol on a tinted tile: a role's, a merged PR's, a due reminder's.
     static let onTile = Paint(.white, color: .white)

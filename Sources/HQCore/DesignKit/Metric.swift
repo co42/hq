@@ -123,6 +123,8 @@ nonisolated enum Metric {
     static var waitingButton: CGFloat { 32 * Zoom.factor }
     static let waitingShown = 3
     static var badgeRing: CGFloat { 2 * Zoom.factor }
+    /// How many PRs are stacked on a base, on its kind tile's corner.
+    static var stackCount: CGFloat { 12 * Zoom.factor }
     /// Pull requests: two cards side by side from this content width; fixed columns in each row.
     static var prSideBySide: CGFloat { 1100 * Zoom.factor }
     static var prRow: CGFloat { 40 * Zoom.factor }

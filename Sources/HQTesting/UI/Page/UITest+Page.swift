@@ -255,8 +255,8 @@ extension UITest {
                     !sealed().isEmpty && wrong().isEmpty, "sealed \(sealed().map(\.number)), wrong \(wrong().map(\.number))")
     }
 
-    /// A stack folds to its base's row (T-961): a click on "+5 stacked" opens it in place, cut at the group's fifth row
-    /// (T-767), Show 4 More shows the rest; a click again folds it; → and ← do the same on the selected base. Which rows a
+    /// A stack folds to its base's row: a click on the base's kind tile opens it in place, cut at the group's fifth row
+    /// (T-767), Show 2 More shows the rest; a click again folds it; → and ← do the same on the selected base. Which rows a
     /// card draws is SelfTest+Page's.
     static func stackPastFive(_ model: AppModel, _ ui: Driver) async {
         model.search = ""
@@ -264,7 +264,13 @@ extension UITest {
         model.openStacks = []
         let drawn = { (numbers: [Int]) in numbers.filter { ui.anchorFrame("pr:\($0)") != nil } }
         let stack = Array(80...85)
-        await ui.click(ui.anchor("stack-toggle:80"))
+        // The base's kind tile is its toggle: it counts the stack's other PRs and reads open once clicked.
+        await ui.click(ui.anchor("stack-tile:80"))
+        await check("a click on the base's kind tile opens the stack, the tile drawn open", {
+            guard let tile = ui.anchorFrame("stack-tile-open:80"), let row = ui.anchorFrame("pr:80") else { return false }
+            return model.openStacks.count == 1 && ui.anchorFrame("stack-tile:80") == nil
+                && abs(tile.midX - (row.minX + RowLead<EmptyView, EmptyView>.tileCenter)) < 1
+        }(), "open \(model.openStacks), tile \(String(describing: ui.anchorFrame("stack-tile-open:80"))), row \(String(describing: ui.anchorFrame("pr:80")))")
         let yours = model.drawnRows(model.prStacks(.fix)).map(\.number)
         let rail = { ui.anchorFrame("stack-rail:80") }
         await check("the cut stack's rail runs on to the bottom of its last row shown", {
@@ -281,8 +287,9 @@ extension UITest {
         }(), "rail \(String(describing: rail())), #85 \(String(describing: ui.anchorFrame("pr:85")))")
         await ui.click(ui.anchor("show-more:fix"))
         await check("Show Fewer cuts it at the fifth row again", drawn(yours).count == PRCards.shown, "\(drawn(yours))")
-        await ui.click(ui.anchor("stack-toggle:80"))
-        await check("a click again folds it to its base's row, its rail gone", model.openStacks.isEmpty && drawn(stack) == [80] && rail() == nil,
+        await ui.click(ui.anchor("stack-tile-open:80"))
+        await check("a click again folds it to its base's row, its rail gone, the tile drawn folded",
+                    model.openStacks.isEmpty && drawn(stack) == [80] && rail() == nil && ui.anchorFrame("stack-tile:80") != nil,
                     "\(drawn(stack))")
         // The keys: → on the selected base opens it, ← from a PR in it folds it and selects the base.
         await ui.click(ui.anchor("pr:80"))

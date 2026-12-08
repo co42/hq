@@ -23,27 +23,46 @@ struct StackRail: View {
     }
 }
 
-/// A stack's toggle on its base's row (DESIGN.md §6, T-961): "+3 stacked" and a chevron on a quiet capsule; open, the
-/// chevron turns down. A click opens the stack in place or folds it.
-struct StackToggle: View {
+/// A stack's base's kind tile, its toggle (DESIGN.md §6): how many PRs are stacked on it on its corner, ringed as a face's
+/// badge. Folded, the quiet tile and a sheet's edge under it; open, the tile and its count on the gray of a control that
+/// is on. A click opens the stack in place or folds it.
+struct StackTile: View {
+    let icon: KitIcon
+    /// A merged base keeps its violet.
+    let tint: Color?
     let stacked: Int
     let open: Bool
     let toggle: () -> Void
 
     var body: some View {
         Button(action: toggle) {
-            HStack(spacing: Space.xs / 2) {
-                Text("+\(stacked) stacked").monospacedDigit()
-                KitIcon.disclosure.image(Metric.iconMark)
-                    .rotationEffect(.degrees(open ? 90 : 0))
-            }
-            .kitType(.secondary)
-            .foregroundStyle(.primary)
-            .lineLimit(1)
-            .fixedSize()
-            .chipCapsule(trailing: Space.xs)
+            KindTile(icon: icon, tint: tint, on: open)
+                .background(alignment: .bottom) { if !open { sheet } }
+                .overlay(alignment: .topTrailing) { count }
         }
-        .buttonStyle(PlateButtonStyle(shape: .capsule))
+        .buttonStyle(PlateButtonStyle(shape: .rounded(Radius.chip + Metric.plateOutset), outset: CGSize(width: Metric.plateOutset, height: Metric.plateOutset)))
         .help(open ? "Fold the stack into its base's row (←)" : "Show the \(stacked) pull request\(stacked == 1 ? "" : "s") stacked on it (→)")
+    }
+
+    /// The edge of the next sheet down, under the folded tile.
+    private var sheet: some View {
+        UnevenRoundedRectangle(bottomLeadingRadius: Metric.stackRail, bottomTrailingRadius: Metric.stackRail, style: .continuous)
+            .fill(Ink.sectionTile)
+            .frame(width: Metric.kindTile - 2 * Metric.stackRailGap, height: Metric.stackRail)
+            .alignmentGuide(.bottom) { $0[.bottom] - Metric.stackRail }
+    }
+
+    private var count: some View {
+        Text("\(stacked)")
+            .kitType(.badge)
+            .foregroundStyle(open ? AnyShapeStyle(Ink.onText) : AnyShapeStyle(.primary))
+            .padding(.horizontal, Space.xs / 2)
+            .frame(minWidth: Metric.stackCount, minHeight: Metric.stackCount)
+            .background(Capsule().fill(open ? Ink.on : Ink.stackCount))
+            .padding(Metric.badgeRing * 0.75)
+            .background(Ink.card, in: Capsule())
+            // Its middle inside the tile's corner, clear of the title beside.
+            .alignmentGuide(.trailing) { $0.width / 2 + Space.xs }
+            .alignmentGuide(.top) { $0.height / 2 - Space.xs }
     }
 }

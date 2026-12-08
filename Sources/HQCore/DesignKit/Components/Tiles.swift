@@ -1,11 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// A row's kind as a small tile: a white glyph on a state's color (merged, a due reminder), else on the quiet gray.
+/// A row's kind as a small tile: a white glyph on a state's color (merged, a due reminder), else on the quiet gray; a
+/// toggle that is on (an open stack's base) on the solid gray of a control that is on.
 struct KindTile: View {
     let icon: KitIcon
     let tint: Color?
     var size = Metric.kindTile
+    var on = false
 
     var body: some View {
         if let tint {
@@ -13,6 +15,11 @@ struct KindTile: View {
                 .foregroundStyle(Ink.onTile)
                 .frame(width: size, height: size)
                 .tileFill(tint, radius: Radius.chip)
+        } else if on {
+            glyph
+                .foregroundStyle(Ink.onText)
+                .frame(width: size, height: size)
+                .tileFill(Ink.on.color, radius: Radius.chip)
         } else {
             glyph
                 .foregroundStyle(.secondary)

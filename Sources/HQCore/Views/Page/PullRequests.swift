@@ -187,9 +187,9 @@ private struct PRFoldLine: View {
     }
 }
 
-/// A row of a group's entry (T-570): a stack, its base on top and a rail joining their kind tiles, folded to its base's row
-/// with "+3 stacked" (T-961); or a PR alone, "on #80" when it's stacked on one. The rail hangs from the entry's first row,
-/// the rule under its last.
+/// A row of a group's entry (T-570): a stack, its base on top and a rail joining their kind tiles, folded to its base's row,
+/// whose kind tile counts and toggles it; or a PR alone, "on #80" when it's stacked on one. The rail hangs from the
+/// entry's first row, the rule under its last.
 private struct PRStackRow: View {
     struct Row {
         let item: GitHubItem
@@ -268,14 +268,13 @@ struct ShowMoreButton: View {
 }
 
 /// "registry #418 · noor", and "on #80" for a stacked PR; its date is in the row's date column (T-939). Narrow, the
-/// date and the task key end it, "· 9m · T-14" (T-961); a folded stack's toggle after it.
+/// date and the task key end it, "· 9m · T-14" (T-961).
 private struct PRByline: View {
     let item: GitHubItem
     /// The PR of its stack it's stacked on: "on #80".
     var on: Int?
     let narrow: Bool
     let task: String?
-    let fold: PRRow.Fold?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -295,7 +294,6 @@ private struct PRByline: View {
                     KeyLabel(key: task)
                 }
             }
-            if let fold { StackToggle(stacked: fold.stacked, open: fold.open) { model.toggleStack(fold.base) }.uiTestAnchor("stack-toggle:\(item.number)") }
         }
         // As tall with its pills as without: every row's title sits at the same height.
         .frame(height: Metric.chipHeight)
@@ -319,13 +317,13 @@ struct PRRow: View, Equatable {
     var on: Int? = nil
     /// Under 900 pt: the date and the task key in the byline (T-961).
     var narrow = false
-    /// A stack's base: its toggle (T-961).
+    /// A stack's base: its kind tile is its toggle.
     var fold: Fold? = nil
     /// The sessions on it, the one that matters most first.
     let sessions: [SessionItem]
     @Environment(AppModel.self) private var model
 
-    /// A stack's toggle on its base's row: "+3 stacked".
+    /// A stack's base: how many PRs are stacked on it, and whether it's open.
     struct Fold: Equatable {
         let base: String
         let stacked: Int
@@ -372,7 +370,14 @@ struct PRRow: View, Equatable {
                     .help(sessions.isEmpty ? "No session on it: click to start one" : sessions.map(\.name).joined(separator: "\n") + "\nClick the face for its session's menu")
                     .uiTestAnchor("pr-face:\(item.number)")
                 } icon: {
-                    GitHubStateIcon.tile(item)
+                    if let fold {
+                        StackTile(icon: GitHubStateIcon.icon(item.url, item), tint: GitHubStateIcon.tint(item), stacked: fold.stacked, open: fold.open) {
+                            model.toggleStack(fold.base)
+                        }
+                        .uiTestAnchor(fold.open ? "stack-tile-open:\(item.number)" : "stack-tile:\(item.number)")
+                    } else {
+                        GitHubStateIcon.tile(item)
+                    }
                 }
                 VStack(alignment: .leading, spacing: Metric.lineGap) {
                     HStack(spacing: Space.xs) {
@@ -381,7 +386,7 @@ struct PRRow: View, Equatable {
                             .kitType(standing.waits ? .titleStrong : .title)
                             .lineLimit(1)
                     }
-                    PRByline(item: item, on: on, narrow: narrow, task: task?.key, fold: fold)
+                    PRByline(item: item, on: on, narrow: narrow, task: task?.key)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 PRPill(standing: standing, sealAnchor: "seal:\(item.url)")

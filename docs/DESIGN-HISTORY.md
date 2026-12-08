@@ -137,6 +137,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Dismiss a review until it changes; Bring Back clears it (2026-11-20, T-693, T-710)
 - A stack cut at the fifth row runs on behind Show N More (2026-11-24, T-767)
 - A stack's line runs between its tiles, never across one (2026-12-07, Co): it showed through the quiet tiles' glyphs
+- A stack's base's kind tile counts and toggles it, on in gray while open (2026-12-08, T-1207, Co): "+3 stacked" took the byline's room for a control the tile could be
 - Dismiss on the user's own PRs, until a commit or someone's review or comment (2026-11-25, T-818, Co): as on a review
 - Under All, the reviews the user gave wait on others (2026-12-01, Co): nothing for them to do until a re-review is asked
 - Next Review goes to the next PR of Review, around (2026-12-01)
@@ -538,6 +539,7 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | A task card the same at rest and under the pointer, every link and button shown at rest | T-1183 (2026-12-07, Co) | PRs at rest; files, pages, Slack, the description button, a story's filter and an open chevron under the pointer or selected (§7) |
 | A one-line top-level card (44 pt), a story's one-line header (46 pt open, 74 folded, its progress line under it folded) | T-1184 (2026-12-07, Co) | every top-level task a two-line 58 pt header, its progress on its second line (§7) |
 | Progress in words beside its bar: "1 of 7 done" and "● 3 doing" on a header, "3/7" after a subtask's bar; a segment per task | 2026-12-07, Co ("bar is enough") | a part per state, the doing and blocked counts as a mark and a number, the words in the tooltip (§7) |
+| A folded stack's "+3 stacked" and its chevron after its base's byline | T-1207 (2026-12-08, Co) | the base's kind tile counts the stack on its corner and toggles it, on in gray while open (§6) |
 
 **Retired names**: words the docs, the skills and `hq help` no longer use, each with what took its place. `tools/docs-lint.sh` reads this table and fails on any of them outside this file.
 
@@ -558,6 +560,7 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | `dimmedOpacity` | nothing: a selection fades nothing (T-1147) |
 | `Answered from HQ` | nothing: answers go in the terminal (T-975) |
 | `Folder and GitHub…` | Edit Project… |
+| `StackToggle` | `StackTile`: the base's kind tile (T-1207) |
 | `Not Dismissed` | Active (the inbox) |
 | `Show Drafts in Reviews` | Show Drafts |
 | `Waiting for You` | the Review group |

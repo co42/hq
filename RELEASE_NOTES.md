@@ -7,7 +7,7 @@
 - Blocked: a parent shows how many tasks under it are blocked themselves ("⊖ 2"), and a header how many are doing ("◐ 3"). A click on the blocked count lists them with their reason; a pick selects it and opens its parents.
 - Time in status: under the pointer or selected, a task shows how long it has been in its status on a quiet pill, "12m", "5h", "3d", "2w", a day being 24 hours, the pills lined up. Its tooltip says since when, and when the task was made. Every task now has a date for its status: at the first launch, older tasks take their last move from HQ's log, else the day they were made; a status changed in Obsidian takes the time its note was saved.
 - Less at rest: PRs and the chevron of a task with subtasks always show. Files, pages, Slack, the description button, a story's filter and the time fade in under the pointer or on the selected task, over the end of the line, which fades out under them, so nothing moves.
-- Pull requests: an open stack's line joins its PRs' icons in the gaps between them, never across one.
+- Pull requests: an open stack's line joins its PRs' icons in the gaps between them, never across one. A folded stack's base no longer says "+3 stacked": its icon counts the PRs stacked on it on its corner, and a click on the icon opens the stack or folds it (→ and ← still do); open, the icon and its count turn dark gray.
 - Fixed: a task's card that came back into view, after a scroll or a search, could miss a link, PR or face just changed until something else changed.
 
 ## v22 · 2026-12-05 · v22 rework, the end: parts as one, the model by lifetime (plugin 22)

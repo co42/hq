@@ -224,6 +224,7 @@ extension UITest {
             kinds.append(PlateKind(name: "a task's PR link", point: { chip { $0.prs.windowPoint(of: .github(pr.url)) } }, shape: .chip))
             kinds.append(PlateKind(name: "a PR row's face", point: { ui.anchor("pr-face:\(pr.number)") }, shape: .face(Metric.faceRow)))
         }
+        kinds.append(PlateKind(name: "a stack's kind tile", point: { ui.anchor("stack-tile:80") }, shape: .rounded(Radius.chip + Metric.plateOutset)))
         if let card = require("a session card with a team", model.gridSessions.first { !model.team(of: $0.id).isEmpty }),
            let member = model.team(of: card.id).first {
             kinds.append(PlateKind(name: "a session card's face", point: { ui.anchor("card-face:\(card.id)") }, shape: .face(Metric.faceCard)))
