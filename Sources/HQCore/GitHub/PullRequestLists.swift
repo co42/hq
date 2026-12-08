@@ -7,20 +7,28 @@ extension AppModel {
         inShownProjects(allReviewRequests) { $0.pullRequest($1) }
     }
 
-    /// The PRs a reminder still to come is about, snoozed from when it was set until it comes due, the soonest when there
-    /// are several (T-392, T-1119): read once per change of the reminders or tick of the clock.
+    /// The PRs a reminder still to come snoozes, from when it was set until it comes due, the soonest when there are
+    /// several: read once per change of the reminders, of GitHub or tick of the clock.
     var snoozes: [String: (since: Date, until: Date)] {
-        let (notices, now) = (noticeStore.notices, now)
         if let cached = snoozeCache, cached.now == now { return cached.snoozes }
         var snoozes: [String: (since: Date, until: Date)] = [:]
-        for notice in notices where notice.readAt == nil {
-            guard let due = notice.dueAt, due > now else { continue }
-            for case .github(let url) in notice.links.compactMap(ModalRoute.init(key:)) where due < snoozes[url]?.until ?? .distantFuture {
+        for notice in noticeStore.notices {
+            guard let due = notice.dueAt else { continue }
+            for url in snoozed(by: notice) where due < snoozes[url]?.until ?? .distantFuture {
                 snoozes[url] = (notice.at, due)
             }
         }
         snoozeCache = (now, snoozes)
         return snoozes
+    }
+
+    /// What a snooze is (2026-12-08, Co): an open reminder still to come, linking a PR HQ has from GitHub; these are its PRs.
+    func snoozed(by notice: Notice) -> [String] {
+        guard notice.kind == .reminder, notice.readAt == nil, let due = notice.dueAt, due > now else { return [] }
+        return notice.links.compactMap { key in
+            guard case .github(let url) = ModalRoute(key: key), githubItem(url)?.kind == .pullRequest else { return nil }
+            return url
+        }
     }
 
     /// Every open PR that asks for the user's review, waiting or reviewed, and the others' open PRs they reviewed:

@@ -12,12 +12,12 @@ extension AppModel {
 
     /// Open reminders still to come, the soonest first; a PR's snooze isn't one (2026-12-08, Co): its PR says it.
     var upcomingReminders: [Notice] {
-        shownNotices.filter { isOpenReminder($0) && !isDue($0) && !isSnooze($0) }.sorted { ($0.dueAt ?? $0.at) < ($1.dueAt ?? $1.at) }
+        shownNotices.filter { isOpenReminder($0) && !isDue($0) && snoozed(by: $0).isEmpty }.sorted { ($0.dueAt ?? $0.at) < ($1.dueAt ?? $1.at) }
     }
 
     /// "2 due, 3 later": the button's tooltip.
     var remindersSummary: String {
-        let open = shownNotices.filter { isOpenReminder($0) && (isDue($0) || !isSnooze($0)) }
+        let open = shownNotices.filter { isOpenReminder($0) && snoozed(by: $0).isEmpty }
         let due = open.count(where: isDue), later = open.count - due
         guard due + later > 0 else { return "No reminders" }
         return [due > 0 ? "\(due) due" : nil, later > 0 ? "\(later) later" : nil].compactMap(\.self).joined(separator: ", ")
@@ -25,8 +25,6 @@ extension AppModel {
 
     private func isOpenReminder(_ notice: Notice) -> Bool { notice.kind == .reminder && notice.readAt == nil }
 
-    /// A reminder that links a PR snoozes it until it's due.
-    private func isSnooze(_ notice: Notice) -> Bool { notice.links.contains { $0.hasPrefix("github:") } }
 
     /// Its time came; one without a time is due at once.
     private func isDue(_ notice: Notice) -> Bool { (notice.dueAt ?? .distantPast) <= now }

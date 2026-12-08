@@ -31,10 +31,9 @@ extension AppModel {
         scheduleDue()
     }
 
-    /// The open reminders still to come about a PR: what snoozes it.
+    /// The reminders that snooze a PR.
     func snoozeReminders(of url: String) -> [Notice] {
-        let key = ModalRoute.github(url).selectionKey
-        return notices.filter { $0.kind == .reminder && $0.readAt == nil && ($0.dueAt ?? .distantPast) > now && $0.links.contains(key) }
+        notices.filter { snoozed(by: $0).contains(url) }
     }
 
     /// Snooze ▸ on a PR (2026-12-08, Co): one reminder linked to it, its line the words, no sheet; a snooze it had moves

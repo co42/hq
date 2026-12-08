@@ -52,7 +52,7 @@ final class AppModel {
     /// Pages Claude published, captured from its hooks. Saved a second after a change.
     var artifacts: [ArtifactItem] = [] { didSet { artifactIndex = nil; if artifacts != oldValue { storage.save(artifacts: artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
-    var github: GitHubSnapshot? { didSet { githubIndex = nil } }
+    var github: GitHubSnapshot? { didSet { githubIndex = nil; snoozeCache = nil } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
     var githubFailing: [String: FailingChecks] = [:]
     /// The web page shown, for Find (⌘F, ⌘G; T-876).

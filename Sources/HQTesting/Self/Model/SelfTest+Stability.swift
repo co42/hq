@@ -280,6 +280,19 @@ extension SelfTest {
               && !model.standing(review).dismissed, "\(model.prGroup(review))")
         check("a snooze isn't among the reminders to come (2026-12-08, Co)", !model.upcomingReminders.contains { $0.links.contains(key) },
               model.remindersSummary)
+        // Only a PR's reminder snoozes: an issue's, or one about a PR HQ doesn't have, stays a reminder to come.
+        let saved = model.github
+        let issueURL = "https://github.com/acme/registry/issues/9001", unknownURL = "https://github.com/acme/registry/pull/9002"
+        if var github = saved, let issue = GitHubItem.unfetched(issueURL) { github.items.append(issue); model.github = github }
+        let later = model.remindersSummary
+        let aboutIssue = model.remind("Answer the issue", at: model.now.addingTimeInterval(7200), links: [ModalRoute.github(issueURL).selectionKey])
+        let aboutUnknown = model.remind("Look at that PR", at: model.now.addingTimeInterval(7200), links: [ModalRoute.github(unknownURL).selectionKey])
+        check("an issue's reminder, or one about a PR HQ doesn't have, stays among the reminders to come and in their count",
+              model.upcomingReminders.contains { $0.id == aboutIssue.id } && model.upcomingReminders.contains { $0.id == aboutUnknown.id }
+                && model.snoozes[issueURL] == nil && model.remindersSummary != later,
+              "\(model.upcomingReminders.map(\.text)), \(later) then \(model.remindersSummary)")
+        model.notices.removeAll { $0.id == aboutIssue.id || $0.id == aboutUnknown.id }
+        model.github = saved
         model.bringBackReview(review.url)
         check("Bring Back ends it", model.prGroup(review) == .review && snoozesOf().isEmpty)
         guard let own = model.allOwnPullRequests.first(where: { model.standing($0).away == nil && $0.state == .open }) else {
