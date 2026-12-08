@@ -39,7 +39,7 @@ enum UITest {
         UIGroup("idle", idle), UIGroup("look", look), UIGroup("performance", performance), UIGroup("headerHandOvers", headerHandOvers),
         // The outline.
         UIGroup("outlineKeys", outlineKeys), UIGroup("outlineSections", outlineSections), UIGroup("outlineMoves", outlineMoves),
-        UIGroup("outlineDrops", outlineDrops), UIGroup("outlineLooks", steps(outlineLooks, plateFills)), UIGroup("lateChecks", lateChecks),
+        UIGroup("outlineDrops", outlineDrops), UIGroup("outlineLooks", steps(outlineLooks, plateFills, titleLine)), UIGroup("lateChecks", lateChecks),
         UIGroup("foldedParentOpens", steps(foldedParentOpens, disclosures)), UIGroup("outlineHeight", outlineHeight), UIGroup("rowControls", rowControls),
         UIGroup("copyAndRemind", copyAndRemind), UIGroup("statusAge", statusAge), UIGroup("severalTasks", severalTasks),
         UIGroup("textInView", textInView), UIGroup("editorHeight", editorHeight), UIGroup("subtaskToBacklog", subtaskToBacklog),

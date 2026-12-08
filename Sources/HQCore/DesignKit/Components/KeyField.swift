@@ -55,12 +55,11 @@ final class KeyField: NSTextField {
     var help: String { "Click to copy \u{201C}\(copied)\u{201D}" }
 }
 
-/// A key's digits inside its pill, centered on its height.
+/// A key's digits inside its pill, on its line (`TextLine`).
 final class KeyCell: NSTextFieldCell {
     override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
         let text = NSAttributedString(string: stringValue, attributes: [.font: font ?? KitType.key.nsFont,
                                                                          .foregroundColor: textColor ?? Ink.secondaryText.ns])
-        let size = text.size()
-        text.draw(at: NSPoint(x: cellFrame.minX + ChipStyle.padding, y: cellFrame.midY - size.height / 2))
+        TextLine.draw(text, x: cellFrame.minX + ChipStyle.padding, mid: cellFrame.midY)
     }
 }

@@ -52,8 +52,7 @@ enum ChipStyle {
             x += side + gap
         }
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Self.text.ns]
-        let size = (text as NSString).size(withAttributes: attributes)
-        (text as NSString).draw(at: NSPoint(x: x, y: rect.midY - size.height / 2), withAttributes: attributes)
+        TextLine.draw(NSAttributedString(string: text, attributes: attributes), x: x, mid: rect.midY)
     }
 
     private static func side(_ mark: Mark) -> CGFloat {
