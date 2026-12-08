@@ -126,6 +126,8 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Link to Session in the row's menu (2026-12-04, T-1150): moved from the PR window's Link menu
 - A PR with a reminder to come waits in Dismissed until due (2026-12-05, T-1119, Co): it showed nowhere until then
 - Every pill in Dismissed is quiet (2026-12-05, T-1171)
+- Dismiss and Bring Back on every PR the user wrote or reviews, in every group; Replies keep Mark as Read (2026-12-08, T-1216, Co): a review given or a snoozed PR had no way out
+- A dismissal is a snooze with no end; a snoozed PR has its own Snoozed group and fold, its pill saying until when (2026-12-08, T-1216, Co): Dismissed mixed both
 - PR, file and artifact rows share their columns; one face per row (2026-11-05)
 - PRs the user reviews include those they reviewed, `reviewed-by:@me` (2026-11-06)
 - Order: latest first, a review by when it was asked (2026-11-06)

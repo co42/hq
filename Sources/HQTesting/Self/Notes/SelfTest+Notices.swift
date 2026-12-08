@@ -13,7 +13,7 @@ extension SelfTest {
                 && !model.waitingItems.contains { item in model.waitingReviews.contains { item.id.contains($0.url) } },
               "\(model.waitingReviews.count) reviews, \(model.waitingCount) waiting")
         // T-319: a review request stays orange in the Review group until reviewed; Dismiss puts it away until it changes.
-        if let review = require("a review waiting in the seed", model.waitingReviews.first(where: { !model.inLater.contains($0.url) }) ?? model.waitingReviews.first) {
+        if let review = require("a review waiting in the seed", model.waitingReviews.first(where: { model.snoozes[$0.url] == nil }) ?? model.waitingReviews.first) {
             model.dismissReview(review.url)
             let listed = { (filter: PRFilter) in AppModel.prListed(model.prInbox, under: filter).contains { $0.item.url == review.url } }
             let inActive = listed(.active)
@@ -23,7 +23,7 @@ extension SelfTest {
                     && model.prGroup(review) == .dismissed && model.reviewText(review) == "Dismissed", model.reviewText(review))
             check("a dismissed review is in Dismissed, not Waiting on others (T-1039), listed under All, not under Active", !inActive && inAll
                   && model.prInbox[.waiting]?.joined().contains { $0.url == review.url } != true,
-                  "active \(inActive), all \(inAll), approved \(review.approved), later \(model.inLater.contains(review.url))")
+                  "active \(inActive), all \(inAll), approved \(review.approved), snoozed \(model.snoozes[review.url] != nil)")
             model.undoManager?.undo()
             check("and Undo brings it back", model.waitingReviews.contains { $0.url == review.url })
             await undoStep(model)
@@ -46,7 +46,7 @@ extension SelfTest {
             let hidden = !model.ownPullRequests.contains { $0.url == own.url }
             model.settings.prFilter = .all
             check("Dismiss takes one of the user's PRs out of the inbox; All shows it, \"Dismissed\" (T-818)",
-                  hidden && model.ownPullRequests.contains { $0.url == own.url } && model.reviewText(own) == "Dismissed" && model.isDismissed(own),
+                  hidden && model.ownPullRequests.contains { $0.url == own.url } && model.reviewText(own) == "Dismissed" && model.canBringBack(own),
                   "hidden \(hidden), \(model.reviewText(own))")
             model.settings.prFilter = .active
             let saved = model.github

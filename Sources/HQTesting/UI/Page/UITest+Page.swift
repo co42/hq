@@ -340,7 +340,31 @@ extension UITest {
         await ui.click(ui.anchor("fold:dismissed"))
         await ui.until(2) { ui.anchorFrame("group:dismissed") == nil }
         await check("Hide folds it back", ui.anchorFrame("pill:\(review.url)") == nil)
+        // A snoozed PR folds into a line of its own, beside the dismissed (2026-12-08, Co).
+        // A PR alone, not in a stack: a stack stays in its base's group.
+        let alone = model.prInbox(searched: false).values.joined().filter { $0.count == 1 }.map { $0[0] }
+        guard let other = alone.first(where: { $0.url != review.url && model.standing($0).away == nil && model.inInbox($0) && model.prStackedOn($0) == nil }) else {
+            model.bringBackReview(review.url)
+            return fail("a second review in the seed")
+        }
+        let snooze = model.remind("Look later", at: model.now.addingTimeInterval(3600), links: [ModalRoute.github(other.url).selectionKey])
+        await ui.until(3) { ui.anchorFrame("fold:snoozed") != nil }
+        await check("a snoozed review folds into the snoozed line, apart from the dismissed", ui.anchorFrame("fold:snoozed") != nil
+                    && ui.anchorFrame("fold:dismissed") != nil && ui.anchorFrame("pill:\(other.url)") == nil)
+        await ui.click(ui.anchor("fold:snoozed"))
+        await ui.until(3) { ui.anchorFrame("group:snoozed") != nil }
+        model.scrollTarget = ModalRoute.github(other.url).selectionKey
+        await ui.until(3) { ui.anchorFrame("pill:\(other.url)") != nil }
+        await check("its Show shows it as Snoozed above the line, Dismissed still folded", ui.anchorFrame("pill:\(other.url)") != nil
+                    && ui.anchorFrame("group:snoozed") != nil && ui.anchorFrame("group:dismissed") == nil,
+                    "pill \(ui.anchorFrame("pill:\(other.url)") != nil), snoozed \(ui.anchorFrame("group:snoozed") != nil), dismissed \(ui.anchorFrame("group:dismissed") != nil), group \(model.prGroup(other)), shown \(model.expandedCards.map(\.rawValue).sorted())")
+        await ui.click(ui.anchor("fold:snoozed"))
+        model.removeNotice(snooze.id)
         model.bringBackReview(review.url)
+        let snoozed = { (model.prInbox[.snoozed] ?? []).joined().count }
+        await ui.until(2) { ui.anchorFrame("fold:dismissed") == nil && (snoozed() > 0) == (ui.anchorFrame("fold:snoozed") != nil) }
+        await check("a line shows only while it counts one", ui.anchorFrame("fold:dismissed") == nil
+                    && (snoozed() > 0) == (ui.anchorFrame("fold:snoozed") != nil), "\(snoozed()) snoozed")
     }
 
     /// Under 900 pt a PR row's date and task key end its byline, left of its pill (T-961); wider, the date has its column.

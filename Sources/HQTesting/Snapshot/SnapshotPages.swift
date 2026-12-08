@@ -36,21 +36,21 @@ extension Snapshot {
                 model.sessions = model.sessions.filter { !$0.status.needsYou }
                 model.notices = model.notices.filter { $0.dueAt != nil }
             },
-            // A review dismissed, under All: "Dismissed" in its own group, no orange (T-693, T-1039), with #430, whose reminder is
-            // still to come, its mark and its words kept (T-1119); each fold saying Hide; the image-sync stack open and the drafts shown (T-961);
+            // A review dismissed, under All: "Dismissed" in its own group, no orange (T-693, T-1039), and #430, whose reminder is
+            // still to come, in Snoozed, its pill saying until when; each fold saying Hide; the image-sync stack open and the drafts shown (T-961);
             // static-cdn #512, a folded stack's base, selected: its tile's count on the selection.
             Page(name: "cockpit-dismissed") { model in
                 model.settings.prFilter = .all
                 model.openStacks = ["https://github.com/acme/image-sync/pull/80"]
-                model.expandedCards = [.drafts, .dismissed]
+                model.expandedCards = [.drafts, .snoozed, .dismissed]
                 if let review = need(model.reviewRequests.first(where: model.waitsForReview), "review that waits") { model.dismissReview(review.url) }
                 model.selectedItem = ModalRoute.github("https://github.com/acme/static-cdn/pull/512").selectionKey
             },
-            // Dismissed shown under Active, Sessions folded to bring it up: #430, its reminder still to come, with its mark and
-            // its quiet "Waiting for you", beside a review the user dismissed (T-1119).
+            // Snoozed and Dismissed shown under Active, Sessions folded to bring them up: #430, its reminder still to come, "Until …"
+            // in Snoozed, above a review the user dismissed.
             Page(name: "cockpit-later") { model in
                 model.settings.folded = [.sessions]
-                model.expandedCards = [.dismissed]
+                model.expandedCards = [.snoozed, .dismissed]
                 if let review = need(model.reviewRequests.first(where: model.waitsForReview), "review that waits") { model.dismissReview(review.url) }
             },
             // The Projects filter on (T-863): Registry and CDN hidden, the count shown beside the glyph, on its own glass (T-927).

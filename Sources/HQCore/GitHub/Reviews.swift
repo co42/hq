@@ -3,38 +3,51 @@ import HQKit
 
 /// What the page shows under items, and the PRs' review state.
 extension AppModel {
-    /// Dismiss on a review request: out of Needs You and the Review group, no longer orange, "Dismissed", until the user's
-    /// review is asked again or a commit lands (T-693). On one of the user's PRs: out of Yours until it changes (T-818).
+    /// Dismiss: a snooze with no end (2026-12-08, Co). In Dismissed until it changes for the user: their review asked
+    /// again or a commit (T-693); on theirs, a commit or someone else's word (T-818). A snooze on it goes, one Undo.
     func dismissReview(_ url: String) {
-        let old = seen[.dismissed(url)]
+        let old = seen[.dismissed(url)], snoozes = snoozeReminders(of: url)
         seen[.dismissed(url)] = .now
-        registerUndo("Dismiss") { $0.seen[.dismissed(url)] = old }
+        notices.removeAll { snoozes.contains($0) }
+        registerUndo("Dismiss") { model in
+            model.seen[.dismissed(url)] = old
+            model.notices += snoozes
+            model.scheduleDue()
+        }
+        scheduleDue()
     }
 
-    /// Bring Back on a dismissed review: orange again, in the Review group and Needs You (T-710).
+    /// Bring Back on a dismissed or snoozed PR: back in its group, orange again where it waits for the user (T-710); its
+    /// snooze's reminder deleted, one Undo.
     func bringBackReview(_ url: String) {
-        let old = seen[.dismissed(url)]
+        let old = seen[.dismissed(url)], snoozes = snoozeReminders(of: url)
         seen[.dismissed(url)] = nil
-        registerUndo("Bring Back") { $0.seen[.dismissed(url)] = old }
+        notices.removeAll { snoozes.contains($0) }
+        registerUndo("Bring Back") { model in
+            model.seen[.dismissed(url)] = old
+            model.notices += snoozes
+            model.scheduleDue()
+        }
+        scheduleDue()
     }
 
-    /// Where a PR stands for the user: its words, group, seal and whether it waits, as the dismiss they gave it and a
-    /// reminder still to come leave them.
+    /// The open reminders still to come about a PR: what snoozes it.
+    func snoozeReminders(of url: String) -> [Notice] {
+        let key = ModalRoute.github(url).selectionKey
+        return notices.filter { $0.kind == .reminder && $0.readAt == nil && ($0.dueAt ?? .distantPast) > now && $0.links.contains(key) }
+    }
+
+
+    /// Where a PR stands for the user: its words, group, seal and whether it waits, as their dismiss or snooze leaves them.
     func standing(_ item: GitHubItem) -> PRStanding {
-        PRStanding(item, dismissedAt: seen[.dismissed(item.url)], later: inLater.contains(item.url))
+        PRStanding(item, dismissedAt: seen[.dismissed(item.url)], snoozed: snoozes[item.url], now: now)
     }
 
-    /// A review that waits, or one of the user's PRs, dismissed: its menus offer Bring Back.
-    func isDismissed(_ item: GitHubItem) -> Bool { standing(item).showsDismissed }
+    /// Its menus offer Dismiss: any open PR the user wrote or reviews, in every group, not one already away (2026-12-08, Co).
+    func canDismiss(_ item: GitHubItem) -> Bool { inInbox(item) && standing(item).away == nil }
 
-    /// Its menus offer Dismiss: a review in Needs You, or one of the user's open PRs (T-818), not one in Later (T-1119).
-    func canDismiss(_ item: GitHubItem) -> Bool {
-        let standing = standing(item)
-        return inNeedsYou(item) || item.role == .mine && (item.state == .open || item.state == .draft) && !standing.dismissed && !standing.later
-    }
-
-    /// Dismissed since it last changed for the user (`PRStanding.dismissed`).
-    func dismissed(_ item: GitHubItem) -> Bool { standing(item).dismissed }
+    /// Its menus offer Bring Back: dismissed or snoozed.
+    func canBringBack(_ item: GitHubItem) -> Bool { standing(item).away != nil }
 
     /// After a PR the user reviews, the next one in the inbox's Review group (what waits for them, T-868), with the search,
     /// and around; nil when none other waits (T-456).

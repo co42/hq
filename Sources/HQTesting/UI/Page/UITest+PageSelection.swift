@@ -8,7 +8,7 @@ extension UITest {
     /// a click on a card's face shows the card's menu.
     static func pageSelection(_ model: AppModel, _ ui: Driver) async {
         guard let outline = ui.outline, let coordinator = outline.coordinator, let (collection, grid) = ui.grid,
-              let pr = model.reviewRequests.first(where: { model.prGroup($0) != .dismissed }) ?? model.ownPullRequests.first,
+              let pr = model.reviewRequests.first(where: { model.standing($0).away == nil }) ?? model.ownPullRequests.first,
               let task = model.addTask(status: .todo, title: "Select me") else { return fail("a task, a card and a PR to select") }
         await endUndoGroup(model)
         await ui.settle(0.4)

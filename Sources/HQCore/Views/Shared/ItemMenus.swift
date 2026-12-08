@@ -414,7 +414,7 @@ private struct OpenItems: View {
     }
 }
 
-/// A PR's review: Start Review Session…, then Dismiss or Bring Back when it applies.
+/// A PR's review: Start Review Session…, then Dismiss on one the user wrote or reviews, or Bring Back once it's away.
 private struct ReviewItems: View {
     let item: GitHubItem
     var push = false
@@ -422,10 +422,10 @@ private struct ReviewItems: View {
 
     var body: some View {
         Button("Start Review Session…") { model.beginStart(pullRequest: item, push: push) }
-        if model.canDismiss(item) {
-            Button("Dismiss") { model.dismissReview(item.url) }
-        } else if model.isDismissed(item) {
+        if model.canBringBack(item) {
             Button("Bring Back") { model.bringBackReview(item.url) }
+        } else if model.canDismiss(item) {
+            Button("Dismiss") { model.dismissReview(item.url) }
         }
     }
 }
@@ -594,9 +594,6 @@ extension AppModel {
         case .linkToTask: break
         }
     }
-
-    /// The PR is in Needs You: it waits for the user's review, not dismissed nor put away for later.
-    func inNeedsYou(_ item: GitHubItem) -> Bool { waitingReviews.contains { $0.url == item.url } }
 }
 
 extension AppModel {

@@ -278,7 +278,7 @@ enum SeedData {
             Notice(kind: .reminder, text: "Call noor about the GPU quota", links: ["task:13"], at: ago(5)),
             Notice(kind: .reminder, text: "Write the Q1 infra plan", at: ago(600),
                    dueAt: ReminderTime.date(.nextWeek, now: now)),
-            Notice(kind: .reminder, text: "Review the tokio bump before standup", links: ["github:\(gh)registry/pull/430"], at: ago(40),
+            Notice(kind: .reminder, text: "Review the tokio bump before standup", links: ["github:\(gh)registry/pull/430"], at: ago(20),
                    dueAt: ReminderTime.date(.tomorrow, now: now)),
         ], waitsSeenAt: ago(30))
         // What people wrote since the user last looked (T-893): three on #80, a review on #418, a mention on issue #77 in Replies.
