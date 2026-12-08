@@ -23,9 +23,7 @@ struct FindBar: View {
                 }
                 .frame(width: Metric.searchField)
                 .uiTestAnchor("find-field")
-            Text(find.status)
-                .kitType(.meta)
-                .monospacedDigit()
+            Text(numbers: find.status, in: .secondary)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize()

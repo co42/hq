@@ -24,7 +24,7 @@ struct HoldPicker: View {
                     .uiTestAnchor("hold-reason")
                     .onSubmit(block)
                 HStack {
-                    Text("It holds until you or a session unblocks it.").kitType(.meta).foregroundStyle(.secondary)
+                    Text("It holds until you or a session unblocks it.").kitType(.secondary).foregroundStyle(.secondary)
                     Spacer(minLength: Space.sm)
                     Button(editing ? "Save" : "Block", action: block).keyboardShortcut(.defaultAction)
                 }
@@ -36,7 +36,7 @@ struct HoldPicker: View {
                     if let other = model.task(id) { TaskPickRow(task: other) }
                 }
                 Text(kind == .after ? "Nothing moves: the task's window lists what it comes after." : "It lets go on its own once that task is done.")
-                    .kitType(.meta).foregroundStyle(.secondary)
+                    .kitType(.secondary).foregroundStyle(.secondary)
             }
         }
         .padding(Space.md)

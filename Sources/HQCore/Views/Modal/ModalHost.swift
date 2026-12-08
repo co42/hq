@@ -145,7 +145,7 @@ private struct ModalHeader: View {
                 Button { model.back() } label: {
                     HStack(spacing: Space.xs) {
                         KitIcon.back.image
-                        Text(backTitle(previous)).lineLimit(1).truncationMode(.tail)
+                        Text(numbers: backTitle(previous), in: .title).lineLimit(1).truncationMode(.tail)
                     }
                     .frame(maxWidth: Metric.backTitleMax).fixedSize(horizontal: true, vertical: false)
                 }
@@ -153,8 +153,7 @@ private struct ModalHeader: View {
                 .help("Back to \(model.title(of: previous)) (\(escapesBack ? "Escape" : "⌘["))")
                 .uiTestAnchor("modal-back")
             }
-            Text(title)
-                .kitType(.header)
+            Text(numbers: title, in: .header)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .padding(.leading, Space.xs)

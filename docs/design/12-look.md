@@ -55,7 +55,9 @@ Every color token is one `Ink.Paint` per meaning: SwiftUI takes it as a style (`
 
 ### Type
 
-macOS text styles. Body 13 for titles and rows; Subheadline 11 for second lines, chips and meta (monospaced digits); keys in Subheadline mono (repo and branch lines are Subheadline, not mono); section headers Title 2 bold; the modal's title Title 1.
+macOS text styles. Body 13 for titles and rows; Subheadline 11 for second lines, chips and meta; keys in Subheadline mono (repo and branch lines are Subheadline, not mono); section headers Title 2 bold; the modal's title Title 1.
+
+**Numbers in the mono face** (2026-12-08, Co), wherever HQ shows one: keys (T-12) and PR numbers (#418), durations and dates (3d, 44m, Sat 9:00), counts on headers, buttons, badges and pills (12, +3, 3 of 12), sizes (442k, 60%). A number alone takes a mono role (Meta, Count, Badge); one inside a line of words, "registry #5849 · noor", "Working · 44m", is a mono run in that line's role, at its size and weight, on its baseline (`Text(numbers:in:)`, `KitType.numbers`). SF Mono has SF's cap height and ascender at each size, so it reads the same size beside it; its digits are slightly narrower. A digit that's part of a word (co42, v23-mono, a hash) stays in the line's face. The mono face is named once, `KitType.mono`, so a theme can swap it. Identifiers are never localized: a PR's number or a key keeps its digits whole in every locale, "#5849", never "#5 849" (T-1211); `tools/lint.pl` refuses a key or a `#` before an interpolated number in localized text, and digits made monospaced alone. A note's own text (its lists' numbers, its tables) stays in its body face.
 
 ### Space and shape
 

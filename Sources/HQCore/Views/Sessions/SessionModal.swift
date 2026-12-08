@@ -150,7 +150,7 @@ struct SessionModal: View {
                     if let question = session.question { MarkdownSurface(text: question) }
                     ForEach(Array(session.options.enumerated()), id: \.offset) { index, option in
                         HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                            Text("\(index + 1)").kitType(.meta).foregroundStyle(.secondary)
+                            Text(verbatim: "\(index + 1)").kitType(.meta).foregroundStyle(.secondary)
                             Text(option).kitType(.body)
                         }
                     }
@@ -233,8 +233,7 @@ struct SessionModal: View {
         let routes = ping.links.compactMap(ModalRoute.init(key:)).filter { $0 != .session(session.id) }
         VStack(alignment: .leading, spacing: Space.sm) {
             HStack(spacing: Space.sm) {
-                Text("Pinged \(AppModel.ago(ping.at, now: model.now))")
-                    .kitType(.titleStrong)
+                Text(numbers: "Pinged \(AppModel.ago(ping.at, now: model.now))", in: .titleStrong)
                     .foregroundStyle(Ink.attention.text)
                 Spacer(minLength: 0)
                 Button("Done") { model.readPings(of: session.id, by: "its window") }

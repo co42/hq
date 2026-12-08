@@ -19,8 +19,7 @@ struct ClosedSessionsModal: View {
                 ModalGroup(title: "Open when HQ quit") {
                     ModalBox {
                         HStack(spacing: Space.sm) {
-                            Text("\(gone.count) session\(gone.count == 1 ? " was" : "s were") open when HQ quit and \(gone.count == 1 ? "isn't" : "aren't") running now.")
-                                .kitType(.title)
+                            Text(numbers: "\(gone.count) session\(gone.count == 1 ? " was" : "s were") open when HQ quit and \(gone.count == 1 ? "isn't" : "aren't") running now.", in: .title)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Button("Dismiss") { model.dismissReopen() }
                                 .help("Keep them in Closed Sessions")
@@ -81,7 +80,7 @@ struct ClosedSessionsModal: View {
         } label: {
             HStack(spacing: Space.xs) {
                 (open ? KitIcon.disclosed : KitIcon.disclosure).image(Metric.iconMark)
-                Text("\(count) closed session\(count == 1 ? "" : "s")")
+                Text(numbers: "\(count) closed session\(count == 1 ? "" : "s")", in: .secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

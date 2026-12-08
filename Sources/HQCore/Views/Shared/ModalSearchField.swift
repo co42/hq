@@ -21,10 +21,8 @@ struct ModalSearchField: View {
                 if next == .cancel { if text.isEmpty { model.closeModal() } else { text = "" } } else { command(next) }
             }
             .uiTestAnchor(anchor)
-            Text(text.isEmpty ? hint : "\(found) of \(total)")
-                .kitType(.meta)
+            Text(numbers: text.isEmpty ? hint : "\(found) of \(total)", in: .secondary)
                 .foregroundStyle(.tertiary)
-                .monospacedDigit()
         }
         .padding(.horizontal, Space.md)
         .frame(height: Metric.archiveField)

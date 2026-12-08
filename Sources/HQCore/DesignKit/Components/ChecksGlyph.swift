@@ -21,7 +21,7 @@ struct ChecksGlyph: View {
             case .failed:
                 KitIcon.checkFailed.image(Metric.iconRow).foregroundStyle(Ink.danger.mark).frame(width: Metric.glyphSlot)
                 if let count = item.checkCount?.failed, count > 0 {
-                    Text("\(count)").monospacedDigit().foregroundStyle(Ink.danger.text).fixedSize()
+                    Text(verbatim: "\(count)").kitType(.meta).foregroundStyle(Ink.danger.text).fixedSize()
                 }
             case .running: SpinningIcon(icon: .workingRing, color: Ink.motion.mark.ns).frame(width: Metric.glyphSlot)
             case .none: EmptyView()

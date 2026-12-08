@@ -89,7 +89,7 @@ private struct ItemGroup: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.sm) {
                 Text(title).kitType(.titleStrong)
-                Text(filtered ? "\(routes.count) of \(total)" : "\(total)").kitType(.meta).foregroundStyle(.secondary)
+                Text(numbers: filtered ? "\(routes.count) of \(total)" : "\(total)", in: .secondary).foregroundStyle(.secondary)
             }
             .padding(.horizontal, Space.md)
             .frame(height: Metric.listRow, alignment: .center)

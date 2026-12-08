@@ -42,7 +42,7 @@ struct FactChip: View {
     var truncation: Text.TruncationMode = .tail
 
     var body: some View {
-        Text(text).lineLimit(1).truncationMode(truncation).foregroundStyle(.secondary).monospacedDigit()
+        Text(numbers: text, in: .secondary).lineLimit(1).truncationMode(truncation).foregroundStyle(.secondary)
             .labelCapsule()
     }
 }

@@ -30,8 +30,7 @@ struct DescriptionBlock: View {
                                 editing: editable ? editor(editing) : nil, catchesDoubleClick: false,
                                 anchors: MarkdownAnchors(editor: "description-editor:\(id)"))
                 if preview.hidden > 0 {
-                    Text("\(preview.hidden) more \(preview.hidden == 1 ? "line" : "lines"): open the task to read them all.")
-                        .kitType(.callout)
+                    Text(numbers: "\(preview.hidden) more \(preview.hidden == 1 ? "line" : "lines"): open the task to read them all.", in: .callout)
                         .foregroundStyle(.secondary)
                 }
             }

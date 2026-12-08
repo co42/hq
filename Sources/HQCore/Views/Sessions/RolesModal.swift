@@ -273,10 +273,9 @@ private struct RoleDetail: View {
         let count = text.utf16.count
         let limit = AppModel.roleTextLimit
         if count >= limit * 9 / 10 {
-            Text(count > limit
+            Text(numbers: count > limit
                  ? "\(count.formatted()) of \(limit.formatted()) characters: a session may get it cut. Claude Code takes \(AppModel.hookTextLimit.formatted()) from a hook, HQ’s line included."
-                 : "\(count.formatted()) of \(limit.formatted()) characters: Claude Code takes \(AppModel.hookTextLimit.formatted()) from a hook, HQ’s line included.")
-                .kitType(.secondary)
+                 : "\(count.formatted()) of \(limit.formatted()) characters: Claude Code takes \(AppModel.hookTextLimit.formatted()) from a hook, HQ’s line included.", in: .secondary)
                 .foregroundStyle(count > limit ? AnyShapeStyle(Ink.danger.text.color) : AnyShapeStyle(.secondary))
                 .fixedSize(horizontal: false, vertical: true)
                 .uiTestAnchor("role-limit")

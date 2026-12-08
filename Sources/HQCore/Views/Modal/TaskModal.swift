@@ -124,7 +124,7 @@ struct TaskPageTop<Glyph: View, Title: View>: View {
                         .help("Open \(parent.key)")
                         .uiTestAnchor("modal-parent")
                 }
-                if let since { Text("· \(since)").lineLimit(1).layoutPriority(1).uiTestAnchor("modal-since") }
+                if let since { Text(numbers: "· \(since)", in: .secondary).lineLimit(1).layoutPriority(1).uiTestAnchor("modal-since") }
             }
             .kitType(.secondary)
             .foregroundStyle(.secondary)
@@ -354,10 +354,10 @@ struct TaskLine: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if task.status == .done { Text("Done").kitType(.secondary).foregroundStyle(.secondary) }
                 if let since = TaskAge(task, now: model.ageNow) {
-                    Text(since.short).kitType(.meta).foregroundStyle(.secondary).fixedSize().help(since.help)
+                    Text(verbatim: since.short).kitType(.meta).foregroundStyle(.secondary).fixedSize().help(since.help)
                 }
             } else {
-                Text("T-\(id), deleted").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Text(numbers: "T-\(id), deleted", in: .title).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             if let remove {
                 RowIconButton("Remove", icon: .close, help: removeHelp, action: remove)

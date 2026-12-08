@@ -7,8 +7,7 @@ extension SessionCard {
     var trayView: some View {
         HStack(spacing: Space.xs) {
             if content.open {
-                Text("\(content.team.count) session\(content.team.count == 1 ? "" : "s")")
-                    .kitType(.meta)
+                Text(numbers: "\(content.team.count) session\(content.team.count == 1 ? "" : "s")", in: .secondary)
                     .foregroundStyle(.secondary)
                     .fixedSize()
             } else {
@@ -19,7 +18,7 @@ extension SessionCard {
                             .uiTestAnchor("tray-face:\(member.session.id)")
                     }
                     if faces.more > 0 {
-                        Text("+\(faces.more)")
+                        Text(verbatim: "+\(faces.more)")
                             .kitType(.meta)
                             .fontWeight(.semibold)
                             .foregroundStyle(.secondary)

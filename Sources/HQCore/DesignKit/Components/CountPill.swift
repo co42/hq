@@ -7,8 +7,7 @@ struct CountPill: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text)
-            .kitType(.meta)
+        Text(numbers: text, in: .secondary)
             .fontWeight(.medium)
             .foregroundStyle(.secondary)
             .padding(.horizontal, Metric.pillPadding)

@@ -16,7 +16,7 @@ struct NewCommentsMark: View {
         HStack(spacing: Space.xs) {
             if !new.isEmpty {
                 KitIcon.newComments.image(Metric.iconRow).foregroundStyle(Ink.accent)
-                Text("\(new.count)").monospacedDigit().foregroundStyle(Ink.accentRole.text).fixedSize()
+                Text(verbatim: "\(new.count)").kitType(.meta).foregroundStyle(Ink.accentRole.text).fixedSize()
             }
         }
         .kitType(.meta)

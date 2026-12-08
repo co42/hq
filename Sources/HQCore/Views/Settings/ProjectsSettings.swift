@@ -78,8 +78,7 @@ private struct ProjectListRow: View {
                 .frame(width: Metric.labelDot, height: Metric.labelDot)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name)
-                Text(Self.summary(tasks: use.tasks, sessions: use.sessions))
-                    .kitType(.meta)
+                Text(numbers: Self.summary(tasks: use.tasks, sessions: use.sessions), in: .secondary)
                     .foregroundStyle(.secondary)
             }
         }

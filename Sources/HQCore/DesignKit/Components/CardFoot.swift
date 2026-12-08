@@ -12,7 +12,7 @@ struct GroupLabel: View {
         HStack(spacing: Space.sm) {
             Circle().fill(color).frame(width: Metric.labelDot, height: Metric.labelDot)
             Text(title.uppercased()).kitType(.groupLabel).foregroundStyle(.secondary)
-            Text("\(count)").kitType(.meta).foregroundStyle(.secondary)
+            Text(verbatim: "\(count)").kitType(.meta).foregroundStyle(.secondary)
             Ink.rowRule.color.frame(height: Metric.tableRule)
         }
         .frame(height: Metric.prGroupLabel)
