@@ -29,6 +29,7 @@ final class BreathingView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         addSubview(host)
+        NotificationCenter.default.addObserver(self, selector: #selector(motionChanged), name: Motion.changed, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -48,7 +49,7 @@ final class BreathingView: NSView {
     override func layout() {
         super.layout()
         host.frame = bounds.insetBy(dx: -Self.spread, dy: -Self.spread)
-        if !breathes { breathe() }
+        if !breathes, !Motion.still { breathe() }
     }
 
     override func viewDidMoveToWindow() {
@@ -56,9 +57,16 @@ final class BreathingView: NSView {
         if window != nil { breathe() }
     }
 
-    /// From the glow held (none of this view) to its peak and back, eased as SwiftUI eases.
+    @objc private func motionChanged() { breathe() }
+
+    /// From the glow held (none of this view) to its peak and back, eased as SwiftUI eases; held still under `Motion.still`.
     private func breathe() {
         guard let layer = host.layer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.opacity = Motion.still ? 0 : 1
+        CATransaction.commit()
+        guard !Motion.still else { return layer.removeAnimation(forKey: "breathe") }
         let animation = CABasicAnimation(keyPath: "opacity")
         animation.fromValue = 0
         animation.toValue = 1

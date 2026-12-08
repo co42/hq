@@ -18,10 +18,16 @@ extension UITest {
         func faces() -> [FaceLayer] { ui.findAll(FaceView.self).map(\.face) }
         func working() -> [FaceLayer] { faces().filter(\.isWorking) }
         await check("working faces are on the page", !working().isEmpty, "\(faces().count) faces")
-        await check("each working face sways on the render server", working().allSatisfy(\.sways), "\(working().filter { !$0.sways }.count) of \(working().count) still")
         func breathing() -> [BreathingView] { ui.findAll(BreathingView.self) }
+        // A test copy holds them still, so captures match; with motion on they move as the user sees them.
+        await check("in a test copy working faces stand upright and glows hold at rest", working().allSatisfy { !$0.sways }
+                    && !breathing().isEmpty && breathing().allSatisfy { !$0.breathes }, "\(working().filter(\.sways).count) swaying, \(breathing().filter(\.breathes).count) breathing")
+        let stillAtStart = Motion.still
+        Motion.still = false
+        await check("each working face sways on the render server", working().allSatisfy(\.sways), "\(working().filter { !$0.sways }.count) of \(working().count) still")
         await check("a card that needs the user breathes on the render server", !breathing().isEmpty && breathing().allSatisfy(\.breathes),
               "\(breathing().count) breathing, \(breathing().filter { !$0.breathes }.count) without their animation")
+        Motion.still = stillAtStart
         // A zoom step draws every glow again at its size, the toolbar's waiting face's too (T-971).
         func glows() -> [BreathingView] {
             func search(_ view: NSView) -> [BreathingView] { ((view as? BreathingView).map { [$0] } ?? []) + view.subviews.flatMap(search) }
