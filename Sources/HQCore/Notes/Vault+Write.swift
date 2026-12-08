@@ -46,7 +46,8 @@ nonisolated extension Vault {
         keys(&note, "blocked_by", task.blockedBy)
         keys(&note, "after", task.after)
         if !task.sessions.isEmpty || note.has("sessions") { note.set("sessions", list: task.sessions) }
-        if !note.has("created") { note.set("created", Self.dayString(task.created)) }
+        // Kept as written while it reads as the task's, an older note's day too.
+        if note.string("created").flatMap(NoteDate.parse) != task.created { note.set("created", NoteDate.minute(task.created)) }
         note.body = task.body.isEmpty ? "" : task.body + "\n"
         try write(note, to: URL(fileURLWithPath: path))
     }

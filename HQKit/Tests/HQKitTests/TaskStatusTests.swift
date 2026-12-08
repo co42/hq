@@ -51,7 +51,7 @@ private func task(_ status: TaskStatus = .todo) -> TaskItem {
 }
 
 @Test func doneEndsBlockedAndKeepsItsFirstDate() {
-    let first = Date(timeIntervalSince1970: 1_000), later = Date(timeIntervalSince1970: 2_000)
+    let first = Date(timeIntervalSince1970: 1_020), later = Date(timeIntervalSince1970: 2_040)
     var item = task(.doing)
     item.blocked = true
     item.blockedReason = "Waits on infra"
@@ -68,7 +68,7 @@ private func task(_ status: TaskStatus = .todo) -> TaskItem {
 }
 
 @Test func doingTakesTheTimeAndLeavingDropsIt() {
-    let start = Date(timeIntervalSince1970: 1_000), later = Date(timeIntervalSince1970: 2_000)
+    let start = Date(timeIntervalSince1970: 1_020), later = Date(timeIntervalSince1970: 2_040)
     var item = task(.backlog)
     item.set(status: .doing, now: start)
     #expect(item.doing == start && item.done == nil)
@@ -81,7 +81,7 @@ private func task(_ status: TaskStatus = .todo) -> TaskItem {
 }
 
 @Test func everyStatusTakesItsTimeAndOnlyItsOwn() {
-    let start = Date(timeIntervalSince1970: 1_000), later = Date(timeIntervalSince1970: 2_000)
+    let start = Date(timeIntervalSince1970: 1_020), later = Date(timeIntervalSince1970: 2_040)
     var item = task(.doing)
     item.set(status: .todo, now: start)
     #expect(item.todo == start && item.since == start && item.doing == nil && item.backlog == nil)
@@ -99,7 +99,7 @@ private func task(_ status: TaskStatus = .todo) -> TaskItem {
 }
 
 @Test func aNoteWithoutADateIsDatedInItsStatusOnly() {
-    let at = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    let at = Date(timeIntervalSinceReferenceDate: 800_000_040)
     for status in TaskStatus.allCases {
         var item = task(status)
         item.doing = status == .doing ? nil : at.addingTimeInterval(-60)

@@ -78,8 +78,9 @@ public struct TaskItem: Identifiable, Hashable, Sendable, Codable {
         }
     }
 
-    /// Dates the status it's in and drops the others' dates: on a move, and on a new task.
+    /// Dates the status it's in, to the minute its note keeps, and drops the others' dates: on a move, and on a new task.
     public mutating func stamp(now: Date = .now) {
+        let now = NoteDate.kept(now)
         done = status == .done ? (done ?? now) : nil
         doing = status == .doing ? now : nil
         todo = status == .todo ? now : nil
@@ -98,6 +99,7 @@ public struct TaskItem: Identifiable, Hashable, Sendable, Codable {
 
     /// Dates the status it's in, for a note that has no date for it.
     public mutating func date(status at: Date) {
+        let at = NoteDate.kept(at)
         switch status {
         case .backlog: backlog = at
         case .todo: todo = at
