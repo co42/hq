@@ -66,7 +66,7 @@ extension SelfTest {
             guard let pr = inbox[group]?.first?.first else { continue }
             let read = !model.newActivity(pr).isEmpty ? ["Mark as Read"] : model.canMarkUnread(pr) ? ["Mark as Unread"] : []
             let rows = { (words: String) in ["Open", "Open on GitHub", "Start Review Session…", words] + read + ["—", "Link to Task…", "Link to Session ▸",
-                                             "—", "Remind Me…", "Copy ▸"] }
+                                             "—", "Snooze ▸", "Copy ▸"] }
             menu("a PR in \(group.title): Dismiss", PullRequestMenu(item: pr), model, rows("Dismiss"))
             model.dismissReview(pr.url)
             menu("dismissed from \(group.title), Bring Back", PullRequestMenu(item: pr), model, rows("Bring Back"))
@@ -78,11 +78,14 @@ extension SelfTest {
         model.settings.prFilter = filter
         if let own = model.ownPullRequests.first {
             menu("a PR's chip on a task: Dismiss", LinkMenu(route: .github(own.url)), model, ["Open", "Open on GitHub", "Start Review Session…", "Dismiss",
-                 "—", "Remind Me…", "Copy ▸"])
+                 "—", "Snooze ▸", "Copy ▸"])
             model.dismissReview(own.url)
             menu("its chip once dismissed: Bring Back", LinkMenu(route: .github(own.url)), model, ["Open", "Open on GitHub", "Start Review Session…",
-                 "Bring Back", "—", "Remind Me…", "Copy ▸"])
+                 "Bring Back", "—", "Snooze ▸", "Copy ▸"])
             model.bringBackReview(own.url)
+            let times = ReminderTime.Preset.available(now: model.now).map(\.title) + ["—", "Custom…"]
+            menu("Snooze ▸ on a PR: the When picker's times, then Custom… (2026-12-08, Co)", PullRequestMenu(item: own), model, times, in: "Snooze")
+            menu("Snooze ▸ on its chip: the same", LinkMenu(route: .github(own.url)), model, times, in: "Snooze")
         } else {
             check("the seed has a PR of the user's", false)
         }

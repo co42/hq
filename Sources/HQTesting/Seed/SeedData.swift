@@ -276,7 +276,7 @@ enum SeedData {
             Notice(kind: .session, source: s8, text: "Push progress works on a 10 GB image. Watch it run before I merge?",
                    links: ["task:53", "github:\(pr80)"], at: ago(8)),
             Notice(kind: .reminder, text: "Call noor about the GPU quota", links: ["task:13"], at: ago(5)),
-            Notice(kind: .reminder, text: "Write the Q1 infra plan", at: ago(600),
+            Notice(kind: .reminder, text: "Write the Q1 infra plan", links: ["task:13"], at: ago(600),
                    dueAt: ReminderTime.date(.nextWeek, now: now)),
             Notice(kind: .reminder, text: "Review the tokio bump before standup", links: ["github:\(gh)registry/pull/430"], at: ago(20),
                    dueAt: ReminderTime.date(.tomorrow, now: now)),

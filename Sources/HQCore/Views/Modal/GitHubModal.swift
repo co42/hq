@@ -85,8 +85,8 @@ extension GitHubItem {
 }
 
 
-/// A PR window's actions: Reload, Remind Me…, Copy, Next Review while Reviews lists another PR (T-456) else Open on GitHub,
-/// then ⋯. One HQ hasn't read from GitHub yet (T-888) has its page's alone.
+/// A PR window's actions: Reload, Snooze (a PR) or Remind Me… (an issue), Copy, Next Review while Reviews lists another
+/// PR (T-456) else Open on GitHub, then ⋯. One HQ hasn't read from GitHub yet (T-888) has its page's alone.
 struct GitHubActions: View {
     let url: String
     let item: GitHubItem?
@@ -94,7 +94,7 @@ struct GitHubActions: View {
 
     var body: some View {
         ReloadButton(page: url)
-        if item != nil { RemindMeButton(route: .github(url)) }
+        if let item { if item.kind == .pullRequest { SnoozeButton(url: url) } else { RemindMeButton(route: .github(url)) } }
         CopyItemButton(route: .github(url))
         if item != nil, let next = model.nextReview(after: url) {
             Button("Next Review") { model.goToNextReview(from: url) }

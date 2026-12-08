@@ -37,6 +37,29 @@ extension AppModel {
         return notices.filter { $0.kind == .reminder && $0.readAt == nil && ($0.dueAt ?? .distantPast) > now && $0.links.contains(key) }
     }
 
+    /// Snooze ▸ on a PR (2026-12-08, Co): one reminder linked to it, its line the words, no sheet; a snooze it had moves
+    /// to the new time and a dismissal goes, so it comes back then. One Undo.
+    func snooze(pullRequest url: String, _ preset: ReminderTime.Preset) {
+        let due = ReminderTime.date(preset, now: now)
+        let old = seen[.dismissed(url)]
+        seen[.dismissed(url)] = nil
+        let moved = snoozeReminders(of: url).min { ($0.dueAt ?? .distantFuture) < ($1.dueAt ?? .distantFuture) }
+        let row = moved ?? Notice(kind: .reminder, text: githubItem(url).map(\.title) ?? url, links: [ModalRoute.github(url).selectionKey],
+                                  at: .now, dueAt: due, project: shownProject)
+        if let index = notices.firstIndex(where: { $0.id == row.id }) {
+            notices[index].dueAt = due
+            notices[index].at = .now
+        } else {
+            notices.append(row)
+        }
+        registerUndo("Snooze") { model in
+            model.seen[.dismissed(url)] = old
+            model.notices.removeAll { $0.id == row.id }
+            if moved != nil { model.notices.append(row) }
+            model.scheduleDue()
+        }
+        scheduleDue()
+    }
 
     /// Where a PR stands for the user: its words, group, seal and whether it waits, as their dismiss or snooze leaves them.
     func standing(_ item: GitHubItem) -> PRStanding {

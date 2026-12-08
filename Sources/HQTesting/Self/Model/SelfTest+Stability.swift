@@ -253,6 +253,35 @@ extension SelfTest {
         model.undoManager?.undo()
         check("and Undo snoozes it again", model.notices.contains { $0.id == snooze.id } && model.prGroup(review) == .snoozed)
         model.notices.removeAll { $0.id == snooze.id }
+        // Snooze ▸ (2026-12-08, Co): one reminder, no sheet; again, it moves; on a dismissed PR, the dismissal goes; one Undo each.
+        let key = ModalRoute.github(review.url).selectionKey
+        let snoozesOf = { model.snoozeReminders(of: review.url) }
+        let count = model.notices.count
+        await undoStep(model)
+        model.snooze(pullRequest: review.url, .tomorrow)
+        check("Snooze ▸ Tomorrow makes one reminder linked to it, its title the words, due tomorrow 9:00, no sheet",
+              model.notices.count == count + 1 && snoozesOf().count == 1 && snoozesOf().first?.text == review.title
+                && snoozesOf().first?.dueAt == ReminderTime.date(.tomorrow, now: model.now) && model.modal == nil && model.prGroup(review) == .snoozed,
+              "\(snoozesOf().map { "\($0.text) \(String(describing: $0.dueAt))" })")
+        await undoStep(model)
+        model.snooze(pullRequest: review.url, .nextWeek)
+        check("snoozed again, its reminder moves: still one", snoozesOf().count == 1
+              && snoozesOf().first?.dueAt == ReminderTime.date(.nextWeek, now: model.now), "\(snoozesOf().count)")
+        model.undoManager?.undo()
+        check("Undo puts the reminder back at its first time", snoozesOf().count == 1
+              && snoozesOf().first?.dueAt == ReminderTime.date(.tomorrow, now: model.now))
+        model.undoManager?.undo()
+        check("Undo again takes the snooze away", snoozesOf().isEmpty && model.prGroup(review) == .review)
+        await undoStep(model)
+        model.dismissReview(review.url)
+        await undoStep(model)
+        model.snooze(pullRequest: review.url, .hour)
+        check("Snooze on a dismissed PR clears the dismissal: Snoozed, back when it's due", model.prGroup(review) == .snoozed
+              && !model.standing(review).dismissed, "\(model.prGroup(review))")
+        check("a snooze isn't among the reminders to come (2026-12-08, Co)", !model.upcomingReminders.contains { $0.links.contains(key) },
+              model.remindersSummary)
+        model.bringBackReview(review.url)
+        check("Bring Back ends it", model.prGroup(review) == .review && snoozesOf().isEmpty)
         guard let own = model.allOwnPullRequests.first(where: { model.standing($0).away == nil && $0.state == .open }) else {
             return check("the seed has an open PR of the user's, not dismissed", false)
         }

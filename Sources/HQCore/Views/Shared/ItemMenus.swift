@@ -377,7 +377,11 @@ struct PullRequestMenu: View {
                 }
             }
             Divider()
-            Button("Remind Me…") { model.beginReminder(about: route) }
+            if item.kind == .pullRequest {
+                Menu("Snooze") { SnoozeItems(url: item.url) }
+            } else {
+                Button("Remind Me…") { model.beginReminder(about: route) }
+            }
             CopyMenu(route: route)
         }
     }
@@ -411,6 +415,20 @@ private struct OpenItems: View {
     var body: some View {
         if !own { Button("Open") { model.open(route, push: push) } }
         if let outside = model.outsideTitle(route) { Button(outside) { model.openOutside(route) } }
+    }
+}
+
+/// Snooze ▸ on a PR (2026-12-08, Co): the When picker's times, one click each, then Custom…, today's reminder sheet.
+struct SnoozeItems: View {
+    let url: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ForEach(ReminderTime.Preset.available(now: model.now), id: \.self) { preset in
+            Button(preset.title) { model.snooze(pullRequest: url, preset) }
+        }
+        Divider()
+        Button("Custom…") { model.beginReminder(about: .github(url)) }
     }
 }
 
@@ -490,7 +508,11 @@ struct LinkMenu: View {
         }
         if let github { ReviewItems(item: github, push: model.modal != nil) }
         Divider()
-        if output { Button("Remind Me…") { model.beginReminder(about: route) } }
+        if let github, github.kind == .pullRequest {
+            Menu("Snooze") { SnoozeItems(url: github.url) }
+        } else if output {
+            Button("Remind Me…") { model.beginReminder(about: route) }
+        }
         CopyMenu(route: route)
         let linked = task.map { model.isLinked(route, to: $0) } ?? false
         if linked || route.removable { Divider() }

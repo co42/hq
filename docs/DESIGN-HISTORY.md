@@ -128,6 +128,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Every pill in Dismissed is quiet (2026-12-05, T-1171)
 - Dismiss and Bring Back on every PR the user wrote or reviews, in every group; Replies keep Mark as Read (2026-12-08, T-1216, Co): a review given or a snoozed PR had no way out
 - A dismissal is a snooze with no end; a snoozed PR has its own Snoozed group and fold, its pill saying until when (2026-12-08, T-1216, Co): Dismissed mixed both
+- Snooze ▸ on a PR in place of Remind Me…, the When picker's times and Custom…; the window's header a Snooze pull-down; a snooze out of the Reminders popover's Upcoming (2026-12-08, T-1217, Co): a PR's reminder only ever said "later"
 - PR, file and artifact rows share their columns; one face per row (2026-11-05)
 - PRs the user reviews include those they reviewed, `reviewed-by:@me` (2026-11-06)
 - Order: latest first, a review by when it was asked (2026-11-06)

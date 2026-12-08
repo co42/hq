@@ -42,7 +42,7 @@ extension UITest {
             await check("Copy keeps its size while it says Copied", before != nil && copySize() == before,
                   "\(String(describing: before)) → \(String(describing: copySize()))")
             await check("a PR's header Copy copies its link, as Copy Link does (T-619)", Pasteboard.copied == pr.url, Pasteboard.copied ?? "nothing copied")
-            await headerHeights(ui, "a PR's", ["modal-close", "reload", "item-remind-me", "copy-item", "github-more"])
+            await headerHeights(ui, "a PR's", ["modal-close", "reload", "item-snooze", "copy-item", "github-more"])
             await ui.closeModal()
             // Every header's controls one height, ⋯ included (T-569).
             if let task = require("a task to open", model.tasks.first) {
