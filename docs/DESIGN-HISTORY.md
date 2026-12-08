@@ -342,6 +342,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Slate palette, one hue one meaning; the needs-you sky warm, no violet (2026-12-03, T-1005, Co): picked among Stock, three tuned families and three of its own, in the mockup HQ Colors
 - A Synthwave theme: night-violet neutrals and Outrun's sky, its top part only (2026-12-08, T-1036, Co): the first piece of the synthwave look, the rest waits for Co's picks
 - Synthwave's Texture: Film Grain (the default), Scanlines or None, through both lights, dark and light (2026-12-08, T-1036, Co): picked over sun slices and scanlines on the top alone; Slate has none
+- Film grain strays lighter and darker than the light, at full strength, not only darker by 45% (2026-12-08, T-1213, Co): on his screen it read as a fade, 1.5 in 255 against the scanlines' 6.5
 - One `Ink.Paint` per color meaning; cards take the recipe's wash and 35% edge; Frosted drops SwiftUI cards' contact shadow (2026-12-04, T-1077): the `…NS` twins and the role aliases went
 - Chips are neutral capsules, color only in their mark (2026-12-04, T-1077, Co)
 - Look's lights each behind a switch with a strength in Settings › Appearance, Co's defaults (2026-11-24, T-642, Co)

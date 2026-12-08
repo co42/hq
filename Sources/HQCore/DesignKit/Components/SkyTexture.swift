@@ -3,8 +3,9 @@ import AppKit
 /// Synthwave's textures (DESIGN.md §12, Theme): masks at the screen's pixels over a light, so each scales the light under it
 /// and leaves the page alone. Drawn on the CPU, once per size.
 enum SkyTexture {
-    /// Film grain: blue noise, a grain a point, softened between grains; each point keeps between `1 - amount` and all
-    /// of the light. A tile `Metric.grainTile` points wide, repeated.
+    /// Film grain: blue noise, a grain a point, softened between grains. Each grain strays from the light by up to `amount`
+    /// either way, scaled into the mask so the brightest is full: the light, drawn stronger by `keeps`, stays as bright on
+    /// average. A tile `Metric.grainTile` points wide, repeated.
     static func grain(scale: CGFloat, amount: Double) -> CGImage? {
         let points = Int(Metric.grainTile), pixels = Int((Metric.grainTile * scale).rounded())
         let noise = blueNoise
@@ -15,7 +16,7 @@ enum SkyTexture {
             let tx = fx - Double(x0), ty = fy - Double(y0)
             func at(_ x: Int, _ y: Int) -> Double { Double(noise[((y + points) % points) * points + (x + points) % points]) }
             let n = (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty
-            return 1 - amount * (1 - n) / 2
+            return (1 + amount * n) / (1 + amount)
         }
     }
 
@@ -41,10 +42,24 @@ enum SkyTexture {
     static func keeps(_ texture: Look.Texture, amount: Double) -> Double {
         switch texture {
         case .none: 1
-        case .grain: 1 - amount / 2
-        case .scanlines: 1 - amount * (1 - (0..<64).reduce(0.0) { $0 + beam((Double($1) + 0.5) / 64 - 0.5, 1) } / 64)
+        case .grain: 1 / (1 + amount)
+        case .scanlines: 1 - amount * (1 - beamAverage)
         }
     }
+
+    /// How strong a texture is over a light drawn at `alpha`: Ink's, or weaker where the light, drawn stronger by what the
+    /// texture takes, would pass full, so it stays as bright on average.
+    static func amount(_ texture: Look.Texture, alpha: Double) -> Double {
+        let alpha = max(alpha, 0.01)
+        return switch texture {
+        case .none: 0
+        case .grain: min(Ink.grain, max(0, 1 / alpha - 1))
+        case .scanlines: min(Ink.scanlines, max(0, (1 - alpha) / (1 - beamAverage)))
+        }
+    }
+
+    /// A full beam's light, on average across its pitch.
+    private static let beamAverage = (0..<64).reduce(0.0) { $0 + beam((Double($1) + 0.5) / 64 - 0.5, 1) } / 64
 
     /// A beam's light `d` pitches from its middle: thin in faint light, wider in full light.
     private static func beam(_ d: Double, _ bright: Double) -> Double { exp2((-14 + 9 * bright) * 4 * d * d) }
