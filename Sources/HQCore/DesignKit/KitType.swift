@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Type roles (DESIGN.md §12). The system font with macOS text styles.
-enum KitType {
+enum KitType: CaseIterable {
     /// Rows, cards, subtasks: Body 13.
     case title
     /// Top-level tasks, card names: Body 13 semibold.
@@ -106,6 +106,23 @@ enum KitType {
         return line
     }
 
+    /// How far the face's baseline sits above SF's on the held line: its text is drawn that much lower, onto SF's. Nil for SF.
+    var heldShift: CGFloat? {
+        guard face != nil, let line = heldLine else { return nil }
+        if let shift = Self.shifts[self] { return shift }
+        let shift = Self.descent(Text("Ag").font(font).lineHeight(.exact(points: line)))
+            - Self.descent(Text("Ag").font(.system(size: Self.size(parts.style), weight: parts.weight, design: parts.design)))
+        Self.shifts[self] = shift
+        return shift
+    }
+
+    /// How far a text's line reaches below its first baseline, as SwiftUI lays it out, unrounded.
+    static func descent(_ text: some View) -> CGFloat {
+        let box = BaselineBox()
+        _ = NSHostingView(rootView: BaselineReader(box: box) { text }.fixedSize()).fittingSize // lint: ok measured once, never shown
+        return box.descent
+    }
+
     /// For AppKit views (the outline, Quick Open's field, the editor): made once per role, since rows ask on every draw.
     var nsFont: NSFont {
         if let font = Self.fonts[self] { return font }
@@ -117,6 +134,7 @@ enum KitType {
     private static var fonts: [KitType: NSFont] = [:]
     private static var swiftFonts: [KitType: Font] = [:]
     private static var lines: [CGFloat: CGFloat] = [:]
+    private static var shifts: [KitType: CGFloat] = [:]
     private static var sizes: [NSFont.TextStyle: CGFloat] = [:]
 
     /// The zoom or the theme changed: fonts are made again at the new size, in the new faces.
@@ -126,6 +144,7 @@ enum KitType {
         monoFonts = [:]
         numberedTexts = [:]
         lines = [:]
+        shifts = [:]
         sizes = [:]
     }
 
@@ -195,8 +214,22 @@ enum KitType {
 }
 
 extension View {
-    /// The role's font, on SF's line in a theme's faces.
-    func kitType(_ type: KitType) -> some View { font(type.font).lineHeight(type.heldLine.map { .exact(points: $0) }) }
+    /// The role's font, on SF's line and baseline in a theme's faces.
+    func kitType(_ type: KitType) -> some View {
+        font(type.font).lineHeight(type.heldLine.map { .exact(points: $0) }).heldBaseline(type.heldShift)
+    }
+
+    /// Text in a face whose baseline sits `shift` above SF's on the same line: drawn that much lower, onto SF's, and its
+    /// baseline guides where SF's are, so what aligns on it lands as with SF.
+    @ViewBuilder func heldBaseline(_ shift: CGFloat?) -> some View {
+        if let shift, shift != 0 {
+            offset(y: shift) // grid: ok onto SF's baseline, a fraction of a line
+                .alignmentGuide(.firstTextBaseline) { $0[.firstTextBaseline] + shift }
+                .alignmentGuide(.lastTextBaseline) { $0[.lastTextBaseline] + shift }
+        } else {
+            self
+        }
+    }
 }
 
 extension Text {
@@ -204,5 +237,27 @@ extension Text {
     /// "3 of 12". Never localized: a PR's number or a key keeps its digits whole in every locale.
     init(numbers string: String, in type: KitType) {
         self = Text(type.numbered(string)).font(type.font)
+    }
+}
+
+
+/// What `BaselineReader` read.
+private nonisolated final class BaselineBox: @unchecked Sendable {
+    var descent: CGFloat = 0
+}
+
+/// Reads its one subview's first baseline as SwiftUI places it.
+private struct BaselineReader: Layout {
+    let box: BaselineBox
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let text = subviews.first else { return .zero }
+        let dimensions = text.dimensions(in: .unspecified)
+        box.descent = dimensions.height - dimensions[VerticalAlignment.firstTextBaseline]
+        return CGSize(width: dimensions.width, height: dimensions.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: .unspecified)
     }
 }

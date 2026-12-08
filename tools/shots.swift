@@ -70,6 +70,7 @@ struct Pixels {
 ///      at any zoom (a zoomed file is checked for this rule only).
 ///   8. Text on a fill marked with .contrastProbe reads at 4.5:1 at least on the PNG beside the file: its most
 ///      common color against the pixel farthest from it in luminance, inside the shape's rounded ends.
+///   9. A page in Synthwave at 100% is as tall as the same page in Slate: its faces keep SF's lines.
 /// What it guards is only what carries a probe: the modal column within its window at each zoom, the setup sheet's rows,
 /// a story's padding, the sessions header and empty sections' lines on the page, and one contrast probe. Most pages have one probe or none.
 /// Prints PASS or FAIL per file.
@@ -130,7 +131,31 @@ enum Layout {
                 for problem in problems { print("  - \(problem)") }
             }
         }
-        return failedFiles == 0
+        return failedFiles == 0 && themesKeepHeights(paths)
+    }
+
+    /// Rule 9: a page in another theme, at 100%, is as tall as Slate's twin (its name without "-synthwave"): a theme's faces
+    /// keep SF's lines. Zoomed, a line can wrap at another word in another face, so the self-test holds each role there.
+    static func themesKeepHeights(_ paths: [String]) -> Bool {
+        func page(_ path: String) -> Double? {
+            guard let data = FileManager.default.contents(atPath: path), let file = try? JSONDecoder().decode(File.self, from: data) else { return nil }
+            return file.probes.first { $0.kind == "area" && $0.name == "page" }?.height
+        }
+        var ok = true
+        for path in paths where path.contains("-synthwave") && !path.contains("-synthwave-calm") && !path.contains("-zoom") {
+            let twin = path.replacingOccurrences(of: "-synthwave-scanlines", with: "-synthwave")
+                .replacingOccurrences(of: "-synthwave-plain", with: "-synthwave")
+                .replacingOccurrences(of: "-synthwave", with: "")
+            guard let theirs = page(twin), let mine = page(path) else { continue }
+            let name = (path as NSString).lastPathComponent
+            if abs(mine - theirs) > pixelTolerance {
+                print("FAIL \(name)\n  - its page is \(fmt(mine)) pt tall, Slate's \(fmt(theirs)): a face drops SF's line (rule 9)")
+                ok = false
+            } else {
+                print("PASS \(name): as tall as \((twin as NSString).lastPathComponent)")
+            }
+        }
+        return ok
     }
 
     static func problems(_ file: File, path: String) -> [String] {
