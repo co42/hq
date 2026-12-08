@@ -52,8 +52,9 @@ extension SelfTest {
         model.toggleBacklog([task.id])
         check("the Backlog toggle stamps backlog", recent(model.task(task.id)?.backlog) && keys(task.id) == ["backlog"], note(task.id).text)
         model.setStatus(task.id, .done)
+        // Made and moved within one minute, it reads as done since it was made, as its note does.
         check("done takes the time and its words say Done … ago", recent(model.task(task.id)?.done) && keys(task.id) == ["done"]
-              && model.task(task.id).flatMap { TaskAge($0, now: .now) }?.words.hasPrefix("Done less than a minute ago, today at ") == true,
+              && model.task(task.id).flatMap { TaskAge($0, now: .now) }?.words.hasPrefix("Done less than a minute ago, ") == true,
               "\(String(describing: model.task(task.id).flatMap { TaskAge($0, now: .now) })) \(note(task.id).text)")
 
         // Through hq: the same stamps.
@@ -80,7 +81,38 @@ extension SelfTest {
             model.deleteTasks([id, id + 1])
         }
         model.deleteTasks([task.id, doing.id, later.id])
+        await readBackChecks(model)
         await datingChecks(model)
+    }
+
+    /// A task reads the same age and words once its note is read back from disk, as a relaunch or a rescan does.
+    private static func readBackChecks(_ model: AppModel) async {
+        guard let made = model.addTask(status: .doing, title: "Doing since it was made"),
+              let moved = model.addTask(status: .todo, title: "Moved to doing a while ago"),
+              let minute = NoteDate.parse("2026-12-01T10:00") else {
+            return check("tasks for the read-back checks", false)
+        }
+        // Moved 45 seconds past a minute, judged 59 and a half minutes after that minute.
+        model.changeTask(moved.id, "Move") { $0.set(status: .doing, now: minute.addingTimeInterval(45)) }
+        model.flushNoteWrites()
+        func pair(_ id: Int, at now: Date) -> (TaskAge?, TaskAge?) {
+            let task = model.task(id)
+            let read = task?.path.flatMap { Vault.task(at: URL(fileURLWithPath: $0), modified: .now) }
+            return (task.flatMap { TaskAge($0, now: now) }, read.flatMap { TaskAge($0, now: now) })
+        }
+        let fresh = pair(made.id, at: .now.addingTimeInterval(120))
+        check("read back, a task in its status since it was made still says so", fresh.0 != nil && fresh.0 == fresh.1
+              && fresh.1?.words.contains("since it was created") == true && fresh.1?.created == nil, "\(String(describing: fresh))")
+        let hour = pair(moved.id, at: minute.addingTimeInterval(3570))
+        check("read back, 59 and a half minutes in its status reads “59m” as before", hour.0 != nil && hour.0 == hour.1 && hour.1?.short == "59m",
+              "\(String(describing: hour))")
+        // An older note: `created` a day, its status dated from it by the one-time dating.
+        let old = Vault.task("---\ntitle: Old note\nstatus: todo\ntodo: \"2026-11-20T00:00\"\norder: 1\ncreated: 2026-11-20\n---\n",
+                             at: URL(fileURLWithPath: "/tmp/T-90003.md"), modified: .now)
+        check("an older note, its created a day and its status dated from it, still reads “since it was created”",
+              old.flatMap { TaskAge($0, now: .now) }.map { $0.words.contains("since it was created") && $0.created == nil } == true,
+              "\(String(describing: old.flatMap { TaskAge($0, now: .now) }))")
+        model.deleteTasks([made.id, moved.id])
     }
 
     /// An undated task takes its last move in HQ's edit log, else `created`, the one time ever; then its note's date alone.
@@ -128,8 +160,8 @@ extension SelfTest {
         check("after it, a task hq moved to doing, then set doing again in its note on day 5, takes day 5; another its note's date",
               after?.tasks.first { $0.id == moved.id }?.doing == again.modified && after?.tasks.first { $0.id == never.id }?.backlog == edited.modified,
               "\(String(describing: after?.tasks.first { $0.id == moved.id }?.doing))")
-        check("a note's date before it was made reads created, one ahead of now reads now",
+        check("a note's date before it was made reads created, one ahead of now reads now's minute",
               model.datingStatuses([early], complete: true, now: now)?.tasks.first?.backlog == made
-              && model.datingStatuses([late], complete: true, now: now)?.tasks.first?.backlog == now)
+              && model.datingStatuses([late], complete: true, now: now)?.tasks.first?.backlog == NoteDate.kept(now))
     }
 }

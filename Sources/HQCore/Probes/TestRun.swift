@@ -15,6 +15,8 @@ enum TestRun {
     static var snapshotting = false
     /// While a measure runs: the model's clock skips its tick, which refreshes every row (T-993).
     static var measuring = false
+    /// A check that judges ages against its own time: the model's clock skips its tick.
+    static var clockHeld = false
     /// Pages that showed This Item Is Gone: a page that names an item the seed doesn't have.
     static var goneShown = 0
 }

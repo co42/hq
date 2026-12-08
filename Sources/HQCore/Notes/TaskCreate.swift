@@ -10,7 +10,7 @@ extension AppModel {
         let split = TitleTags.split(title)
         var item = TaskItem(id: nextTaskID, title: split.title, project: project, tags: tags,
                             parent: placement.parent, order: placement.order,
-                            sessions: session.map { [$0] } ?? [], created: .now, modified: .now, body: body)
+                            sessions: session.map { [$0] } ?? [], created: NoteDate.kept(.now), modified: .now, body: body)
         item.links = links
         item.status = status
         item.stamp(now: item.created)

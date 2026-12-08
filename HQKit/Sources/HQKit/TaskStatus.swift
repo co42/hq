@@ -113,4 +113,7 @@ public enum NoteDate {
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         return String(format: "%04d-%02d-%02dT%02d:%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0, parts.hour ?? 0, parts.minute ?? 0)
     }
+
+    /// The date as a note keeps it, to its minute: what HQ holds, so a note read back reads the same.
+    public static func kept(_ date: Date) -> Date { Calendar.current.dateInterval(of: .minute, for: date)?.start ?? date }
 }

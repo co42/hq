@@ -71,6 +71,7 @@ Each runs beside the user's HQ and in the background. Every tool that starts a t
 - Anchors cost no view of their own under `.uiTestAnchors()`, so every SwiftUI root AppKit hosts (a row, a card, the modal) and every `ScrollView`'s content gets one: an anchor outside any makes a view of its own and the perf checks measure a heavier copy, and one in a scroll view its group spans neither scrolls into view nor clips.
 - Look a row's cell up again after every action. A check's condition looks up what it judges: a value read before the check never changes while it polls.
 - A flaky check is fixed at its cause, never retried around. A new or changed check passes five runs in a row under load before it merges (ITERATION.md, Each task).
+- **A check on a time** reads one time: it seeds its dates and judges them from one `now`, on a whole minute as the notes keep it, with HQ's own clock held (`TestRun.clockHeld`).
 - **A perf check** judges the work: the main thread's instructions (`ThreadWork`, `Stall.work`), which no load beside changes, a median with margin, the clock only a loose bound, and it fails when the work doubles (2026-12-03, T-993).
 
 ## Seed data and galleries
