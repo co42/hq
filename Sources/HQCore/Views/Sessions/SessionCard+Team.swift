@@ -108,13 +108,15 @@ struct TeamRow: View {
     var body: some View {
         HStack(spacing: Space.sm) {
             SessionFace(session, size: Metric.faceTeamRow, badged: false)
-            // The name comes first: on a narrow card the chips shorten as the card's do, down to none (T-901), then the
-            // capsule's time goes (T-964), then the name is cut.
+            // The name comes first: on a narrow row the chips shorten as a card's do (T-901), the role chip down to
+            // its initial, then none; its capsule has no word on a team row (T-1228, room for Model + tokens), only
+            // its glyph and time, the time going last, its glyph alone; the name is never cut.
             ViewThatFits(in: .horizontal) {
                 line(place: session.place, model: true)
                 line(place: session.repo, model: true)
-                line(place: session.repo, model: false)
-                line(place: nil, model: false)
+                line(place: session.repo, model: true, roleInitial: true)
+                line(place: session.repo, model: false, roleInitial: true)
+                line(place: nil, model: false, roleInitial: true)
                 line(place: nil, model: false, role: false)
                 line(place: nil, model: false, role: false, timed: false)
             }
@@ -135,22 +137,33 @@ struct TeamRow: View {
         .help(session.waitReason.map { "\(session.name): \($0)" } ?? session.name)
     }
 
-    /// Its name whole, the chips asked for and its timed capsule; untimed, the name cut and no chips.
-    private func line(place: String?, model: Bool, role: Bool = true, timed: Bool = true) -> some View {
+    /// Its name whole, the chips asked for (the role chip full or its initial) and its wordless capsule, timed or not.
+    private func line(place: String?, model: Bool, role: Bool = true, roleInitial: Bool = false, timed: Bool = true) -> some View {
         HStack(spacing: Space.sm) {
             HStack(spacing: Space.sm) {
                 Text(session.name)
-                    .kitType(.title)
+                    .kitType(.secondary)
                     .fontWeight(.medium)
                     .foregroundStyle(session.isRunning ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
                     .fixedSize(horizontal: timed, vertical: false)
-                if role, let chip = member.role { RoleChip(role: chip).fixedSize() }
-                if let place { FactChip(text: place).fixedSize() }
-                if model { ModelChip(session: session).fixedSize() }
+                    .uiTestAnchor("team-row-name:\(session.id)")
+                if role, let chip = member.role {
+                    RoleChip(role: chip, initial: roleInitial).fixedSize()
+                        .uiTestAnchor("team-row-role:\(session.id)")
+                }
+                if let place {
+                    FactChip(text: place).fixedSize()
+                        .uiTestAnchor("team-row-place:\(session.id)")
+                }
+                if model {
+                    ModelChip(session: session).fixedSize()
+                        .uiTestAnchor("team-row-model:\(session.id)")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            SessionStatePill(session: session, now: now, timed: timed, opens: true)
+            SessionStatePill(session: session, now: now, timed: timed, opens: true, wordless: true)
+                .uiTestAnchor("team-row-state:\(session.id)")
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SessionCard.space)) } action: { placed($0) }
         }
     }
