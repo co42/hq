@@ -50,7 +50,7 @@ enum MarkdownStyle {
 
     static var paragraph: NSParagraphStyle { line(lineHeight(.body)) }
 
-    static var base: [NSAttributedString.Key: Any] { [.font: body, .foregroundColor: Ink.primaryText.ns, .paragraphStyle: paragraph] }
+    static var base: [NSAttributedString.Key: Any] { TextLine.attributes(body, color: Ink.primaryText.ns).merging([.paragraphStyle: paragraph]) { $1 } }
 
     /// What a source line is, for the room the viewer gives it.
     private enum Kind: Equatable {
@@ -97,7 +97,7 @@ enum MarkdownStyle {
             if spaced(previous) { gap -= Metric.markdownLine }
             return max(gap, 0)
         }
-        func width(_ prefix: String) -> CGFloat { (prefix as NSString).size(withAttributes: [.font: MarkdownStyle.body]).width }
+        func width(_ prefix: String) -> CGFloat { (prefix as NSString).size(withAttributes: TextLine.attributes(MarkdownStyle.body)).width }
         text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: .byLines) { line, _, enclosing, _ in
             let line = line ?? ""
             let whole = NSRange(location: 0, length: (line as NSString).length)
@@ -194,7 +194,7 @@ enum MarkdownStyle {
         for (contents, enclosing, part) in MarkdownSyntax.fenceLines(text) {
             guard let part else { continue }
             fenced.insert(integersIn: enclosing.location..<NSMaxRange(enclosing))
-            storage.addAttributes([.font: code, .foregroundColor: part == .code ? Ink.secondaryText.ns : Ink.quietMark.ns], range: contents)
+            storage.addAttributes(TextLine.attributes(code, color: part == .code ? Ink.secondaryText.ns : Ink.quietMark.ns), range: contents)
         }
         let titleLine = space(storage, title: title)
         func each(_ regex: NSRegularExpression, _ body: (NSTextCheckingResult) -> Void) {
@@ -207,14 +207,14 @@ enum MarkdownStyle {
         func trait(_ trait: NSFontTraitMask, _ range: NSRange) {
             storage.enumerateAttribute(.font, in: range) { value, run, _ in
                 guard let font = value as? NSFont else { return }
-                storage.addAttribute(.font, value: NSFontManager.shared.convert(font, toHaveTrait: trait), range: run)
+                storage.addAttributes(TextLine.attributes(NSFontManager.shared.convert(font, toHaveTrait: trait)), range: run)
             }
         }
         each(headingLine) { match in
             let marks = match.range(at: 1)
             let level = text.substring(with: marks).prefix { $0 == "#" }.count
             let line = text.paragraphRange(for: match.range)
-            storage.addAttribute(.font, value: line == titleLine ? KitType.pageTitle.nsFont : heading(level), range: line)
+            storage.addAttributes(TextLine.attributes(line == titleLine ? KitType.pageTitle.nsFont : heading(level)), range: line)
             if level >= 5 { storage.addAttribute(.foregroundColor, value: Ink.secondaryText.ns, range: line) }
             quiet(marks)
         }
@@ -263,7 +263,7 @@ enum MarkdownStyle {
         }
         // Inline code last: what's inside it is code, whatever it looks like.
         each(inlineCodeSpan) { match in
-            storage.addAttributes([.font: inlineCode, .foregroundColor: Ink.secondaryText.ns], range: match.range)
+            storage.addAttributes(TextLine.attributes(inlineCode, color: Ink.secondaryText.ns), range: match.range)
             quiet(match.range(at: 1))
             quiet(match.range(at: 3))
         }

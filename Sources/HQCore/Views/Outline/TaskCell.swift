@@ -105,9 +105,9 @@ final class TaskCell: NSTableCellView {
         filter.action = #selector(toggleFilter)
         filter.wantsLayer = true
         filter.layer?.cornerRadius = Radius.chip
-        key.font = KitType.key.nsFont
+        key.font = KitType.key.nsFont // lint: ok a KeyField, which draws its digits in DesignKit
         key.textColor = Ink.secondaryText.ns
-        reason.font = KitType.secondary.nsFont
+        reason.kitType = .secondary
         reason.textColor = Ink.secondaryText.ns
         reason.lineBreakMode = .byTruncatingTail
         reasonMark.image = KitIcon.blocked.nsImage(.mark)
@@ -219,7 +219,7 @@ final class TaskCell: NSTableCellView {
         let id = task.id
         title.task = id
         title.delegate = coordinator
-        title.font = (size == .root ? KitType.rootTitle : KitType.title).nsFont
+        title.kitType = size == .root ? .rootTitle : .title
         title.textColor = task.status == .done ? Ink.secondaryText.ns : Ink.primaryText.ns
         // A title being edited keeps what's typed.
         if title.currentEditor() == nil, title.stringValue != task.title { title.stringValue = task.title }

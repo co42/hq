@@ -53,6 +53,8 @@ my @rules = (
   [code => qr//, qr{$kit|$test}, sub { /\b(?:NS)?Color\((?:red|white|hue|srgbRed|calibratedRed):/ }, "a raw color"],
   [code => qr//, qr{/DesignKit/Theme/|Art\.swift$|$test}, sub { $c{code} =~ /\b0x[0-9A-Fa-f]{6}\b|\bSRGB\((?:hex: *\d|red: *[\d.])|srgbRed: *[\d.]|\bFont\.custom\(|\bNSFont\(name:|\bfamily: *"/ }, "a color or a face named outside its theme: add it to ThemeSpec, in DesignKit/Theme/"],
   [code => qr//, qr{$kit|$test}, sub { /\.(?:system|monospacedSystemFont)\((?:size|ofSize):/ }, "a raw font size"],
+  [code => qr//, qr{$kit|$test}, sub { $c{code} =~ /\bNSTextField(?:Cell)?\(|\b(?:class|struct)\s+\w+\s*:\s*NSTextField(?:Cell)?\b|\.draw\((?:at|with):/ }, "AppKit text outside DesignKit's text parts: use KitField, or TextLine.draw"],
+  [code => qr//, qr{$kit|$test}, sub { $c{code} =~ /\[\.font:|^\s*\.font:\s|(?<![\w.])\w+\.font\s*=(?!=)|addAttributes?\(\.font\b/ && $c{code} !~ /\bTextLine\./ }, "an AppKit font outside DesignKit's text parts: set it through TextLine.attributes or a KitField's kitType"],
   [code => qr//, qr{$kit|$test}, sub { /\.monospacedDigit\(\)|\bmonospacedDigitSystemFont\b/ }, "digits alone in mono: numbers take the mono face, KitType.meta or Text(numbers:in:)"],
   [code => qr//, $test, sub { /\b(?:Text|Button|Label|Section|Menu|Toggle|LabeledContent)\((?:[^"]*\?\s*)?"[^"]*(?:T-|#)\\\((?!String\()/ }, "an identifier in localized text: a key or a PR's number groups its digits (5 849); use Text(numbers:in:) or String(n)"],
   [code => qr//, qr{$kit|$test}, sub { /(?:systemName|systemSymbolName):\s*"/ }, "an SF Symbol by name"],

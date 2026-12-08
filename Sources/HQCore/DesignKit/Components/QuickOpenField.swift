@@ -22,7 +22,7 @@ struct QuickOpenField: NSViewRepresentable {
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = KitType.field.nsFont
+        field.kitType = .field
         field.placeholderString = prompt
         field.delegate = context.coordinator
         field.cell?.lineBreakMode = .byTruncatingTail
@@ -36,7 +36,7 @@ struct QuickOpenField: NSViewRepresentable {
     }
 
     /// Takes the keyboard as it arrives in its window: a focus asked for before then finds no field (T-684).
-    final class Field: NSTextField {
+    final class Field: KitField {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard window != nil else { return }

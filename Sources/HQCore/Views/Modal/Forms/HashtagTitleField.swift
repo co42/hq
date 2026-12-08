@@ -14,7 +14,7 @@ struct HashtagTitleField: NSViewRepresentable {
         let field = FirstField()
         field.bezelStyle = .roundedBezel
         field.isBezeled = true
-        field.font = KitType.body.nsFont
+        field.kitType = .body
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.placeholderString = placeholder
@@ -74,7 +74,7 @@ struct HashtagTitleField: NSViewRepresentable {
 }
 
 /// Takes the keyboard once it is in its window, as a form's first field does, unless a text has it by then.
-final class FirstField: NSTextField {
+final class FirstField: KitField {
     private var focused = false
 
     override func viewDidMoveToWindow() {
