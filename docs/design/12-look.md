@@ -22,7 +22,7 @@ Every color token is one `Ink.Paint` per meaning: SwiftUI takes it as a style (`
 | Role | Means, and only that | Light / dark mark | Where |
 |---|---|---|---|
 | accent | selection, links, a window's main button | the Mac's accent | selected rows and cards, links, a modal's prominent button, the unread dot, the note callout |
-| `on` | a control that is on | #6E7480 / #5E636E, white text; `onFill` a soft gray for a small toggle, primary glyph | section toggles (Backlog, Done, Pinned Only), the Projects button while some are hidden, a story's and a card's description and filter toggles, an open team, a pinned file or artifact (its pin in primary) |
+| `on` | a control that is on | #6E7480 / #5E636E, white text; `onFill` a soft gray for a small toggle, primary glyph | section toggles (Backlog, Done, Pinned Only), the Projects button while some are hidden, a story's and a card's description and filter toggles, an open team, an open stack's base's kind tile and its count, a pinned file or artifact (its pin in primary) |
 | `motion` | work in motion | the accent; blue when it is graphite | working and compacting, a doing task, running checks, a working capsule and card light, the progress bar's doing |
 | `attention` | waits on the user | #F68600 / #FF9C3F | asks, plan, ping, who waits, wait counts, a PR waiting for their review, a due reminder |
 | `success` | finished well | #2EAF6B / #52CD86 | done, checks passed, approved, all clear, the tip callout |

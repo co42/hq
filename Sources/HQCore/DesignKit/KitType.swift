@@ -24,6 +24,8 @@ enum KitType {
     case sectionTitle
     /// A count of what waits on the user, on the section bar: Subheadline 11 bold with monospaced digits.
     case count
+    /// A count on a tile's corner, how many PRs are stacked on one: Caption 2 10 bold with monospaced digits.
+    case badge
     /// The modal's header title: Headline 13.
     case header
     /// Labels in the modal (On it, Subtasks): Subheadline 11 semibold.
@@ -59,6 +61,7 @@ enum KitType {
         case .section, .heading2: (.title3, .semibold, .default)
         case .sectionTitle: (.title2, .bold, .default)
         case .count: (.subheadline, .bold, .default)
+        case .badge: (.caption2, .bold, .default)
         case .groupLabel: (.subheadline, .semibold, .default)
         case .field: (.title2, .regular, .default)
         case .pageTitle: (.title1, .semibold, .default)
@@ -82,7 +85,7 @@ enum KitType {
         if let font = Self.swiftFonts[self] { return font }
         let parts = parts
         let plain = Font.system(size: Self.size(parts.style), weight: parts.weight, design: parts.design)
-        let font = self == .meta || self == .count ? plain.monospacedDigit() : plain
+        let font = self == .meta || self == .count || self == .badge ? plain.monospacedDigit() : plain
         Self.swiftFonts[self] = font
         return font
     }
@@ -115,7 +118,7 @@ enum KitType {
         case .bold: .bold
         default: .regular
         }
-        if self == .meta || self == .count { return .monospacedDigitSystemFont(ofSize: size, weight: weight) }
+        if self == .meta || self == .count || self == .badge { return .monospacedDigitSystemFont(ofSize: size, weight: weight) }
         return parts.design == .monospaced ? .monospacedSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
     }
 }

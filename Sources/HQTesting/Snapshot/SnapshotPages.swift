@@ -25,12 +25,14 @@ extension Snapshot {
         return [
             Page(name: "cockpit"),
             // A review dismissed, under All: "Dismissed" in its own group, no orange (T-693, T-1039), with #430, whose reminder is
-            // still to come, its mark and its words kept (T-1119); each fold saying Hide; the image-sync stack open and the drafts shown (T-961).
+            // still to come, its mark and its words kept (T-1119); each fold saying Hide; the image-sync stack open and the drafts shown (T-961);
+            // static-cdn #512, a folded stack's base, selected: its tile's count on the selection.
             Page(name: "cockpit-dismissed") { model in
                 model.settings.prFilter = .all
                 model.openStacks = ["https://github.com/acme/image-sync/pull/80"]
                 model.expandedCards = [.drafts, .dismissed]
                 if let review = need(model.reviewRequests.first(where: model.waitsForReview), "review that waits") { model.dismissReview(review.url) }
+                model.selectedItem = ModalRoute.github("https://github.com/acme/static-cdn/pull/512").selectionKey
             },
             // Dismissed shown under Active, Sessions folded to bring it up: #430, its reminder still to come, with its mark and
             // its quiet "Waiting for you", beside a review the user dismissed (T-1119).
