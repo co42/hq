@@ -78,9 +78,21 @@ extension UITest {
                     "\([goal.id, first.id, third.id, part.id].map(faded))")
         // A selected block's header: its ring on the tray, the tray's own fill under it.
         func shape(_ key: String) -> CardShape? { outline.cardsView.shapes.first { $0.key == key } }
-        await check("selected, a block's header takes a ring, no fill of its own, over its tray painted as a card",
-                    shape("card:\(second.id)")?.kind == .ring && shape("card:\(second.id)")?.ring == .selected && shape("tray:\(second.id)")?.kind == .tray,
+        await check("selected, a block's header takes a ring over its tray painted as a card",
+                    shape("card:\(second.id)")?.kind == .selection && shape("card:\(second.id)")?.ring == .selected && shape("tray:\(second.id)")?.kind == .tray,
                     "\(String(describing: shape("card:\(second.id)")))")
+        // Its tint as drawn: the selection's, over the whole tray, under the cards in it; its header's row draws none.
+        func tinted(_ paint: Ink.Paint, _ tint: CardShape.Tint) -> Bool {
+            let key = "card:\(second.id)"
+            guard let fill = outline.cardsView.fill(of: key), let at = outline.cardsView.shapes.firstIndex(where: { $0.key == key }),
+                  let tray = outline.cardsView.shapes.firstIndex(where: { $0.key == "tray:\(second.id)" }),
+                  let card = outline.cardsView.shapes.firstIndex(where: { $0.key == "card:\(part.id)" }) else { return false }
+            var want: CGColor?
+            outline.cardsView.effectiveAppearance.performAsCurrentDrawingAppearance { want = paint.ns.cgColor }
+            return shape(key)?.tint == tint && fill == want && fill.alpha > 0 && tray < at && at < card && ui.rowView(second.id, in: outline)?.block == true
+        }
+        let tint = { "fill \(String(describing: outline.cardsView.fill(of: "card:\(second.id)"))) row \(String(describing: ui.rowView(second.id, in: outline)?.block))" }
+        await check("and its tint fills its whole tray, under its subtasks' cards, its header's row drawing none", tinted(Ink.taskSelection, .selected), tint())
         await check("an open block's ring goes round its whole tray, its subtasks too",
                     { () -> Bool in
                         guard let ring = shape("card:\(second.id)")?.rect, let tray = shape("tray:\(second.id)")?.rect else { return false }
@@ -88,6 +100,7 @@ extension UITest {
                     }(), "ring \(String(describing: shape("card:\(second.id)")?.rect)), tray \(String(describing: shape("tray:\(second.id)")?.rect))")
         TestRun.keyWindow = false
         coordinator.keyboardChanged()
+        await check("without the keyboard, the same tray gray, no ring", tinted(Ink.selectionInactive, .inactive) && shape("card:\(second.id)")?.ring == nil, tint())
         // A click on a blocking task's chip selects that task.
         if ui.press(outline, at: ui.taskCell(third.id)?.blockers.windowPoint(of: first.id), on: .blockers) {
             await check("a click on a blocking task's chip selects it", model.selectedTasks == [first.id], "\(model.selectedTasks)")

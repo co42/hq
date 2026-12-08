@@ -153,6 +153,9 @@ final class TaskOutlineView: NSTableView {
             // The task the keys act on, unselected: the hover fill, no ring (2026-11-20, T-708).
             let focused = task != nil && task == coordinator?.focus && hasKeyboard
             if rowView.focused != focused { rowView.focused = focused }
+            // A block's header: its tray takes its selection and focus fills, whole.
+            let block = task.map { coordinator?.plan.blocks.contains($0) == true } ?? false
+            if rowView.block != block { rowView.block = block }
             // The face's column keeps its width as the outline resizes, so AppKit leaves its cell where it was.
             if let faces = rowView.view(atColumn: 0) as? FacesCell {
                 let frame = rowView.convert(frameOfCell(atColumn: 0, row: row), from: self)
@@ -188,7 +191,7 @@ final class TaskOutlineView: NSTableView {
         return last
     }
 
-    /// A block's tray, then a card for each task but a block's header, bare on its tray.
+    /// A block's tray, then a card for each task but a block's header, bare on its tray; a selected block's tint and ring right over its tray.
     private func storyShapes() -> [CardShape] {
         guard let coordinator else { return [] }
         let selected = Set(selectedRowIndexes)
@@ -217,15 +220,24 @@ final class TaskOutlineView: NSTableView {
                 }
                 let tray = NSRect(x: edges.left, y: card.minY, width: max(cardsRight - edges.left - edges.right, 0), height: bottom - card.minY)
                 trays.append(CardShape(rect: tray, radius: top ? Radius.card : Radius.tray, kind: .tray, key: "tray:\(id)"))
-                // A block's header, a story's too, sits bare on its tray (T-991); a ring takes its whole tray, open or folded.
-                guard let ring else { continue }
-                cards.append(CardShape(rect: tray.insetBy(dx: 2, dy: 2), radius: (top ? Radius.card : Radius.tray) - 2, kind: .ring, ring: ring, key: "card:\(id)"))
+                // A block's header, a story's too, sits bare on its tray (T-991); selected, its tint and ring take the whole
+                // tray, open or folded: over its tray, under the cards and trays in it.
+                let tint = blockTint(selected: selected.contains(row), focused: coordinator.focus == id && keyboard, keyboard: keyboard)
+                guard ring != nil || tint != nil else { continue }
+                trays.append(CardShape(rect: tray.insetBy(dx: 2, dy: 2), radius: (top ? Radius.card : Radius.tray) - 2, kind: .selection, ring: ring,
+                                       tint: tint, key: "card:\(id)"))
             } else {
                 cards.append(CardShape(rect: card, radius: top ? Radius.card : Radius.row, kind: flat ? .flat : .card, ring: ring,
                                        key: "card:\(id)"))
             }
         }
         return trays + cards
+    }
+
+    /// A block's fill over its tray, as a card's row has it.
+    private func blockTint(selected: Bool, focused: Bool, keyboard: Bool) -> CardShape.Tint? {
+        if selected { return keyboard ? .selected : .inactive }
+        return focused ? .focus : nil
     }
 
     /// While a task is dragged over the rows: the card it would drop onto, ringed; the cards hold still (2026-11-10).

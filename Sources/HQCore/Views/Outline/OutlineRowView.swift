@@ -32,6 +32,8 @@ final class OutlineRowView: NSTableRowView {
     var radius = Radius.row { didSet { if radius != oldValue { needsDisplay = true } } }
     /// The task the keys act on: the hover fill while it isn't selected.
     var focused = false { didSet { if focused != oldValue { needsDisplay = true } } }
+    /// A block's header: its tray draws its selection and focus, whole, so its row draws neither.
+    var block = false { didSet { if block != oldValue { needsDisplay = true } } }
     private(set) var hovered = false
 
     override init(frame: NSRect) {
@@ -52,8 +54,9 @@ final class OutlineRowView: NSTableRowView {
     }
 
     /// A selected card: a faint tint here, its accent ring on the card's own layer, whole (2026-11-10); gray while the rows
-    /// don't have the keyboard.
+    /// don't have the keyboard. A block's are on its tray's.
     override func drawSelection(in dirtyRect: NSRect) {
+        guard !block else { return }
         let active = (window?.firstResponder as? NSView).map { $0.isDescendant(of: superview ?? self) } ?? false
         guard card != nil else { return fill(active ? Ink.rowSelection.ns : Ink.selectionInactive.ns) }
         fill(active ? Ink.taskSelection.ns : Ink.selectionInactive.ns)
@@ -61,7 +64,7 @@ final class OutlineRowView: NSTableRowView {
 
     override func drawBackground(in dirtyRect: NSRect) {
         super.drawBackground(in: dirtyRect)
-        if focused, !isSelected, card != nil { fill(Ink.hover.ns) }
+        if focused, !isSelected, !block, card != nil { fill(Ink.hover.ns) }
     }
 
     override func drawDraggingDestinationFeedback(in dirtyRect: NSRect) {

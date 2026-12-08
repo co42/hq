@@ -92,7 +92,7 @@ enum Ink {
     static var content: Paint { contents[Look.shared.theme] }
     /// Raised cards: session cards, the PR, file and artifact cards, the lists: white, or an elevated gray in dark mode.
     static var card: Paint { cards[Look.shared.theme] }
-    /// Nothing: a selected block header's ring is its edge alone.
+    /// Nothing: a block's ring with no tint.
     static let clear = Paint(.clear, color: .clear)
     /// A done task's card: flat, behind the open ones.
     static var doneCard: Paint { doneCards[Look.shared.theme] }

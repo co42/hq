@@ -72,8 +72,8 @@ extension UITest {
         await check("and hidden: a header's height again", abs(cardHeight() - Metric.rootHeader) < 0.5, looks())
         let looseGlyph = cell().map { outline.convert($0.glyph.frame, from: $0).minX }
         guard let step = model.addSubtask(to: id, title: "Its first step") else { return fail("a first subtask") }
-        // One card, its tray: its header bare on it, no card of its own but a selection's or Blocked ring (T-991).
-        func bare() -> Bool { outline.cardsView.shapes.contains { $0.key == "tray:\(id)" } && shape().map { $0.kind == .flat && $0.ring != nil } ?? true }
+        // One card, its tray: its header bare on it, no card of its own but its selection over the tray (T-991).
+        func bare() -> Bool { outline.cardsView.shapes.contains { $0.key == "tray:\(id)" } && shape().map { $0.kind == .selection } ?? true }
         func progress() -> Bool {
             onSecondLine { $0.progress } && cell().map { $0.progress.style == .root && $0.progress.tally.total == 1 && abs($0.progress.frame.minX - $0.key.frame.minX) < 0.5 } == true
         }

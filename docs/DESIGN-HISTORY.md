@@ -160,6 +160,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - A story's header is one line, its title first, 12 pt of padding on four sides (2026-12-02, T-962, Co)
 - A story is one block, its header bare on its tray; 12 pt padding in every card and header; a story's subtasks 24 pt in (2026-12-03, T-991, Co): the story's own card made a folded story a card in a card
 - A selected story or block rings its whole tray, its subtasks too (2026-12-08, Co): the ring round its header alone looked like a subset
+- Its tint fills the whole tray too, under the cards in it (2026-12-08, Co): the ring round the tray with the tint behind the header alone still read as a subset
 - A tray is painted as a card; a selection fades nothing (2026-12-04, T-1147, Co): the outline and the shadow show the depth
 - The outline is one flat AppKit table, a change one diff of row ids (2026-12-04, T-1118)
 - A card is the same at rest and under the pointer; the whole card drags, no grip (2026-11-10, T-372)

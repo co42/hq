@@ -2,17 +2,21 @@ import AppKit
 import SwiftUI
 
 /// One shape behind the outline's rows: a raised card, a done task's flat card, a block's tray painted as a card
-/// (2026-12-04, T-1147), or a selected block header's ring, its edge alone.
+/// (2026-12-04, T-1147), or a block's selection: its tint and ring over its whole tray, under the cards in it.
 struct CardShape: Equatable {
-    enum Kind: Equatable { case card, flat, tray, ring }
+    enum Kind: Equatable { case card, flat, tray, selection }
     /// A selected card's accent ring, as a session card's, thinner and lighter among several
     /// when the focus is elsewhere (`kept`, 2026-11-20, T-708); the card a dragged task would drop onto (2026-11-10).
     enum Ring: Equatable { case selected, kept, drop }
+    /// A block's fill over its tray: the selection's tint while the rows have the keyboard, gray otherwise; the focus, unselected, the hover fill.
+    enum Tint: Equatable { case selected, inactive, focus }
 
     var rect: CGRect
     var radius: CGFloat
     var kind: Kind = .card
     var ring: Ring?
+    /// A block's selection: what fills its tray under its cards, as a card's row is filled.
+    var tint: Tint?
     /// What its layers are kept by: a card that moves keeps its own and slides, no other card takes them.
     var key = ""
 }
@@ -82,6 +86,9 @@ final class CardsView: NSView {
         }
     }
 
+    /// A shape's fill as drawn: the UI test reads a block's selection.
+    func fill(of key: String) -> CGColor? { cards[key]?.body.backgroundColor }
+
     /// Each raised card's fill alpha and whether its rim shows: the UI test reads them.
     var raised: [(alpha: CGFloat, rim: Bool)] {
         shapes.enumerated().filter { $0.element.kind == .card || $0.element.kind == .tray }.compactMap { index, shape in
@@ -89,11 +96,11 @@ final class CardsView: NSView {
         }
     }
 
-    /// The cards and trays whose layers let what's under them through while they aren't frosted; a ring is its edge alone.
-    /// The UI test reads them.
+    /// The cards and trays whose layers let what's under them through while they aren't frosted; a selection shows its
+    /// tray. The UI test reads them.
     var seeThrough: [String] {
         guard Look.shared.cardOpacity == 1 else { return [] }
-        return shapes.enumerated().filter { $0.element.kind != .ring }.compactMap { index, shape in
+        return shapes.enumerated().filter { $0.element.kind != .selection }.compactMap { index, shape in
             let key = shape.key.isEmpty ? "#\(index)" : shape.key
             guard let card = cards[key] else { return nil }
             let ground = card.far.opacity == 1 && card.far.backgroundColor?.alpha == 1
@@ -245,9 +252,9 @@ final class CardsView: NSView {
             for (index, shape) in shapes.enumerated() {
                 let key = shape.key.isEmpty ? "#\(index)" : shape.key
                 guard let card = cards[key] else { continue }
-                // The ground: frosted cards let the sky through; a ring is its edge alone.
-                let paint = CardPaint.resolve(shape.kind, ring: shape.ring, look: look)
-                let ground = shape.kind != .ring && look.cardOpacity == 1
+                // The ground: frosted cards let the sky through; a selection shows its tray.
+                let paint = CardPaint.resolve(shape.kind, ring: shape.ring, tint: shape.tint, look: look)
+                let ground = shape.kind != .selection && look.cardOpacity == 1
                 guard painted[key] != Painted(paint: paint, ground: ground) else { continue }
                 painted[key] = Painted(paint: paint, ground: ground)
                 let far = paint.far ?? CardPaint.Shadow(color: Ink.shadowFar, opacity: 0, radius: Metric.shadowFarRadius, y: Metric.shadowFarY)
