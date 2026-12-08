@@ -21,7 +21,7 @@ extension GitHubItem {
 /// The inbox's groups (DESIGN.md §6, T-868): what the user does next with each PR; Replies, a mention or a reply on
 /// something outside the others, while it's new (T-893).
 public enum PRGroupKind: String, CaseIterable, Sendable {
-    case replies, review, fix, merge, waitingReview, waiting, drafts, dismissed
+    case replies, review, fix, merge, waitingReview, waiting, drafts, snoozed, dismissed
 
     public var title: String {
         switch self {
@@ -32,6 +32,7 @@ public enum PRGroupKind: String, CaseIterable, Sendable {
         case .waitingReview: "Waiting for review"
         case .waiting: "Waiting on others"
         case .drafts: "Drafts"
+        case .snoozed: "Snoozed"
         case .dismissed: "Dismissed"
         }
     }
@@ -45,35 +46,59 @@ public struct PRStanding: Sendable {
     /// Its pill's color.
     public enum Tone: Sendable { case needsYou, failed, done, quiet }
 
-    public let item: GitHubItem
-    public let role: GitHubItem.Role
-    /// Dismissed since it last changed for the user: their review asked again or a commit (T-693); on theirs, a commit or
-    /// someone else's word (T-818).
-    public let dismissed: Bool
-    /// A reminder or a notification about it is still to come: in Dismissed until then, its words kept (T-1119).
-    public let later: Bool
-    /// Waits for the user's review, neither dismissed nor later: orange, in Review and Needs You.
-    public let waits: Bool
-
-    public init(_ item: GitHubItem, dismissedAt: Date?, later: Bool = false) {
-        self.item = item
-        self.later = later
-        role = item.role
-        dismissed = dismissedAt.map { at in
-            guard item.role == .mine else { return at >= max(item.reviewAskedAt, item.lastCommitAt ?? .distantPast) }
-            let others = item.activity.filter { !$0.bot && $0.author != item.author }.map(\.at).max()
-            return at >= max(item.lastCommitAt ?? .distantPast, others ?? .distantPast)
-        } ?? false
-        waits = item.waitsForReview && !dismissed && !later
+    /// Put away by the user until it changes for them: dismissed, a snooze with no end, or snoozed until a reminder's time.
+    public enum Away: Sendable, Equatable {
+        case dismissed
+        case snoozed(until: Date)
     }
 
-    /// A review that waits, or one of the user's PRs, dismissed: it says so, and its menus offer Bring Back (T-710).
-    public var showsDismissed: Bool { dismissed && (item.waitsForReview || role == .mine) }
+    public let item: GitHubItem
+    public let role: GitHubItem.Role
+    /// Away since it last changed for the user: their review asked again or a commit (T-693); on theirs, a commit or
+    /// someone else's word (T-818). Dismissed wins over a snooze.
+    public let away: Away?
+    /// Waits for the user's review and isn't away: orange, in Review and Needs You.
+    public let waits: Bool
+    /// The clock its snooze's words read.
+    let now: Date
 
-    /// "Waiting for you", "Dismissed", "Approved by noor", "You asked for changes", "Review required", "Open"…: its pill,
-    /// its window's line and `hq ls prs`.
+    /// `snoozed`: a reminder to come about it, set at `since`, due at `until`.
+    public init(_ item: GitHubItem, dismissedAt: Date?, snoozed: (since: Date, until: Date)? = nil, now: Date = .now) {
+        self.item = item
+        self.now = now
+        role = item.role
+        let changed: Date = if item.role == .mine {
+            max(item.lastCommitAt ?? .distantPast, item.activity.filter { !$0.bot && $0.author != item.author }.map(\.at).max() ?? .distantPast)
+        } else {
+            max(item.reviewAskedAt, item.lastCommitAt ?? .distantPast)
+        }
+        if let at = dismissedAt, at >= changed {
+            away = .dismissed
+        } else if let snoozed, snoozed.since >= changed {
+            away = .snoozed(until: snoozed.until)
+        } else {
+            away = nil
+        }
+        waits = item.waitsForReview && away == nil
+    }
+
+    /// Dismissed since it last changed: it says so, and its menus offer Bring Back (T-710).
+    public var dismissed: Bool { away == .dismissed }
+
+    /// When its snooze ends, while one holds it.
+    public var snoozedUntil: Date? { if case .snoozed(let until) = away { until } else { nil } }
+
+    /// "Dismissed", "Until Tomorrow 9:00" (2026-12-08, Co), else its review's: its pill, its window's line and `hq ls prs`.
     public var words: String {
-        if showsDismissed { return "Dismissed" }
+        switch away {
+        case .dismissed: "Dismissed"
+        case .snoozed(let until): "Until \(ReminderTime.describe(until, now: now))"
+        case nil: reviewWords
+        }
+    }
+
+    /// "Waiting for you", "Approved by noor", "You asked for changes", "Review required", "Open"…, away or not.
+    public var reviewWords: String {
         func by(_ what: String) -> String { item.reviewers.isEmpty ? what : "\(what) by \(item.reviewers.joined(separator: ", "))" }
         switch role {
         case .other:
@@ -85,7 +110,7 @@ public struct PRStanding: Sendable {
             case .closed: return "Closed"
             }
         case .reviewer:
-            if item.waitsForReview && !dismissed { return "Waiting for you" }
+            if item.waitsForReview { return "Waiting for you" }
             if item.myReview == .approved { return "Approved by you" }
             if item.review == .approved { return by("Approved") }
             return item.myReview == .changesRequested ? "You asked for changes" : "Reviewed"
@@ -100,19 +125,24 @@ public struct PRStanding: Sendable {
     }
 
     /// Its words in a tooltip: who approved a review that still waits for the user (T-946), who asked for changes on
-    /// theirs (T-945).
+    /// theirs (T-945); snoozed, until when and its review's words.
     public var help: String {
+        if let until = snoozedUntil { return "Snoozed until \(ReminderTime.full(until)): \(reviewWords)" }
         let text = words, names = item.reviewers.joined(separator: ", ")
         guard !names.isEmpty else { return text }
         if waits, item.review == .approved { return "Approved by \(names); your review is still asked" }
         return text == "Changes requested" ? "Changes requested by \(names)" : text
     }
 
-    /// Its inbox group (T-868): one dismissed or later, Dismissed, a draft too (T-1039, T-1119); a draft, Drafts; one the
+    /// Its inbox group (T-868): dismissed, Dismissed; snoozed, Snoozed, a draft too (T-1039); a draft, Drafts; one the
     /// user reviews, Review while it waits for them, else Waiting on others; one of theirs, Fix for changes requested or
     /// failed checks, Merge once approved, its checks running too (T-959), else Waiting for review (T-936).
     public var group: PRGroupKind {
-        if dismissed || later { return .dismissed }
+        switch away {
+        case .dismissed: return .dismissed
+        case .snoozed: return .snoozed
+        case nil: break
+        }
         if item.state == .draft { return .drafts }
         if role != .mine { return waits ? .review : .waiting }
         if item.review == .changesRequested || item.checks == .failed { return .fix }
@@ -133,11 +163,11 @@ public struct PRStanding: Sendable {
         }
     }
 
-    /// Orange while it waits for the user; quiet in Dismissed, as the group is (T-1171); on theirs, red for changes
-    /// requested, green once approved.
+    /// Orange while it waits for the user; quiet while away, as Dismissed and Snoozed are (T-1171); on theirs, red for
+    /// changes requested, green once approved.
     public var tone: Tone {
         if waits { return .needsYou }
-        if role == .other || group == .dismissed { return .quiet }
+        if role == .other || away != nil { return .quiet }
         guard role == .mine, item.state != .draft else {
             return item.myReview == .approved || item.review == .approved ? .done : .quiet
         }

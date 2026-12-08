@@ -126,6 +126,22 @@ extension SelfTest {
         check("the keys walk it once; hq ls prs lists it once, in Fix",
               model.sectionRoutes(.pullRequests).filter { $0.selectionKey == key(82) }.count == 1
               && AppModel.prListed(model.prInbox, under: .active).filter { $0.item.number == 82 }.map(\.group) == [.fix])
+        model.openStacks = []
+        // A stacked PR snoozed or dismissed shows alone under Snoozed or Dismissed, its stack whole (2026-12-08).
+        model.github = saved
+        model.dismissReview(url(83))
+        let dismissed = model.prInbox[.dismissed] ?? []
+        let aloneThere = dismissed.contains { $0.count == 1 && $0[0].number == 83 }
+        let stackWhole = model.prStacks(.fix).contains { $0.count == 6 }
+        let listedIn = AppModel.prListed(model.prInbox, under: .all).filter { $0.item.number == 83 }.map(\.group)
+        check("a dismissed PR in a stack shows alone under Dismissed, its stack whole in Fix", aloneThere && stackWhole && listedIn == [.dismissed],
+              "\(dismissed.map { $0.map(\.number) }) \(listedIn)")
+        model.bringBackReview(url(83))
+        let snooze = model.remind("Later", at: model.now.addingTimeInterval(3600), links: [key(84)])
+        let snoozed: [[GitHubItem]] = model.prInbox[.snoozed] ?? []
+        let snoozedAlone = snoozed.contains { $0.count == 1 && $0[0].number == 84 }
+        check("a snoozed PR in a stack shows alone under Snoozed", snoozedAlone, "\(snoozed.map { $0.map(\.number) })")
+        model.removeNotice(snooze.id)
     }
 
     /// T-924: the page's section order, set in Settings: kept whole from what was saved, remembered, followed by Tab.

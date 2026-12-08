@@ -84,6 +84,18 @@ struct CopyItemButton: View {
     }
 }
 
+/// Snooze on a PR window's header (2026-12-08, Co): a pull-down of Snooze ▸'s times, Custom… last.
+struct SnoozeButton: View {
+    let url: String
+
+    var body: some View {
+        Menu { SnoozeItems(url: url) } label: { KitIcon.reminder.image }
+            .fixedSize()
+            .help("Snooze it: back in its group at the time you pick")
+            .uiTestAnchor("item-snooze")
+    }
+}
+
 /// Remind Me… (T-343): a reminder linked to the open item.
 struct RemindMeButton: View {
     let route: ModalRoute

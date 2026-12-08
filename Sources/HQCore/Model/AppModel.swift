@@ -52,7 +52,7 @@ final class AppModel {
     /// Pages Claude published, captured from its hooks. Saved a second after a change.
     var artifacts: [ArtifactItem] = [] { didSet { artifactIndex = nil; if artifacts != oldValue { storage.save(artifacts: artifacts) } } }
     /// GitHub's last answer, shown while the next one comes.
-    var github: GitHubSnapshot? { didSet { githubIndex = nil } }
+    var github: GitHubSnapshot? { didSet { githubIndex = nil; snoozeCache = nil } }
     /// Failed PRs' failing checks, by URL, read once per commit after a poll (T-870).
     var githubFailing: [String: FailingChecks] = [:]
     /// The web page shown, for Find (⌘F, ⌘G; T-876).
@@ -67,7 +67,7 @@ final class AppModel {
     /// When the user acknowledged a card (`blink:<id>`) or marked a PR reviewed (`review:<url>`).
     var seen: [SeenKey: Date] = [:] { didSet { storage.save(seen: seen) } }
     /// The pings and reminders, and what HQ remembers of them (`reminders.json`).
-    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; laterCache = nil; applyPings(); storage.reminders.save(noticeStore) } }
+    var noticeStore = NoticeStore() { didSet { reminderMarks = nil; snoozeCache = nil; applyPings(); storage.reminders.save(noticeStore) } }
     var notices: [Notice] {
         get { noticeStore.notices }
         set { noticeStore.notices = newValue }
@@ -392,8 +392,8 @@ final class AppModel {
     @ObservationIgnored lazy var outputsMemo = Memo { [unowned self] in makeOutputsIndex() }
     /// Open reminders by the selection key of what they link, the soonest first (T-311).
     @ObservationIgnored var reminderMarks: [String: [Notice]]?
-    /// The PRs in Later at the clock's tick (`inLater`).
-    @ObservationIgnored var laterCache: (now: Date, urls: Set<String>)?
+    /// The PRs snoozed at the clock's tick (`snoozes`).
+    @ObservationIgnored var snoozeCache: (now: Date, snoozes: [String: (since: Date, until: Date)])?
     /// The status a done task had, for ⌘Return twice.
     @ObservationIgnored var doneBefore: [Int: TaskStatus] = [:]
     /// The session or "claude" behind a socket command: what it changes turns blue.

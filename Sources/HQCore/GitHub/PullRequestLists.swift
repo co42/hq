@@ -7,17 +7,28 @@ extension AppModel {
         inShownProjects(allReviewRequests) { $0.pullRequest($1) }
     }
 
-    /// The PRs something still to come is about, a reminder or a notification: in Dismissed until it comes due (T-392,
-    /// T-1119), read once per change of the notices or tick of the clock.
-    var inLater: Set<String> {
-        let (notices, now) = (noticeStore.notices, now)
-        if let cached = laterCache, cached.now == now { return cached.urls }
-        var urls = Set<String>()
-        for notice in notices where notice.readAt == nil && (notice.dueAt ?? .distantPast) > now {
-            for case .github(let url) in notice.links.compactMap(ModalRoute.init(key:)) { urls.insert(url) }
+    /// The PRs a reminder still to come snoozes, from when it was set until it comes due, the soonest when there are
+    /// several: read once per change of the reminders, of GitHub or tick of the clock.
+    var snoozes: [String: (since: Date, until: Date)] {
+        if let cached = snoozeCache, cached.now == now { return cached.snoozes }
+        var snoozes: [String: (since: Date, until: Date)] = [:]
+        for notice in noticeStore.notices {
+            guard let due = notice.dueAt else { continue }
+            for url in snoozed(by: notice) where due < snoozes[url]?.until ?? .distantFuture {
+                snoozes[url] = (notice.at, due)
+            }
         }
-        laterCache = (now, urls)
-        return urls
+        snoozeCache = (now, snoozes)
+        return snoozes
+    }
+
+    /// What a snooze is (2026-12-08, Co): an open reminder still to come, linking a PR HQ has from GitHub; these are its PRs.
+    func snoozed(by notice: Notice) -> [String] {
+        guard notice.kind == .reminder, notice.readAt == nil, let due = notice.dueAt, due > now else { return [] }
+        return notice.links.compactMap { key in
+            guard case .github(let url) = ModalRoute(key: key), githubItem(url)?.kind == .pullRequest else { return nil }
+            return url
+        }
     }
 
     /// Every open PR that asks for the user's review, waiting or reviewed, and the others' open PRs they reviewed:
@@ -34,11 +45,11 @@ extension AppModel {
             .sorted { ($0.updatedAt, $0.number) > ($1.updatedAt, $1.number) }
     }
 
-    /// Yours, as the filter shows them: dismissed and later ones only under All (T-818, T-1119).
+    /// Yours, as the filter shows them: dismissed and snoozed ones only under All (T-818, T-1119).
     var ownPullRequests: [GitHubItem] { ownPullRequests(under: settings.prFilter) }
 
     func ownPullRequests(under filter: PRFilter) -> [GitHubItem] {
-        inShownProjects(filter == .all ? allOwnPullRequests : allOwnPullRequests.filter { prGroup($0) != .dismissed }) { $0.pullRequest($1) }
+        inShownProjects(filter == .all ? allOwnPullRequests : allOwnPullRequests.filter { standing($0).away == nil }) { $0.pullRequest($1) }
     }
 
     /// PRs a session opened, or whose branch and repository are the session's.

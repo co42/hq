@@ -53,17 +53,39 @@ extension SelfTest {
         if let closed = require("a closed session at the top of its tree", model.sessions.first(where: { !$0.isRunning && $0.startTrouble == nil && model.sessionTree.parent(of: $0.id) == nil })) {
             menu("a closed session's menu", SessionMenu(session: closed), model, ["Resume", "Start ▸", "—", "Rename…", "Team ▸", "Project ▸", "—", "Copy ▸"])
         }
-        if let item = require("another person's pull request outside Needs You", model.github?.items.first(where: { $0.kind == .pullRequest && !$0.mine && !model.inNeedsYou($0) })) {
-            menu("a PR's menu", PullRequestMenu(item: item), model, ["Open", "Open on GitHub", "Start Review Session…", "—", "Link to Task…", "Link to Session ▸",
-                 "—", "Remind Me…", "Copy ▸"])
+        if let item = require("a PR or an issue outside the inbox, as a reply is", model.github?.items.first(where: { !model.inInbox($0) })) {
+            let titles = submenuTitles(PullRequestMenu(item: item), model, nil)
+            check("a reply's menu: no Dismiss nor Bring Back, Mark as Read takes it out (2026-12-08, Co)",
+                  !titles.contains("Dismiss") && !titles.contains("Bring Back"), titles.joined(separator: " | "))
         }
+        // Dismiss on every PR the user wrote or reviews, in every group, and Bring Back once it's away (2026-12-08, Co).
+        let filter = model.settings.prFilter
+        model.settings.prFilter = .all
+        let inbox = model.prInbox(searched: false)
+        for group in [PRGroupKind.review, .fix, .merge, .waitingReview, .waiting, .drafts] {
+            guard let pr = inbox[group]?.first?.first else { continue }
+            let read = !model.newActivity(pr).isEmpty ? ["Mark as Read"] : model.canMarkUnread(pr) ? ["Mark as Unread"] : []
+            let rows = { (words: String) in ["Open", "Open on GitHub", "Start Review Session…", words] + read + ["—", "Link to Task…", "Link to Session ▸",
+                                             "—", "Snooze ▸", "Copy ▸"] }
+            menu("a PR in \(group.title): Dismiss", PullRequestMenu(item: pr), model, rows("Dismiss"))
+            model.dismissReview(pr.url)
+            menu("dismissed from \(group.title), Bring Back", PullRequestMenu(item: pr), model, rows("Bring Back"))
+            model.bringBackReview(pr.url)
+        }
+        check("the seed has a PR in Review, Fix, Merge, Waiting for review, Waiting on others and Drafts",
+              [PRGroupKind.review, .fix, .merge, .waitingReview, .waiting, .drafts].allSatisfy { inbox[$0]?.isEmpty == false },
+              [PRGroupKind.review, .fix, .merge, .waitingReview, .waiting, .drafts].filter { inbox[$0]?.isEmpty != false }.map(\.title).joined(separator: ", "))
+        model.settings.prFilter = filter
         if let own = model.ownPullRequests.first {
-            menu("one of the user's PRs: Dismiss (T-818)", PullRequestMenu(item: own), model, ["Open", "Open on GitHub", "Start Review Session…",
-                 "Dismiss", "—", "Link to Task…", "Link to Session ▸", "—", "Remind Me…", "Copy ▸"])
+            menu("a PR's chip on a task: Dismiss", LinkMenu(route: .github(own.url)), model, ["Open", "Open on GitHub", "Start Review Session…", "Dismiss",
+                 "—", "Snooze ▸", "Copy ▸"])
             model.dismissReview(own.url)
-            menu("dismissed, Bring Back", PullRequestMenu(item: own), model, ["Open", "Open on GitHub", "Start Review Session…",
-                 "Bring Back", "—", "Link to Task…", "Link to Session ▸", "—", "Remind Me…", "Copy ▸"])
+            menu("its chip once dismissed: Bring Back", LinkMenu(route: .github(own.url)), model, ["Open", "Open on GitHub", "Start Review Session…",
+                 "Bring Back", "—", "Snooze ▸", "Copy ▸"])
             model.bringBackReview(own.url)
+            let times = ReminderTime.Preset.available(now: model.now).map(\.title) + ["—", "Custom…"]
+            menu("Snooze ▸ on a PR: the When picker's times, then Custom… (2026-12-08, Co)", PullRequestMenu(item: own), model, times, in: "Snooze")
+            menu("Snooze ▸ on its chip: the same", LinkMenu(route: .github(own.url)), model, times, in: "Snooze")
         } else {
             check("the seed has a PR of the user's", false)
         }

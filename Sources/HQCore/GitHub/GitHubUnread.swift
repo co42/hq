@@ -96,7 +96,7 @@ extension AppModel {
     /// Mentions and replies outside the inbox, while something in them is new: the inbox's Replies group, the latest first.
     var prReplies: [GitHubItem] {
         let replies = (github?.threads ?? []).filter(\.asksTheUser).compactMap { githubItem($0.url) }
-            .filter { !inInbox($0) && !newActivity($0).isEmpty }
+            .filter { !inInbox($0) && !newActivity($0).isEmpty && snoozes[$0.url] == nil }
         return inShownProjects(replies) { $0.pullRequest($1) }
             .sorted { (newActivity($0).last?.at ?? .distantPast, $0.url) > (newActivity($1).last?.at ?? .distantPast, $1.url) }
     }

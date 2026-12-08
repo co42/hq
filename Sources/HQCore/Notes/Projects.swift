@@ -298,7 +298,7 @@ extension AppModel {
         if settings.projectFilter.isFiltering {
             let lookup = projectLookup
             for session in gridSessions where session.waitsOnUser { waits[lookup.session(session), default: 0] += 1 }
-            for item in allReviewRequests where waitsForReview(item) && !dismissed(item) { waits[lookup.pullRequest(item), default: 0] += 1 }
+            for item in allReviewRequests where waitsForReview(item) { waits[lookup.pullRequest(item), default: 0] += 1 }
             for notice in notices where unread(notice) {
                 waits[lookup.notice(notice), default: 0] += 1
             }

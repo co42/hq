@@ -44,30 +44,51 @@ private func pr(mine: Bool = false, requested: Bool = false, state: GitHubItem.S
     #expect(standing.waits && standing.words == "Waiting for you" && standing.help == "Approved by noor; your review is still asked")
     #expect(standing.group == .review && standing.seal == .waitsForYou && standing.tone == .needsYou)
     let dismissed = PRStanding(item, dismissedAt: start.addingTimeInterval(120))
-    #expect(!dismissed.waits && dismissed.showsDismissed && dismissed.words == "Dismissed" && dismissed.group == .dismissed)
+    #expect(!dismissed.waits && dismissed.words == "Dismissed" && dismissed.group == .dismissed)
     // A new commit asks again.
     var pushed = item
     pushed.lastCommitAt = start.addingTimeInterval(180)
     #expect(PRStanding(pushed, dismissedAt: start.addingTimeInterval(120)).waits)
 }
 
-@Test func aPRWithAReminderToComeIsInDismissedWithItsWords() {
-    let review = PRStanding(pr(requested: true), dismissedAt: nil, later: true)
-    #expect(review.group == .dismissed && !review.waits && !review.showsDismissed && review.words == "Waiting for you")
+@Test func aSnoozedPRIsInSnoozedUntilItsTimeOrAChange() {
+    let set = start.addingTimeInterval(120), until = start.addingTimeInterval(7200)
+    let review = PRStanding(pr(requested: true), dismissedAt: nil, snoozed: (set, until), now: set)
+    #expect(review.group == .snoozed && !review.waits && !review.dismissed && review.snoozedUntil == until)
+    #expect(review.words.hasPrefix("Until ") && review.reviewWords == "Waiting for you" && review.help.hasPrefix("Snoozed until "))
     #expect(review.tone == .quiet && review.seal != .waitsForYou)
-    let own = PRStanding(pr(mine: true, review: .changesRequested), dismissedAt: nil, later: true)
-    #expect(own.group == .dismissed && own.words == "Changes requested" && own.tone == .quiet && !own.showsDismissed)
+    let own = PRStanding(pr(mine: true, review: .changesRequested), dismissedAt: nil, snoozed: (set, until), now: set)
+    #expect(own.group == .snoozed && own.reviewWords == "Changes requested" && own.tone == .quiet)
+    // A commit after the snooze was set brings it back, as it does a dismissed one (2026-12-08, Co).
+    var pushed = pr(requested: true)
+    pushed.lastCommitAt = start.addingTimeInterval(180)
+    #expect(PRStanding(pushed, dismissedAt: nil, snoozed: (set, until), now: set).group == .review)
+    // Dismissed and snoozed: Dismissed, a snooze with no end.
+    #expect(PRStanding(pr(requested: true), dismissedAt: set, snoozed: (set, until), now: set).group == .dismissed)
+}
+
+@Test func aReviewGivenCanBeDismissed() {
+    var given = pr(review: .approved)
+    given.myReviewAt = start
+    given.myReview = .approved
+    #expect(PRStanding(given, dismissedAt: nil).group == .waiting)
+    let dismissed = PRStanding(given, dismissedAt: start.addingTimeInterval(120))
+    #expect(dismissed.group == .dismissed && dismissed.words == "Dismissed")
+    // Its review asked again brings it back.
+    given.reviewRequested = true
+    given.reviewRequestedAt = start.addingTimeInterval(180)
+    #expect(PRStanding(given, dismissedAt: start.addingTimeInterval(120)).waits)
 }
 
 @Test func everyPillInDismissedIsQuiet() {
     var approved = pr(review: .approved, reviewers: ["noor"])
     approved.myReviewAt = start
     approved.myReview = .approved
-    let at = start.addingTimeInterval(120)
+    let at = start.addingTimeInterval(120), snooze = (since: at, until: start.addingTimeInterval(7200))
     #expect(PRStanding(approved, dismissedAt: nil).tone == .done)
-    #expect(PRStanding(approved, dismissedAt: at).tone == .quiet && PRStanding(approved, dismissedAt: nil, later: true).tone == .quiet)
+    #expect(PRStanding(approved, dismissedAt: at).tone == .quiet && PRStanding(approved, dismissedAt: nil, snoozed: snooze).tone == .quiet)
     let own = pr(mine: true, review: .approved, reviewers: ["anna"])
-    #expect(PRStanding(own, dismissedAt: at).tone == .quiet && PRStanding(own, dismissedAt: nil, later: true).tone == .quiet)
+    #expect(PRStanding(own, dismissedAt: at).tone == .quiet && PRStanding(own, dismissedAt: nil, snoozed: snooze).tone == .quiet)
 }
 
 @Test func theUsersOwnPRsGoWhereTheirNextStepIs() {

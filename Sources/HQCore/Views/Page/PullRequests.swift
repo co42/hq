@@ -11,8 +11,9 @@ struct PullRequestsSection: View {
         let inbox = model.prInbox
         let shown = AppModel.prListed(inbox, under: model.settings.prFilter).count
         let total = model.search.isEmpty ? shown : model.prListedCount
-        // A dismissed PR keeps the card, for its foot line's Show (T-1039).
-        let note = model.github != nil && shown == 0 && inbox[.dismissed] == nil ? emptyNote(waiting: inbox[.waiting]?.joined().count ?? 0) : nil
+        // A snoozed or dismissed PR keeps the card, for its foot line's Show (T-1039).
+        let note = model.github != nil && shown == 0 && inbox[.dismissed] == nil && inbox[.snoozed] == nil
+            ? emptyNote(waiting: inbox[.waiting]?.joined().count ?? 0) : nil
         VStack(alignment: .leading, spacing: Space.md) {
             SectionHeader(title: PageSection.pullRequests.title, count: model.search.isEmpty ? "\(total)" : "\(shown) of \(total)",
                           open: model.sectionOpen(.pullRequests), tile: PageSection.pullRequests.icon, note: note) {
@@ -94,7 +95,7 @@ struct PullRequestsSection: View {
 }
 
 /// The inbox's card: its groups, Replies, Review, Fix, Merge and Waiting for review, each five rows before "Show N More";
-/// drafts, what waits on others and what the user dismissed fold into its foot line (T-961, T-1039).
+/// drafts, what waits on others and what the user snoozed or dismissed fold into its foot line (T-961, T-1039).
 struct PRInbox: View {
     let inbox: [PRGroupKind: [[GitHubItem]]]
     @Environment(AppModel.self) private var model
@@ -103,14 +104,15 @@ struct PRInbox: View {
         let count = { (kind: PRGroupKind) in inbox[kind]?.joined().count ?? 0 }
         let narrow = model.narrowWindow
         // Shown only with rows: an empty inbox is its header's line (T-902).
-        // Drafts, Waiting on others and Dismissed only once their fold line shows them.
+        // Drafts, Waiting on others, Snoozed and Dismissed only once their fold line shows them.
         let groups = PRGroupKind.allCases.filter { count($0) > 0 && model.foldedShown($0.card) != true }
         VStack(alignment: .leading, spacing: 0) {
             ForEach(groups, id: \.self) { kind in
                 PRGroupRows(kind: kind, stacks: inbox[kind] ?? [], narrow: narrow)
             }
-            if count(.drafts) > 0 || count(.waiting) > 0 || count(.dismissed) > 0 {
-                PRFoldLine(drafts: count(.drafts), waiting: count(.waiting), dismissed: count(.dismissed), rule: !groups.isEmpty)
+            if [.drafts, .waiting, .snoozed, .dismissed].contains(where: { count($0) > 0 }) {
+                PRFoldLine(drafts: count(.drafts), waiting: count(.waiting), snoozed: count(.snoozed), dismissed: count(.dismissed),
+                           rule: !groups.isEmpty)
             }
         }
         .padding(.vertical, Space.xs)
@@ -152,11 +154,12 @@ private struct PRGroupRows: View {
     }
 }
 
-/// The card's foot (T-961): "1 draft · Show", "4 waiting on others · Show" and "2 dismissed · Show" (T-1039), each a
-/// group above it once shown, then Hide.
+/// The card's foot (T-961): "1 draft · Show", "4 waiting on others · Show", "1 snoozed · Show" and "2 dismissed · Show"
+/// (T-1039, 2026-12-08, Co), each a group above it once shown, then Hide.
 private struct PRFoldLine: View {
     let drafts: Int
     let waiting: Int
+    let snoozed: Int
     let dismissed: Int
     /// A hairline above it, under the groups.
     let rule: Bool
@@ -175,6 +178,12 @@ private struct PRFoldLine: View {
                          help: "Show the reviews you gave (View › Pull Requests › All)",
                          hide: "Fold what waits on others into this line (View › Pull Requests › Active)") {
                     model.settings.prFilter = model.settings.prFilter == .all ? .active : .all
+                }
+            }
+            if snoozed > 0 {
+                FootFold(words: "\(snoozed) snoozed", open: model.expandedCards.contains(.snoozed), name: "snoozed",
+                         help: "Show the pull requests you snoozed until their time", hide: "Fold the snoozed into this line") {
+                    model.toggleExpanded(.snoozed)
                 }
             }
             if dismissed > 0 {

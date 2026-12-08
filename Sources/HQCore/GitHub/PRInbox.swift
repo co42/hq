@@ -10,7 +10,7 @@ extension PRGroupKind {
         case .review: Ink.attention.mark.color
         case .fix: Ink.danger.mark.color
         case .merge: Ink.success.mark.color
-        case .waitingReview, .waiting, .drafts, .dismissed: Ink.quietMark.color
+        case .waitingReview, .waiting, .drafts, .snoozed, .dismissed: Ink.quietMark.color
         }
     }
 
@@ -19,12 +19,12 @@ extension PRGroupKind {
 
 /// The page's cards and groups of rows, each opened past its first five on its own: the inbox's groups, files, artifacts.
 enum RowCard: String {
-    case replies, review, fix, merge, waitingReview, waiting, drafts, dismissed, files, artifacts, archivedFiles, archivedArtifacts
+    case replies, review, fix, merge, waitingReview, waiting, drafts, snoozed, dismissed, files, artifacts, archivedFiles, archivedArtifacts
 
     /// What its rows are, for the tooltip of "Show N More".
     var rows: String {
         switch self {
-        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: "pull request"
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .snoozed, .dismissed: "pull request"
         case .files, .archivedFiles: "file"
         case .artifacts, .archivedArtifacts: "artifact"
         }
@@ -56,8 +56,8 @@ extension AppModel {
     var prInbox: [PRGroupKind: [[GitHubItem]]] { prInbox(searched: true) }
 
     /// Each group's entries, the latest asked or updated first: a stack in its base's group, its base on top (T-570), and a
-    /// stacked PR that needs the user also alone in its own group (T-961). Stacks are read among the PRs the user reviews,
-    /// and among theirs, apart.
+    /// stacked PR in `prAlone`'s groups also alone there (T-961). Stacks are read among the PRs the user reviews, and among
+    /// theirs, apart.
     func prInbox(searched narrow: Bool) -> [PRGroupKind: [[GitHubItem]]] {
         let pick = { (items: [GitHubItem]) in narrow ? self.searched(items) : items }
         let stacks = GitHubItem.stacks(pick(reviewRequests)) + GitHubItem.stacks(pick(ownPullRequests(under: .all)))
@@ -69,7 +69,7 @@ extension AppModel {
             order += 1
             for item in stack.dropFirst() {
                 let group = prGroup(item)
-                guard Self.prNeedsYou.contains(group) else { continue }
+                guard Self.prAlone.contains(group) else { continue }
                 groups[group, default: []].append((order, [item]))
                 order += 1
             }
@@ -80,11 +80,15 @@ extension AppModel {
         }.merging(replies.isEmpty ? [:] : [.replies: replies.map { [$0] }]) { mine, _ in mine }
     }
 
-    /// The groups that need the user: a stacked PR in one shows there on its own too (T-961).
+    /// The groups that need the user.
     static let prNeedsYou: Set<PRGroupKind> = [.review, .fix, .merge]
 
+    /// A stacked PR in one shows there on its own too (T-961): what needs the user, and what they snoozed or dismissed
+    /// (2026-12-08), each where they'll look for it.
+    static let prAlone: Set<PRGroupKind> = prNeedsYou.union([.snoozed, .dismissed])
+
     /// The groups Active leaves out: what waits on others, and what the user dismissed (T-1039).
-    static let prOnlyUnderAll: Set<PRGroupKind> = [.waiting, .dismissed]
+    static let prOnlyUnderAll: Set<PRGroupKind> = [.waiting, .snoozed, .dismissed]
 
     /// What a filter lists, group by group, each PR once: a stacked PR alone in its own group is listed there, not in its
     /// stack; Waiting on others and Dismissed only under All. The section counts it; `hq ls prs` lists it, the search aside (T-941).
@@ -108,7 +112,7 @@ extension AppModel {
     /// A filter narrows Files and Artifacts: they show every row it leaves. PR groups fold at five during a search too (T-955).
     func cardFiltered(_ card: RowCard) -> Bool {
         switch card {
-        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: false
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .snoozed, .dismissed: false
         case .files, .artifacts, .archivedFiles, .archivedArtifacts: filesFiltered
         }
     }
@@ -116,7 +120,7 @@ extension AppModel {
     /// Every row of a card, shown or not, top to bottom.
     func cardRoutes(_ card: RowCard) -> [ModalRoute] {
         switch card {
-        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .dismissed: drawnRows(prStacks(card)).map { .github($0.url) }
+        case .replies, .review, .fix, .merge, .waitingReview, .waiting, .drafts, .snoozed, .dismissed: drawnRows(prStacks(card)).map { .github($0.url) }
         case .files: listedFiles.map(\.route)
         case .archivedFiles: fileLists.away.map(\.route)
         case .artifacts: listedArtifacts.map(\.route)
@@ -184,7 +188,7 @@ extension AppModel {
     /// A group that folds into the card's foot (T-961): true while folded, false once shown, nil for the others.
     func foldedShown(_ card: RowCard) -> Bool? {
         switch card {
-        case .drafts, .dismissed, .archivedFiles, .archivedArtifacts: !expandedCards.contains(card)
+        case .drafts, .snoozed, .dismissed, .archivedFiles, .archivedArtifacts: !expandedCards.contains(card)
         case .waiting: settings.prFilter != .all
         default: nil
         }

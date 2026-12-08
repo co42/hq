@@ -8,7 +8,7 @@ extension SelfTest {
     static func stabilityChecks(_ model: AppModel) async {
         await cancelledTurnChecks(model)
         await answeredWaitChecks(model)
-        remindedReviewChecks(model)
+        await remindedReviewChecks(model)
         nextReviewChecks(model)
         draftReviewChecks(model)
         await flowChecks()
@@ -213,13 +213,13 @@ extension SelfTest {
               != WindowFrame.key(screens: [NSRect(x: 0, y: 0, width: 1512, height: 982), NSRect(x: 1512, y: 0, width: 2560, height: 1440)])) // grid: ok screen sizes
     }
 
-    /// T-392, T-462, T-1119: a PR with a reminder still to come is in Dismissed, its words and reminder mark kept, out of
-    /// what waits; due or done, it goes back to its group. The user's own PRs alike.
-    private static func remindedReviewChecks(_ model: AppModel) {
+    /// T-392, T-1119, 2026-12-08 (Co): a PR with a reminder still to come is in Snoozed, its pill saying until when, out of
+    /// what waits; due or done, it goes back to its group; Bring Back deletes the reminder. The user's own PRs alike.
+    private static func remindedReviewChecks(_ model: AppModel) async {
         let filter = model.settings.prFilter
         model.settings.prFilter = .all
         defer { model.settings.prFilter = filter }
-        guard let review = model.waitingReviews.first(where: { !model.inLater.contains($0.url) }) else {
+        guard let review = model.waitingReviews.first(where: { model.snoozes[$0.url] == nil }) else {
             return check("the seed has a review that waits, with no reminder on it", false)
         }
         let other = model.reviewRequests.first { $0.url != review.url }
@@ -228,14 +228,15 @@ extension SelfTest {
                                links: [ModalRoute.github(review.url).selectionKey])
         defer { model.notices.removeAll { $0.id == row.id } }
         let listed = { (filter: PRFilter) in AppModel.prListed(model.prInbox(searched: false), under: filter).first { $0.item.url == review.url }?.group }
-        check("a review with a reminder still to come is in Dismissed, listed under All only, out of what waits (T-1119)",
-              model.prGroup(review) == .dismissed && listed(.all) == .dismissed && listed(.active) == nil
+        check("a review with a reminder still to come is in Snoozed, listed under All only, out of what waits",
+              model.prGroup(review) == .snoozed && listed(.all) == .snoozed && listed(.active) == nil
                 && !model.waitsForReview(review) && !model.waitingReviews.contains { $0.url == review.url }
                 && other.map(model.prGroup) == otherGroup,
               "group \(model.prGroup(review)), all \(String(describing: listed(.all))), active \(String(describing: listed(.active)))")
-        check("its row keeps its words and its reminder mark; its menu offers neither Dismiss nor Bring Back",
-              model.reviewText(review) == "Waiting for you" && model.reminder(for: .github(review.url))?.id == row.id
-                && !model.canDismiss(review) && !model.isDismissed(review), model.reviewText(review))
+        check("its pill says until when, its tooltip its review; its menu offers Bring Back, not Dismiss",
+              model.reviewText(review).hasPrefix("Until ") && model.reviewHelp(review).hasSuffix("Waiting for you")
+                && model.reminder(for: .github(review.url))?.id == row.id && !model.canDismiss(review) && model.canBringBack(review),
+              "\(model.reviewText(review)) / \(model.reviewHelp(review))")
         if let index = model.notices.firstIndex(where: { $0.id == row.id }) { model.notices[index].dueAt = model.now.addingTimeInterval(-1) }
         model.fireDue()
         check("it goes back to Review, orange, once the reminder is due", model.prGroup(review) == .review && model.waitsForReview(review),
@@ -244,14 +245,64 @@ extension SelfTest {
         defer { model.notices.removeAll { $0.id == done.id } }
         model.setDone(done.id, true)
         check("a reminder marked done before its time doesn't hide the review", model.prGroup(review) == .review)
-        guard let own = model.allOwnPullRequests.first(where: { model.prGroup($0) != .dismissed && $0.state == .open }) else {
+        let snooze = model.remind("Later", at: model.now.addingTimeInterval(3600), links: [ModalRoute.github(review.url).selectionKey])
+        await undoStep(model)
+        model.bringBackReview(review.url)
+        check("Bring Back on a snoozed review deletes its reminder: back in Review", model.prGroup(review) == .review
+              && !model.notices.contains { $0.id == snooze.id })
+        model.undoManager?.undo()
+        check("and Undo snoozes it again", model.notices.contains { $0.id == snooze.id } && model.prGroup(review) == .snoozed)
+        model.notices.removeAll { $0.id == snooze.id }
+        // Snooze ▸ (2026-12-08, Co): one reminder, no sheet; again, it moves; on a dismissed PR, the dismissal goes; one Undo each.
+        let key = ModalRoute.github(review.url).selectionKey
+        let snoozesOf = { model.snoozeReminders(of: review.url) }
+        let count = model.notices.count
+        await undoStep(model)
+        model.snooze(pullRequest: review.url, .tomorrow)
+        check("Snooze ▸ Tomorrow makes one reminder linked to it, its title the words, due tomorrow 9:00, no sheet",
+              model.notices.count == count + 1 && snoozesOf().count == 1 && snoozesOf().first?.text == review.title
+                && snoozesOf().first?.dueAt == ReminderTime.date(.tomorrow, now: model.now) && model.modal == nil && model.prGroup(review) == .snoozed,
+              "\(snoozesOf().map { "\($0.text) \(String(describing: $0.dueAt))" })")
+        await undoStep(model)
+        model.snooze(pullRequest: review.url, .nextWeek)
+        check("snoozed again, its reminder moves: still one", snoozesOf().count == 1
+              && snoozesOf().first?.dueAt == ReminderTime.date(.nextWeek, now: model.now), "\(snoozesOf().count)")
+        model.undoManager?.undo()
+        check("Undo puts the reminder back at its first time", snoozesOf().count == 1
+              && snoozesOf().first?.dueAt == ReminderTime.date(.tomorrow, now: model.now))
+        model.undoManager?.undo()
+        check("Undo again takes the snooze away", snoozesOf().isEmpty && model.prGroup(review) == .review)
+        await undoStep(model)
+        model.dismissReview(review.url)
+        await undoStep(model)
+        model.snooze(pullRequest: review.url, .hour)
+        check("Snooze on a dismissed PR clears the dismissal: Snoozed, back when it's due", model.prGroup(review) == .snoozed
+              && !model.standing(review).dismissed, "\(model.prGroup(review))")
+        check("a snooze isn't among the reminders to come (2026-12-08, Co)", !model.upcomingReminders.contains { $0.links.contains(key) },
+              model.remindersSummary)
+        // Only a PR's reminder snoozes: an issue's, or one about a PR HQ doesn't have, stays a reminder to come.
+        let saved = model.github
+        let issueURL = "https://github.com/acme/registry/issues/9001", unknownURL = "https://github.com/acme/registry/pull/9002"
+        if var github = saved, let issue = GitHubItem.unfetched(issueURL) { github.items.append(issue); model.github = github }
+        let later = model.remindersSummary
+        let aboutIssue = model.remind("Answer the issue", at: model.now.addingTimeInterval(7200), links: [ModalRoute.github(issueURL).selectionKey])
+        let aboutUnknown = model.remind("Look at that PR", at: model.now.addingTimeInterval(7200), links: [ModalRoute.github(unknownURL).selectionKey])
+        check("an issue's reminder, or one about a PR HQ doesn't have, stays among the reminders to come and in their count",
+              model.upcomingReminders.contains { $0.id == aboutIssue.id } && model.upcomingReminders.contains { $0.id == aboutUnknown.id }
+                && model.snoozes[issueURL] == nil && model.remindersSummary != later,
+              "\(model.upcomingReminders.map(\.text)), \(later) then \(model.remindersSummary)")
+        model.notices.removeAll { $0.id == aboutIssue.id || $0.id == aboutUnknown.id }
+        model.github = saved
+        model.bringBackReview(review.url)
+        check("Bring Back ends it", model.prGroup(review) == .review && snoozesOf().isEmpty)
+        guard let own = model.allOwnPullRequests.first(where: { model.standing($0).away == nil && $0.state == .open }) else {
             return check("the seed has an open PR of the user's, not dismissed", false)
         }
         let group = model.prGroup(own)
         let mine = model.remind("Rebase it", at: model.now.addingTimeInterval(3600), links: [ModalRoute.github(own.url).selectionKey])
         defer { model.notices.removeAll { $0.id == mine.id } }
-        check("one of the user's PRs with a reminder to come is in Dismissed too, without Dismiss",
-              model.prGroup(own) == .dismissed && !model.canDismiss(own) && !model.ownPullRequests(under: .active).contains { $0.url == own.url },
+        check("one of the user's PRs with a reminder to come is in Snoozed too, with Bring Back",
+              model.prGroup(own) == .snoozed && model.canBringBack(own) && !model.ownPullRequests(under: .active).contains { $0.url == own.url },
               "\(model.prGroup(own))")
         model.notices.removeAll { $0.id == mine.id }
         check("and back in its group once the reminder goes", model.prGroup(own) == group, "\(model.prGroup(own)) \(group)")

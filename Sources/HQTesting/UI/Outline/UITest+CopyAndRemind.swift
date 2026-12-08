@@ -61,7 +61,7 @@ extension UITest {
             await ui.closeModal()
         }
 
-        // Remind Me… (T-343): the card's menu (no button on the card since 2026-11-10), then the PR modal's.
+        // Remind Me… (T-343): the card's menu (no button on the card since 2026-11-10).
         let targetRow = ui.row(target.id)
         // The task selected: the menu acts on it.
         outline.selectRowIndexes([targetRow], byExtendingSelection: false)
@@ -81,15 +81,31 @@ extension UITest {
         await check("Add Reminder with no words of the user's: the task's title, linked to it", model.notices.count == before + 1
               && model.notices.last?.text == "Link it here" && model.notices.last?.links == ["task:\(target.id)"], "\(String(describing: model.notices.last))")
         if model.notices.count == before + 1, let added = model.notices.last { model.removeNotice(added.id) }
-        if let pr = (model.github?.items ?? []).first(where: { $0.kind == .pullRequest }) {
+        // A PR's window: Snooze in its header, Snooze ▸'s times; a time snoozes it at once, Custom… opens New Reminder… (2026-12-08, Co).
+        if let pr = model.reviewRequests.first(where: { model.standing($0).away == nil }) {
             await ui.open(.github(pr.url))
-            await ui.click(ui.anchor("item-remind-me"), inSheet: true)
+            _ = await ui.steadyAnchor("item-snooze", within: 3)
+            await check("a PR's window has Snooze in its header, no Remind Me…", ui.anchor("item-snooze") != nil && ui.anchor("item-remind-me") == nil)
+            let snoozes = ReminderTime.Preset.available(now: model.now).map(\.title) + ["Custom…"]
+            let items = UITest.menu(SnoozeItems(url: pr.url), model).items.filter { !$0.isSeparatorItem }.map(\.title)
+            await check("its pull-down lists Snooze ▸'s times, then Custom…", items == snoozes, items.joined(separator: " | "))
+            let count = model.notices.count
+            await UITest.endUndoGroup(model)
+            UITest.perform(UITest.menu(SnoozeItems(url: pr.url), model), "Tomorrow")
+            await check("a time snoozes it at once: one reminder, no sheet, the PR in Snoozed", model.notices.count == count + 1
+                  && model.modal == .github(pr.url) && model.prGroup(pr) == .snoozed, "\(model.prGroup(pr))")
+            await UITest.endUndoGroup(model)
+            _ = await ui.undo()
+            await check("Undo takes the snooze back", model.notices.count == count && model.prGroup(pr) != .snoozed)
+            UITest.perform(UITest.menu(SnoozeItems(url: pr.url), model), "Custom…")
             await ui.until(2) { model.modal == .newReminder }
-            await check("a PR's modal opens it over the PR, linked to it", model.modalStack.last == .github(pr.url)
+            await check("Custom… opens New Reminder over the PR, linked to it", model.modalStack.last == .github(pr.url)
                   && ui.anchor("new-reminder-link:github:\(pr.url)") != nil)
             model.back()
             await check("Cancel goes back to the PR", model.modal == .github(pr.url))
             await ui.closeModal()
+        } else {
+            fail("a review in the seed, not snoozed nor dismissed")
         }
         // The two tasks stay: deleted here, in a test window behind the user's, their rows' slide-out never ends and leaves
         // their views below the outline for the sweep to find (2026-11-09).
