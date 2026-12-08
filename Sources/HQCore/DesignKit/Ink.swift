@@ -150,8 +150,9 @@ enum Ink {
         }
     }
 
-    /// Synthwave's scanlines over its dark sky: black at this opacity, at the sky's full strength.
-    static let scanline = 0.26
+    /// How much of a light Synthwave's textures take away at most: grain at its darkest grains, scanlines between beams.
+    static let grain = 0.45
+    static let scanlines = 0.6
 
     /// Text and marks: primary, secondary, tertiary (decoration only); links.
     static let primaryText = Paint(.labelColor)

@@ -7,7 +7,7 @@ enum SkyMood: Hashable {
 }
 
 /// The soft sky over the top of the page: three colors that fade into the canvas, as a mesh (Slate) or three blooms along
-/// the top (Synthwave, with scanlines in dark mode).
+/// the top (Synthwave, with its film grain or scanlines).
 /// Its colors follow the day's state and change slowly; it never loops. The toolbar's and the
 /// section bar's glass refract it. Drawn once per mood on the CPU and stretched: SwiftUI's own rendering
 /// of a mesh wakes its GPU renderer, which holds a lot of memory for seconds.
@@ -23,7 +23,8 @@ struct SkyView: View {
         if look.sky == .topAndBottom || look.sky == .top && part == .top {
             // Strength in steps of a twentieth: one drawing per step, not per slider position.
             let strength = (look.skyStrength * 20).rounded() / 20
-            SkyImage(sky: SkyLayerView.Sky(mood: mood, scheme: scheme, contrast: contrast, part: part, strength: strength, theme: look.theme))
+            SkyImage(sky: SkyLayerView.Sky(mood: mood, scheme: scheme, contrast: contrast, part: part, strength: strength, theme: look.theme,
+                                           texture: look.texture))
                 .frame(height: part == .top ? Metric.skyHeight : Metric.groundHeight)
                 .allowsHitTesting(false)
         }
@@ -99,9 +100,10 @@ final class SkyLayerView: NSView {
         var part: SkyPart = .top
         var strength: Double = 1
         var theme = Look.Theme.slate
+        var texture = Look.Texture.none
 
-        /// Synthwave's scanlines: over its top in dark mode, unless Increase Contrast is on.
-        var scanlines: Bool { theme == .synthwave && part == .top && scheme == .dark && contrast == .standard }
+        /// The texture over this light: Synthwave's, unless Increase Contrast is on.
+        var shownTexture: Look.Texture { theme == .synthwave && contrast == .standard ? texture : .none }
     }
 
     private var sky: Sky?
@@ -110,15 +112,19 @@ final class SkyLayerView: NSView {
     /// One drawing per mood and appearance, at one pixel per point of a wide page: smooth enough to stretch.
     private static var drawings: [Sky: CGImage] = [:]
     private static let drawn = CGSize(width: 1504, height: 420)
-    /// Synthwave's scanlines, one pixel column stretched across: drawn at the screen's pixels, never resampled.
-    private let scan = CALayer()
-    private var scanShown: Scan?
+    /// The light, under its texture's mask: the texture follows it and leaves the page alone.
+    private let light = CALayer()
+    /// Synthwave's texture, at the screen's pixels, never resampled: a grain tile repeated, or a scanline column stretched across.
+    private let texture = CALayer()
+    /// What the texture shows now: the UI test reads it.
+    private(set) var textureShown: Texture?
 
-    /// What the scanlines were drawn for.
-    private struct Scan: Equatable {
+    /// What a texture was drawn for.
+    struct Texture: Equatable {
+        let kind: Look.Texture
         let height: Int
         let scale: CGFloat
-        let strength: Double
+        let fromFoot: Bool
     }
 
     override init(frame: NSRect) {
@@ -127,9 +133,8 @@ final class SkyLayerView: NSView {
         // Redrawn when its sky changes (show, a new accent), stretched when it resizes.
         layerContentsRedrawPolicy = .onSetNeedsDisplay
         NotificationCenter.default.addObserver(self, selector: #selector(colorsChanged), name: NSColor.systemColorsDidChangeNotification, object: nil)
-        scan.contentsGravity = .resize
-        scan.isHidden = true
-        layer?.addSublayer(scan)
+        light.contentsGravity = .resize
+        layer?.addSublayer(light)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -152,18 +157,17 @@ final class SkyLayerView: NSView {
     }
 
     override func updateLayer() {
-        guard let layer, let sky, sky != shown else { return }
-        layer.contentsGravity = .resize
+        guard let sky, sky != shown else { return }
         // A new mood fades in slowly, as the day changes; the first one shows at once.
         if shown != nil, !Motion.still {
             let fade = CATransition()
             fade.type = .fade
             fade.duration = Motion.skySeconds
             fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            layer.add(fade, forKey: "mood")
+            light.add(fade, forKey: "mood")
         }
         shown = sky
-        layer.contents = Self.drawing(sky, appearance: effectiveAppearance)
+        light.contents = Self.drawing(sky, appearance: effectiveAppearance)
         needsLayout = true
     }
 
@@ -172,36 +176,34 @@ final class SkyLayerView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        scan.frame = bounds
-        scan.isHidden = shown?.scanlines != true
-        guard let shown, shown.scanlines else { return }
+        light.frame = bounds
+        texture.frame = bounds
         let scale = window?.backingScaleFactor ?? 2
-        let next = Scan(height: Int((bounds.height * scale).rounded()), scale: scale, strength: shown.strength)
-        guard next != scanShown, next.height > 0 else { return }
-        scanShown = next
-        scan.contentsScale = scale
-        scan.contents = Self.scanlines(next)
+        let kind = shown?.shownTexture ?? .none
+        let next = Texture(kind: kind, height: Int((bounds.height * scale).rounded()), scale: scale, fromFoot: shown?.part == .ground)
+        guard next != textureShown, next.height > 0 else { return }
+        textureShown = next
+        texture.contentsScale = scale
+        switch kind {
+        case .none:
+            light.mask = nil
+        case .grain:
+            texture.contents = nil
+            texture.backgroundColor = SkyTexture.grain(scale: scale, amount: Ink.grain).map { tile in
+                NSColor(patternImage: NSImage(cgImage: tile, size: NSSize(width: Metric.grainTile, height: Metric.grainTile))).cgColor
+            }
+            light.mask = texture
+        case .scanlines:
+            texture.backgroundColor = nil
+            texture.contentsGravity = .resize
+            texture.contents = SkyTexture.scanlines(height: next.height, scale: scale, amount: Ink.scanlines, fromFoot: next.fromFoot)
+            light.mask = texture
+        }
     }
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         needsLayout = true
-    }
-
-    /// A dark line every `Metric.scanPitch` points down the top nine tenths, fading out from a fifth of the way: one pixel wide.
-    private static func scanlines(_ scan: Scan) -> CGImage? {
-        let line = Int((Metric.scanLine * scan.scale).rounded()), pitch = Int((Metric.scanPitch * scan.scale).rounded())
-        guard let ctx = CGContext(data: nil, width: 1, height: scan.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let reach = Double(scan.height) * 0.88
-        for row in stride(from: 0, to: scan.height, by: pitch) {
-            let fade = min(1, (reach - Double(row)) / (reach * 0.8))
-            guard fade > 0 else { break }
-            ctx.setFillColor(CGColor(gray: 0, alpha: Ink.scanline * min(scan.strength, 1.5) * fade))
-            // Rows count from the top, the context's from its foot.
-            ctx.fill(CGRect(x: 0, y: scan.height - row - line, width: 1, height: line))
-        }
-        return ctx.makeImage()
     }
 
     private static func drawing(_ sky: Sky, appearance: NSAppearance) -> CGImage? {
@@ -245,7 +247,10 @@ final class SkyLayerView: NSView {
         let shapes: [(x: CGFloat, rx: CGFloat, ry: CGFloat)] = [(0.06, 0.6, 0.95), (0.52, 0.55, 0.85), (1, 0.6, 0.95)]
         // The context's origin is its foot: the top's blooms sit at its top edge.
         let edge = ground ? 0 : height
-        ctx.setAlpha(Ink.skyOpacity(sky.scheme, sky.theme) * sky.strength * (ground ? 0.6 : 1))
+        // Stronger under a texture, by what it takes away on average: the light stays as bright.
+        let amount = sky.shownTexture == .grain ? Ink.grain : Ink.scanlines
+        let keeps = SkyTexture.keeps(sky.shownTexture, amount: amount)
+        ctx.setAlpha(min(1, Ink.skyOpacity(sky.scheme, sky.theme) * sky.strength * (ground ? 0.6 : 1) / keeps))
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         // The left bloom lies over the middle one, the middle over the right.
         for (shape, color) in zip(shapes, colors).reversed() {

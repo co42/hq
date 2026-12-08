@@ -68,8 +68,18 @@ extension UITest {
         look.theme = .synthwave
         await check("Synthwave redraws the sky and the AppKit cards in its colors",
                     shown().allSatisfy { $0?.theme == .synthwave } && !slate.isEmpty && cardsView.fills != slate, says())
+        // Its texture runs through both lights, and a switch redraws them at once.
+        func textures() -> [Look.Texture?] { ui.findAll(SkyLayerView.self).map { $0.textureShown?.kind } }
+        let tells = { textures().map { $0.map(\.rawValue) ?? "nothing" }.joined(separator: ", ") }
+        await check("Synthwave's film grain runs through both lights", textures().count == 2 && textures().allSatisfy { $0 == .grain }, tells())
+        look.texture = .scanlines
+        await check("Scanlines redraw both lights", textures().count == 2 && textures().allSatisfy { $0 == .scanlines }, tells())
+        look.texture = .none
+        await check("None leaves both lights plain", textures().count == 2 && textures().allSatisfy { $0 == Look.Texture.none }, tells())
+        look.texture = .grain
         look.theme = .slate
-        await check("Slate back draws them as before", shown().allSatisfy { $0?.theme == .slate } && cardsView.fills == slate, says())
+        await check("Slate back draws them as before, with no texture",
+                    shown().allSatisfy { $0?.theme == .slate } && cardsView.fills == slate && textures().allSatisfy { $0 == Look.Texture.none }, says())
         await storyTrays(model, ui)
         await cardNamesWhole(model, ui)
     }

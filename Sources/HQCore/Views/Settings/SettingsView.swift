@@ -132,8 +132,15 @@ struct AppearanceSettings: View {
             Picker("Theme", selection: $look.theme) {
                 ForEach(Look.Theme.allCases) { Text($0.title).tag($0) }
             }
+            if look.theme == .synthwave {
+                Picker("Texture", selection: $look.texture) {
+                    ForEach(Look.Texture.allCases) { Text($0.title).tag($0) }
+                }
+            }
         } footer: {
-            Text("Synthwave turns the page a night violet under an 80s sky: violet, pink and cyan while calm, a sunset while something needs you.")
+            Text(look.theme == .synthwave
+                 ? "Synthwave turns the page a night violet under an 80s sky: violet, pink and cyan while calm, a sunset while something needs you. Film grain or a CRT’s scanlines run through its light."
+                 : "Synthwave turns the page a night violet under an 80s sky: violet, pink and cyan while calm, a sunset while something needs you.")
                 .foregroundStyle(.secondary)
         }
         Section {
