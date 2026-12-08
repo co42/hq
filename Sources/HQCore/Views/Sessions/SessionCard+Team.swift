@@ -108,14 +108,14 @@ struct TeamRow: View {
     var body: some View {
         HStack(spacing: Space.sm) {
             SessionFace(session, size: Metric.faceTeamRow, badged: false)
-            // The name comes first: on a narrow row the chips shorten as a card's do (T-901), the role chip down to
-            // its initial, then none; its capsule has no word on a team row (T-1228, room for Model + tokens), only
-            // its glyph and time, the time going last, its glyph alone; the name is never cut.
+            // The name comes first, then Model + tokens: on a narrow row the place goes to its repo, the role chip to its
+            // initial, then the place, the model and the role; its capsule has no word on a team row, only its glyph
+            // and time, the time going last; the name is never cut.
             ViewThatFits(in: .horizontal) {
                 line(place: session.place, model: true)
                 line(place: session.repo, model: true)
                 line(place: session.repo, model: true, roleInitial: true)
-                line(place: session.repo, model: false, roleInitial: true)
+                line(place: nil, model: true, roleInitial: true)
                 line(place: nil, model: false, roleInitial: true)
                 line(place: nil, model: false, role: false)
                 line(place: nil, model: false, role: false, timed: false)

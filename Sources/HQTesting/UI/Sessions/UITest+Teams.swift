@@ -446,6 +446,15 @@ extension UITest {
                     narrow.name?.width == wide.name?.width && narrow.role.map(\.width).map { $0 < roleWidth } == true && narrow.model != nil,
                     "name \(String(describing: narrow.name?.width)) of \(String(describing: wide.name?.width)), role \(String(describing: narrow.role?.width)) of \(roleWidth), model \(narrow.model != nil)")
 
+        // Model + tokens outlast the place: at some width the model chip shows with the place gone.
+        var kept = false
+        for width in stride(from: CGFloat(440), through: 220, by: -8) {
+            let row = await anchors(width: width)
+            if row.place == nil, row.model != nil { kept = true; break }
+            if row.model == nil { break }
+        }
+        await check("a team row keeps Model + tokens after its place has gone", kept)
+
         // Narrowest: past every chip, the name still whole; even the time goes, the glyph alone, its tooltip still
         // saying the whole state.
         let narrowest = await anchors(width: 220)
