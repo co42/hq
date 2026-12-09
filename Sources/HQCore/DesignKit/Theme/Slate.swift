@@ -38,6 +38,7 @@ extension ThemeSpec {
                 light: 0.24, dark: 0.3, blooms: false, textures: nil),
             lights: Lights(needsYou: .tone(attention), failed: .tone(danger), working: .colorfulAccent),
             litShadow: SRGB(red: 0.16, green: 0.08, blue: 0.32),
+            faceColors: .reference,
             faces: TypeFaces())
     }()
 }

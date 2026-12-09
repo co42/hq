@@ -29,6 +29,8 @@ nonisolated struct ThemeSpec: Sendable {
     var lights: Lights
     /// A lit card's far shadow in light mode.
     var litShadow: SRGB
+    /// Faces' tiles and clothes, by the indices a face keeps: each keeps every skin and animal `FaceColors.reference` allows.
+    var faceColors: FaceColors
     var faces: TypeFaces
 
     /// The label hues: a name's color, with no meaning.

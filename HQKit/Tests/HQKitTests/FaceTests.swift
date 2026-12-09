@@ -155,3 +155,13 @@ private func parts(_ face: FaceSpec) -> String {
     #expect(AnimalFace(id: "open-3").animal == .skunk, "the snail's place")
     #expect(Animal.allCases.count == 50)
 }
+
+@Test func themeFaceColorsKeepTheReferenceRules() {
+    #expect(FaceColors.reference.violations.isEmpty)
+    #expect(FaceColors.reference.backgrounds == FacePalette.backgrounds && FaceColors.reference.clothes == FacePalette.clothes)
+    // A pale tile made dark drops the deep skins its index keeps.
+    var dark = FaceColors.reference
+    dark.backgrounds[0] = SRGB(hex: 0x4B2D1D)
+    #expect(dark.violations.contains("background 0: skin 8") && dark.violations.allSatisfy { $0.hasPrefix("background 0:") })
+    #expect(FaceColors(backgrounds: [0], clothes: []).violations.count == 1)
+}

@@ -32,6 +32,8 @@ extension SelfTest {
             }
             check("\(each.title)'s roles and labels read on their fills in their hue (4.5:1, 7:1 with Increase Contrast)", low.isEmpty,
                   low.joined(separator: ", "))
+            let faces = spec.faceColors.violations
+            check("\(each.title)'s face tiles and clothes keep every skin and fur Slate's keep (T-1243)", faces.isEmpty, faces.prefix(6).joined(separator: ", "))
         }
     }
 }

@@ -31,16 +31,16 @@ enum FaceArt {
     static let corner: CGFloat = 0.3
 
     /// One part of a `size` face, still and unclipped, with its top left at `origin` on the grid.
-    static func draw(_ part: Part, of spec: FaceSpec, size: CGFloat, in ctx: CGContext, origin: CGPoint = .zero) {
+    static func draw(_ part: Part, of spec: FaceSpec, colors: FaceColors, size: CGFloat, in ctx: CGContext, origin: CGPoint = .zero) {
         let scale = size / grid
         ctx.saveGState()
         ctx.scaleBy(x: scale, y: scale)
         ctx.translateBy(x: origin.x, y: origin.y)
-        paint(part, of: spec, detail: Detail(size: size), scale: scale, in: ctx)
+        paint(part, of: spec, colors: colors, detail: Detail(size: size), scale: scale, in: ctx)
         ctx.restoreGState()
     }
 
-    static func draw(_ spec: FaceSpec, in ctx: CGContext, rect: CGRect, ended: Bool = false) {
+    static func draw(_ spec: FaceSpec, colors: FaceColors, in ctx: CGContext, rect: CGRect, ended: Bool = false) {
         let size = min(rect.width, rect.height)
         let detail = Detail(size: size)
         let scale = size / grid
@@ -54,7 +54,7 @@ enum FaceArt {
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         }
         ctx.scaleBy(x: scale, y: scale)
-        for part in Part.allCases { paint(part, of: spec, detail: detail, scale: scale, in: ctx) }
+        for part in Part.allCases { paint(part, of: spec, colors: colors, detail: detail, scale: scale, in: ctx) }
         if ended { ctx.endTransparencyLayer() }
         ctx.restoreGState()
     }
@@ -85,24 +85,25 @@ enum FaceArt {
         CGColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: alpha)
     }
 
-    /// An image of the face, for drag images and menus.
+    /// An image of the face in the theme's colors, for menus and banners: a SwiftUI body that makes one observes the theme.
     static func image(_ spec: FaceSpec, size: CGFloat, ended: Bool = false) -> NSImage {
-        NSImage(size: CGSize(width: size, height: size), flipped: true) { rect in
-            if let ctx = NSGraphicsContext.current?.cgContext { draw(spec, in: ctx, rect: rect, ended: ended) }
+        let colors = ThemeSpec.of(Look.shared.theme).faceColors
+        return NSImage(size: CGSize(width: size, height: size), flipped: true) { rect in
+            if let ctx = NSGraphicsContext.current?.cgContext { draw(spec, colors: colors, in: ctx, rect: rect, ended: ended) }
             return true
         }
     }
 
     /// One part on the 40 grid: a person's, or an animal's, whose background stays still and whose whole head sways.
-    private static func paint(_ part: Part, of spec: FaceSpec, detail: Detail, scale: CGFloat, in ctx: CGContext) {
+    private static func paint(_ part: Part, of spec: FaceSpec, colors: FaceColors, detail: Detail, scale: CGFloat, in ctx: CGContext) {
         let pen = GridPen(ctx, detail: detail, scale: scale)
-        guard spec.style == .animals else { return PersonArt(spec: spec, detail: detail, pen: pen).paint(part) }
+        guard spec.style == .animals else { return PersonArt(spec: spec, colors: colors, detail: detail, pen: pen).paint(part) }
         switch part {
         case .background:
             let face = spec.animal
-            background(FacePalette.backgrounds[face.background], diagonal: detail == .full && face.background % 3 == 1, pen: pen)
+            background(colors.backgrounds[face.background], diagonal: detail == .full && face.background % 3 == 1, pen: pen)
         case .head:
-            AnimalArt.draw(spec.animal, detail: detail, scale: scale, in: ctx)
+            AnimalArt.draw(spec.animal, colors: colors, detail: detail, scale: scale, in: ctx)
         case .headBack, .body:
             break
         }
