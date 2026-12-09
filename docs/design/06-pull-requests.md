@@ -1,6 +1,6 @@
 # 6. Pull requests
 
-- **One inbox** (2026-12-01, Co): one full-width raised card with no title line (2026-12-02, Co: the header counts, each group's label counts). The groups, top to bottom, each a label line (its color dot, its name in capitals, its count, a hairline to the card's edge) over its rows:
+- **One inbox** (2026-12-01, Co): one full-width raised card with no title line (2026-12-02, Co: the header counts, each group's label counts). The groups, top to bottom, each a label line (its color dot, its name in capitals, its count, no line after it: 2026-12-09, Co) over its rows:
   - **Replies** (the accent): a PR or an issue outside the other groups that mentions the user or answers them, from GitHub's unread notifications, while something on it is new. Its pill says its state ("Open", "Merged"), its date when it mentioned or answered them ("Mentioned you", "Replied" in the tooltip). It leaves once read, in HQ or on github.com.
   - **Review** (orange): the PRs that wait for the user's review.
   - **Fix** (red): the user's with changes requested or failed checks.

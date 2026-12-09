@@ -109,6 +109,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 ## 6. Pull requests
 
 - One inbox, one full-width card grouped by what the user does next (2026-12-01, T-868, Co): option A of three mockups; it replaced the Reviews and Yours cards
+- No line after a group's label, the lines between rows kept (2026-12-09, T-1245, Co)
 - Replies group, from GitHub's unread notifications (2026-12-01, T-893): PR events stopped being rows to read once
 - New comments mark on each row (2026-12-01, T-893, Co)
 - Checks as one glyph, no words; a ring turning while they run (2026-12-01, T-870, Co)
@@ -563,6 +564,7 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | Progress in words beside its bar: "1 of 7 done" and "● 3 doing" on a header, "3/7" after a subtask's bar; a segment per task | 2026-12-07, Co ("bar is enough") | a part per state, the doing and blocked counts as a mark and a number, the words in the tooltip (§7) |
 | A folded stack's "+3 stacked" and its chevron after its base's byline | T-1207 (2026-12-08, Co) | the base's kind tile counts the stack on its corner and toggles it, on in gray while open (§6) |
 | The hairline at a pinned header's foot | T-1233 (2026-12-08, Co) | a line across the sky under the header: the band ends where what scrolls under it goes (§4) |
+| The hairline after a group's label (Pull Requests, Files' Archived) | T-1245 (2026-12-09, Co) | a line beside the label read as a third rule between the rows' lines; the label alone starts the group (§6) |
 
 **Retired names**: words the docs, the skills and `hq help` no longer use, each with what took its place. `tools/docs-lint.sh` reads this table and fails on any of them outside this file.
 

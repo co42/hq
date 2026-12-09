@@ -305,6 +305,30 @@ extension UITest {
         model.openStacks = []
     }
 
+    /// As the window server draws it, a PR group's label runs no line after its count, to the card's edge (T-1245).
+    private static func groupLabelPlain(_ ui: Driver) async {
+        let name = "a PR group's label runs no line after its count"
+        guard let label = ui.anchorFrame("group:review") else { return fail(name, "the Review group's label") }
+        await Driver.holdStill(0.5, drawn: true)
+        let image = Snapshot.screenHidden ? nil : await Snapshot.grab(ui.window)
+        if UITest.skipHidden(name) { return }
+        guard let image else { return fail(name, "no capture: \(Snapshot.whyNoCapture(ui.window))") }
+        let scale = CGFloat(image.width) / ui.window.frame.width
+        // Its right half, where nothing but the card shows: window points from the bottom left, the capture's from the top.
+        let strip = CGRect(x: label.midX * scale, y: (ui.window.frame.height - label.maxY) * scale,
+                           width: label.width / 2 * scale, height: label.height * scale).integral
+        guard let pixels = image.cropping(to: strip).flatMap({ Snapshot.Pixels($0, except: nil) }) else { return fail(name, "no pixels in its label") }
+        let rows = pixels.bytes.count / (pixels.width * 4)
+        let luma = (0..<rows).map { row in
+            stride(from: row * pixels.width * 4, to: (row + 1) * pixels.width * 4, by: 4)
+                .map { 0.2126 * Double(pixels.bytes[$0]) + 0.7152 * Double(pixels.bytes[$0 + 1]) + 0.0722 * Double(pixels.bytes[$0 + 2]) }
+                .reduce(0, +) / Double(pixels.width)
+        }
+        // A line is a row that strays from its neighbors; the card's own fill moves less than a level per row.
+        let strays = luma.indices.dropFirst().dropLast().map { abs(luma[$0] - (luma[$0 - 1] + luma[$0 + 1]) / 2) }
+        await check(name, (strays.max() ?? 0) < 2, "rows' luminance \(luma.map { String(format: "%.1f", $0) }.joined(separator: ", "))")
+    }
+
     /// The inbox's foot line (T-961): no To do line nor filter on the card; what waits on others folds into the line, Show
     /// and Hide, as drafts do.
     static func waitingFoldLine(_ model: AppModel, _ ui: Driver) async {
@@ -325,6 +349,7 @@ extension UITest {
         await ui.click(ui.anchor("fold:waiting"))
         await ui.until(2) { ui.anchorFrame("group:waiting") == nil }
         await check("Hide folds them back into the line", model.settings.prFilter == .active && drawn().isEmpty)
+        await groupLabelPlain(ui)
         // T-1039: a dismissed PR folds into a line of its own, apart from what waits on others.
         guard let review = model.reviewRequests.first(where: model.waitsForReview) else {
             fail("a review waits in the seed")

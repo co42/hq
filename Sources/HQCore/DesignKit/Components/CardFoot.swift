@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A group's label line in a card (DESIGN.md §6): its color, its name in capitals and its count, a hairline to the card's edge.
+/// A group's label line in a card (DESIGN.md §6): its color, its name in capitals and its count.
 struct GroupLabel: View {
     let title: String
     let count: Int
@@ -13,7 +13,7 @@ struct GroupLabel: View {
             Circle().fill(color).frame(width: Metric.labelDot, height: Metric.labelDot)
             Text(title.uppercased()).kitType(.groupLabel).foregroundStyle(.secondary)
             Text(verbatim: "\(count)").kitType(.meta).foregroundStyle(.secondary)
-            Ink.rowRule.color.frame(height: Metric.tableRule)
+            Spacer(minLength: 0)
         }
         .frame(height: Metric.prGroupLabel)
         .padding(.horizontal, Space.md)
