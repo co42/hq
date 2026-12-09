@@ -21,6 +21,8 @@ public enum FacePalette {
     /// Six natural colors, then two playful ones.
     public static let hair: [SRGB] = [0x2A1E19, 0x4B2E20, 0x7A4A2A, 0xC99A5B, 0xA9A4A0, 0xA8482A, 0x5B6CE0, 0xD06AB0].map { SRGB(hex: $0) }
     public static let clothes: [SRGB] = [0x33363D, 0xEDEFF2, 0x3E6A9E, 0x2A8C88, 0x3F7F4E, 0x7546A0, 0xB0446F, 0xCDB894, 0x24324F, 0x6AA7E0].map { SRGB(hex: $0) }
+    /// A detail on a light prop or hat.
+    public static let trim = SRGB(hex: 0x33363D)
     public static let inkDark = SRGB(hex: 0x160C08)
     public static let inkLight = SRGB(hex: 0xFFF4EA)
     public static let gold = SRGB(hex: 0xE9B949)
@@ -41,6 +43,49 @@ public enum FacePalette {
     /// The background that stands out most from `color`.
     static func bestBackground(for color: SRGB) -> Int {
         backgrounds.indices.max { color.contrast(with: backgrounds[$0]) < color.contrast(with: backgrounds[$1]) } ?? 0
+    }
+}
+
+/// A theme's tiles and clothes for faces, by the indices a face keeps; skin, hair and fur stay `FacePalette`'s.
+/// Faces are chosen against `FacePalette`'s, so each index must keep every skin and animal that one allows.
+public struct FaceColors: Sendable, Hashable {
+    public var backgrounds: [SRGB]
+    public var clothes: [SRGB]
+
+    public init(backgrounds: [UInt32], clothes: [UInt32]) {
+        self.backgrounds = backgrounds.map { SRGB(hex: $0) }
+        self.clothes = clothes.map { SRGB(hex: $0) }
+    }
+
+    /// The colors faces are chosen against.
+    public static let reference = FaceColors(backgrounds: FacePalette.backgrounds.map(\.hex), clothes: FacePalette.clothes.map(\.hex))
+
+    /// A crown's gem on `background`: the tile of the other tier.
+    public func gem(on background: Int) -> SRGB { backgrounds[(background + 6) % backgrounds.count] }
+
+    /// Every index where a skin or an animal that stands out on the reference's color doesn't on this one's.
+    public var violations: [String] {
+        let reference = Self.reference
+        guard backgrounds.count == reference.backgrounds.count, clothes.count == reference.clothes.count else {
+            return ["\(backgrounds.count) backgrounds and \(clothes.count) clothes, not \(reference.backgrounds.count) and \(reference.clothes.count)"]
+        }
+        var found: [String] = []
+        for (index, (was, color)) in zip(reference.backgrounds, backgrounds).enumerated() {
+            for (skin, tone) in FacePalette.skins.enumerated()
+            where tone.contrast(with: was) >= FaceSpec.skinContrast && tone.contrast(with: color) < FaceSpec.skinContrast {
+                found.append("background \(index): skin \(skin)")
+            }
+            for animal in Animal.allCases where animal.standsOut(on: was) && !animal.standsOut(on: color) {
+                found.append("background \(index): \(animal.name)")
+            }
+        }
+        for (index, (was, color)) in zip(reference.clothes, clothes).enumerated() {
+            for animal in Animal.allCases
+            where animal.main.contrast(with: was) >= FaceSpec.propContrast && animal.main.contrast(with: color) < FaceSpec.propContrast {
+                found.append("clothes \(index): \(animal.name)")
+            }
+        }
+        return found
     }
 }
 

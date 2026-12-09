@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor final class FaceLayer: StillLayer {
     private struct Shown: Equatable {
         var spec: FaceSpec
+        var theme: Look.Theme
         var size: CGFloat
         var ended: Bool
         var working: Bool
@@ -24,6 +25,7 @@ import SwiftUI
     /// A drawing: a whole face (`part` nil) or one of its parts.
     private struct Drawing: Hashable {
         var spec: FaceSpec
+        var theme: Look.Theme
         var part: FaceArt.Part?
         var size: CGFloat
         var ended: Bool
@@ -40,9 +42,10 @@ import SwiftUI
 
     nonisolated required init?(coder: NSCoder) { fatalError() }
 
-    /// Shows the face at `size`, drawn for a `scale` backing.
+    /// Shows the face at `size` in the theme's colors, drawn for a `scale` backing.
     func show(_ spec: FaceSpec, size: CGFloat, ended: Bool = false, working: Bool = false, scale: CGFloat) {
-        let next = Shown(spec: spec, size: size, ended: ended, working: working && !ended, scale: max(scale, 1))
+        let theme = ThemeChoice.theme, colors = ThemeSpec.of(theme).faceColors
+        let next = Shown(spec: spec, theme: theme, size: size, ended: ended, working: working && !ended, scale: max(scale, 1))
         guard next != shown else { return }
         shown = next
         contentsScale = next.scale
@@ -63,8 +66,8 @@ import SwiftUI
                 let side = size + inset * unit * 2
                 layer.frame = CGRect(x: -inset * unit, y: -inset * unit, width: side, height: side)
                 layer.contentsScale = next.scale
-                layer.contents = Self.drawing(Drawing(spec: spec, part: part, size: size, ended: false, scale: next.scale), side: side) { ctx in
-                    FaceArt.draw(part, of: spec, size: size, in: ctx, origin: CGPoint(x: inset, y: inset))
+                layer.contents = Self.drawing(Drawing(spec: spec, theme: theme, part: part, size: size, ended: false, scale: next.scale), side: side) { ctx in
+                    FaceArt.draw(part, of: spec, colors: colors, size: size, in: ctx, origin: CGPoint(x: inset, y: inset))
                 }
             }
             sway()
@@ -72,13 +75,17 @@ import SwiftUI
             for layer in parts.values { layer.removeFromSuperlayer() }
             parts = [:]
             mask = nil
-            contents = Self.drawing(Drawing(spec: spec, size: size, ended: ended, scale: next.scale), side: size) { ctx in
-                FaceArt.draw(spec, in: ctx, rect: CGRect(x: 0, y: 0, width: size, height: size), ended: ended)
+            contents = Self.drawing(Drawing(spec: spec, theme: theme, size: size, ended: ended, scale: next.scale), side: size) { ctx in
+                FaceArt.draw(spec, colors: colors, in: ctx, rect: CGRect(x: 0, y: 0, width: size, height: size), ended: ended)
             }
         }
     }
 
     var isWorking: Bool { shown?.working == true }
+    /// The theme whose colors it shows.
+    var theme: Look.Theme? { shown?.theme }
+    /// The images it shows: its own, or its parts' while it works.
+    var drawn: [AnyObject] { ([contents] + parts.values.map(\.contents)).compactMap { $0.map { $0 as AnyObject } } }
 
     /// Each of the head's parts has its sway.
     var sways: Bool {
@@ -169,7 +176,7 @@ class FaceView: NSView {
             part.isHidden = true
             layer?.addSublayer(part)
         }
-        // The badge's ring is the page's color, which the theme sets.
+        // The theme sets the face's colors and the badge's ring, the page's color.
         NotificationCenter.default.addObserver(self, selector: #selector(lookChanged), name: Look.changed, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(motionChanged), name: Motion.changed, object: nil)
     }

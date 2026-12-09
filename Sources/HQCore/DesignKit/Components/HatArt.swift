@@ -51,9 +51,9 @@ enum HatArt {
     private static let chefPleat = SRGB(hex: 0xDADAE0)
     private static let crownRim = SRGB(hex: 0xA87A1E)
 
-    /// `hat` in `color`, its gem (a crown's) in the background's opposite.
-    static func draw(_ hat: Hat, color: SRGB, background: Int, detail: FaceArt.Detail, pen: GridPen) {
-        let trim = color.luminance > 0.45 ? FacePalette.clothes[0] : FacePalette.white
+    /// `hat` in `color`, a crown with `gem`.
+    static func draw(_ hat: Hat, color: SRGB, gem: SRGB, detail: FaceArt.Detail, pen: GridPen) {
+        let trim = color.luminance > 0.45 ? FacePalette.trim : FacePalette.white
         let features = detail >= .features, full = detail == .full
         switch hat {
         case .beanie:
@@ -82,7 +82,7 @@ enum HatArt {
         case .crown:
             pen.stroke(Paths.crown, crownRim, 1.8)
             pen.fill(Paths.crown, FacePalette.gold)
-            if features { pen.circle(20, 11.6, 1, FacePalette.backgrounds[(background + 6) % FacePalette.backgrounds.count]) }
+            if features { pen.circle(20, 11.6, 1, gem) }
         case .flowerCrown:
             let spots: [(CGFloat, CGFloat)] = [(11.4, 14.4), (14.6, 11.2), (20, 9.8), (25.4, 11.2), (28.6, 14.4)]
             let colors = [pink, yellow, FacePalette.white, yellow, pink]

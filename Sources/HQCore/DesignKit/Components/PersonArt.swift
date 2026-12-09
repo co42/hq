@@ -4,6 +4,7 @@ import HQKit
 /// A person's face (DESIGN.md §10), painted part by part on the 40 grid, back to front; its hats are `HatArt`'s.
 struct PersonArt {
     let spec: FaceSpec
+    let colors: FaceColors
     let detail: FaceArt.Detail
     let pen: GridPen
 
@@ -11,7 +12,7 @@ struct PersonArt {
     private var hair: SRGB { FacePalette.hair[spec.hairColor] }
     private var ink: SRGB { FacePalette.ink(on: spec.skin) }
     private var lightInk: Bool { ink == FacePalette.inkLight }
-    private var hat: SRGB { FacePalette.clothes[spec.headwearColor] }
+    private var hat: SRGB { colors.clothes[spec.headwearColor] }
 
     private var hatCoversHair: Bool {
         [.beanie, .cap, .topHat, .bucket, .hood].contains(spec.headwear)
@@ -25,7 +26,7 @@ struct PersonArt {
             if spec.headwear == .hood { pen.fill(Paths.hoodBack, hat) }
             hairBack()
         case .body:
-            pen.fill(Paths.shoulders, FacePalette.clothes[spec.clothes])
+            pen.fill(Paths.shoulders, colors.clothes[spec.clothes])
             // A collar line, so light clothes on a light background still read.
             if detail == .full { pen.hairline(Paths.collar, FacePalette.black, 0.8, alpha: 0.12) }
             pen.fill(Paths.neck, skin)
@@ -37,7 +38,7 @@ struct PersonArt {
             if detail >= .features { eyesAndMouth() } else { silhouetteEyes() }
             hairTop()
             if let headwear = HatArt.Hat(spec.headwear) {
-                HatArt.draw(headwear, color: hat, background: spec.background, detail: detail, pen: pen)
+                HatArt.draw(headwear, color: hat, gem: colors.gem(on: spec.background), detail: detail, pen: pen)
             }
             eyewear()
             extras()
@@ -47,7 +48,7 @@ struct PersonArt {
     // MARK: Background
 
     private func background() {
-        FaceArt.background(FacePalette.backgrounds[spec.background], diagonal: detail == .full && spec.pattern == .diagonal, pen: pen)
+        FaceArt.background(colors.backgrounds[spec.background], diagonal: detail == .full && spec.pattern == .diagonal, pen: pen)
         guard detail == .full else { return }
         let light = FaceArt.cg(FacePalette.white, 0.2)
         switch spec.pattern {

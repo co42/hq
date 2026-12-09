@@ -45,6 +45,11 @@ extension ThemeSpec {
                 light: 0.3, dark: 0.42, blooms: true, textures: Textures(grain: 1, scanlines: 0.6)),
             lights: Lights(needsYou: .tone(attention), failed: .tone(danger), working: .tone(motion)),
             litShadow: SRGB(red: 0.16, green: 0.08, blue: 0.32),
+            // Neon tiles at Slate's two lightnesses, each hue where Slate's index keeps the same skins and fur; night clothes.
+            faceColors: FaceColors(
+                backgrounds: [0xFFE38C, 0x87F4C7, 0x6FF1FF, 0xD3D3FF, 0xF5C9FF, 0xFFC9DF,
+                              0x925DF8, 0x00979D, 0x0083E0, 0x626CFF, 0xC53FBE, 0xDD2E88],
+                clothes: [0x393052, 0xF3EAFF, 0x0D5ED7, 0x008C98, 0x00835E, 0x772DC7, 0xC71885, 0xE2B54E, 0x30246C, 0x2AB2D5]),
             // Geist (Vercel's, OFL), a calm neo-grotesk; JetBrains Mono (OFL), whose semibold is its medium, takes its bold.
             faces: TypeFaces(text: TypeFaces.Face(family: "Geist", scale: 0.97),
                              mono: TypeFaces.Face(family: "JetBrains Mono", scale: 0.96, semibold: .bold)))

@@ -103,7 +103,7 @@ enum AnimalArt {
     static let figures: [Animal: Figure] = Dictionary(uniqueKeysWithValues: Animal.allCases.map { ($0, figure($0)) })
 
     /// The head of `face`, its prop included, on a context set to the 40 grid; `scale` is points per grid unit.
-    static func draw(_ face: AnimalFace, detail: FaceArt.Detail, scale: CGFloat, in ctx: CGContext) {
+    static func draw(_ face: AnimalFace, colors: FaceColors, detail: FaceArt.Detail, scale: CGFloat, in ctx: CGContext) {
         guard let figure = figures[face.animal] else { return }
         ctx.saveGState()
         ctx.concatenate(figure.fit)
@@ -114,7 +114,7 @@ enum AnimalArt {
             if shape.isEyes { eyes(figure.eyes, detail: detail, in: ctx); eyesDone = true } else { paint(shape, pen: pen) }
         }
         if !eyesDone { eyes(figure.eyes, detail: detail, in: ctx) }
-        let props = Props(pen: pen, figure: figure, face: face, detail: detail)
+        let props = Props(pen: pen, figure: figure, face: face, colors: colors, detail: detail)
         if face.prop.isUnder { props.draw() }
         for shape in shown where shape.opt.roles.contains(.over) { paint(shape, pen: pen) }
         if !face.prop.isUnder { props.draw() }
@@ -645,13 +645,14 @@ enum AnimalArt {
         let pen: GridPen
         let figure: Figure
         let face: AnimalFace
+        let colors: FaceColors
         let detail: FaceArt.Detail
 
         private static let mic = SRGB(hex: 0x26262B)
 
-        private var hat: SRGB { FacePalette.clothes[face.propColor] }
+        private var hat: SRGB { colors.clothes[face.propColor] }
         /// A detail on a prop: dark on a light one, light on a dark one.
-        private var trim: SRGB { hat.luminance > 0.45 ? FacePalette.clothes[0] : FacePalette.white }
+        private var trim: SRGB { hat.luminance > 0.45 ? FacePalette.trim : FacePalette.white }
         private var features: Bool { detail >= .features }
         private var full: Bool { detail == .full }
 
@@ -666,7 +667,7 @@ enum AnimalArt {
                 pen.ctx.translateBy(x: x, y: AnimalArt.hatTop(figure, face.prop))
                 pen.ctx.scaleBy(x: k, y: k)
                 pen.ctx.translateBy(x: -20, y: -10)
-                if let hat = HatArt.Hat(face.prop) { HatArt.draw(hat, color: self.hat, background: face.background, detail: detail, pen: pen) }
+                if let hat = HatArt.Hat(face.prop) { HatArt.draw(hat, color: self.hat, gem: colors.gem(on: face.background), detail: detail, pen: pen) }
                 pen.ctx.restoreGState()
                 return
             }

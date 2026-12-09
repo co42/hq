@@ -77,4 +77,4 @@ Each runs beside the user's HQ and in the background. Every tool that starts a t
 
 ## Seed data and galleries
 
-`APP_SEED=1` loads the sample data: sessions in every state, tasks with subtasks, tags and projects, descriptions with checkboxes and code, the backlog, PRs in every state, an issue, files, artifacts, closed sessions, reminders, an Archive of eight stories. `APP_SEED=large`: 500 tasks and 30 sessions. `APP_KIT_GALLERY=1` shows the parts gallery, `faces` 120 faces at 16, 22, 40 and 72 pt, `people` the same as people, `animals` every animal, `props` every prop on twelve heads.
+`APP_SEED=1` loads the sample data: sessions in every state, tasks with subtasks, tags and projects, descriptions with checkboxes and code, the backlog, PRs in every state, an issue, files, artifacts, closed sessions, reminders, an Archive of eight stories. `APP_SEED=large`: 500 tasks and 30 sessions. `APP_KIT_GALLERY=1` shows the parts gallery, `faces` 120 faces at 16, 22, 40 and 72 pt, `people` the same as people, `animals` every animal, `props` every prop on twelve heads; a face gallery is drawn in each theme (`faces-synthwave-dark.png`).

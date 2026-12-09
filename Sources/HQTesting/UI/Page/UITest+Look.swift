@@ -65,10 +65,12 @@ extension UITest {
                     cardsView.shapes.count == 2 && cardsView.seeThrough.isEmpty, cardsView.seeThrough.joined(separator: ", "))
         // A theme reaches the sky and the AppKit cards at once, and goes back (T-1036).
         let slate = cardsView.fills
+        let slateFaces = await facesShown(model, ui)
         look.theme = .synthwave
         await check("Synthwave redraws the sky and the AppKit cards in its colors",
                     shown().allSatisfy { $0?.theme == .synthwave } && !slate.isEmpty && cardsView.fills != slate, says())
         await accentFollows(ui, theme: .synthwave)
+        await facesFollow(model, ui, theme: .synthwave, from: slateFaces)
         // Its texture runs through both lights, and a switch redraws them at once.
         func textures() -> [Look.Texture?] { ui.findAll(SkyLayerView.self).map { $0.textureShown?.kind } }
         let tells = { textures().map { $0.map(\.rawValue) ?? "nothing" }.joined(separator: ", ") }
@@ -83,8 +85,46 @@ extension UITest {
         await check("Slate back draws them as before, with no texture",
                     shown().allSatisfy { $0?.theme == .slate } && cardsView.fills == slate && textures().allSatisfy { $0 == Look.Texture.none }, says())
         await accentFollows(ui, theme: .slate)
+        await facesFollow(model, ui, theme: .slate, from: slateFaces, back: true)
         await storyTrays(model, ui)
         await cardNamesWhole(model, ui)
+    }
+
+    /// What the page's faces show, and the pixels of a menu's face for the first open session.
+    private struct FacesShown {
+        var layers: [(theme: Look.Theme?, drawn: [AnyObject])]
+        var menu: Data?
+    }
+
+    /// The faces on screen: a hidden one (a task's slot with no session) shows nothing.
+    private static func shownFaces(_ ui: Driver) -> [FaceLayer] {
+        ui.findAll(FaceView.self).filter { !$0.isHiddenOrHasHiddenAncestor && $0.window != nil }.map(\.face)
+    }
+
+    private static func facesShown(_ model: AppModel, _ ui: Driver) async -> FacesShown {
+        let session = model.sessions.first { $0.isRunning }
+        let menu = session.map { MenuBarMenu.face($0, depth: 0) }?.tiffRepresentation
+        return FacesShown(layers: shownFaces(ui).map { ($0.theme, $0.drawn) }, menu: menu)
+    }
+
+    /// A theme switch redraws every face shown in its tiles and clothes at once, menus' too (T-1243).
+    private static func facesFollow(_ model: AppModel, _ ui: Driver, theme: Look.Theme, from slate: FacesShown, back: Bool = false) async {
+        let name = back ? "Slate back redraws every face in Slate's colors, as before"
+            : "\(theme.title) redraws every face shown, cards, rows, chips and outline cells, and menus', in its tiles and clothes"
+        func follows() -> Bool {
+            let faces = shownFaces(ui)
+            let menu = model.sessions.first { $0.isRunning }.map { MenuBarMenu.face($0, depth: 0) }?.tiffRepresentation
+            let menuFollows = back ? menu == slate.menu : menu != nil && menu != slate.menu
+            return faces.count >= 4 && faces.allSatisfy { $0.theme == theme && !$0.drawn.isEmpty } && menuFollows
+        }
+        await check(name, follows(), "\(shownFaces(ui).map { $0.theme.map(\.rawValue) ?? "none" }) of \(slate.layers.count) faces")
+        if !back {
+            let before = slate.layers.flatMap(\.drawn)
+            await check("none of them still shows a Slate drawing", {
+                let after = shownFaces(ui).flatMap(\.drawn)
+                return !after.isEmpty && after.allSatisfy { image in !before.contains { $0 === image } }
+            }())
+        }
     }
 
     /// A theme’s accent rings a selected card, links, tints a selection and SwiftUI’s own controls; Slate’s is the Mac’s (T-1227).

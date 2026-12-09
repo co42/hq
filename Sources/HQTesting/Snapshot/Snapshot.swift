@@ -88,14 +88,20 @@ enum Snapshot {
             if KitGallery.enabled {
                 resize(main, to: CGSize(width: 1504, height: 1662)) // grid: ok real half-screen size
                 let name = ["faces", "people", "animals", "props"].contains(KitGallery.mode ?? "") ? KitGallery.mode ?? "gallery" : "gallery"
-                for mode in ["light", "dark"] {
-                    await appearance(mode, in: main)
-                    await ready()
-                    await holdRepeating()
-                    let path = "\(dir)/\(name)-\(mode).png"
-                    pages.append(path)
-                    await capture(main, to: path)
+                // A face gallery in each theme: faces-synthwave-dark.png beside faces-dark.png.
+                let themes: [Look.Theme] = name == "gallery" ? [.slate] : Look.Theme.allCases
+                for theme in themes {
+                    Look.shared.theme = theme
+                    for mode in ["light", "dark"] {
+                        await appearance(mode, in: main)
+                        await ready()
+                        await holdRepeating()
+                        let path = "\(dir)/\(name)\(theme == .slate ? "" : "-\(theme.rawValue)")-\(mode).png"
+                        pages.append(path)
+                        await capture(main, to: path)
+                    }
                 }
+                Look.shared.theme = .slate
                 await finish(dir)
                 return
             }
