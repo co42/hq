@@ -12,8 +12,8 @@ Everything goes through `hq`. `hq help <command>` gives its options, an example 
 ## The rule
 
 - **`doing` the moment work starts**, before the first edit or investigation; each subtask too, as you start it: the parent's doing never covers them.
-- **Finished, for the user to check** (most work: a PR to review or merge, a page, a choice, an app to restart): Status says what changed, the checklist is ticked, it stays `doing`, and `hq ping` says what to check. The user moves it to `done`.
-- **Finished, nothing to check** (a chore, a subtask whose parent they'll review): `hq task move T-n done`.
+- **Finished, waiting on the user** (a PR to review or merge, a page to read, a choice, an app to restart, something to try): Status says what changed, the checklist is ticked, it stays `doing`, and `hq ping` says what to check. The user moves it to `done`.
+- **Finished, nothing left for the user** (merged, deployed and checked by you; a chore; a subtask whose parent they'll review): tick its Done when, then `hq task move T-n done`.
 - **Every wait on the user reaches them**: a turn that leaves this session waiting ends with AskUserQuestion when they decide, `hq ping` when they have to do something. Never text alone. A Worker tells its leader instead.
 - **New tasks are todo.** `--status backlog` only when the user says Backlog, or later.
 
