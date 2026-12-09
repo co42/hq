@@ -21,9 +21,9 @@ struct StartSessionForm: View {
                         }
                         GridRow {
                             FormLabel("Folder")
-                            Picker("Folder", selection: Binding(get: { draft.folder }, set: { value in
+                            PopUp("Folder", selection: Binding(get: { draft.folder }, set: { value in
                                 if value == Self.other { choose() } else { model.startDraft?.folder = value }
-                            })) {
+                            }), fills: true) {
                                 ForEach(folders(draft), id: \.self) { Text(($0 as NSString).abbreviatingWithTildeInPath).tag($0) }
                                 Divider()
                                 Text("Choose…").tag(Self.other)
@@ -42,7 +42,7 @@ struct StartSessionForm: View {
                         GridRow {
                             FormLabel("Model")
                             HStack(spacing: Space.md) {
-                                ModelPickers(model: draft.model, effort: draft.effort, anchor: "start") { picked, effort in
+                                ModelPickers(model: draft.model, effort: draft.effort, anchor: "start", fills: true) { picked, effort in
                                     model.startDraft?.model = picked
                                     model.startDraft?.effort = effort
                                     model.startDraft?.modelChosen = true
@@ -99,9 +99,9 @@ struct StartSessionForm: View {
 
     /// None, the roles each with its color, Edit Roles… (Roles over the form; Back returns).
     private func rolePicker(_ draft: StartDraft) -> some View {
-        Picker("Role", selection: Binding(get: { model.role(named: draft.role)?.name ?? "" }, set: { value in
+        PopUp("Role", selection: Binding(get: { model.role(named: draft.role)?.name ?? "" }, set: { value in
             if value == Self.other { model.openRoles(draft.role, push: true) } else { model.setStartRole(value.isEmpty ? nil : value) }
-        })) {
+        }), fills: true) {
             Text("None").tag("")
             Divider()
             ForEach(model.roles) { role in
@@ -123,7 +123,7 @@ struct StartSessionForm: View {
                                set: @escaping (String?) -> Void) -> some View {
         let picked = model.session(selection)
         let shown = rows + (picked.map { picked in rows.contains { $0.session.id == picked.id } ? [] : [(picked, 0)] } ?? [])
-        return Picker(title, selection: Binding(get: { picked?.id ?? "" }, set: { set($0.isEmpty ? nil : $0) })) {
+        return PopUp(title, selection: Binding(get: { picked?.id ?? "" }, set: { set($0.isEmpty ? nil : $0) }), fills: true) {
             Text(none).tag("")
             Divider()
             ForEach(shown, id: \.session.id) { row in

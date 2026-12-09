@@ -129,11 +129,11 @@ struct AppearanceSettings: View {
 
     var body: some View {
         Section {
-            Picker("Theme", selection: $look.theme) {
+            PopUp("Theme", selection: $look.theme) {
                 ForEach(Look.Theme.allCases) { Text($0.title).tag($0) }
             }
             if ThemeSpec.of(look.theme).sky.textures != nil {
-                Picker("Texture", selection: $look.texture) {
+                PopUp("Texture", selection: $look.texture) {
                     ForEach(Look.Texture.allCases) { Text($0.title).tag($0) }
                 }
             }
@@ -144,7 +144,7 @@ struct AppearanceSettings: View {
                 .foregroundStyle(.secondary)
         }
         Section {
-            Picker("Faces", selection: $look.faces) {
+            PopUp("Faces", selection: $look.faces) {
                 Text("Animals").tag(FaceStyle.animals)
                 Text("People").tag(FaceStyle.people)
             }
@@ -164,7 +164,7 @@ struct AppearanceSettings: View {
                 .foregroundStyle(.secondary)
         }
         Section {
-            Picker("Sky", selection: $look.sky) {
+            PopUp("Sky", selection: $look.sky) {
                 ForEach(Look.Sky.allCases) { Text($0.title).tag($0) }
             }
             strength($look.skyStrength, on: look.sky != .none)
@@ -317,7 +317,7 @@ struct GitHubSettings: View {
         }
         Section {
             @Bindable var settings = model.settings
-            Picker("Look back", selection: $settings.githubLookback) {
+            PopUp("Look back", selection: $settings.githubLookback) {
                 ForEach(AppModel.lookbackChoices, id: \.self) { Text("\($0) days").tag($0) }
             }
             .uiTestAnchor("github-lookback")

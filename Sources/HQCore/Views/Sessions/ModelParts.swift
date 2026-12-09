@@ -7,6 +7,8 @@ struct ModelPickers: View {
     let model: String?
     let effort: String?
     let anchor: String
+    /// The two share the width their row gives them (Start a Session); else each is as wide as its value.
+    var fills = false
     let set: (_ model: String?, _ effort: String?) -> Void
     @Environment(AppModel.self) private var app
 
@@ -17,23 +19,23 @@ struct ModelPickers: View {
         let shownModel = model.flatMap { ClaudeModel.family($0) == ownModel ? nil : $0 }
         let shownEffort = effort.flatMap { $0 == own.effort ? nil : $0 }
         HStack(spacing: Space.sm) {
-            Picker("Model", selection: Binding(get: { shownModel ?? "" }, set: { set($0.isEmpty ? nil : $0, effort) })) {
+            PopUp("Model", selection: Binding(get: { shownModel ?? "" }, set: { set($0.isEmpty ? nil : $0, effort) }), fills: fills) {
                 Text(ownModel ?? "Default Model").tag("")
                 Divider()
                 ForEach(models(but: ownModel), id: \.self) { Text(ClaudeModel.family($0)).tag($0) }
             }
             .labelsHidden()
-            .fixedSize()
+            .fixedSize(horizontal: !fills, vertical: false)
             .help("The model it starts on; the first: Claude Code’s own")
             .uiTestAnchor("\(anchor)-model")
             .background(Self.shows("\(anchor)-model", shownModel.map(ClaudeModel.family) ?? ownModel ?? "Default"))
-            Picker("Effort", selection: Binding(get: { shownEffort ?? "" }, set: { set(model, $0.isEmpty ? nil : $0) })) {
+            PopUp("Effort", selection: Binding(get: { shownEffort ?? "" }, set: { set(model, $0.isEmpty ? nil : $0) }), fills: fills) {
                 Text(own.effort.map(ClaudeModel.effortTitle) ?? "Default Effort").tag("")
                 Divider()
                 ForEach(ClaudeModel.efforts.filter { $0 != own.effort }, id: \.self) { Text(ClaudeModel.effortTitle($0)).tag($0) }
             }
             .labelsHidden()
-            .fixedSize()
+            .fixedSize(horizontal: !fills, vertical: false)
             .help("How hard it thinks; the first: Claude Code’s own")
             .uiTestAnchor("\(anchor)-effort")
             .background(Self.shows("\(anchor)-effort", shownEffort.map(ClaudeModel.effortTitle) ?? own.effort.map(ClaudeModel.effortTitle) ?? "Default"))
@@ -75,17 +77,17 @@ struct RunMenus: View {
 
     var body: some View {
         let ready = model.canChangeRun(session)
-        Picker("Model", selection: Binding(get: { session.model.map { ClaudeModel.family($0).lowercased() } ?? "" },
+        Picker("Model", selection: Binding(get: { session.model.map { ClaudeModel.family($0).lowercased() } ?? "" }, // lint: ok menu
                                           set: { model.changeRun(session.id, model: $0) })) {
             ForEach(ClaudeModel.aliases, id: \.self) { Text(ClaudeModel.family($0)).tag($0) }
         }
         .disabled(!ready)
-        Picker("Effort", selection: Binding(get: { session.effort ?? "" }, set: { model.changeRun(session.id, effort: $0) })) {
+        Picker("Effort", selection: Binding(get: { session.effort ?? "" }, set: { model.changeRun(session.id, effort: $0) })) { // lint: ok menu
             ForEach(ClaudeModel.efforts, id: \.self) { Text(ClaudeModel.effortTitle($0)).tag($0) }
         }
         .disabled(!ready)
         // Its role, told to it in its terminal (T-666).
-        Picker("Role", selection: Binding(get: { model.role(named: session.role)?.name ?? "" },
+        Picker("Role", selection: Binding(get: { model.role(named: session.role)?.name ?? "" }, // lint: ok menu
                                          set: { model.changeRole(session.id, to: $0.isEmpty ? nil : $0) })) {
             Text("None").tag("")
             Divider()

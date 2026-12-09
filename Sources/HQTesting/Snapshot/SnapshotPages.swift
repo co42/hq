@@ -458,6 +458,8 @@ extension Snapshot {
             },
             Page(name: "modal-review", capture: .sheet) { $0.open(.github("https://github.com/acme/static-cdn/pull/512")) },
             Page(name: "modal-start", capture: .sheet) { $0.beginStart(task: 13) },
+            // Its pop-ups in the text color, not the theme's accent (T-1240).
+            Page(name: "modal-start-synthwave", capture: .sheet, theme: .synthwave) { $0.beginStart(task: 13) },
             // At 150%: no bigger than the window, its fields scrolling under its header, its buttons whole (T-564).
             Page(name: "modal-start-zoom", capture: .sheet, zoom: 1.5) { $0.beginStart(task: 13) },
             Page(name: "modal-closed", capture: .sheet) { $0.open(.closedSessions) },

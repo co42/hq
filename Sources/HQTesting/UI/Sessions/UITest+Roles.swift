@@ -101,6 +101,11 @@ extension UITest {
         func edges() -> [CGFloat] { fields.compactMap { ui.anchorFrame($0)?.minX } }
         await check("every field starts on the name field's leading edge", edges().count == fields.count && Set(edges().map { $0.rounded() }).count == 1,
                     zip(fields, edges()).map { "\($0) \(String(format: "%.1f", $1))" }.joined(separator: ", "))
+        let popUps = ["start-folder", "start-role", "start-effort", "start-parent", "start-history"]
+        func ends() -> [CGFloat] { popUps.compactMap { ui.anchorFrame($0)?.maxX } }
+        await check("every pop-up ends on one right edge, Model and Effort sharing its width (T-1240)",
+                    ends().count == popUps.count && Set(ends().map { $0.rounded() }).count == 1,
+                    zip(popUps, ends()).map { "\($0) \(String(format: "%.1f", $1))" }.joined(separator: ", "))
 
         // Role, Parent and History: what each pop-up's choice calls.
         model.setStartRole("Leader")

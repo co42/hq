@@ -116,7 +116,7 @@ private struct ProjectDetail: View {
                 .onSubmit { rename() }
                 .onChange(of: typing) { if !typing { rename() } }
             if !isDefault {
-                Picker("Color", selection: Binding(get: { model.ownLabelColor(.project, project) }, set: { model.setLabelColor($0, .project, project) })) {
+                PopUp("Color", selection: Binding(get: { model.ownLabelColor(.project, project) }, set: { model.setLabelColor($0, .project, project) })) {
                     Text("Automatic").tag(LabelColor?.none)
                     Divider()
                     ForEach(LabelColor.allCases) { color in color.menuLabel.tag(Optional(color)) }
@@ -232,7 +232,7 @@ private struct DeleteProjectSheet: View {
             Text("Its \(model.projectUseText(name)) move to the project below. Its folders and repositories go with it. Undo puts it all back.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Picker("Move them to", selection: $target) {
+            PopUp("Move them to", selection: $target) {
                 Text(model.settings.defaultProjectName).tag("")
                 ForEach(model.allProjects.filter { $0 != name }, id: \.self) { Text($0).tag($0) }
             }

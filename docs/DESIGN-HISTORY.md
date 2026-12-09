@@ -406,6 +406,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Appearance › Faces: Animals or People (2026-12-01, T-862)
 - Appearance › Theme: Slate or Synthwave (2026-12-08, T-1036, Co)
 - Synthwave’s own accent, a hot magenta, for selection, links, the unread dot, drop targets and SwiftUI’s controls; Slate keeps the Mac’s (2026-12-08, T-1227, Co): the Mac’s blue jarred on the night
+- A pop-up’s value and arrows in the text color in every theme, never the accent (`PopUp`, 2026-12-09, T-1240, Co): magenta on a pop-up read as selected
 - Appearance › Texture, under the Theme while it's Synthwave: Film Grain, Scanlines or None (2026-12-08, T-1036, Co)
 - Appearance › Sections orders the page (2026-12-02, T-924)
 - Appearance › Sky, the lights and the cards' looks, each with its strength (2026-11-24, T-642)

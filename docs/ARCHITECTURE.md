@@ -85,6 +85,7 @@ hq/
 | Views use DesignKit's tokens and parts only: no raw color, font size, animation or symbol name outside `DesignKit/` | "a raw color" and its three siblings |
 | A color's value or a face's family is named only in its theme's file, `DesignKit/Theme/` (the faces' own art aside); Ink, Recipe, the sky and AppKit read `ThemeSpec.current` | "a color or a face named outside its theme" |
 | A SwiftUI root in AppKit goes through `HostedRoot` | "a hosted SwiftUI root outside DesignKit" |
+| A pop-up in a window is a `PopUp`, in the text color; a menu's Picker and a segmented switch are marked | "a pop-up in a window"
 | AppKit text through DesignKit's text parts: a field or label is a `KitField`, a line is drawn by `TextLine.draw`, an attributed font is `TextLine.attributes` | "AppKit text outside DesignKit's text parts", "an AppKit font outside DesignKit's text parts" |
 | Ghostty is called only from `World` and `TerminalAction`'s run; links, apps and files open through `world.open` and `world.reveal` | "a Ghostty call outside the world", "an app opened outside the world" |
 | The pasteboard through `Pasteboard.board`; a permission prompt only from `Setup` | their lines |

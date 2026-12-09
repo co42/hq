@@ -191,7 +191,7 @@ struct NewTaskForm: View {
                 }
                 GridRow {
                     FormLabel("Status")
-                    Picker("Status", selection: $status) {
+                    Picker("Status", selection: $status) { // lint: ok a segmented switch keeps the accent
                         Text("Todo").tag(TaskStatus.todo)
                         Text("Backlog").tag(TaskStatus.backlog)
                     }
@@ -202,7 +202,7 @@ struct NewTaskForm: View {
                 }
                 GridRow {
                     FormLabel("Project")
-                    Picker("Project", selection: $project) {
+                    PopUp("Project", selection: $project) {
                         Text("None").tag(String?.none)
                         if !model.allProjects.isEmpty { Divider() }
                         ForEach(model.allProjects, id: \.self) { Text($0).tag(Optional($0)) }
