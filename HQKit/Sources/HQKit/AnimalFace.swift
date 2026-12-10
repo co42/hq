@@ -39,15 +39,19 @@ public enum Animal: Int, Sendable, CaseIterable {
     ]
 }
 
-/// What an animal wears: a hat on its head's top, eyewear on its eyes, headphones on its sides, or something at its chin.
+/// What an animal wears: a hat on its head's top, eyewear on its eyes, headphones on its sides, a band on its forehead, or
+/// something at its chin. The last three are synthwave's, in every theme; `none` is the gallery's bare head.
 public enum Prop: Int, Sendable, CaseIterable {
     case none, beanie, cap, capBack, topHat, beret, party, crown, flowerCrown, wizard, chef, pirate, bandana
     case headphones, headset, glasses, shades, monocle, bowTie, scarf, flower
+    case neonShades, visor, sweatband
 
     /// Worn on the head's top, under antlers and horns.
     public var isHat: Bool { (Prop.beanie.rawValue...Prop.bandana.rawValue).contains(rawValue) }
     /// Drawn under the parts that go over a hat (antlers, horns): hats and what goes over the head.
-    public var isUnder: Bool { isHat || self == .headphones || self == .headset }
+    public var isUnder: Bool { isHat || self == .headphones || self == .headset || self == .sweatband }
+    /// What a face wears: one of these, each as likely.
+    public static let worn = allCases.filter { $0 != .none }
 }
 
 /// A session's animal: which animal, its background, and what it wears, from its id and salt. Pure and stable.
@@ -61,8 +65,7 @@ public struct AnimalFace: Sendable, Hashable {
         var random = SeededRandom(seed: FaceSpec.hash("\(id)#\(salt)#animal"))
         animal = Animal(rawValue: random.index(Animal.allCases.count)) ?? .fox
         background = random.index(FacePalette.backgrounds.count)
-        // About three in five wear nothing; the others one prop of twenty, each as likely.
-        prop = random.pick(Dictionary(uniqueKeysWithValues: Prop.allCases.map { ($0, $0 == .none ? 30 : 1) }))
+        prop = random.pick(Dictionary(uniqueKeysWithValues: Prop.worn.map { ($0, 1) }))
         propColor = random.index(FacePalette.clothes.count)
         for _ in 0..<12 where !animal.standsOut(on: FacePalette.backgrounds[background]) {
             background = random.index(FacePalette.backgrounds.count)

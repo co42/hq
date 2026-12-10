@@ -28,6 +28,10 @@ public enum FacePalette {
     public static let gold = SRGB(hex: 0xE9B949)
     public static let lens = SRGB(hex: 0x15161A)
     public static let visor = SRGB(hex: 0x4FB3E8)
+    /// Synthwave gadgets' neon, the same in every theme.
+    public static let neonPink = SRGB(hex: 0xFF3EA5)
+    public static let neonCyan = SRGB(hex: 0x2DE2E6)
+    public static let neonViolet = SRGB(hex: 0x7B3FE4)
     public static let blush = SRGB(hex: 0xF08AA0)
     public static let freckle = SRGB(hex: 0x8B5A2B)
     public static let mouth = SRGB(hex: 0x3B1F14)

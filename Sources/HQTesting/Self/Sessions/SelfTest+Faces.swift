@@ -14,7 +14,9 @@ extension SelfTest {
         check("the open sessions are all different animals", Set(open.map(\.face.animal.animal)).count == open.count,
               "\(open.map(\.face.animal.animal))")
         let covered = AnimalArt.eyesUnderHats()
-        check("no hat's brim reaches an animal's eyes (T-903)", covered.isEmpty, "\(covered)")
+        check("no hat's brim or forehead band reaches an animal's eyes (T-903)", covered.isEmpty, "\(covered)")
+        let outside = propsOutsideTile()
+        check("every animal with every prop stays inside its tile, at 64 and 16 pt", outside.isEmpty, outside.joined(separator: "; "))
         let offArt = AnimalArt.mainsOffArt()
         check("each animal's main color is its main shape's, for its background (T-1077)", offArt.isEmpty, "\(offArt)")
         let offCenter = Animal.allCases.compactMap { animal -> String? in
@@ -52,5 +54,33 @@ extension SelfTest {
             check("and Undo gives the old one back", model.session(first.id)?.faceSalt == first.faceSalt || model.undoManager == nil)
             model.edit(session: first.id) { $0.faceSalt = first.faceSalt }
         }
+    }
+
+    /// Each animal and prop drawn past the tile's squircle, painted at 2 px a grid unit with 64 and 16 pt's details.
+    private static func propsOutsideTile() -> [String] {
+        let side = 80
+        let squircle = FaceArt.squircle(CGFloat(side))
+        let inside = (0..<side * side).map { squircle.contains(CGPoint(x: CGFloat($0 % side) + 0.5, y: CGFloat($0 / side) + 0.5)) }
+        guard let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            return ["no bitmap"]
+        }
+        ctx.scaleBy(x: CGFloat(side) / FaceArt.grid, y: CGFloat(side) / FaceArt.grid)
+        var found: [String] = []
+        for animal in Animal.allCases {
+            for prop in Prop.allCases {
+                var face = AnimalFace(id: "outside")
+                face.animal = animal
+                face.prop = prop
+                for size: CGFloat in [64, 16] {
+                    ctx.clear(CGRect(x: 0, y: 0, width: FaceArt.grid, height: FaceArt.grid))
+                    AnimalArt.draw(face, colors: .reference, detail: FaceArt.Detail(size: size), scale: size / FaceArt.grid, in: ctx)
+                    guard let data = ctx.data?.assumingMemoryBound(to: UInt8.self) else { continue }
+                    let out = (0..<side * side).filter { !inside[$0] && data[$0 * 4 + 3] > 12 }.count
+                    if out > 0 { found.append("\(animal) \(prop) at \(Int(size)) pt: \(out) px") }
+                }
+            }
+        }
+        return found
     }
 }

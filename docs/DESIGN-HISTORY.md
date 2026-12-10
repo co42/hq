@@ -334,6 +334,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - The toolbar's faces of who waits carry the badge, a ping's a bell (2026-11-20, T-655)
 - Faces take each theme's tiles and clothes, skin, hair and fur natural, the same indices in every theme (2026-12-09, T-1243, Co)
 - Each animal's whole drawing centered top to bottom, hats left as they fall (2026-12-10, T-1292, Co): its main shape at a fixed point sat beaked and trunked heads low
+- A face fitted with what it wears, every face wearing one, hats on eyes that stick out, three synthwave gadgets in the draw (2026-12-10, T-1293, Co): tall hats were cut by the tile, and the hippo's eyes painted over its hat
 
 ## 11. Waits, pings and reminders
 

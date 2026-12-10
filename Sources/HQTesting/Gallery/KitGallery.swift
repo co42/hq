@@ -7,8 +7,8 @@ import SwiftUI
 ///   APP_KIT_GALLERY=faces HQ    120 faces at 16, 22, 40 and 72 pt
 ///   APP_KIT_GALLERY=people HQ   the same 120 as people, whichever style the faces are
 ///   APP_KIT_GALLERY=animals HQ  every animal at 16, 26 and 64 pt
-///   APP_KIT_GALLERY=props HQ    every prop on twelve heads, round, eared, wide and tall; APP_KIT_PROPS=glasses,shades,
-///                               APP_KIT_HEADS=cat,bat and APP_KIT_SIZES=64,26,16 show only those
+///   APP_KIT_GALLERY=props HQ    every gadget on every animal at 64, 26 and 16 pt, two a page; APP_KIT_PROPS=glasses,shades,
+///                               APP_KIT_HEADS=cat,bat and APP_KIT_SIZES=64,26 show only those
 struct KitGallery: View {
     static let mode = ProcessInfo.processInfo.environment["APP_KIT_GALLERY"]
     static let enabled = mode != nil && mode != ""
@@ -295,25 +295,34 @@ private struct AnimalGallery: View {
     }
 }
 
-/// Every prop on twelve heads: round, eared, wide and tall.
-private struct PropGallery: View {
+/// Every gadget on every animal at 64, 26 and 16 pt, two gadgets a page: the snapshot captures each page.
+struct PropGallery: View {
     private static let environment = ProcessInfo.processInfo.environment
     private static func list(_ key: String) -> [String]? { environment[key].map { $0.split(separator: ",").map(String.init) } }
 
-    private let heads: [Animal] = Self.list("APP_KIT_HEADS").map { names in Animal.allCases.filter { names.contains(String(describing: $0)) } }
-        ?? [.chick, .bear, .cat, .rabbit, .giraffe, .elephant, .cow, .deer, .unicorn, .frog, .lion, .alpaca]
-    private let props = Prop.allCases.filter { prop in prop != .none && Self.list("APP_KIT_PROPS").map { $0.contains(String(describing: prop)) } ?? true }
-    private let sizes: [CGFloat] = Self.list("APP_KIT_SIZES")?.compactMap { Double($0) }.map { CGFloat($0) } ?? [64]
+    private static let heads: [Animal] = list("APP_KIT_HEADS").map { names in Animal.allCases.filter { names.contains(String(describing: $0)) } }
+        ?? Animal.allCases
+    private static let props = Prop.allCases.filter { prop in prop != .none && list("APP_KIT_PROPS").map { $0.contains(String(describing: prop)) } ?? true }
+    private static let sizes: [CGFloat] = list("APP_KIT_SIZES")?.compactMap { Double($0) }.map { CGFloat($0) } ?? [64, 26, 16]
+    private static let perPage = 2
+    static var pages: Int { (props.count + perPage - 1) / perPage }
+    /// The page shown, set by the snapshot.
+    @MainActor static let page = Page()
+
+    @MainActor @Observable final class Page { var index = 0 }
 
     var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: Space.md, verticalSpacing: Space.sm) {
-            ForEach(props, id: \.self) { prop in
-                GridRow {
-                    Text(String(describing: prop)).kitType(.meta).foregroundStyle(.secondary)
-                    ForEach(sizes, id: \.self) { size in
-                        HStack(spacing: Space.sm) {
-                            ForEach(Array(heads.enumerated()), id: \.offset) { index, animal in
-                                SessionFace(spec: animalSpec(animal, prop: prop, index: index + prop.rawValue * 3), size: size)
+        let shown = Self.props.dropFirst(Self.page.index * Self.perPage).prefix(Self.perPage)
+        VStack(alignment: .leading, spacing: Space.xl) {
+            ForEach(Array(shown), id: \.self) { prop in
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    Text(String(describing: prop)).kitType(.section)
+                    ForEach(Self.sizes, id: \.self) { size in
+                        let columns = size >= 64 ? 17 : size >= 26 ? 25 : 50
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(size), spacing: size >= 64 ? Space.md : Space.sm), count: columns),
+                                  alignment: .leading, spacing: size >= 64 ? Space.md : Space.sm) {
+                            ForEach(Array(Self.heads.enumerated()), id: \.offset) { index, animal in
+                                SessionFace(spec: animalSpec(animal, prop: prop, index: index + prop.rawValue * 3), size: size, label: animal.name)
                             }
                         }
                     }

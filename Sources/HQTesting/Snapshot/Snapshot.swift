@@ -92,15 +92,20 @@ enum Snapshot {
                 let name = ["faces", "people", "animals", "props"].contains(KitGallery.mode ?? "") ? KitGallery.mode ?? "gallery" : "gallery"
                 // A face gallery in each theme: faces-synthwave-dark.png beside faces-dark.png.
                 let themes: [Look.Theme] = name == "gallery" ? [forcedTheme ?? .slate] : Look.Theme.allCases
+                // The props gallery a page at a time: props-1-dark.png, props-2-dark.png…
+                let sheets = name == "props" ? PropGallery.pages : 1
                 for theme in themes {
                     Look.shared.theme = theme
                     for mode in ["light", "dark"] {
                         await appearance(mode, in: main)
-                        await ready()
-                        await holdRepeating()
-                        let path = "\(dir)/\(name)\(theme == .slate ? "" : "-\(theme.rawValue)")-\(mode).png"
-                        pages.append(path)
-                        await capture(main, to: path)
+                        for page in 0..<sheets {
+                            PropGallery.page.index = page
+                            await ready()
+                            await holdRepeating()
+                            let path = "\(dir)/\(name)\(sheets > 1 ? "-\(page + 1)" : "")\(theme == .slate ? "" : "-\(theme.rawValue)")-\(mode).png"
+                            pages.append(path)
+                            await capture(main, to: path)
+                        }
                     }
                 }
                 Look.shared.theme = .slate

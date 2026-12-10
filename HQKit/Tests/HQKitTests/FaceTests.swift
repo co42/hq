@@ -16,7 +16,7 @@ private func parts(_ face: FaceSpec) -> String {
 /// A change to how faces are drawn from an id changes every user's faces, unseen: this digest says so.
 @Test func facesFromAnIdArePinned() {
     let all = (0..<2000).map { parts(FaceSpec(id: "session-\($0)", salt: $0 % 3)) }.joined(separator: "\n")
-    #expect(FaceSpec.hash(all) == 12_376_236_173_173_304_164)
+    #expect(FaceSpec.hash(all) == 9_905_837_420_143_129_555)
 }
 
 @Test func facesSpreadTheirParts() {
@@ -118,9 +118,7 @@ private func parts(_ face: FaceSpec) -> String {
 @Test func animalFacesSpreadOverEveryAnimalAndProp() {
     let faces = (0..<10_000).map { AnimalFace(id: "session-\($0)") }
     #expect(Set(faces.map(\.animal)).count == Animal.allCases.count)
-    #expect(Set(faces.map(\.prop)).count == Prop.allCases.count)
-    let bare = Double(faces.filter { $0.prop == .none }.count) / Double(faces.count)
-    #expect(abs(bare - 0.6) < 0.03, "share with no prop: \(bare)")
+    #expect(Set(faces.map(\.prop)) == Set(Prop.worn), "every face wears one prop, any of them")
 }
 
 @Test func animalStandsOutFromItsBackground() {
