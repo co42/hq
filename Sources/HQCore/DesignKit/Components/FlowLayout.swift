@@ -27,6 +27,15 @@ struct FlowLayout: Layout {
         }
     }
 
+    /// Its center is its first line's: what sits beside a wrapped list lines up with its first chips.
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guard guide == .center else { return nil }
+        let width = proposal.width ?? bounds.width
+        let frames = Self.lines(subviews.map { Self.size(of: $0, within: width) }, width: width, spacing: spacing)
+        guard let line = frames.filter({ $0.minY == 0 }).map(\.maxY).max() else { return nil }
+        return bounds.minY + line / 2
+    }
+
     /// Each view's frame, left to right, a new line when the next doesn't fit.
     static func lines(_ sizes: [CGSize], width: CGFloat, spacing: CGFloat) -> [CGRect] {
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0

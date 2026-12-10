@@ -40,7 +40,7 @@ struct TaskModal: View {
                 }
                 // A story's progress, as on its header.
                 if !model.taskTree.children(of: id).isEmpty { StoryProgress(tally: model.taskFlow.tally(of: id)).frame(height: Metric.storyLine) }
-                HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+                HStack(alignment: .center, spacing: Space.md) {
                     ProjectPicker(project: task.project) { model.setProject(id, $0) }
                     TagList(tags: task.tags) { model.setTags(id, $0) }
                 }

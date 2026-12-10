@@ -68,4 +68,13 @@ extension View {
             .frame(height: ChipStyle.height)
             .background(ChipStyle.fill, in: Capsule())
     }
+
+    /// A text field as a chip being typed, `width` wide: the chips' type and capsule, the accent edge of a field edited in place.
+    func chipField(width: CGFloat) -> some View {
+        textFieldStyle(.plain)
+            .font(ChipStyle.font)
+            .frame(width: width - 2 * ChipStyle.padding)
+            .chipCapsule()
+            .overlay { Capsule().strokeBorder(Ink.accent).allowsHitTesting(false) }
+    }
 }

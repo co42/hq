@@ -443,6 +443,7 @@ extension Snapshot {
                     "graph LR\n  push[Upload part] -->|503| retry{Budget left?}\n  retry -->|yes| push\n  retry -->|no| fail[Return the error]")))
             },
             Page(name: "modal-artifact", capture: .sheet) { model in if let artifact = need(model.artifacts.first, "artifact") { model.open(.artifact(artifact.id)) } },
+            Page(name: "modal-artifact-synthwave", capture: .sheet, theme: .synthwave) { model in if let artifact = need(model.artifacts.first, "artifact") { model.open(.artifact(artifact.id)) } },
             Page(name: "modal-pr", capture: .sheet) { $0.open(.github(pr)) },
             // A PR HQ hasn't read from GitHub yet (T-888): its window, its page, HQ asking.
             Page(name: "modal-pr-unfetched", capture: .sheet) { $0.open(.github("https://github.com/acme/registry/pull/9999")) },
