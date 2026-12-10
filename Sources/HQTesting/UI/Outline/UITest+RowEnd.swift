@@ -41,7 +41,7 @@ extension UITest {
         func covered(_ cell: TaskCell) -> [String] {
             let story: [(String, NSView)] = [("progress", cell.progress), ("blocked count", cell.blockedCount), ("PRs", cell.prs)]
             let zone = [cell.links, cell.note, cell.filter].filter { !$0.isHidden }
-            return story.compactMap { name, view in
+            return (cell.zone.shown ? [] : ["links and buttons hidden"]) + story.compactMap { name, view in
                 if view.isHidden { return "\(name) hidden" }
                 let faded = view.layer?.mask != nil
                 let under = zone.contains { $0.frame.intersects(view.frame) }
@@ -53,25 +53,32 @@ extension UITest {
             return "links \(span(cell.links)), note \(span(cell.note)), filter \(span(cell.filter)), progress \(span(cell.progress)), "
                 + "blocked \(span(cell.blockedCount)), PRs \(span(cell.prs)), title from \(Int(cell.title.frame.minX))"
         }
+        /// A task's row in view and its card in it: the row view the pointer enters is the one drawn.
+        func drawn(_ id: Int) async -> (row: OutlineRowView, cell: TaskCell)? {
+            ui.show(row: ui.row(id, in: outline), in: outline)
+            await ui.settle(0.2)
+            guard let row = ui.rowView(id), let cell = ui.taskCell(id, make: false), cell.superview === row else { return nil }
+            return (row, cell)
+        }
         func states(_ id: Int, _ name: String) async {
-            guard let row = ui.rowView(id, make: true) else { return fail("\(name)'s row") }
             outline.deselectAll(nil)
+            guard let (row, _) = await drawn(id) else { return fail("\(name)'s row in view, its card in it") }
             enter(row, true, ui)
             await ui.settle(0.3)
             if let cell = taskCell(ui, id) {
                 await check("hovered, \(name) keeps its progress, blocked count and PRs: its links and buttons sit before them",
-                            cell.zone.shown && covered(cell).isEmpty, (covered(cell) + [placed(cell)]).joined(separator: ", "))
+                            covered(cell).isEmpty, (covered(cell) + [placed(cell)]).joined(separator: ", "))
             }
             enter(row, false, ui)
             outline.selectRowIndexes([ui.row(id, in: outline)], byExtendingSelection: false)
             await ui.settle(0.3)
             if let cell = taskCell(ui, id) {
-                await check("selected, \(name) keeps them too", cell.zone.shown && covered(cell).isEmpty, (covered(cell) + [placed(cell)]).joined(separator: ", "))
+                await check("selected, \(name) keeps them too", covered(cell).isEmpty, (covered(cell) + [placed(cell)]).joined(separator: ", "))
             }
             outline.selectRowIndexes([ui.row(id, in: outline), ui.row(plain.id, in: outline)], byExtendingSelection: false)
             await ui.settle(0.3)
             if let cell = taskCell(ui, id) {
-                await check("kept among several, \(name) keeps them too", cell.zone.shown && covered(cell).isEmpty, (covered(cell) + [placed(cell)]).joined(separator: ", "))
+                await check("kept among several, \(name) keeps them too", covered(cell).isEmpty, (covered(cell) + [placed(cell)]).joined(separator: ", "))
             }
             outline.deselectAll(nil)
         }
@@ -79,16 +86,18 @@ extension UITest {
         await states(block.id, "a block's line")
 
         // No subtasks beside a sibling with a progress: under the pointer, no hole between its PRs and its time.
-        if let row = ui.rowView(plain.id, make: true) {
+        if let (row, _) = await drawn(plain.id) {
             enter(row, true, ui)
             await ui.settle(0.3)
             if let cell = taskCell(ui, plain.id), let sibling = taskCell(ui, block.id) {
                 let gap = cell.age.frame.minX - cell.prs.frame.maxX
-                await check("hovered, a task with no subtasks beside one with leaves no room for a progress", cell.progress.isHidden
+                await check("hovered, a task with no subtasks beside one with leaves no room for a progress", cell.zone.shown && cell.progress.isHidden
                             && !cell.prs.isHidden && abs(gap - Space.sm) < 0.5 && abs(cell.age.frame.minX - sibling.age.frame.minX) < 0.5,
                             "PRs end \(Int(cell.prs.frame.maxX)), time starts \(Int(cell.age.frame.minX)), its sibling's \(Int(sibling.age.frame.minX))")
             }
             enter(row, false, ui)
+        } else {
+            fail("the task without subtasks in view, its card in it")
         }
         model.deleteTasks([story.id])
         await endUndoGroup(model)
