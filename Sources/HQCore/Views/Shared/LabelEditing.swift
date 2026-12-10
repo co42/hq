@@ -41,10 +41,8 @@ struct ProjectPicker: View {
     var body: some View {
         if naming {
             TextField("New project", text: $draft)
-                .textFieldStyle(.roundedBorder)
+                .chipField(width: Metric.searchWidth)
                 .oneLine($draft)
-                .controlSize(.small)
-                .frame(width: Metric.searchWidth)
                 .focused($focused)
                 .onSubmit { finish() }
                 .escapeDrops(id, while: focused) { draft = ""; finish() }
@@ -53,6 +51,7 @@ struct ProjectPicker: View {
                 .onAppear { draft = "" }
                 .onDisappear { if naming { model.namingProject = nil } }
                 .onInWindow { focused = true }
+                .uiTestAnchor("project-field")
         } else {
             Menu {
                 ProjectChoices(current: [project], set: set, newProject: { model.namingProject = id })
@@ -150,6 +149,7 @@ struct TagList: View {
                         Button("Remove #\(tag)") { set(tags.filter { $0 != tag }) } // lint: ok a tag is a string
                     }
                     .help("Right-click to change the color or remove the tag")
+                    .uiTestAnchor("tag-chip:\(tag)")
             }
             TagAdder(tags: tags) { set(tags + [$0]) }
         }
@@ -169,10 +169,8 @@ struct TagAdder: View {
     var body: some View {
         if adding {
             TextField("Tag", text: $draft)
-                .textFieldStyle(.roundedBorder)
+                .chipField(width: Metric.tagField)
                 .oneLine($draft)
-                .controlSize(.small)
-                .frame(width: Metric.tagField)
                 .focused($focused)
                 .textInputSuggestions {
                     ForEach(suggestions, id: \.self) { tag in
@@ -188,8 +186,8 @@ struct TagAdder: View {
         } else {
             Button { adding = true } label: {
                 KitIcon.new.image(Metric.iconRow)
-                    .frame(width: Metric.chipHeight, height: Metric.chipHeight)
-                    .background(Ink.chipFill, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
+                    .frame(width: ChipStyle.height, height: ChipStyle.height)
+                    .background(ChipStyle.fill, in: Capsule())
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)

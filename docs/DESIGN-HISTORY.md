@@ -291,6 +291,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Close Session types /exit after Escape and Control-C; a session waiting on the user gets no keys (2026-11-11, T-443).
 - Keys only to a terminal whose Claude runs that session (2026-12-03, T-979).
 - Close asks first when Claude runs background tasks (2026-12-01, T-830).
+- The tags' +, its field and New Project's field are chip-tall on the labels' middle: a click moves nothing (2026-12-10, T-1259).
 
 ## 9. Markdown and Mermaid
 
