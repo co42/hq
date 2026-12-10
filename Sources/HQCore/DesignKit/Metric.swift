@@ -179,8 +179,6 @@ nonisolated enum Metric {
     static var trayPadding: CGFloat { 8 * Zoom.factor }
     /// Between two task cards in the outline.
     static var taskGap: CGFloat { 8 * Zoom.factor }
-    /// Around a story in the list: stories read apart (2026-12-01, T-864).
-    static var storyGap: CGFloat { 16 * Zoom.factor }
     /// A story's progress line in its window, under its title.
     static var storyLine: CGFloat { 28 * Zoom.factor }
     /// A top-level task's header: two lines beside its face, open, folded or blocked alike (2026-12-07, Co).

@@ -1,5 +1,9 @@
 # Release notes
 
+## v23.1 · 2026-12-10 · One spacing in the task list
+
+- Task list: a task with subtasks sits 8 pt from the cards around it, as every other card does, no longer 16.
+
 ## v23 · 2026-12-10 · The task list: one height, progress everywhere, time in status (plugin 23)
 
 - Task list: every top-level task is one 58 pt header, story or not, open, folded or blocked. Its status, PRs, time and chevron sit on the middle of the header; the first line holds its key and title, the second, from under the key, its progress, how many are doing and blocked, its own blocked reason, then its project and tags, up to the PRs.

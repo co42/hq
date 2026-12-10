@@ -164,6 +164,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Each task a card, each story a block; cards reach the section's edges, no lines between tasks (2026-11-10, T-372)
 - No edge for a state on a card (2026-11-10, T-1005): a doing edge was too loud, the glyph says Blocked
 - A top-level task without subtasks is a one-line card, 44 pt, its title semibold; 16 pt around a story (2026-12-01, T-864, Co): 36 pt was a bit small, two lines nearly doubled it, 24 pt around a story a third too much
+- 8 pt between every card, stories too (2026-12-10, T-1289, Co): with every top-level task one header, the 16 pt around a story read as uneven spacing
 - A story's header is one line, its title first, 12 pt of padding on four sides (2026-12-02, T-962, Co)
 - A story is one block, its header bare on its tray; 12 pt padding in every card and header; a story's subtasks 24 pt in (2026-12-03, T-991, Co): the story's own card made a folded story a card in a card
 - A selected story or block rings its whole tray, its subtasks too (2026-12-08, Co): the ring round its header alone looked like a subset

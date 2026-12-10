@@ -143,12 +143,12 @@ extension UITest {
                   "\(linkedCell.prs.frame) glyph \(linkedCell.glyph.frame)")
         }
         if let lent { model.unlink(lent.route, from: lent.task); await ui.settle(0.4) }
-        // Stories stand apart; one-line top-level cards follow each other a card's gap apart (2026-12-01, T-864). A header
-        // sits at its tray's top, no padding above it (T-991).
-        let topGap = coordinator.isBig(top[0]) || coordinator.isBig(top[1]) ? Metric.storyGap : Metric.taskGap
-        await check("the first task sits at the list's top, a story a story's gap from the task before, a subtask a card's gap",
-              coordinator.gap(of: top[0]) == 0 && coordinator.gap(of: top[1]) >= topGap
-              && coordinator.gap(of: child) >= Metric.taskGap && coordinator.gap(of: child) < Metric.storyGap,
+        // Every card a card's gap from the one before, stories too, after the tray that closes above it. A header sits at its
+        // tray's top, no padding above it.
+        let topGap = coordinator.gap(of: top[1])
+        await check("the first task sits at the list's top, the next and a first subtask a card's gap from the card before",
+              coordinator.gap(of: top[0]) == 0 && topGap >= Metric.taskGap && topGap <= Metric.taskGap + Metric.storyTrayPadding
+              && coordinator.gap(of: child) == Metric.taskGap,
               "\(height(top[0])) \(height(top[1])) \(height(child))")
         await storyCards(model, ui, outline, coordinator)
         // Every top-level task's header the same height, story or not, open, folded or blocked (2026-12-07, Co).

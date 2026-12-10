@@ -35,15 +35,12 @@ struct OutlinePlan: Equatable {
         for (tops, top) in scopes {
             var pending: CGFloat = 0
             var first = true
-            var lastBig = false
             func visit(_ id: Int, depth: Int, slot: Edges) {
                 let kids = snapshot.children(of: .task(id)).compactMap { kind -> Int? in if case .task(let kid) = kind { kid } else { nil } }
                 let block = !kids.isEmpty || (depth == 0 && big.contains(id))
                 let pad = depth == 0 ? Metric.storyTrayPadding : Metric.trayPadding
-                // Stories stand apart; one-line top-level cards follow each other as cards do (2026-12-01, T-864).
-                let story = depth == 0 && (big.contains(id) || lastBig)
-                if depth == 0 { lastBig = big.contains(id) }
-                var gap = first ? 0 : story ? Metric.storyGap : Metric.taskGap
+                // Every card a card's gap from the one before, stories too.
+                var gap = first ? 0 : Metric.taskGap
                 first = false
                 gap += pending
                 pending = 0

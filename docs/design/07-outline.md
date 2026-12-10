@@ -6,7 +6,7 @@ One AppKit table (`NSTableView`, view-based, flat: each row's depth and fold com
 
 **A selection fades nothing** (2026-12-04, Co): a selected card takes its ring, every other card stays as it was. What a task is blocked by shows in its chips, what it comes after in its window (§8).
 
-**Indents and spacing**: a subtask's card sits 24 pt in from its parent's at every level, a story's own too. A story's tray has 10 pt of padding around its subtasks, a block's 8. A header sits on its tray's edges and top, its own 12 pt of padding the tray's, so a story's glyph, title and end line up with the other top-level cards' and a block's with its sibling cards' (2026-12-03, Co). 8 pt between cards, top-level ones without subtasks too; 16 pt around a story (2026-12-01, Co).
+**Indents and spacing**: a subtask's card sits 24 pt in from its parent's at every level, a story's own too. A story's tray has 10 pt of padding around its subtasks, a block's 8. A header sits on its tray's edges and top, its own 12 pt of padding the tray's, so a story's glyph, title and end line up with the other top-level cards' and a block's with its sibling cards' (2026-12-03, Co). 8 pt between cards at every level, stories too (2026-12-10, Co).
 
 ### Card
 
