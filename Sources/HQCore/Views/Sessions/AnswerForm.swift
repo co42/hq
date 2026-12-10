@@ -356,6 +356,7 @@ struct AnswerScroll<Content: View>: View {
             VStack(alignment: .leading, spacing: Space.md) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .overlayScrollBar()
                 .uiTestAnchors()
         }
         .scrollBounceBehavior(.basedOnSize)

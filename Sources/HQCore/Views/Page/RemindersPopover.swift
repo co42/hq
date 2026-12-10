@@ -31,11 +31,10 @@ struct RemindersPopover: View {
                         .padding(.top, Space.sm)
                         .padding([.horizontal, .bottom], Space.md)
                         .background { endsEdit }
+                        .overlayScrollBar()
                         .uiTestAnchors()
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(maxHeight: Metric.remindersHeight + Space.md)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .fitsContent(max: Metric.remindersHeight + Space.md)
                     .onAppear { if let shown = model.reminderShown { scroller.scrollTo(shown) } }
                     .uiTestAnchor("reminders-scroll")
                 }

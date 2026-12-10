@@ -122,7 +122,7 @@ private struct ItemGroup: View {
                     GroupLabel(title: "Archived", count: archived.count, color: Ink.quietMark.color, name: archivedCard.rawValue)
                     rows(archived, name: archivedCard.rawValue)
                 }
-                FootLine(rule: !routes.isEmpty || open) {
+                FootLine {
                     FootFold(words: "\(archived.count) archived", open: open, name: archivedCard.rawValue,
                              help: "Show the \(archivedCard.rows)s whose tasks are all archived", hide: "Fold them into this line") {
                         model.toggleExpanded(archivedCard)

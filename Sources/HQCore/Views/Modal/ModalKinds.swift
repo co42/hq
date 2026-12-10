@@ -23,6 +23,7 @@ struct ModalPage<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .coordinateSpace(.modalPage)
                 .environment(\.revealInPage, PageReveal(scroll: reveal))
+                .overlayScrollBar()
                 .uiTestAnchors()
         }
         .scrollPosition($position)

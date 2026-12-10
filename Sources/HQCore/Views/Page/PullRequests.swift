@@ -111,8 +111,7 @@ struct PRInbox: View {
                 PRGroupRows(kind: kind, stacks: inbox[kind] ?? [], narrow: narrow)
             }
             if [.drafts, .waiting, .snoozed, .dismissed].contains(where: { count($0) > 0 }) {
-                PRFoldLine(drafts: count(.drafts), waiting: count(.waiting), snoozed: count(.snoozed), dismissed: count(.dismissed),
-                           rule: !groups.isEmpty)
+                PRFoldLine(drafts: count(.drafts), waiting: count(.waiting), snoozed: count(.snoozed), dismissed: count(.dismissed))
             }
         }
         .padding(.vertical, Space.xs)
@@ -161,12 +160,10 @@ private struct PRFoldLine: View {
     let waiting: Int
     let snoozed: Int
     let dismissed: Int
-    /// A hairline above it, under the groups.
-    let rule: Bool
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        FootLine(rule: rule) {
+        FootLine {
             if drafts > 0 {
                 FootFold(words: drafts == 1 ? "1 draft" : "\(drafts) drafts", open: model.expandedCards.contains(.drafts), name: "drafts",
                          help: "Show your drafts, and those you review with View › Show Drafts", hide: "Fold the drafts into this line") {

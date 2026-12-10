@@ -16,20 +16,22 @@ struct RolesModal: View {
         let sideBySide = width >= Metric.rolesSideBySide
         Group {
             if sideBySide {
+                // Each column's margins inside its scroll view: the detail's scroll bar at the window's right edge.
                 HStack(alignment: .top, spacing: Space.xxl) {
-                    ScrollView { list.padding(.vertical, Space.xs).uiTestAnchors() }
+                    ScrollView { list.padding(.vertical, Space.xs).padding(.leading, Space.xxl).overlayScrollBar().uiTestAnchors() }
                         .scrollBounceBehavior(.basedOnSize)
-                        .frame(width: Metric.rolesList)
+                        .frame(width: Metric.rolesList + Space.xxl)
                     ScrollView {
                         detail
                             .frame(maxWidth: Metric.pageWidth, alignment: .leading)
                             .padding(.vertical, Space.xs)
                             .padding(.bottom, Space.xl)
+                            .padding(.trailing, Space.xxl)
                             .frame(maxWidth: .infinity)
+                            .overlayScrollBar()
                             .uiTestAnchors()
                     }
                 }
-                .padding(.horizontal, Space.xxl)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.xl) {
@@ -39,6 +41,7 @@ struct RolesModal: View {
                     .padding(.horizontal, Space.xxl)
                     .padding(.vertical, Space.xs)
                     .padding(.bottom, Space.xl)
+                    .overlayScrollBar()
                     .uiTestAnchors()
                 }
             }

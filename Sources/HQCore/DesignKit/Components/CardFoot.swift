@@ -23,15 +23,12 @@ struct GroupLabel: View {
     }
 }
 
-/// A card's foot line (T-961): what isn't for now folds into it, side by side, after a hairline under the rows.
+/// A card's foot line (T-961): what isn't for now folds into it, side by side, under the rows.
 struct FootLine<Content: View>: View {
-    /// A hairline above it, under the rows.
-    let rule: Bool
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(spacing: 0) {
-            if rule { Ink.rowRule.color.frame(height: Metric.tableRule).padding(.horizontal, Space.md).padding(.top, Space.xs) }
             HStack(spacing: Space.lg) {
                 content
                 Spacer(minLength: 0)

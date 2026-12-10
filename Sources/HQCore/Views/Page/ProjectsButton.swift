@@ -110,6 +110,7 @@ struct ProjectsPicker: View {
                         line(.project(row), at: position + 1)
                     }
                 }
+                .overlayScrollBar()
                 .uiTestAnchors()
             }
             .scrollBounceBehavior(.basedOnSize)

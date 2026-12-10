@@ -298,6 +298,7 @@ struct QuickOpenView: View {
                         }
                         .padding(.horizontal, Space.sm)
                         .padding(.bottom, Space.sm)
+                        .overlayScrollBar()
                         .uiTestAnchors()
                     }
                     .onChange(of: index) {

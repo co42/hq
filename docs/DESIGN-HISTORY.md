@@ -138,6 +138,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Order: latest first, a review by when it was asked (2026-11-06)
 - A review comes back on a new commit or a new request (2026-11-11)
 - Show Drafts for drafts that ask the user's review (2026-11-13, T-457)
+- No hairline above a card's foot line, on PRs and Files: lines only between rows (2026-12-10, T-1297, Co)
 - Context menu: Open, Open on GitHub, Start Review Session…, Dismiss, Link, Remind Me…, Copy (2026-11-18, T-540)
 - Open group grows to 20 rows, then scrolls inside (2026-11-20, T-527)
 - Stacks: PRs on another's head branch stay together under their base (2026-11-20, T-570): option A of the mockups
@@ -296,6 +297,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Keys only to a terminal whose Claude runs that session (2026-12-03, T-979).
 - Close asks first when Claude runs background tasks (2026-12-01, T-830).
 - The tags' +, its field and New Project's field are chip-tall on the labels' middle: a click moves nothing (2026-12-10, T-1259).
+- Every scroll view in a window, popover or picker takes the overlay bar at its window's right edge: a bar shown always moved Roles' text and sat inside its margin (2026-12-10, T-1296, Co).
 
 ## 9. Markdown and Mermaid
 

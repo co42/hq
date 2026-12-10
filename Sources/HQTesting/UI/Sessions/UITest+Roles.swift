@@ -247,6 +247,7 @@ extension UITest {
         await typeInSheet(ui, "Review one form.")
         await sheetKey(ui, .return, .command)
         await check("⌘Return saves its text", model.role(named: "Reviewer of forms")?.text == "Review one form." && model.roleEdit == nil)
+        await scrollBars(model, ui)
 
         // Used by: a click selects that session on the page.
         await ui.click(ui.anchor("role:Leader"), inSheet: true)
@@ -255,6 +256,23 @@ extension UITest {
         await check("a face under Used by closes Roles and selects that session on the page", model.modal == nil && model.selectedSession == team.lead.id,
                     model.selectedSession ?? "-")
         await seedRoleNotes(model, ui)
+    }
+
+    /// Roles' scroll bars, a mouse plugged in: the role's at the window's right edge, taking no width, its text where a
+    /// short role has it.
+    static func scrollBars(_ model: AppModel, _ ui: Driver) async {
+        guard let sheet = ui.window.attachedSheet?.contentView else { return fail("Roles in its sheet") }
+        let off = await ui.scrollBarsTakingWidth(in: sheet)
+        await check("Roles' scroll bars take no width, with scroll bars shown always", off.isEmpty, off.joined(separator: ", "))
+        let page = ui.anchorView("role-page")?.enclosingScrollView.map { $0.convert($0.bounds, to: nil) }
+        await check("the role's scroll bar is at the window's right edge, as a task's", page.map { abs($0.maxX - sheet.frame.maxX) < 1 } == true,
+                    "\(String(describing: page)) in \(sheet.frame)")
+        let short = ui.anchorFrame("role-page")?.minX
+        model.pickRole("Leader")
+        await ui.settle(0.3)
+        let long = ui.anchorFrame("role-page")
+        await check("a long role's text starts where a short one's does", long.map { abs($0.minX - (short ?? 0)) < 0.5 } == true,
+                    "\(String(describing: long?.minX)) and \(String(describing: short))")
     }
 
     /// The test vault's role notes as the seed has them: the edits above stay out of the next groups, whose vault reads

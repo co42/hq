@@ -370,6 +370,27 @@ extension Driver {
                            pressure: [.leftMouseDown, .rightMouseDown, .leftMouseDragged].contains(type) ? 1 : 0)
     }
 
+    /// Every scroll view in `root`, the outer ones first.
+    func scrollViews(in root: NSView) -> [NSScrollView] {
+        ((root as? NSScrollView).map { [$0] } ?? []) + root.subviews.flatMap(scrollViews)
+    }
+
+    /// SwiftUI's scroll views in `root` whose scroll bar would take width from their content: without the overlay bar,
+    /// or showing another one now. Each is set to the legacy style first, as with a mouse plugged in, and the system's
+    /// setting announced: the overlay must come back on its own.
+    func scrollBarsTakingWidth(in root: NSView) async -> [String] {
+        let swiftUI = scrollViews(in: root).filter { NSStringFromClass(Swift.type(of: $0)).contains("SwiftUI") }
+        for scroll in swiftUI { scroll.scrollerStyle = .legacy }
+        NotificationCenter.default.post(name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+        await settle(0.3)
+        func probed(_ view: NSView) -> Bool { view is OverlayScrollProbe || view.subviews.contains(where: probed) }
+        return swiftUI.compactMap { scroll in
+            let off = !probed(scroll.documentView ?? scroll) || scroll.scrollerStyle != .overlay
+                || scroll.contentView.bounds.width < scroll.bounds.width - 1
+            return off ? "\(NSStringFromClass(Swift.type(of: scroll))) at \(scroll.convert(scroll.bounds, to: nil))" : nil
+        }
+    }
+
     /// The view that carries an anchor, in the main window or its sheet.
     func anchorView(_ name: String) -> NSView? {
         UITest.anchors[name, default: []].compactMap(\.view).last { $0.window != nil && ($0.window === window || $0.window === window.attachedSheet) }

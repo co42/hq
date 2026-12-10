@@ -39,6 +39,7 @@ struct PickList<Item: Hashable, Row: View>: View {
                     }
                     if items.isEmpty { Text(empty).kitType(.callout).foregroundStyle(.secondary).padding(Space.xs) }
                 }
+                .overlayScrollBar()
                 .uiTestAnchors()
             }
             .onChange(of: index) { scroller.scrollTo(index) }

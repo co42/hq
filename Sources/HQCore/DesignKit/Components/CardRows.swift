@@ -24,7 +24,7 @@ struct CardRows<Content: View>: View {
             ScrollView {
                 content
                     .padding(.horizontal, inset)
-                    .background(OverlayScroller())
+                    .overlayScrollBar()
                     .uiTestAnchors()
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -44,41 +44,6 @@ struct CardRows<Content: View>: View {
             .uiTestAnchor("card-scroll:\(name)")
         } else {
             content.padding(.horizontal, inset)
-        }
-    }
-}
-
-/// Gives the scroll view around it the thin overlay scroll bar whatever the user's setting: a bar shown always would
-/// take its width from the rows and break their columns' line with the card beside.
-private struct OverlayScroller: NSViewRepresentable {
-    func makeNSView(context: Context) -> Probe { Probe() }
-
-    func updateNSView(_ probe: Probe, context: Context) {}
-
-    final class Probe: NSView {
-        private var watch: NSObjectProtocol?
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            apply()
-            if window == nil, let watch {
-                NotificationCenter.default.removeObserver(watch)
-                self.watch = nil
-            }
-            guard window != nil, watch == nil else { return }
-            // The scroll view takes the system's style when the setting changes: the overlay comes back after it.
-            watch = NotificationCenter.default.addObserver(forName: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil,
-                                                           queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { DispatchQueue.main.async { self?.apply() } }
-            }
-        }
-
-        private func apply() {
-            guard let scroll = enclosingScrollView, scroll.scrollerStyle != .overlay else { return }
-            scroll.scrollerStyle = .overlay
-            scroll.autohidesScrollers = true
         }
     }
 }

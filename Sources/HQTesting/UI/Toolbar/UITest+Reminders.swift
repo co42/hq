@@ -21,6 +21,15 @@ extension UITest {
         }
         await check("the list's scroll bar sits at the popover's right edge", edge("reminders-scroll").flatMap { scroll in
             edge("reminders-popover").map { abs($0 - scroll) < 1 } } == true, "\(String(describing: edge("reminders-scroll"))) of \(String(describing: edge("reminders-popover")))")
+        // A list that fits shows all of it: nothing to scroll, no scroll bar, with scroll bars shown always too.
+        if let root = ui.popoverWindow("reminders-scroll")?.contentView {
+            let off = await ui.scrollBarsTakingWidth(in: root)
+            let sizes = ui.scrollViews(in: root).map { ($0.documentView?.frame.height ?? 0, $0.contentView.bounds.height) }
+            await check("a short reminders list fits whole, nothing to scroll, its scroll bar takes no width",
+                        off.isEmpty && !sizes.isEmpty && sizes.allSatisfy { $0.0 <= $0.1 + 0.5 }, "\(off), document and clip \(sizes)")
+        } else {
+            fail("the reminders list in its popover")
+        }
         model.reminderShown = due.id
         await ui.settle(0.3)
         await check("the reminder it opens on isn't selected: no actions without the pointer (T-918)",

@@ -37,6 +37,7 @@ struct FormLayout<Fields: View, Buttons: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding([.horizontal, .top], padding)
                     .padding(.bottom, Space.lg)
+                    .overlayScrollBar()
                     .uiTestAnchors()
             }
             .scrollBounceBehavior(.basedOnSize)
