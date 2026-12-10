@@ -159,6 +159,7 @@ public enum GitHubQuery {
               url number title isDraft state merged updatedAt body
               author { login } repository { nameWithOwner } headRefName baseRefName reviewDecision
               latestReviews(first: 20) { nodes { author { __typename login } state submittedAt url\(text) } }
+              latestOpinionatedReviews(first: 20) { nodes { author { login } state } }
               comments(last: 5) { nodes { author { __typename login } createdAt url\(text) } }
               timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 10) { nodes { ... on ReviewRequestedEvent {
                 createdAt requestedReviewer { __typename ... on User { login } } } } }
@@ -219,10 +220,14 @@ public enum GitHubQuery {
                               headBranch: node["headRefName"] as? String, baseBranch: node["baseRefName"] as? String, mine: !viewer.isEmpty && author == viewer,
                               body: node["body"] as? String)
         guard isPR else { return item }
-        let reviews = ((node["latestReviews"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []
-        let byOthers = reviews.filter { ($0["author"] as? [String: Any])?["login"] as? String != viewer }
+        func nodes(_ key: String) -> [[String: Any]] { ((node[key] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? [] }
+        func login(_ review: [String: Any]) -> String? { (review["author"] as? [String: Any])?["login"] as? String }
+        // Each person's last review, a comment too: when the user last reviewed, and what's new.
+        let reviews = nodes("latestReviews")
+        // Each person's last approval or change request, a later comment aside: who approved, and what the user said.
+        let opinions = nodes("latestOpinionatedReviews")
         func authors(_ wanted: String) -> [String] {
-            byOthers.filter { $0["state"] as? String == wanted }.compactMap { ($0["author"] as? [String: Any])?["login"] as? String }
+            opinions.filter { $0["state"] as? String == wanted }.compactMap(login).filter { $0 != viewer }
         }
         switch node["reviewDecision"] as? String {
         case "APPROVED":
@@ -234,16 +239,13 @@ public enum GitHubQuery {
         case "REVIEW_REQUIRED": item.review = .required
         default: item.review = .none
         }
-        let mine = reviews.filter { ($0["author"] as? [String: Any])?["login"] as? String == viewer }
-            .compactMap { review in date(review["submittedAt"]).map { (at: $0, state: review["state"] as? String) } }
-            .max { $0.at < $1.at }
-        item.myReviewAt = mine?.at
-        item.myReview = switch mine?.state {
+        item.myReviewAt = reviews.filter { login($0) == viewer }.compactMap { date($0["submittedAt"]) }.max()
+        item.myReview = switch opinions.first(where: { login($0) == viewer })?["state"] as? String {
         case "APPROVED": .approved
         case "CHANGES_REQUESTED": .changesRequested
         default: .none
         }
-        let comments = ((node["comments"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []
+        let comments = nodes("comments")
         item.activity = (reviews.compactMap { review -> GitHubItem.Activity? in
             guard let at = date(review["submittedAt"]) else { return nil }
             let kind: GitHubItem.Activity.Kind = switch review["state"] as? String {
@@ -256,7 +258,7 @@ public enum GitHubQuery {
             date(comment["createdAt"]).map { activity(.commented, comment, at: $0) }
         }).sorted { $0.at < $1.at }
         // Requests to the user, else to a team; never another user's.
-        let requests = ((node["timelineItems"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []
+        let requests = nodes("timelineItems")
         let asked = requests.compactMap { event -> (at: Date, me: Bool)? in
             let reviewer = event["requestedReviewer"] as? [String: Any]
             let me = reviewer?["login"] as? String == viewer

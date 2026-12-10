@@ -78,6 +78,25 @@ func githubWaitsForReviewAfterTheUsersOwn(_ since: SinceReview, _ waits: Bool) t
     #expect(item.reviewedByMe && !item.reviewRequested && !item.waitsForReview)
 }
 
+/// An approval followed by a comment from the same person: still their approval, named; the comment is their last review.
+@Test func githubApprovalThenComment() throws {
+    func approvedThenCommented(_ number: Int, author: String, by reviewer: String) throws -> GitHubItem {
+        let node = prNode(number, author: author, extra: [
+            "state": "OPEN", "reviewDecision": "APPROVED",
+            "latestReviews": ["nodes": [["author": ["login": reviewer], "state": "COMMENTED", "submittedAt": "2027-01-15T10:00:00Z"]]],
+            "latestOpinionatedReviews": ["nodes": [["author": ["login": reviewer], "state": "APPROVED"]]],
+        ])
+        return try #require(GitHubQuery.item(node, viewer: "alex"))
+    }
+    let theirs = try approvedThenCommented(1, author: "alex", by: "christophe")
+    #expect(theirs.reviewers == ["christophe"])
+    #expect(PRStanding(theirs, dismissedAt: nil).reviewWords == "Approved by christophe")
+    let reviewed = try approvedThenCommented(2, author: "noor", by: "alex")
+    #expect(reviewed.myReview == .approved && reviewed.myReviewAt == Date(iso: "2027-01-15T10:00:00Z"))
+    #expect(PRStanding(reviewed, dismissedAt: nil).reviewWords == "Approved by you")
+    #expect(reviewed.activity.map(\.kind) == [.reviewed])
+}
+
 // MARK: Checks
 
 /// A PR whose rollup GitHub answers with `runs` and `statuses` counted by state, and its commit's statuses by name: `review`'s

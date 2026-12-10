@@ -28,6 +28,7 @@ public enum GitHubFixture {
          "author": {"login": "theo"}, "repository": {"nameWithOwner": "acme/registry"}, "headRefName": "theo/stream-manifests",
          "reviewDecision": "APPROVED",
          "latestReviews": {"nodes": [{"author": {"login": "noor"}, "state": "APPROVED", "submittedAt": "2026-11-04T15:20:00Z"}]},
+         "latestOpinionatedReviews": {"nodes": [{"author": {"login": "noor"}, "state": "APPROVED"}]},
          "timelineItems": {"nodes": [{"createdAt": "2026-11-04T15:00:00Z", "requestedReviewer": {"__typename": "User", "login": "alex"}}]},
          "commits": {"nodes": [{"commit": {"committedDate": "2026-11-04T14:50:00Z", "statusCheckRollup": {"state": "SUCCESS",
            "contexts": {"checkRunCountsByState": [{"state": "SUCCESS", "count": 2}], "nodes": []}}}}]}},
@@ -64,6 +65,7 @@ public enum GitHubFixture {
          "author": {"login": "noor"}, "repository": {"nameWithOwner": "acme/registry"}, "headRefName": "noor/manifest-cache",
          "reviewDecision": "REVIEW_REQUIRED",
          "latestReviews": {"nodes": [{"author": {"login": "alex"}, "state": "APPROVED", "submittedAt": "2026-11-04T09:30:00Z"}]},
+         "latestOpinionatedReviews": {"nodes": [{"author": {"login": "alex"}, "state": "APPROVED"}]},
          "timelineItems": {"nodes": [{"createdAt": "2026-11-04T09:00:00Z", "requestedReviewer": {"__typename": "User", "login": "alex"}}]},
          "commits": {"nodes": [{"commit": {"committedDate": "2026-11-04T08:50:00Z", "statusCheckRollup": {"state": "SUCCESS", "contexts": {"nodes": []}}}}]}}
       ]},
@@ -74,6 +76,7 @@ public enum GitHubFixture {
          "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/registry"}, "headRefName": "retry-budget",
          "reviewDecision": "APPROVED",
          "latestReviews": {"nodes": [{"author": {"login": "noor"}, "state": "APPROVED", "submittedAt": "2026-11-04T15:40:00Z"}]},
+         "latestOpinionatedReviews": {"nodes": [{"author": {"login": "noor"}, "state": "APPROVED"}]},
          "commits": {"nodes": [{"commit": {"committedDate": "2026-11-04T14:20:00Z", "statusCheckRollup": {"state": "SUCCESS",
            "contexts": {"checkRunCountsByState": [{"state": "SUCCESS", "count": 2}], "statusContextCountsByState": [{"state": "SUCCESS", "count": 1}],
              "nodes": [{"__typename": "CheckRun", "name": "ci / test", "conclusion": "SUCCESS", "status": "COMPLETED"},
@@ -85,6 +88,7 @@ public enum GitHubFixture {
          "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/image-sync"}, "headRefName": "pull-bench",
          "reviewDecision": "CHANGES_REQUESTED",
          "latestReviews": {"nodes": [{"author": {"login": "theo"}, "state": "CHANGES_REQUESTED", "submittedAt": "2026-11-04T15:00:00Z"}]},
+         "latestOpinionatedReviews": {"nodes": [{"author": {"login": "theo"}, "state": "CHANGES_REQUESTED"}]},
          "commits": {"nodes": [{"commit": {"committedDate": "2026-11-03T18:00:00Z", "statusCheckRollup": {"state": "SUCCESS", "contexts": {"nodes": []}}}}]}},
         {"__typename": "PullRequest", "url": "https://github.com/acme/image-sync/pull/81", "number": 81,
          "title": "Cache layer digests in the bench", "isDraft": false, "state": "OPEN", "merged": false,
@@ -148,6 +152,7 @@ public enum GitHubFixture {
          "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/static-cdn"}, "headRefName": "bridge-health",
          "reviewDecision": "APPROVED",
          "latestReviews": {"nodes": [{"author": {"login": "noor"}, "state": "APPROVED", "submittedAt": "2026-11-04T15:25:00Z"}]},
+         "latestOpinionatedReviews": {"nodes": [{"author": {"login": "noor"}, "state": "APPROVED"}]},
          "commits": {"nodes": [{"commit": {"committedDate": "2026-11-04T15:20:00Z", "statusCheckRollup": {"state": "PENDING",
            "contexts": {"checkRunCountsByState": [{"state": "SUCCESS", "count": 3}, {"state": "IN_PROGRESS", "count": 1}], "nodes": []}}}}]}}
       ]},
@@ -160,6 +165,7 @@ public enum GitHubFixture {
              "updatedAt": "2026-11-02T10:00:00Z", "body": "Dry run of the blob GC on staging.",
              "author": {"login": "alex"}, "repository": {"nameWithOwner": "acme/registry"}, "headRefName": "gc-dry-run",
              "reviewDecision": "APPROVED", "latestReviews": {"nodes": [{"author": {"login": "noor"}, "state": "APPROVED", "submittedAt": "2026-11-01T10:00:00Z"}]},
+             "latestOpinionatedReviews": {"nodes": [{"author": {"login": "noor"}, "state": "APPROVED"}]},
              "commits": {"nodes": [{"commit": {"committedDate": "2026-11-01T09:00:00Z", "statusCheckRollup": {"state": "SUCCESS", "contexts": {"nodes": []}}}}]}}
     }}
     """#.utf8)
