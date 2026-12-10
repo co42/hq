@@ -460,6 +460,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - A team's closed sessions fold under its top session in Closed Sessions (2026-11-24, T-770)
 - A banner click opens its item (2026-11-20, T-690)
 - A face in who waits focuses its terminal and reads its pings (2026-11-20, T-655)
+- A face in who waits for a ping from a session HQ doesn't know reads it on a click (2026-12-10, T-1174): its tooltip promised the reminders, which never list pings
 
 ## 19. Gone
 

@@ -14,7 +14,8 @@ extension AppModel {
     }
 
     /// A banner clicked (T-690, T-893): a session's terminal for a session that waits or pinged (HQ stays behind, its
-    /// pings read); a review's PR window; a reminder, the Reminders popover on it; a closed session's ping, its window.
+    /// pings read); a review's PR window; a reminder, the Reminders popover on it; a closed session's ping, its window;
+    /// a ping from a session HQ doesn't know, HQ, the ping read.
     /// window.log says how long each step took (T-683).
     func openFromBanner(clicked: Double, opens: String? = nil) {
         let reached = CACurrentMediaTime()
@@ -48,6 +49,7 @@ extension AppModel {
             what = "its window"
             Self.opened("window \(sessionID)")
         } else {
+            if let notice, notice.kind == .session { markRead(notice.id, by: "a click on its banner") }
             what = "HQ"
             Self.opened("HQ \(opens ?? "-")")
         }
