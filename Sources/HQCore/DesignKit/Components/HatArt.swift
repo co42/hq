@@ -5,7 +5,7 @@ import HQKit
 /// there, an animal's is moved and scaled to it.
 enum HatArt {
     enum Hat {
-        case beanie, cap, capBack, topHat, beret, party, crown, flowerCrown, wizard, chef, pirate, bandana, headband, bucket, hood
+        case beanie, cap, capBack, topHat, beret, party, crown, flowerCrown, wizard, chef, pirate, bandana, devCap, headband, bucket, hood
 
         init?(_ prop: Prop) {
             switch prop {
@@ -21,6 +21,7 @@ enum HatArt {
             case .chef: self = .chef
             case .pirate: self = .pirate
             case .bandana: self = .bandana
+            case .devCap: self = .devCap
             default: return nil
             }
         }
@@ -73,8 +74,12 @@ enum HatArt {
             pen.rect(9, 13, 22, 3, 1.4, color)
             pen.rect(13.6, 10, 12.8, 2.2, 0, trim)
         case .beret:
+            // A soft disc tilted over one side, a darker band hugging the head, its little stalk on top.
+            if features { pen.fill(Paths.beretStalk, color) }
             pen.fill(Paths.beret, color)
-            pen.rect(19.4, 4.6, 1.6, 2.6, 0.6, color)
+            pen.fill(Paths.beretBand, color)
+            pen.fill(Paths.beretBand, FacePalette.black, alpha: 0.22)
+            if full { pen.hairline(Paths.beretFold, FacePalette.black, 0.6, alpha: 0.18) }
         case .party:
             pen.fill(Paths.party, color)
             if features { pen.fill(Paths.partyBands, trim) }
@@ -112,12 +117,22 @@ enum HatArt {
             pen.fill(Paths.chefBand, FacePalette.white)
             if full { pen.stroke(Paths.chefPleats, chefPleat, 0.6) }
         case .pirate:
+            // A black bicorne with its front raised, a gold trim, a skull over crossed bones.
             pen.fill(Paths.pirate, pirate)
             if features {
                 pen.stroke(Paths.pirateTrim, FacePalette.gold, 0.8)
-                pen.circle(20, 10.6, 1.4, bone)
+                pen.stroke(Paths.pirateBones, bone, 0.9)
             }
-            if full { pen.circle(19.5, 10.4, 0.3, pirate); pen.circle(20.5, 10.4, 0.3, pirate) }
+            pen.circle(20, 9.6, features ? 1.8 : 2, bone)
+            if features {
+                pen.rect(18.9, 10.4, 2.2, 1.6, 0.5, bone)
+                pen.circle(19.3, 9.5, 0.5, pirate)
+                pen.circle(20.7, 9.5, 0.5, pirate)
+            }
+        case .devCap:
+            pen.fill(Paths.capDome, color)
+            pen.fill(Paths.capBrim, color)
+            if features { pen.stroke(Paths.code, trim, 0.8) }
         case .bandana:
             pen.fill(Paths.bandana, color)
             pen.fill(Paths.bandanaKnot, color)
@@ -140,7 +155,13 @@ enum HatArt {
         static let capBrim = GridPen.path("M18.6 14.4 L32.6 14.4 Q33.2 17 30.4 17 L18.6 17 Z")
         static let capBackBrim = GridPen.path("M13.6 9.6 Q20 2.8 26.4 9.6 Q20 7.4 13.6 9.6 Z")
         static let capBackStrap = GridPen.path("M17.2 16.1 Q20 12.6 22.8 16.1 Z")
-        static let beret = GridPen.path("M8.8 13.4 Q11.8 6 22 6.8 Q30.6 7.6 31.4 12.6 Q21 17.2 8.8 13.4 Z")
+        static let beret: CGPath = {
+            var turn = CGAffineTransform(translationX: 21.2, y: 10.6).rotated(by: -8 * .pi / 180)
+            return CGPath(ellipseIn: CGRect(x: -11.4, y: -4.2, width: 22.8, height: 8.4), transform: &turn)
+        }()
+        static let beretBand = GridPen.path("M11.6 14.2 Q20 12.2 28.4 14.2 L28.2 16 Q20 14.2 11.8 16 Z")
+        static let beretStalk = GridPen.path("M21.6 6.4 L22 3.8 L23.4 4 L22.8 6.6 Z")
+        static let beretFold = GridPen.path("M13 11.4 Q21 9 30.4 8.4")
         static let party = GridPen.path("M20 3.6 L25.6 15 L14.4 15 Z")
         static let partyBands = GridPen.path("M16.8 10 L23.2 10 L23.9 11.4 L16.1 11.4 Z M18.4 6.6 L21.6 6.6 L22.2 7.8 L17.8 7.8 Z")
         static let crown = GridPen.path("M11.6 14.6 L12.4 6.6 L16.2 10.6 L20 4.4 L23.8 10.6 L27.6 6.6 L28.4 14.6 Z")
@@ -156,8 +177,10 @@ enum HatArt {
         }()
         static let chefBand = CGPath(roundedRect: CGRect(x: 12.6, y: 10.6, width: 14.8, height: 5.4), cornerWidth: 1.2, cornerHeight: 1.2, transform: nil)
         static let chefPleats = GridPen.path("M16 11.4 L16 15.4 M20 11 L20 15.4 M24 11.4 L24 15.4")
-        static let pirate = GridPen.path("M8.4 15.8 Q11.6 6.2 20 7.4 Q28.4 6.2 31.6 15.8 Q20 12.2 8.4 15.8 Z")
-        static let pirateTrim = GridPen.path("M9.4 15 Q20 11.6 30.6 15")
+        static let pirate = GridPen.path("M7.4 11.6 Q11.4 12.4 14 8.8 Q16.4 4.4 20 4.4 Q23.6 4.4 26 8.8 Q28.6 12.4 32.6 11.6 Q31 16.8 20 16 Q9 16.8 7.4 11.6 Z")
+        static let pirateTrim = GridPen.path("M8.6 12.3 Q12.2 12.7 14.7 9.3 Q16.9 5.5 20 5.5 Q23.1 5.5 25.3 9.3 Q27.8 12.7 31.4 12.3")
+        static let pirateBones = GridPen.path("M16.8 11.2 L23.2 14.4 M23.2 11.2 L16.8 14.4")
+        static let code = GridPen.path("M17.4 9.4 L15.8 11.2 L17.4 13 M22.6 9.4 L24.2 11.2 L22.6 13 M20.8 9 L19.2 13.4")
         static let bandana = GridPen.path("M10.4 15.8 Q10.4 8.2 20 8.2 Q29.6 8.2 29.6 15.8 Q20 13.6 10.4 15.8 Z")
         static let bandanaKnot = GridPen.path("M28.4 13.4 L32.8 11.2 L31.8 14.8 Z M28.6 14.8 L32.4 17.2 L29.2 16.6 Z")
         static let headband = GridPen.path("M10.3 13.6 Q20 9.2 29.7 13.6 L29.8 16.4 Q20 12 10.2 16.4 Z")

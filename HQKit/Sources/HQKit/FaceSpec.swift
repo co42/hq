@@ -32,6 +32,13 @@ public enum FacePalette {
     public static let neonPink = SRGB(hex: 0xFF3EA5)
     public static let neonCyan = SRGB(hex: 0x2DE2E6)
     public static let neonViolet = SRGB(hex: 0x7B3FE4)
+    /// A flower's petals, the one that stands out most on its fur and tile; a yellow center, brown in yellow petals.
+    public static let petals: [SRGB] = [0xFF4F8B, 0xFFD23F, 0xFFFFFF, 0xFF7A3D, 0xB46CFF].map { SRGB(hex: $0) }
+    public static let pistil = SRGB(hex: 0xFFC21A)
+    public static let pistilDark = SRGB(hex: 0x7A4A1E)
+    /// An astronaut helmet's rim and collar, and an alien's glowing antenna tips.
+    public static let helmet = SRGB(hex: 0xDCE3EC)
+    public static let alien = SRGB(hex: 0x7CFF4F)
     public static let blush = SRGB(hex: 0xF08AA0)
     public static let freckle = SRGB(hex: 0x8B5A2B)
     public static let mouth = SRGB(hex: 0x3B1F14)

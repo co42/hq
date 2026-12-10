@@ -66,7 +66,7 @@ enum AnimalArt {
         var size: CGFloat = 1
     }
 
-    /// Where a hat sits on a head whose eyes stick out above it (the frog's, the hippo's, the crab's): on the eyes, its brim
+    /// Where a hat sits on a head whose eyes stick out above it (the frog's, the hippo's): on the eyes, its brim
     /// on `brim`, as wide as `x0` to `x1`.
     struct HatBox {
         var x0: CGFloat
@@ -268,26 +268,36 @@ enum AnimalArt {
     static func brim(of prop: Prop) -> CGFloat {
         switch prop {
         case .beanie: 17.8
-        case .cap: 17
+        case .cap, .devCap: 17
         case .capBack: 16.1
         case .topHat, .chef: 16
-        case .beret: 15.6
+        case .beret: 16
         case .party: 15
         case .crown: 14.6
         case .flowerCrown: 16.4
         case .wizard: 17.3
-        case .pirate: 15.8
+        case .pirate: 16
         case .bandana: 17.2
         default: 10
         }
     }
 
-    /// Where a hat's top sits: on the head's top, raised at most 3 until its brim clears the eyes; or on the eyes that stick out.
-    static func hatTop(_ figure: Figure, _ prop: Prop) -> CGFloat {
+    /// Where a hat goes on `figure`: its middle, its top and its scale from a head 19 wide. Its brim is as wide as the head where
+    /// it sits, raised at most 3 until it clears the eyes; on eyes that stick out above the head, it sits on them.
+    static func hatFit(_ figure: Figure, _ prop: Prop) -> (x: CGFloat, top: CGFloat, k: CGFloat) {
+        let depth = brim(of: prop) - 10
+        if let box = figure.hatBox {
+            let k = (box.x1 - box.x0) / 19
+            return ((box.x0 + box.x1) / 2, box.brim - depth * k, k)
+        }
         let a = figure.anchor
-        if let box = figure.hatBox { return box.brim - (brim(of: prop) - 10) * (box.x1 - box.x0) / 19 }
-        let brim = a.top + (brim(of: prop) - 10) * a.k
-        return a.top - min(3, max(0, brim - (figure.eyeTop - 0.6)))
+        var (k, top) = (a.k, a.top)
+        for _ in 0..<3 {
+            top = a.top - min(3, max(0, a.top + depth * k - (figure.eyeTop - 0.6)))
+            guard let (left, right) = figure.span(at: top + depth * k) else { break }
+            k = min(max((right - left) * 1.04, 0.7 * a.width), 21) / 19
+        }
+        return (a.hx, top, k)
     }
 
     /// Where a forehead band sits on `figure`: its middle's height, its half height, and its ends: between the head's top and its
@@ -309,8 +319,8 @@ enum AnimalArt {
     static func eyesUnderHats() -> [String] {
         figures.flatMap { animal, figure in
             Prop.allCases.filter { $0.isHat || $0 == .sweatband }.compactMap { prop -> String? in
-                let k = figure.hatBox.map { ($0.x1 - $0.x0) / 19 } ?? figure.anchor.k
-                let bottom = prop.isHat ? hatTop(figure, prop) + (brim(of: prop) - 10) * k : band(figure).y + band(figure).half
+                let fit = hatFit(figure, prop)
+                let bottom = prop.isHat ? fit.top + (brim(of: prop) - 10) * fit.k : band(figure).y + band(figure).half
                 return bottom < figure.anchor.eyeY ? nil : "\(animal) \(prop)"
             }
         }
@@ -640,10 +650,11 @@ enum AnimalArt {
             C(20, 21, 10.2, 0xF6C445, .k),
             P("M10.4 17.4 Q11 13.2 13.4 12.2 Q20 9.4 26.6 12.2 Q29 13.2 29.6 17.4 Q20 13.4 10.4 17.4 Z", 0x2A2420),
             E2(14.2, 24, 1.7, 1, 0xF59A7A, .d1), L("M17.8 25 Q20 26.6 22.2 25", 0x2A2420, 0.9, .d1) ])
-        case .ladybug: make(eyes: Eyes(y: 26, dx: 3, light: true), weight: 0.95, darkEyes: true, [
-            C(20, 19.4, 11, 0xE0403A, .k), L("M20 8.8 L20 21", 0x26222A, 1, .d1),
-            C2(14.4, 14.6, 1.9, 0x26222A), C2(13.4, 20.4, 1.6, 0x26222A, .d1),
-            E(20, 26.6, 7.8, 5.6, 0x26222A), C2(15.6, 28.2, 0.6, 0xFFFFFF, .d2) ])
+        case .walrus: make(eyes: Eyes(y: 17.2, dx: 4.4), [
+            E(20, 19.4, 10.4, 9.4, 0xC08A70, .k), L2("M14.4 13.2 Q16 12.4 17.6 13", 0x9C6A54, 0.6, .d2),
+            P2("M16.4 25.4 L18.6 25.6 L18 32.6 Q16.8 32.4 16.4 25.4 Z", 0xFFF6E6, .s),
+            E2(16.9, 23.6, 4, 3.1, 0xE8C2A8), C2(15.4, 23, 0.4, 0x8A5A46, .d2), C2(14, 24.2, 0.4, 0x8A5A46, .d2), C2(16, 24.8, 0.4, 0x8A5A46, .d2),
+            E(20, 21, 2, 1.3, 0x3A2620) ])
         case .turtle: make(eyes: Eyes(y: 24, dx: 3.6), weight: 0.9, [
             P("M5.4 25.6 Q5.4 7.4 20 7.4 Q34.6 7.4 34.6 25.6 Z", 0x9A6B3C, .s),
             P("M16.4 10.8 L23.6 10.8 L25.8 15.6 L23.6 20.4 L16.4 20.4 L14.2 15.6 Z", 0xB8844E, .d1), P2("M8.4 20.6 L11.4 13.2 L13 16.4 L11.6 22 Z", 0xB8844E, .d1),
@@ -682,12 +693,11 @@ enum AnimalArt {
             E(20, 21.2, 10, 9.4, 0x4B3F63, .k), E(20, 23.4, 6.8, 5.8, 0x6E5E8A),
             P("M18.4 22.6 Q20 21.6 21.6 22.6 L20 24.4 Z", 0x2A2236), L("M17.4 25.8 Q20 27.2 22.6 25.8", 0x2A2236, 0.8, .d1),
             P2("M17.6 26.2 L18.6 29 L19.6 26.6 Z", 0xFFFFFF) ])
-        case .crab: make(eyes: nil, glasses: Eyes(y: 8.6, dx: 4), hatBox: HatBox(x0: 13.4, x1: 26.6, brim: 7.4), ownEyes: 2.1, [
-            L2("M10.6 19.4 Q7.6 17.4 7.6 14", 0xE9603F, 2, .s), E2(6.4, 11.8, 2.2, 3.6, 0xE9603F, .s.rot(-28)), E2(9.4, 10.4, 1.6, 3, 0xE9603F, .s.rot(22)),
-            L2("M17 14 L16 9.4", 0xE9603F, 1.4, .o),
-            E(20, 21.4, 10.6, 8.4, 0xE9603F, .k), C(15.4, 18, 0.8, 0xF58A6C, .d2), C(25, 17.4, 0.6, 0xF58A6C, .d2),
-            C2(16, 8.6, 2.1, 0xFFFFFF, .o), C2(16.2, 8.8, 1.1, 0x160C08, .over), C2(16.6, 8.3, 0.35, 0xFFFFFF, .over2),
-            L("M16.8 23.6 Q20 26.4 23.2 23.6", 0x7A2412, 1, .d1), E2(13.8, 23, 1.5, 0.9, 0xF7A08A, .d2) ])
+        case .capybara: make(eyes: Eyes(y: 17.2, dx: 5, size: 0.9), [
+            C2(12.6, 11.8, 2.3, 0x8A5E3A, .s), C2(12.6, 11.8, 1.1, 0x5E3C24, .d1),
+            P("M11.2 17 Q11.2 10.8 20 10.8 Q28.8 10.8 28.8 17 L28.8 25.4 Q28.8 31.2 20 31.2 Q11.2 31.2 11.2 25.4 Z", 0xA8784C, .k),
+            P("M13.6 22.8 Q13.6 19.8 20 19.8 Q26.4 19.8 26.4 22.8 L26.4 26.8 Q26.4 30.6 20 30.6 Q13.6 30.6 13.6 26.8 Z", 0x7A5034),
+            E2(17.6, 22.8, 1, 0.7, 0x2A1A12, .d1), L("M17.6 27.2 Q20 28.4 22.4 27.2", 0x2A1A12, 0.8, .d1) ])
         case .skunk: make(eyes: Eyes(y: 20.4, dx: 4.4, light: true), darkEyes: true, [
             C2(12.2, 13.4, 2.8, 0x2B2A33, .s), C2(12.2, 13.4, 1.4, 0xF29BB0, .d1),
             E(20, 21.4, 10.2, 9.4, 0x2B2A33, .k),
@@ -752,13 +762,11 @@ enum AnimalArt {
         func draw() {
             let a = figure.anchor
             if face.prop.isHat {
-                // Hats are drawn for a head 19 wide whose top is at (20, 10), then put on this head's top at its width.
-                let box = figure.hatBox
-                let x = box.map { ($0.x0 + $0.x1) / 2 } ?? a.hx
-                let k = box.map { ($0.x1 - $0.x0) / 19 } ?? a.k
+                // Hats are drawn for a head 19 wide whose top is at (20, 10), then put on this head at its width there.
+                let fit = AnimalArt.hatFit(figure, face.prop)
                 pen.ctx.saveGState()
-                pen.ctx.translateBy(x: x, y: AnimalArt.hatTop(figure, face.prop))
-                pen.ctx.scaleBy(x: k, y: k)
+                pen.ctx.translateBy(x: fit.x, y: fit.top)
+                pen.ctx.scaleBy(x: fit.k, y: fit.k)
                 pen.ctx.translateBy(x: -20, y: -10)
                 if let hat = HatArt.Hat(face.prop) { HatArt.draw(hat, color: self.hat, gem: colors.gem(on: face.background), detail: detail, pen: pen) }
                 pen.ctx.restoreGState()
@@ -849,13 +857,60 @@ enum AnimalArt {
                     pen.stroke(knit, trim, 0.7, alpha: 0.6)
                 }
             case .flower:
-                guard features else { return }
-                let center = CGPoint(x: a.x1 - 2.4 * k, y: a.top + 2.6 * k)
+                // Tucked at the head's top corner, its petals the color that stands out most on the fur and the tile.
+                let center = CGPoint(x: a.x1 - 2.6 * k, y: a.top + 2.8 * k)
+                let tile = colors.backgrounds[face.background]
+                let petals = FacePalette.petals.max { min($0.contrast(with: face.animal.main), $0.contrast(with: tile))
+                    < min($1.contrast(with: face.animal.main), $1.contrast(with: tile)) } ?? FacePalette.white
                 for petal in 0..<5 {
                     let angle = -CGFloat.pi / 2 + CGFloat(petal) * 2 * .pi / 5
-                    pen.circle(center.x + 1.7 * k * cos(angle), center.y + 1.7 * k * sin(angle), 1.5 * k, HatArt.pink)
+                    pen.circle(center.x + 2.1 * k * cos(angle), center.y + 2.1 * k * sin(angle), 1.9 * k, petals)
                 }
-                pen.circle(center.x, center.y, k, FacePalette.gold)
+                pen.circle(center.x, center.y, 1.3 * k, petals == FacePalette.petals[1] ? FacePalette.pistilDark : FacePalette.pistil)
+            case .helmet:
+                // A glass bubble around the head, faintly tinted so the face reads through it, a rim, a shine and a collar.
+                let middle = CGPoint(x: a.hx, y: (a.top + a.chin) / 2)
+                let r = max(a.width, a.chin - a.top) / 2 + 1.8
+                let glass = CGPath(ellipseIn: CGRect(x: middle.x - r, y: middle.y - r, width: r * 2, height: r * 2), transform: nil)
+                pen.fill(glass, FacePalette.white, alpha: 0.14)
+                pen.stroke(glass, FacePalette.helmet, 1.2)
+                if features {
+                    let shine = CGMutablePath()
+                    shine.addArc(center: middle, radius: r - 1.6, startAngle: .pi * 1.1, endAngle: .pi * 1.4, clockwise: false)
+                    pen.stroke(shine, FacePalette.white, 0.9, alpha: 0.85)
+                }
+                pen.rect(middle.x - r * 0.62, middle.y + r - 1.8, r * 1.24, 3.4, 1.6, FacePalette.helmet)
+                if full { pen.hairline(GridPen.line(middle.x - r * 0.5, middle.y + r - 0.1, middle.x + r * 0.5, middle.y + r - 0.1), FacePalette.trim, 0.5, alpha: 0.4) }
+            case .antennae:
+                // A band over the head's top and two springy stalks ending in glowing balls.
+                let rise = a.top + 2.8 * k
+                if let (l, r) = figure.span(at: rise) {
+                    let band = CGMutablePath()
+                    band.move(to: CGPoint(x: l + 0.2, y: rise))
+                    band.addQuadCurve(to: CGPoint(x: r - 0.2, y: rise), control: CGPoint(x: a.hx, y: a.top - 2.4 * k))
+                    pen.stroke(band, hat, 1.1 * k)
+                }
+                for side: CGFloat in [-1, 1] {
+                    let foot = CGPoint(x: a.hx + side * 3.4 * k, y: a.top + 0.4 * k)
+                    let tip = CGPoint(x: a.hx + side * 6.2 * k, y: a.top - 6 * k)
+                    let stalk = CGMutablePath()
+                    stalk.move(to: foot)
+                    stalk.addQuadCurve(to: tip, control: CGPoint(x: foot.x - side * 0.6 * k, y: a.top - 4.4 * k))
+                    pen.stroke(stalk, hat, 0.9 * k)
+                    if features { pen.circle(tip.x, tip.y, 2.5 * k, FacePalette.alien, alpha: 0.3) }
+                    pen.circle(tip.x, tip.y, 1.6 * k, FacePalette.alien)
+                }
+            case .cursor:
+                // A pointer clicking the face at its cheek's edge, below the eye and beside the mouth, its body outside.
+                let level = y + 0.45 * (a.chin - y)
+                let edge = (figure.span(at: level)?.1 ?? a.x1) - 0.8
+                let s = 0.85 * k
+                let arrow = CGMutablePath()
+                arrow.addLines(between: [(0, 0), (0, 8.6), (2.2, 6.6), (3.7, 9.8), (5.1, 9.2), (3.6, 6), (6.4, 6)]
+                    .map { CGPoint(x: edge + $0.0 * s, y: level + $0.1 * s) })
+                arrow.closeSubpath()
+                pen.stroke(arrow, FacePalette.white, 1.4 * s)
+                pen.fill(arrow, FacePalette.inkDark)
             case .neonShades:
                 // One dark shield over both eyes, a neon rim and glow, a sunset's stripes on each lens.
                 let w = dx + lens + 1.2, top = y - 1.9, bottom = y + lens * 0.9 + 0.6
