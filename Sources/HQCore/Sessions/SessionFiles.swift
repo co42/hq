@@ -97,13 +97,13 @@ extension AppModel {
         return true
     }
 
-    /// The model, effort and context its last reply shows (T-446, T-475).
+    /// The model, effort and context its last reply shows, a later /effort's effort.
     @discardableResult
     static func applyUsage(_ usage: ClaudeModel.Usage?, to item: inout SessionItem) -> Bool {
         guard let usage else { return false }
         let before = (item.model, item.effort, item.contextTokens)
         item.contextTokens = usage.contextTokens ?? item.contextTokens
-        // HQ's own Model ▸ or Effort ▸ holds until a reply written after it.
+        // HQ's own Model ▸ or Effort ▸ holds until a reply or /effort written after it.
         if let changed = item.runChangedAt {
             guard let at = usage.at, at > changed else { return before != (item.model, item.effort, item.contextTokens) }
             item.runChangedAt = nil

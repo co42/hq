@@ -87,6 +87,10 @@ extension SelfTest {
         hook("Stop", id, ",\"transcript_path\":\"\(transcript)\"")
         await settleReads(model)
         check("an old /rename doesn't undo the user's rename in HQ", model.session(id)?.name == "My own name", model.session(id)?.name ?? "-")
+        // A /effort answers in the transcript at once: the card shows it before the next reply.
+        let stamp = ISO8601DateFormatter().string(from: .now)
+        append(#"{"type":"user","message":{"role":"user","content":"<local-command-stdout>Set effort level to low (saved as your default for new sessions): Fast</local-command-stdout>"},"timestamp":"\#(stamp)"}"# + "\n")
+        await expect("a /effort shows within a second or two, before the next reply", model.session(id)?.effort == "low", model.session(id)?.effort ?? "-")
         // Esc or Ctrl+C in the terminal: no Stop comes; the transcript's interrupt makes the session idle.
         hook("UserPromptSubmit", id, #","prompt":"Go on""#)
         check("a prompt makes it work", model.session(id)?.status.state == .working)

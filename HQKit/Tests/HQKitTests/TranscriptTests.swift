@@ -93,6 +93,30 @@ enum TranscriptFixture {
     #expect(reader.facts.interrupt == nil)
 }
 
+@Test func anEffortShowsAsSoonAsTheCommandAnswers() {
+    func line(_ text: String) -> Data { Data((text + "\n").utf8) }
+    func answer(_ effort: String, at time: String) -> Data {
+        line(#"{"type":"user","message":{"role":"user","content":"<local-command-stdout>Set effort level to \#(effort) (saved as your default for new sessions): Fast</local-command-stdout>"},"timestamp":"\#(time)"}"#)
+    }
+    var reader = TranscriptFixture.read(cuts: [])
+    // A tool's result that quotes the answer, then the command itself and its answer, read in one piece.
+    reader.take(line(#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"<local-command-stdout>Set effort level to max</local-command-stdout>"}]}}"#)
+                + line(#"{"type":"user","message":{"role":"user","content":"<command-name>/effort</command-name>"}}"#)
+                + answer("medium", at: "2027-01-15T08:00:10.000Z"))
+    #expect(reader.facts.usage == ClaudeModel.Usage(model: "claude-opus-5-5", effort: "medium", contextTokens: 442_041,
+                                                    at: TranscriptFixture.date("2027-01-15T08:00:10.000Z")))
+    // An effort Claude Code names that HQ doesn't know changes nothing.
+    reader.take(answer("auto", at: "2027-01-15T08:00:11.000Z"))
+    #expect(reader.facts.usage?.effort == "medium")
+    // A later reply wins, in the same piece as the answer too.
+    reader.take(answer("low", at: "2027-01-15T08:00:12.000Z") + line(TranscriptFixture.lines[4]))
+    #expect(reader.facts.usage?.effort == "xhigh")
+    // Before any reply, the answer alone.
+    var fresh = TranscriptReader()
+    fresh.take(answer("high", at: "2027-01-15T08:00:13.000Z"))
+    #expect(fresh.facts.usage == ClaudeModel.Usage(effort: "high", at: TranscriptFixture.date("2027-01-15T08:00:13.000Z")))
+}
+
 @Test func aLineWrittenInTwoPiecesIsReadOnceWhole() throws {
     try Scratch.with { scratch in
         let first = TranscriptFixture.lines[0], second = TranscriptFixture.lines[4]
