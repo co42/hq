@@ -102,7 +102,7 @@ A cut list ends with a line like `50 of 112: --limit 200`; `--json` has every fi
 ## Rules
 
 - Change tasks only through `hq`; never edit HQ's store or its vault folder.
-- Any task can be changed. One this session isn't on changes all the same, and `hq` adds a note naming who works on it: check the key, then tell that session or your leader, take it (`task move T-12 doing`), or put it back (`hq task undo T-12 --yes`).
+- Any task can be changed. One this session isn't on, nor its leader, changes all the same, and `hq` adds a note naming who works on it: check the key, then tell that session or your leader, take it (`task move T-12 doing`), or put it back (`hq task undo T-12 --yes`).
 
 ## Sessions you start
 
