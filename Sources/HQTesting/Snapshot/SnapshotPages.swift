@@ -457,6 +457,8 @@ extension Snapshot {
                 await find(model, "upload")
             },
             Page(name: "modal-review", capture: .sheet) { $0.open(.github("https://github.com/acme/static-cdn/pull/512")) },
+            // Its push button and Link... in the text color, not the theme's accent.
+            Page(name: "modal-review-synthwave", capture: .sheet, theme: .synthwave) { $0.open(.github("https://github.com/acme/static-cdn/pull/512")) },
             Page(name: "modal-start", capture: .sheet) { $0.beginStart(task: 13) },
             // Its pop-ups in the text color, not the theme's accent (T-1240).
             Page(name: "modal-start-synthwave", capture: .sheet, theme: .synthwave) { $0.beginStart(task: 13) },

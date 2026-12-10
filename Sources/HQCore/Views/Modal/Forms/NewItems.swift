@@ -59,6 +59,7 @@ struct FormButtons: View {
         HStack {
             Spacer()
             Button("Cancel") { model.back() }
+                .pushButton()
                 .keyboardShortcut(.cancelAction)
                 .uiTestAnchor("\(anchor)-cancel")
             Button(title, action: add)
@@ -91,14 +92,13 @@ struct LinksField: View {
                 HStack(spacing: Space.xs) {
                     // Short where the sheet's words say the rest: a Slack message, the item it's about, or many links.
                     OutputChip(route: route, short: route.isSlack || route == subject || links.count > 2)
-                    Button { remove(route) } label: { Label("Don’t Link It", icon: .close).labelStyle(.iconOnly) }
-                        .buttonStyle(.borderless)
-                        .help("Don’t link \(model.title(of: route))")
+                    RowIconButton("Don’t Link It", icon: .close, help: "Don’t link \(model.title(of: route))") { remove(route) }
                         .uiTestAnchor("\(anchor)-unlink:\(route.selectionKey)")
                 }
                 .uiTestAnchor("\(anchor)-link:\(route.selectionKey)")
             }
             Button { picking = true } label: { Label("Link…", icon: .link) }
+                .groupAction()
                 .help("Link a task, a file, an artifact, a pull request, or paste any address")
                 .popover(isPresented: $picking, arrowEdge: .bottom) {
                     LinkPicker(linked: links, pick: add) { picking = false }

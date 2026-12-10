@@ -44,7 +44,7 @@ struct FindBar: View {
                     .uiTestAnchor("find-done")
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
+            .buttonStyle(.borderless) // lint: ok its icons drawn secondary, as HoverActions
             .foregroundStyle(.secondary)
         }
         .padding(.leading, Space.md)

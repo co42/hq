@@ -67,6 +67,8 @@ enum Snapshot {
             return
         }
         let only = env["APP_SNAPSHOT_PAGES"].map { Set($0.split(separator: ",").map(String.init)) }
+        // APP_SNAPSHOT_THEME=synthwave: every page and Settings in that theme, to look at a change there.
+        let forcedTheme = env["APP_SNAPSHOT_THEME"].flatMap(Look.Theme.init(rawValue:))
         // APP_SNAPSHOT_PART=2/3: every third page from the second, for passes side by side.
         let part: [Int] = (env["APP_SNAPSHOT_PART"] ?? "1/1").split(separator: "/").compactMap { Int($0) }
         let (first, every) = part.count == 2 && part[1] > 0 ? (part[0] - 1, part[1]) : (0, 1)
@@ -89,7 +91,7 @@ enum Snapshot {
                 resize(main, to: CGSize(width: 1504, height: 1662)) // grid: ok real half-screen size
                 let name = ["faces", "people", "animals", "props"].contains(KitGallery.mode ?? "") ? KitGallery.mode ?? "gallery" : "gallery"
                 // A face gallery in each theme: faces-synthwave-dark.png beside faces-dark.png.
-                let themes: [Look.Theme] = name == "gallery" ? [.slate] : Look.Theme.allCases
+                let themes: [Look.Theme] = name == "gallery" ? [forcedTheme ?? .slate] : Look.Theme.allCases
                 for theme in themes {
                     Look.shared.theme = theme
                     for mode in ["light", "dark"] {
@@ -127,7 +129,7 @@ enum Snapshot {
                         making = path
                         reset(model)
                         if let zoom = page.zoom { model.settings.zoom = zoom }
-                        if let theme = page.theme { Look.shared.theme = theme }
+                        if let theme = page.theme ?? forcedTheme { Look.shared.theme = theme }
                         await page.configure(model)
                         making = nil
                         if page.capture == .sheet { await until { main.attachedSheet != nil } }
@@ -163,6 +165,7 @@ enum Snapshot {
 
             // APP_SNAPSHOT_SETTINGS=0: a pass that leaves Settings to another. Settings in this pass's modes.
             if only == nil && env["APP_SNAPSHOT_SETTINGS"] != "0" || only?.contains("settings") == true {
+                if let forcedTheme { Look.shared.theme = forcedTheme }
                 openSettings()
                 await until { settingsWindow(besides: main) != nil }
                 for mode in modes {

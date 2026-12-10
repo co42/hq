@@ -27,6 +27,7 @@ struct GitHubModal: View {
                         Text(numbers: "\(item.author) asked for your review \(model.ago(item.reviewAskedAt))", in: .titleStrong).foregroundStyle(Ink.attention.text).lineLimit(1)
                         Spacer(minLength: Space.sm)
                         Button("Start Review Session…") { model.beginStart(pullRequest: item, push: true) }
+                            .pushButton()
                             .help("Start a Claude session that reviews this PR")
                     }
                     .padding(.horizontal, Space.md)
@@ -67,8 +68,7 @@ struct GitHubModal: View {
                 SessionFace(session, size: Metric.faceChip + Space.xs)
             }
             LinkToTaskButton(route: .github(item.url))
-                .buttonStyle(.borderless)
-                .kitType(.callout)
+                .groupAction()
         }
     }
 }

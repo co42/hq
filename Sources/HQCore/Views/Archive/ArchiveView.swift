@@ -55,7 +55,7 @@ struct ArchiveView: View {
                     }
                     if matches.count > visible.count {
                         Button("Show \(min(Self.page, matches.count - visible.count)) More") { limit += Self.page }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(PlateButtonStyle(shape: .capsule, outset: CGSize(width: Space.sm, height: Metric.lineGap)))
                             .kitType(.callout)
                             .uiTestAnchor("archive-more")
                     }

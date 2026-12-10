@@ -148,6 +148,7 @@ struct WhenButton: View {
         switch style {
         case .form:
             Button { picking = true } label: { Label { Text(numbers: ReminderTime.describe(date ?? now, now: now), in: .title) } icon: { KitIcon.later.image } }
+                .pushButton()
                 .fixedSize()
         case .brief, .briefIcon:
             Button { picking = true } label: {

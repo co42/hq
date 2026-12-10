@@ -79,7 +79,7 @@ struct RolesModal: View {
                     .frame(maxWidth: .infinity, minHeight: Metric.boxRow, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .foregroundStyle(Ink.accentRole.text)
             .kitType(.title)
             .padding(.horizontal, Space.sm)

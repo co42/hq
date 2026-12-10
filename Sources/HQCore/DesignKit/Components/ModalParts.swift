@@ -24,8 +24,7 @@ struct ModalGroup<Content: View, Actions: View>: View {
                 heading
                 Spacer(minLength: 0)
                 actions
-                    .buttonStyle(.borderless)
-                    .kitType(.callout)
+                    .groupAction()
             }
             if open?.wrappedValue != false { content }
         }

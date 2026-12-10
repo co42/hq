@@ -51,6 +51,7 @@ struct QuestionForm: View {
             HStack(spacing: Space.sm) {
                 Spacer(minLength: 0)
                 Button("Decline") { send(.decline) }
+                    .pushButton()
                     .help("Answer nothing: Claude goes on without it, as Esc in the terminal")
                     .uiTestAnchor("answer-decline")
                 Button(draft.lastStep ? (draft.several ? "Send Answers" : "Send Answer") : "Next") { next() }
@@ -251,6 +252,7 @@ struct PlanForm: View {
                     .onSubmit(sendBack)
                     .uiTestAnchor("answer-feedback")
                 Button("Send Feedback", action: sendBack)
+                    .pushButton()
                     .disabled(change.isEmpty)
                     .help("Keep planning: Claude gets your text and revises the plan")
                     .uiTestAnchor("answer-send-back")
@@ -258,6 +260,7 @@ struct PlanForm: View {
             HStack(spacing: Space.sm) {
                 Spacer(minLength: 0)
                 Button("Approve, Ask Before Edits") { model.answer(prompt.id, with: .approve(.default)) }
+                    .pushButton()
                     .help("Claude starts, asking before each edit")
                     .uiTestAnchor("answer-approve-ask")
                 Button("Approve") { model.answer(prompt.id, with: .approve(.auto)) }
@@ -305,15 +308,18 @@ struct PermissionForm: View {
                     .onSubmit { if !because.isEmpty { deny() } }
                     .uiTestAnchor("answer-reason")
                 Button("Deny", action: deny)
+                    .pushButton()
                     .help("Claude doesn't run it and gets your reason")
                     .uiTestAnchor("answer-deny")
                 if prompt.canAlwaysAllow {
                     Button("Always Allow") { model.answer(prompt.id, with: .alwaysAllow) }
+                        .pushButton()
                         .help("Allow it, and from now on \(prompt.allows ?? "")")
                         .uiTestAnchor("answer-always")
                 }
                 if prompt.canSwitchToAuto {
                     Button("Allow, Switch to Auto Mode") { model.answer(prompt.id, with: .allowAuto) }
+                        .pushButton()
                         .help("Allow it, and the session goes on in auto mode")
                         .uiTestAnchor("answer-allow-auto")
                 }

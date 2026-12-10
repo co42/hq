@@ -224,7 +224,7 @@ struct ItemLabels: View {
             Button { model.setPinned(route, !pinned) } label: {
                 Label(pinned ? "Pinned" : "Pin", icon: pinned ? .pinned : .pin)
             }
-            .buttonStyle(.borderless)
+            .groupAction(on: pinned)
             .help(pinned ? "Unpin it" : "Pin it to the top of Files and Artifacts")
             ProjectPicker(project: item?.project, empty: "No project") { model.setProject(of: route, $0) }
             TagList(tags: item?.tags ?? []) { model.setTags(of: route, $0) }

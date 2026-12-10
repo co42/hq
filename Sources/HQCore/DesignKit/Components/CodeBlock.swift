@@ -23,6 +23,7 @@ struct CodeBlock: View {
                     Button("Copy", icon: .copy, size: Metric.iconRow) { Pasteboard.copy(text) }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
                         .padding(Space.xs)
                         .help("Copy this code")
                         .ownsItsClicks()
@@ -56,6 +57,7 @@ struct CopyableValue: View {
             Button("Copy \(label)", icon: .copy, size: Metric.iconRow) { Pasteboard.copy(value) }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
                 .help("Copy the \(label.lowercased())")
         }
     }

@@ -246,6 +246,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - A field with the keyboard ends its own edit on Escape first, HQ taking the key before the field does (2026-12-02, T-912, T-889).
 - Copy copies the item's link when it has one (2026-11-20, T-619, Co).
 - The main button goes gray in a background window, on purpose (2026-12-03, T-1032, Co).
+- The main button as tall as the header's other controls, the accent under its glass (2026-12-10, T-1258, Co).
 - Find in the page, in every web page HQ shows (2026-12-01, T-876, Co): as a browser does.
 - The find bar floats at the page's foot (2026-12-02, T-923, Co): as Safari's and Preview's.
 - Every frame searched, the page's first (2026-12-02, T-876): claude.ai draws an artifact in a cross-origin frame.
@@ -409,6 +410,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Appearance › Theme: Slate or Synthwave (2026-12-08, T-1036, Co)
 - Synthwave’s own accent, a hot magenta, for selection, links, the unread dot, drop targets and SwiftUI’s controls; Slate keeps the Mac’s (2026-12-08, T-1227, Co): the Mac’s blue jarred on the night
 - A pop-up’s value and arrows in the text color in every theme, never the accent (`PopUp`, 2026-12-09, T-1240, Co): magenta on a pop-up read as selected
+- Buttons in the text color in every theme (2026-12-10, T-1258, Co): a push button on the system’s plate, a group’s action secondary with the hover plate; magenta text floated on the cards
 - Appearance › Texture, under the Theme while it's Synthwave: Film Grain, Scanlines or None (2026-12-08, T-1036, Co)
 - Appearance › Sections orders the page (2026-12-02, T-924)
 - Appearance › Sky, the lights and the cards' looks, each with its strength (2026-11-24, T-642)
@@ -419,6 +421,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 ## 16. Parts, gallery, sample data
 
 - `PickList`, one search-and-pick part for Link…, Blocked By…, After… and Link to Task… (2026-12-04, T-1148)
+- `pushButton()` and `groupAction()`, every window button on them and a lint for the rest (2026-12-10, T-1258)
 
 ## 17. Review
 

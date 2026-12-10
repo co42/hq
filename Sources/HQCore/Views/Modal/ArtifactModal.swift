@@ -20,8 +20,7 @@ struct ArtifactReader: View {
                 Spacer(minLength: Space.md)
                 LinkedTaskChips(route: .artifact(artifact.id))
                 LinkToTaskButton(route: .artifact(artifact.id))
-                    .buttonStyle(.borderless)
-                    .kitType(.callout)
+                    .groupAction()
                 ItemLabels(route: .artifact(artifact.id))
                     .fixedSize()
             }

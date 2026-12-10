@@ -74,10 +74,7 @@ struct TaskBlockers: View {
 
     private func action(_ title: String, _ kind: HoldKind, help: String) -> some View {
         Button(title) { picking = kind }
-            .buttonStyle(.plain)
-            .kitType(.callout)
-            .foregroundStyle(.secondary)
-            .hoverPlate(.chip)
+            .groupAction()
             .help(help)
             .uiTestAnchor("blocked-add:\(title)")
     }

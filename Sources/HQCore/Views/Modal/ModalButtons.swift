@@ -27,6 +27,7 @@ struct EditButtons: View {
 
     var body: some View {
         Button("Cancel", action: cancel)
+            .pushButton()
             .help(cancelHelp)
             .uiTestAnchor("\(anchor)-cancel")
         Button("Save", action: save)
