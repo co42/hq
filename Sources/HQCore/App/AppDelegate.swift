@@ -74,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         LaunchLog.mark("launched")
         Self.shared = self
+        Look.shared.applyAppearance()
         SessionFace.click = { [weak model] id, view in if let menu = model?.faceMenu(id) { FaceMenu.showUnder(view, menu, id) } }
         // The socket lives with the app, not the window: hooks reach HQ even while its window is closed.
         AgentRouter.model = model

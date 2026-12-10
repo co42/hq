@@ -26,6 +26,8 @@ import Synchronization
         }
     }
 
+    /// Light, Dark, or as macOS is set: the whole app follows it.
+    var appearance: Appearance { didSet { applyAppearance(); save(appearance, Prefs.appearance) } }
     /// HQ's colors and sky: Slate, or Synthwave's night violet and 80s sky.
     var theme: Theme {
         didSet {
@@ -70,6 +72,7 @@ import Synchronization
     private(set) var revision = 0
 
     private init() {
+        appearance = Prefs.appearance.value
         theme = Prefs.theme.value
         texture = Prefs.texture.value
         sky = Prefs.sky.value
@@ -88,6 +91,11 @@ import Synchronization
         ThemeChoice.theme = theme
     }
 
+    /// Gives the app the appearance chosen, nil for the system's.
+    func applyAppearance() {
+        NSApp.appearance = appearance.name.flatMap(NSAppearance.init(named:))
+    }
+
     private func save<Value>(_ value: Value, _ key: Prefs.Key<Value>) {
         key.value = value
         revision += 1
@@ -98,6 +106,26 @@ import Synchronization
 }
 
 extension Look {
+    /// Light, Dark, or the system's (DESIGN.md §12, Appearance).
+    enum Appearance: String, CaseIterable, Identifiable {
+        case system, light, dark
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .system: "System"
+            case .light: "Light"
+            case .dark: "Dark"
+            }
+        }
+        var name: NSAppearance.Name? {
+            switch self {
+            case .system: nil
+            case .light: .aqua
+            case .dark: .darkAqua
+            }
+        }
+    }
+
     /// HQ's colors and sky (DESIGN.md §12, Theme): its neutrals and the sky's colors and shape.
     nonisolated enum Theme: String, CaseIterable, Identifiable, Sendable {
         case slate, synthwave

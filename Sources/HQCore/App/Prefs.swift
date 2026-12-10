@@ -113,6 +113,7 @@ extension Prefs {
     static let faces = Key("look.faces", default: "").map({ FaceStyle(rawValue: $0) ?? .animals }, \.rawValue)
     static let theme = Key("look.theme", default: "").map({ Look.Theme(rawValue: $0) ?? .slate }, \.rawValue)
     static let texture = Key("look.texture", default: "").map({ Look.Texture(rawValue: $0) ?? .scanlines }, \.rawValue)
+    static let appearance = Key("look.appearance", default: "").map({ Look.Appearance(rawValue: $0) ?? .system }, \.rawValue)
 }
 
 /// The keys each setting had before v22, read once into `Settings`; they go in v23.

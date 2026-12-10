@@ -323,12 +323,11 @@ extension UITest {
 
 extension UITest {
     /// A story's filter button and a card's description button keep their fill in the window's look: a light and dark
-    /// switch with nothing else changing draws them in the new one (T-1069). The app's look switches, as the system's does:
-    /// SwiftUI keeps a window's look after it's set back to none.
+    /// switch with nothing else changing draws them in the new one (T-1069). Settings › Appearance switches it, as the system's does.
     static func plateFills(_ model: AppModel, _ ui: Driver) async {
         guard let story = require("a story with subtasks", tops(model).first { !model.taskTree.children(of: $0).isEmpty }) else { return }
         let (filter, shown) = (model.settings.storyFilter, model.shownDescriptions)
-        defer { NSApp.appearance = nil; model.settings.storyFilter = filter; model.shownDescriptions = shown }
+        defer { Look.shared.appearance = .system; model.settings.storyFilter = filter; model.shownDescriptions = shown }
         if model.task(story)?.body.isEmpty != false { model.setDescription(story, "Why it matters.") }
         model.settings.storyFilter.insert(story)
         model.shownDescriptions.insert(story)
@@ -337,12 +336,14 @@ extension UITest {
         guard let other = NSAppearance(named: dark ? .aqua : .darkAqua) else { return fail("the other look") }
         var wanted: CGColor?
         other.performAsCurrentDrawingAppearance { wanted = Ink.onFill.ns.cgColor }
-        NSApp.appearance = other
+        Look.shared.appearance = dark ? .light : .dark
+        await check("Settings › Appearance sets the app's look", NSApp.appearance?.name == other.name, "\(String(describing: NSApp.appearance?.name))")
         await ui.settle(0.3)
         func fills() -> [CGColor?] { ui.taskCell(story).map { [$0.filter.layer?.backgroundColor, $0.note.layer?.backgroundColor] } ?? [] }
         await check("a story's filter and description buttons, on, take the new look's fill after a light and dark switch",
                     fills().count == 2 && fills().allSatisfy { $0 == wanted }, "\(fills()) for \(String(describing: wanted)), \(dark ? "dark" : "light") to the other")
-        NSApp.appearance = nil
+        Look.shared.appearance = .system
+        await check("System gives the look back to macOS", NSApp.appearance == nil)
         await ui.until { TestReset.otherLook(in: ui.window) == nil }
     }
 }

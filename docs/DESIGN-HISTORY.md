@@ -391,6 +391,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Tooltips while HQ is behind (2026-12-03, T-1030, Co): a failed PR's checks showed nothing from another app
 - A test copy behind shows no tooltips, lets clicks through, draws over no app (2026-12-04, T-1109)
 - Every UI run checks each window has HQ's window settings (2026-12-04, T-1077)
+- Settings › Appearance › Appearance: System, Light or Dark for the whole app (2026-12-10, T-1298, Co)
 
 ## 13. Commands and keys
 

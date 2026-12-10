@@ -45,6 +45,7 @@ enum TestReset {
         model.settings.zoom = 1
         if Look.shared.theme != .slate { Look.shared.theme = .slate }
         if Look.shared.texture != .scanlines { Look.shared.texture = .scanlines }
+        if Look.shared.appearance != .system { Look.shared.appearance = .system }
         model.settings.showBacklog = false
         model.settings.showDone = false
         model.settings.wideNotes = false

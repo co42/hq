@@ -1,7 +1,8 @@
 # Release notes
 
-## v23.2 · 2026-12-10 · Scroll bars that stay out of the way
+## v23.2 · 2026-12-10 · Light or Dark, and scroll bars that stay out of the way
 
+- Settings › Appearance: a new Appearance pop-up, System (as macOS is set), Light or Dark, for the whole app, in every theme.
 - Windows, popovers and pickers: every scroll bar is the thin one that floats over the content, whatever the scroll bar setting, so nothing moves when one shows. Roles' sits at the window's right edge, as a task's does.
 - Reminders: a short list shows whole, with no scroll bar.
 - Pull requests and Files: no line above the card's foot line ("4 drafts · Show…"); lines only between rows.

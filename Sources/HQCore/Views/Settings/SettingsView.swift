@@ -131,6 +131,9 @@ struct AppearanceSettings: View {
 
     var body: some View {
         Section {
+            PopUp("Appearance", selection: $look.appearance) {
+                ForEach(Look.Appearance.allCases) { Text($0.title).tag($0) }
+            }
             PopUp("Theme", selection: $look.theme) {
                 ForEach(Look.Theme.allCases) { Text($0.title).tag($0) }
             }
