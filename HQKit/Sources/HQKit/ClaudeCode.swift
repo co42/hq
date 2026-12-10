@@ -83,7 +83,7 @@ public enum ClaudeModel {
         public var model: String?
         public var effort: String?
         public var contextTokens: Int?
-        /// When the reply was written: a change HQ made after it still holds.
+        /// When the reply, or a later /effort, was written: a change HQ made after it still holds.
         public var at: Date?
 
         public init(model: String? = nil, effort: String? = nil, contextTokens: Int? = nil, at: Date? = nil) {
