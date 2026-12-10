@@ -16,6 +16,9 @@
 - Buttons in windows, in every theme: a push button (Start Review Session…, Cancel, Settings') is the text color on its plate; a group's action (Link…, Edit, Block…, After…) quiet text with a plate under the pointer; a window header's main button (Open on GitHub, Save…) as tall as the controls beside it.
 - Fixed: a PR approved by someone who commented afterwards read "Approved" with no name; it names who approved, and your own approval still reads "Approved by you" after a comment.
 - Fixed: a task window's tag + sat above the chips' line and the line jumped when it opened its field; New Project… too.
+- Fixed: a /effort typed in a session showed on its card only after its next reply; it shows at once.
+- Fixed: a ping from a session HQ doesn't know, in who waits, did nothing on a click; a click on its face or its banner reads it.
+- Fixed: a Worker changing a task its Leader holds was told on every command that it wasn't its task.
 - Fixed: a PR numbered over 999 showed a thousands gap in a stacked PR's byline ("on #5 849") and in a few menus, under a locale that groups digits.
 - Fixed: Synthwave's film grain only faded the sky. Its grains now go lighter and darker than the light, about as strong as the scanlines, and the sky stays as bright.
 - Fixed: a task's card that came back into view, after a scroll or a search, could miss a link, PR or face just changed until something else changed.
