@@ -4,7 +4,8 @@ import SwiftUI
 
 /// A task's card (2026-11-10). A subtask is one line: the face's slot, the status glyph, key, reminder, title, project and
 /// tags, then at its end, right to left, its chevron, its time in its status, its progress, what's blocked, its PRs; its
-/// time, links and buttons show under the pointer or selected, the links and buttons over the line's end; a Blocked reason
+/// time, links and buttons show under the pointer or selected, the links and buttons before what tells its story, over the
+/// title's end; a Blocked reason
 /// under it. A top-level task is a two-line header (2026-12-07, Co): its glyph and its end centered on it; its key, reminder
 /// and title on the first line; on the second, from its key up to its PRs, its progress, what's blocked under it, its
 /// Blocked reason, project and tags. Its description under it when shown.
@@ -52,7 +53,6 @@ final class TaskCell: NSTableCellView {
     private weak var coordinator: OutlineCoordinator?
     private weak var model: AppModel?
     private(set) var stack = Stack()
-    private var columns = Columns()
     private var shownDescription = false
     /// Its PRs hid for want of room, as last logged (T-377).
     private var linksDropped = false
@@ -133,13 +133,12 @@ final class TaskCell: NSTableCellView {
         self.id = id
         let flow = model.taskFlow
         let size = coordinator.size(of: id)
-        columns = coordinator.columns(of: id)
         showUnder(task, model: model, coordinator: coordinator, size: size)
         let open = showEnd(task, model: model, size: size, flow: flow)
         showLine(task, model: model, coordinator: coordinator, size: size, flow: flow, changed: changed)
         reveal()
         // Laid out again only when what the line places changed: most updates change nothing a row shows.
-        let placed = Placed(title: task.title, stack: stack, columns: columns, reminder: reminderNotice == nil, expandable: expandable,
+        let placed = Placed(title: task.title, stack: stack, reminder: reminderNotice == nil, expandable: expandable,
                             filterable: filterable, note: hasNote, age: age.text, tally: progress.tally, blocked: blockedCount.count,
                             reason: reason.stringValue, prs: prs.tokens, links: links.tokens, blockers: open, project: project.labels,
                             tags: labels.labels, key: task.key, keyWidth: keyWidth)
@@ -252,7 +251,6 @@ final class TaskCell: NSTableCellView {
     private struct Placed: Equatable {
         var title: String
         var stack: Stack
-        var columns: Columns
         var reminder: Bool
         var expandable: Bool
         var filterable: Bool
@@ -295,15 +293,19 @@ final class TaskCell: NSTableCellView {
         plate.spots = plateSpots()
     }
 
-    /// What the zone's links and buttons sit over: the title, chips and second line under them.
-    private var covered: [NSView] { [title, project, labels, reasonMark, reason, progress, blockedCount] }
+    /// What the zone's links and buttons may sit over: the title and chips, and a header's second line after its progress and
+    /// what's blocked, which they never cover (2026-12-10, Co).
+    private var covered: [NSView] { [title, project, labels, reasonMark, reason] }
 
-    /// Where the zone covers the line while it shows: from its fade's start to its last button, in its own coordinates.
+    /// Where the zone covers the line while it shows: from its fade's start to its last button, as high as its buttons, in its
+    /// own coordinates.
     private var coveredRect: NSRect? {
-        guard zone.shown, let left = [links, note, filter].filter({ !$0.isHidden }).map(\.frame.minX).min() else { return nil }
+        let shown = [links, note, filter].filter { !$0.isHidden }
+        guard zone.shown, let left = shown.map(\.frame.minX).min() else { return nil }
         let start = left - Space.sm - Metric.zoneFade
-        let right = [links, note, filter].filter { !$0.isHidden }.map(\.frame.maxX).max() ?? left
-        return NSRect(x: start, y: 0, width: right - start, height: bounds.height)
+        let right = shown.map(\.frame.maxX).max() ?? left
+        let top = shown.map(\.frame.minY).min() ?? 0, bottom = shown.map(\.frame.maxY).max() ?? bounds.height
+        return NSRect(x: start, y: top, width: right - start, height: bottom - top)
     }
 
     /// While the zone shows, what it covers fades out over `Metric.zoneFade` before its buttons: the row's own fill shows
@@ -315,7 +317,7 @@ final class TaskCell: NSTableCellView {
         defer { CATransaction.commit() }
         for view in covered {
             guard let layer = view.layer else { continue }
-            guard let rect, !view.isHidden, view.frame.maxX > rect.minX else {
+            guard let rect, !view.isHidden, view.frame.intersects(rect) else {
                 Self.unmask(layer, animated: animated)
                 continue
             }
@@ -408,11 +410,13 @@ final class TaskCell: NSTableCellView {
         let mid = size == .root ? gap + Metric.rootHeader / 2 : top + Metric.cardLine / 2
         let start = layoutStart(top, mid: mid, size: size)
         let right = layoutEnd(mid, from: start)
+        // A header's progress and what's blocked under it come first: the zone stops before them.
+        let story = size == .root ? layoutStory(gap + Self.secondLineTop, from: key.frame.minX, to: right) : start
+        layoutZone(mid, from: max(start, story), to: right)
         layoutTitle(top, from: start, to: right, chips: size == .line)
         if size == .root {
-            layoutSecondLine(gap + Self.secondLineTop, from: key.frame.minX, to: right)
+            layoutSecondLine(gap + Self.secondLineTop, from: story, to: right)
         } else {
-            progress.isHidden = !columns.meter || !progress.started
             layoutReason(below: top + Metric.cardLine)
         }
         if let descriptionHost {
@@ -442,24 +446,30 @@ final class TaskCell: NSTableCellView {
         return x
     }
 
-    /// The end, centered on `mid`, right to left: the chevron, the time in its status and a subtask's progress, each in its
-    /// column so siblings line up, then what's blocked where there is some, then its PRs, which shorten and hide when the
-    /// title would go under its minimum from `x`. Where the end starts. The zone's links and buttons go before it, over the line's end, keeping no
-    /// room (2026-12-07, Co); one that would reach the title's start hides.
+    /// A frame centered on `mid`, ending at `right`.
+    private func endFrame(_ width: CGFloat, _ height: CGFloat, right: CGFloat, mid: CGFloat) -> NSRect {
+        NSRect(x: right - width, y: (mid - height / 2).rounded(), width: width, height: height)
+    }
+
+    /// The end, centered on `mid`, right to left: the chevron and the time in its status, each in its column so siblings line
+    /// up, then a subtask's progress and what's blocked where there are some, then its PRs, which shorten and hide when the
+    /// title would go under its minimum from `x`. Where the end starts.
     private func layoutEnd(_ mid: CGFloat, from x: CGFloat) -> CGFloat {
         let side = Metric.cardEndControl
-        func frame(_ width: CGFloat, _ height: CGFloat, right: CGFloat) -> NSRect {
-            NSRect(x: right - width, y: (mid - height / 2).rounded(), width: width, height: height)
-        }
+        func frame(_ width: CGFloat, _ height: CGFloat, right: CGFloat) -> NSRect { endFrame(width, height, right: right, mid: mid) }
         var right = bounds.width
         fold.isHidden = !expandable
         fold.frame = frame(side, side, right: right)
         right -= side + Space.sm
         age.frame = frame(TimePill.width, ChipStyle.height, right: right)
         right -= TimePill.width + Space.sm
-        if stack.size == .line, columns.meter {
-            progress.frame = frame(Metric.meterBar, Metric.cardLine, right: right)
-            right -= Metric.meterBar + Space.sm
+        // A subtask's progress keeps room only when it has one (2026-12-10, Co: a kept column left a gap under the pointer).
+        if stack.size == .line {
+            progress.isHidden = !progress.started
+            if progress.started {
+                progress.frame = frame(Metric.meterBar, Metric.cardLine, right: right)
+                right -= Metric.meterBar + Space.sm
+            }
         }
         // What's blocked, only where there is some: a subtask's count at its right, then the chips of the tasks blocking it.
         let count = stack.size == .line && blockedCount.count > 0 ? blockedCount.naturalWidth : 0
@@ -485,18 +495,24 @@ final class TaskCell: NSTableCellView {
             linksDropped = dropped
             if dropped { AppLog.write("T-\(id): its PRs hide, \(Int(right - x)) pt left on its line\(isSelectedRow ? ", selected" : "")", to: "outline.log") }
         }
-        // The zone, right to left from there: a story's filter, the description button, the links.
+        return right
+    }
+
+    /// The zone's links and buttons, right to left from `right`, before what's blocked, the progress and the PRs, over the
+    /// title's end, keeping no room (2026-12-10, Co): a story's filter, the description button, the links; one that would
+    /// reach `x` hides.
+    private func layoutZone(_ mid: CGFloat, from x: CGFloat, to right: CGFloat) {
+        let side = Metric.cardEndControl
         var zoneRight = right
         func place(_ view: NSView, width: CGFloat, height: CGFloat) {
             view.isHidden = width == 0 || zoneRight - width < x
             guard !view.isHidden else { return }
-            view.frame = frame(width, height, right: zoneRight)
+            view.frame = endFrame(width, height, right: zoneRight, mid: mid)
             zoneRight -= width + Space.md
         }
         place(filter, width: filterable ? side : 0, height: side)
         place(note, width: hasNote ? side : 0, height: side)
         place(links, width: links.tokens.isEmpty ? 0 : links.width(compact: false), height: Metric.cardLine)
-        return right
     }
 
     /// The title from `x`; on a subtask's line, then the project and tags as far as `right`.
@@ -535,9 +551,9 @@ final class TaskCell: NSTableCellView {
         if !labels.isHidden { labels.frame = NSRect(x: tagsX, y: y, width: min(tagsWidth, right - tagsX), height: Metric.chipHeight) }
     }
 
-    /// A header's second line, from `x` to `right`: its progress, what's blocked under it, its Blocked reason (cut first),
-    /// then its project and tags.
-    private func layoutSecondLine(_ top: CGFloat, from start: CGFloat, to right: CGFloat) {
+    /// A header's progress and what's blocked under it, at its second line's start from `start`, as far as `right`. Where the
+    /// rest of the line starts.
+    private func layoutStory(_ top: CGFloat, from start: CGFloat, to right: CGFloat) -> CGFloat {
         let height = Metric.chipHeight
         var x = start
         progress.isHidden = !progress.started
@@ -551,6 +567,13 @@ final class TaskCell: NSTableCellView {
             blockedCount.frame = NSRect(x: x, y: top, width: blockedCount.naturalWidth, height: height)
             x += blockedCount.naturalWidth + Space.md
         }
+        return x
+    }
+
+    /// The rest of a header's second line, from `x` to `right`: its Blocked reason (cut first), then its project and tags.
+    private func layoutSecondLine(_ top: CGFloat, from start: CGFloat, to right: CGFloat) {
+        let height = Metric.chipHeight
+        var x = start
         let mark = Metric.glyphSlot - Space.xs
         let reasonShown = stack.size == .root && !reason.stringValue.isEmpty
         let projectWidth = project.project == nil ? 0 : project.naturalWidth
@@ -611,7 +634,7 @@ final class TaskCell: NSTableCellView {
         if !blockers.isHidden {
             for frame in blockers.hitFrames { spots.append(HoverPlateView.Spot(rect: plate.convert(frame, from: blockers), shape: .capsule)) }
         }
-        if !blockedCount.isHidden, blockedCount.count > 0, open(blockedCount) {
+        if !blockedCount.isHidden, blockedCount.count > 0 {
             let frame = blockedCount.frame
             let rect = NSRect(x: frame.minX - Space.xs / 2, y: frame.midY - Metric.chipHeight / 2, width: frame.width + Space.xs, height: Metric.chipHeight)
             spots.append(HoverPlateView.Spot(rect: plate.convert(rect, from: self), shape: .chip))

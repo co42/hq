@@ -45,20 +45,6 @@ extension OutlineCoordinator {
         return line + height
     }
 
-    /// The end columns a subtask shares with its siblings shown, so theirs line up: a progress column when one has
-    /// subtasks (a header's progress is on its second line).
-    func columns(of id: Int) -> TaskCell.Columns {
-        if columnsCache.version != model.tasksVersion { columnsCache = (model.tasksVersion, [:]) }
-        let tree = model.taskTree
-        guard size(of: id) != .root, let parent = tree.parent(of: id) else { return TaskCell.Columns() }
-        if let cached = columnsCache.columns[parent] { return cached }
-        let flow = model.taskFlow
-        let meter = tree.children(of: parent).contains { row(of: $0) >= 0 && !tree.children(of: $0).isEmpty && flow.tally(of: $0).total > 0 }
-        let columns = TaskCell.Columns(meter: meter)
-        columnsCache.columns[parent] = columns
-        return columns
-    }
-
     /// The tasks blocked under a task, in a menu under its count: a pick shows it, selected, its parents open.
     func showBlocked(under id: Int, at point: NSPoint, in view: NSView) {
         let ids = model.taskFlow.blocked(under: id)
