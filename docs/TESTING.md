@@ -60,7 +60,7 @@ Each runs beside the user's HQ and in the background. Every tool that starts a t
 ## Snapshots
 
 - A pass starts once the launch settled (its tasks drawn, its vault read). A page drawn narrower than its width, or whose setup finds nothing (`need`), fails by name; a resize of the window by anything but the pass prints `SNAPSHOT RESIZED` with its caller.
-- `SNAP_ORDER=1` adds 1504 light in order, two halves side by side (the second starting on the first's last page: `APP_SNAPSHOT_SPAN`), and fails a page drawn otherwise after the page before it: a page's setup leaves nothing to the next. `check.sh --release` runs it, and every gate checks each page for what the page before left (`TestReset`; 2026-12-03, Co). After each page, its reset held still fails naming what it still leaves (a fold, the page scrolled, a selection).
+- `SNAP_ORDER=1` adds 1504 light in order, two halves side by side (the second starting on the first's last page: `APP_SNAPSHOT_SPAN`), and fails a page drawn otherwise after the page before it: a page's setup leaves nothing to the next. `check.sh --release` runs it, and every gate checks each page for what the page before left (`TestReset`; 2026-12-03, Co). After each page, its reset held still fails naming what it still leaves (a fold, the page scrolled, a selection). A capture leaves out an overlay scroll bar, which shows only for a moment after a scroll.
 - Look at every snapshot you touched. Glass and toolbar color are judged only on foreground captures.
 
 ## Writing a UI check

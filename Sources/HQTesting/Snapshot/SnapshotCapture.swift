@@ -77,6 +77,12 @@ extension Snapshot {
     /// Grabs one window, its shadow left out, and encodes its PNG off the main thread while the next page gets ready.
     private static func shoot(_ window: NSWindow, to path: String) async {
         try? FileManager.default.removeItem(atPath: path)
+        // An overlay scroll bar shows only for a moment after a scroll: its flash stays out of the picture.
+        let flashes = window.contentView.map { views(NSScrollView.self, in: $0) }?.filter { $0.scrollerStyle == .overlay }
+            .compactMap(\.verticalScroller).map { ($0, $0.alphaValue) } ?? []
+        for (scroller, _) in flashes { scroller.alphaValue = 0 }
+        CATransaction.flush()
+        defer { for (scroller, alpha) in flashes { scroller.alphaValue = alpha } }
         // The first capture of a run sometimes misses the window. Try three times.
         for _ in 1...3 {
             if let image = await grab(window) {

@@ -11,9 +11,16 @@ extension UITest {
         guard let outline = ui.outline, let scroll = outline.enclosingScrollView, let document = scroll.documentView else {
             return fail("the page scrolls")
         }
-        let order = model.settings.sectionOrder
+        let (order, backlog, done, prs) = (model.settings.sectionOrder, model.settings.showBacklog, model.settings.showDone, model.settings.prFilter)
+        // A page long enough that no hand-over reaches its end, where the section bar marks the last section.
+        model.settings.showBacklog = true
+        model.settings.showDone = true
+        model.settings.prFilter = .all
         defer {
             model.settings.sectionOrder = order
+            model.settings.showBacklog = backlog
+            model.settings.showDone = done
+            model.settings.prFilter = prs
             scroll.contentView.scroll(to: NSPoint(x: 0, y: -scroll.contentView.contentInsets.top))
             scroll.reflectScrolledClipView(scroll.contentView)
         }
@@ -56,6 +63,8 @@ extension UITest {
                 }
                 if UITest.skipHidden(name, wasHidden: locked) { continue }
                 let reached = (ui.anchorFrame("page-section:\(to.rawValue)")?.maxY ?? 0) - line
+                let shown = scroll.contentView.bounds
+                let end = document.isFlipped ? shown.maxY >= document.frame.height - 2 : shown.minY <= 2
                 // Where it changed, and both captures beside the run's store.
                 var changed = ""
                 if worst.count > 0 {
@@ -65,7 +74,8 @@ extension UITest {
                     changed = " in \(base.box(differingFrom: worst.pixels).integral) of the \(Int(strip.width))×\(Int(strip.height)) strip, captures in \(path)-*.png"
                 }
                 await check(name, worst.count == 0 && missed == 0 && reached > 0,
-                            "\(worst.count) pixels changed at \(worst.at) of \(steps) points\(changed), \(missed) not captured, its top \(Int(reached)) pt past the line")
+                            (end && worst.count > 0 ? "the page reached its end, too short for this check: " : "")
+                                + "\(worst.count) pixels changed at \(worst.at) of \(steps) points\(changed), \(missed) not captured, its top \(Int(reached)) pt past the line")
             }
         }
     }
