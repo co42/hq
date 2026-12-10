@@ -93,15 +93,12 @@ extension AppModel {
     }
 
     /// A face in who waits clicked: a running session's terminal, its pings read; a closed one's window, its ping on top;
-    /// a reminder, the Reminders popover on it.
+    /// a ping from a session HQ doesn't know, read.
     func focusWaiting(_ item: WaitingItem) {
         lookedAtWaits()
-        if let session = item.session, session.isRunning {
-            for ping in item.pings { markRead(ping.id, by: "a click on its face") }
-            open(session.id)
-        } else if let session = item.session {
-            open(.session(session.id))
-        }
+        if let session = item.session, !session.isRunning { return open(.session(session.id)) }
+        for ping in item.pings { markRead(ping.id, by: "a click on its face") }
+        if let session = item.session { open(session.id) }
     }
 }
 
@@ -165,7 +162,7 @@ struct WaitingItem: Identifiable, Equatable {
 
     /// Its tooltip: who, what, and what a click does.
     var help: String {
-        let click = session?.isRunning == true ? "Click to focus its terminal" : session != nil ? "Click to see its window" : "Click to see it in your reminders"
+        let click = session?.isRunning == true ? "Click to focus its terminal" : session != nil ? "Click to see its window" : "Click to mark it read"
         return "\(name): \(what)\n\(click)"
     }
 

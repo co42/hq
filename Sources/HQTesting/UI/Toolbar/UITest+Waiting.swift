@@ -4,7 +4,8 @@ import HQKit
 
 extension UITest {
     /// The toolbar's who waits (T-655): the faces of what waits on the user, newest first, three then "+n", reviews out;
-    /// a click focuses the session's terminal and reads its pings; nothing when nothing waits.
+    /// a click focuses a running session's terminal and reads its pings, opens a closed one's window, reads a ping from a
+    /// session HQ doesn't know; due reminders stay out; nothing when nothing waits.
     static func waitingFaces(_ model: AppModel, _ ui: Driver) async {
         await ui.closeModal()
         let items = model.waitingItems
@@ -41,6 +42,32 @@ extension UITest {
         await check("a click on it focuses its terminal and reads the ping",
                     model.ghosttyLog.dropFirst(logged).contains { $0.contains("focus") } && model.notices.first { $0.id == ping.id }?.readAt != nil
                         && model.modal == nil, model.ghosttyLog.dropFirst(logged).joined(separator: ", "))
+
+        // A closed session's ping: a click opens its window.
+        if let closed = require("a closed session in the seed", model.sessions.first { !$0.isRunning && model.shows($0) }) {
+            let closedPing = model.ping("Left a note before closing", source: closed.id)
+            await ui.click(ui.anchor("waiting:session:\(closed.id)"))
+            await check("a click on a closed session's ping opens its window",
+                        model.modal == .session(closed.id) && model.waitingItems.first?.help.hasSuffix("Click to see its window") == true,
+                        "\(String(describing: model.modal))")
+            await ui.closeModal()
+            model.markRead(closedPing.id, by: "the UI check")
+        }
+
+        // A ping from a session HQ doesn't know: its tooltip says a click reads it, and it does.
+        let stray = model.ping("Deploy done", source: "no-such-session")
+        await check("an unknown session's ping says a click marks it read",
+                    model.waitingItems.first { $0.id == "notice:\(stray.id.uuidString)" }?.help.hasSuffix("Click to mark it read") == true)
+        await ui.click(ui.anchor("waiting:notice:\(stray.id.uuidString)"))
+        await check("a click on it reads it and its face goes",
+                    model.notices.first { $0.id == stray.id }?.readAt != nil && ui.anchor("waiting:notice:\(stray.id.uuidString)") == nil && model.modal == nil)
+
+        // A due reminder is no face: it stays on Reminders (T-919).
+        let due = model.remind("Call the vet", at: .now.addingTimeInterval(-60))
+        await ui.settle()
+        await check("a due reminder has no face in who waits",
+                    !model.waitingItems.contains { $0.pings.contains { $0.id == due.id } } && ui.anchor("waiting:notice:\(due.id.uuidString)") == nil)
+        model.notices.removeAll { $0.id == due.id }
 
         // Nothing waits: no group.
         let sessions = model.sessions

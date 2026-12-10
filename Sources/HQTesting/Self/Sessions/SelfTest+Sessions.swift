@@ -153,6 +153,10 @@ extension SelfTest {
         check("a ping's banner focuses its session's terminal and reads it", pinged == "focus \(tty)" && model.notices.first { $0.id == ping.id }?.readAt != nil,
               pinged ?? "none")
         check("notices.log says what read the ping (T-705)", !AppLog.expected.contains("ping read by a click on its banner: session Banner clicks"))
+        let stray = model.ping("Deploy done somewhere", source: "no-such-session")
+        let strayOpened = await click("Deploy done somewhere")
+        check("an unknown session's ping banner brings HQ up and reads it", strayOpened?.hasPrefix("HQ ") == true
+              && model.notices.first { $0.id == stray.id }?.readAt != nil, strayOpened ?? "none")
         let reminder = model.remind("Call the bank", at: .now.addingTimeInterval(-1))
         model.fireDue()
         _ = await click("Call the bank")
