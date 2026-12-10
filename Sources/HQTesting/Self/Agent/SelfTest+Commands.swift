@@ -39,6 +39,21 @@ extension SelfTest {
                 check("task link, unlink and move go through too, each note naming the session on it", changes.allSatisfy { failure($0["result"] as? JSONObject ?? $0) == nil
                       && note($0).contains(worker) && note($0).contains("tell that session or your leader") } && model.task(mine)?.links.isEmpty == true,
                       changes.map(note).joined(separator: " · "))
+                // A task its leader, or a session up its team, is on is the session's to change; a sibling's isn't (T-1196).
+                if let third = require("a third session", model.sessions.first(where: { ![session, other].contains($0.id) })?.id) {
+                    func lead(_ id: String, by leader: String?) { guard var item = model.session(id) else { return }; item.parent = leader; model.put(item) }
+                    let parents: [(String, String?)] = [other, third, session].map { ($0, model.session($0)?.parent) }
+                    let edit = { note(agentReply("task edit", ["task": "T-\(mine)", "add-tag": "team", "_session": other])) }
+                    lead(session, by: nil); lead(third, by: nil); lead(other, by: session)
+                    let byLeader = edit()
+                    lead(third, by: session); lead(other, by: third)
+                    let byTop = edit()
+                    lead(third, by: nil); lead(session, by: third)
+                    let bySibling = edit()
+                    for (id, parent) in parents { lead(id, by: parent) }
+                    check("no note when the session's leader, or a session above it, works on the task; one when a sibling does (T-1196)",
+                          byLeader.isEmpty && byTop.isEmpty && bySibling.contains(worker), [byLeader, byTop, bySibling].joined(separator: " · "))
+                }
                 let added = agentReply("task add", ["title": "Under theirs", "parent": "T-\(mine)", "_session": other])
                 let child = (added["result"] as? JSONObject)?["id"] as? String ?? ""
                 check("task add --parent under it too, its note with no undo: undo leaves a new task", (added["result"] as? JSONObject)?["parent"] as? String == "T-\(mine)"

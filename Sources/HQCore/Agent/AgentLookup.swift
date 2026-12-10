@@ -62,8 +62,8 @@ extension AgentCommands {
         return task
     }
 
-    /// Once the command ran, a note when the session still isn't on the task or a task above it: a first `move doing` puts it
-    /// there, so it gets none. From a terminal, or a session HQ doesn't know, none.
+    /// Once the command ran, a note when the session still isn't on the task or a task above it, nor a leader up its team on
+    /// the task: a first `move doing` puts it there, so it gets none. From a terminal, or a session HQ doesn't know, none.
     static func noteNotOn(_ task: TaskItem, _ args: Args, _ model: AppModel, undo: Bool = true) {
         guard let session = args.caller(model)?.id, !on(task.id, session, model) else { return }
         AgentRouter.afterward {
@@ -86,8 +86,10 @@ extension AgentCommands {
         sessions.map { "“\($0.name)” (\($0.id.prefix(8)))" }.joined(separator: ", ")
     }
 
-    /// The session is on the task or on a task above it.
+    /// The session is on the task or on a task above it, or its leader, or one up its team, is on the task.
     private static func on(_ id: Int, _ session: String, _ model: AppModel) -> Bool {
-        ([id] + model.taskTree.ancestors(of: id)).contains { model.task($0)?.sessions.contains(session) == true }
+        let leaders = model.sessionTree.ancestors(of: session)
+        if model.task(id)?.sessions.contains(where: leaders.contains) == true { return true }
+        return ([id] + model.taskTree.ancestors(of: id)).contains { model.task($0)?.sessions.contains(session) == true }
     }
 }
