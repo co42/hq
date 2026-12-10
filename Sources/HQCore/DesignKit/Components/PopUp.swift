@@ -22,3 +22,24 @@ struct PopUp<Value: Hashable, Content: View>: View {
             .tint(Color?.none)
     }
 }
+
+/// A segmented choice in a window (New Task's Todo, Backlog): its selected segment in the system's gray, never the accent.
+struct Segments<Value: Hashable, Content: View>: View {
+    let title: String
+    @Binding var selection: Value
+    @ViewBuilder let content: () -> Content
+
+    init(_ title: String, selection: Binding<Value>, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        _selection = selection
+        self.content = content
+    }
+
+    var body: some View {
+        Picker(title, selection: $selection, content: content)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .tint(Color?.none)
+    }
+}

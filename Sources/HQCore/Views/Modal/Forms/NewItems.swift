@@ -191,13 +191,10 @@ struct NewTaskForm: View {
                 }
                 GridRow {
                     FormLabel("Status")
-                    Picker("Status", selection: $status) { // lint: ok a segmented switch keeps the accent
+                    Segments("Status", selection: $status) {
                         Text("Todo").tag(TaskStatus.todo)
                         Text("Backlog").tag(TaskStatus.backlog)
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
                     .uiTestAnchor("new-task-status")
                 }
                 GridRow {
