@@ -74,13 +74,13 @@ extension UITest {
         // Its texture runs through both lights, and a switch redraws them at once.
         func textures() -> [Look.Texture?] { ui.findAll(SkyLayerView.self).map { $0.textureShown?.kind } }
         let tells = { textures().map { $0.map(\.rawValue) ?? "nothing" }.joined(separator: ", ") }
-        await check("Synthwave's film grain runs through both lights", textures().count == 2 && textures().allSatisfy { $0 == .grain }, tells())
+        await check("Synthwave's scanlines, its default, run through both lights", textures().count == 2 && textures().allSatisfy { $0 == .scanlines }, tells())
+        look.texture = .grain
+        await check("Film grain redraws both lights", textures().count == 2 && textures().allSatisfy { $0 == .grain }, tells())
         await grainShows(ui)
-        look.texture = .scanlines
-        await check("Scanlines redraw both lights", textures().count == 2 && textures().allSatisfy { $0 == .scanlines }, tells())
         look.texture = .none
         await check("None leaves both lights plain", textures().count == 2 && textures().allSatisfy { $0 == Look.Texture.none }, tells())
-        look.texture = .grain
+        look.texture = .scanlines
         look.theme = .slate
         await check("Slate back draws them as before, with no texture",
                     shown().allSatisfy { $0?.theme == .slate } && cardsView.fills == slate && textures().allSatisfy { $0 == Look.Texture.none }, says())

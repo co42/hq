@@ -355,6 +355,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Slate palette, one hue one meaning; the needs-you sky warm, no violet (2026-12-03, T-1005, Co): picked among Stock, three tuned families and three of its own, in the mockup HQ Colors
 - A Synthwave theme: night-violet neutrals and Outrun's sky, its top part only (2026-12-08, T-1036, Co): the first piece of the synthwave look, the rest waits for Co's picks
 - Synthwave's Texture: Film Grain (the default), Scanlines or None, through both lights, dark and light (2026-12-08, T-1036, Co): picked over sun slices and scanlines on the top alone; Slate has none
+- Scanlines are Synthwave's default texture, Film Grain one choice of three (2026-12-10, T-1036, Co): as the user runs it
 - Film grain strays lighter and darker than the light, at full strength, not only darker by 45% (2026-12-08, T-1213, Co): on his screen it read as a fade, 1.5 in 255 against the scanlines' 6.5
 - One file per theme names every color and face, `ThemeSpec` (2026-12-08, T-1214, Co): "a central place to change all colors per theme, super simple"
 - Synthwave in Geist, its numbers and keys in JetBrains Mono, each on SF's line (2026-12-08, T-1212, Co): picked over Figtree, Outfit and Manrope on the proof page; Space Grotesk, Space Mono and Exo 2 read too weird

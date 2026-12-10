@@ -24,12 +24,12 @@ extension Snapshot {
         let pr = "https://github.com/acme/registry/pull/418"
         return [
             Page(name: "cockpit"),
-            // The Synthwave theme (T-1036): the night violet page under its sunset sky, something waiting, in its film grain; at
+            // The Synthwave theme (T-1036): the night violet page under its sunset sky, something waiting, in its scanlines (its default); at
             // the user's zoom, the grain and the scanlines on the screen's pixels.
             Page(name: "cockpit-synthwave", theme: .synthwave),
             Page(name: "cockpit-synthwave-zoom", zoom: 1.15, theme: .synthwave),
-            Page(name: "cockpit-synthwave-scanlines", theme: .synthwave) { _ in Look.shared.texture = .scanlines },
-            Page(name: "cockpit-synthwave-scanlines-zoom", zoom: 1.15, theme: .synthwave) { _ in Look.shared.texture = .scanlines },
+            Page(name: "cockpit-synthwave-grain", theme: .synthwave) { _ in Look.shared.texture = .grain },
+            Page(name: "cockpit-synthwave-grain-zoom", zoom: 1.15, theme: .synthwave) { _ in Look.shared.texture = .grain },
             Page(name: "cockpit-synthwave-plain", theme: .synthwave) { _ in Look.shared.texture = .none },
             // Nothing waits: its calm night sky.
             Page(name: "cockpit-synthwave-calm", theme: .synthwave) { model in
