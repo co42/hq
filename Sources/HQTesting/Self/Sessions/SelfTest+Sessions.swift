@@ -21,7 +21,20 @@ extension SelfTest {
         clearChecks(model)
         await teamChecks(model)
         await formsChecks(model)
+        statePillChecks()
         Ghostty.fake.withLock { $0 = Ghostty.Fake() }
+    }
+
+    /// A state capsule's color says what its words say: a working session with an unread ping stays Working, in blue.
+    private static func statePillChecks() {
+        var item = SessionItem(id: UUID().uuidString.lowercased(), customName: "Pill", live: SessionLive(status: SessionStatus(state: .working, since: .now)),
+                               cwd: "/tmp", repo: "pill", branch: "main", started: .now, pid: 1, tty: "/dev/ttys999", order: 0)
+        item.ping = SessionPing(id: UUID(), text: "Merge it?", at: .now, links: [])
+        check("a working session with a ping: Working, in the motion tone", item.stateShort == "Working" && SessionStatePill.tone(item) == .motion,
+              "\(item.stateShort) \(SessionStatePill.tone(item))")
+        item.status = SessionStatus(state: .idle, since: .now)
+        check("at its prompt with a ping: Pinged, in the needs-you tone", item.showsPinged && SessionStatePill.tone(item) == .needsYou,
+              "\(SessionStatePill.tone(item))")
     }
 
     /// A hook event as `hq hook` sends it, with the fields every real one carries.

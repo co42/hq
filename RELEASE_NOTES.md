@@ -3,6 +3,7 @@
 ## v23.1 · 2026-12-10 · One spacing in the task list
 
 - Task list: a task with subtasks sits 8 pt from the cards around it, as every other card does, no longer 16.
+- Sessions: a working session with an unread ping says "Working" in blue, as its ring does, no longer in orange.
 
 ## v23 · 2026-12-10 · The task list: one height, progress everywhere, time in status (plugin 23)
 

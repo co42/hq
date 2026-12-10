@@ -16,10 +16,16 @@ struct SessionStatePill: View {
     /// A narrow team row (T-1228): the glyph alone, its word (and, timed, the time) left for the tooltip only.
     var wordless = false
 
-    private var needsYou: Bool { (session.isRunning && session.waitsOnUser) || session.startTrouble != nil }
-    private var failed: Bool { session.status.state == .failed || session.startTrouble != nil }
-    private var tone: StatePill.Tone {
-        if needsYou { return failed ? .failed : .needsYou }
+    private var needsYou: Bool { Self.needsYou(session) }
+    private var tone: StatePill.Tone { Self.tone(session) }
+
+    /// What it shows needs the user: its state, its trouble starting, or the Pinged it says; a working one with a ping keeps Working.
+    static func needsYou(_ session: SessionItem) -> Bool {
+        (session.isRunning && session.status.needsYou) || session.showsPinged || session.startTrouble != nil
+    }
+
+    static func tone(_ session: SessionItem) -> StatePill.Tone {
+        if needsYou(session) { return session.status.state == .failed || session.startTrouble != nil ? .failed : .needsYou }
         if session.status.isNew { return .plain }
         if session.status.state == .working || session.status.state == .compacting { return .motion }
         return .quiet
