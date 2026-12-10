@@ -39,7 +39,6 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     var snapshot = OutlineSnapshot() {
         didSet {
             replan()
-            columnsCache.columns.removeAll()
             // The header row keeps room above a first task only when one follows (T-902).
             if headerAlone != (oldValue.children[.header] ?? []).isEmpty, let outline, outline.numberOfRows > 0 {
                 outline.noteHeightOfRows(withIndexesChanged: [0])
@@ -64,9 +63,6 @@ final class OutlineCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     var hostCells: [OutlineRow: HostCell] = [:]
     /// Description heights by task, for the current width and text.
     var heights: [Int: (key: Int, height: CGFloat)] = [:]
-    /// The end columns each sibling group shares, by parent (-1 for the top), for the tasks they were worked out from; the
-    /// rows changing clears them.
-    var columnsCache: (version: Int, columns: [Int: TaskCell.Columns]) = (-1, [:])
     var remeasure = false
     var refreshing = false
     /// The row whose title takes the keyboard after the next update, and where its caret goes.

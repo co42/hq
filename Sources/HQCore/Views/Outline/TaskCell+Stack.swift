@@ -53,9 +53,4 @@ extension TaskCell {
         let reason = task.blockedReason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return reason.isEmpty ? "Blocked" : reason
     }
-
-    /// The columns at a line's end its siblings share, so they line up: a progress column when one has subtasks.
-    struct Columns: Equatable {
-        var meter = false
-    }
 }

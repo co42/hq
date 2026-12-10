@@ -196,6 +196,8 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - A header's second line from under its key, its status glyph centered on the header (2026-12-07, Co): "move progress under task number", "center vertically task status"
 - The links and buttons that fade in keep no room: over the line's end, what they cover fading out under them over 16 pt, the row's own fill through it (2026-12-07, Leader): with the end centered, kept room cut a header's chips at 756 pt
 - What's blocked keeps no column, shown only on a task that has some (2026-12-07, Co): a sibling's blocker left a hole between a row's PRs and its time
+- The links and buttons that fade in sit before what's blocked, the progress and the PRs, over the title's end, and cover none of them; on a header they stop after its second line's progress and blocked count (2026-12-10, Co): the progress vanished under the pointer
+- A subtask's progress keeps room only on a task that has one, as what's blocked (2026-12-10, Co): a sibling's progress left a gap under the pointer
 - The chevron shows or hides subtasks; a story's filter button keeps its Blocked and doing tasks, between the description button and the chevron (2026-11-12, T-442, Co): the chevron's three modes didn't work as expected
 - No "N ready" on a story's progress line (2026-11-11): ready is the rest, its accent mark the loudest on every story
 - A block's header on its tray, a tray's padding on both sides, one column per level (2026-11-11, T-422, T-445): sharing the story tray's right edge left no right margin
