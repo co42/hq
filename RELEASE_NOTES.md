@@ -1,5 +1,11 @@
 # Release notes
 
+## v23.2 · 2026-12-10 · Scroll bars that stay out of the way
+
+- Windows, popovers and pickers: every scroll bar is the thin one that floats over the content, whatever the scroll bar setting, so nothing moves when one shows. Roles' sits at the window's right edge, as a task's does.
+- Reminders: a short list shows whole, with no scroll bar.
+- Pull requests and Files: no line above the card's foot line ("4 drafts · Show…"); lines only between rows.
+
 ## v23.1 · 2026-12-10 · Every face wears a gadget
 
 - Faces: every animal now wears a gadget, and new ones join them in every theme: neon shades, a glowing visor and a sweatband; an astronaut helmet and alien antennae; a developer's `</>` cap and a mouse pointer. The pirate hat now reads as one, the beret is a tilted soft disc, the flower is bright at every size, and every hat is as wide as the head it sits on. A face is sized and centered with its gadget, so a top hat, a wizard's or a chef's hat is never cut by the tile. A session's animal and background stay; its gadget may change once.
