@@ -37,7 +37,7 @@ final class TaskCell: NSTableCellView {
     /// The tasks it's blocked by, still open, in its blocked column.
     let blockers = BlockersView()
     /// A Blocked task's reason: under a subtask's title, on a header's second line.
-    let reason = LineField(labelWithString: "")
+    let reason = KitField(labelWithString: "")
     private let reasonMark = NSImageView()
     private(set) var descriptionHost: HostedRoot?
     /// Its PRs and issues: shown at rest (2026-12-07, Co).

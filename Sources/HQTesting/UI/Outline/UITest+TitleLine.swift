@@ -30,18 +30,19 @@ extension UITest {
                         continue
                     }
                     if abs(title - key) > 0.5 { off.append(String(format: "%@: title %.2f, key %.2f", label, title, key)) }
-                    // Edited, the text stays where it was drawn: the field editor's baseline on the cell's.
-                    guard cell.window?.makeFirstResponder(cell.title) == true, let editor = cell.title.currentEditor() as? NSTextView,
-                          let manager = editor.layoutManager, let container = editor.textContainer else {
+                    // Edited, the field editor's text stays where the cell drew it.
+                    guard cell.window?.makeFirstResponder(cell.title) == true, let editor = cell.title.currentEditor() as? NSTextView else {
                         edits.append("\(label): no editor")
                         continue
                     }
-                    manager.ensureLayout(for: container)
-                    let glyphs = manager.glyphRange(for: container)
-                    let line = manager.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: nil)
-                    let baseline = editor.convert(NSPoint(x: 0, y: line.minY + editor.textContainerOrigin.y + manager.location(forGlyphAt: glyphs.location).y), to: cell).y
-                    let font = cell.title.font ?? KitType.title.nsFont
-                    let edited = baseline - font.capHeight / 2
+                    // Neither the caret nor the selection counts as ink.
+                    editor.insertionPointColor = .clear
+                    editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+                    await ui.settle(0.2)
+                    guard let edited = Self.capMiddle(of: cell.title, in: cell, from: 2, behind: cell.title.bounds.width - 2) else {
+                        edits.append("\(label) edited: no ink")
+                        continue
+                    }
                     if abs(edited - title) > 0.5 { edits.append(String(format: "%@ edited: title %.2f, drawn %.2f", label, edited, title)) }
                     cell.window?.makeFirstResponder(nil)
                     await ui.settle(0.1)
@@ -49,9 +50,54 @@ extension UITest {
             }
         }
         await check("a header's and a subtask's title sit on their key's line in every theme, at 100% and 115%", off.isEmpty, off.joined(separator: "; "))
-        let editedName = "an edited title stays where it was drawn, in every theme, at 100% and 115%"
-        // Known failure: the field editor sets a theme's face by its own box, as the cell did before (T-1221).
-        if edits.isEmpty { record(editedName, true) } else { skip(editedName, because: "known failure (T-1221): " + edits.joined(separator: "; ")) }
+        await check("an edited title stays where it was drawn, in every theme, at 100% and 115%", edits.isEmpty, edits.joined(separator: "; "))
+        await newSubtaskLine(header.id, model, ui)
+    }
+
+    /// The New Subtask card's placeholder, at rest and focused, and its typed text sit on the card's line: the middle of
+    /// their capitals' ink within 0.5 pt of the card's, in Slate and Synthwave, at 100% and 115%.
+    static func newSubtaskLine(_ story: Int, _ model: AppModel, _ ui: Driver) async {
+        let look = Look.shared, theme = look.theme, zoom = model.settings.zoom
+        defer { look.theme = theme; model.settings.zoom = zoom }
+        var off: [String] = []
+        for each in Look.Theme.allCases {
+            look.theme = each
+            for factor in [1.0, 1.15] {
+                model.settings.zoom = factor
+                // A zoom or a theme makes the modal again.
+                await ui.open(.task(story))
+                await ui.settle(0.3)
+                let label = "\(each.title) \(Int((factor * 100).rounded()))%"
+                guard let field = ui.inSheet(FocusField.self), let card = ui.anchorFrame("new-subtask") else {
+                    off.append("\(label): no New Subtask")
+                    continue
+                }
+                let line = field.convert(card, from: nil).midY
+                func measure(_ state: String) {
+                    guard let middle = Self.capMiddle(of: field, in: field, from: 2, behind: field.bounds.width - 2) else {
+                        return off.append("\(label) \(state): no ink")
+                    }
+                    if abs(middle - line) > 0.5 { off.append(String(format: "%@ %@: text %.2f, card %.2f", label, state, middle, line)) }
+                }
+                measure("placeholder")
+                guard field.window?.makeFirstResponder(field) == true, let editor = field.currentEditor() as? NSTextView else {
+                    off.append("\(label): no editor")
+                    continue
+                }
+                // The caret would count as ink.
+                editor.insertionPointColor = .clear
+                await ui.settle(0.2)
+                measure("focused placeholder")
+                editor.string = "NEW LINE"
+                field.needsDisplay = true
+                await ui.settle(0.2)
+                measure("typed")
+                editor.string = ""
+                field.window?.makeFirstResponder(nil)
+                await ui.closeModal()
+            }
+        }
+        await check("the New Subtask card's placeholder and typed text sit on its line in every theme, at 100% and 115%", off.isEmpty, off.joined(separator: "; "))
     }
 
     /// The middle, in `cell`'s points from its top, of the ink `view` draws from `inset`: its capitals' and digits' span,

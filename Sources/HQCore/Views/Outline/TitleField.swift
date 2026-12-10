@@ -5,7 +5,7 @@ import SwiftUI
 // MARK: Task row
 
 /// A title that knows its task, and says when it takes the keyboard.
-final class TitleField: LineField {
+final class TitleField: KitField {
 
     var task: Int?
     /// The title when editing began: an untouched field writes nothing, so a rename made meanwhile stays.
