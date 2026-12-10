@@ -335,6 +335,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - Faces take each theme's tiles and clothes, skin, hair and fur natural, the same indices in every theme (2026-12-09, T-1243, Co)
 - Each animal's whole drawing centered top to bottom, hats left as they fall (2026-12-10, T-1292, Co): its main shape at a fixed point sat beaked and trunked heads low
 - A face fitted with what it wears, every face wearing one, hats on eyes that stick out, three synthwave gadgets in the draw (2026-12-10, T-1293, Co): tall hats were cut by the tile, and the hippo's eyes painted over its hat
+- Hats as wide as the head at their brim, a real pirate hat and beret, a bright flower, the walrus and capybara for the ladybug and crab, space and dev gadgets (2026-12-10, T-1293, Co): hats overhung round heads, the pirate hat and beret didn't read, the ladybug and crab made no face
 
 ## 11. Waits, pings and reminders
 
@@ -550,6 +551,7 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | The Reviews and Yours cards side by side, each with its filter (Reviews: Not Approved, Waiting for You, All; Yours: Not Dismissed, All), View › Reviews, Show Drafts in Reviews and Yours; the status as two lines of words | T-868 (2026-12-01, Co) | one inbox grouped by what to do (Review, Fix, Merge, Waiting on others, Drafts), one filter (Active, All), a state pill and a checks glyph |
 | SF Symbols, and the drawn PR glyph (`PullRequestArt`) | T-869 (2026-12-01, Co) | every icon is Phosphor's, bold, fill for discs and on states (§12, Icons) |
 | The snail, among the animal faces | T-903 (2026-12-01, Co) | too small to read at 16 pt even redrawn; the skunk took its place in the draw |
+| The ladybug and the crab, among the animal faces | T-1293 (2026-12-10, Co) | they made no face; the walrus and the capybara took their places in the draw |
 | A reminder's Important: New Reminder…'s checkbox, ⌘Return in the popover's field, the editor's flag, `hq remind --important` (gone 2026-12-04, T-1073), the orange button and tile only for an important one | T-921 (2026-12-02, Co) | every reminder is alike: each due one gives a banner (Done, In 1 Hour) and counts on Reminders, orange while one is due | <!-- docs: ok names a gone flag -->
 | "3 of 7" on the Projects button, and New, Projects and Reminders sharing one glass | T-927 (2026-12-02, Co) | the shared glass moved the icons as the label grew; each has its own glass, and the button reads "6" in a small accent capsule |
 | A session's time in its own column beside its state capsule, on cards and team rows; "Asks a question" and "Wants permission" in the capsule | T-964 (2026-12-02, Co) | one capsule says both, "Asks · 11m", as the session's window drew it: the name gets the width; the sentence is in the capsule's tooltip |
@@ -639,6 +641,8 @@ What HQ had and the user removed, so it doesn't come back by accident. The names
 | `--now` | nothing: a new task goes to the end of Tasks (T-1073) |
 | `NotificationCenterView` | RemindersPopover (T-893) |
 | `snail` | the skunk, in its place among the animals (T-903) |
+| `ladybug` | the walrus, in its place among the animals (T-1293) |
+| `crab` | the capybara, in its place among the animals (T-1293) |
 | `Fork Session` | Start Session from Its History… (T-408) |
 | `accent bar between` | a line with a ring where it lands (T-437) |
 | `Only Blocking and Doing` | Only Blocked and Doing (T-442) |

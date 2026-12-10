@@ -16,7 +16,7 @@ private func parts(_ face: FaceSpec) -> String {
 /// A change to how faces are drawn from an id changes every user's faces, unseen: this digest says so.
 @Test func facesFromAnIdArePinned() {
     let all = (0..<2000).map { parts(FaceSpec(id: "session-\($0)", salt: $0 % 3)) }.joined(separator: "\n")
-    #expect(FaceSpec.hash(all) == 9_905_837_420_143_129_555)
+    #expect(FaceSpec.hash(all) == 4_666_175_246_846_854_630)
 }
 
 @Test func facesSpreadTheirParts() {
