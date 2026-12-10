@@ -49,6 +49,8 @@ private struct GlassControl<S: Shape>: ViewModifier {
     let padding: CGFloat
     let pressed: Bool
     var on = false
+    /// The accent under the glass: a window's main button.
+    var prominent = false
     @Environment(\.isEnabled) private var enabled
 
     func body(content: Content) -> some View {
@@ -56,9 +58,13 @@ private struct GlassControl<S: Shape>: ViewModifier {
             .padding(.horizontal, padding)
             .frame(minWidth: height, minHeight: height, maxHeight: height)
             .contentShape(shape)
-            .hoverPlate(plate, pressed: pressed)
-            // Glass, over a solid gray fill while on: its white text reads in a background window too (T-1005).
-            .background { if on { shape.fill(Ink.on).contrastProbe("header-toggle-on") } }
+            .hoverPlate(plate, pressed: pressed, over: prominent)
+            // Glass over a solid fill: gray while on, its white text reading in a background window too (T-1005); the accent
+            // on a main button, which only an active window lights.
+            .background {
+                if on { shape.fill(Ink.on).contrastProbe("header-toggle-on") }
+                else if prominent { shape.fill(Ink.accent) }
+            }
             .glassEffect(.regular.interactive(), in: shape)
             .scaleEffect(pressed ? Motion.pressedScale : 1)
             .opacity(enabled ? 1 : Motion.disabledOpacity)
@@ -67,35 +73,40 @@ private struct GlassControl<S: Shape>: ViewModifier {
 }
 
 extension View {
-    /// A window's main button (DESIGN.md §8): the system's prominent glass, gray in a background window as macOS draws
-    /// every app's (T-1032, Co).
+    /// A window's main button (DESIGN.md §8): the accent under its glass, as tall as the modal's other controls; gray
+    /// glass in a background window as macOS draws every app's (T-1032, Co).
     func mainButton() -> some View {
-        buttonStyle(.glassProminent)
+        buttonStyle(ModalButtonStyle(prominent: true))
     }
 }
 
-/// A modal header's control (DESIGN.md §8): glass, every button, menu and icon one height; `circle` for Close.
-/// ModalHeader applies it to everything it holds; its main button is `mainButton()`.
+/// A modal header's control (DESIGN.md §8): glass, every button, menu and icon one height; `circle` for Close,
+/// `prominent` for the main button (`mainButton()`). ModalHeader applies it to everything it holds.
 struct ModalButtonStyle: ButtonStyle {
     var circle = false
+    var prominent = false
 
     func makeBody(configuration: Configuration) -> some View {
-        ModalControl(circle: circle, pressed: configuration.isPressed) { configuration.label }
+        ModalControl(circle: circle, prominent: prominent, pressed: configuration.isPressed) { configuration.label }
     }
 }
 
 private struct ModalControl<Label: View>: View {
     let circle: Bool
+    let prominent: Bool
     let pressed: Bool
     @ViewBuilder let label: Label
+    @Environment(\.appearsActive) private var active
 
     var body: some View {
+        let lit = prominent && active
         label
             .lineLimit(1)
-            .foregroundStyle(.primary)
+            .foregroundStyle(lit ? AnyShapeStyle(Ink.onAccent) : prominent ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+            .fontWeight(prominent ? .medium : nil)
             .modifier(GlassControl(shape: RoundedRectangle(cornerRadius: circle ? Metric.modalButton / 2 : Radius.control),
                                    plate: circle ? .circle : .rounded(Radius.control), height: Metric.modalButton,
-                                   padding: circle ? 0 : Space.sm, pressed: pressed))
+                                   padding: circle ? 0 : Space.sm, pressed: pressed, prominent: lit))
     }
 }
 

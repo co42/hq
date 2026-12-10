@@ -42,6 +42,7 @@ struct SetupSheet: View {
             HStack {
                 Spacer()
                 Button(model.setup.isComplete ? "Done" : "Later") { dismiss() }
+                    .pushButton()
                     .keyboardShortcut(.cancelAction)
             }
             .gridProbe("buttons", area: "setup")
@@ -80,6 +81,7 @@ struct SetupSheet: View {
                     .kitType(.callout)
             } else {
                 Button(action, action: perform).disabled(model.pluginInstalling && check == .plugin)
+                    .pushButton()
             }
         }
         .padding(.horizontal, Space.md)

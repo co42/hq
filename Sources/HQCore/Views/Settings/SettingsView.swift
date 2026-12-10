@@ -96,6 +96,7 @@ struct GeneralSettings: View {
                     Text(note).foregroundStyle(login == .needsApproval ? AnyShapeStyle(.secondary) : AnyShapeStyle(Ink.attention.text))
                     if login == .needsApproval {
                         Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }.controlSize(.small)
+                            .pushButton()
                     }
                 }
             }
@@ -111,6 +112,7 @@ struct GeneralSettings: View {
                         .truncationMode(.middle)
                         .help(model.setup.vaultPath ?? "")
                     Button("Choose…") { model.chooseVault() }
+                        .pushButton()
                 }
             }
         } header: {
@@ -156,6 +158,7 @@ struct AppearanceSettings: View {
         Section {
             ForEach(model.settings.sectionOrder, id: \.self) { SectionOrderRow(section: $0) }
             Button("Reset to Default") { model.settings.sectionOrder = PageSection.allCases }
+                .pushButton()
                 .disabled(model.settings.sectionOrder == PageSection.allCases)
         } header: {
             Text("Sections")
@@ -250,6 +253,7 @@ struct ClaudeSettings: View {
                     StatusText(ok: SetupCheck.plugin.ready(model.setup), yes: "Installed",
                                no: model.setup.pluginInstalled ? "Version \(model.setup.pluginVersion ?? "unknown") installed" : "Not installed")
                     Button(model.pluginInstalling ? "Installing…" : model.setup.pluginInstalled ? "Update" : "Install") { model.installPlugin() }
+                        .pushButton()
                         .disabled(model.pluginInstalling)
                         .help("Install the hq plugin for every Claude session, or update it to this version of HQ")
                 }
@@ -278,8 +282,10 @@ struct GhosttySettings: View {
                     StatusText(ok: SetupCheck.ghostty.ready(model.setup), yes: "Allowed", no: "Not allowed")
                     if model.setup.ghosttyAllowed {
                         Button("Open System Settings…") { model.openAutomationSettings() }
+                            .pushButton()
                     } else {
                         Button("Allow…") { model.allowGhostty() }
+                            .pushButton()
                     }
                 }
             }
@@ -303,6 +309,7 @@ struct GitHubSettings: View {
                     StatusText(ok: SetupCheck.github.ready(model.setup), yes: model.setup.githubAccount ?? "", no: "Signed out")
                     if model.setup.githubAccount == nil {
                         Button("Copy Command") { Pasteboard.copy("gh auth login") }
+                            .pushButton()
                             .help("Copy gh auth login, to run in a terminal")
                     }
                 }
@@ -343,6 +350,7 @@ struct SlackSettings: View {
                                no: model.slackError ?? "No token")
                     if model.slackAccount != nil || model.slackError != nil {
                         Button("Remove") { model.setSlackToken(nil) }
+                            .pushButton()
                             .help("Forget the token: Slack links show as links")
                             .uiTestAnchor("slack-remove")
                     }
@@ -357,6 +365,7 @@ struct SlackSettings: View {
                         .onSubmit(save)
                         .uiTestAnchor("slack-token")
                     Button("Save", action: save)
+                        .pushButton()
                         .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .uiTestAnchor("slack-save")
                 }

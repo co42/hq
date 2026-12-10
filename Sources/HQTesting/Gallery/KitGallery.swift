@@ -31,6 +31,31 @@ struct KitGallery: View {
         let now = Date.now
         let sessions = model.sessions.isEmpty ? Self.sampleSessions(now) : model.sessions
         return VStack(alignment: .leading, spacing: Space.xxl) {
+            section("Window buttons: a header's controls and its main button, active and in a background window; on a card, a push button and a group's action") {
+                VStack(alignment: .leading, spacing: Space.md) {
+                    ForEach([true, false], id: \.self) { active in
+                        HStack(spacing: Space.sm) {
+                            caption(active ? "active" : "background").frame(width: Metric.faceCard, alignment: .leading)
+                            Button("Close", icon: .close) {}.labelStyle(.iconOnly).buttonStyle(ModalButtonStyle(circle: true))
+                            Button("Copy", icon: .copy) {}.labelStyle(.iconOnly).buttonStyle(ModalButtonStyle())
+                            Button("Open on GitHub") {}.mainButton()
+                            Button("Save") {}.mainButton().disabled(true)
+                        }
+                        .environment(\.appearsActive, active)
+                    }
+                    HStack(spacing: Space.md) {
+                        Text("noor asked for your review").kitType(.titleStrong)
+                        Spacer(minLength: Space.sm)
+                        Button("Link…") {}.groupAction()
+                        Button("Pinned", icon: .pinned) {}.groupAction(on: true)
+                        Button("Cancel") {}.pushButton()
+                        Button("Start Review Session…") {}.pushButton()
+                    }
+                    .padding(.horizontal, Space.md)
+                    .padding(.vertical, Space.sm)
+                    .surface()
+                }
+            }
             section("Colors: each role's mark, wash and edge, fill and text; on; the marker; label hues; tiles, pills, callouts") {
                 ColorGallery()
             }

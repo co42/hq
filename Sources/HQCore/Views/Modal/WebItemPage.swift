@@ -48,8 +48,10 @@ struct WebItemPage<Header: View>: View {
                 Text(message)
             } actions: {
                 Button("Try Again") { model.artifactReloads += 1 }
+                    .pushButton()
                     .uiTestAnchor("page-try-again")
                 Button(outside) { model.world.open(url) }
+                    .pushButton()
             }
             .background(Ink.editor)
         }

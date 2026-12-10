@@ -20,14 +20,11 @@ struct ProjectsSettings: View {
                 }
                 .listStyle(.bordered)
                 HStack(spacing: Space.sm) {
-                    Button { add() } label: { Label("New Project", icon: .new).labelStyle(.iconOnly) }
-                        .help("New Project")
-                    Button { deleting = selected.map(model.projectName(ofKey:)) } label: { Label("Delete Project", icon: .remove).labelStyle(.iconOnly) }
-                        .help("Delete Project…")
+                    RowIconButton("New Project", icon: .new, help: "New Project") { add() }
+                    RowIconButton("Delete Project", icon: .remove, help: "Delete Project…") { deleting = selected.map(model.projectName(ofKey:)) }
                         .disabled(selected == nil || selected == ProjectFilter.defaultKey)
                     Spacer()
                 }
-                .buttonStyle(.borderless)
                 .padding(.top, Space.xs)
             }
             .frame(width: Metric.settingsProjectList)
@@ -147,31 +144,29 @@ private struct ProjectDetail: View {
                         if let other = model.otherProject(withFolder: folder, than: project) {
                             Text("Also in \(other)").foregroundStyle(Ink.attention.text)
                         }
-                        Button { model.setLinks(project, folders: links.folders.filter { $0 != folder }) } label: {
-                            Label("Remove \(folder)", icon: .close).labelStyle(.iconOnly)
+                        RowIconButton("Remove \(folder)", icon: .close, help: "Remove this folder") {
+                            model.setLinks(project, folders: links.folders.filter { $0 != folder })
                         }
-                        .buttonStyle(.borderless)
-                        .help("Remove this folder")
                     }
                 }
                 if let guess = model.guessedFolder(of: project), !links.folders.contains(guess) {
                     LabeledContent("\(guess), where its sessions ran") {
                         Button("Add") { model.setLinks(project, folders: links.folders + [guess]) }
+                            .pushButton()
                     }
                     .foregroundStyle(.secondary)
                 }
                 Button("Add Folder…") { chooseFolders(links.folders) }
+                    .pushButton()
             }
             Section("GitHub repositories") {
                 ForEach(links.repos, id: \.self) { repo in
                     HStack {
                         Text(repo).kitType(.key)
                         Spacer()
-                        Button { model.setLinks(project, repos: links.repos.filter { $0 != repo }) } label: {
-                            Label("Remove \(repo)", icon: .close).labelStyle(.iconOnly)
+                        RowIconButton("Remove \(repo)", icon: .close, help: "Remove this repository") {
+                            model.setLinks(project, repos: links.repos.filter { $0 != repo })
                         }
-                        .buttonStyle(.borderless)
-                        .help("Remove this repository")
                     }
                 }
                 HStack {
@@ -179,6 +174,7 @@ private struct ProjectDetail: View {
                         .labelsHidden()
                         .onSubmit { addRepo(links.repos) }
                     Button("Add") { addRepo(links.repos) }
+                        .pushButton()
                         .disabled(GitHubRef.repository(repo) == nil)
                 }
             }
@@ -239,6 +235,7 @@ private struct DeleteProjectSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
+                    .pushButton()
                     .keyboardShortcut(.cancelAction)
                 Button("Delete", role: .destructive) {
                     delete(target.isEmpty ? nil : target)

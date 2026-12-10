@@ -22,9 +22,11 @@ struct ClosedSessionsModal: View {
                             Text(numbers: "\(gone.count) session\(gone.count == 1 ? " was" : "s were") open when HQ quit and \(gone.count == 1 ? "isn't" : "aren't") running now.", in: .title)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Button("Dismiss") { model.dismissReopen() }
+                                .pushButton()
                                 .help("Keep them in Closed Sessions")
                                 .uiTestAnchor("reopen-dismiss")
                             Button("Reopen All") { model.reopenAll() }
+                                .pushButton()
                                 .help("Resume each in a new Ghostty tab, in its place: a team's sessions in its leader's window")
                                 .uiTestAnchor("reopen-all")
                         }
@@ -100,10 +102,12 @@ struct ClosedSessionsModal: View {
         SessionRowLine(session: session, indent: depth, inset: Space.md) {
             if session.isRunning {
                 Button("Focus") { model.open(session.id) }
+                    .pushButton()
                     .help("Bring its terminal forward in Ghostty")
                     .uiTestAnchor("focus:\(session.id)")
             } else {
                 Button("Resume") { model.open(session.id) }
+                    .pushButton()
                     .help("Resume it in a new Ghostty tab")
                     .uiTestAnchor("resume:\(session.id)")
             }

@@ -54,6 +54,7 @@ my @rules = (
   [code => qr//, qr{/DesignKit/Theme/|Art\.swift$|$test}, sub { $c{code} =~ /\b0x[0-9A-Fa-f]{6}\b|\bSRGB\((?:hex: *\d|red: *[\d.])|srgbRed: *[\d.]|\bFont\.custom\(|\bNSFont\(name:|\bfamily: *"/ }, "a color or a face named outside its theme: add it to ThemeSpec, in DesignKit/Theme/"],
   [code => qr//, qr{$kit|$test}, sub { /\.(?:system|monospacedSystemFont)\((?:size|ofSize):/ }, "a raw font size"],
   [code => qr//, qr{$kit|$test|/App/Commands\.swift$}, sub { $c{code} =~ /(?<![\w.])Picker\(/ }, "a pop-up in a window: use PopUp, in the text color (a menu's Picker: // lint: ok menu)"],
+  [code => qr//, qr{$kit|$test}, sub { $c{code} =~ /\.buttonStyle\(\.(?:bordered|borderedProminent|borderless|glass|glassProminent)\)/ }, "a system button style in a window: use pushButton(), groupAction(), mainButton() or RowIconButton, in the text color"],
   [code => qr//, qr{$kit|$test}, sub { $c{code} =~ /\bNSTextField(?:Cell)?\(|\b(?:class|struct)\s+\w+\s*:\s*NSTextField(?:Cell)?\b|\.draw\((?:at|with):/ }, "AppKit text outside DesignKit's text parts: use KitField, or TextLine.draw"],
   [code => qr//, qr{$kit|$test}, sub { $c{code} =~ /\[\.font:|^\s*\.font:\s|(?<![\w.])\w+\.font\s*=(?!=)|addAttributes?\(\.font\b/ && $c{code} !~ /\bTextLine\./ }, "an AppKit font outside DesignKit's text parts: set it through TextLine.attributes or a KitField's kitType"],
   [code => qr//, qr{$kit|$test}, sub { /\.monospacedDigit\(\)|\bmonospacedDigitSystemFont\b/ }, "digits alone in mono: numbers take the mono face, KitType.meta or Text(numbers:in:)"],
