@@ -333,6 +333,7 @@ The dated decisions behind each area of [DESIGN.md](../DESIGN.md), one line each
 - A team's small faces, 26 pt, carry their state as a badge (2026-11-11, T-409)
 - The toolbar's faces of who waits carry the badge, a ping's a bell (2026-11-20, T-655)
 - Faces take each theme's tiles and clothes, skin, hair and fur natural, the same indices in every theme (2026-12-09, T-1243, Co)
+- Each animal's whole drawing centered top to bottom, hats left as they fall (2026-12-10, T-1292, Co): its main shape at a fixed point sat beaked and trunked heads low
 
 ## 11. Waits, pings and reminders
 

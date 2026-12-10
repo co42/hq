@@ -4,9 +4,10 @@ import HQKit
 /// The animal faces (DESIGN.md §10): each animal's shapes on the 40 grid, its fit in the squircle, and the props it wears.
 /// `FaceArt` paints the background and asks it for the head.
 enum AnimalArt {
-    /// Every head's main shape gets the area of a circle this wide, centered at `center`; it shrinks only to stay inside.
+    /// Every head's main shape gets the area of a circle this wide; its whole drawing is centered at `center`, and it shrinks
+    /// only to stay inside.
     static let target: CGFloat = 24
-    static let center = CGPoint(x: 20, y: 22.6)
+    static let center = CGPoint(x: 20, y: 20)
     static let edge: CGFloat = 1.6
 
     /// What a shape is to the head: its outline, its main shape (for the size), the shape props sit on, over a hat.
@@ -163,7 +164,8 @@ enum AnimalArt {
         let (cx, cy) = (main.midX, main.midY)
         let scale = min(target / diameter * weight, (20 - edge) / (cx - outline.minX), (20 - edge) / (outline.maxX - cx),
                         (40 - 2 * edge) / outline.height)
-        let y = min(max(center.y, edge - (outline.minY - cy) * scale), 40 - edge - (outline.maxY - cy) * scale)
+        let drawing = box(real)
+        let y = min(max(center.y - (drawing.midY - cy) * scale, edge - (outline.minY - cy) * scale), 40 - edge - (outline.maxY - cy) * scale)
         let fit = CGAffineTransform(translationX: 20 - cx * scale, y: y - cy * scale).scaledBy(x: scale, y: scale)
         let marked = real.filter { $0.opt.roles.contains(.head) }
         let head = box(marked.isEmpty ? core : marked)
@@ -211,6 +213,12 @@ enum AnimalArt {
         if figure.eyesOverHat { return a.top }
         let brim = a.top + (brim(of: prop) - 10) * a.k
         return a.top - min(3, max(0, brim - (figure.eyeTop - 0.6)))
+    }
+
+    /// Each animal's drawing on the 40 grid, its eyes in and its props out: what reads as its place in the tile.
+    static func drawn(_ animal: Animal) -> CGRect {
+        guard let figure = figures[animal] else { return .zero }
+        return box(figure.shapes.filter { !$0.isEyes }).applying(figure.fit)
     }
 
     /// The animals and hats whose brim reaches the eyes' centers: none, for the self-test.

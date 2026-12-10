@@ -17,6 +17,11 @@ extension SelfTest {
         check("no hat's brim reaches an animal's eyes (T-903)", covered.isEmpty, "\(covered)")
         let offArt = AnimalArt.mainsOffArt()
         check("each animal's main color is its main shape's, for its background (T-1077)", offArt.isEmpty, "\(offArt)")
+        let offCenter = Animal.allCases.compactMap { animal -> String? in
+            let box = AnimalArt.drawn(animal)
+            return abs(box.minY - (40 - box.maxY)) < 0.2 ? nil : "\(animal) \(String(format: "%.1f above, %.1f below", box.minY, 40 - box.maxY))"
+        }
+        check("every animal's drawing is centered in its tile, top to bottom", offCenter.isEmpty, offCenter.joined(separator: "; "))
         model.storage.flush()
         let stored = Storage().load().sessions
         check("a session's face salt survives a relaunch",
