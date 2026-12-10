@@ -51,10 +51,10 @@ extension UITest {
         }
         await check("a header's and a subtask's title sit on their key's line in every theme, at 100% and 115%", off.isEmpty, off.joined(separator: "; "))
         let editedName = "an edited title stays where it was drawn, in every theme, at 100% and 115%"
-        // Known failure: at 115% the field editor's line is 1 pt taller than a subtask's title and scrolls its text up (T-1221).
+        // Known failure: at 115% the field editor's line is 1 pt taller than a subtask's title and scrolls its text up (T-1274).
         let known = edits.filter { $0.contains("115% subtask edited:") }, others = edits.filter { !known.contains($0) }
         if others.isEmpty, !known.isEmpty {
-            skip(editedName, because: "known failure (T-1221): " + known.joined(separator: "; "))
+            skip(editedName, because: "known failure (T-1274): " + known.joined(separator: "; "))
         } else {
             await check(editedName, edits.isEmpty, edits.joined(separator: "; "))
         }
